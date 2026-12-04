@@ -253,7 +253,7 @@ est faux, la base garde la règle de #47 : personne n'est pénalisé.
 
 ### 2. Google (Play Integrity)
 
-1. **Play Console**, app `fr.parcourses.app`, Tester et publier, Intégrité de l'app, API Play Integrity : **associer un
+1. **Play Console**, app `eu.hadrien.parcourses`, Tester et publier, Intégrité de l'app, API Play Integrity : **associer un
    projet Google Cloud**, existant ou nouveau.
 2. **Google Cloud**, dans ce projet : activer l'API **Google Play Integrity API**.
 3. **Compte de service** dans ce même projet (IAM, Comptes de service), par exemple `parcourses-integrity`. Aucun rôle
@@ -272,7 +272,7 @@ c'est voulu. Pour tester, passer par un test interne de la Play Console.
 supabase secrets set APP_ATTEST_APP_IDS=<TEAMID>.app.parcourses
 # Facultatif, pour tester les builds Debug sur l'hébergé (attestations de l'environnement de développement) :
 supabase secrets set APP_ATTEST_ALLOW_DEVELOPMENT=true
-supabase secrets set PLAY_INTEGRITY_PACKAGE_NAME=fr.parcourses.app
+supabase secrets set PLAY_INTEGRITY_PACKAGE_NAME=eu.hadrien.parcourses
 supabase secrets set PLAY_INTEGRITY_SERVICE_ACCOUNT="$(cat chemin/vers/cle-compte-de-service.json)"
 supabase functions deploy attest-device --use-api
 ```

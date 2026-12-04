@@ -3,3 +3,6 @@
 # PARCOURSES_PLAY_JSON_KEY doit être un chemin absolu (ou commencer par ~) : fastlane lit la clé tantôt depuis
 # android/, tantôt depuis android/fastlane/.
 json_key_file(File.expand_path(ENV.fetch("PARCOURSES_PLAY_JSON_KEY", "~/.config/parcourses/play-service-account.json")))
+# Nom de package de l'app dans la Play Console (applicationId d'android/app/build.gradle.kts). Le namespace et les
+# packages Kotlin restent fr.parcourses.app : ils n'ont pas à suivre.
+package_name("eu.hadrien.parcourses")

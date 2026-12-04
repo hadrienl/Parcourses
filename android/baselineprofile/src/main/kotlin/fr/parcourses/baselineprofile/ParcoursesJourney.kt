@@ -11,7 +11,7 @@ import androidx.test.uiautomator.Until
 import java.util.regex.Pattern
 
 /** Identifiant de l'app mesurée (les variantes de mesure gardent celui de la release). */
-const val PACKAGE_NAME = "fr.parcourses.app"
+const val PACKAGE_NAME = "eu.hadrien.parcourses"
 
 // Délais d'attente d'UI Automator : larges, l'émulateur est lent quand la machine est chargée.
 private const val SCREEN_TIMEOUT_MS = 10_000L

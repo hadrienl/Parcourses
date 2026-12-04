@@ -8,7 +8,7 @@ déjà vers `hadrienl.github.io`. Le site sert quatre choses :
 | `/` | Page d'accueil qui annonce l'app : promesse, fonctionnement, histoire, confidentialité, « Bientôt sur l'App Store et Google Play ». Statique et sans script : le tri du ticket se joue en CSS (deux boutons radio, `:has()`). Styles dans `landing.css`, identité B3 « Ticket filé ». Image de partage `og.png` (1200 × 630), icônes `icon.svg`, `favicon-32.png` et `apple-touch-icon.png`, tirées de `design/app-icon/`. |
 | `/i/#<jeton>` | Page d'une invitation quand l'app n'est pas installée : trois étapes, puis « Déjà installée ? Ouvrir dans l'app » (`parcourses://invitation#<jeton>`). Elle est statique et ne fait aucun appel réseau. Le jeton reste dans le fragment : il n'est jamais envoyé à l'hébergeur. |
 | `/.well-known/apple-app-site-association` | Liens universels iOS : `QMJKZ67Z3H.app.parcourses`, chemin exact `/i/` avec un fragment non vide (`{"/": "/i/", "#": "?*"}`). |
-| `/.well-known/assetlinks.json` | App Links Android : `fr.parcourses.app` et les empreintes SHA-256 des certificats de signature. |
+| `/.well-known/assetlinks.json` | App Links Android : `eu.hadrien.parcourses` et les empreintes SHA-256 des certificats de signature. |
 
 `scripts/check-site.ts` vérifie le site à chaque PR (workflow `pages`) :
 - le CNAME, et `.nojekyll` (utile seulement si le site était un jour publié depuis une branche : publié par Actions,
@@ -31,14 +31,14 @@ Ces réglages sont à faire dans le dépôt GitHub, par son propriétaire :
    - `curl -s https://parcourses.hadrien.eu/.well-known/assetlinks.json` renvoie le JSON ;
    - l'outil de Google
      (`https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://parcourses.hadrien.eu&relation=delegate_permission/common.handle_all_urls`)
-     liste `fr.parcourses.app`.
+     liste `eu.hadrien.parcourses`.
 
 ## Empreintes Android
 
 `assetlinks.json` ne contient pour l'instant que l'empreinte du certificat de **debug** de la machine de
 développement. Depuis #12, la release est signée avec la clé d'envoi Play quand elle est présente, mais les APK
 installés depuis Play portent la signature de Google : voir `docs/release-android.md`. Cette clé de debug a un mot de passe
-connu : si `~/.android/debug.keystore` fuyait, une autre app `fr.parcourses.app` signée avec elle ouvrirait les liens
+connu : si `~/.android/debug.keystore` fuyait, une autre app `eu.hadrien.parcourses` signée avec elle ouvrirait les liens
 `/i/`. Les builds d'une autre machine ou de la CI, eux, ne sont pas vérifiés. Dès le premier envoi sur Google Play,
 il faudra ajouter l'empreinte de la **clé de signature de l'app** (celle de Google, pas celle de la clé d'envoi). On la
 trouve dans *Play Console → Intégrité de l'app → Signature de l'app*. L'empreinte de debug peut rester tant que des

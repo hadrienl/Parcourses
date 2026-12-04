@@ -118,7 +118,7 @@ if (uploadSigning == null) {
 android {
     namespace = "fr.parcourses.app"
     defaultConfig {
-        applicationId = "fr.parcourses.app"
+        applicationId = "eu.hadrien.parcourses"
         versionCode = appVersionCode
         versionName = appVersionName
     }
