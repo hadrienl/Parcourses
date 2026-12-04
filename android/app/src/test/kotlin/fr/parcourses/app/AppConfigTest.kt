@@ -7,6 +7,6 @@ import org.junit.Test
 class AppConfigTest {
     @Test
     fun applicationIdIsStable() {
-        assertEquals("fr.parcourses.app", BuildConfig.APPLICATION_ID)
+        assertEquals("eu.hadrien.parcourses", BuildConfig.APPLICATION_ID)
     }
 }

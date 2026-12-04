@@ -26,8 +26,8 @@ Avec un hôte, « Copier le lien » donne `https://<hôte>/i/#<jeton>`, et l'ali
 La vérification passe par `https://<hôte>/.well-known/assetlinks.json` (voir `docs/site.md`), qui liste les empreintes SHA-256 des certificats de signature : pour l'instant, celle de la **clé de debug de la machine de développement** (`~/.android/debug.keystore`). Un APK construit ailleurs (CI, autre poste) est signé par une autre clé de debug : ses liens ne seront pas vérifiés. Une fois le site publié, sur un appareil ou un émulateur où l'app est installée :
 
 ```bash
-adb shell pm verify-app-links --re-verify fr.parcourses.app   # relance la vérification (Android 12+)
-adb shell pm get-app-links fr.parcourses.app                  # parcourses.hadrien.eu doit être « verified »
+adb shell pm verify-app-links --re-verify eu.hadrien.parcourses   # relance la vérification (Android 12+)
+adb shell pm get-app-links eu.hadrien.parcourses                  # parcourses.hadrien.eu doit être « verified »
 adb shell am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE \
   -d 'https://parcourses.hadrien.eu/i/#AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCde'
 ```

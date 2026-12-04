@@ -131,8 +131,8 @@ Ensuite :
 2. retirer l'empreinte de debug quand plus aucun test ne passe par un APK de debug (voir `docs/site.md` :
    le mot de passe de la clé de debug est public) ;
 3. sur un appareil qui a installé l'app depuis Play :
-   `adb shell pm verify-app-links --re-verify fr.parcourses.app`, puis
-   `adb shell pm get-app-links fr.parcourses.app`. Le domaine doit être `verified`.
+   `adb shell pm verify-app-links --re-verify eu.hadrien.parcourses`, puis
+   `adb shell pm get-app-links eu.hadrien.parcourses`. Le domaine doit être `verified`.
 
 La Play Console propose aussi, sous *Liens profonds*, un `assetlinks.json` prêt à copier.
 

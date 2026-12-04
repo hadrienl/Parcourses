@@ -225,7 +225,7 @@ Deno.test("CBOR et DER : formes inattendues refusées", () => {
 
 // Play Integrity.
 
-const PACKAGE = "fr.parcourses.app";
+const PACKAGE = "eu.hadrien.parcourses";
 // Forme d'un jeton Play Integrity : JWE compact, 5 segments base64url.
 const JWE = "eyJhbGciOiJBMjU2S1ciLCJlbmMiOiJBMjU2R0NNIn0.a2V5.aXY.Y2lwaGVy.dGFn";
 const CHALLENGE = base64UrlEncode(crypto.getRandomValues(new Uint8Array(32)));
