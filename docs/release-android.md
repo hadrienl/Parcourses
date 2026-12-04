@@ -164,9 +164,10 @@ Pour la créer, une seule fois :
 
 | Lane | Ce qu'elle fait | Réseau |
 | --- | --- | --- |
-| `bundle exec fastlane android check_metadata` | Vérifie la fiche `fr-FR` : fichiers présents, titre ≤ 30, description courte ≤ 80, description complète ≤ 4 000 caractères, notes de version ≤ 500. | Aucun |
+| `bundle exec fastlane android check_metadata` | Vérifie la fiche `fr-FR` : fichiers présents, titre ≤ 30, description courte ≤ 80, description complète ≤ 4 000 caractères, notes de version ≤ 500 ; icône 512 × 512, image de présentation 1024 × 500 sans transparence, 4 à 8 captures PNG sans transparence (côté court ≥ 1 080 px, long ≤ 2 × court). | Aucun |
+| `bundle exec fastlane android screenshots` | Regénère l'icône, l'image de présentation et les captures de la fiche par les tests JVM, puis lance `check_metadata`. | Aucun |
 | `bundle exec fastlane android internal` | Vérifie que l'AAB est signé par la clé d'envoi, puis l'envoie sur la piste **test interne**, avec ses notes de version. | Google Play |
-| `bundle exec fastlane android metadata` | Envoie le titre et les descriptions `fr-FR`, sans AAB ni images. `validate_only:true` fait valider la fiche par Google sans la publier. | Google Play |
+| `bundle exec fastlane android metadata` | Envoie le titre et les descriptions `fr-FR`, sans AAB. `images:true` envoie aussi l'icône, l'image de présentation et les captures, qui remplacent celles de la Play Console. `validate_only:true` fait valider la fiche par Google sans la publier. | Google Play |
 
 supply rattache la fiche à une version d'une piste. La lane `metadata` vise donc la piste `internal` par défaut
 (`track:<piste>` pour une autre), car la piste `production` reste vide pendant la bêta. Si la piste contient plusieurs
@@ -193,8 +194,15 @@ Les textes sont versionnés dans `android/fastlane/metadata/android/fr-FR/` :
 | `changelogs/<versionCode>.txt`, sinon `changelogs/default.txt` | 500 caractères, notes de version envoyées avec l'AAB |
 
 Ils reprennent le ton et les promesses du site (`site/index.html`) et doivent rester cohérents avec la fiche App Store
-(`ios/fastlane/metadata/`, #145). Toute promesse sur les données doit concorder avec `docs/play-data-safety.md`. Les
-captures d'écran et l'icône de la fiche ne passent pas encore par fastlane : elles se déposent dans la Play Console.
+(`ios/fastlane/metadata/`, #145). Toute promesse sur les données doit concorder avec `docs/play-data-safety.md`.
+
+Les images sont dans `fr-FR/images/` : `icon.png`, `featureGraphic.png` et `phoneScreenshots/<n>-<écran>.png`, numérotées
+dans l'ordre d'affichage. Elles sont produites par `PlayListingImagesTest` (Robolectric, sans émulateur) sur les données
+de démonstration des captures App Store : la liste « Courses de samedi » triée au Supermarché des Halles, le choix du
+magasin, le mode courses, une liste partagée, la saisie rapide et le partage. Captures en 1080 × 1920. Pas de marque ni
+de texte promotionnel (« n° 1 », « gratuit ») : Google les refuse. Pour les regénérer, depuis `android/`, avec le JDK
+d'Android Studio dans `JAVA_HOME` : `bundle exec fastlane android screenshots`. Sans cette lane, la CI compose chaque
+image et en vérifie la taille, sans rien écrire.
 
 ## Premier envoi
 

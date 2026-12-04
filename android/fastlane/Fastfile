@@ -3,7 +3,9 @@
 #   bundle exec fastlane android check_metadata         # contrôle local de la fiche, sans réseau
 #   bundle exec fastlane android internal                # envoie l'AAB sur la piste de test interne
 #   bundle exec fastlane android internal aab:<chemin> status:draft
+#   bundle exec fastlane android screenshots             # regénère les images de la fiche (tests JVM, sans émulateur)
 #   bundle exec fastlane android metadata                # envoie la fiche fr-FR (textes seulement)
+#   bundle exec fastlane android metadata images:true    # envoie aussi l'icône, l'image de présentation et les captures
 #   bundle exec fastlane android metadata validate_only:true track:internal version_code:<n>
 #
 # Le code Ruby de ce fichier s'exécute dans android/fastlane/ : les chemins ci-dessous en partent.
@@ -22,8 +24,19 @@ LISTING_LIMITS = {
 }.freeze
 CHANGELOG_LIMIT = 500
 
+# Images de la fiche (images/ de la locale) : taille exacte, ou bornes des captures. `opaque` : Play refuse la
+# transparence. Seul le PNG est produit et contrôlé.
+LISTING_IMAGES = {
+  "icon.png" => { width: 512, height: 512, opaque: false },
+  "featureGraphic.png" => { width: 1024, height: 500, opaque: true },
+}.freeze
+# Captures de téléphone : 2 à 8 pour Play, au moins 4 de 1080 px de côté court pour être mises en avant ; côtés de
+# 320 à 3840 px, le long au plus deux fois le court.
+PHONE_SCREENSHOTS = { min_count: 4, max_count: 8, min_short_side: 1080, max_side: 3840, max_ratio: 2.0 }.freeze
+PLAY_LISTING_TEST = "fr.parcourses.app.PlayListingImagesTest"
+
 platform :android do
-  desc "Contrôle local de la fiche fr-FR : fichiers présents, non vides, dans les limites de la Play Console"
+  desc "Contrôle local de la fiche fr-FR : textes dans les limites de la Play Console, images présentes et aux bonnes tailles"
   lane :check_metadata do
     locale_dir = File.expand_path("metadata/android/fr-FR")
     errors = []
@@ -41,8 +54,20 @@ platform :android do
       length = File.read(path, encoding: "UTF-8").strip.length
       errors << "changelogs/#{File.basename(path)} : #{length} caractères, #{CHANGELOG_LIMIT} au plus" if length > CHANGELOG_LIMIT
     end
+    errors.concat(listing_image_errors(File.join(locale_dir, "images")))
     UI.user_error!("Fiche Play invalide :\n- #{errors.join("\n- ")}") unless errors.empty?
     UI.success("Fiche fr-FR conforme aux limites de la Play Console")
+  end
+
+  desc "Regénère l'icône, l'image de présentation et les captures de la fiche (tests JVM Robolectric, sans émulateur)"
+  lane :screenshots do
+    images = File.expand_path("metadata/android/fr-FR/images")
+    # Une capture renommée ou retirée ne doit pas rester dans la fiche.
+    FileUtils.rm_f(Dir.glob(File.join(images, "phoneScreenshots", "*")))
+    Dir.chdir("..") do
+      sh("./gradlew", ":app:testDebugUnitTest", "--tests", PLAY_LISTING_TEST, "-Pparcourses.playListing")
+    end
+    check_metadata
   end
 
   desc "Envoie l'AAB release sur la piste de test interne (options : aab, status = completed | draft)"
@@ -66,10 +91,12 @@ platform :android do
     )
   end
 
-  desc "Envoie la fiche Play fr-FR (titre, descriptions), sans AAB ni images (options : track, version_code, validate_only)"
+  desc "Envoie la fiche Play fr-FR (titre, descriptions), sans AAB ; images:true y ajoute l'icône, l'image de " \
+       "présentation et les captures (options : track, version_code, images, validate_only)"
   lane :metadata do |options|
     require_service_account_key
     check_metadata
+    images = truthy?(options[:images])
     upload_to_play_store(
       # supply rattache la fiche à une version de la piste choisie : `production` par défaut, vide pendant la bêta.
       track: options[:track] || "internal",
@@ -79,9 +106,10 @@ platform :android do
       skip_upload_apk: true,
       skip_upload_aab: true,
       skip_upload_changelogs: true,
-      skip_upload_images: true,
-      skip_upload_screenshots: true,
-      validate_only: options[:validate_only] == true || options[:validate_only].to_s == "true",
+      # Envoyées, les captures remplacent toutes celles de la Play Console.
+      skip_upload_images: !images,
+      skip_upload_screenshots: !images,
+      validate_only: truthy?(options[:validate_only]),
     )
   end
 end
@@ -108,4 +136,56 @@ def require_service_account_key
     "Clé du compte de service introuvable (#{key}). La déposer dans ~/.config/parcourses/ " \
     "ou définir PARCOURSES_PLAY_JSON_KEY : voir docs/release-android.md",
   )
+end
+
+def truthy?(value)
+  value == true || value.to_s == "true"
+end
+
+# Largeur, hauteur et transparence d'un PNG, lues dans son en-tête IHDR ; `nil` si ce n'est pas un PNG.
+def png_info(path)
+  header = File.binread(path, 26)
+  return nil unless header && header.bytesize == 26 && header.start_with?("\x89PNG\r\n\x1A\n".b) && header[12, 4] == "IHDR"
+
+  width, height = header[16, 8].unpack("NN")
+  color_type = header.getbyte(25)
+  # Types 4 et 6 : canal alpha. Un PNG indexé (3) peut porter de la transparence dans un bloc tRNS.
+  alpha = [4, 6].include?(color_type) || (color_type == 3 && File.binread(path).include?("tRNS"))
+  { width: width, height: height, alpha: alpha }
+end
+
+def listing_image_errors(dir)
+  errors = []
+  LISTING_IMAGES.each do |name, spec|
+    path = File.join(dir, name)
+    info = File.file?(path) ? png_info(path) : nil
+    if info.nil?
+      errors << "images/#{name} manquant ou n'est pas un PNG"
+      next
+    end
+    if [info[:width], info[:height]] != [spec[:width], spec[:height]]
+      errors << "images/#{name} : #{info[:width]} × #{info[:height]} px, #{spec[:width]} × #{spec[:height]} attendus"
+    end
+    errors << "images/#{name} : transparence interdite" if spec[:opaque] && info[:alpha]
+  end
+
+  shots = Dir.glob(File.join(dir, "phoneScreenshots", "*")).sort
+  limits = PHONE_SCREENSHOTS
+  unless shots.length.between?(limits[:min_count], limits[:max_count])
+    errors << "images/phoneScreenshots : #{shots.length} captures, de #{limits[:min_count]} à #{limits[:max_count]} attendues"
+  end
+  shots.each do |path|
+    name = "images/phoneScreenshots/#{File.basename(path)}"
+    info = File.extname(path).casecmp?(".png") ? png_info(path) : nil
+    if info.nil?
+      errors << "#{name} n'est pas un PNG"
+      next
+    end
+    short, long = [info[:width], info[:height]].minmax
+    errors << "#{name} : côté court de #{short} px, #{limits[:min_short_side]} au moins" if short < limits[:min_short_side]
+    errors << "#{name} : côté long de #{long} px, #{limits[:max_side]} au plus" if long > limits[:max_side]
+    errors << "#{name} : #{info[:width]} × #{info[:height]} px, le long au plus deux fois le court" if long > short * limits[:max_ratio]
+    errors << "#{name} : transparence interdite" if info[:alpha]
+  end
+  errors
 end

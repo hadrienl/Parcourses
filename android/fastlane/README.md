@@ -21,7 +21,15 @@ For _fastlane_ installation instructions, see [Installing _fastlane_](https://do
 [bundle exec] fastlane android check_metadata
 ```
 
-Contrôle local de la fiche fr-FR : fichiers présents, non vides, dans les limites de la Play Console
+Contrôle local de la fiche fr-FR : textes dans les limites de la Play Console, images présentes et aux bonnes tailles
+
+### android screenshots
+
+```sh
+[bundle exec] fastlane android screenshots
+```
+
+Regénère l'icône, l'image de présentation et les captures de la fiche (tests JVM Robolectric, sans émulateur)
 
 ### android internal
 
@@ -37,7 +45,7 @@ Envoie l'AAB release sur la piste de test interne (options : aab, status = compl
 [bundle exec] fastlane android metadata
 ```
 
-Envoie la fiche Play fr-FR (titre, descriptions), sans AAB ni images (options : track, version_code, validate_only)
+Envoie la fiche Play fr-FR (titre, descriptions), sans AAB ; images:true y ajoute l'icône, l'image de présentation et les captures (options : track, version_code, images, validate_only)
 
 ----
 
