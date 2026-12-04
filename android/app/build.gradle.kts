@@ -275,6 +275,20 @@ tasks.withType<Test>().configureEach {
     systemProperty("parcourses.sharingVectors", sharingVectors.asFile.absolutePath)
 }
 
+// Images de la fiche Google Play (`PlayListingImagesTest`) : écrites dans la fiche fr-FR de fastlane seulement avec
+// `-Pparcourses.playListing` (lane `fastlane android screenshots`). Sans elle, les tests les composent sans rien écrire.
+val playListingImages = rootProject.layout.projectDirectory.dir("fastlane/metadata/android/fr-FR/images")
+val writesPlayListing = providers.gradleProperty("parcourses.playListing").isPresent
+
+tasks.withType<Test>().configureEach {
+    if (writesPlayListing) {
+        systemProperty("parcourses.playListingDir", playListingImages.asFile.absolutePath)
+        // Les images sont écrites hors des sorties déclarées : la tâche doit toujours tourner.
+        outputs.upToDateWhen { false }
+        outputs.cacheIf { false }
+    }
+}
+
 // Captures de référence (clair, sombre, 200 %) : `./gradlew :app:recordRoborazziDebug` les réécrit,
 // `:app:verifyRoborazziDebug` compare. Sans l'une de ces tâches, les tests composent l'écran sans rien écrire.
 roborazzi {
