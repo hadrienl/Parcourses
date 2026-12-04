@@ -35,13 +35,13 @@ Ces réglages sont à faire dans le dépôt GitHub, par son propriétaire :
 
 ## Empreintes Android
 
-`assetlinks.json` ne contient pour l'instant que l'empreinte du certificat de **debug** de la machine de
-développement. Depuis #12, la release est signée avec la clé d'envoi Play quand elle est présente, mais les APK
-installés depuis Play portent la signature de Google : voir `docs/release-android.md`. Cette clé de debug a un mot de passe
-connu : si `~/.android/debug.keystore` fuyait, une autre app `eu.hadrien.parcourses` signée avec elle ouvrirait les liens
-`/i/`. Les builds d'une autre machine ou de la CI, eux, ne sont pas vérifiés. Dès le premier envoi sur Google Play,
-il faudra ajouter l'empreinte de la **clé de signature de l'app** (celle de Google, pas celle de la clé d'envoi). On la
-trouve dans *Play Console → Intégrité de l'app → Signature de l'app*. L'empreinte de debug peut rester tant que des
+`assetlinks.json` contient deux empreintes. La première est celle de la **clé de signature de l'app** gérée par
+Google (`64:9C:…:8F:CC`), ajoutée au premier envoi sur Google Play (version 0.1.0, versionCode 2). C'est elle que
+portent les APK installés depuis Play. On la trouve dans *Play Console → Protégé avec Play → Signature d'application*,
+qui propose aussi l'extrait `assetlinks.json` prêt à copier. La seconde est celle du certificat de **debug** de la
+machine de développement. Cette clé de debug a un mot de passe connu : si `~/.android/debug.keystore` fuyait, une
+autre app `eu.hadrien.parcourses` signée avec elle ouvrirait les liens `/i/`. Les builds d'une autre machine ou de la
+CI ne sont pas vérifiés. L'empreinte de debug peut rester tant que des
 tests passent par un APK de debug, puis elle doit être retirée.
 
 Pour lire une empreinte :
