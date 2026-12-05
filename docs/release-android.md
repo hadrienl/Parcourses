@@ -122,7 +122,7 @@ Les App Links des invitations (`https://parcourses.hadrien.eu/i/`) sont vérifi�
 
 Il faut y déclarer l'empreinte de la **clé de signature de l'app**, celle de Google, et **pas celle de la clé
 d'envoi** : les APK installés depuis Play ne portent que la signature de Google. On la trouve dans
-*Play Console → Intégrité de l'app → Signature de l'app → Certificat de la clé de signature d'application →
+*Play Console → Protégé avec Play → Signature d'application → Clé de signature d'applications →
 Empreinte du certificat SHA-256*. Elle n'existe qu'après le premier envoi d'un AAB.
 
 Ensuite :
@@ -206,9 +206,10 @@ image et en vérifie la taille, sans rien écrire.
 
 ## Premier envoi
 
-La toute première version d'une app se dépose **à la main** dans la Play Console : c'est ce dépôt qui active la
-signature d'application Play et crée la clé de signature de l'app. Ensuite :
+Le premier envoi (0.1.0, versionCode 2, le 4 décembre 2026) est passé par l'API, sans dépôt manuel :
+`bundle exec fastlane android internal status:draft`, puis *Prévisualiser et confirmer* → *Enregistrer et publier* dans la
+Play Console. Play a créé lui-même la clé de signature de l'app. Tant que l'app n'a été publiée sur aucune piste, Play
+n'accepte que des versions `draft`. Ensuite :
 
-1. relever l'empreinte de la clé de signature de l'app, et mettre à jour `assetlinks.json` (voir plus haut) ;
-2. créer le compte de service, puis envoyer les versions suivantes par `fastlane android internal`, chaque fois avec
-   un `versionCode` plus grand.
+1. l'empreinte de la clé de signature de l'app est déclarée dans `assetlinks.json` (voir plus haut) ;
+2. les versions suivantes partent par `fastlane android internal`, chaque fois avec un `versionCode` plus grand.
