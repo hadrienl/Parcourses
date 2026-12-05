@@ -114,12 +114,12 @@ bundle exec fastlane screenshots
 données de démonstration. Les PNG arrivent dans `ios/fastlane/screenshots/fr-FR/` et sont commités avec la fiche. Il
 faut environ 4 Gio libres pendant le build ; le dossier de build temporaire est supprimé à la fin.
 
-Il faut aussi un simulateur nommé « iPhone 17 Pro Max ». Xcode ne le crée pas toujours ; sinon, le créer une fois (le
-runtime iOS le plus récent installé, à lire dans `xcrun simctl list runtimes`) :
+Il faut aussi un simulateur nommé « iPhone 17 Pro Max ». Xcode ne le crée pas toujours ; sinon, le créer une fois, sur
+le runtime iOS générique le plus récent (`xcrun simctl list runtimes`, par exemple
+`com.apple.CoreSimulator.SimRuntime.iOS-27-0`, pas un runtime propre à un appareil comme `…iOS-27-2-iPhone19-4`) :
 
 ```sh
-xcrun simctl create "iPhone 17 Pro Max" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max \
-  com.apple.CoreSimulator.SimRuntime.iOS-27-0
+xcrun simctl create "iPhone 17 Pro Max" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max <runtime>
 ```
 
 **Attention : ce simulateur est effacé** avant les captures (`erase_simulator`), données et réglages compris, pour
