@@ -110,9 +110,17 @@ bundle exec fastlane screenshots
 ```
 
 `snapshot` joue les tests UI du scheme `ParcoursesScreenshots` sur un « iPhone 17 Pro Max » (6,9 pouces,
-1320 × 2868), en français, barre d'état propre (9:41), avec des données de démonstration. Les PNG arrivent dans
-`ios/fastlane/screenshots/fr-FR/` et sont commités avec la fiche. Il faut un simulateur « iPhone 17 Pro Max » (Xcode
-le fournit) et environ 4 Gio libres pendant le build. Le dossier de build temporaire est supprimé à la fin.
+1320 × 2868), en français, barre d'état propre (09:41, réseau et batterie pleins, sans éclair de charge), avec des
+données de démonstration. Les PNG arrivent dans `ios/fastlane/screenshots/fr-FR/` et sont commités avec la fiche. Il
+faut environ 4 Gio libres pendant le build ; le dossier de build temporaire est supprimé à la fin.
+
+Il faut aussi un simulateur nommé « iPhone 17 Pro Max ». Xcode ne le crée pas toujours ; sinon, le créer une fois, sur
+le runtime iOS générique le plus récent (`xcrun simctl list runtimes`, par exemple
+`com.apple.CoreSimulator.SimRuntime.iOS-27-0`, pas un runtime propre à un appareil comme `…iOS-27-2-iPhone19-4`) :
+
+```sh
+xcrun simctl create "iPhone 17 Pro Max" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max <runtime>
+```
 
 **Attention : ce simulateur est effacé** avant les captures (`erase_simulator`), données et réglages compris, pour
 partir d'un état neutre. N'utilisez pas le même « iPhone 17 Pro Max » pour vos essais, ou acceptez d'y perdre ce

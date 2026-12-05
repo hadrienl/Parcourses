@@ -315,6 +315,15 @@ struct SharingValueTests {
     #expect(
       SharingFormat.invitationTitle(inviter: "Hadrien", listName: nil) == "Hadrien vous invite à une liste de courses")
     #expect(SharingFormat.askOwner("Hadrien") == "Lecture seule. Demandez à Hadrien l'accès en modification.")
+    // « il y a », jamais « -2 min » (style abrégé du français sous iOS 27). Espaces insécables ramenées à des espaces :
+    // leur forme dépend de la version des données CLDR.
+    func spaced(_ text: String) -> String {
+      text.replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ")
+    }
+    #expect(
+      spaced(SharingFormat.modifiedBy("Léa", at: now.addingTimeInterval(-120), now: now))
+        == "Modifiée par Léa · il y a 2 min")
+    #expect(spaced(SharingFormat.relative(now.addingTimeInterval(-7_200), now: now)) == "il y a 2 h")
     #expect(ShareListModel.message(for: .listFull).hasPrefix("Une liste compte au plus 10 participants"))
   }
 }
