@@ -21,11 +21,12 @@ enum SharingFormat {
     }
   }
 
-  /// « il y a 2 min » : abrégé, à la française.
+  /// « il y a 2 min » : abrégé, à la française. Style `.short` : en français, `.abbreviated` donne « -2 min » depuis
+  /// iOS 27 (format « narrow » du CLDR).
   static func relative(_ date: Date, now: Date) -> String {
     let formatter = RelativeDateTimeFormatter()
     formatter.locale = locale
-    formatter.unitsStyle = .abbreviated
+    formatter.unitsStyle = .short
     formatter.dateTimeStyle = .numeric
     // Une heure d'appareil un peu en avance ne doit pas donner « dans 3 s ».
     return formatter.localizedString(for: min(date, now), relativeTo: now)
