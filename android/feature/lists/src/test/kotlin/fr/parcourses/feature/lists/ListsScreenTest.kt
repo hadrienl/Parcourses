@@ -9,8 +9,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -29,9 +32,11 @@ import fr.parcourses.core.data.account.AccountEntry
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class ListsScreenTest {
@@ -221,7 +226,7 @@ class ListsScreenTest {
         rule.onNodeWithTag(TAG_ACCOUNT).assertDoesNotExist()
         rule.onNodeWithTag(TAG_SESSION_BANNER).assertDoesNotExist()
 
-        // « Se connecter » en haut, et sous les listes l'invitation reçue par un anonyme (#87) : le bouton du haut.
+        // Comme sur iOS, la connexion est dans la barre supérieure (#161).
         account = ListsAccountUi(entry = AccountEntry.SignIn, onSignIn = { signIns++ })
         rule.onNodeWithTag(TAG_SIGN_IN).performClick()
         assertEquals(1, signIns)
@@ -317,5 +322,56 @@ class ListsScreenTest {
         account = ListsAccountUi(entry = AccountEntry.SignIn, entryEnabled = false)
         rule.onNodeWithTag(TAG_SIGN_IN).assertIsNotEnabled()
         rule.onNodeWithTag(TAG_SIGN_IN).assertHeightIsAtLeast(48.dp)
+    }
+}
+
+/** Géométrie compacte séparée des dialogues, vérifiés par ListsScreenTest. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w360dp-h640dp")
+class CompactListsScreenTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    @Test
+    fun compactHomeKeepsSignInAndFullWidthCreationSeparateAndActionable() {
+        var signIns = 0
+        var account by mutableStateOf(ListsAccountUi(entry = AccountEntry.SignIn, onSignIn = { signIns++ }))
+        rule.setContent {
+            ParcoursesTheme {
+                ListsScreen(
+                    state = ListsUiState(isLoaded = true),
+                    onOpen = {},
+                    onCreate = {},
+                    onRename = { _, _ -> },
+                    onDelete = {},
+                    onDismissError = {},
+                    account = account,
+                )
+            }
+        }
+        val signIn =
+            rule
+                .onNodeWithTag(TAG_SIGN_IN)
+                .assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val create =
+            rule
+                .onNodeWithTag(TAG_NEW_LIST)
+                .assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
+        assertTrue(signIn.bottom <= create.top)
+        assertTrue(create.width >= with(rule.density) { 328.dp.toPx() })
+        rule.onAllNodesWithText("Se connecter").assertCountEquals(1)
+        rule.onNodeWithTag(TAG_SIGN_IN).performClick()
+        assertEquals(1, signIns)
+        rule.onNodeWithTag(TAG_NEW_LIST).assertHasClickAction()
+
+        account = ListsAccountUi(entry = AccountEntry.Account("H"))
+        rule.onNodeWithTag(TAG_SIGN_IN).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_ACCOUNT).assertIsDisplayed()
+        rule.onNodeWithText("Créez votre première liste de courses.").assertIsDisplayed()
+        rule.onNodeWithTag(TAG_NEW_LIST).assertIsDisplayed()
     }
 }

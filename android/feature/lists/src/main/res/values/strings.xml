@@ -3,6 +3,7 @@
     <!-- Écran Listes -->
     <string name="lists_title">Mes listes</string>
     <string name="lists_empty_title">Aucune liste</string>
+    <string name="lists_empty_body_anonymous">Créez votre première liste de courses. Vous avez reçu une invitation ? Connectez-vous avec l’adresse qui l’a reçue.</string>
     <string name="lists_empty_body">Créez votre première liste de courses.</string>
     <string name="lists_new">Nouvelle liste</string>
     <string name="lists_name_label">Nom de la liste</string>
