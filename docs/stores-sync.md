@@ -260,7 +260,7 @@ ne protège pas elle-même la branche main contre les pushes directs : la discip
 et l’accord du coordinateur restent nécessaires (main n’avait pas de branch protection au
 moment de cette revue, aucune configuration de branche n’a été modifiée ici).
 
-Créer une clé Supabase secrète **nommée `stores-sync`** dans Settings → API Keys (aucune
+Créer une clé Supabase secrète **nommée `stores_sync`** dans Settings → API Keys (aucune
 rotation de clé existante), puis utiliser la saisie masquée de `gh`, jamais un argument `--body` :
 
 ```sh
@@ -277,7 +277,7 @@ gh secret delete STORES_SYNC_SECRET_KEY --repo hadrienl/Parcourses
 ```
 
 Ne jamais importer le PAT de gestion, le mot de passe DB ni le fichier `supabase.env` dans GitHub.
-La clé `stores-sync` reste une clé service_role à large portée ; l’Environment restreint les
+La clé `stores_sync` reste une clé service_role à large portée ; l’Environment restreint les
 branches pouvant y accéder, pas les privilèges SQL de cette clé. La création de clé et le
 provisionnement de l’Environment n’ont pas été exercés dans cette revue.
 
@@ -298,6 +298,19 @@ cet ID précis (ne pas choisir arbitrairement « le dernier run »). Puis :
 gh run watch ID_DRY_RUN --repo hadrienl/Parcourses --exit-status --interval 30
 gh run download ID_DRY_RUN --repo hadrienl/Parcourses --name stores-snapshot --dir snapshot/review-ID_DRY_RUN
 ```
+
+Si une source a échoué, conserver le run et reprendre sa préparation :
+
+```sh
+gh workflow run stores-sync.yml --repo hadrienl/Parcourses --ref main \
+  -f mode=dry-run -f resume_run=ID_DRY_RUN
+```
+
+Ce nouveau dry-run revalide les sources fraîches de l’artefact et ne réextrait que les sources
+manquantes ou invalides. Conserver son **nouvel ID** après succès pour l’application.
+Une reprise en `mode=apply` conserve au contraire l’instantané immuable sans extraction ;
+un artefact incomplet reste refusé par la base. Ne jamais fabriquer une source vide pour
+contourner une panne.
 
 Examiner `snapshot/review-ID_DRY_RUN/preparation.json` et les 35 sources du manifeste, les compteurs/rejets,
 les échantillons et les UUID/empreintes pré-import décrits dans la recette ci-dessus. Après ce

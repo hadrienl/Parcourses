@@ -73,7 +73,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Préparer les extractions (aucune écriture en base)
         id: prepare
-        if: env.MODE != 'health' && inputs.resume_run == ''
+        if: env.MODE != 'health' && (inputs.resume_run == '' || env.MODE == 'dry-run')
         run: python scripts/store_sync/sync.py prepare --output snapshot
       - name: Conserver le manifeste et les compteurs sans secrets
         if: always() && env.MODE != 'health'
