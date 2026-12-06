@@ -22,7 +22,7 @@ Comme `ios/Parcourses/Features/Lists/ListsView.swift` : connexion dans la barre 
 
 - Émulateur : compact, gestes et trois boutons ; les deux actions sont accessibles. Ouverture de la connexion puis vérification du code sur serveur factice ; création effective d'une liste et retour à l'accueil.
 - Compte e-mail simulé localement : session de test `ticket161@example.test`, serveur factice exclusivement `127.0.0.1:5161`, redirection ADB limitée à `emulator-5580`. Ce test valide l'affichage connecté, pas l'intégration de l'authentification distante.
-- Texte système à 200 % : création et connexion visibles, contenu central défilable jusqu'à la fin du message.
+- Texte système à 200 % : création et connexion visibles ; contrôle supplémentaire à 360 × 480 dp, défilement effectif jusqu’à la fin du message (ScrollView observée par UI Automator).
 - Tests Compose : géométrie compacte (création pleine largeur, connexion unique et distincte), clic connexion et état e-mail ; les tests existants couvrent création et reconnexion. La géométrie compacte est séparée des tests de dialogues pour éviter une boucle du moteur texte Robolectric lors de l'ouverture d'un TextField dans cette configuration.
 - Relecture indépendante : risque initial de contrainte de hauteur corrigé ; aucune autre anomalie bloquante relevée.
 
@@ -30,4 +30,5 @@ Les APK de test sont construits depuis les sources avec une clé publique factic
 
 ![Compte connecté](after-compact-connected.png)
 ![Accueil avec liste](after-compact-with-list.png)
-![Texte à 200 %, début](after-compact-large-text.png)
+![Texte à 200 %, écran compact](after-compact-large-text.png)
+![Texte à 200 %, fenêtre courte après défilement](after-short-large-text-scrolled.png)
