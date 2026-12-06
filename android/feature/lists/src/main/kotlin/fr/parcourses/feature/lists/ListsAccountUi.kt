@@ -64,7 +64,7 @@ data class ListsAccountUi(
     /** Après confirmation : l'appareil est purgé, puis un compte anonyme vide est créé. */
     val onContinueWithoutAccount: () -> Unit = {},
 ) {
-    /** Compte anonyme, rien en cours : « Se connecter » en haut, et sous les listes pour une invitation reçue. */
+    /** Compte anonyme, rien en cours : « Se connecter » en haut et explication des invitations dans l’état vide. */
     val canSignIn: Boolean get() = entry == AccountEntry.SignIn && entryEnabled
 }
 

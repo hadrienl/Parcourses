@@ -4,16 +4,20 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
@@ -27,7 +31,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +64,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.parcourses.core.data.repository.ListSummary
@@ -221,18 +225,9 @@ fun ListsScreen(
         containerColor = colors.desk,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = { ListsTopBar(onAbout, aboutNeedsAttention, account) },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { dialog = ListDialog.Create },
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.lists_new)) },
-                containerColor = colors.accent,
-                contentColor = colors.onAccent,
-                modifier = Modifier.testTag(TAG_NEW_LIST),
-            )
-        },
+        bottomBar = { ListsCreateButton { dialog = ListDialog.Create } },
     ) { padding ->
-        TicketSheet(Modifier.padding(padding)) {
+        TicketSheet(Modifier.padding(padding).consumeWindowInsets(padding)) {
             Column(Modifier.fillMaxSize()) {
                 if (account.needsSignIn) {
                     SessionLostBanner(onReconnect = account.onSignIn, onAnonymous = { confirmingAnonymous = true })
@@ -242,7 +237,7 @@ fun ListsScreen(
                     onOpen,
                     onDialog = { dialog = it },
                     top = { InvitationsEntry(invitations) },
-                    bottom = { if (account.canSignIn) AnonymousInvitationHint(account.onSignIn) },
+                    canSignIn = account.canSignIn,
                 )
             }
         }
@@ -277,7 +272,7 @@ private fun ListsTopBar(
 ) {
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Ticket.colors.desk),
-        title = { Text(stringResource(R.string.lists_title)) },
+        title = { Text(stringResource(R.string.lists_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         actions = {
             // Toujours visible avec un serveur (#108), avant ⓘ.
             AccountButton(account)
@@ -372,7 +367,7 @@ private fun ListsBody(
     onOpen: (String) -> Unit,
     onDialog: (ListDialog) -> Unit,
     top: @Composable () -> Unit = {},
-    bottom: @Composable () -> Unit = {},
+    canSignIn: Boolean = false,
 ) {
     when {
         !state.isLoaded -> {
@@ -380,10 +375,12 @@ private fun ListsBody(
         }
 
         state.lists.isEmpty() -> {
-            Column(Modifier.fillMaxSize()) {
-                top()
-                Box(Modifier.weight(1f)) { EmptyLists() }
-                bottom()
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val viewportHeight = maxHeight
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    top()
+                    EmptyLists(canSignIn, Modifier.heightIn(min = viewportHeight))
+                }
             }
         }
 
@@ -395,16 +392,18 @@ private fun ListsBody(
                 onDelete = { onDialog(ListDialog.Delete(it)) },
                 onLeave = { onDialog(ListDialog.Leave(it)) },
                 top = top,
-                bottom = bottom,
             )
         }
     }
 }
 
 @Composable
-private fun EmptyLists() {
+private fun EmptyLists(
+    canSignIn: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
+        modifier = modifier.fillMaxWidth().padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -415,7 +414,7 @@ private fun EmptyLists() {
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            stringResource(R.string.lists_empty_body),
+            stringResource(if (canSignIn) R.string.lists_empty_body_anonymous else R.string.lists_empty_body),
             style = MaterialTheme.typography.bodyMedium,
             color = Ticket.colors.inkMuted,
             textAlign = TextAlign.Center,
@@ -431,12 +430,9 @@ private fun ListsContent(
     onDelete: (ListSummary) -> Unit,
     onLeave: (ListSummary) -> Unit,
     top: @Composable () -> Unit,
-    bottom: @Composable () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag(TAG_LISTS),
-        // Place pour le bouton flottant sous la dernière ligne.
-        contentPadding = PaddingValues(bottom = 96.dp),
     ) {
         item(key = "invitations", contentType = "invitations") { top() }
         items(lists, key = { it.id }, contentType = { "list" }) { list ->
@@ -449,7 +445,6 @@ private fun ListsContent(
             )
             HorizontalDivider(color = Ticket.colors.paperEdge)
         }
-        item(key = "anonymous", contentType = "hint") { bottom() }
     }
 }
 
