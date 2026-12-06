@@ -1,0 +1,102 @@
+name: stores-sync
+
+on:
+  schedule:
+    # Lundi 02:17 UTC ; 03:17 Paris l'hiver, 04:17 l'été.
+    - cron: '17 2 * * 1'
+    # Surveillance indépendante, y compris si le lancement hebdomadaire est retardé.
+    - cron: '47 9 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Dry-run, import explicite ou contrôle de fraîcheur'
+        type: choice
+        options: [dry-run, apply, health]
+        default: dry-run
+      resume_run:
+        description: 'ID Actions contenant le snapshot à reprendre (vide = nouvelle extraction)'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: stores-sync-production
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # Aucun secret ni exécution de code de branche non revue.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      MODE: ${{ github.event.schedule == '47 9 * * *' && 'health' || inputs.mode || 'apply' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v6.3.0
+        with:
+          python-version: '3.12'
+      - name: Dépendances épinglées
+        run: |
+          pip install --only-binary=:all: --require-hashes -r scripts/store-sync-requirements.txt
+      - name: Vérifier la provenance du snapshot à reprendre
+        if: env.MODE != 'health' && inputs.resume_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESUME_RUN: ${{ inputs.resume_run }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          run_id = os.environ["RESUME_RUN"]
+          if not run_id.isascii() or not run_id.isdecimal():
+              raise SystemExit("Identifiant d'exécution invalide")
+          result = subprocess.run(
+              ["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{run_id}"],
+              check=True, capture_output=True, text=True,
+          )
+          run = json.loads(result.stdout)
+          if (run["head_branch"] != "main" or run["path"] != ".github/workflows/stores-sync.yml"
+                  or run["event"] not in ("schedule", "workflow_dispatch") or run["status"] != "completed"):
+              raise SystemExit("Le snapshot doit provenir de ce workflow terminé sur main")
+          PY
+      - name: Reprendre un instantané immuable
+        if: env.MODE != 'health' && inputs.resume_run != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: stores-snapshot
+          path: snapshot
+          run-id: ${{ inputs.resume_run }}
+          github-token: ${{ github.token }}
+      - name: Préparer les extractions (aucune écriture en base)
+        id: prepare
+        if: env.MODE != 'health' && inputs.resume_run == ''
+        run: python scripts/store_sync/sync.py prepare --output snapshot
+      - name: Conserver le manifeste et les compteurs sans secrets
+        if: always() && env.MODE != 'health'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: stores-snapshot
+          path: snapshot/*.json
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Appliquer l'instantané validé et journaliser en base
+        if: env.MODE == 'apply'
+        env:
+          SUPABASE_URL: https://wqqnehsbepwpsjfvdpuh.supabase.co
+          SUPABASE_SECRET_KEY: ${{ secrets.STORES_SYNC_SECRET_KEY }}
+        run: python scripts/store_sync/sync.py apply snapshot/snapshot.json
+      - name: Contrôler le dernier succès national
+        if: env.MODE == 'health'
+        env:
+          SUPABASE_URL: https://wqqnehsbepwpsjfvdpuh.supabase.co
+          SUPABASE_SECRET_KEY: ${{ secrets.STORES_SYNC_SECRET_KEY }}
+        run: python scripts/store_sync/sync.py health
+      - name: Résumé d'exploitation
+        if: always()
+        run: |
+          echo '## Synchronisation des supermarchés OSM' >> "$GITHUB_STEP_SUMMARY"
+          echo "Mode : $MODE. Consulter les étapes et l’artefact stores-snapshot pour les compteurs par territoire." >> "$GITHUB_STEP_SUMMARY"
+          echo 'Un échec de préparation ne prouve aucune fermeture : aucun magasin absent n’est effacé ni masqué.' >> "$GITHUB_STEP_SUMMARY"
