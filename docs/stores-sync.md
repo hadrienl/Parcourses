@@ -308,9 +308,11 @@ gh workflow run stores-sync.yml --repo hadrienl/Parcourses --ref main \
 
 Ce nouveau dry-run revalide les sources fraîches de l’artefact et ne réextrait que les sources
 manquantes ou invalides. Conserver son **nouvel ID** après succès pour l’application.
-Une reprise en `mode=apply` conserve au contraire l’instantané immuable sans extraction ;
-un artefact incomplet reste refusé par la base. Ne jamais fabriquer une source vide pour
-contourner une panne.
+Une reprise en `mode=apply` conserve au contraire l’instantané immuable sans extraction.
+**N’appliquer que le nouvel artefact complet :** les RPC autorisent un import partiel et peuvent
+en écrire les lots ; `finish` le marque ensuite `partial` et le CLI échoue, sans renouveler
+le succès national. La base ne constitue donc pas un refus avant écriture d’un mauvais ID.
+Ne jamais fabriquer une source vide pour contourner une panne.
 
 Examiner `snapshot/review-ID_DRY_RUN/preparation.json` et les 35 sources du manifeste, les compteurs/rejets,
 les échantillons et les UUID/empreintes pré-import décrits dans la recette ci-dessus. Après ce
