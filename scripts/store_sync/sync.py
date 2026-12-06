@@ -13,6 +13,7 @@ from pathlib import Path
 import random
 import re
 import sys
+import stat
 import tempfile
 import time
 import urllib.error
@@ -454,15 +455,27 @@ def validate_source(source):
 SNAPSHOT_TEMP_ROOT = Path(tempfile.gettempdir()).resolve() / "parcourses-store-sync"
 
 
+def require_private_cache():
+    try:
+        SNAPSHOT_TEMP_ROOT.mkdir(mode=0o700, exist_ok=True)
+        metadata = SNAPSHOT_TEMP_ROOT.lstat()
+    except OSError:
+        raise SyncError("snapshot_cache_unavailable") from None
+    if (
+        not stat.S_ISDIR(metadata.st_mode)
+        or metadata.st_uid != os.getuid()
+        or metadata.st_mode & 0o077
+    ):
+        raise SyncError("snapshot_cache_not_private")
+
+
 def snapshot_path(path):
     resolved = Path(path).resolve()
-    roots = (
-        Path.cwd().resolve() / "snapshot",
-        SNAPSHOT_TEMP_ROOT,
-        Path("/tmp").resolve() / "parcourses-store-sync",
-    )
+    roots = (Path.cwd().resolve() / "snapshot", SNAPSHOT_TEMP_ROOT)
     if not any(resolved.is_relative_to(root) for root in roots):
         raise SyncError("snapshot_path_outside_allowed_roots")
+    if resolved.is_relative_to(SNAPSHOT_TEMP_ROOT):
+        require_private_cache()
     return resolved
 
 

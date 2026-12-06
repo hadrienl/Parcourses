@@ -236,12 +236,23 @@ class GeometryTests(unittest.TestCase):
 
 class PathTests(unittest.TestCase):
     def test_cli_paths_cannot_escape_snapshot_roots(self):
+        outside = Path.home() / ".store-sync-denied" / "snapshot.json"
         with patch.object(sync, "request") as remote:
             with self.assertRaisesRegex(sync.SyncError, "outside_allowed_roots"):
-                sync.prepare(Path("/tmp/unrelated-output"))
+                sync.prepare(outside)
             remote.assert_not_called()
         with self.assertRaisesRegex(sync.SyncError, "outside_allowed_roots"):
-            sync.read_snapshot(Path.home() / ".config/parcourses/supabase.env")
+            sync.read_snapshot(outside)
+
+    def test_publicly_writable_cache_is_refused(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            root.chmod(0o777)
+            with patch.object(sync, "SNAPSHOT_TEMP_ROOT", root):
+                path = root / "snapshot.json"
+                with self.assertRaisesRegex(sync.SyncError, "cache_not_private"):
+                    sync.snapshot_path(path)
+            root.chmod(0o700)
 
     def test_symlink_cannot_escape_allowed_root(self):
         sync.SNAPSHOT_TEMP_ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)

@@ -41,7 +41,7 @@ Python 3.12 et dépendances épinglées :
 ```sh
 python3.12 -m venv /tmp/parcourses-stores
 /tmp/parcourses-stores/bin/pip install --only-binary=:all: --require-hashes -r scripts/store-sync-requirements.txt
-/tmp/parcourses-stores/bin/python scripts/store_sync/sync.py prepare --output /tmp/parcourses-store-sync/national
+/tmp/parcourses-stores/bin/python scripts/store_sync/sync.py prepare --output snapshot
 ```
 
 La préparation est un dry-run sans identifiant Supabase. Elle télécharge successivement des
@@ -54,7 +54,8 @@ Les résultats normalisés, frontières et manifestes ne contiennent que des don
 publiques, sans métadonnées de contributeurs. Ils sont écrits atomiquement dans le dossier
 choisi, obligatoirement sous `snapshot/` dans le dépôt ou sous le dossier temporaire
 `parcourses-store-sync/`. Les chemins extérieurs et liens symboliques qui en sortent
-sont refusés avant toute lecture/écriture. Un second `prepare` réutilise les extractions valides de moins de sept jours et
+sont refusés avant toute lecture/écriture. Le cache temporaire doit appartenir à
+l’exploitant et être privé (permissions 0700), sinon il est refusé. Un second `prepare` réutilise les extractions valides de moins de sept jours et
 retente les invalides/manquantes. `--date=YYMMDD` fixe une date et `--territory=corse`
 limite une investigation. Pour un instantané national, relancer sans `--territory` : le
 fichier `snapshot.json` est assemblé à partir de tous les territoires valides. Une erreur de
@@ -68,7 +69,7 @@ Application explicite, **après revue du code et déploiement de la migration** 
 
 ```sh
 # Variables déjà injectées depuis un gestionnaire de secrets, sans les afficher.
-python scripts/store_sync/sync.py apply /tmp/parcourses-store-sync/national/snapshot.json
+python scripts/store_sync/sync.py apply snapshot/snapshot.json
 python scripts/store_sync/sync.py health
 ```
 
