@@ -5,6 +5,10 @@ Palette de l'icône existante : or `#DDB454`, marine `#202A43`, ivoire `#FFF7E8`
 Illustrations produites avec le skill imagegen et l'outil intégré `image_gen`, puis inspectées et ajustées.
 Le plan illustre l'ordre des rayons ; ce n'est pas une fonctionnalité de cartographie affichée dans l'app.
 
+![En-tête final Parcourses](parcourses-header.png)
+
+[Composition marketing grand format](parcourses-marketing.png) · [Visuel de recherche](parcourses-search.png)
+
 | Fichier | Pixels | Destination et rôle |
 | --- | --- | --- |
 | `parcourses-marketing.png` | 1536 × 1024 | Composition marketing approuvée, grand plan et marque ; aperçu réutilisable hors stores |
@@ -72,6 +76,13 @@ Images traitées en `PREPARE_FOR_SUBMISSION`, placements `ACTIVE` : cela indique
 retirés ; leurs images restent dans la bibliothèque, sans utilisation sur la fiche. Les cinq captures originales
 restent après la nouvelle première image. Aucun appel de soumission ni publication effectué.
 
+Contrôle de suivi en lecture seule : les trois images finales ont toujours terminé leur traitement et les huit
+placements sont `ACTIVE`. Avec les filtres `APP_SCREENSHOT`, `IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE` et le tri
+`placementGroupPosition`, l'ordre enregistré est **00-parcours, 01-liste-triee, 03-mode-courses, 05-saisie,
+04-liste-partagee, 02-magasin**. Le tri local des noms ci-dessous ne décrit donc pas l'ordre distant actuel.
+La relation `build` de la version est toujours vide. Aucun changement dans les stores lors de ce suivi ; Google
+Play est en revue et doit rester intact.
+
 Derniers prérequis concrets à la revue :
 
 1. Sélectionner le build à examiner : relation `build` de la version 0.1.0 actuellement vide. Le build 2 est
@@ -105,6 +116,8 @@ Voir la [documentation du commit Google](https://developers.google.com/android-p
 - API Apple : traitement des trois images finales, présence des huit placements (six captures, en-tête,
   recherche), première capture et ordre des cinq suivantes vérifiés après écriture.
 - Relecture locale des documents, destinations, prompts et diff ; `git diff --check`.
+- Relecture indépendante du diff et des deux posters : aucun point bloquant. Suggestion de qualité pour une
+  prochaine itération : insérer les captures réelles de façon déterministe plutôt que recomposer l'interface.
 
 ## Régénération des captures
 
