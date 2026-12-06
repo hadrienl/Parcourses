@@ -45,3 +45,6 @@ android/vendor/bundle/
 # Caches Python locaux.
 __pycache__/
 *.pyc
+
+# Instantanés publics OSM générés localement.
+snapshot/

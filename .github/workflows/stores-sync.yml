@@ -40,7 +40,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Dépendances épinglées
-        run: pip install -r scripts/store-sync-requirements.txt
+        run: |
+          pip install --only-binary=:all: --require-hashes -r scripts/store-sync-requirements.txt
       - name: Vérifier la provenance du snapshot à reprendre
         if: env.MODE != 'health' && inputs.resume_run != ''
         env:

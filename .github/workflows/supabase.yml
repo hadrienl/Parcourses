@@ -89,7 +89,7 @@ jobs:
 
       - name: Import OSM national (normalisation, reprise, retries sans réseau)
         run: |
-          pip install -r scripts/store-sync-requirements.txt
+          pip install --only-binary=:all: --require-hashes -r scripts/store-sync-requirements.txt
           python3 -m unittest discover -s scripts/store_sync -p 'test_*.py'
 
       - name: Catalogue de départ conforme à shared/catalog et au classifieur

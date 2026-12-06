@@ -40,7 +40,7 @@ alter table fixture add column manifest jsonb;
 update fixture set manifest=jsonb_build_object('version',1,
   'sources',jsonb_build_array(jsonb_build_object('code','corse','count',1,'rejected',0,
     'source_at', rows->0->>'source_at','empty_verified',false)),
-  'batches','[{"count":1}]'::jsonb);
+  'batches','[{"count":1}]'::jsonb) where manifest is null;
 select public.store_sync_begin(repeat('a',64), manifest, owner)->>'id' as run_id from fixture \gset
 select is((select next_batch from store_sync.runs where id=:'run_id'),0,'checkpoint initial');
 select throws_ok(format('select public.store_sync_begin(%L,%L,%L)',repeat('b',64),manifest,gen_random_uuid()),
@@ -69,7 +69,7 @@ select is((select processed from store_sync.runs where id=:'run_id'),1,'replay n
 
 -- Une interruption libère le travail à échéance du bail, sans perdre le checkpoint.
 update store_sync.lease set expires_at=now()-interval '1 second';
-update fixture set owner=gen_random_uuid();
+update fixture set owner=gen_random_uuid() where owner is not null;
 select is((select public.store_sync_begin(repeat('a',64),manifest,owner)->>'next_batch' from fixture),'1','reprise après expiration du bail');
 select is((select public.store_sync_finish(:'run_id',owner)->>'status' from fixture),'partial','Corse seule jamais succès national');
 select is((select public.store_sync_finish(:'run_id',owner)->>'status' from fixture),'partial','fin idempotente');
