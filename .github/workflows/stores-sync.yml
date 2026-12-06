@@ -30,6 +30,7 @@ jobs:
   sync:
     # Aucun secret ni exécution de code de branche non revue.
     if: github.ref == 'refs/heads/main'
+    environment: stores-production
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:

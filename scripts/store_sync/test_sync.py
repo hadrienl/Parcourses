@@ -111,7 +111,7 @@ class SnapshotTests(unittest.TestCase):
 
         sync.apply(self.path, Client())
         self.assertEqual(calls[1][1]["p_batch"], 1)
-        self.assertEqual(calls[1][1]["p_rows"], batches[1])
+        self.assertEqual(calls[1][1]["p_payload"], sync.canonical(batches[1]).decode())
         self.assertEqual(calls[0][1]["p_digest"], sync.digest(manifest))
 
     def test_completed_run_does_not_write_again(self):

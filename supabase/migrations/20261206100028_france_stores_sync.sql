@@ -50,29 +50,67 @@ $$;
 revoke all on function store_sync.expected_codes() from public, anon, authenticated;
 grant execute on function store_sync.expected_codes() to service_role;
 
+-- Empreinte du texte reçu : pas de recanonicalisation JSONB des flottants.
+create or replace function store_sync.payload_digest(p_payload text)
+returns text language sql immutable strict set search_path = '' as $$
+  select pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p_payload, 'UTF8')), 'hex');
+$$;
+revoke all on function store_sync.payload_digest(text) from public, anon, authenticated;
+grant execute on function store_sync.payload_digest(text) to service_role;
+
+-- Identité commune au client Python et à Postgres : entier JSON sûr, jamais une string.
+create or replace function store_sync.valid_osm_id(p_id jsonb)
+returns boolean language sql immutable strict set search_path = '' as $$
+  select case when jsonb_typeof(p_id) = 'number' and p_id #>> '{}' ~ '^[1-9][0-9]*$'
+    then (p_id #>> '{}')::numeric <= 9007199254740991 else false end;
+$$;
+revoke all on function store_sync.valid_osm_id(jsonb) from public, anon, authenticated;
+grant execute on function store_sync.valid_osm_id(jsonb) to service_role;
+
 -- Invoker : pas de contournement RLS ni de SECURITY DEFINER exposé.
-create or replace function public.store_sync_begin(p_digest text, p_manifest jsonb, p_owner uuid)
+create or replace function public.store_sync_begin(p_digest text, p_manifest text, p_owner uuid)
 returns jsonb language plpgsql security invoker set search_path = '' as $$
 declare
   v_run store_sync.runs;
+  v_manifest jsonb;
   v_source jsonb;
   v_previous integer;
   v_lease store_sync.lease;
 begin
+  if store_sync.payload_digest(p_manifest) is distinct from p_digest then
+    raise exception 'manifest_digest_mismatch' using errcode = '22023';
+  end if;
+  v_manifest := p_manifest::jsonb;
   if p_owner is null or p_digest is null or p_digest !~ '^[0-9a-f]{64}$'
-     or p_manifest ->> 'version' is distinct from '1'
-     or jsonb_typeof(p_manifest -> 'sources') is distinct from 'array'
-     or jsonb_typeof(p_manifest -> 'batches') is distinct from 'array'
-     or jsonb_array_length(p_manifest -> 'sources') = 0
-     or jsonb_array_length(p_manifest -> 'batches') = 0 then
+     or v_manifest ->> 'version' is distinct from '1'
+     or jsonb_typeof(v_manifest -> 'sources') is distinct from 'array'
+     or jsonb_typeof(v_manifest -> 'batches') is distinct from 'array'
+     or jsonb_array_length(v_manifest -> 'sources') = 0
+     or jsonb_array_length(v_manifest -> 'batches') = 0 then
     raise exception 'invalid_manifest' using errcode = '22023';
   end if;
-  if (select count(distinct value ->> 'code') from jsonb_array_elements(p_manifest -> 'sources'))
-     <> jsonb_array_length(p_manifest -> 'sources') then
+  if (select count(distinct value ->> 'code') from jsonb_array_elements(v_manifest -> 'sources'))
+     <> jsonb_array_length(v_manifest -> 'sources') then
     raise exception 'duplicate_territory' using errcode = '22023';
   end if;
+  if exists (
+    select 1 from jsonb_array_elements(v_manifest -> 'batches') as b
+    where b ->> 'count' is null or not ((b ->> 'count')::integer between 1 and 500)
+       or b ->> 'sha256' is null or b ->> 'sha256' !~ '^[0-9a-f]{64}$'
+  ) or (select sum((b ->> 'count')::integer) from jsonb_array_elements(v_manifest -> 'batches') as b)
+    is distinct from (select sum((x ->> 'count')::integer) from jsonb_array_elements(v_manifest -> 'sources') as x) then
+    raise exception 'manifest_count_mismatch' using errcode = '22023';
+  end if;
+  -- La baseline et le bail doivent appartenir au même ordre de sérialisation.
+  select * into v_lease from store_sync.lease where singleton for update;
+  if v_lease.expires_at > now() and (
+    v_lease.owner is distinct from p_owner or v_lease.run_id is distinct from
+      (select id from store_sync.runs where digest = p_digest)
+  ) then
+    raise exception 'sync_busy' using errcode = '55P03';
+  end if;
   -- Même un lancement manuel ne peut ignorer les garde-fous de fraîcheur/volume.
-  for v_source in select value from jsonb_array_elements(p_manifest -> 'sources') loop
+  for v_source in select value from jsonb_array_elements(v_manifest -> 'sources') loop
     if v_source ->> 'code' is null or not (v_source ->> 'code' = any(store_sync.expected_codes()))
        or v_source ->> 'source_at' is null or v_source ->> 'count' is null
        or v_source ->> 'rejected' is null or (v_source ->> 'rejected')::integer <> 0
@@ -92,15 +130,10 @@ begin
       raise exception 'source_volume_drop' using errcode = '22023';
     end if;
   end loop;
-  -- Verrou global : la transaction de début et chaque lot se sérialisent sur cette ligne.
-  select * into v_lease from store_sync.lease where singleton for update;
-  if v_lease.expires_at > now() and v_lease.owner is distinct from p_owner then
-    raise exception 'sync_busy' using errcode = '55P03';
-  end if;
-  insert into store_sync.runs (digest, manifest) values (p_digest, p_manifest)
+  insert into store_sync.runs (digest, manifest) values (p_digest, v_manifest)
   on conflict (digest) do nothing;
   select * into v_run from store_sync.runs where digest = p_digest;
-  if v_run.manifest <> p_manifest then
+  if v_run.manifest <> v_manifest then
     raise exception 'manifest_changed' using errcode = '22023';
   end if;
   if v_run.status = 'running' then
@@ -111,10 +144,11 @@ begin
 end;
 $$;
 
-create or replace function public.store_sync_batch(p_run uuid, p_owner uuid, p_batch integer, p_rows jsonb)
+create or replace function public.store_sync_batch(p_run uuid, p_owner uuid, p_batch integer, p_payload text)
 returns integer language plpgsql security invoker set search_path = '' as $$
 declare
   v_run store_sync.runs;
+  v_rows jsonb;
   v_count integer;
   v_inserted integer;
   v_expected jsonb;
@@ -123,25 +157,32 @@ begin
     and expires_at > now() for update;
   if not found then raise exception 'lease_lost' using errcode = '55P03'; end if;
   select * into strict v_run from store_sync.runs where id = p_run for update;
+  v_expected := v_run.manifest -> 'batches' -> p_batch;
+  if p_batch is null or p_batch < 0 or v_expected is null then
+    raise exception 'batch_out_of_order' using errcode = '22023';
+  end if;
+  if store_sync.payload_digest(p_payload) is distinct from v_expected ->> 'sha256' then
+    raise exception 'batch_digest_mismatch' using errcode = '22023';
+  end if;
+  v_rows := p_payload::jsonb;
   if p_batch < v_run.next_batch then
-    if exists (select 1 from store_sync.batches where run_id = p_run and batch_no = p_batch and payload = p_rows) then
+    if exists (select 1 from store_sync.batches where run_id = p_run and batch_no = p_batch and payload = v_rows) then
       return v_run.next_batch;
     end if;
     raise exception 'batch_changed' using errcode = '22023';
   end if;
-  v_expected := v_run.manifest -> 'batches' -> p_batch;
   if v_run.status <> 'running' or p_batch <> v_run.next_batch or v_expected is null
-     or jsonb_typeof(p_rows) is distinct from 'array' then
+     or jsonb_typeof(v_rows) is distinct from 'array' then
     raise exception 'batch_out_of_order' using errcode = '22023';
   end if;
-  v_count := jsonb_array_length(p_rows);
+  v_count := jsonb_array_length(v_rows);
   if v_count < 1 or v_count > 500 or v_count <> (v_expected ->> 'count')::integer then
     raise exception 'invalid_batch_size' using errcode = '22023';
   end if;
   if exists (
-    select 1 from jsonb_array_elements(p_rows) as x
+    select 1 from jsonb_array_elements(v_rows) as x
     where (x ->> 'osm_type') not in ('node', 'way', 'relation')
-       or (x ->> 'osm_id')::bigint <= 0 or x ->> 'osm_id' is null
+       or not coalesce(store_sync.valid_osm_id(x -> 'osm_id'), false)
        or x ->> 'osm_type' is null or nullif(btrim(x ->> 'name'), '') is null
        or not coalesce((x ->> 'lat')::double precision between -90 and 90, false)
        or not coalesce((x ->> 'lng')::double precision between -180 and 180, false)
@@ -150,20 +191,43 @@ begin
          where s ->> 'code' = x ->> 'territory' and s ->> 'source_at' = x ->> 'source_at'
        )
   ) then raise exception 'invalid_store' using errcode = '22023'; end if;
-  select count(*) into v_inserted from jsonb_array_elements(p_rows) as x
+  if (select count(distinct (x ->> 'osm_type', x ->> 'osm_id')) from jsonb_array_elements(v_rows) as x) <> v_count
+     or exists (
+       select 1 from store_sync.batches as b cross join lateral jsonb_array_elements(b.payload) as old_row
+       join jsonb_array_elements(v_rows) as new_row
+         on old_row ->> 'osm_type' = new_row ->> 'osm_type' and old_row ->> 'osm_id' = new_row ->> 'osm_id'
+       where b.run_id = p_run
+     ) then
+    raise exception 'duplicate_store_identity' using errcode = '22023';
+  end if;
+  -- Budget par territoire : un lot ne peut consommer le compteur d'une autre source.
+  if exists (
+    with counts as (
+      select x ->> 'territory' as code, count(*) as n
+      from (
+        select value as x from jsonb_array_elements(v_rows)
+        union all
+        select x from store_sync.batches as b cross join lateral jsonb_array_elements(b.payload) as x
+        where b.run_id = p_run
+      ) as combined group by x ->> 'territory'
+    )
+    select 1 from counts as c join jsonb_array_elements(v_run.manifest -> 'sources') as source
+      on source ->> 'code' = c.code where c.n > (source ->> 'count')::integer
+  ) then raise exception 'source_count_mismatch' using errcode = '22023'; end if;
+  select count(*) into v_inserted from jsonb_array_elements(v_rows) as x
   where not exists (select 1 from public.stores as s
     where s.osm_type = x ->> 'osm_type' and s.osm_id = (x ->> 'osm_id')::bigint);
   insert into public.stores (osm_type, osm_id, name, chain, address, location, osm_seen_at)
   select x ->> 'osm_type', (x ->> 'osm_id')::bigint, x ->> 'name', x ->> 'chain', x ->> 'address',
     extensions.st_setsrid(extensions.st_makepoint((x ->> 'lng')::double precision, (x ->> 'lat')::double precision), 4326)::extensions.geography,
     (x ->> 'source_at')::timestamptz
-  from jsonb_array_elements(p_rows) as x
+  from jsonb_array_elements(v_rows) as x
   on conflict (osm_type, osm_id) do update set
     name = excluded.name, chain = excluded.chain, address = excluded.address,
     location = excluded.location, osm_seen_at = excluded.osm_seen_at
   -- Une ancienne reprise ne doit pas écraser un instantané plus récent.
   where public.stores.osm_seen_at is null or public.stores.osm_seen_at <= excluded.osm_seen_at;
-  insert into store_sync.batches (run_id, batch_no, payload) values (p_run, p_batch, p_rows);
+  insert into store_sync.batches (run_id, batch_no, payload) values (p_run, p_batch, v_rows);
   update store_sync.runs set next_batch = next_batch + 1, processed = processed + v_count,
     inserted = inserted + v_inserted, updated_at = now() where id = p_run;
   update store_sync.lease set expires_at = now() + interval '15 minutes' where singleton;
@@ -178,15 +242,23 @@ declare
   v_national boolean;
   v_absent integer;
 begin
-  select * into strict v_run from store_sync.runs where id = p_run;
+  perform 1 from store_sync.lease where singleton for update;
+  select * into strict v_run from store_sync.runs where id = p_run for update;
   if v_run.status <> 'running' then return to_jsonb(v_run) - 'manifest'; end if;
   perform 1 from store_sync.lease where singleton and run_id = p_run and owner = p_owner
-    and expires_at > now() for update;
+    and expires_at > now();
   if not found then raise exception 'lease_lost' using errcode = '55P03'; end if;
   if v_run.next_batch <> jsonb_array_length(v_run.manifest -> 'batches')
      or v_run.processed <> (select sum((s ->> 'count')::integer) from jsonb_array_elements(v_run.manifest -> 'sources') as s) then
     raise exception 'incomplete_run' using errcode = '22023';
   end if;
+  if exists (
+    select 1 from jsonb_array_elements(v_run.manifest -> 'sources') as source
+    where (source ->> 'count')::integer <> (
+      select count(*) from store_sync.batches as b cross join lateral jsonb_array_elements(b.payload) as x
+      where b.run_id = p_run and x ->> 'territory' = source ->> 'code'
+    )
+  ) then raise exception 'source_count_mismatch' using errcode = '22023'; end if;
   -- Liste contrôlée côté serveur : un manifeste partiel ne donne jamais un succès national.
   select array_agg(s ->> 'code' order by s ->> 'code') = store_sync.expected_codes() into v_national from jsonb_array_elements(v_run.manifest -> 'sources') as s;
   if v_national then
@@ -213,12 +285,12 @@ returns jsonb language sql stable security invoker set search_path = '' as $$
     'healthy', coalesce(max(finished_at) > now() - interval '9 days', false))
   from store_sync.runs where status = 'succeeded';
 $$;
-revoke all on function public.store_sync_begin(text, jsonb, uuid) from public, anon, authenticated;
-revoke all on function public.store_sync_batch(uuid, uuid, integer, jsonb) from public, anon, authenticated;
+revoke all on function public.store_sync_begin(text, text, uuid) from public, anon, authenticated;
+revoke all on function public.store_sync_batch(uuid, uuid, integer, text) from public, anon, authenticated;
 revoke all on function public.store_sync_finish(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.store_sync_health() from public, anon, authenticated;
-grant execute on function public.store_sync_begin(text, jsonb, uuid) to service_role;
-grant execute on function public.store_sync_batch(uuid, uuid, integer, jsonb) to service_role;
+grant execute on function public.store_sync_begin(text, text, uuid) to service_role;
+grant execute on function public.store_sync_batch(uuid, uuid, integer, text) to service_role;
 grant execute on function public.store_sync_finish(uuid, uuid) to service_role;
 grant execute on function public.store_sync_health() to service_role;
 

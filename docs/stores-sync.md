@@ -95,7 +95,12 @@ Workflow `.github/workflows/stores-sync.yml`, actif **sur main seulement après 
   Timeout 180 minutes ; artefacts conservés 30 jours. Une reprise doit intervenir tant que
   les sources ont moins de sept jours, sinon préparer un nouvel instantané.
 
-Configurer le secret de dépôt **`STORES_SYNC_SECRET_KEY`** avant le premier déclenchement.
+Créer l’Environment **`stores-production`**, limité par une règle GitHub externe au YAML à la
+seule branche **`main`**, puis y configurer **`STORES_SYNC_SECRET_KEY`**. Ne jamais placer ce
+secret au niveau du dépôt : un workflow modifié sur une autre branche pourrait alors le lire.
+Aucun reviewer ni délai par exécution n’est nécessaire : l’accord porte sur la fusion du code,
+puis la routine doit rester autonome. Une référence `environment:` dans le YAML ne suffit pas
+à créer la restriction ; sans provisionnement, GitHub peut créer un Environment non protégé.
 Les droits GitHub sont limités à la lecture du code et des artefacts. Aucun secret n'est
 fourni lors de la préparation ; le workflow refuse les branches autres que main.
 
@@ -116,15 +121,26 @@ accès au schéma.
 `store_sync.runs` conserve le manifeste, son empreinte, le checkpoint `next_batch`, les
 compteurs processed/inserted et les dates. `store_sync.batches` conserve les lignes publiques
 confirmées. Le lot (500 lignes maximum) et son checkpoint sont committés dans la même
-transaction. Un replay identique n'écrit ni ne recompte ; un replay altéré est refusé.
+transaction. Les RPC reçoivent le JSON canonique sous forme de texte et recalculent son
+SHA-256 avant parsing/upsert : aucune divergence de sérialisation des flottants ou d’Unicode
+entre Python et JSONB. Les empreintes du manifeste et de chaque lot sont vérifiées côté
+serveur, y compris si elles sont absentes/NULL. Les identités OSM doivent être des entiers
+JSON positifs sûrs ; les strings numériques et doublons inter-lots sont refusés.
+Un replay identique n'écrit ni ne recompte ; un replay altéré est refusé.
 `store_sync.lease` sérialise les écritures et expire après 15 minutes sans lot confirmé.
+Un replay d’un ancien run déjà terminé reste soumis aux contrôles client de fraîcheur et
+aux garde-fous courants de baseline. Après une forte croissance de celle-ci, il peut être refusé
+alors que le run historique est déjà terminé ; cela ne réécrit rien et ne renouvelle pas son
+`finished_at` ni le health. Consulter alors le run historique au lieu de conclure à son échec.
 Après un crash, attendre cette expiration puis relancer avec le même artefact. Aucun
 checkpoint local à retrouver ou à modifier à la main.
 
 Un run `running` dont le bail a expiré est interrompu, pas un succès. `partial` signifie
 que tous les lots du manifeste partiel sont confirmés ; cela ne rafraîchit pas le health
 national. `succeeded` exige les 35 codes de territoire attendus, la fin des lots et des
-compteurs cohérents. Les refus (source >7 jours, rejets, baisse >20 % par rapport à la
+compteurs cohérents **pour chaque source**. La baseline de volume est lue sous le même verrou
+global que le bail ; `finish` prend ce verrou puis relit le checkpoint du run. Deux tests
+multi-sessions PostgreSQL vérifient ces attentes avec des commits concurrents réels. Les refus (source >7 jours, rejets, baisse >20 % par rapport à la
 précédente extraction réussie, territoire vide inattendu) ne sont pas contournables par
 un simple mode apply. Examiner la cause et proposer un changement revu si le filtre ou
 la couverture doit évoluer.
@@ -153,6 +169,15 @@ where r.id = '<run UUID>';
 
 Aucune rétention destructive du journal n'est activée ; sa croissance est à surveiller.
 Les données des runs contiennent uniquement des informations publiques OSM et des compteurs.
+L’instantané actuel représente environ 3 Mo de JSON normalisé, soit un ordre de grandeur de
+150 Mo/an avant compression JSONB et surcoût des index si chaque semaine est conservée.
+Une future rétention devra garder les manifestes/checkpoints utiles et ne toucher aucun magasin.
+
+La reprise Actions avec `resume_run` importe le snapshot existant tel quel. Si sa préparation
+était partielle, elle ne télécharge pas les territoires manquants et ne peut pas produire un
+succès national. Relancer un dry-run complet ; pour réutiliser les fichiers normalisés déjà
+validés, télécharger l’artefact dans `snapshot/` puis exécuter `prepare --output snapshot` depuis
+le code main relu : cela produit un **nouveau** manifeste, distinct de la reprise immuable.
 
 ## Mise en production et recette
 
@@ -178,6 +203,127 @@ Les données des runs contiennent uniquement des informations publiques OSM et d
 
 L'ancien `scripts/import-osm-stores.ts` reste l'outil départemental historique/seed SQL.
 Il ne constitue ni une synchronisation nationale ni le mécanisme de reprise de #157.
+
+## Commandes après accord de fusion (non exécutées avant cet accord)
+
+Exécuter depuis un checkout propre de `main` contenant la PR fusionnée et relue.
+Ne pas appliquer directement le SQL de la branche. Les seules valeurs à remplacer ci-dessous
+sont les ID de runs, connus seulement lors du déclenchement. Les commandes ont été vérifiées
+contre les aides CLI et la documentation ; les opérations de production restent à exécuter.
+
+### 1. Migration, sans seeds ni changements Vault
+
+```sh
+set +x
+set -a
+. "$HOME/.config/parcourses/supabase.env"
+set +a
+test "$SUPABASE_PROJECT_REF" = wqqnehsbepwpsjfvdpuh
+supabase db push --project-ref wqqnehsbepwpsjfvdpuh --skip-vault --dry-run
+```
+
+La prévisualisation doit annoncer seulement `20261206100028_france_stores_sync.sql`.
+Si d’autres migrations sont présentes, arrêter et les faire examiner. Après ce contrôle :
+
+```sh
+supabase db push --project-ref wqqnehsbepwpsjfvdpuh --skip-vault --yes
+supabase db query --project-ref wqqnehsbepwpsjfvdpuh \
+  "select proname,pg_get_function_identity_arguments(oid),prosecdef from pg_proc where pronamespace='public'::regnamespace and proname like 'store_sync_%';"
+supabase db query --project-ref wqqnehsbepwpsjfvdpuh \
+  "select relname,relrowsecurity from pg_class where relnamespace='store_sync'::regnamespace and relkind='r';"
+```
+
+Les quatre RPC sont invoker (`prosecdef=false`) ; `begin` et `batch` doivent avoir les nouveaux
+arguments texte, sans ancienne surcharge JSONB. La production n’a encore jamais eu la migration,
+mais une pile de développement ayant chargé une ancienne version doit être reconstruite.
+
+### 2. Environment main-only puis secret
+
+```sh
+gh api --method PUT repos/hadrienl/Parcourses/environments/stores-production \
+  --input - <<'JSON'
+{"wait_timer":0,"reviewers":[],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+JSON
+gh api --method POST repos/hadrienl/Parcourses/environments/stores-production/deployment-branch-policies \
+  -f name=main -f type=branch
+gh api repos/hadrienl/Parcourses/environments/stores-production \
+  --jq '{name,deployment_branch_policy,protection_rules}'
+gh api repos/hadrienl/Parcourses/environments/stores-production/deployment-branch-policies \
+  --jq '.branch_policies'
+```
+
+Vérifier **avant tout secret** : politique personnalisée activée, une seule règle `main`
+de type `branch`, aucun wildcard ni tag autorisé, aucun reviewer/délai bloquant la routine.
+La création d’une règle existante peut retourner une redirection 303 : relire alors les règles,
+ne pas en déduire une protection correcte sans inspection. Une règle de déploiement main-only
+ne protège pas elle-même la branche main contre les pushes directs : la discipline de revue
+et l’accord du coordinateur restent nécessaires (main n’avait pas de branch protection au
+moment de cette revue, aucune configuration de branche n’a été modifiée ici).
+
+Créer une clé Supabase secrète **nommée `stores-sync`** dans Settings → API Keys (aucune
+rotation de clé existante), puis utiliser la saisie masquée de `gh`, jamais un argument `--body` :
+
+```sh
+gh secret set STORES_SYNC_SECRET_KEY --env stores-production --repo hadrienl/Parcourses
+gh secret list --env stores-production --repo hadrienl/Parcourses
+gh secret list --repo hadrienl/Parcourses
+```
+
+Le dernier résultat ne doit contenir **aucun secret de dépôt homonyme**. S’il en existe un,
+le retirer après avoir vérifié que la clé d’Environment est configurée :
+
+```sh
+gh secret delete STORES_SYNC_SECRET_KEY --repo hadrienl/Parcourses
+```
+
+Ne jamais importer le PAT de gestion, le mot de passe DB ni le fichier `supabase.env` dans GitHub.
+La clé `stores-sync` reste une clé service_role à large portée ; l’Environment restreint les
+branches pouvant y accéder, pas les privilèges SQL de cette clé. La création de clé et le
+provisionnement de l’Environment n’ont pas été exercés dans cette revue.
+
+### 3. Activer, préparer, importer, contrôler
+
+```sh
+gh workflow enable stores-sync.yml --repo hadrienl/Parcourses
+gh api repos/hadrienl/Parcourses/actions/workflows/stores-sync.yml --jq '{id,path,state}'
+gh workflow view stores-sync.yml --repo hadrienl/Parcourses --ref main --yaml
+gh workflow run stores-sync.yml --repo hadrienl/Parcourses --ref main -f mode=dry-run
+```
+
+Le workflow doit être `active` et le YAML main doit contenir les deux cron et
+`environment: stores-production`. L’URL du lancement manuel donne `ID_DRY_RUN` ; conserver
+cet ID précis (ne pas choisir arbitrairement « le dernier run »). Puis :
+
+```sh
+gh run watch ID_DRY_RUN --repo hadrienl/Parcourses --exit-status --interval 30
+gh run download ID_DRY_RUN --repo hadrienl/Parcourses --name stores-snapshot --dir snapshot/review-ID_DRY_RUN
+```
+
+Examiner `snapshot/review-ID_DRY_RUN/preparation.json` et les 35 sources du manifeste, les compteurs/rejets,
+les échantillons et les UUID/empreintes pré-import décrits dans la recette ci-dessus. Après ce
+contrôle de sûreté de l’instantané, l’import autorisé réutilise exactement cet artefact :
+
+```sh
+gh workflow run stores-sync.yml --repo hadrienl/Parcourses --ref main \
+  -f mode=apply -f resume_run=ID_DRY_RUN
+gh run watch ID_APPLY --repo hadrienl/Parcourses --exit-status --interval 30
+gh workflow run stores-sync.yml --repo hadrienl/Parcourses --ref main -f mode=health
+gh run watch ID_HEALTH --repo hadrienl/Parcourses --exit-status --interval 30
+supabase db query --project-ref wqqnehsbepwpsjfvdpuh "select public.store_sync_health();"
+supabase db query --project-ref wqqnehsbepwpsjfvdpuh \
+  "select id,status,processed,inserted,absent_candidates,finished_at from store_sync.runs order by started_at desc limit 5;"
+supabase db query --project-ref wqqnehsbepwpsjfvdpuh "select count(*) as stores from public.stores;"
+```
+
+`ID_APPLY` et `ID_HEALTH` viennent de leurs URL respectives. Attendre `succeeded`,
+`healthy=true`, la recette de préservation/proximité et le workflow `active` avant de conclure
+à l’activation. Les cron sont lundi 02:17 UTC et quotidien 09:47 UTC ; un déclenchement manuel
+réussi prouve le chemin de traitement, pas encore l’exécution du premier lundi. Le premier
+run `event=schedule` devra ensuite être contrôlé dans Actions.
+
+Sources : [règles d’Environment GitHub](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments),
+[politiques de branche](https://docs.github.com/en/rest/deployments/branch-policies),
+[clés Supabase nommées](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys).
 
 ## Préparation vérifiée le 6 décembre 2026 (avant déploiement)
 

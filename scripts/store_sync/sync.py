@@ -689,7 +689,11 @@ def apply(path, client=None):
     owner = str(uuid.uuid4())
     run = client.rpc(
         "store_sync_begin",
-        {"p_digest": digest(manifest), "p_manifest": manifest, "p_owner": owner},
+        {
+            "p_digest": digest(manifest),
+            "p_manifest": canonical(manifest).decode(),
+            "p_owner": owner,
+        },
     )
     if run["status"] != "running":
         print(f"snapshot déjà terminé : {run['status']}")
@@ -701,7 +705,7 @@ def apply(path, client=None):
                 "p_run": run["id"],
                 "p_owner": owner,
                 "p_batch": batch_no,
-                "p_rows": chunks[batch_no],
+                "p_payload": canonical(chunks[batch_no]).decode(),
             },
         )
         if next_batch != batch_no + 1:

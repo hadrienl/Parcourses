@@ -414,10 +414,10 @@ isOneToOne: false
 { Args: { "p_known_version"?: number,"p_store_id": string }; Returns: Json
                            },
 "store_sync_batch":
-{ Args: { "p_batch": number,"p_owner": string,"p_rows": Json,"p_run": string }; Returns: number
+{ Args: { "p_batch": number,"p_owner": string,"p_payload": string,"p_run": string }; Returns: number
                            },
 "store_sync_begin":
-{ Args: { "p_digest": string,"p_manifest": Json,"p_owner": string }; Returns: Json
+{ Args: { "p_digest": string,"p_manifest": string,"p_owner": string }; Returns: Json
                            },
 "store_sync_finish":
 { Args: { "p_owner": string,"p_run": string }; Returns: Json
