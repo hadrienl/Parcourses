@@ -143,6 +143,39 @@ class SnapshotTests(unittest.TestCase):
             with self.assertRaises(sync.SyncError):
                 sync.validate_source({**data, **changed})
 
+    def test_prepare_resumes_failed_source_without_reextracting_valid_cache(self):
+        cached = (self.root / "corse.json").read_bytes()
+        selected = ["corse", "guadeloupe"]
+        with patch.object(sync, "request", return_value=b'{"features":[]}'), patch.object(
+            sync, "prepare_territory", side_effect=sync.SyncError("http_502_exhausted")
+        ) as extract:
+            with self.assertRaisesRegex(sync.SyncError, "preparation_partial"):
+                sync.prepare(self.root, selection=selected)
+            self.assertEqual([call.args[0] for call in extract.call_args_list], ["guadeloupe"])
+        self.assertEqual((self.root / "corse.json").read_bytes(), cached)
+        self.assertEqual(
+            json.loads((self.root / "preparation.json").read_bytes())["errors"],
+            {"guadeloupe": "http_502_exhausted"},
+        )
+
+        def recover(code, locations, date, output, ids):
+            source = json.loads(cached)
+            rows = [{**self.rows[0], "osm_id": 9000, "territory": code}]
+            source.update(code=code, rows=rows, count=1, sha256=sync.digest(rows))
+            sync.save_json(output / f"{code}.json", source)
+            return ids
+
+        with patch.object(sync, "request", return_value=b'{"features":[]}'), patch.object(
+            sync, "prepare_territory", side_effect=recover
+        ) as extract:
+            sync.prepare(self.root, selection=selected)
+            self.assertEqual([call.args[0] for call in extract.call_args_list], ["guadeloupe"])
+        self.assertEqual((self.root / "corse.json").read_bytes(), cached)
+        self.assertEqual(json.loads((self.root / "preparation.json").read_bytes())["errors"], {})
+        manifest, batches = sync.read_snapshot(self.path)
+        self.assertEqual([source["code"] for source in manifest["sources"]], selected)
+        self.assertEqual(sum(map(len, batches)), 502)
+
     def test_partial_manifest_cannot_invent_missing_territory(self):
         sync.assemble(self.root, ["corse", "guadeloupe"])
         manifest, _ = sync.read_snapshot(self.path)
