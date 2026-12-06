@@ -184,6 +184,11 @@ La lane ne construit pas l'AAB : on le construit d'abord avec la commande ci-des
 
 ### La fiche
 
+La composition marketing `images/phoneScreenshots/0-parcours.png` ouvre la série avant les six captures brutes.
+La lane `screenshots` vide ce dossier : conserver cette composition et la restaurer après régénération.
+Les sources, dimensions et destinations figurent dans
+[`design/app-store/README.md`](../design/app-store/README.md).
+
 Les textes sont versionnés dans `android/fastlane/metadata/android/fr-FR/` :
 
 | Fichier | Limite |
