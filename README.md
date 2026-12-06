@@ -22,3 +22,5 @@ supabase db lint -s public --level warning
 ```
 
 Voir [docs/data-model.md](docs/data-model.md) pour le schéma, la RLS et les privilèges.
+
+Import national et routine hebdomadaire : [guide d’exploitation](docs/stores-sync.md).

@@ -14,7 +14,7 @@ select tests.authenticate_as(:'alice');
 select is((select name from public.search_stores('epicerie ete')), 'Épicerie Été', 'sans accents dans la saisie');
 select is((select name from public.search_stores('ÉPICERIE')), 'Épicerie Été', 'sans casse');
 select is((select name from public.search_stores('rue generale')), 'Épicerie Été', 'par adresse');
-select is_empty($$ select * from public.search_stores('Disparu') $$, 'magasin non revu depuis 90 jours masqué');
+select isnt_empty($$ select * from public.search_stores('Disparu') $$, 'une panne de source ne masque pas un magasin');
 select is((select name from public.search_stores('a+b &')), 'A+B & Co #1', '+ et & sont du texte');
 select is((select name from public.search_stores('co #1')), 'A+B & Co #1', '# est du texte');
 select is((select name from public.search_stores('t%_p')), 'Cent%_Pour', '% et _ sont du texte');

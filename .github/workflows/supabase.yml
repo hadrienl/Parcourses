@@ -87,6 +87,11 @@ jobs:
       - name: Réglages Auth de l'hébergé tirés de config.toml (sans réseau)
         run: python3 scripts/test_hosted_auth_config.py
 
+      - name: Import OSM national (normalisation, reprise, retries sans réseau)
+        run: |
+          pip install --only-binary=:all: --require-hashes -r scripts/store-sync-requirements.txt
+          python3 -m unittest discover -s scripts/store_sync -p 'test_*.py'
+
       - name: Catalogue de départ conforme à shared/catalog et au classifieur
         run: deno run --allow-read scripts/check-starter-catalog.ts
 
@@ -121,13 +126,18 @@ jobs:
           done
 
       - name: Lint de la base
-        run: supabase db lint -s public,graph,accounts,catalog,sharing --level warning --fail-on warning
+        run: supabase db lint -s public,graph,accounts,catalog,sharing,store_sync --level warning --fail-on warning
 
       - name: Advisors
         run: supabase db advisors --local --level warn --fail-on warn
 
       - name: Tests pgTAP
         run: supabase test db
+
+      - name: Sync OSM (concurrence PostgreSQL entre sessions réelles)
+        env:
+          STORE_SYNC_LOCAL_TESTS: "1"
+        run: python3 -m unittest discover -s scripts/store_sync -p 'test_database.py'
 
       - name: Bout en bout (visites → instantané → tri de référence, comptes e-mail, pierres tombales, partage, temps réel, preuve d'appareil)
         env:
