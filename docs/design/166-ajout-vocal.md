@@ -1,8 +1,8 @@
 # #166 : ajouter des articles à la voix
 
-> **Conception à valider.** Base de lecture : `main` (7e5ad81). Les API citées ont été vérifiées dans la
-> documentation officielle le 2026-12-07 (liens au §13). Les décisions produit sont posées au §9 ; le §10 les
-> consignera une fois prises.
+> **Conception validée le 2026-12-07** : les quatre recommandations du §9 sont retenues, décisions au §10.
+> Base de lecture : `main` (7e5ad81). Les API citées ont été vérifiées dans la documentation officielle le
+> 2026-12-07 (liens au §13).
 
 ## 1. La demande
 
@@ -322,7 +322,21 @@ deux côtés), sinon la seule liste, sinon Siri demande laquelle. Une liste en l
 
 ## 10. Décisions
 
-*En attente des réponses aux questions du §9.*
+Validées par l'utilisateur le 2026-12-07 : la recommandation est retenue sur les quatre questions.
+
+1. **D1, bouton micro (Q1 = A).** Le bouton ouvre l'écoute puis une **relecture** : liste des articles proposés,
+   corrigibles et retirables, validée par « Ajouter N articles ». Aucun ajout sans ce geste. Même comportement sur
+   l'écran Liste et en mode courses. Le bouton prend la place du « + » quand le champ est vide (§7.1).
+2. **D2, Siri (Q2 = A).** App Shortcut « Ajoute un article dans Parcourses » / « Ajoute à ‹liste› dans Parcourses » ;
+   Siri demande les articles, l'ajout se fait en arrière-plan **sans confirmation**, et Siri énumère ce qu'il a
+   ajouté. Le même intent est exposé dans Raccourcis, au bouton Action et en Commande du Centre de contrôle.
+   Liste visée : nommée, sinon `lastOpenedListId`, sinon la seule liste, sinon Siri demande ; lecture seule refusée.
+3. **D3, Android (Q3 = A).** Bouton micro + raccourci d'app « Dicter des articles ». Pas d'App Actions (anglais
+   seulement). AppFunctions / Gemini dans un ticket exploratoire, à ouvrir quand Google ouvre l'accès.
+4. **D4, iOS 18 à 25 (Q4 = A).** Pas de bouton micro sous iOS 26 ; la dictée du clavier reste.
+   Pas de `SFSpeechRecognizer`, donc pas de `NSSpeechRecognitionUsageDescription`, et aucun audio envoyé par l'app.
+5. **D5, découpage déterministe.** `SpokenEntrySplitter` à règles, partagé par vecteurs, sans IA générative en
+   première version (§6.1).
 
 ## 11. Tests
 
