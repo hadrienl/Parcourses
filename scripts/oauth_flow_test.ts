@@ -35,7 +35,7 @@ Deno.test("Retour loopback : reconnu, HTTPS sans délai, autres schémas refusé
   assert(flow.isLoopback("http://localhost:4000/cb"));
   assert(flow.isLoopback("http://[::1]:4000/cb"));
   assert(!flow.isLoopback(claude));
-  assert(!flow.isLoopback("http://192.168.1.2:4000/cb"));
+  assert(!flow.isLoopback("http://example.com:4000/cb"));
   assert(flow.isAllowedRedirect(codex) && flow.isAllowedRedirect(claude));
   assert(!flow.isAllowedRedirect("http://example.com/cb"));
   assert(!flow.isAllowedRedirect("javascript:alert(1)"));
@@ -106,7 +106,13 @@ Deno.test("Session : jeton de rafraîchissement seul, 30 min au plus, effaçable
 });
 
 // Page réelle dans un DOM minimal.
-type El = Record<string, unknown> & { listeners: Record<string, () => void> };
+const settle = () => new Promise((r) => setTimeout(r, 30));
+type El = Record<string, unknown> & {
+  textContent: string;
+  hidden: boolean;
+  disabled: boolean;
+  listeners: Record<string, () => void>;
+};
 const PAGE_GLOBALS = [
   "PARCOURSES_OAUTH",
   "location",
@@ -182,7 +188,10 @@ async function runPage(
       ["send", "check", "approve", "deny", "logout"].map(el),
     createElement: () => el("tmp"),
   });
-  define("setInterval", (f: () => void) => (intervals.push(f), 1));
+  define("setInterval", (f: () => void) => {
+    intervals.push(f);
+    return 1;
+  });
   define("clearInterval", () => {});
   define("fetch", (input: string, init: RequestInit) => {
     const path = input.replace("https://test.supabase.co", "");
@@ -215,7 +224,8 @@ async function runPage(
   Date.now = () => now;
   try {
     await import("../site/oauth/oauth.js?" + crypto.randomUUID());
-    for (let i = 0; i < 30; i++) await new Promise((r) => setTimeout(r, 0));
+    // Laisse les promesses de la page (fetch simulé, JSON) se résoudre.
+    await settle();
     await check({
       els,
       calls,
@@ -249,17 +259,17 @@ Deno.test("Page : session reprise sans code, accord refusé après le délai Cod
     assertEquals(els.target.textContent, "Retour vers 127.0.0.1:51832.");
     assertEquals(els.deadline.hidden, false);
     assert(
-      String(els.deadline.textContent).includes("4:45"),
-      String(els.deadline.textContent),
+      els.deadline.textContent.includes("4:45"),
+      els.deadline.textContent,
     );
-    assert(String(els.deadline.textContent).includes("--no-browser"));
+    assert(els.deadline.textContent.includes("--no-browser"));
     tick(300000);
     assert(
-      String(els.deadline.textContent).includes("codex mcp login parcourses"),
+      els.deadline.textContent.includes("codex mcp login parcourses"),
     );
     assertEquals(els.approve.disabled, true);
     els.approve.listeners.click();
-    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    await settle();
     assert(
       !calls.some((c) => c.endsWith("/consent")),
       "accord envoyé après le délai",

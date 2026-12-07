@@ -19,7 +19,11 @@
   return data;
  }
  async function rpc(action,args={}) {return api('/rest/v1/rpc/menus_execute',{p_action:action,p_args:{...args,request_id:crypto.randomUUID()}});}
- async function guarded(fn) {if(requesting)return;requesting=true;buttons(false);try{await fn();}catch(e){say(e.message);}finally{requesting=false;buttons(true);}}
+ async function guarded(fn) {
+  if(requesting){return;}
+  requesting=true;buttons(false);
+  try{await fn();}catch(e){say(e.message);}finally{requesting=false;buttons(true);}
+ }
  function signedIn(session) {token=session.access_token;email=session.user?.email||email;flow.saveSession(store,{...session,email},Date.now());q('account').textContent='Connecté avec '+(email||'votre compte Parcourses')+'.';}
  // Recalculé au clic : un onglet en arrière-plan peut retarder le minuteur.
  const isExpired=()=>expired||(details&&flow.loopbackRemainingMs(details.redirect_uri,startedAt,Date.now())===0);
@@ -88,5 +92,5 @@
   token='';email='';details=null;expired=false;q('consent').hidden=true;q('login').hidden=false;q('verify').hidden=true;say('Identifiez-vous avec l’adresse de votre compte Parcourses.');
  }));
  if(!authorizationId){q('login').hidden=true;say('Ouvrez cette page depuis la connexion du connecteur MCP Parcourses dans votre agent.');}
- else guarded(resume);
+ else void guarded(resume);
 })();

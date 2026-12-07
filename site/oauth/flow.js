@@ -4,7 +4,7 @@
 // 300 s après avoir ouvert l'autorisation ; au-delà, le retour tombe sur une page morte. Ce récepteur n'est
 // joignable que depuis un navigateur de la même machine (RFC 8252) : pas depuis une VM ou un autre appareil.
 (() => {
-  const LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "[::1]"];
+  const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
   // Marge sous les 300 s de Codex : la page s'ouvre une ou deux secondes après le lancement du client.
   const LOOPBACK_WINDOW_MS = 285000;
   // Le jeton de rafraîchissement conservé est celui d'une session complète : il ne sert qu'à relancer
@@ -16,7 +16,7 @@
   function isLoopback(value) {
     try {
       const url = new URL(value);
-      return url.protocol === "http:" && LOOPBACK_HOSTS.includes(url.hostname);
+      return url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname);
     } catch {
       return false;
     }
@@ -41,6 +41,9 @@
     if (!isLoopback(redirectUri)) return null;
     return Math.max(0, startedAt + LOOPBACK_WINDOW_MS - now);
   }
+  // Compteur illisible ou plus vieux que deux fenêtres : inutile.
+  const isStale = (start, now) =>
+    !Number.isFinite(start) || now - start >= 2 * LOOPBACK_WINDOW_MS;
   // Première ouverture de cette autorisation : un rechargement ne remet pas le compteur à zéro.
   // Les compteurs d'autorisations plus anciennes que la fenêtre sont purgés au passage.
   function authorizationStart(storage, authorizationId, now) {
@@ -50,7 +53,7 @@
         const k = storage.key(i);
         if (
           k?.startsWith(START_PREFIX) && k !== key &&
-          !(now - Number(storage.getItem(k)) < 2 * LOOPBACK_WINDOW_MS)
+          isStale(Number(storage.getItem(k)), now)
         ) storage.removeItem(k);
       }
       const known = Number(storage.getItem(key));
