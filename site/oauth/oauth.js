@@ -9,8 +9,22 @@
  const q=id=>document.getElementById(id);
  const authorizationId=new URL(location.href).searchParams.get('authorization_id');
  const startedAt=authorizationId?flow.authorizationStart(store,authorizationId,Date.now()):Date.now();
- let token='',email='',details=null,requesting=false,expired=false,timer=0;
+ let token='',email='',details=null,requesting=false,expired=false,timer=0,warned=false;
  const say=text=>{q('status').textContent=text;};
+ // Accessibilité (présentation seulement) : étape courante, messages sous le bouton concerné, focus qui suit l'écran.
+ const STEPS=['','adresse e-mail','code reçu par e-mail','accord'];
+ function step(n) {
+  q('steps').className='thread at-'+n;q('progress').hidden=!n;
+  q('step-label').textContent=n?'Étape '+n+' sur 3 : '+STEPS[n]:'';
+ }
+ const alertIn=id=>text=>{q(id).textContent=text;q(id).hidden=!text;};
+ const codeError=alertIn('code-error'),consentError=alertIn('consent-error');
+ const announce=text=>{q('announce').textContent=text;};
+ // Bouton désactivé pendant la requête : le navigateur lui retire le focus. On le lui rend s'il n'est allé nulle part.
+ function restoreFocus(from) {
+  const now=document.activeElement;
+  if(from&&from!==document.body&&(!now||now===document.body)&&!from.closest('[hidden]'))from.focus();
+ }
  const buttons=enabled=>document.querySelectorAll('button').forEach(b=>{b.disabled=!enabled||(expired&&b.id==='approve');});
  async function api(path,body,method=body?'POST':'GET') {
   let response;
@@ -22,11 +36,12 @@
  }
  async function rpc(action,args={}) {return api('/rest/v1/rpc/menus_execute',{p_action:action,p_args:{...args,request_id:crypto.randomUUID()}});}
  // Erreur d'envoi du code : affichée juste sous le bouton (role=alert), pas seulement dans la ligne d'état en haut.
- const sendError=text=>{q('send-error').textContent=text;q('send-error').hidden=!text;};
+ const sendError=alertIn('send-error');
  async function guarded(fn,showError=say) {
   if(requesting){return;}
+  const from=document.activeElement;
   requesting=true;buttons(false);
-  try{await fn();}catch(e){showError(e.message);}finally{requesting=false;buttons(true);}
+  try{await fn();}catch(e){showError(e.message);}finally{requesting=false;buttons(true);restoreFocus(from);}
  }
  function signedIn(session) {token=session.access_token;email=session.user?.email||email;flow.saveSession(store,{...session,email},Date.now());q('account').textContent='Connecté avec '+(email||'votre compte Parcourses')+'.';}
  // Recalculé au clic : un onglet en arrière-plan peut retarder le minuteur.
@@ -39,19 +54,24 @@
  function watchDeadline() {
   const tick=()=>{
    const remaining=flow.loopbackRemainingMs(details.redirect_uri,startedAt,Date.now());
-   if(remaining===null){q('deadline').hidden=true;clearInterval(timer);return;}
-   q('deadline').hidden=false;
+   if(remaining===null){q('deadline').hidden=true;q('deadline-bar').hidden=true;clearInterval(timer);return;}
+   q('deadline').hidden=false;q('deadline-bar').hidden=remaining===0;q('deadline-bar').value=remaining;
+   q('deadline-box').className=remaining>0?'deadline':'deadline expired';
+   // Le texte change chaque seconde : il n'est pas annoncé ; seules la dernière minute et l'expiration le sont.
+   if(remaining>0&&remaining<=60000&&!warned){warned=true;announce('Il reste moins d’une minute pour autoriser votre agent.');}
    if(remaining>0){q('deadline').textContent='Votre agent attend cet accord encore '+flow.formatRemaining(remaining)+'. Il doit tourner sur la même machine que ce navigateur : sinon la page 127.0.0.1 ne chargera pas, copiez alors son adresse dans « codex mcp login parcourses --no-browser ».';return;}
    expired=true;clearInterval(timer);buttons(!requesting);
    q('deadline').textContent='Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent (par exemple « codex mcp login parcourses ») : vous resterez connecté ici, sans nouveau code.';
+   announce(q('deadline').textContent);
   };
+  warned=false;
   clearInterval(timer);tick();timer=setInterval(tick,1000);
  }
- async function consent() {
+ async function consent(moveFocus=false) {
   details=await api('/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId));
   if(details.redirect_url){redirect(details.redirect_url);return;}
   const calendars=(await rpc('calendars_list')).calendars;
-  q('login').hidden=true;q('consent').hidden=false;
+  q('login').hidden=true;q('consent').hidden=false;step(3);consentError('');
   q('client').textContent=(details.client.client_name||details.client.name||'Cet agent')+' demande un accès';
   q('target').textContent='Retour vers '+flow.redirectHost(details.redirect_uri)+'.';
   q('scopes').textContent='Informations d’identité demandées : '+(details.scope||'aucune');
@@ -67,6 +87,7 @@
   }
   say(calendars.length?'Votre accord concerne uniquement les calendriers cochés.':'Créez d’abord un calendrier dans l’app, puis recommencez la connexion.');
   watchDeadline();
+  if(moveFocus)q('client').focus();
  }
  // Reprise de la session d'une tentative précédente ; en cas d'échec, retour au code e-mail.
  async function resume() {
@@ -80,21 +101,24 @@
   // Une erreur ici (autorisation expirée, service indisponible) est affichée sans effacer la session.
   await consent();
  }
- q('send').addEventListener('click',()=>guarded(async()=>{sendError('');q('verify').hidden=true;q('code').value='';say('Identifiez-vous avec l’adresse de votre compte Parcourses.');email=q('email').value.trim();if(!q('email').checkValidity()||!email)throw new Error('Saisissez une adresse e-mail valide.');await api('/auth/v1/otp',{email,create_user:false});q('verify').hidden=false;say('Si ce compte peut se connecter, un code a été envoyé.');},sendError));
- q('check').addEventListener('click',()=>guarded(async()=>{const session=await api('/auth/v1/verify',{email,token:q('code').value.trim(),type:'email'});q('code').value='';signedIn(session);await consent();}));
+ for(const id of ['email-form','verify'])q(id).addEventListener('submit',e=>e.preventDefault());
+ q('send').addEventListener('click',()=>guarded(async()=>{sendError('');q('verify').hidden=true;q('code').value='';codeError('');step(1);say('Identifiez-vous avec l’adresse de votre compte Parcourses.');email=q('email').value.trim();if(!q('email').checkValidity()||!email)throw new Error('Saisissez une adresse e-mail valide.');await api('/auth/v1/otp',{email,create_user:false});q('verify').hidden=false;step(2);say('Si ce compte peut se connecter, un code a été envoyé.');q('code').focus();},sendError));
+ q('check').addEventListener('click',()=>guarded(async()=>{codeError('');const session=await api('/auth/v1/verify',{email,token:q('code').value.trim(),type:'email'});q('code').value='';signedIn(session);await consent(true);},codeError));
  q('approve').addEventListener('click',()=>guarded(async()=>{
+  consentError('');
   if(isExpired())throw new Error('Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent.');
   const calendars=Array.from(q('calendars').querySelectorAll('input:checked')).map(check=>({id:check.dataset.calendar,writable:check.closest('.calendar').querySelector('select').value==='write'}));
   if(!calendars.length)throw new Error('Sélectionnez au moins un calendrier, ou refusez la demande.');
   await rpc('agent_grant',{client_id:details.client.client_id||details.client.id,calendars});
   const result=await api('/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId)+'/consent',{action:'approve'});redirect(result.redirect_url);
- }));
- q('deny').addEventListener('click',()=>guarded(async()=>{const result=await api('/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId)+'/consent',{action:'deny'});if(isExpired()){say('Demande refusée.');return;}redirect(result.redirect_url);}));
+  say('Accès autorisé. Retour vers votre agent…');
+ },consentError));
+ q('deny').addEventListener('click',()=>guarded(async()=>{consentError('');const result=await api('/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId)+'/consent',{action:'deny'});if(isExpired()){say('Demande refusée.');return;}redirect(result.redirect_url);},consentError));
  q('logout').addEventListener('click',()=>guarded(async()=>{
   flow.clearSession(store);clearInterval(timer);
   await api('/auth/v1/logout?scope=local',{}).catch(()=>{});
-  token='';email='';details=null;expired=false;q('consent').hidden=true;q('login').hidden=false;q('verify').hidden=true;say('Identifiez-vous avec l’adresse de votre compte Parcourses.');
+  token='';email='';details=null;expired=false;q('consent').hidden=true;q('login').hidden=false;q('verify').hidden=true;sendError('');codeError('');step(1);say('Identifiez-vous avec l’adresse de votre compte Parcourses.');q('email').focus();
  }));
- if(!authorizationId){q('login').hidden=true;say('Ouvrez cette page depuis la connexion du connecteur MCP Parcourses dans votre agent.');}
+ if(!authorizationId){q('login').hidden=true;step(0);say('Ouvrez cette page depuis la connexion du connecteur MCP Parcourses dans votre agent.');}
  else void guarded(resume);
 })();

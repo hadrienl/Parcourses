@@ -152,6 +152,8 @@ async function runPage(
       },
       replaceChildren() {},
       append() {},
+      // Focus déplacé par la page d'une étape à l'autre (accessibilité) ; sans effet ici.
+      focus() {},
       querySelectorAll: () => [],
       checkValidity: () => true,
     };
