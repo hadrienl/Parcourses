@@ -365,6 +365,12 @@ isOneToOne: false
 "list_sharing":
 { Args: { "p_list_id": string }; Returns: Json
                            },
+"menus_access_token_hook":
+{ Args: { "event": Json }; Returns: Json
+                           },
+"menus_execute":
+{ Args: { "p_action": string,"p_args"?: Json }; Returns: Json
+                           },
 "my_invitations":
 { Args: Record<PropertyKey, never>; Returns: {
               "expires_at": string,"id": string,"inviter_name": string,"list_id": string,"list_name": string,"role": string

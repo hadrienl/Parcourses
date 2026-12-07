@@ -11,6 +11,8 @@ struct ListsView: View {
   @State private var renaming: ListSummary?
   @State private var deleting: ListSummary?
   @State private var nameInput = ""
+  var menusModel: MenusModel?
+  @State private var showsMenus = false
   @State private var showsAbout = false
   @State private var showsAccount = false
   @State private var signIn: AccountLink?
@@ -41,8 +43,25 @@ struct ListsView: View {
           ToolbarItem(placement: .topBarLeading) { accountButton(account) }
         }
         ToolbarItem(placement: .topBarTrailing) {
+          if menusModel != nil {
+            Button("Menus", systemImage: "calendar") { showsMenus = true }
+              .accessibilityIdentifier("menusCalendar")
+          }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
           Button("À propos", systemImage: "info.circle") { showsAbout = true }
             .accessibilityIdentifier("about")
+        }
+      }
+      .onChange(of: account?.kind) { _, _ in showsMenus = false }
+      .onChange(of: account?.isSigningOut) { _, active in if active == true { showsMenus = false } }
+      .onReceive(NotificationCenter.default.publisher(for: .accountDeletionDidBegin)) { _ in showsMenus = false }
+      .sheet(isPresented: $showsMenus) {
+        if let menusModel {
+          MenusView(model: menusModel) { id in
+            showsMenus = false
+            onOpen(id)
+          }
         }
       }
       .sheet(isPresented: $showsAbout) { AboutView() }

@@ -1,0 +1,7 @@
+{
+  "name": "parcourses-158-mcp-local-poc",
+  "private": true,
+  "type": "module",
+  "scripts": {"test": "node smoke.mjs", "bridge": "node bridge.mjs"},
+  "dependencies": {"@modelcontextprotocol/sdk": "1.32.2", "bonjour-service": "1.4.4", "zod": "4.6.7"}
+}

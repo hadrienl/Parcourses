@@ -37,6 +37,14 @@ import kotlin.uuid.Uuid
  */
 @Suppress("TooManyFunctions")
 interface RemoteGateway {
+    val menusEndpoint: String? get() = null
+
+    /** API des menus partagée avec le serveur MCP. */
+    suspend fun menusRequest(
+        action: String,
+        arguments: kotlinx.serialization.json.JsonObject,
+    ): kotlinx.serialization.json.JsonObject = throw RemoteError.Unauthorized()
+
     /** Renvoie l'utilisateur courant, et crée un compte anonyme s'il n'y a pas de session. */
     suspend fun ensureSession(captchaToken: String? = null): Uuid
 

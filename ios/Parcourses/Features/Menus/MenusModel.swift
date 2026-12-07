@@ -1,0 +1,165 @@
+import Foundation
+import Observation
+
+nonisolated struct MenuCalendar: Codable, Identifiable {
+  let id: UUID
+  let name: String
+  let role: String
+  let suggestedStart: String?
+  enum CodingKeys: String, CodingKey {
+    case id, name, role
+    case suggestedStart = "suggested_start"
+  }
+}
+nonisolated struct MenuIngredient: Codable {
+  let name: String
+  let value: Double
+  let unitCode: String
+  var unit: String {
+    ["GRM": "g", "KGM": "kg", "MLT": "ml", "CLT": "cl", "LTR": "l", "C62": "pièce(s)"][unitCode] ?? unitCode
+  }
+}
+nonisolated struct MenuStep: Codable { let text: String }
+nonisolated struct MenuRecipe: Codable {
+  let name: String
+  let recipeIngredient: [MenuIngredient]
+  let recipeInstructions: [MenuStep]
+}
+nonisolated struct MenuEntry: Codable, Identifiable {
+  let id: UUID
+  let calendarId: UUID
+  let date: String
+  let position: Int
+  let servings: Double?
+  let recipe: MenuRecipe
+  let ready: Bool
+  let shoppingOutdated: Bool
+  enum CodingKeys: String, CodingKey {
+    case id, date, position, servings, recipe, ready
+    case calendarId = "calendar_id"
+    case shoppingOutdated = "shopping_outdated"
+  }
+}
+nonisolated struct MenuBatch: Codable, Identifiable {
+  let id: UUID
+  let calendarId: UUID
+  let listId: UUID?
+  let startDate: String
+  let endDate: String
+  let completedAt: String?
+  enum CodingKeys: String, CodingKey {
+    case id
+    case calendarId = "calendar_id"
+    case listId = "list_id"
+    case startDate = "start_date"
+    case endDate = "end_date"
+    case completedAt = "completed_at"
+  }
+}
+nonisolated struct MenuInvitation: Codable, Identifiable {
+  let id: UUID
+  let name: String
+  let role: String
+}
+nonisolated struct MenuSnapshot: Codable {
+  var calendars: [MenuCalendar] = []
+  var entries: [MenuEntry] = []
+  var batches: [MenuBatch] = []
+  var invitations: [MenuInvitation] = []
+}
+
+@MainActor @Observable final class MenusModel {
+  var snapshot = MenuSnapshot()
+  var endpoint: URL?
+  var selected: UUID?
+  var error: String?
+  var offline = false
+  var busy = false
+  private let gateway: (any RemoteGateway)?
+  private var account: UUID?
+  private let synchronize: () async -> Void
+  init(gateway: (any RemoteGateway)?, synchronize: @escaping () async -> Void = {}) {
+    self.gateway = gateway
+    self.synchronize = synchronize
+  }
+  var calendar: MenuCalendar? { snapshot.calendars.first { $0.id == selected } }
+  var canWrite: Bool { calendar?.role == "owner" || calendar?.role == "editor" }
+
+  func load() async {
+    guard !busy else { return }
+    guard let gateway else {
+      error = "Connectez-vous pour accéder aux menus partagés."
+      return
+    }
+    do {
+      endpoint = await gateway.menusEndpoint()
+      let id = try await gateway.currentAccountId()
+      if account != id {
+        account = id
+        snapshot = MenuSnapshot()
+        selected = nil
+        if let cached = UserDefaults.standard.data(forKey: "menus.cache.\(id)") {
+          snapshot = (try? JSONDecoder().decode(MenuSnapshot.self, from: cached)) ?? MenuSnapshot()
+          selected = snapshot.calendars.first?.id
+        }
+      }
+      let data = try await gateway.menusRequest(action: "snapshot", arguments: Data("{}".utf8))
+      snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: data)
+      UserDefaults.standard.set(data, forKey: "menus.cache.\(id)")
+      if !snapshot.calendars.contains(where: { $0.id == selected }) { selected = snapshot.calendars.first?.id }
+      offline = false
+    } catch {
+      offline = true
+      if snapshot.calendars.isEmpty {
+        self.error = "Menus indisponibles. Vérifiez votre connexion et connectez-vous à un compte e-mail."
+      }
+    }
+  }
+
+  @discardableResult func perform(_ action: String, _ arguments: [String: Any] = [:]) async -> [String: Any]? {
+    guard !busy, let gateway else { return nil }
+    busy = true
+    defer { busy = false }
+    var args = arguments
+    if let selected { args["calendar_id"] = selected.uuidString }
+    do {
+      let user = try await gateway.currentAccountId()
+      let pendingKey = "menus.pending.\(user)"
+      let intent = try JSONSerialization.data(
+        withJSONObject: ["action": action, "arguments": args], options: .sortedKeys)
+      let saved = UserDefaults.standard.dictionary(forKey: pendingKey)
+      let requestId = (saved?["intent"] as? Data == intent ? saved?["id"] as? String : nil) ?? UUID().uuidString
+      UserDefaults.standard.set(["intent": intent, "id": requestId], forKey: pendingKey)
+      args["request_id"] = requestId
+      let data = try JSONSerialization.data(withJSONObject: args)
+      let response = try await gateway.menusRequest(action: action, arguments: data)
+      UserDefaults.standard.removeObject(forKey: pendingKey)
+      let result = try JSONSerialization.jsonObject(with: response) as? [String: Any]
+      if let id = result?["calendar_id"] as? String { selected = UUID(uuidString: id) }
+      busy = false
+      if action == "shopping_generate" { await synchronize() }
+      await load()
+      if action == "invite", result?["sent"] as? Bool == false {
+        error = "Invitation enregistrée dans l’app, mais l’e-mail n’a pas pu être envoyé."
+      }
+      return result
+    } catch {
+      self.error =
+        "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
+      return nil
+    }
+  }
+
+  static func day(_ date: Date) -> String {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyy-MM-dd"
+    return f.string(from: date)
+  }
+  static func date(_ day: String) -> Date {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyy-MM-dd"
+    return f.date(from: day) ?? .now
+  }
+}

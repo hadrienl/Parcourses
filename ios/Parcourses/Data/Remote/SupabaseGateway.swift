@@ -128,6 +128,34 @@ actor SupabaseGateway: RemoteGateway {
     try await mapped { try self.store.set(Data(id.uuidString.utf8), forKey: Self.lastAccountKey) }
   }
 
+  func menusEndpoint() async -> URL? {
+    restURL.deletingLastPathComponent().deletingLastPathComponent().appending(path: "functions/v1/menus-mcp")
+  }
+
+  func menusRequest(action: String, arguments: Data) async throws -> Data {
+    _ = try await existingSessionUser()
+    if action == "invite" {
+      let token = try await client.auth.session.accessToken
+      let url = sendInvitationURL.deletingLastPathComponent().appending(path: "send-calendar-invitation")
+      var request = URLRequest(url: url)
+      request.httpMethod = "POST"
+      request.timeoutInterval = 20
+      request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+      request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      request.httpBody = arguments
+      let (data, response) = try await URLSession.shared.data(for: request)
+      guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+        throw SharingRequestError(error: "rpc_failed")
+      }
+      return data
+    }
+    let args = try JSONDecoder().decode([String: AnyJSON].self, from: arguments)
+    return try await rest.rpc(
+      "menus_execute", params: ["p_action": AnyJSON.string(action), "p_args": AnyJSON.object(args)]
+    ).execute().data
+  }
+
   func deleteAccount() async throws {
     do {
       // Le compte de la session, même s'il diffère du dernier connu : c'est celui que la personne utilise.

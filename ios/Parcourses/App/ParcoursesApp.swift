@@ -147,6 +147,7 @@ struct RootView: View {
         guard path.last != .invitations else { return }
         path.append(.invitations)
       }
+      .menus(environment.makeMenusModel())
       .navigationDestination(for: Route.self) { route in
         switch route {
         case .invitations:

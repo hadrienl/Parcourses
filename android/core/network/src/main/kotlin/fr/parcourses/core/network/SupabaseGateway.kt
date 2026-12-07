@@ -122,6 +122,38 @@ class SupabaseGateway internal constructor(
     AttestationGateway {
     private val functionsBase: String = (functionsUrl ?: "${client.supabaseHttpUrl}/functions/v1").trimEnd('/')
 
+    override val menusEndpoint: String get() = "${client.supabaseHttpUrl}/functions/v1/menus-mcp"
+
+    override suspend fun menusRequest(
+        action: String,
+        arguments: JsonObject,
+    ): JsonObject =
+        authorized {
+            if (action == "invite") {
+                val token = auth.currentAccessTokenOrNull() ?: throw RemoteError.Unauthorized(noLocalSession = true)
+                val response =
+                    client.httpClient.request("$functionsBase/send-calendar-invitation") {
+                        method = HttpMethod.Post
+                        header(HttpHeaders.Authorization, "Bearer $token")
+                        contentType(ContentType.Application.Json)
+                        setBody(arguments.toString())
+                    }
+                val text = response.bodyAsText()
+                if (!response.status.isSuccess()) throw RemoteError.fromHttp(response.status.value)
+                return@authorized RemoteJson.parseToJsonElement(text) as JsonObject
+            }
+            RemoteJson.parseToJsonElement(
+                rest
+                    .rpc(
+                        "menus_execute",
+                        buildJsonObject {
+                            put("p_action", action)
+                            put("p_args", arguments)
+                        },
+                    ).data,
+            ) as JsonObject
+        }
+
     private val auth: Auth get() = client.auth
     private val rest: Postgrest get() = client.postgrest
 

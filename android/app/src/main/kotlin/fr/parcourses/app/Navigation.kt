@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -57,7 +58,16 @@ fun ParcoursesNavHost(
     container: AppContainer,
     coldStart: Boolean = false,
 ) {
+    var showsMenus by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val backStack = rememberNavBackStack(routeConfiguration, Route.Lists)
+    if (showsMenus) {
+        MenusDialog(container.gateway, onClose = { showsMenus = false }, onOpenList = { id ->
+            showsMenus = false
+            backStack.openListFromLists(id)
+        }, prepareList = { id ->
+            container.prepareMenuList(id)
+        })
+    }
     // Clé de session illisible : pastille sur À propos, qui propose de réinitialiser la session (#51).
     val sessionStuckFlow = remember(container) { container.sessionMaintenance?.isSessionStorageStuck ?: NotStuck }
 
@@ -82,12 +92,18 @@ fun ParcoursesNavHost(
 
     // Suppression en cours : le mode courses se ferme, sans `closeVisit` (la visite va être effacée).
     LaunchedEffect(deletion) {
-        if (deletion == AccountDeletionState.Running) backStack.closeShopping()
+        if (deletion == AccountDeletionState.Running) {
+            showsMenus = false
+            backStack.closeShopping()
+        }
     }
 
     // Déconnexion (#87) : même chose, les données de l'appareil vont être effacées.
     LaunchedEffect(signOut) {
-        if (signOut == AccountSignOutState.Running) backStack.closeShopping()
+        if (signOut == AccountSignOutState.Running) {
+            showsMenus = false
+            backStack.closeShopping()
+        }
     }
 
     // Choix du magasin : le collecteur est ici car cette composition ne quitte jamais l'écran (voir `storeChoices`).
@@ -201,6 +217,7 @@ fun ParcoursesNavHost(
                         onOpen = { id -> backStack.openListFromLists(id) },
                         onAbout = { if (backStack.lastOrNull() != Route.About) backStack.add(Route.About) },
                         aboutNeedsAttention = sessionStuck,
+                        onMenus = { showsMenus = true },
                         account = listsAccount(container, account, unsent, signOut, openSignIn, openAccount),
                         invitations =
                             ListsInvitationsUi(

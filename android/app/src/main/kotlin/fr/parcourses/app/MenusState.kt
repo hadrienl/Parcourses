@@ -1,0 +1,176 @@
+package fr.parcourses.app
+
+import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import fr.parcourses.core.network.RemoteGateway
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+import java.time.LocalDate
+import java.util.UUID
+
+internal const val MENU_WEEK_DAYS = 7L
+internal const val MENU_POLL_MILLIS = 3000L
+internal const val MENU_PERIOD_LIMIT = 31L
+
+internal fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
+
+internal fun JsonObject.rows(key: String) = (get(key) as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+
+internal fun JsonObject.flag(key: String) = (get(key) as? JsonPrimitive)?.booleanOrNull == true
+
+/** État du calendrier, isolé du rendu ; le cache est propre au compte et purgé à la déconnexion. */
+internal class MenusState(
+    private val gateway: RemoteGateway?,
+    private val cache: SharedPreferences,
+    private val prepareList: suspend (String) -> Unit,
+) {
+    var snapshot by mutableStateOf(JsonObject(emptyMap()))
+    var selectedId by mutableStateOf("")
+    var day by mutableStateOf(LocalDate.now())
+    var offline by mutableStateOf(false)
+    var busy by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+    var dialog by mutableStateOf<String?>(null)
+    var detail by mutableStateOf<JsonObject?>(null)
+    var completing by mutableStateOf<JsonObject?>(null)
+    var grants by mutableStateOf(emptyList<JsonObject>())
+    var members by mutableStateOf(emptyList<JsonObject>())
+    private var accountId = ""
+    val endpoint: String? get() = gateway?.menusEndpoint
+    val calendars
+        get() = snapshot.rows("calendars")
+
+    val selected
+        get() = calendars.find { it.text("id") == selectedId }
+
+    val canWrite
+        get() = selected?.text("role") in listOf("owner", "editor")
+
+    suspend fun reload() {
+        if (gateway == null) {
+            error = "Connectez-vous pour accéder aux menus partagés."
+            return
+        }
+        try {
+            val id = gateway.currentAccountId().toString()
+            if (id != accountId) {
+                accountId = id
+                snapshot =
+                    runCatching {
+                        Json.parseToJsonElement(cache.getString(id, "{}")!!) as JsonObject
+                    }.getOrDefault(JsonObject(emptyMap()))
+                selectedId = calendars.firstOrNull()?.text("id").orEmpty()
+            }
+            snapshot = gateway.menusRequest("snapshot", buildJsonObject {})
+            cache.edit().putString(id, snapshot.toString()).apply()
+            if (calendars.none { it.text("id") == selectedId }) {
+                selectedId = calendars.firstOrNull()?.text("id").orEmpty()
+            }
+            offline = false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            offline = true
+            if (calendars.isEmpty()) {
+                error = "Menus indisponibles. Vérifiez la connexion et utilisez un compte e-mail."
+            }
+        }
+    }
+
+    suspend fun action(
+        kind: String,
+        args: JsonObject = buildJsonObject {},
+    ): JsonObject? {
+        if (busy || gateway == null) return null
+        busy = true
+        return try {
+            val (pendingKey, requestId) = requestFor(kind, args)
+            val result =
+                gateway.menusRequest(
+                    kind,
+                    buildJsonObject {
+                        put("request_id", requestId)
+                        if (selectedId.isNotBlank()) put("calendar_id", selectedId)
+                        args.forEach { (k, v) -> put(k, v) }
+                    },
+                )
+            cache.edit().remove(pendingKey).apply()
+            result.text("calendar_id").takeIf { it.isNotBlank() }?.let { selectedId = it }
+            if (kind == "shopping_generate") prepareList(result.text("list_id"))
+            reload()
+            if (kind == "invite" && !result.flag("sent")) {
+                error = "Invitation enregistrée dans l’app, mais l’e-mail n’a pas pu être envoyé."
+            }
+            result
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            error = "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion."
+            null
+        } finally {
+            busy = false
+        }
+    }
+
+    private fun requestFor(
+        kind: String,
+        args: JsonObject,
+    ): Pair<String, String> {
+        val intent =
+            buildJsonObject {
+                put("kind", kind)
+                put("calendar_id", selectedId)
+                put("args", args)
+            }.toString()
+        val key = "pending.$accountId"
+        val saved =
+            runCatching {
+                Json.parseToJsonElement(cache.getString(key, "{}")!!) as JsonObject
+            }.getOrNull()
+        val id =
+            if (saved?.text("intent") == intent) saved.text("id") else UUID.randomUUID().toString()
+        check(
+            cache
+                .edit()
+                .putString(
+                    key,
+                    buildJsonObject {
+                        put("intent", intent)
+                        put("id", id)
+                    }.toString(),
+                ).commit(),
+        )
+        return key to id
+    }
+
+    suspend fun show(kind: String) {
+        when (kind) {
+            "share" -> members = action("sharing")?.rows("members").orEmpty()
+            "agents" -> grants = action("agent_grants")?.rows("grants").orEmpty()
+        }
+        dialog = kind
+    }
+
+    suspend fun openList(
+        id: String,
+        open: (String) -> Unit,
+    ) {
+        try {
+            prepareList(id)
+            open(id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            error = "La liste attend sa synchronisation. Réessayez."
+        }
+    }
+}

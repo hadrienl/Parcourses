@@ -1,0 +1,339 @@
+export interface Config {
+  url: string;
+  key: string;
+}
+const uuid = { type: "string", format: "uuid" };
+const date = { type: "string", format: "date" };
+const servings = {
+  type: ["number", "null"],
+  exclusiveMinimum: 0,
+  maximum: 1000,
+  multipleOf: 0.001,
+};
+export const recipeSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "@context",
+    "@type",
+    "name",
+    "recipeYield",
+    "recipeIngredient",
+    "recipeInstructions",
+  ],
+  properties: {
+    "@context": { const: "https://schema.org" },
+    "@type": { const: "Recipe" },
+    name: { type: "string", minLength: 1, maxLength: 200 },
+    description: { type: "string", maxLength: 3000 },
+    prepTime: { type: "string", pattern: "^PT[0-9HMS.]+$" },
+    cookTime: { type: "string", pattern: "^PT[0-9HMS.]+$" },
+    recipeYield: {
+      type: "object",
+      additionalProperties: false,
+      required: ["@type", "value", "unitText"],
+      properties: {
+        "@type": { const: "QuantitativeValue" },
+        value: { const: 1 },
+        unitText: { const: "portion" },
+      },
+    },
+    recipeIngredient: {
+      type: "array",
+      minItems: 1,
+      maxItems: 100,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["@type", "name", "value", "unitCode"],
+        properties: {
+          "@type": { const: "PropertyValue" },
+          name: { type: "string", minLength: 1, maxLength: 200 },
+          value: {
+            type: "number",
+            exclusiveMinimum: 0,
+            maximum: 1000000,
+            multipleOf: 0.001,
+          },
+          unitCode: { enum: ["GRM", "KGM", "MLT", "CLT", "LTR", "C62"] },
+        },
+      },
+    },
+    recipeInstructions: {
+      type: "array",
+      minItems: 1,
+      maxItems: 100,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["@type", "text"],
+        properties: {
+          "@type": { const: "HowToStep" },
+          text: { type: "string", minLength: 1, maxLength: 3000 },
+        },
+      },
+    },
+  },
+};
+const calendar = { calendar_id: uuid };
+const mutation = { ...calendar, request_id: uuid };
+const tools = [
+  [
+    "calendars_list",
+    "Lister les calendriers explicitement autorisés.",
+    {},
+    [],
+    "calendars_list",
+    true,
+  ],
+  [
+    "calendar_entries_list",
+    "Lire une période, dans l’ordre des plats de chaque jour.",
+    { ...calendar, start_date: date, end_date: date },
+    ["calendar_id", "start_date", "end_date"],
+    "entries_list",
+    true,
+  ],
+  [
+    "calendar_entry_get",
+    "Lire une recette complète, ses parts et sa révision.",
+    { ...calendar, id: uuid },
+    ["calendar_id", "id"],
+    "entry_get",
+    true,
+  ],
+  [
+    "calendar_entry_create",
+    "Ajouter un plat. Recette pour une personne ; parts null si inconnues. Utiliser une nouvelle request_id par intention et la conserver en cas de réessai.",
+    {
+      ...mutation,
+      date,
+      position: { type: "integer", minimum: 0, maximum: 100000 },
+      servings,
+      recipe: recipeSchema,
+    },
+    ["calendar_id", "request_id", "date", "recipe"],
+    "entry_create",
+    false,
+  ],
+  [
+    "calendar_entry_update",
+    "Modifier un plat avec sa révision courante. Sur conflit, relire. Les champs absents restent inchangés.",
+    {
+      ...mutation,
+      id: uuid,
+      expected_revision: { type: "integer", minimum: 1 },
+      date,
+      position: { type: "integer", minimum: 0, maximum: 100000 },
+      servings,
+      recipe: recipeSchema,
+    },
+    ["calendar_id", "request_id", "id", "expected_revision"],
+    "entry_update",
+    false,
+  ],
+  [
+    "calendar_entry_delete",
+    "Supprimer un plat après demande utilisateur, avec contrôle de révision.",
+    {
+      ...mutation,
+      id: uuid,
+      expected_revision: { type: "integer", minimum: 1 },
+    },
+    ["calendar_id", "request_id", "id", "expected_revision"],
+    "entry_delete",
+    false,
+  ],
+] as const;
+export async function handleMcp(
+  request: Request,
+  config: Config,
+  http: typeof fetch = fetch,
+): Promise<Response> {
+  const endpoint = new URL(config.url + "/functions/v1/menus-mcp");
+  const metadata = endpoint.href + "/.well-known/oauth-protected-resource";
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+    "Access-Control-Allow-Origin": "https://claude.ai",
+    "Access-Control-Allow-Headers":
+      "authorization,content-type,mcp-protocol-version",
+    "Access-Control-Expose-Headers": "WWW-Authenticate",
+  };
+  const json = (
+    body: unknown,
+    status = 200,
+    extra: Record<string, string> = {},
+  ) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...headers, ...extra },
+    });
+  if (request.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        ...headers,
+        "Access-Control-Allow-Methods": "POST,GET,OPTIONS",
+      },
+    });
+  }
+  if (
+    new URL(request.url).pathname.includes(
+      "/.well-known/oauth-protected-resource",
+    )
+  ) {
+    return json({
+      resource: endpoint.href,
+      authorization_servers: [config.url + "/auth/v1"],
+      resource_name: "Calendriers de menus Parcourses",
+    });
+  }
+  if (request.method !== "POST") {
+    return json({ error: "method_not_allowed" }, 405);
+  }
+  const origin = request.headers.get("Origin");
+  if (
+    origin &&
+    ![
+      "https://claude.ai",
+      "https://www.claude.ai",
+      "https://parcourses.hadrien.eu",
+    ].includes(origin)
+  ) {
+    return json({ error: "origin_denied" }, 403);
+  }
+  const authorization = request.headers.get("Authorization");
+  // Deux champs du challenge OAuth public : schéma HTTP puis paramètre de découverte.
+  // Il ne contient aucun identifiant d’accès ni jeton embarqué.
+  const challenge = {
+    "WWW-Authenticate": ["Bearer", `resource_metadata="${metadata}"`].join(" "),
+  };
+  if (!authorization?.match(/^Bearer [^\s]+$/i)) {
+    return json({ error: "authentication_required" }, 401, challenge);
+  }
+  if (Number(request.headers.get("Content-Length") ?? 0) > 160000) {
+    return json({ error: "request_too_large" }, 413);
+  }
+  let body: Record<string, unknown>;
+  try {
+    const text = await request.text();
+    if (new TextEncoder().encode(text).length > 160000) {
+      return json({ error: "request_too_large" }, 413);
+    }
+    body = JSON.parse(text);
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
+  if (
+    !body || Array.isArray(body) || body.jsonrpc !== "2.0" ||
+    typeof body.method !== "string"
+  ) {
+    return json({
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: -32600, message: "Invalid Request" },
+    }, 400);
+  }
+  const id = body.id ?? null;
+  const error = (code: number, message: string) =>
+    json({ jsonrpc: "2.0", id, error: { code, message } });
+  // La vérification est faite même pour initialize/tools/list, sans faire confiance à un JWT décodé.
+  const rpc = async (action: string, args: unknown) => {
+    const response = await http(config.url + "/rest/v1/rpc/menus_execute", {
+      method: "POST",
+      headers: {
+        apikey: config.key,
+        Authorization: authorization,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ p_action: action, p_args: args }),
+    });
+    return { response, data: await response.json() };
+  };
+  try {
+    const identity = await rpc("calendars_list", {});
+    if (!identity.response.ok) {
+      return json(
+        { error: "access_denied" },
+        identity.response.status === 401 ? 401 : 403,
+        challenge,
+      );
+    }
+    if (body.method.startsWith("notifications/")) {
+      return new Response(null, { status: 202, headers });
+    }
+    if (body.method === "initialize") {
+      return json({
+        jsonrpc: "2.0",
+        id,
+        result: {
+          protocolVersion: "2025-11-25",
+          capabilities: { tools: {} },
+          serverInfo: { name: "parcourses-menus", version: "1.0.0" },
+          instructions:
+            "Composez les recettes pour une personne, adaptez les parts dans les entrées. Ne confondez pas les unités. Les achats sont générés depuis l’app.",
+        },
+      });
+    }
+    if (body.method === "ping") return json({ jsonrpc: "2.0", id, result: {} });
+    if (body.method === "tools/list") {
+      return json({
+        jsonrpc: "2.0",
+        id,
+        result: {
+          tools: tools.map((
+            [name, description, properties, required, , readOnly],
+          ) => ({
+            name,
+            description,
+            inputSchema: {
+              type: "object",
+              properties,
+              required,
+              additionalProperties: false,
+            },
+            annotations: {
+              readOnlyHint: readOnly,
+              destructiveHint: name.endsWith("delete"),
+              idempotentHint: true,
+              openWorldHint: false,
+            },
+          })),
+        },
+      });
+    }
+    if (body.method !== "tools/call") return error(-32601, "Method not found");
+    const params = body.params as {
+      name?: string;
+      arguments?: Record<string, unknown>;
+    };
+    const tool = tools.find((t) => t[0] === params?.name);
+    if (!tool) return error(-32602, "Unknown tool");
+    const args = params.arguments ?? {};
+    if (typeof args !== "object" || Array.isArray(args)) {
+      return error(-32602, "Invalid arguments");
+    }
+    if (
+      tool[3].some((key) => !(key in args)) ||
+      Object.keys(args).some((key) => !(key in tool[2]))
+    ) return error(-32602, "Missing or unknown argument");
+    const { response, data } = tool[4] === "calendars_list"
+      ? identity
+      : await rpc(tool[4], args);
+    const payload = response.ok ? data : {
+      error: data.message ?? "operation_failed",
+      code: data.code ?? "unknown",
+    };
+    return json({
+      jsonrpc: "2.0",
+      id,
+      result: {
+        content: [{ type: "text", text: JSON.stringify(payload) }],
+        ...(response.ok ? { structuredContent: payload } : { isError: true }),
+      },
+    });
+  } catch {
+    return error(-32603, "Service temporarily unavailable");
+  }
+}

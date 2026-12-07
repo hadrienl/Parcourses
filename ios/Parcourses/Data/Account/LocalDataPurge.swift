@@ -92,6 +92,9 @@ struct LocalDataPurge {
       // Attestation d'appareil (#137) : celle du compte quitté ne passe pas au suivant.
       UserDefaultsAttestationStateStore(defaults: defaults).clear()
       UserDefaultsActivityDismissals.forget(in: defaults)
+      for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.") {
+        defaults.removeObject(forKey: key)
+      }
       urlCache.removeAllCachedResponses()
     }
     try checkpoint(.preferencesPurged)
