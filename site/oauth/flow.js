@@ -101,7 +101,30 @@
     return Math.floor(seconds / 60) + ":" +
       String(seconds % 60).padStart(2, "0");
   }
+  // Message d'une réponse en erreur de Supabase (status 0 : réseau injoignable). Pour l'envoi du code e-mail, message
+  // en français par code GoTrue (comme l'app, AccountLink.swift) ; ailleurs, le message du serveur comme auparavant.
+  function errorMessage(path, status, data) {
+    const detail = data?.msg || data?.message || data?.error_description || "";
+    if (!String(path).startsWith("/auth/v1/otp")) {
+      return detail || "La demande n’a pas abouti. Réessayez.";
+    }
+    const code = data?.error_code ?? "";
+    if (status === 0) {
+      return "Le code n’a pas pu être envoyé : le service Parcourses est injoignable. Vérifiez votre connexion, puis réessayez.";
+    }
+    if (code === "otp_disabled" || code === "signup_disabled" || code === "user_not_found") {
+      return "Aucun compte Parcourses n’utilise cette adresse. Vérifiez la saisie, puis réessayez.";
+    }
+    if (code === "email_address_invalid" || code === "validation_failed" || code === "email_address_not_authorized") {
+      return "Cette adresse ne semble pas valide. Vérifiez la saisie, puis réessayez.";
+    }
+    if (status === 429 || String(code).startsWith("over_")) {
+      return "Trop de demandes de code pour le moment. Réessayez un peu plus tard, ou utilisez le dernier code reçu.";
+    }
+    return "Le code n’a pas pu être envoyé" + (detail ? " (" + detail + ")" : "") + ". Réessayez.";
+  }
   globalThis.ParcoursesOAuthFlow = {
+    errorMessage,
     LOOPBACK_WINDOW_MS,
     SESSION_MAX_AGE_MS,
     SESSION_KEY,

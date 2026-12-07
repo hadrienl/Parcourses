@@ -124,9 +124,14 @@ const PAGE_GLOBALS = [
 ];
 
 async function runPage(
-  options: { refreshStatus?: number; authorizationStatus?: number },
+  options: {
+    refreshStatus?: number;
+    authorizationStatus?: number;
+    otp?: { status: number; body: unknown } | "offline";
+  },
   check: (page: {
     els: Record<string, El>;
+    el: (id: string) => El;
     calls: string[];
     assigned: string[];
     store: MemoryStorage;
@@ -137,7 +142,7 @@ async function runPage(
   const el = (id: string): El => {
     els[id] ??= {
       id,
-      hidden: ["verify", "consent", "deadline"].includes(id),
+      hidden: ["verify", "consent", "deadline", "send-error"].includes(id),
       textContent: "",
       value: "",
       disabled: false,
@@ -217,6 +222,12 @@ async function runPage(
           scope: "openid",
         }
         : { msg: "authorization not found" };
+    } else if (path === "/auth/v1/otp") {
+      if (options.otp === "offline") {
+        return Promise.reject(new TypeError("Failed to fetch"));
+      }
+      status = options.otp?.status ?? 200;
+      body = options.otp?.body ?? {};
     } else if (path === "/rest/v1/rpc/menus_execute") body = { calendars: [] };
     return Promise.resolve(new Response(JSON.stringify(body), { status }));
   });
@@ -228,6 +239,7 @@ async function runPage(
     await settle();
     await check({
       els,
+      el,
       calls,
       assigned,
       store,
@@ -292,6 +304,121 @@ Deno.test("Page : erreur de consentement affichée, session conservée", async (
     assertEquals(
       JSON.parse(store.getItem(flow.SESSION_KEY)!).refresh_token,
       "suivant",
+    );
+  });
+});
+
+// Réponse réelle de Supabase au clic sur « Recevoir un code » pour une adresse sans compte (7 décembre 2026 : e-mail
+// mal saisi). La page n'affichait que ce message brut, en anglais, dans la ligne d'état en haut de page.
+const OTP_DISABLED = {
+  code: 422,
+  error_code: "otp_disabled",
+  msg: "Signups not allowed for otp",
+};
+
+Deno.test("Envoi du code : messages en français selon la réponse de Supabase", () => {
+  assertEquals(
+    flow.errorMessage("/auth/v1/otp", 422, OTP_DISABLED),
+    "Aucun compte Parcourses n’utilise cette adresse. Vérifiez la saisie, puis réessayez.",
+  );
+  assert(
+    flow.errorMessage("/auth/v1/otp", 400, {
+      error_code: "email_address_invalid",
+    }).startsWith("Cette adresse ne semble pas valide."),
+  );
+  assert(
+    flow.errorMessage("/auth/v1/otp", 429, {
+      error_code: "over_email_send_rate_limit",
+    }).startsWith("Trop de demandes de code pour le moment."),
+  );
+  assert(flow.errorMessage("/auth/v1/otp", 0, {}).includes("injoignable"));
+  assertEquals(
+    flow.errorMessage("/auth/v1/otp", 500, { msg: "boom" }),
+    "Le code n’a pas pu être envoyé (boom). Réessayez.",
+  );
+  // Hors envoi du code : comportement inchangé.
+  assertEquals(
+    flow.errorMessage("/auth/v1/oauth/authorizations/a", 404, {
+      msg: "authorization not found",
+    }),
+    "authorization not found",
+  );
+});
+
+for (
+  const [name, otp, expected] of [
+    ["adresse sans compte (422 otp_disabled)", {
+      status: 422,
+      body: OTP_DISABLED,
+    }, "Aucun compte Parcourses n’utilise cette adresse."],
+    [
+      "service injoignable",
+      "offline",
+      "Le code n’a pas pu être envoyé : le service Parcourses est injoignable.",
+    ],
+  ] as const
+) {
+  Deno.test(`Page : envoi du code refusé, ${name} : message sous le bouton, bouton réutilisable`, async () => {
+    await runPage({ refreshStatus: 400, otp }, async ({ els, el, calls }) => {
+      el("email").value = "marie@exemple.fr";
+      els.send.listeners.click();
+      await settle();
+      assert(calls.includes("POST /auth/v1/otp"));
+      assertEquals(els["send-error"].hidden, false);
+      assert(
+        els["send-error"].textContent.startsWith(expected),
+        els["send-error"].textContent,
+      );
+      assertEquals(el("verify").hidden, true);
+      assertEquals(els.send.disabled, false);
+    });
+  });
+}
+
+Deno.test("Page : envoi du code réussi, message d'erreur précédent effacé", async () => {
+  await runPage({ refreshStatus: 400 }, async ({ els, el }) => {
+    el("send-error").textContent = "ancienne erreur";
+    el("send-error").hidden = false;
+    el("email").value = "marie@exemple.fr";
+    els.send.listeners.click();
+    await settle();
+    assertEquals(els["send-error"].hidden, true);
+    assertEquals(els.verify.hidden, false);
+  });
+});
+
+// Revue de #170 : un nouvel envoi refusé ne doit pas laisser « un code a été envoyé » ni le champ du code ouvert.
+Deno.test("Page : envoi réussi puis envoi refusé, retour à l'état initial", async () => {
+  await runPage({ refreshStatus: 400 }, async ({ els, el }) => {
+    el("email").value = "a@exemple.fr";
+    els.send.listeners.click();
+    await settle();
+    assertEquals(els.verify.hidden, false);
+    el("code").value = "12";
+    // deno-lint-ignore no-explicit-any
+    const g = globalThis as any;
+    const ok = g.fetch;
+    g.fetch = () =>
+      Promise.resolve(
+        new Response(JSON.stringify(OTP_DISABLED), { status: 422 }),
+      );
+    try {
+      el("email").value = "b@exemple.fr";
+      els.send.listeners.click();
+      await settle();
+    } finally {
+      g.fetch = ok;
+    }
+    assertEquals(els.verify.hidden, true);
+    assertEquals(els.code.value, "");
+    assertEquals(
+      els.status.textContent,
+      "Identifiez-vous avec l’adresse de votre compte Parcourses.",
+    );
+    assert(
+      els["send-error"].textContent.startsWith(
+        "Aucun compte Parcourses n’utilise cette adresse.",
+      ),
     );
   });
 });

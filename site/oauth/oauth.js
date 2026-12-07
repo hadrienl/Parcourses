@@ -13,16 +13,20 @@
  const say=text=>{q('status').textContent=text;};
  const buttons=enabled=>document.querySelectorAll('button').forEach(b=>{b.disabled=!enabled||(expired&&b.id==='approve');});
  async function api(path,body,method=body?'POST':'GET') {
-  const response=await fetch(url+path,{method,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  let response;
+  try{response=await fetch(url+path,{method,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});}
+  catch{throw new Error(flow.errorMessage(path,0,{}));}
   const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(data.msg||data.message||data.error_description||'La demande n’a pas abouti. Réessayez.');
+  if(!response.ok)throw new Error(flow.errorMessage(path,response.status,data));
   return data;
  }
  async function rpc(action,args={}) {return api('/rest/v1/rpc/menus_execute',{p_action:action,p_args:{...args,request_id:crypto.randomUUID()}});}
- async function guarded(fn) {
+ // Erreur d'envoi du code : affichée juste sous le bouton (role=alert), pas seulement dans la ligne d'état en haut.
+ const sendError=text=>{q('send-error').textContent=text;q('send-error').hidden=!text;};
+ async function guarded(fn,showError=say) {
   if(requesting){return;}
   requesting=true;buttons(false);
-  try{await fn();}catch(e){say(e.message);}finally{requesting=false;buttons(true);}
+  try{await fn();}catch(e){showError(e.message);}finally{requesting=false;buttons(true);}
  }
  function signedIn(session) {token=session.access_token;email=session.user?.email||email;flow.saveSession(store,{...session,email},Date.now());q('account').textContent='Connecté avec '+(email||'votre compte Parcourses')+'.';}
  // Recalculé au clic : un onglet en arrière-plan peut retarder le minuteur.
@@ -76,7 +80,7 @@
   // Une erreur ici (autorisation expirée, service indisponible) est affichée sans effacer la session.
   await consent();
  }
- q('send').addEventListener('click',()=>guarded(async()=>{email=q('email').value.trim();if(!q('email').checkValidity()||!email)throw new Error('Saisissez une adresse e-mail valide.');await api('/auth/v1/otp',{email,create_user:false});q('verify').hidden=false;say('Si ce compte peut se connecter, un code a été envoyé.');}));
+ q('send').addEventListener('click',()=>guarded(async()=>{sendError('');q('verify').hidden=true;q('code').value='';say('Identifiez-vous avec l’adresse de votre compte Parcourses.');email=q('email').value.trim();if(!q('email').checkValidity()||!email)throw new Error('Saisissez une adresse e-mail valide.');await api('/auth/v1/otp',{email,create_user:false});q('verify').hidden=false;say('Si ce compte peut se connecter, un code a été envoyé.');},sendError));
  q('check').addEventListener('click',()=>guarded(async()=>{const session=await api('/auth/v1/verify',{email,token:q('code').value.trim(),type:'email'});q('code').value='';signedIn(session);await consent();}));
  q('approve').addEventListener('click',()=>guarded(async()=>{
   if(isExpired())throw new Error('Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent.');
