@@ -81,6 +81,11 @@ PUSHED: dict[str, Callable[[dict[str, Any]], Any]] = {
     "mailer_secure_email_change_enabled": lambda c: _get(c, "auth.email.double_confirm_changes"),
     "hook_before_user_created_enabled": lambda c: _get(c, "auth.hook.before_user_created.enabled"),
     "hook_before_user_created_uri": lambda c: _get(c, "auth.hook.before_user_created.uri"),
+    "hook_custom_access_token_enabled": lambda c: _get(c, "auth.hook.custom_access_token.enabled"),
+    "hook_custom_access_token_uri": lambda c: _get(c, "auth.hook.custom_access_token.uri"),
+    "oauth_server_enabled": lambda c: _get(c, "auth.oauth_server.enabled"),
+    "oauth_server_authorization_path": lambda c: _get(c, "auth.oauth_server.authorization_url_path"),
+    "oauth_server_allow_dynamic_registration": lambda c: _get(c, "auth.oauth_server.allow_dynamic_registration"),
 }
 
 # Jamais tirés de config.toml, même ajoutés par erreur à PUSHED : le test le vérifie.

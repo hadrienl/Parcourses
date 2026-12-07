@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Parcourses Recipe v1 — quantités pour une personne",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "@context",
+    "@type",
+    "name",
+    "recipeYield",
+    "recipeIngredient",
+    "recipeInstructions"
+  ],
+  "properties": {
+    "@context": {
+      "const": "https://schema.org"
+    },
+    "@type": {
+      "const": "Recipe"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 3000
+    },
+    "prepTime": {
+      "type": "string",
+      "pattern": "^PT[0-9HMS.]+$"
+    },
+    "cookTime": {
+      "type": "string",
+      "pattern": "^PT[0-9HMS.]+$"
+    },
+    "recipeYield": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "@type",
+        "value",
+        "unitText"
+      ],
+      "properties": {
+        "@type": {
+          "const": "QuantitativeValue"
+        },
+        "value": {
+          "const": 1
+        },
+        "unitText": {
+          "const": "portion"
+        }
+      }
+    },
+    "recipeIngredient": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "@type",
+          "name",
+          "value",
+          "unitCode"
+        ],
+        "properties": {
+          "@type": {
+            "const": "PropertyValue"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "value": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000,
+            "multipleOf": 0.001
+          },
+          "unitCode": {
+            "enum": [
+              "GRM",
+              "KGM",
+              "MLT",
+              "CLT",
+              "LTR",
+              "C62"
+            ]
+          }
+        }
+      }
+    },
+    "recipeInstructions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "@type",
+          "text"
+        ],
+        "properties": {
+          "@type": {
+            "const": "HowToStep"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          }
+        }
+      }
+    }
+  }
+}

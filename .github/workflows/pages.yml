@@ -39,16 +39,16 @@ jobs:
         run: deno run --allow-read scripts/check-site.ts
       # Avant publication seulement : les pages légales (87.8) ne partent pas avec des passages « [à compléter] ».
       - name: Pages légales complétées
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
         run: deno run --allow-read scripts/check-site.ts --publish
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
         with:
           path: site/
           include-hidden-files: true
 
   deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
     needs: check
     runs-on: ubuntu-latest
     permissions:
