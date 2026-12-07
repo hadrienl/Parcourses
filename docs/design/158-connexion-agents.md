@@ -1,7 +1,7 @@
 # #158 : connecter un agent IA à Parcourses plus simplement
 
 > Étude, **non validée**. Base de lecture : `main` (7e5ad81), PR #168 (ouverte) pour le correctif de la page `/oauth/`.
-> Documentation des clients et de Supabase relue le 2026-12-07 (sources au §11). Aucune ligne de code d'application.
+> Documentation des clients et de Supabase relue le 2026-12-07 (sources au §10). Aucune ligne de code d'application.
 
 ## 1. La question
 
@@ -17,9 +17,9 @@ Réponse courte : **oui, pour Claude et Codex ; en partie pour ChatGPT**. Trois 
 
 Le flux « device authorization » (RFC 8628) est impossible aujourd'hui : aucun client ni Supabase ne le proposent.
 
-**Un simple lien qui ajoute le serveur** (§9) : il existe pour **Claude sur le web** (lien pré-rempli documenté),
+**Un simple lien qui ajoute le serveur** (§8) : il existe pour **Claude sur le web** (lien pré-rempli documenté),
 **pas pour ChatGPT** (ajout manuel sur le web, réservé à Pro en lecture seule, Business et Enterprise ; ailleurs,
-seule une fiche d'annuaire ouvrira l'accès). D'où un lot 0 : un guide de connexion avec vidéos courtes (§10).
+seule une fiche d'annuaire ouvrira l'accès). D'où un lot 0 : un guide de connexion avec vidéos courtes (§9).
 
 ## 2. Parcours actuel
 
@@ -225,7 +225,7 @@ les clients à retour local.
 
 | Lot | Contenu | Dépend de | Coût |
 | --- | --- | --- | --- |
-| **0. Guide de connexion** | Page d'aide `/agents/` (§10), vidéos courtes, lien depuis l'app et depuis `/oauth/` ; utile tout de suite, ajusté à chaque lot | — | S + enregistrements |
+| **0. Guide de connexion** | Page d'aide `/agents/` (§9), vidéos courtes, lien depuis l'app et depuis `/oauth/` ; utile tout de suite, ajusté à chaque lot | — | S + enregistrements |
 | **1. Connecter depuis l'app** | Écran « Connecter un agent » (Claude : lien pré-rempli ; Codex : commande ; ChatGPT : aide), consentement en un écran (A2), `title` des outils et annotations corrigées | PR #168 | S |
 | **2. Approbation dans l'app** | Option B : QR, bouton « Ouvrir dans Parcourses », code court, e-mail en secours ; table de jumelage, Edge Function, écrans natifs, liens d'app ; tests SQL, Deno et de page | lot 1 | M–L |
 | **3. Jeton personnel** | Option D : création, liste, révocation dans l'app ; vérification dans `menus-mcp` ; la commande Codex du lot 1 passe au jeton | lot 1 | M |
@@ -248,16 +248,16 @@ Ordre conseillé : 0 en premier (indépendant), puis 1 → 3 → 2 → 4 → 5 s
    unique (en lecture seule) quand il n'y en a qu'un ? *Recommandé : oui en lecture seule ; jamais l'écriture.*
 5. **Vidéos du guide (lot 0)** : les parties ChatGPT et Claude se filment avec un compte réel. Les enregistres-tu
    toi-même sur un script fourni (≈ 10 min de capture au total), ou se contente-t-on de captures d'écran annotées ?
-   *Recommandé : tu enregistres ChatGPT web et Claude web, le reste est produit automatiquement (§10.3).*
+   *Recommandé : tu enregistres ChatGPT web et Claude web, le reste est produit automatiquement (§9.3).*
 
-## 9. Existe-t-il un lien qui ajoute le serveur d'un clic ?
+## 8. Existe-t-il un lien qui ajoute le serveur d'un clic ?
 
 Question posée après le test du correctif (PR #168) : « Est-ce qu'il existe un moyen d'ajouter le serveur MCP via un
 simple lien vers GPT ? » Réponse vérifiée le **2026-12-07** dans la documentation officielle ; **rien n'a été testé
 avec un compte** (la lecture de claude.ai dans la vue web attendait une autorisation restée sans réponse). Les pages
 du centre d'aide OpenAI n'affichent qu'une date relative (« mise à jour il y a 3 à 5 jours »).
 
-### 9.1 ChatGPT : non, pas pour un serveur personnalisé
+### 8.1 ChatGPT : non, pas pour un serveur personnalisé
 
 - **Aucun lien pré-rempli ni bouton « Add to ChatGPT » n'est documenté** pour un serveur MCP hors annuaire. Le seul
   chemin décrit est manuel : `chatgpt.com/plugins` → « + » → « Add custom MCP server » → nom, URL, authentification →
@@ -285,7 +285,7 @@ Installer ou connecter un plugin depuis l'app mobile n'est pas documenté ; on p
 même aucun moyen manuel : seule la publication dans l'annuaire (lot 5) ouvre l'accès, et donnera alors une fiche
 à « Connect ». Pour Pro, Business et Enterprise, il faut expliquer le parcours web (lot 0).
 
-### 9.2 Claude : oui, sur le web
+### 8.2 Claude : oui, sur le web
 
 Le lien est documenté mot pour mot ([*Directory vs custom*](https://claude.com/docs/connectors/building/directory-vs-custom.md)) :
 « Both directory and custom connectors have a URL you can share from your own documentation, a **Connect to Claude**
@@ -310,12 +310,12 @@ d'Anthropic concerne la facturation liée).
 individuelles sur le web ; sur téléphone, l'ouvrir dans le navigateur (claude.ai) ou l'envoyer à son ordinateur.
 **À tester** sur chaque offre et sur l'app Desktop avant de l'annoncer (lot 0, étape de recette).
 
-## 10. Lot 0 : guide de connexion
+## 9. Lot 0 : guide de connexion
 
 Objectif : qu'un utilisateur réussisse seul, du premier coup, sur le client qu'il a, sans lire un texte technique.
 Le guide sert aussi de recette continue des parcours.
 
-### 10.1 Contenu et emplacement
+### 9.1 Contenu et emplacement
 
 - Page `https://parcourses.hadrien.eu/agents/` (dans `site/agents/`, même règles que le reste du site : aucune
   ressource distante, CSP stricte, vérifiée par `scripts/check-site.ts`).
@@ -325,13 +325,13 @@ Le guide sert aussi de recette continue des parcours.
 
 | Client | Pas-à-pas le plus court (aujourd'hui) | Durée vidéo cible |
 | --- | --- | --- |
-| **Claude** (web, Desktop) | 1. bouton « Ajouter à Claude » (lien §9.2), 2. « Ajouter » puis « Connecter », 3. code e-mail sur la page Parcourses, 4. cocher le calendrier, « Autoriser ». Encart : sur mobile, ajouter depuis un ordinateur, puis l'utiliser partout ; Team/Enterprise : demander au propriétaire. | 30 s |
+| **Claude** (web, Desktop) | 1. bouton « Ajouter à Claude » (lien §8.2), 2. « Ajouter » puis « Connecter », 3. code e-mail sur la page Parcourses, 4. cocher le calendrier, « Autoriser ». Encart : sur mobile, ajouter depuis un ordinateur, puis l'utiliser partout ; Team/Enterprise : demander au propriétaire. | 30 s |
 | **ChatGPT web** (Pro lecture seule, Business, Enterprise) | 1. ouvrir `chatgpt.com/plugins`, 2. « + » → « Add custom MCP server », 3. bouton « Copier l'adresse » de la page d'aide, coller, nom « Parcourses », authentification OAuth, 4. « Create as a plugin » puis installer, 5. code e-mail, calendrier, « Autoriser ». Encart : Plus/Free, pas encore possible ; mobile, pas possible. | 45 s |
 | **Codex** (CLI, app Mac) | 1. copier `codex mcp add parcourses --url <URL>`, 2. `codex mcp login parcourses`, 3. page Parcourses en moins de 5 min. Après le lot 3 : une commande avec jeton, sans navigateur. | 20 s, terminal |
 
 Le texte de chaque étape fait foi ; la vidéo illustre. Chaque bloc porte « Vérifié le <date> avec <client, version> ».
 
-### 10.2 Format
+### 9.2 Format
 
 - **MP4 H.264**, sans son, 1280 × 800 au plus, 30 i/s ramené à 15, **< 2 Mo par vidéo** ; image d'attente PNG ;
   balise `<video muted loop playsinline controls preload="none">`. Le GIF est écarté (5 à 10 fois plus lourd, flou).
@@ -344,7 +344,7 @@ Le texte de chaque étape fait foi ; la vidéo illustre. Chaque bloc porte « V�
   (aucune dépendance tierce, conforme à la CSP « pas de ressource distante »). Trois vidéos ≈ 6 Mo : négligeable face
   à la limite de 1 Go d'un site Pages. Git LFS est exclu : Pages ne le sert pas.
 
-### 10.3 Ce qui se produit automatiquement, ce qui demande ton compte
+### 9.3 Ce qui se produit automatiquement, ce qui demande ton compte
 
 | Séquence | Production | Pourquoi |
 | --- | --- | --- |
@@ -359,11 +359,11 @@ chaque écran) ; tu enregistres brut, sans te soucier du rythme. Un script `scri
 accélère les temps morts, incruste les sous-titres, assemble avec la séquence `/oauth/` automatique, compresse et
 vérifie la taille. Ta part : environ **10 minutes de capture**, une fois, puis à chaque changement visible.
 
-### 10.4 Tenir le guide à jour
+### 9.4 Tenir le guide à jour
 
 - **Texte d'abord** : les étapes sont en texte, avec le vocabulaire exact des boutons ; une vidéo périmée reste
   compréhensible, un texte périmé non. On corrige le texte le jour même, la vidéo ensuite.
-- **Contrôle mensuel automatique** (workflow planifié GitHub Actions) : liens des sources (§11) et du lien Claude
+- **Contrôle mensuel automatique** (workflow planifié GitHub Actions) : liens des sources (§10) et du lien Claude
   répondent ; empreinte du texte des pages d'aide officielles citées comparée à la précédente ; en cas d'écart,
   ouverture d'un ticket « Guide de connexion : revérifier <client> » avec le diff. Aucune connexion aux comptes.
 - **Recette trimestrielle** manuelle (ticket ouvert par le même workflow) : refaire les trois parcours avec un compte
@@ -373,7 +373,7 @@ vérifie la taille. Ta part : environ **10 minutes de capture**, une fois, puis 
 - Le guide change aussi à chaque lot livré (lien Claude dans l'app au lot 1, approbation dans l'app au lot 2, jeton au
   lot 3, fiches d'annuaire aux lots 4 et 5) : chaque PR de lot met à jour sa section du guide.
 
-## 11. Sources (consultées le 2026-12-07)
+## 10. Sources (consultées le 2026-12-07)
 
 - Claude, connecteurs personnalisés : https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp,
   https://claude.com/docs/connectors/custom/add-unlisted.md, mobile : https://support.claude.com/en/articles/11176164
@@ -393,7 +393,7 @@ vérifie la taille. Ta part : environ **10 minutes de capture**, une fois, puis 
   https://supabase.com/docs/guides/auth/oauth-server/token-security,
   https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication ; passkeys (bêta) :
   https://supabase.com/docs/guides/auth/passkeys
-- §9 : https://developers.openai.com/apps-sdk/deploy/connect-chatgpt,
+- §8 : https://developers.openai.com/apps-sdk/deploy/connect-chatgpt,
   https://help.openai.com/articles/20001256-plugins-in-chatgpt-and-codex, https://help.openai.com/en/articles/11391654,
   https://learn.chatgpt.com/docs/enterprise/plugin-management, https://claude.com/docs/connectors/getting-started.md,
   https://openai.com/brand/
