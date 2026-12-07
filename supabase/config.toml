@@ -478,3 +478,7 @@ verify_jwt = false
 [auth.hook.custom_access_token]
 enabled = true
 uri = "pg-functions://postgres/public/menus_access_token_hook"
+
+# #158 : invitations de calendrier, identité et plafonds vérifiés par la RPC.
+[functions.send-calendar-invitation]
+verify_jwt = false

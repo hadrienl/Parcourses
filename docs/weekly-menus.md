@@ -4,7 +4,7 @@ Architecture validée : serveur MCP hébergé dans Supabase, CRUD en base, lectu
 
 ## Usage
 
-Depuis « Mes listes », ouvrir « Menus ». Créer un calendrier et, si nécessaire, inviter d'autres personnes par leur adresse e-mail. Les invitations sont visibles dans leurs menus lorsqu'elles se connectent avec cette adresse ; elles doivent être acceptées. Propriétaire, éditeur et lecteur sont distingués. Le propriétaire peut retirer un membre ; les droits des listes générées suivent les accès hérités, sans retirer les accès directs préexistants.
+Depuis « Mes listes », ouvrir « Menus ». Créer un calendrier et, si nécessaire, inviter d'autres personnes par leur adresse e-mail. Un e-mail est envoyé et les invitations sont visibles dans leurs menus lorsqu'elles se connectent avec cette adresse ; elles doivent être acceptées. Propriétaire, éditeur et lecteur sont distingués. Le propriétaire peut retirer un membre ; les droits des listes générées suivent les accès hérités, sans retirer les accès directs préexistants.
 
 Les recettes sont ajoutées/modifiées/supprimées par l'agent. L'app affiche sept journées, les plats ordonnés et les parts. Toucher un plat ouvre ingrédients et préparation. Les parts inconnues sont affichées comme telles et empêchent la génération des courses.
 
@@ -38,12 +38,16 @@ Le schéma SQL `menus` n'est pas exposé par PostgREST et ses tables sont sous R
 
 ## Déploiement et validation
 
-- Migrations #158 : `20261206211713_weekly_menus.sql`, puis `20261206234549_weekly_menus_hardening.sql`.
+- Migrations #158 : `20261206211713_weekly_menus.sql`, puis `20261206234549_weekly_menus_hardening.sql`, `20261207001225_weekly_menus_invitations.sql`, puis `20261207002307_weekly_menus_validation.sql`.
 - `scripts/deploy-menus.py --apply-migration` applique et enregistre uniquement les migrations de menus manquantes, dans une transaction chacune.
 - `scripts/deploy-menus.py --configure-auth` active OAuth, la page `/oauth/`, le hook d'isolation et le site public. Refuse d'écraser un hook différent déjà actif. Le script générique `hosted-auth-config.py` maintient ensuite les réglages OAuth/hook, sans toucher à `site_url`.
-- Déployer `menus-mcp` avec `verify_jwt=false` : l'identité est vérifiée par PostgREST, pas par l'ancienne passerelle JWT.
+- Déployer `menus-mcp` et `send-calendar-invitation` avec `verify_jwt=false` : l'identité est vérifiée par PostgREST, pas par l'ancienne passerelle JWT.
 - Publier `site/oauth/` avec le site existant. La publication manuelle du workflow Pages autorise un ref de fonctionnalité, soumis aux restrictions de l'environnement GitHub Pages ; aucun push sur main n'est nécessaire.
 - `scripts/test-menus-hosted.py` crée un compte et un client OAuth éphémères, teste le parcours réel sans envoyer d'e-mail, puis nettoie compte, client et listes de test.
-- Tests locaux : 25 assertions SQL transactionnelles ; tests de protocole MCP ; tests du contrat mobile iOS et de la configuration Auth ; builds des deux plateformes et contrôles statiques.
+- Tests locaux : 33 assertions SQL transactionnelles ; tests de protocole MCP ; tests du contrat mobile iOS et de la configuration Auth ; builds des deux plateformes et contrôles statiques.
 
 Les anciens POC de serveur mobile et schémas de relais sont des archives d'étude ; ils ne participent pas à cette architecture.
+
+### Installation Android à côté de Play
+
+La signature Play empêche de remplacer directement l’app par un APK local. Construire le debug avec `-Pparcourses.preview=158 -Pparcourses.env=prod` ajoute le suffixe de package `.menus158` et préserve l’installation existante. Cet aperçu possède ses propres données locales ; se connecter au même compte pour retrouver les données partagées.

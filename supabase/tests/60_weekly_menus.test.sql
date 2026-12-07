@@ -1,6 +1,6 @@
 begin;
 \ir 00_helpers.psql
-select plan(28);
+select plan(33);
 grant usage on schema extensions to menu_agent;
 select tests.create_user('menus-owner@example.invalid') as owner \gset
 select tests.create_user('menus-other@example.invalid') as other \gset
@@ -31,6 +31,14 @@ select public.menus_execute('shopping_generate',jsonb_build_object('calendar_id'
 select is((public.menus_execute('snapshot')->'entries'->0->>'shopping_outdated')::boolean,false,'Nouvelle génération couvre la recette modifiée');
 select public.menus_execute('entry_create',jsonb_build_object('calendar_id',:'calendar','date','2027-01-04','position',0,'servings',3,'request_id',gen_random_uuid(),'recipe',:'entry'::jsonb->'entry'->'recipe'));
 select is((public.menus_execute('entry_get',jsonb_build_object('calendar_id',:'calendar','id',:'entry_id'))->'entry'->>'position')::integer,1,'Insertion au début décale les plats existants');
+-- Agrégation de plusieurs plats et conversion kg/g, sans toucher les listes déjà générées.
+select public.menus_execute('entry_create',jsonb_build_object('calendar_id',:'calendar','date','2027-01-05','servings',2,'request_id',gen_random_uuid(),'recipe',jsonb_set(:'entry'::jsonb->'entry'->'recipe','{recipeIngredient}','[{"@type":"PropertyValue","name":"Pommes de terre","value":0.125,"unitCode":"KGM"}]'::jsonb)));
+select public.menus_execute('shopping_generate',jsonb_build_object('calendar_id',:'calendar','start_date','2027-01-04','end_date','2027-01-05','request_id',gen_random_uuid()))->>'list_id' as combined_list \gset
+select is((select quantity from public.list_items where list_id=:'combined_list'),'2000 g','Plusieurs plats : parts et conversion kg/g agrégées');
+select is((select quantity from public.list_items where list_id=:'list_id'),'750 g','Liste précédente conservée comme instantané');
+select public.menus_execute('entry_create',jsonb_build_object('calendar_id',:'calendar','date','2027-01-06','request_id',gen_random_uuid(),'recipe',:'entry'::jsonb->'entry'->'recipe'));
+select throws_ok(format('select public.menus_execute(''shopping_generate'',%L::jsonb)',jsonb_build_object('calendar_id',:'calendar','start_date','2027-01-06','end_date','2027-01-06','request_id',gen_random_uuid())),'23514','parts_required','Parts inconnues bloquent les courses');
+select throws_ok(format('select public.menus_execute(''invite'',%L::jsonb)',jsonb_build_object('calendar_id',:'calendar','email','menus-owner@example.invalid','request_id',gen_random_uuid())),'23514','self_invitation','Auto-invitation refusée');
 select public.menus_execute('invite',jsonb_build_object('calendar_id',:'calendar','email','menus-other@example.invalid','role','viewer','request_id',gen_random_uuid()));
 select tests.authenticate_as(:'other');
 select is(jsonb_array_length(public.menus_execute('calendars_list')->'calendars'),0,'Invitation non acceptée sans accès');
@@ -39,6 +47,8 @@ select public.menus_execute('invitation_accept',jsonb_build_object('id',:'invita
 select is(jsonb_array_length(public.menus_execute('calendars_list')->'calendars'),1,'Invitation acceptée donne accès');
 select is((select count(*) from public.list_items where list_id=:'list_id'),1::bigint,'Liste dérivée accessible au nouveau membre');
 select throws_ok(format('select public.menus_execute(''entry_delete'',%L::jsonb)',jsonb_build_object('calendar_id',:'calendar','id',:'entry_id','expected_revision',2,'request_id',gen_random_uuid())),'42501','calendar_access_denied','Lecteur ne supprime pas de plat');
+select tests.authenticate_as(:'owner');
+select throws_ok(format('select public.menus_execute(''invite'',%L::jsonb)',jsonb_build_object('calendar_id',:'calendar','email','menus-other@example.invalid','request_id',gen_random_uuid())),'23514','already_member','Invitation ne change pas le rôle d’un membre existant');
 select tests.clear_authentication();
 select is(has_function_privilege('menu_agent','public.delete_my_account()','execute'),false,'Agent ne peut pas supprimer le compte');
 select is(has_table_privilege('menu_agent','public.lists','select'),false,'Agent ne peut pas lire les listes directement');

@@ -212,8 +212,8 @@ end $$;
 
 
 -- Un calendrier partagé suit le même principe de transmission que les listes lors d'une suppression de compte.
-alter table menus.members add column created_at timestamptz not null default now();
-create function menus.transfer_calendars() returns trigger language plpgsql security definer set search_path='' as $$
+alter table menus.members add column if not exists created_at timestamptz not null default now();
+create or replace function menus.transfer_calendars() returns trigger language plpgsql security definer set search_path='' as $$
 declare item record; successor uuid;
 begin
  for item in select id from menus.calendars where owner_id=old.id loop
@@ -227,5 +227,6 @@ begin
  return old;
 end $$;
 revoke all on function menus.transfer_calendars() from public,anon,authenticated;
+drop trigger if exists menus_transfer_before_account_deletion on auth.users;
 create trigger menus_transfer_before_account_deletion before delete on auth.users
  for each row execute function menus.transfer_calendars();

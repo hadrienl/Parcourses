@@ -127,6 +127,11 @@ final class AppEnvironment {
     #endif
   }
 
+  func makeMenusModel() -> MenusModel {
+    let sync = sync
+    return MenusModel(gateway: gateway) { await sync?.synchronize() }
+  }
+
   /// Compte de l'appareil (#87) : liaison d'une adresse, connexion, déconnexion.
   func makeAccountSession(operations: AccountOperationQueue = AccountOperationQueue()) -> AccountSession {
     let sync = sync

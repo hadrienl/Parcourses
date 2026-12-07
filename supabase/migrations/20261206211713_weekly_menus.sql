@@ -2,50 +2,50 @@
 create schema if not exists menus;
 revoke all on schema menus from public, anon, authenticated;
 
-create table menus.calendars (
+create table if not exists menus.calendars (
  id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users on delete cascade,
  name text not null check (char_length(name) between 1 and 100), created_at timestamptz not null default now()
 );
-create index on menus.calendars(owner_id);
-create table menus.members (
+create index if not exists calendars_owner_id_idx on menus.calendars(owner_id);
+create table if not exists menus.members (
  calendar_id uuid not null references menus.calendars on delete cascade,
  user_id uuid not null references auth.users on delete cascade,
  role text not null check(role in ('editor','viewer')), primary key(calendar_id,user_id)
 );
-create index on menus.members(user_id);
-create table menus.invitations (
+create index if not exists members_user_id_idx on menus.members(user_id);
+create table if not exists menus.invitations (
  id uuid primary key default gen_random_uuid(), calendar_id uuid not null references menus.calendars on delete cascade,
  email text not null check(char_length(email) between 3 and 254), role text not null check(role in ('editor','viewer')),
  expires_at timestamptz not null default now()+interval '7 days', unique(calendar_id,email)
 );
-create table menus.entries (
+create table if not exists menus.entries (
  id uuid primary key default gen_random_uuid(), calendar_id uuid not null references menus.calendars on delete cascade,
  date date not null, position integer not null check(position>=0), servings numeric(8,3) check(servings>0 and servings<=1000),
  recipe jsonb not null, revision bigint not null default 1, updated_at timestamptz not null default now()
 );
-create index on menus.entries(calendar_id,date,position,id);
-create table menus.batches (
+create index if not exists entries_calendar_id_date_position_id_idx on menus.entries(calendar_id,date,position,id);
+create table if not exists menus.batches (
  id uuid primary key default gen_random_uuid(), calendar_id uuid not null references menus.calendars on delete cascade,
  list_id uuid references public.lists on delete set null, start_date date not null, end_date date not null,
  completed_at timestamptz, created_at timestamptz not null default now(), check(end_date>=start_date)
 );
-create index on menus.batches(calendar_id,end_date);
-create table menus.sources (
+create index if not exists batches_calendar_id_end_date_idx on menus.batches(calendar_id,end_date);
+create table if not exists menus.sources (
  batch_id uuid not null references menus.batches on delete cascade, entry_id uuid not null references menus.entries on delete cascade,
  revision bigint not null, servings numeric not null, recipe jsonb not null, primary key(batch_id,entry_id)
 );
-create index on menus.sources(entry_id);
-create table menus.inherited_members (
+create index if not exists sources_entry_id_idx on menus.sources(entry_id);
+create table if not exists menus.inherited_members (
  list_id uuid not null references public.lists on delete cascade, user_id uuid not null references auth.users on delete cascade,
  primary key(list_id,user_id)
 );
 alter table menus.inherited_members enable row level security;
-create table menus.agent_grants (
+create table if not exists menus.agent_grants (
  user_id uuid not null references auth.users on delete cascade, client_id text not null,
  calendar_id uuid not null references menus.calendars on delete cascade, writable boolean not null default false,
  primary key(user_id,client_id,calendar_id)
 );
-create table menus.requests (
+create table if not exists menus.requests (
  user_id uuid not null references auth.users on delete cascade, request_id uuid not null,
  payload jsonb not null, result jsonb not null, created_at timestamptz not null default now(), primary key(user_id,request_id)
 );
@@ -59,7 +59,7 @@ alter table menus.sources enable row level security;
 alter table menus.agent_grants enable row level security;
 alter table menus.requests enable row level security;
 
-create function menus.access(p_user uuid,p_calendar uuid,p_write boolean default false) returns boolean
+create or replace function menus.access(p_user uuid,p_calendar uuid,p_write boolean default false) returns boolean
 language sql stable security definer set search_path='' as $$
  select exists(select 1 from menus.calendars c where c.id=p_calendar and
  (c.owner_id=p_user or exists(select 1 from menus.members m where m.calendar_id=c.id and m.user_id=p_user and (not p_write or m.role='editor'))))
@@ -67,7 +67,7 @@ language sql stable security definer set search_path='' as $$
  where g.user_id=p_user and g.client_id=auth.jwt()->>'client_id' and g.calendar_id=p_calendar and (not p_write or g.writable)));
 $$;
 
-create function menus.validate_recipe(r jsonb) returns boolean language plpgsql immutable set search_path='' as $$
+create or replace function menus.validate_recipe(r jsonb) returns boolean language plpgsql immutable set search_path='' as $$
 declare i jsonb; s jsonb;
 begin
  if exists(select 1 from jsonb_object_keys(r) k where k not in ('@context','@type','name','description','prepTime','cookTime','recipeYield','recipeIngredient','recipeInstructions')) then return false; end if;
@@ -90,9 +90,10 @@ begin
  return true;
 exception when others then return false;
 end $$;
+alter table menus.entries drop constraint if exists entries_recipe_valid;
 alter table menus.entries add constraint entries_recipe_valid check(menus.validate_recipe(recipe));
 
-create function menus.run(p_action text,p_args jsonb) returns jsonb
+create or replace function menus.run(p_action text,p_args jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare
  u uuid:=auth.uid(); cid text:=nullif(auth.jwt()->>'client_id',''); cal uuid; eid uuid; rid uuid;
@@ -269,7 +270,7 @@ begin
  return result;
 end $$;
 
-create function public.menus_execute(p_action text,p_args jsonb default '{}') returns jsonb
+create or replace function public.menus_execute(p_action text,p_args jsonb default '{}') returns jsonb
 language sql security definer set search_path='' as $$ select menus.run(p_action,p_args); $$;
 revoke all on all functions in schema menus from public,anon,authenticated;
 revoke all on function public.menus_execute(text,jsonb) from public,anon;
@@ -282,7 +283,7 @@ end $$;
 grant menu_agent to authenticator;
 grant usage on schema public to menu_agent;
 grant execute on function public.menus_execute(text,jsonb) to menu_agent;
-create function public.menus_access_token_hook(event jsonb) returns jsonb
+create or replace function public.menus_access_token_hook(event jsonb) returns jsonb
 language plpgsql stable set search_path='' as $$
 begin
  if nullif(event->'claims'->>'client_id','') is not null then

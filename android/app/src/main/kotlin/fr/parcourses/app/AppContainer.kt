@@ -94,6 +94,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -523,6 +524,15 @@ class AppContainer(
             accountKind = accountKind,
             switchFlag = switchFlag,
             attestation = attestationStore,
+            purgeMenus = {
+                val cleared =
+                    context
+                        .getSharedPreferences("menus", 0)
+                        .edit()
+                        .clear()
+                        .commit()
+                check(cleared) { "Le cache des menus n’a pas pu être effacé." }
+            },
         )
     }
 
@@ -750,6 +760,13 @@ class AppContainer(
     // endregion
 
     /** Premier plan de l'activité (lancement, retour, rotation) : une passe avec descente. */
+    suspend fun prepareMenuList(id: String) {
+        coordinator?.requestSync(pull = true)
+        kotlinx.coroutines.withTimeout(kotlin.time.Duration.parse("15s")) {
+            lists.observeList(id).first { it != null }
+        }
+    }
+
     fun onForeground() {
         coordinator?.requestSync(pull = true)
     }

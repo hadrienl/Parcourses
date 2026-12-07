@@ -148,6 +148,11 @@ android {
     testOptions.unitTests.isIncludeAndroidResources = true
     buildTypes {
         debug {
+            // Aperçu #158 installé à côté de la version Play, sans effacer ses données.
+            if (providers.gradleProperty("parcourses.preview").orNull == "158") {
+                applicationIdSuffix = ".menus158"
+                versionNameSuffix = "-menus158"
+            }
             val environment = selectedEnvironment.getOrElse("local")
             buildConfigField("String", "ENVIRONMENT", environment.asBuildConfigString())
             buildConfigField("String", "SUPABASE_URL", supabaseUrl(environment).asBuildConfigString())

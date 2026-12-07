@@ -27,6 +27,7 @@ class LocalDataPurge(
     private val accountKind: AccountKindFlag? = null,
     private val switchFlag: AccountSwitchFlag? = null,
     private val attestation: AttestationStore? = null,
+    private val purgeMenus: () -> Unit = {},
 ) {
     /** Une panne lève une [PurgeStepException] qui porte son étape : base, catégories, puis préférences (#129). */
     suspend fun run() {
@@ -42,6 +43,7 @@ class LocalDataPurge(
             // Plus rien à reprendre : un changement de compte en attente n'a plus d'objet.
             switchFlag?.clear()
             attestation?.clear()
+            purgeMenus()
         }
     }
 

@@ -151,6 +151,10 @@ nonisolated struct AuthRequestError: Error, Sendable, Equatable {
 /// Toutes les écritures sont idempotentes : la file peut les rejouer. Elles lèvent `RemoteError`.
 /// Preuve d'appareil (#137) : `AttestationGateway`.
 nonisolated protocol RemoteGateway: AttestationGateway {
+  /// Calendriers : JSON partagé avec le MCP, vérifié côté serveur.
+  func menusEndpoint() async -> URL?
+  func menusRequest(action: String, arguments: Data) async throws -> Data
+
   /// Renvoie l'utilisateur courant, et crée un compte anonyme s'il n'y a pas de session. Pendant une suppression de
   /// compte (drapeau `account.deletion`), n'en crée jamais : `unauthorized` sans session.
   @discardableResult
@@ -314,6 +318,9 @@ nonisolated protocol RealtimeTransport: Sendable {
 }
 
 nonisolated extension RemoteGateway {
+  func menusEndpoint() async -> URL? { nil }
+  func menusRequest(action: String, arguments: Data) async throws -> Data { throw RemoteError.unexpected }
+
   /// Par défaut (doublures de test) : le catalogue entier, filtré sur l'appareil.
   func fetchProducts(publishedSince: Date?) async throws -> [RemoteProduct] {
     let rows = try await fetchProducts()

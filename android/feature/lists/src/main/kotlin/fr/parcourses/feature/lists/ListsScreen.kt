@@ -85,6 +85,7 @@ fun ListsRoute(
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
     onAbout: (() -> Unit)? = null,
+    onMenus: (() -> Unit)? = null,
     aboutNeedsAttention: Boolean = false,
     account: ListsAccountUi = ListsAccountUi(),
     invitations: ListsInvitationsUi = ListsInvitationsUi(),
@@ -99,6 +100,7 @@ fun ListsRoute(
         onDismissError = viewModel::dismissError,
         modifier = modifier,
         onAbout = onAbout,
+        onMenus = onMenus,
         aboutNeedsAttention = aboutNeedsAttention,
         account = account,
         invitations = invitations,
@@ -206,6 +208,7 @@ fun ListsScreen(
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
     onAbout: (() -> Unit)? = null,
+    onMenus: (() -> Unit)? = null,
     aboutNeedsAttention: Boolean = false,
     account: ListsAccountUi = ListsAccountUi(),
     invitations: ListsInvitationsUi = ListsInvitationsUi(),
@@ -229,6 +232,9 @@ fun ListsScreen(
     ) { padding ->
         TicketSheet(Modifier.padding(padding).consumeWindowInsets(padding)) {
             Column(Modifier.fillMaxSize()) {
+                if (onMenus != null) {
+                    TextButton(onClick = onMenus, modifier = Modifier.fillMaxWidth()) { Text("Menus de la semaine") }
+                }
                 if (account.needsSignIn) {
                     SessionLostBanner(onReconnect = account.onSignIn, onAnonymous = { confirmingAnonymous = true })
                 }
