@@ -128,6 +128,7 @@ async function runPage(
     refreshStatus?: number;
     authorizationStatus?: number;
     otp?: { status: number; body: unknown } | "offline";
+    verifyStatus?: number;
   },
   check: (page: {
     els: Record<string, El>;
@@ -230,6 +231,15 @@ async function runPage(
       }
       status = options.otp?.status ?? 200;
       body = options.otp?.body ?? {};
+    } else if (path === "/auth/v1/verify") {
+      status = options.verifyStatus ?? 200;
+      body = status === 200
+        ? {
+          access_token: "jeton",
+          refresh_token: "apres-code",
+          user: { email: "cuisine@example.invalid" },
+        }
+        : { msg: "Token has expired or is invalid" };
     } else if (path === "/rest/v1/rpc/menus_execute") body = { calendars: [] };
     return Promise.resolve(new Response(JSON.stringify(body), { status }));
   });
@@ -423,4 +433,43 @@ Deno.test("Page : envoi réussi puis envoi refusé, retour à l'état initial", 
       ),
     );
   });
+});
+
+// Revue de #172 : après un bon code, une erreur de l'écran d'accord (autorisation expirée…) ne doit pas s'afficher sous
+// le champ du code, qui laisserait croire le code faux alors que la session est ouverte.
+Deno.test("Code accepté puis accord en erreur : message dans la ligne d’état, pas sous le code", async () => {
+  await runPage(
+    { refreshStatus: 400, authorizationStatus: 404 },
+    async ({ els, el, store }) => {
+      el("code").value = "123456";
+      els.check.listeners.click();
+      await settle();
+      assertEquals(els.status.textContent, "authorization not found");
+      assertEquals(els["code-error"]?.textContent ?? "", "");
+      assertEquals(
+        JSON.parse(store.getItem(flow.SESSION_KEY)!).refresh_token,
+        "apres-code",
+        "session ouverte et conservée",
+      );
+    },
+  );
+});
+
+Deno.test("Code refusé : message sous le champ du code, ligne d’état inchangée", async () => {
+  await runPage(
+    { refreshStatus: 400, verifyStatus: 403 },
+    async ({ els, el, calls }) => {
+      const before = el("status").textContent;
+      el("code").value = "000000";
+      els.check.listeners.click();
+      await settle();
+      assertEquals(
+        els["code-error"].textContent,
+        "Token has expired or is invalid",
+      );
+      assertEquals(els["code-error"].hidden, false);
+      assertEquals(els.status.textContent, before);
+      assert(!calls.some((c) => c.includes("/oauth/authorizations")));
+    },
+  );
 });

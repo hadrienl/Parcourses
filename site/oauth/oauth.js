@@ -99,11 +99,17 @@
   catch{flow.clearSession(store);return;}
   signedIn(session);
   // Une erreur ici (autorisation expirée, service indisponible) est affichée sans effacer la session.
-  await consent();
+  await consent(true);
  }
  for(const id of ['email-form','verify'])q(id).addEventListener('submit',e=>e.preventDefault());
  q('send').addEventListener('click',()=>guarded(async()=>{sendError('');q('verify').hidden=true;q('code').value='';codeError('');step(1);say('Identifiez-vous avec l’adresse de votre compte Parcourses.');email=q('email').value.trim();if(!q('email').checkValidity()||!email)throw new Error('Saisissez une adresse e-mail valide.');await api('/auth/v1/otp',{email,create_user:false});q('verify').hidden=false;step(2);say('Si ce compte peut se connecter, un code a été envoyé.');q('code').focus();},sendError));
- q('check').addEventListener('click',()=>guarded(async()=>{codeError('');const session=await api('/auth/v1/verify',{email,token:q('code').value.trim(),type:'email'});q('code').value='';signedIn(session);await consent(true);},codeError));
+ // Seul l'échec de la vérification du code s'affiche sous le champ du code ; une erreur de l'écran d'accord qui suit
+ // (session pourtant ouverte) va dans la ligne d'état, comme à la reprise.
+ q('check').addEventListener('click',()=>guarded(async()=>{
+  codeError('');let session;
+  try{session=await api('/auth/v1/verify',{email,token:q('code').value.trim(),type:'email'});}catch(e){codeError(e.message);return;}
+  q('code').value='';signedIn(session);await consent(true);
+ }));
  q('approve').addEventListener('click',()=>guarded(async()=>{
   consentError('');
   if(isExpired())throw new Error('Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent.');
