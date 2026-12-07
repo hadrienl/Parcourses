@@ -295,3 +295,11 @@ Deno.test("Page : erreur de consentement affichée, session conservée", async (
     );
   });
 });
+
+Deno.test("stockage refusé par le navigateur (null) : aucune exception, pas de reprise de session", () => {
+  const now = 1_000_000;
+  assertEquals(flow.authorizationStart(null, "auth", now), now);
+  assertEquals(flow.loadSession(null, now), null);
+  flow.saveSession(null, { refresh_token: "r" }, now);
+  flow.clearSession(null);
+});

@@ -3,10 +3,15 @@
 // qu'une nouvelle tentative d'un agent n'exige pas un nouveau code e-mail. Aucun jeton dans l'URL ou les journaux.
 (() => {
  if(top!==self){document.body.textContent='Ouvrez cette page dans un onglet.';return;}
+ const q=id=>document.getElementById(id);
+ // config.js ou flow.js absent (échec de chargement, cache décalé) : le dire plutôt que laisser des boutons inertes.
+ if(typeof PARCOURSES_OAUTH!=='object'||typeof ParcoursesOAuthFlow!=='object'){q('status').textContent='La page n’a pas pu se charger entièrement. Rechargez-la.';return;}
  const {url,key}=PARCOURSES_OAUTH;
  const flow=ParcoursesOAuthFlow;
- const store=globalThis.localStorage;
- const q=id=>document.getElementById(id);
+ // Lire localStorage lève une SecurityError si le navigateur bloque cookies et données du site : la page reste
+ // utilisable, sans reprise de session (flow.js tolère un stockage absent).
+ let store=null;
+ try{store=globalThis.localStorage;}catch{/* stockage refusé */}
  const authorizationId=new URL(location.href).searchParams.get('authorization_id');
  const startedAt=authorizationId?flow.authorizationStart(store,authorizationId,Date.now()):Date.now();
  let token='',email='',details=null,requesting=false,expired=false,timer=0;
@@ -91,6 +96,7 @@
   await api('/auth/v1/logout?scope=local',{}).catch(()=>{});
   token='';email='';details=null;expired=false;q('consent').hidden=true;q('login').hidden=false;q('verify').hidden=true;say('Identifiez-vous avec l’adresse de votre compte Parcourses.');
  }));
- if(!authorizationId){q('login').hidden=true;say('Ouvrez cette page depuis la connexion du connecteur MCP Parcourses dans votre agent.');}
- else void guarded(resume);
+ // Boutons désactivés dans le HTML jusqu'ici : sans script fonctionnel, la page n'affiche pas de bouton inerte.
+ if(!authorizationId){q('login').hidden=true;say('Ouvrez cette page depuis la connexion du connecteur MCP Parcourses dans votre agent.');buttons(true);}
+ else{say('Identifiez-vous avec l’adresse de votre compte Parcourses.');void guarded(resume);}
 })();

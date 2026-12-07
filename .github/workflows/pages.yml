@@ -10,6 +10,7 @@ on:
       - "site/**"
       - "scripts/check-site.ts"
       - "scripts/oauth_flow_test.ts"
+      - "scripts/oauth_page_test.ts"
       - "shared/test-vectors/sharing/**"
       - "ios/Config/Base.xcconfig"
       - "android/app/build.gradle.kts"
@@ -40,6 +41,11 @@ jobs:
         run: deno run --allow-read scripts/check-site.ts
       - name: Page de consentement OAuth (délai des clients 127.0.0.1, reprise de session, #158)
         run: deno test --allow-read scripts/oauth_flow_test.ts
+      # Page chargée dans Chromium, clic réel sur les boutons (régression #168 : bouton « Recevoir un code » inerte).
+      - name: Navigateur de test (Chromium headless)
+        run: deno run -A npm:playwright@1.57.0 install --with-deps --only-shell chromium
+      - name: Page de consentement OAuth dans un navigateur (code e-mail, stockage refusé, accord, retour 127.0.0.1)
+        run: deno test -A scripts/oauth_page_test.ts
       # Avant publication seulement : les pages légales (87.8) ne partent pas avec des passages « [à compléter] ».
       - name: Pages légales complétées
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
