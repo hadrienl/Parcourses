@@ -119,7 +119,7 @@
       return "Cette adresse ne semble pas valide. Vérifiez la saisie, puis réessayez.";
     }
     if (status === 429 || String(code).startsWith("over_")) {
-      return "Un code vient déjà d’être demandé. Patientez une minute avant d’en redemander un, ou utilisez le dernier reçu.";
+      return "Trop de demandes de code pour le moment. Réessayez un peu plus tard, ou utilisez le dernier code reçu.";
     }
     return "Le code n’a pas pu être envoyé" + (detail ? " (" + detail + ")" : "") + ". Réessayez.";
   }

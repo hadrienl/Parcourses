@@ -80,7 +80,7 @@
   // Une erreur ici (autorisation expirée, service indisponible) est affichée sans effacer la session.
   await consent();
  }
- q('send').addEventListener('click',()=>guarded(async()=>{sendError('');email=q('email').value.trim();if(!q('email').checkValidity()||!email)throw new Error('Saisissez une adresse e-mail valide.');await api('/auth/v1/otp',{email,create_user:false});q('verify').hidden=false;say('Si ce compte peut se connecter, un code a été envoyé.');},sendError));
+ q('send').addEventListener('click',()=>guarded(async()=>{sendError('');q('verify').hidden=true;q('code').value='';say('Identifiez-vous avec l’adresse de votre compte Parcourses.');email=q('email').value.trim();if(!q('email').checkValidity()||!email)throw new Error('Saisissez une adresse e-mail valide.');await api('/auth/v1/otp',{email,create_user:false});q('verify').hidden=false;say('Si ce compte peut se connecter, un code a été envoyé.');},sendError));
  q('check').addEventListener('click',()=>guarded(async()=>{const session=await api('/auth/v1/verify',{email,token:q('code').value.trim(),type:'email'});q('code').value='';signedIn(session);await consent();}));
  q('approve').addEventListener('click',()=>guarded(async()=>{
   if(isExpired())throw new Error('Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent.');

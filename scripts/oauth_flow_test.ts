@@ -329,7 +329,7 @@ Deno.test("Envoi du code : messages en français selon la réponse de Supabase",
   assert(
     flow.errorMessage("/auth/v1/otp", 429, {
       error_code: "over_email_send_rate_limit",
-    }).startsWith("Un code vient déjà d’être demandé."),
+    }).startsWith("Trop de demandes de code pour le moment."),
   );
   assert(flow.errorMessage("/auth/v1/otp", 0, {}).includes("injoignable"));
   assertEquals(
@@ -384,5 +384,41 @@ Deno.test("Page : envoi du code réussi, message d'erreur précédent effacé", 
     await settle();
     assertEquals(els["send-error"].hidden, true);
     assertEquals(els.verify.hidden, false);
+  });
+});
+
+// Revue de #170 : un nouvel envoi refusé ne doit pas laisser « un code a été envoyé » ni le champ du code ouvert.
+Deno.test("Page : envoi réussi puis envoi refusé, retour à l'état initial", async () => {
+  await runPage({ refreshStatus: 400 }, async ({ els, el }) => {
+    el("email").value = "a@exemple.fr";
+    els.send.listeners.click();
+    await settle();
+    assertEquals(els.verify.hidden, false);
+    el("code").value = "12";
+    // deno-lint-ignore no-explicit-any
+    const g = globalThis as any;
+    const ok = g.fetch;
+    g.fetch = () =>
+      Promise.resolve(
+        new Response(JSON.stringify(OTP_DISABLED), { status: 422 }),
+      );
+    try {
+      el("email").value = "b@exemple.fr";
+      els.send.listeners.click();
+      await settle();
+    } finally {
+      g.fetch = ok;
+    }
+    assertEquals(els.verify.hidden, true);
+    assertEquals(els.code.value, "");
+    assertEquals(
+      els.status.textContent,
+      "Identifiez-vous avec l’adresse de votre compte Parcourses.",
+    );
+    assert(
+      els["send-error"].textContent.startsWith(
+        "Aucun compte Parcourses n’utilise cette adresse.",
+      ),
+    );
   });
 });
