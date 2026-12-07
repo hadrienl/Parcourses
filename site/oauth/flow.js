@@ -101,34 +101,27 @@
     return Math.floor(seconds / 60) + ":" +
       String(seconds % 60).padStart(2, "0");
   }
-  // Message en français pour une réponse en erreur de Supabase (status 0 : réseau injoignable). Les codes GoTrue
-  // sont ceux que traite l'app (AccountLink.swift) ; le message brut du serveur, en anglais, n'est jamais montré seul.
+  // Message d'une réponse en erreur de Supabase (status 0 : réseau injoignable). Pour l'envoi du code e-mail, message
+  // en français par code GoTrue (comme l'app, AccountLink.swift) ; ailleurs, le message du serveur comme auparavant.
   function errorMessage(path, status, data) {
-    const code = data?.error_code ?? data?.code ?? "";
-    const sending = String(path).startsWith("/auth/v1/otp");
+    const detail = data?.msg || data?.message || data?.error_description || "";
+    if (!String(path).startsWith("/auth/v1/otp")) {
+      return detail || "La demande n’a pas abouti. Réessayez.";
+    }
+    const code = data?.error_code ?? "";
     if (status === 0) {
-      return "Le service Parcourses est injoignable. Vérifiez votre connexion, puis réessayez.";
+      return "Le code n’a pas pu être envoyé : le service Parcourses est injoignable. Vérifiez votre connexion, puis réessayez.";
     }
     if (code === "otp_disabled" || code === "signup_disabled" || code === "user_not_found") {
-      return "Aucun compte Parcourses n’utilise cette adresse. Vérifiez-la, ou ajoutez-la d’abord à votre compte dans l’app (Compte), puis réessayez.";
+      return "Aucun compte Parcourses n’utilise cette adresse. Vérifiez la saisie, puis réessayez.";
     }
     if (code === "email_address_invalid" || code === "validation_failed" || code === "email_address_not_authorized") {
-      return "Cette adresse ne semble pas valide. Vérifiez-la, puis réessayez.";
+      return "Cette adresse ne semble pas valide. Vérifiez la saisie, puis réessayez.";
     }
     if (status === 429 || String(code).startsWith("over_")) {
-      return sending
-        ? "Un code vient déjà d’être demandé. Patientez une minute avant d’en redemander un, ou utilisez le dernier reçu."
-        : "Trop de tentatives. Patientez une minute, puis réessayez.";
+      return "Un code vient déjà d’être demandé. Patientez une minute avant d’en redemander un, ou utilisez le dernier reçu.";
     }
-    if (String(path).startsWith("/auth/v1/oauth/authorizations/") && (status === 404 || status === 410)) {
-      return "Cette demande d’autorisation a expiré ou a déjà servi. Relancez la connexion depuis votre agent (par exemple « codex mcp login parcourses »).";
-    }
-    if (code === "otp_expired" || String(path).startsWith("/auth/v1/verify")) {
-      return "Code incorrect ou expiré. Vérifiez le dernier code reçu, ou demandez-en un nouveau.";
-    }
-    const detail = data?.msg || data?.message || data?.error_description || "";
-    return (sending ? "Le code n’a pas pu être envoyé" : "La demande n’a pas abouti") +
-      (detail ? " (" + detail + ")" : "") + ". Réessayez.";
+    return "Le code n’a pas pu être envoyé" + (detail ? " (" + detail + ")" : "") + ". Réessayez.";
   }
   globalThis.ParcoursesOAuthFlow = {
     errorMessage,

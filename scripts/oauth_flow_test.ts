@@ -124,9 +124,14 @@ const PAGE_GLOBALS = [
 ];
 
 async function runPage(
-  options: { refreshStatus?: number; authorizationStatus?: number },
+  options: {
+    refreshStatus?: number;
+    authorizationStatus?: number;
+    otp?: { status: number; body: unknown } | "offline";
+  },
   check: (page: {
     els: Record<string, El>;
+    el: (id: string) => El;
     calls: string[];
     assigned: string[];
     store: MemoryStorage;
@@ -137,7 +142,7 @@ async function runPage(
   const el = (id: string): El => {
     els[id] ??= {
       id,
-      hidden: ["verify", "consent", "deadline"].includes(id),
+      hidden: ["verify", "consent", "deadline", "send-error"].includes(id),
       textContent: "",
       value: "",
       disabled: false,
@@ -146,7 +151,6 @@ async function runPage(
         (this as El).listeners[t] = f;
       },
       replaceChildren() {},
-      after() {},
       append() {},
       querySelectorAll: () => [],
       checkValidity: () => true,
@@ -218,6 +222,12 @@ async function runPage(
           scope: "openid",
         }
         : { msg: "authorization not found" };
+    } else if (path === "/auth/v1/otp") {
+      if (options.otp === "offline") {
+        return Promise.reject(new TypeError("Failed to fetch"));
+      }
+      status = options.otp?.status ?? 200;
+      body = options.otp?.body ?? {};
     } else if (path === "/rest/v1/rpc/menus_execute") body = { calendars: [] };
     return Promise.resolve(new Response(JSON.stringify(body), { status }));
   });
@@ -229,6 +239,7 @@ async function runPage(
     await settle();
     await check({
       els,
+      el,
       calls,
       assigned,
       store,
@@ -289,12 +300,7 @@ Deno.test("Page : session refusée par Supabase, retour au code e-mail", async (
 
 Deno.test("Page : erreur de consentement affichée, session conservée", async () => {
   await runPage({ authorizationStatus: 404 }, ({ els, store }) => {
-    assertEquals(els.error.hidden, false);
-    assert(
-      els.error.textContent.startsWith(
-        "Cette demande d’autorisation a expiré ou a déjà servi.",
-      ),
-    );
+    assertEquals(els.status.textContent, "authorization not found");
     assertEquals(
       JSON.parse(store.getItem(flow.SESSION_KEY)!).refresh_token,
       "suivant",
@@ -302,48 +308,81 @@ Deno.test("Page : erreur de consentement affichée, session conservée", async (
   });
 });
 
-Deno.test("stockage refusé par le navigateur (null) : aucune exception, pas de reprise de session", () => {
-  const now = 1_000_000;
-  assertEquals(flow.authorizationStart(null, "auth", now), now);
-  assertEquals(flow.loadSession(null, now), null);
-  flow.saveSession(null, { refresh_token: "r" }, now);
-  flow.clearSession(null);
-});
+// Réponse réelle de Supabase au clic sur « Recevoir un code » pour une adresse sans compte (7 décembre 2026 : e-mail
+// mal saisi). La page n'affichait que ce message brut, en anglais, dans la ligne d'état en haut de page.
+const OTP_DISABLED = {
+  code: 422,
+  error_code: "otp_disabled",
+  msg: "Signups not allowed for otp",
+};
 
-Deno.test("messages d'erreur en français : compte inconnu, limite d'envoi, réseau, code faux, inconnu", () => {
-  // Réponse réelle de Supabase au clic sur « Recevoir un code » pour une adresse sans compte (7 décembre 2026).
-  const unknown = {
-    code: 422,
-    error_code: "otp_disabled",
-    msg: "Signups not allowed for otp",
-  };
+Deno.test("Envoi du code : messages en français selon la réponse de Supabase", () => {
+  assertEquals(
+    flow.errorMessage("/auth/v1/otp", 422, OTP_DISABLED),
+    "Aucun compte Parcourses n’utilise cette adresse. Vérifiez la saisie, puis réessayez.",
+  );
   assert(
-    flow.errorMessage("/auth/v1/otp", 422, unknown).startsWith(
-      "Aucun compte Parcourses n’utilise cette adresse.",
-    ),
+    flow.errorMessage("/auth/v1/otp", 400, {
+      error_code: "email_address_invalid",
+    }).startsWith("Cette adresse ne semble pas valide."),
   );
   assert(
     flow.errorMessage("/auth/v1/otp", 429, {
       error_code: "over_email_send_rate_limit",
-    }).startsWith(
-      "Un code vient déjà d’être demandé.",
-    ),
+    }).startsWith("Un code vient déjà d’être demandé."),
   );
-  assert(
-    flow.errorMessage("/auth/v1/otp", 0, {}).startsWith(
-      "Le service Parcourses est injoignable.",
-    ),
-  );
-  assert(
-    flow.errorMessage("/auth/v1/verify", 403, { error_code: "otp_expired" })
-      .startsWith("Code incorrect ou expiré."),
-  );
+  assert(flow.errorMessage("/auth/v1/otp", 0, {}).includes("injoignable"));
   assertEquals(
     flow.errorMessage("/auth/v1/otp", 500, { msg: "boom" }),
     "Le code n’a pas pu être envoyé (boom). Réessayez.",
   );
+  // Hors envoi du code : comportement inchangé.
   assertEquals(
-    flow.errorMessage("/rest/v1/rpc/menus_execute", 500, {}),
-    "La demande n’a pas abouti. Réessayez.",
+    flow.errorMessage("/auth/v1/oauth/authorizations/a", 404, {
+      msg: "authorization not found",
+    }),
+    "authorization not found",
   );
+});
+
+for (
+  const [name, otp, expected] of [
+    ["adresse sans compte (422 otp_disabled)", {
+      status: 422,
+      body: OTP_DISABLED,
+    }, "Aucun compte Parcourses n’utilise cette adresse."],
+    [
+      "service injoignable",
+      "offline",
+      "Le code n’a pas pu être envoyé : le service Parcourses est injoignable.",
+    ],
+  ] as const
+) {
+  Deno.test(`Page : envoi du code refusé, ${name} : message sous le bouton, bouton réutilisable`, async () => {
+    await runPage({ refreshStatus: 400, otp }, async ({ els, el, calls }) => {
+      el("email").value = "marie@exemple.fr";
+      els.send.listeners.click();
+      await settle();
+      assert(calls.includes("POST /auth/v1/otp"));
+      assertEquals(els["send-error"].hidden, false);
+      assert(
+        els["send-error"].textContent.startsWith(expected),
+        els["send-error"].textContent,
+      );
+      assertEquals(el("verify").hidden, true);
+      assertEquals(els.send.disabled, false);
+    });
+  });
+}
+
+Deno.test("Page : envoi du code réussi, message d'erreur précédent effacé", async () => {
+  await runPage({ refreshStatus: 400 }, async ({ els, el }) => {
+    el("send-error").textContent = "ancienne erreur";
+    el("send-error").hidden = false;
+    el("email").value = "marie@exemple.fr";
+    els.send.listeners.click();
+    await settle();
+    assertEquals(els["send-error"].hidden, true);
+    assertEquals(els.verify.hidden, false);
+  });
 });

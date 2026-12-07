@@ -3,15 +3,10 @@
 // qu'une nouvelle tentative d'un agent n'exige pas un nouveau code e-mail. Aucun jeton dans l'URL ou les journaux.
 (() => {
  if(top!==self){document.body.textContent='Ouvrez cette page dans un onglet.';return;}
- const q=id=>document.getElementById(id);
- // config.js ou flow.js absent (échec de chargement, cache décalé) : le dire plutôt que laisser des boutons inertes.
- if(typeof PARCOURSES_OAUTH!=='object'||typeof ParcoursesOAuthFlow!=='object'){q('status').textContent='La page n’a pas pu se charger entièrement. Rechargez-la.';return;}
  const {url,key}=PARCOURSES_OAUTH;
  const flow=ParcoursesOAuthFlow;
- // Lire localStorage lève une SecurityError si le navigateur bloque cookies et données du site : la page reste
- // utilisable, sans reprise de session (flow.js tolère un stockage absent).
- let store=null;
- try{store=globalThis.localStorage;}catch{/* stockage refusé */}
+ const store=globalThis.localStorage;
+ const q=id=>document.getElementById(id);
  const authorizationId=new URL(location.href).searchParams.get('authorization_id');
  const startedAt=authorizationId?flow.authorizationStart(store,authorizationId,Date.now()):Date.now();
  let token='',email='',details=null,requesting=false,expired=false,timer=0;
@@ -26,14 +21,13 @@
   return data;
  }
  async function rpc(action,args={}) {return api('/rest/v1/rpc/menus_execute',{p_action:action,p_args:{...args,request_id:crypto.randomUUID()}});}
- // Erreur affichée juste sous le bouton cliqué (role=alert) : un clic ne reste jamais sans réponse visible.
- const showError=(text,origin)=>{const box=q('error');box.textContent=text;box.hidden=!text;if(text)(origin||q('status')).after(box);};
- async function guarded(fn,origin) {
+ // Erreur d'envoi du code : affichée juste sous le bouton (role=alert), pas seulement dans la ligne d'état en haut.
+ const sendError=text=>{q('send-error').textContent=text;q('send-error').hidden=!text;};
+ async function guarded(fn,showError=say) {
   if(requesting){return;}
-  requesting=true;buttons(false);showError('');
-  try{await fn();}catch(e){showError(e.message||'La demande n’a pas abouti. Réessayez.',origin);}finally{requesting=false;buttons(true);}
+  requesting=true;buttons(false);
+  try{await fn();}catch(e){showError(e.message);}finally{requesting=false;buttons(true);}
  }
- const on=(id,fn)=>q(id).addEventListener('click',()=>guarded(fn,q(id)));
  function signedIn(session) {token=session.access_token;email=session.user?.email||email;flow.saveSession(store,{...session,email},Date.now());q('account').textContent='Connecté avec '+(email||'votre compte Parcourses')+'.';}
  // Recalculé au clic : un onglet en arrière-plan peut retarder le minuteur.
  const isExpired=()=>expired||(details&&flow.loopbackRemainingMs(details.redirect_uri,startedAt,Date.now())===0);
@@ -86,22 +80,21 @@
   // Une erreur ici (autorisation expirée, service indisponible) est affichée sans effacer la session.
   await consent();
  }
- on('send',async()=>{email=q('email').value.trim();if(!q('email').checkValidity()||!email)throw new Error('Saisissez une adresse e-mail valide.');await api('/auth/v1/otp',{email,create_user:false});q('verify').hidden=false;say('Code envoyé à '+email+'. Il arrive en général en moins d’une minute ; vérifiez aussi les indésirables.');});
- on('check',async()=>{const session=await api('/auth/v1/verify',{email,token:q('code').value.trim(),type:'email'});q('code').value='';signedIn(session);await consent();});
- on('approve',async()=>{
+ q('send').addEventListener('click',()=>guarded(async()=>{sendError('');email=q('email').value.trim();if(!q('email').checkValidity()||!email)throw new Error('Saisissez une adresse e-mail valide.');await api('/auth/v1/otp',{email,create_user:false});q('verify').hidden=false;say('Si ce compte peut se connecter, un code a été envoyé.');},sendError));
+ q('check').addEventListener('click',()=>guarded(async()=>{const session=await api('/auth/v1/verify',{email,token:q('code').value.trim(),type:'email'});q('code').value='';signedIn(session);await consent();}));
+ q('approve').addEventListener('click',()=>guarded(async()=>{
   if(isExpired())throw new Error('Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent.');
   const calendars=Array.from(q('calendars').querySelectorAll('input:checked')).map(check=>({id:check.dataset.calendar,writable:check.closest('.calendar').querySelector('select').value==='write'}));
   if(!calendars.length)throw new Error('Sélectionnez au moins un calendrier, ou refusez la demande.');
   await rpc('agent_grant',{client_id:details.client.client_id||details.client.id,calendars});
   const result=await api('/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId)+'/consent',{action:'approve'});redirect(result.redirect_url);
- });
- on('deny',async()=>{const result=await api('/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId)+'/consent',{action:'deny'});if(isExpired()){say('Demande refusée.');return;}redirect(result.redirect_url);});
- on('logout',async()=>{
+ }));
+ q('deny').addEventListener('click',()=>guarded(async()=>{const result=await api('/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId)+'/consent',{action:'deny'});if(isExpired()){say('Demande refusée.');return;}redirect(result.redirect_url);}));
+ q('logout').addEventListener('click',()=>guarded(async()=>{
   flow.clearSession(store);clearInterval(timer);
   await api('/auth/v1/logout?scope=local',{}).catch(()=>{});
   token='';email='';details=null;expired=false;q('consent').hidden=true;q('login').hidden=false;q('verify').hidden=true;say('Identifiez-vous avec l’adresse de votre compte Parcourses.');
- });
- // Boutons désactivés dans le HTML jusqu'ici : sans script fonctionnel, la page n'affiche pas de bouton inerte.
- if(!authorizationId){q('login').hidden=true;say('Ouvrez cette page depuis la connexion du connecteur MCP Parcourses dans votre agent.');buttons(true);}
- else{say('Identifiez-vous avec l’adresse de votre compte Parcourses.');void guarded(resume);}
+ }));
+ if(!authorizationId){q('login').hidden=true;say('Ouvrez cette page depuis la connexion du connecteur MCP Parcourses dans votre agent.');}
+ else void guarded(resume);
 })();
