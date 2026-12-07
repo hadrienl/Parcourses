@@ -57,7 +57,14 @@ function serve() {
 type Call = { method: string; path: string; body: unknown };
 
 // Faux Supabase Auth + RPC, dans le navigateur : la page appelle les vraies URL autorisées par son CSP.
-async function fakeSupabase(page: Page, receiver: string) {
+async function fakeSupabase(
+  page: Page,
+  receiver: string,
+  otp: { status: number; body: unknown } | "offline" = {
+    status: 200,
+    body: {},
+  },
+) {
   const calls: Call[] = [];
   const json = (route: Route, data: unknown, status = 200) =>
     route.fulfill({
@@ -86,7 +93,11 @@ async function fakeSupabase(page: Page, receiver: string) {
       refresh_token: "refresh",
       user: { email: "marie@example.com" },
     };
-    if (url.pathname === "/auth/v1/otp") return json(route, {});
+    if (url.pathname === "/auth/v1/otp") {
+      return otp === "offline"
+        ? route.abort("internetdisconnected")
+        : json(route, otp.body, otp.status);
+    }
     if (url.pathname === "/auth/v1/verify") return json(route, session);
     if (url.pathname === "/auth/v1/oauth/authorizations/auth-1") {
       return json(route, {
@@ -202,3 +213,70 @@ Deno.test("script de la page absent : message explicite, pas de bouton actif ine
     assert(await page.locator("#send").isDisabled());
     assert((await status(page))?.includes("n’a pas pu se charger"));
   }));
+
+// Réponse réelle de Supabase pour une adresse sans compte (création interdite), signalée le 7 décembre 2026 :
+// la page n'affichait que le message brut, en anglais, en haut de page ; l'utilisateur n'a rien vu.
+const OTP_DISABLED = {
+  code: 422,
+  error_code: "otp_disabled",
+  msg: "Signups not allowed for otp",
+};
+
+for (
+  const [name, otp, expected] of [
+    ["adresse sans compte (422 otp_disabled)", {
+      status: 422,
+      body: OTP_DISABLED,
+    }, "Aucun compte Parcourses n’utilise cette adresse."],
+    [
+      "service injoignable",
+      "offline",
+      "Le service Parcourses est injoignable.",
+    ],
+  ] as const
+) {
+  Deno.test(`envoi du code refusé, ${name} : message en français sous le bouton, bouton réutilisable`, () =>
+    withPage(async (page, origin, errors) => {
+      const calls = await fakeSupabase(page, origin + "/callback/codex", otp);
+      await page.goto(origin + "/oauth/?authorization_id=auth-1");
+      await page.fill("#email", "inconnu@example.com");
+      await page.click("#send", { timeout: 5000 });
+      const error = page.locator("#error");
+      await error.waitFor({ state: "visible", timeout: 5000 });
+      assert(
+        (await error.textContent())?.startsWith(expected),
+        await error.textContent() ?? "",
+      );
+      assertEquals(await error.getAttribute("role"), "alert");
+      // Juste sous le bouton cliqué, pas en haut de page.
+      assert(
+        await page.evaluate(() =>
+          document.getElementById("send")?.nextElementSibling?.id === "error"
+        ),
+      );
+      assert(await page.locator("#verify").isHidden());
+      assert(await page.locator("#send").isEnabled());
+      if (otp !== "offline") {
+        assertEquals(calls.filter((c) => c.path === "/auth/v1/otp").length, 1);
+      }
+      // Nouvel essai : le message précédent disparaît pendant la demande.
+      await page.route(
+        SUPABASE + "/auth/v1/otp",
+        (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            headers: { "access-control-allow-origin": "*" },
+            body: "{}",
+          }),
+      );
+      await page.fill("#email", "marie@example.com");
+      await page.click("#send");
+      await page.locator("#verify").waitFor({
+        state: "visible",
+        timeout: 5000,
+      });
+      assert(await error.isHidden());
+      assertEquals(errors, []);
+    }));
+}

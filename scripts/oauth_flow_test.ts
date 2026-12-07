@@ -146,6 +146,7 @@ async function runPage(
         (this as El).listeners[t] = f;
       },
       replaceChildren() {},
+      after() {},
       append() {},
       querySelectorAll: () => [],
       checkValidity: () => true,
@@ -288,7 +289,12 @@ Deno.test("Page : session refusée par Supabase, retour au code e-mail", async (
 
 Deno.test("Page : erreur de consentement affichée, session conservée", async () => {
   await runPage({ authorizationStatus: 404 }, ({ els, store }) => {
-    assertEquals(els.status.textContent, "authorization not found");
+    assertEquals(els.error.hidden, false);
+    assert(
+      els.error.textContent.startsWith(
+        "Cette demande d’autorisation a expiré ou a déjà servi.",
+      ),
+    );
     assertEquals(
       JSON.parse(store.getItem(flow.SESSION_KEY)!).refresh_token,
       "suivant",
@@ -302,4 +308,42 @@ Deno.test("stockage refusé par le navigateur (null) : aucune exception, pas de 
   assertEquals(flow.loadSession(null, now), null);
   flow.saveSession(null, { refresh_token: "r" }, now);
   flow.clearSession(null);
+});
+
+Deno.test("messages d'erreur en français : compte inconnu, limite d'envoi, réseau, code faux, inconnu", () => {
+  // Réponse réelle de Supabase au clic sur « Recevoir un code » pour une adresse sans compte (7 décembre 2026).
+  const unknown = {
+    code: 422,
+    error_code: "otp_disabled",
+    msg: "Signups not allowed for otp",
+  };
+  assert(
+    flow.errorMessage("/auth/v1/otp", 422, unknown).startsWith(
+      "Aucun compte Parcourses n’utilise cette adresse.",
+    ),
+  );
+  assert(
+    flow.errorMessage("/auth/v1/otp", 429, {
+      error_code: "over_email_send_rate_limit",
+    }).startsWith(
+      "Un code vient déjà d’être demandé.",
+    ),
+  );
+  assert(
+    flow.errorMessage("/auth/v1/otp", 0, {}).startsWith(
+      "Le service Parcourses est injoignable.",
+    ),
+  );
+  assert(
+    flow.errorMessage("/auth/v1/verify", 403, { error_code: "otp_expired" })
+      .startsWith("Code incorrect ou expiré."),
+  );
+  assertEquals(
+    flow.errorMessage("/auth/v1/otp", 500, { msg: "boom" }),
+    "Le code n’a pas pu être envoyé (boom). Réessayez.",
+  );
+  assertEquals(
+    flow.errorMessage("/rest/v1/rpc/menus_execute", 500, {}),
+    "La demande n’a pas abouti. Réessayez.",
+  );
 });
