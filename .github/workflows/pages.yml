@@ -9,6 +9,7 @@ on:
     paths:
       - "site/**"
       - "scripts/check-site.ts"
+      - "scripts/oauth_flow_test.ts"
       - "shared/test-vectors/sharing/**"
       - "ios/Config/Base.xcconfig"
       - "android/app/build.gradle.kts"
@@ -37,6 +38,8 @@ jobs:
           deno-version: v2.9.7
       - name: Site conforme (CNAME, AASA, assetlinks.json, pages sans ressource distante)
         run: deno run --allow-read scripts/check-site.ts
+      - name: Page de consentement OAuth (délai des clients 127.0.0.1, reprise de session, #158)
+        run: deno test --allow-read scripts/oauth_flow_test.ts
       # Avant publication seulement : les pages légales (87.8) ne partent pas avec des passages « [à compléter] ».
       - name: Pages légales complétées
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')

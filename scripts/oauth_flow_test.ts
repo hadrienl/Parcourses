@@ -1,0 +1,287 @@
+// Page de consentement OAuth des agents (#158) : délai du récepteur 127.0.0.1 des clients Codex et reprise de session.
+// Cas réel du 7 décembre 2026 : Codex a fermé son récepteur 300 s après le lancement (07:17:43 → 07:22:43) pendant
+// que l'utilisateur attendait encore son code e-mail ; le retour est tombé sur une page morte.
+//   deno test --allow-read scripts/oauth_flow_test.ts
+import { assert, assertEquals } from "jsr:@std/assert@1";
+
+await import("../site/oauth/flow.js");
+// deno-lint-ignore no-explicit-any
+const flow = (globalThis as any).ParcoursesOAuthFlow;
+
+class MemoryStorage {
+  data = new Map<string, string>();
+  get length() {
+    return this.data.size;
+  }
+  key(i: number) {
+    return [...this.data.keys()][i] ?? null;
+  }
+  getItem(k: string) {
+    return this.data.get(k) ?? null;
+  }
+  setItem(k: string, v: string) {
+    this.data.set(k, v);
+  }
+  removeItem(k: string) {
+    this.data.delete(k);
+  }
+}
+
+const codex = "http://127.0.0.1:51832/callback/-kFcw2AWzQKu";
+const claude = "https://claude.ai/api/mcp/auth_callback";
+
+Deno.test("Retour loopback : reconnu, HTTPS sans délai, autres schémas refusés", () => {
+  assert(flow.isLoopback(codex));
+  assert(flow.isLoopback("http://localhost:4000/cb"));
+  assert(flow.isLoopback("http://[::1]:4000/cb"));
+  assert(!flow.isLoopback(claude));
+  assert(!flow.isLoopback("http://192.168.1.2:4000/cb"));
+  assert(flow.isAllowedRedirect(codex) && flow.isAllowedRedirect(claude));
+  assert(!flow.isAllowedRedirect("http://example.com/cb"));
+  assert(!flow.isAllowedRedirect("javascript:alert(1)"));
+  assert(!flow.isAllowedRedirect("pas une url"));
+  assertEquals(flow.loopbackRemainingMs(claude, 0, 10 * 60000), null);
+  assertEquals(flow.redirectHost(codex), "127.0.0.1:51832");
+  assertEquals(flow.redirectHost(claude), "claude.ai");
+});
+
+Deno.test("Délai Codex : expiré avant les 300 s du client", () => {
+  const start = Date.UTC(2026, 11, 7, 7, 17, 43);
+  assert(flow.loopbackRemainingMs(codex, start, start + 60000) > 0);
+  assert(flow.LOOPBACK_WINDOW_MS < 300000);
+  assertEquals(flow.loopbackRemainingMs(codex, start, start + 300000), 0);
+  // Retour de l'utilisateur à 07:24:56 : la page doit l'arrêter au lieu de rediriger.
+  assertEquals(
+    flow.loopbackRemainingMs(codex, start, Date.UTC(2026, 11, 7, 7, 24, 56)),
+    0,
+  );
+  assertEquals(flow.formatRemaining(65000), "1:05");
+});
+
+Deno.test("Compteur : stable au rechargement, anciens compteurs purgés", () => {
+  const s = new MemoryStorage();
+  assertEquals(flow.authorizationStart(s, "a1", 1000), 1000);
+  assertEquals(flow.authorizationStart(s, "a1", 5000), 1000);
+  assertEquals(flow.authorizationStart(s, "a2", 5000), 5000);
+  flow.authorizationStart(s, "a3", 5000 + 3 * flow.LOOPBACK_WINDOW_MS);
+  assertEquals(
+    [...s.data.keys()].filter((k) => k.includes(".start.")).length,
+    1,
+  );
+  const broken = {
+    length: 0,
+    key: () => null,
+    getItem: () => {
+      throw new Error("bloqué");
+    },
+    setItem: () => {},
+    removeItem: () => {},
+  };
+  assertEquals(flow.authorizationStart(broken, "a4", 7000), 7000);
+});
+
+Deno.test("Session : jeton de rafraîchissement seul, 30 min au plus, effaçable", () => {
+  const s = new MemoryStorage();
+  flow.saveSession(s, {
+    access_token: "acces",
+    refresh_token: "rafraichi",
+    user: { email: "a@b.c" },
+  }, 1000);
+  assert(
+    !s.getItem(flow.SESSION_KEY)!.includes("acces"),
+    "jeton d'accès stocké",
+  );
+  assertEquals(flow.loadSession(s, 2000), {
+    refresh_token: "rafraichi",
+    email: "a@b.c",
+    saved_at: 1000,
+  });
+  assertEquals(flow.loadSession(s, 1000 + flow.SESSION_MAX_AGE_MS), null);
+  assertEquals(s.getItem(flow.SESSION_KEY), null, "session périmée effacée");
+  flow.saveSession(s, { refresh_token: "r" }, 1000);
+  flow.clearSession(s);
+  assertEquals(flow.loadSession(s, 1000), null);
+  s.setItem(flow.SESSION_KEY, "{corrompu");
+  assertEquals(flow.loadSession(s, 1000), null);
+});
+
+// Page réelle dans un DOM minimal.
+type El = Record<string, unknown> & { listeners: Record<string, () => void> };
+const PAGE_GLOBALS = [
+  "PARCOURSES_OAUTH",
+  "location",
+  "document",
+  "fetch",
+  "setInterval",
+  "clearInterval",
+  "top",
+];
+
+async function runPage(
+  options: { refreshStatus?: number; authorizationStatus?: number },
+  check: (page: {
+    els: Record<string, El>;
+    calls: string[];
+    assigned: string[];
+    store: MemoryStorage;
+    tick: (ms: number) => void;
+  }) => Promise<void> | void,
+) {
+  const els: Record<string, El> = {};
+  const el = (id: string): El => {
+    els[id] ??= {
+      id,
+      hidden: ["verify", "consent", "deadline"].includes(id),
+      textContent: "",
+      value: "",
+      disabled: false,
+      listeners: {},
+      addEventListener(t: string, f: () => void) {
+        (this as El).listeners[t] = f;
+      },
+      replaceChildren() {},
+      append() {},
+      querySelectorAll: () => [],
+      checkValidity: () => true,
+    };
+    return els[id];
+  };
+  let now = 1_000_000;
+  const store = new MemoryStorage();
+  flow.saveSession(store, {
+    refresh_token: "ancien",
+    email: "cuisine@example.invalid",
+  }, now - 60000);
+  const calls: string[] = [];
+  const assigned: string[] = [];
+  const intervals: (() => void)[] = [];
+  // deno-lint-ignore no-explicit-any
+  const g = globalThis as any;
+  // Certains globals de Deno (location, localStorage) ne sont ni énumérables ni remplaçables par affectation.
+  const descriptors = Object.fromEntries(
+    [...PAGE_GLOBALS, "localStorage"].map((
+      k,
+    ) => [k, Object.getOwnPropertyDescriptor(g, k)]),
+  );
+  const define = (k: string, value: unknown) =>
+    Object.defineProperty(g, k, { value, configurable: true, writable: true });
+  define("localStorage", store);
+  define("top", g);
+  define("PARCOURSES_OAUTH", {
+    url: "https://test.supabase.co",
+    key: "publique",
+  });
+  define("location", {
+    href: "https://parcourses.hadrien.eu/oauth/?authorization_id=auth1",
+    assign: (u: string) => assigned.push(u),
+  });
+  define("document", {
+    body: el("body"),
+    getElementById: el,
+    querySelectorAll: () =>
+      ["send", "check", "approve", "deny", "logout"].map(el),
+    createElement: () => el("tmp"),
+  });
+  define("setInterval", (f: () => void) => (intervals.push(f), 1));
+  define("clearInterval", () => {});
+  define("fetch", (input: string, init: RequestInit) => {
+    const path = input.replace("https://test.supabase.co", "");
+    calls.push((init.method ?? "GET") + " " + path);
+    let status = 200;
+    let body: unknown = {};
+    if (path.startsWith("/auth/v1/token?grant_type=refresh_token")) {
+      status = options.refreshStatus ?? 200;
+      body = status === 200
+        ? {
+          access_token: "neuf",
+          refresh_token: "suivant",
+          user: { email: "cuisine@example.invalid" },
+        }
+        : { msg: "Invalid Refresh Token" };
+    } else if (path === "/auth/v1/oauth/authorizations/auth1") {
+      status = options.authorizationStatus ?? 200;
+      body = status === 200
+        ? {
+          authorization_id: "auth1",
+          redirect_uri: codex,
+          client: { id: "c1", name: "codex" },
+          scope: "openid",
+        }
+        : { msg: "authorization not found" };
+    } else if (path === "/rest/v1/rpc/menus_execute") body = { calendars: [] };
+    return Promise.resolve(new Response(JSON.stringify(body), { status }));
+  });
+  const realNow = Date.now;
+  Date.now = () => now;
+  try {
+    await import("../site/oauth/oauth.js?" + crypto.randomUUID());
+    for (let i = 0; i < 30; i++) await new Promise((r) => setTimeout(r, 0));
+    await check({
+      els,
+      calls,
+      assigned,
+      store,
+      tick: (ms) => {
+        now += ms;
+        intervals.at(-1)?.();
+      },
+    });
+  } finally {
+    Date.now = realNow;
+    for (const [k, d] of Object.entries(descriptors)) {
+      if (d) Object.defineProperty(g, k, d);
+      else delete g[k];
+    }
+  }
+}
+
+Deno.test("Page : session reprise sans code, accord refusé après le délai Codex", async () => {
+  await runPage({}, async ({ els, calls, assigned, store, tick }) => {
+    assert(
+      !calls.some((c) => c.includes("/auth/v1/otp")),
+      "code e-mail redemandé",
+    );
+    assertEquals(els.consent.hidden, false);
+    assertEquals(
+      JSON.parse(store.getItem(flow.SESSION_KEY)!).refresh_token,
+      "suivant",
+    );
+    assertEquals(els.target.textContent, "Retour vers 127.0.0.1:51832.");
+    assertEquals(els.deadline.hidden, false);
+    assert(
+      String(els.deadline.textContent).includes("4:45"),
+      String(els.deadline.textContent),
+    );
+    assert(String(els.deadline.textContent).includes("--no-browser"));
+    tick(300000);
+    assert(
+      String(els.deadline.textContent).includes("codex mcp login parcourses"),
+    );
+    assertEquals(els.approve.disabled, true);
+    els.approve.listeners.click();
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    assert(
+      !calls.some((c) => c.endsWith("/consent")),
+      "accord envoyé après le délai",
+    );
+    assertEquals(assigned, [], "redirection vers un récepteur fermé");
+  });
+});
+
+Deno.test("Page : session refusée par Supabase, retour au code e-mail", async () => {
+  await runPage({ refreshStatus: 400 }, ({ els, calls, store }) => {
+    assertEquals(store.getItem(flow.SESSION_KEY), null);
+    assertEquals(els.consent?.hidden ?? true, true, "écran d’accord affiché");
+    assert(!calls.some((c) => c.includes("/oauth/authorizations")));
+  });
+});
+
+Deno.test("Page : erreur de consentement affichée, session conservée", async () => {
+  await runPage({ authorizationStatus: 404 }, ({ els, store }) => {
+    assertEquals(els.status.textContent, "authorization not found");
+    assertEquals(
+      JSON.parse(store.getItem(flow.SESSION_KEY)!).refresh_token,
+      "suivant",
+    );
+  });
+});
