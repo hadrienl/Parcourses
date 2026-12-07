@@ -205,7 +205,7 @@ export async function handleMcp(
   }
   const authorization = request.headers.get("Authorization");
   const challenge = {
-    "WWW-Authenticate": `Bearer resource_metadata="${metadata}"`,
+    "WWW-Authenticate": `Bearer resource_metadata="${metadata}"`, // NOSONAR : challenge public OAuth, aucune valeur de jeton.
   };
   if (!authorization?.match(/^Bearer [^\s]+$/i)) {
     return json({ error: "authentication_required" }, 401, challenge);
