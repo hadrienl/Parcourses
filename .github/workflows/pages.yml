@@ -42,8 +42,13 @@ jobs:
       - name: Page de consentement OAuth (délai des clients 127.0.0.1, reprise de session, #158)
         run: deno test --allow-read scripts/oauth_flow_test.ts
       # Page chargée dans Chromium, clic réel sur les boutons (régression #168 : bouton « Recevoir un code » inerte).
-      - name: Navigateur de test (Chromium headless)
-        run: deno run -A npm:playwright@1.57.0 install --with-deps --only-shell chromium
+      # Chrome préinstallé sur le runner : Playwright 1.57 ne sait pas installer ses navigateurs sur Ubuntu 26.04.
+      - name: Navigateur de test (Chrome du runner)
+        run: |
+          browser="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)"
+          test -n "$browser" || { echo "Aucun Chrome/Chromium sur le runner"; exit 1; }
+          "$browser" --version
+          echo "OAUTH_TEST_CHROMIUM=$browser" >> "$GITHUB_ENV"
       - name: Page de consentement OAuth dans un navigateur (code e-mail, stockage refusé, accord, retour 127.0.0.1)
         run: deno test -A scripts/oauth_page_test.ts
       # Avant publication seulement : les pages légales (87.8) ne partent pas avec des passages « [à compléter] ».

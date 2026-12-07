@@ -2,7 +2,7 @@
 // Régression du 7 décembre 2026 (#168) : quand le navigateur refuse le stockage du site (cookies bloqués), lire
 // localStorage levait une SecurityError au chargement ; aucun écouteur n'était posé et « Recevoir un code » ne
 // réagissait plus. Les tests unitaires de flow.js ne chargent pas la page et ne l'avaient pas vu.
-//   deno run -A npm:playwright@1.57.0 install chromium   (une fois)
+//   deno run -A npm:playwright@1.57.0 install --only-shell chromium   (une fois, ou OAUTH_TEST_CHROMIUM)
 //   deno test -A scripts/oauth_page_test.ts
 // OAUTH_TEST_CHROMIUM=<chemin> utilise un autre exécutable Chromium.
 /// <reference lib="dom" />
