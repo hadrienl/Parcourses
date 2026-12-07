@@ -19,7 +19,7 @@ Le flux « device authorization » (RFC 8628) est impossible aujourd'hui : aucun
 
 **Un simple lien qui ajoute le serveur** (§8) : il existe pour **Claude sur le web** (lien pré-rempli documenté),
 **pas pour ChatGPT** (ajout manuel sur le web, réservé à Pro en lecture seule, Business et Enterprise ; ailleurs,
-seule une fiche d'annuaire ouvrira l'accès). D'où un lot 0 : un guide de connexion avec vidéos courtes (§9).
+seule une fiche d'annuaire ouvrira l'accès). Le guide de connexion avec vidéos est reporté (#171).
 
 ## 2. Parcours actuel
 
@@ -225,14 +225,14 @@ les clients à retour local.
 
 | Lot | Contenu | Dépend de | Coût |
 | --- | --- | --- | --- |
-| **0. Guide de connexion** | Page d'aide `/agents/` (§9), vidéos courtes, lien depuis l'app et depuis `/oauth/` ; utile tout de suite, ajusté à chaque lot | — | S + enregistrements |
+| **0. Guide de connexion** | Reporté, suivi dans #171 (§9) | — | — |
 | **1. Connecter depuis l'app** | Écran « Connecter un agent » (Claude : lien pré-rempli ; Codex : commande ; ChatGPT : aide), consentement en un écran (A2), `title` des outils et annotations corrigées | PR #168 | S |
 | **2. Approbation dans l'app** | Option B : QR, bouton « Ouvrir dans Parcourses », code court, e-mail en secours ; table de jumelage, Edge Function, écrans natifs, liens d'app ; tests SQL, Deno et de page | lot 1 | M–L |
 | **3. Jeton personnel** | Option D : création, liste, révocation dans l'app ; vérification dans `menus-mcp` ; la commande Codex du lot 1 passe au jeton | lot 1 | M |
 | **4. Annuaire Claude** | Fiche, documentation publique, attestations | lot 1 (annotations) | S–M + délai |
 | **5. Annuaire ChatGPT** | Domaine du serveur, compte de test, dossier de soumission | lots 2 et 4 | M–L + délai |
 
-Ordre conseillé : 0 en premier (indépendant), puis 1 → 3 → 2 → 4 → 5 si l'on vise d'abord Codex (problème le plus visible), 1 → 2 → 3 sinon.
+Ordre conseillé : 1 → 3 → 2 → 4 → 5 si l'on vise d'abord Codex (problème le plus visible), 1 → 2 → 3 sinon.
 
 ## 7. Questions à trancher
 
@@ -246,9 +246,6 @@ Ordre conseillé : 0 en premier (indépendant), puis 1 → 3 → 2 → 4 → 5 s
    ChatGPT) ? *Recommandé : Claude maintenant, ChatGPT plus tard.*
 4. **Pré-cochage** : la validation de #158 dit « aucun calendrier n'est coché par défaut ». Pré-cocher le calendrier
    unique (en lecture seule) quand il n'y en a qu'un ? *Recommandé : oui en lecture seule ; jamais l'écriture.*
-5. **Vidéos du guide (lot 0)** : les parties ChatGPT et Claude se filment avec un compte réel. Les enregistres-tu
-   toi-même sur un script fourni (≈ 10 min de capture au total), ou se contente-t-on de captures d'écran annotées ?
-   *Recommandé : tu enregistres ChatGPT web et Claude web, le reste est produit automatiquement (§9.3).*
 
 ## 8. Existe-t-il un lien qui ajoute le serveur d'un clic ?
 
@@ -283,7 +280,7 @@ Installer ou connecter un plugin depuis l'app mobile n'est pas documenté ; on p
 
 **Conclusion ChatGPT** : un « simple lien » n'existe pas pour un serveur personnalisé. Pour un abonné Plus, il n'y a
 même aucun moyen manuel : seule la publication dans l'annuaire (lot 5) ouvre l'accès, et donnera alors une fiche
-à « Connect ». Pour Pro, Business et Enterprise, il faut expliquer le parcours web (lot 0).
+à « Connect ». Pour Pro, Business et Enterprise, il faut expliquer le parcours web (#171).
 
 ### 8.2 Claude : oui, sur le web
 
@@ -308,70 +305,12 @@ d'Anthropic concerne la facturation liée).
 
 **Conclusion Claude** : un bouton « Ajouter à Claude » sur la page d'aide et dans l'app suffit pour les offres
 individuelles sur le web ; sur téléphone, l'ouvrir dans le navigateur (claude.ai) ou l'envoyer à son ordinateur.
-**À tester** sur chaque offre et sur l'app Desktop avant de l'annoncer (lot 0, étape de recette).
+**À tester** sur chaque offre et sur l'app Desktop avant de l’annoncer (recette prévue dans #171).
 
-## 9. Lot 0 : guide de connexion
+## 9. Guide de connexion
 
-Objectif : qu'un utilisateur réussisse seul, du premier coup, sur le client qu'il a, sans lire un texte technique.
-Le guide sert aussi de recette continue des parcours.
-
-### 9.1 Contenu et emplacement
-
-- Page `https://parcourses.hadrien.eu/agents/` (dans `site/agents/`, même règles que le reste du site : aucune
-  ressource distante, CSP stricte, vérifiée par `scripts/check-site.ts`).
-- Accès : « Menus → Agents autorisés → Connecter un agent » dans les deux apps (lien externe), lien depuis la page
-  `/oauth/` (« Besoin d'aide ? ») et depuis l'erreur « délai dépassé » de Codex (PR #168).
-- Un onglet par client, choisi d'après le navigateur quand c'est possible, sinon ChatGPT en premier :
-
-| Client | Pas-à-pas le plus court (aujourd'hui) | Durée vidéo cible |
-| --- | --- | --- |
-| **Claude** (web, Desktop) | 1. bouton « Ajouter à Claude » (lien §8.2), 2. « Ajouter » puis « Connecter », 3. code e-mail sur la page Parcourses, 4. cocher le calendrier, « Autoriser ». Encart : sur mobile, ajouter depuis un ordinateur, puis l'utiliser partout ; Team/Enterprise : demander au propriétaire. | 30 s |
-| **ChatGPT web** (Pro lecture seule, Business, Enterprise) | 1. ouvrir `chatgpt.com/plugins`, 2. « + » → « Add custom MCP server », 3. bouton « Copier l'adresse » de la page d'aide, coller, nom « Parcourses », authentification OAuth, 4. « Create as a plugin » puis installer, 5. code e-mail, calendrier, « Autoriser ». Encart : Plus/Free, pas encore possible ; mobile, pas possible. | 45 s |
-| **Codex** (CLI, app Mac) | 1. copier `codex mcp add parcourses --url <URL>`, 2. `codex mcp login parcourses`, 3. page Parcourses en moins de 5 min. Après le lot 3 : une commande avec jeton, sans navigateur. | 20 s, terminal |
-
-Le texte de chaque étape fait foi ; la vidéo illustre. Chaque bloc porte « Vérifié le <date> avec <client, version> ».
-
-### 9.2 Format
-
-- **MP4 H.264**, sans son, 1280 × 800 au plus, 30 i/s ramené à 15, **< 2 Mo par vidéo** ; image d'attente PNG ;
-  balise `<video muted loop playsinline controls preload="none">`. Le GIF est écarté (5 à 10 fois plus lourd, flou).
-- Sous-titres incrustés courts (« 1. Ajouter le connecteur ») et piste `.vtt` pour les lecteurs d'écran ; respect de
-  `prefers-reduced-motion` (pas de lecture automatique).
-- Adresse e-mail, nom et autres comptes masqués ; compte Parcourses de démonstration avec un calendrier « Semaine
-  type ». Pas de logo des clients ni d'allusion à un partenariat (règles de marque OpenAI : pas d'endossement implicite,
-  marques jamais plus visibles que la nôtre).
-- **Hébergement** : dans le dépôt, sous `site/agents/media/`, publié par GitHub Pages comme le reste du site
-  (aucune dépendance tierce, conforme à la CSP « pas de ressource distante »). Trois vidéos ≈ 6 Mo : négligeable face
-  à la limite de 1 Go d'un site Pages. Git LFS est exclu : Pages ne le sert pas.
-
-### 9.3 Ce qui se produit automatiquement, ce qui demande ton compte
-
-| Séquence | Production | Pourquoi |
-| --- | --- | --- |
-| Page `/oauth/` (code, calendriers, « Autoriser ») | **Automatique** : Playwright enregistre la page réelle avec des réponses Supabase simulées, comme `scripts/oauth_flow_test.ts` | Notre page, données factices |
-| Écrans de l'app (« Agents autorisés », « Connecter un agent », révocation) | **Automatique** : `xcrun simctl io recordVideo` et `adb emu screenrecord` pilotés par les tests d'UI existants | Nos apps, compte de test |
-| Codex CLI | **Automatique** : script de terminal (VHS ou asciinema) qui tape les commandes ; la partie navigateur est la séquence `/oauth/` ci-dessus | Pas de compte requis pour la partie affichée |
-| **ChatGPT web** | **Toi**, avec ton compte (Cmd + Maj + 5 sur Mac, fenêtre seule) | Interface d'un tiers derrière connexion ; automatiser chatgpt.com est fragile et contraire à ses conditions |
-| **Claude web** | **Toi**, avec ton compte | Idem |
-
-Pour les deux enregistrements manuels, je fournis un script plan par plan (quoi cliquer, combien de temps rester sur
-chaque écran) ; tu enregistres brut, sans te soucier du rythme. Un script `scripts/guide-media.sh` (ffmpeg) recadre,
-accélère les temps morts, incruste les sous-titres, assemble avec la séquence `/oauth/` automatique, compresse et
-vérifie la taille. Ta part : environ **10 minutes de capture**, une fois, puis à chaque changement visible.
-
-### 9.4 Tenir le guide à jour
-
-- **Texte d'abord** : les étapes sont en texte, avec le vocabulaire exact des boutons ; une vidéo périmée reste
-  compréhensible, un texte périmé non. On corrige le texte le jour même, la vidéo ensuite.
-- **Contrôle mensuel automatique** (workflow planifié GitHub Actions) : liens des sources (§10) et du lien Claude
-  répondent ; empreinte du texte des pages d'aide officielles citées comparée à la précédente ; en cas d'écart,
-  ouverture d'un ticket « Guide de connexion : revérifier <client> » avec le diff. Aucune connexion aux comptes.
-- **Recette trimestrielle** manuelle (ticket ouvert par le même workflow) : refaire les trois parcours avec un compte
-  réel, mettre à jour « Vérifié le », réenregistrer seulement la vidéo qui a changé.
-- Signal utilisateur : le bouton « Besoin d'aide ? » de `/oauth/` et les échecs comptés par la page (délai Codex,
-  refus) indiquent quel parcours casse en premier.
-- Le guide change aussi à chaque lot livré (lien Claude dans l'app au lot 1, approbation dans l'app au lot 2, jeton au
-  lot 3, fiches d'annuaire aux lots 4 et 5) : chaque PR de lot met à jour sa section du guide.
+Une page d'aide avec un pas-à-pas et une courte vidéo par client (ChatGPT web, Claude, Codex) est reportée et suivie
+dans #171.
 
 ## 10. Sources (consultées le 2026-12-07)
 
