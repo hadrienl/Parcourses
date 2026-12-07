@@ -187,6 +187,3 @@ begin
  if rid is not null then insert into menus.requests values(u,rid,jsonb_build_object('action',p_action,'args',p_args,'client',cid),result,now()); end if;
  return result;
 end $$;
-
-
-

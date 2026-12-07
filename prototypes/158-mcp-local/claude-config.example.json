@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "parcourses-158-fictif": {
+      "command": "/CHEMIN/ABSOLU/VERS/node",
+      "args": ["/CHEMIN/ABSOLU/VERS/prototypes/158-mcp-local/bridge.mjs"],
+      "env": {
+        "PARCOURSES_POC_URL": "http://127.0.0.1:43158/mcp",
+        "PARCOURSES_POC_TOKEN": "JETON_EPHEMERE_DU_BANC_UNIQUEMENT"
+      }
+    }
+  }
+}
