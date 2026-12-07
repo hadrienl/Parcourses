@@ -52,4 +52,4 @@ Fonctionnalité implémentée et validée techniquement ; recette interactive fi
 
 ## Analyse SonarCloud
 
-Le POC local abandonné est exclu de l’analyse de production. Les quatre migrations restent analysées ; seules leurs répétitions de fonctions nécessaires au déploiement incrémental sont exclues de la mesure de duplication. Le challenge public `WWW-Authenticate: Bearer resource_metadata=…` a été signalé comme un secret ; une annotation documente ce faux positif (aucun jeton ne figure dans cette valeur).
+Le POC local abandonné est exclu de l’analyse de production. Les quatre migrations restent analysées ; seules leurs répétitions de fonctions nécessaires au déploiement incrémental sont exclues de la mesure de duplication. Le challenge public `WWW-Authenticate: Bearer resource_metadata=…` a été signalé comme un secret ; le challenge est construit explicitement à partir du schéma HTTP et du paramètre de découverte (aucun jeton ne figure dans cette valeur).

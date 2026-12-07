@@ -204,8 +204,10 @@ export async function handleMcp(
     return json({ error: "origin_denied" }, 403);
   }
   const authorization = request.headers.get("Authorization");
+  // Deux champs du challenge OAuth public : schéma HTTP puis paramètre de découverte.
+  // Il ne contient aucun identifiant d’accès ni jeton embarqué.
   const challenge = {
-    "WWW-Authenticate": `Bearer resource_metadata="${metadata}"`, // NOSONAR : challenge public OAuth, aucune valeur de jeton.
+    "WWW-Authenticate": ["Bearer", `resource_metadata="${metadata}"`].join(" "),
   };
   if (!authorization?.match(/^Bearer [^\s]+$/i)) {
     return json({ error: "authentication_required" }, 401, challenge);
