@@ -43,7 +43,7 @@ create table if not exists moderation.reports (
   reported_user_id  uuid references auth.users (id) on delete set null,
   snapshot          jsonb not null default '{}'::jsonb,
   blocked           boolean not null default false,
-  notified_at       timestamptz,  -- e-mail à l'équipe réservé par report_mail (une seule fois)
+  notified_at       timestamptz,  -- e-mail à l'équipe parti (report_mail_sent)
   resolved_at       timestamptz,
   resolution        text check (resolution in ('removed', 'banned', 'dismissed')),
   check ((resolved_at is null) = (resolution is null))
@@ -51,6 +51,9 @@ create table if not exists moderation.reports (
 create index if not exists reports_reporter_idx on moderation.reports (reporter_id);
 create index if not exists reports_reported_user_idx on moderation.reports (reported_user_id);
 create index if not exists reports_open_idx on moderation.reports (created_at) where resolved_at is null;
+-- Un seul signalement ouvert par compte et par cible : deux appels simultanés n'en créent pas deux.
+create unique index if not exists reports_open_target_idx on moderation.reports (reporter_id, kind, target_id)
+where resolved_at is null;
 revoke all on moderation.reports from public, anon, authenticated;
 alter table moderation.reports enable row level security;
 
@@ -305,6 +308,21 @@ begin
   if v_me is null or p_target_id is null then
     raise exception 'not_found';
   end if;
+
+  -- Signalement déjà ouvert de cette cible par ce compte : même id, sans nouveau contrôle de visibilité (une reprise
+  -- après « Signaler et bloquer » ne voit plus la liste), sans doublon ni compte dans le plafond. Le blocage demandé
+  -- est appliqué.
+  select r.id, r.reported_user_id into v_id, v_reported from moderation.reports as r
+  where r.reporter_id = v_me and r.kind = p_kind and r.target_id = p_target_id and r.resolved_at is null
+  for update;
+  if v_id is not null then
+    if v_block and v_reported is not null and v_reported <> v_me then
+      update moderation.reports as r set blocked = true where r.id = v_id and not r.blocked;
+      perform sharing.apply_block(v_me, v_reported);
+    end if;
+    return v_id;
+  end if;
+
   v_email := sharing.confirmed_email(v_me);
 
   if p_kind = 'list' then
@@ -371,23 +389,20 @@ begin
     raise exception 'not_found';
   end if;
 
-  -- Signalement déjà ouvert de cette cible par ce compte : même id, pas de doublon ni de second e-mail.
-  select r.id into v_id from moderation.reports as r
-  where r.reporter_id = v_me and r.kind = p_kind and r.target_id = p_target_id and r.resolved_at is null
-  order by r.created_at
-  limit 1
-  for update;
-  if v_id is not null then
-    if v_block and not (select r.blocked from moderation.reports as r where r.id = v_id) then
-      update moderation.reports as r set blocked = true where r.id = v_id;
+  if not sharing.within_limit('report', v_me::text, 'day', c_daily_per_account) then
+    raise exception 'report_limit';
+  end if;
+  -- Appel simultané pour la même cible : l'index unique garde le premier, dont l'id est rendu.
+  insert into moderation.reports as r (reporter_id, kind, target_id, reported_user_id, snapshot, blocked)
+  values (v_me, p_kind, p_target_id, v_reported, v_snapshot, v_block)
+  on conflict (reporter_id, kind, target_id) where resolved_at is null do nothing
+  returning r.id into v_id;
+  if v_id is null then
+    select r.id into v_id from moderation.reports as r
+    where r.reporter_id = v_me and r.kind = p_kind and r.target_id = p_target_id and r.resolved_at is null;
+    if v_block then
+      update moderation.reports as r set blocked = true where r.id = v_id and not r.blocked;
     end if;
-  else
-    if not sharing.within_limit('report', v_me::text, 'day', c_daily_per_account) then
-      raise exception 'report_limit';
-    end if;
-    insert into moderation.reports as r (reporter_id, kind, target_id, reported_user_id, snapshot, blocked)
-    values (v_me, p_kind, p_target_id, v_reported, v_snapshot, v_block)
-    returning r.id into v_id;
   end if;
 
   -- La photo est prise avant le blocage, qui retire l'accès à la liste ou au calendrier. Mêmes effets que block_user.
@@ -431,49 +446,51 @@ end;
 $$;
 
 -- Pour l'Edge Function report-content (clé de service seulement) : le signalement tel que l'équipe le reçoit par
--- e-mail, et la réservation de cet e-mail. Jamais d'adresse e-mail : des ids de comptes seulement. already_notified :
--- l'e-mail a déjà été réservé par un appel précédent (signalement renvoyé tel quel par report_content) ; il ne repart
--- pas. Nul si l'id est inconnu.
+-- e-mail. Jamais d'adresse e-mail : des ids de comptes seulement. already_notified : l'e-mail est déjà parti (signalement
+-- renvoyé tel quel par report_content) ; il ne repart pas. Nul si l'id est inconnu.
 -- Le contrat (#173 §4) la nomme moderation.report_mail : elle est dans public parce que PostgREST n'expose pas le
 -- schéma moderation (l'Edge Function l'appelle par /rest/v1/rpc), et reste fermée à anon et authenticated.
 create or replace function public.report_mail(p_report_id uuid)
 returns jsonb
-language plpgsql
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'id', r.id,
+    'created_at', r.created_at,
+    'kind', r.kind,
+    'target_id', r.target_id,
+    'reporter_id', r.reporter_id,
+    'reported_user_id', r.reported_user_id,
+    'snapshot', r.snapshot,
+    'blocked', r.blocked,
+    'reporter_is_review_account', accounts.is_review_account(r.reporter_id),
+    'already_notified', r.notified_at is not null
+  )
+  from moderation.reports as r
+  where r.id = p_report_id;
+$$;
+
+-- Après un envoi accepté par le fournisseur : l'e-mail ne repartira plus. Un envoi refusé n'est pas noté, il repart à
+-- la reprise du signalement. Deux envois simultanés portent la même clé d'idempotence (Resend : un seul e-mail).
+create or replace function public.report_mail_sent(p_report_id uuid)
+returns void
+language sql
 volatile
 security definer
 set search_path = ''
 as $$
-declare
-  v_report moderation.reports;
-  v_already boolean;
-begin
-  select r.* into v_report from moderation.reports as r where r.id = p_report_id for update;
-  if v_report.id is null then
-    return null;
-  end if;
-  v_already := v_report.notified_at is not null;
-  if not v_already then
-    update moderation.reports as r set notified_at = now() where r.id = p_report_id;
-  end if;
-  return jsonb_build_object(
-    'id', v_report.id,
-    'created_at', v_report.created_at,
-    'kind', v_report.kind,
-    'target_id', v_report.target_id,
-    'reporter_id', v_report.reporter_id,
-    'reported_user_id', v_report.reported_user_id,
-    'snapshot', v_report.snapshot,
-    'blocked', v_report.blocked,
-    'reporter_is_review_account', accounts.is_review_account(v_report.reporter_id),
-    'already_notified', v_already
-  );
-end;
+  update moderation.reports as r set notified_at = now() where r.id = p_report_id and r.notified_at is null;
 $$;
 
 revoke all on function public.invitation_mail_muted(text, uuid, text) from public, anon, authenticated;
 revoke all on function public.report_mail(uuid) from public, anon, authenticated;
+revoke all on function public.report_mail_sent(uuid) from public, anon, authenticated;
 grant execute on function public.invitation_mail_muted(text, uuid, text) to service_role;
 grant execute on function public.report_mail(uuid) to service_role;
+grant execute on function public.report_mail_sent(uuid) to service_role;
 
 -- 5. Côté équipe (éditeur SQL, rôle postgres) : clore un signalement. removed : contenu retiré (liste supprimée,
 -- produit dépublié) ; banned : compte banni ; dismissed : sans suite. Renvoie faux si l'id est inconnu ou déjà clos.

@@ -93,9 +93,20 @@ Deno.test("signalement envoyé à l'équipe : arguments, clé de service, e-mail
   assertEquals(key, `report-${REPORT}`);
 });
 
-Deno.test("e-mail refusé : le signalement existe, notified = false", async () => {
-  const result = await reportContent(request(), config, database(() => Response.json(report())), () => Promise.resolve(false));
+Deno.test("e-mail refusé : le signalement existe, notified = false, envoi non noté", async () => {
+  const calls: { url: string }[] = [];
+  const result = await reportContent(request(), config, database(() => Response.json(report()), calls), () => Promise.resolve(false));
   assertEquals(await result.json(), { report_id: REPORT, notified: false });
+  assert(!calls.some((c) => c.url.endsWith("/report_mail_sent")), "un envoi refusé a été noté");
+});
+
+Deno.test("e-mail accepté : envoi noté avec la clé de service", async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  await reportContent(request(), config, database(() => Response.json(report()), calls), () => Promise.resolve(true));
+  const marked = calls.find((c) => c.url.endsWith("/report_mail_sent"));
+  assert(marked, "envoi non noté");
+  assertEquals(JSON.parse(String(marked.init?.body)), { p_report_id: REPORT });
+  assertEquals((marked.init?.headers as Record<string, string>).apikey, "sb_secret_test");
 });
 
 Deno.test("lecture du signalement impossible ou clé absente : notified = false, sans erreur", async () => {

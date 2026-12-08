@@ -407,6 +407,9 @@ isOneToOne: false
 "report_mail":
 { Args: { "p_report_id": string }; Returns: Json
                            },
+"report_mail_sent":
+{ Args: { "p_report_id": string }; Returns: undefined
+                           },
 "resolve_products":
 { Args: { "p_items": Json }; Returns: {
               "category_slug": string,"id": string,"name": string,"normalized_name": string

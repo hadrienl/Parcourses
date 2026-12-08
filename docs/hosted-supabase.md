@@ -492,6 +492,7 @@ delete from sharing.blocks where blocker_id = '<qui a bloqué>' and blocked_id =
 select moderation.resolve_report('<signalement>', 'removed');
 ```
 
-L'e-mail part une seule fois par signalement (`moderation.reports.notified_at`, posé avant l'envoi). S'il n'est pas
-parti (Resend en panne), le signalement reste dans la table : la requête « Signalements ouverts » le retrouve.
+L'e-mail part une seule fois par signalement (`moderation.reports.notified_at`, posé après un envoi accepté). S'il
+n'est pas parti (Resend en panne), il repart quand l'app renvoie le signalement ; sinon la requête « Signalements
+ouverts » le retrouve (`notified_at` nul).
 Purge un an après la clôture : lot 2 (pas encore de job).

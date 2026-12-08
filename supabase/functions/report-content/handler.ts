@@ -2,7 +2,8 @@
 //
 // POST { kind, target_id, block? } avec le JWT de l'utilisateur. Tous les contrôles (visibilité de la cible, plafond,
 // blocage) sont faits en SQL par la RPC report_content, appelée avec ce JWT. Puis la fonction lit le signalement par
-// report_mail (clé de service seulement : jamais d'adresse e-mail, des ids de comptes) et l'envoie à REPORTS_TO.
+// report_mail (clé de service seulement : jamais d'adresse e-mail, des ids de comptes), l'envoie à REPORTS_TO, puis
+// note l'envoi (report_mail_sent) : un envoi refusé repart quand l'app renvoie le même signalement.
 // Réponse 200 { report_id, notified } : notified = false si l'e-mail n'est pas parti, le signalement existe quand même.
 // Un signalement renvoyé tel quel (même cible, encore ouvert) ne repart pas : notified = true.
 // Erreurs de la RPC relayées { error, code } avec leur statut HTTP : invalid_kind, not_found, invalid_block,
@@ -229,12 +230,25 @@ export async function reportContent(
     }
     const report = (await details.json()) as Report | null;
     if (!report) throw new Error("report_mail : signalement introuvable");
-    notified = report.already_notified ||
-      await send(reportMail(config.to, report), {
+    if (report.already_notified) {
+      notified = true;
+    } else {
+      notified = await send(reportMail(config.to, report), {
         label: "report-content",
         localSender: "signalements@parcourses.local",
         idempotencyKey: `report-${report.id}`,
       });
+      // Noté seulement après un envoi accepté : un envoi refusé repart à la reprise du signalement.
+      if (notified) {
+        const marked = await http(`${config.url}/rest/v1/rpc/report_mail_sent`, {
+          method: "POST",
+          headers: { ...keyHeaders(config.secret), "Content-Type": "application/json" },
+          body: JSON.stringify({ p_report_id: reportId }),
+        });
+        await marked.body?.cancel();
+        if (!marked.ok) console.error("report-content : envoi non noté", marked.status);
+      }
+    }
   } catch (error) {
     console.error("report-content : e-mail à l'équipe impossible", error instanceof Error ? error.message : "erreur");
   }

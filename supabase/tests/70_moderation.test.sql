@@ -3,7 +3,7 @@
 -- les deux sens, réservé à la clé de service, compte de revue, suppression des comptes.
 begin;
 \ir 00_helpers.psql
-select plan(110);
+select plan(113);
 
 create or replace function tests.email_user(p_email text, p_name text) returns uuid language plpgsql as $$
 declare v_id uuid := tests.create_user(p_email);
@@ -56,7 +56,8 @@ insert into menus.members (calendar_id, user_id, role) values
   ('00000000-0000-4000-8000-0000001730c3', :'a', 'editor'),
   ('00000000-0000-4000-8000-0000001730c3', :'b', 'viewer');
 insert into menus.entries (calendar_id, date, position, recipe) values
-  ('00000000-0000-4000-8000-0000001730c1', '2027-01-04', 0, '{"name": "Raclette"}');
+  ('00000000-0000-4000-8000-0000001730c1', '2027-01-04', 0,
+   '{"@context":"https://schema.org","@type":"Recipe","name":"Raclette","recipeYield":{"@type":"QuantitativeValue","value":1,"unitText":"portion"},"recipeIngredient":[{"@type":"PropertyValue","name":"Pommes de terre","value":250,"unitCode":"GRM"}],"recipeInstructions":[{"@type":"HowToStep","text":"Cuire les pommes de terre."}]}');
 insert into menus.invitations (id, calendar_id, email, role) values
   ('00000000-0000-4000-8000-0000001734c1', '00000000-0000-4000-8000-0000001730c4', 'alice@m173.test', 'viewer');
 
@@ -75,7 +76,8 @@ select ok(has_function_privilege('authenticated', f, 'EXECUTE') and not has_func
 from unnest(array['public.block_user(uuid)', 'public.report_content(text, uuid, boolean)']) as f;
 select ok(has_function_privilege('service_role', f, 'EXECUTE') and not has_function_privilege('authenticated', f, 'EXECUTE')
           and not has_function_privilege('anon', f, 'EXECUTE'), f || ' : clé de service seulement')
-from unnest(array['public.invitation_mail_muted(text, uuid, text)', 'public.report_mail(uuid)']) as f;
+from unnest(array['public.invitation_mail_muted(text, uuid, text)', 'public.report_mail(uuid)',
+                  'public.report_mail_sent(uuid)']) as f;
 select ok(not has_function_privilege(r, f, 'EXECUTE'), f || ' fermée à ' || r)
 from unnest(array['anon', 'authenticated']) as r,
      unnest(array['moderation.resolve_report(uuid, text)', 'sharing.apply_block(uuid, uuid)',
@@ -255,6 +257,7 @@ select throws_ok($$ select public.invitation_mail_muted('photo', gen_random_uuid
 -- 7. Signaler et bloquer : la photo est prise avant le blocage.
 select tests.authenticate_as(:'c');
 select public.report_content('member', :'b', true) as rcb \gset
+select is(public.report_content('member', :'b', true), :'rcb'::uuid, 'reprise après le blocage : même id');
 select tests.clear_authentication();
 select ok((select blocked from moderation.reports where id = :'rcb'), 'signalement : bloqué aussi');
 select ok(exists (select 1 from sharing.blocks where blocker_id = :'c' and blocked_id = :'b'), 'Claire a bloqué Bruno');
@@ -265,10 +268,12 @@ select ok(not exists (select 1 from menus.members where calendar_id = '00000000-
 select ok(exists (select 1 from public.list_members where list_id = '00000000-0000-4000-8000-000000173003' and user_id = :'a'),
   'Alice reste dans la liste de Claire');
 
--- 8. E-mail à l'équipe (clé de service) : une seule fois.
+-- 8. E-mail à l'équipe (clé de service) : noté seulement après l'envoi, une seule fois.
 select set_config('role', 'service_role', true);
-select is(public.report_mail(:'r1') ->> 'already_notified', 'false', 'premier appel : e-mail à envoyer');
-select is(public.report_mail(:'r1') ->> 'already_notified', 'true', 'second appel : déjà envoyé');
+select is(public.report_mail(:'r1') ->> 'already_notified', 'false', 'e-mail à envoyer');
+select is(public.report_mail(:'r1') ->> 'already_notified', 'false', 'envoi non noté (refusé) : à envoyer encore');
+select public.report_mail_sent(:'r1');
+select is(public.report_mail(:'r1') ->> 'already_notified', 'true', 'après l''envoi noté : ne repart pas');
 select is(public.report_mail(:'r1') ->> 'reported_user_id', :'b', 'ids des comptes');
 select ok(not (public.report_mail(:'r1')::text ~ '@'), 'aucune adresse e-mail');
 select ok(public.report_mail(gen_random_uuid()) is null, 'id inconnu : nul');
