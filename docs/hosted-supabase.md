@@ -442,3 +442,56 @@ select accounts.setup_review_account('<nouvelle adresse revue-…>', '<nouvelle 
 
 Les apps n'ont pas à changer, tant que la nouvelle adresse garde la forme `revue-<suffixe>@parcourses.hadrien.eu`.
 Puis réactiver, et mettre à jour les consoles.
+
+## Modération : signalements et blocages (#173)
+
+Exigence App Store 1.2 : un contenu signalé est examiné **sous 24 h**, à l'adresse `parcourses@hadrien.eu`.
+
+### 1. Mise en place
+
+```sh
+supabase db push                                   # migrations 20261208100001 à 20261208100003
+supabase secrets set REPORTS_TO=parcourses@hadrien.eu
+supabase functions deploy report-content send-invitation send-calendar-invitation
+```
+
+- `report-content` réutilise `RESEND_API_KEY` et `INVITATION_FROM`. Sans `REPORTS_TO`, elle écrit à
+  `parcourses@hadrien.eu`.
+- `report-content`, `send-invitation` et `send-calendar-invitation` lisent la clé de service
+  (`SUPABASE_SECRET_KEYS`, sinon `SUPABASE_SERVICE_ROLE_KEY`), fournie d'office aux Edge Functions de l'hébergé. Sans
+  elle, aucun e-mail d'invitation ne part (`sent = false`), et un signalement est enregistré sans e-mail
+  (`notified = false`).
+- Compte de revue : la migration ne touche pas aux données déjà en place. Lancer une fois
+  `select accounts.reset_review_account(false);` pour créer l'invitation en attente de Camille (calendrier
+  « Menus de Camille », valable 30 jours, renouvelée à chaque remise à zéro).
+
+### 2. Traiter un signalement
+
+Chaque e-mail « [Parcourses] Signalement : … » donne l'id du signalement, la photo du contenu (nom, jusqu'à
+50 libellés), les ids des comptes (jamais leurs adresses) et les commandes à lancer dans l'éditeur SQL :
+
+```sql
+-- Signalements ouverts
+select id, created_at, kind, target_id, reported_user_id, snapshot, blocked
+from moderation.reports where resolved_at is null order by created_at;
+
+-- Retirer le contenu
+delete from public.lists where id = '<liste>';
+delete from menus.calendars where id = '<calendrier>';
+select catalog.unpublish_product('<produit>');
+
+-- Bannir un compte (et fermer ses sessions), ou le supprimer
+update auth.users set banned_until = 'infinity' where id = '<compte>';
+delete from auth.sessions where user_id = '<compte>';
+select accounts.delete_account('<compte>');
+
+-- Débloquer, à la demande de la personne qui a bloqué (pas d'écran avant le lot 2)
+delete from sharing.blocks where blocker_id = '<qui a bloqué>' and blocked_id = '<compte bloqué>';
+
+-- Clore : 'removed' (contenu retiré), 'banned' (compte banni) ou 'dismissed' (sans suite)
+select moderation.resolve_report('<signalement>', 'removed');
+```
+
+L'e-mail part une seule fois par signalement (`moderation.reports.notified_at`, posé avant l'envoi). S'il n'est pas
+parti (Resend en panne), le signalement reste dans la table : la requête « Signalements ouverts » le retrouve.
+Purge un an après la clôture : lot 2 (pas encore de job).

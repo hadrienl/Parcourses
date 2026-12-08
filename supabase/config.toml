@@ -482,3 +482,7 @@ uri = "pg-functions://postgres/public/menus_access_token_hook"
 # #158 : invitations de calendrier, identité et plafonds vérifiés par la RPC.
 [functions.send-calendar-invitation]
 verify_jwt = false
+
+# #173 : signalements. Le JWT est vérifié par PostgREST (RPC report_content) ; l'e-mail part vers le secret REPORTS_TO.
+[functions.report-content]
+verify_jwt = false

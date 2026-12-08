@@ -340,6 +340,9 @@ isOneToOne: false
 "attestation_challenge":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"block_user":
+{ Args: { "p_user_id": string }; Returns: undefined
+                           },
 "claim_inactivity_notices":
 { Args: { "p_limit"?: number }; Returns: {
               "cycle_id": string,"email": string,"purge_after": string,"user_id": string
@@ -362,6 +365,9 @@ isOneToOne: false
 "delete_my_account":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"invitation_mail_muted":
+{ Args: { "p_email": string,"p_kind": string,"p_target_id": string }; Returns: boolean
+                           },
 "list_sharing":
 { Args: { "p_list_id": string }; Returns: Json
                            },
@@ -373,7 +379,7 @@ isOneToOne: false
                            },
 "my_invitations":
 { Args: Record<PropertyKey, never>; Returns: {
-              "expires_at": string,"id": string,"inviter_name": string,"list_id": string,"list_name": string,"role": string
+              "expires_at": string,"id": string,"inviter_id": string,"inviter_name": string,"list_id": string,"list_name": string,"role": string
             }[]
                            },
 "nearby_stores":
@@ -394,6 +400,12 @@ isOneToOne: false
                            },
 "remove_member":
 { Args: { "p_list_id": string,"p_user_id": string }; Returns: undefined
+                           },
+"report_content":
+{ Args: { "p_block"?: boolean,"p_kind": string,"p_target_id": string }; Returns: string
+                           },
+"report_mail":
+{ Args: { "p_report_id": string }; Returns: Json
                            },
 "resolve_products":
 { Args: { "p_items": Json }; Returns: {

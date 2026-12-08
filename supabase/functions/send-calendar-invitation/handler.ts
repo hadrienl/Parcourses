@@ -4,10 +4,15 @@ import {
   escapeHtml,
   type Mail,
 } from "../_shared/mail.ts";
+import { invitationMailMuted } from "../_shared/moderation.ts";
+
+// Blocage (#173) : entre le propriétaire du calendrier et le compte de l’adresse invitée, s’ils se sont bloqués,
+// l’e-mail ne part pas mais la réponse est celle d’un envoi réussi. Vérifié avec la clé de service (secret) ; si la
+// vérification échoue, rien ne part (sent = false).
 
 export async function inviteCalendar(
   request: Request,
-  config: { url: string; key: string },
+  config: { url: string; key: string; secret?: string },
   http: typeof fetch = fetch,
   send: (mail: Mail, options: DeliveryOptions) => Promise<boolean> = deliver,
 ): Promise<Response> {
@@ -29,6 +34,8 @@ export async function inviteCalendar(
     !args || Array.isArray(args) || typeof args.email !== "string" ||
     typeof args.calendar_id !== "string" || typeof args.request_id !== "string"
   ) return json({ error: "invalid_body" }, 400);
+  if (!config.secret) return json({ error: "misconfigured" }, 500);
+  const secret = config.secret;
   const rpc = await http(config.url + "/rest/v1/rpc/menus_execute", {
     method: "POST",
     headers: {
@@ -48,6 +55,19 @@ export async function inviteCalendar(
     !invitation.email || !invitation.mail_id ||
     Date.parse(invitation.mail_expires_at) < Date.now()
   ) return json({ ...invitation, sent: false });
+  let muted: boolean;
+  try {
+    muted = await invitationMailMuted(
+      http,
+      { url: config.url, secret },
+      "calendar",
+      invitation.calendar_id,
+      invitation.email,
+    );
+  } catch {
+    return json({ calendar_id: invitation.calendar_id, ok: true, sent: false });
+  }
+  if (muted) return json({ calendar_id: invitation.calendar_id, ok: true, sent: true });
   const sender = invitation.sender_name || "Quelqu’un";
   const rights = invitation.role === "viewer"
     ? "en lecture seule"
