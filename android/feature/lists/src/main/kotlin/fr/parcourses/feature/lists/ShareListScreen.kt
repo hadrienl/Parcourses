@@ -499,7 +499,7 @@ private fun shareMessageText(message: ShareMessage): String =
         }
 
         is ShareMessage.Moderation -> {
-            moderationNoticeText(message.notice)
+            moderationOutcomeText(message.notice)
         }
     }
 

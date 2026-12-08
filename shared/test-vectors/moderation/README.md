@@ -25,8 +25,9 @@ apostrophe (`'` sur iOS, `’` sur Android) : les tests remplacent `’` par `'`
 - **Modèles** : `ContentReportKind` (`list`, `calendar`, `invitation`, `member`, `product` ; `calendar` déclaré dès la
   v0.1.x, aucun écran ne l'utilise avant le lot 3) ; `ContentReportResult` (`reportId`, `notified`) ;
   `ContentReportErrorKind` (`reportLimit`, `notFound`, `offline`, `unknown`) ; `ReceivedInvitation.inviterId`
-  (colonne `inviter_id` de `my_invitations`, facultative : sans elle, pas de « Bloquer » seul sur l'invitation).
+  (colonne `inviter_id` de `my_invitations`, facultative ; le serveur ne la renvoie pas).
 - **Passerelle** : `reportContent(kind, targetId, block)` → `ContentReportResult` (Edge Function `report-content`) ;
-  `blockUser(userId)` (RPC `block_user`).
+  `blockUser(userId)` (RPC `block_user`) ; `invitationSender(invitationId)` (RPC `invitation_sender`) : « Bloquer
+  {prénom} » sur une invitation reçue demande d'abord l'expéditeur, puis le bloque.
 - **Appareil** : `reportedProductIds`, ensemble persistant des produits du catalogue signalés depuis cet appareil,
   retirés des suggestions. Pas de file hors ligne : l'action échoue avec un message.

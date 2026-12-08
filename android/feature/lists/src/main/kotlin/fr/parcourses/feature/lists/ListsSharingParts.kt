@@ -236,7 +236,7 @@ internal fun removedListMessage(
     // Liste quittée par un blocage (#173) : le message du blocage remplace « n'est plus partagée avec vous ».
     val text =
         notice?.let { removed ->
-            removed.notice?.let { moderationNoticeText(it) }
+            removed.notice?.let { moderationOutcomeText(it) }
                 ?: stringResource(R.string.sharing_removed_title, removed.listName)
         }
     LaunchedEffect(notice) {

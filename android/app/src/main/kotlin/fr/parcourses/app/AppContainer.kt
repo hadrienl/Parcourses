@@ -707,6 +707,7 @@ class AppContainer(
                 isOnline = { networkMonitor.isOnline },
                 // Après un blocage : les listes quittées partent de l'appareil avant que l'écran ne change.
                 pull = { engine?.drain(pull = true) },
+                forgetList = { engine?.forgetList(it) },
             )
         }
     }

@@ -5,8 +5,9 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fr.parcourses.core.data.moderation.ContentReportErrorKind
 import fr.parcourses.core.data.moderation.ModerationFailure
-import fr.parcourses.core.data.moderation.ModerationNotice
+import fr.parcourses.core.data.moderation.ModerationOutcome
 import fr.parcourses.core.data.moderation.ModerationService
 import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.data.sharing.InviteErrorKind
@@ -55,7 +56,7 @@ sealed interface ShareMessage {
 
     /** Signalement ou blocage (#173). */
     data class Moderation(
-        val notice: ModerationNotice,
+        val notice: ModerationOutcome,
     ) : ShareMessage
 }
 
@@ -244,21 +245,24 @@ class ShareListViewModel(
     fun reportMember(
         member: ListParticipant,
         block: Boolean,
-    ) = moderate(member.userId.toString(), blocked = member.takeIf { block }, failedBlock = false) { remote ->
-        remote.reportContent(ContentReportKind.Member, member.userId.toString(), block)
+    ) = moderate(member.userId.toString(), blocked = member.takeIf { block }, failedBlock = false) { remote, leaving ->
+        remote.reportContent(ContentReportKind.Member, member.userId.toString(), block, leaving)
     }
 
     /** « Bloquer {prénom} » (§6) : le serveur retire le membre de mes listes, ou me fait quitter les siennes. */
     fun blockMember(member: ListParticipant) =
-        moderate(member.userId.toString(), blocked = member, failedBlock = true, reported = false) { remote ->
-            remote.blockUser(member.userId.toString())
+        moderate(member.userId.toString(), blocked = member, failedBlock = true, reported = false) { remote, leaving ->
+            remote.blockUser(member.userId.toString(), leaving)
         }
 
-    /** « Signaler la liste » (membre non propriétaire) ; [block] : bloque aussi son propriétaire. */
+    /**
+     * « Signaler la liste » (membre non propriétaire) ; [block] : bloque aussi son propriétaire. Le bouton n'existe
+     * qu'une fois la feuille chargée : [ShareListUiState.sharing], et donc son propriétaire, sont connus.
+     */
     fun reportList(block: Boolean) {
         val owner = state.value.sharing?.owner ?: return
-        moderate(REPORTING_LIST, blocked = owner.takeIf { block }, failedBlock = false) { remote ->
-            remote.reportContent(ContentReportKind.List, listId, block)
+        moderate(REPORTING_LIST, blocked = owner.takeIf { block }, failedBlock = false) { remote, leaving ->
+            remote.reportContent(ContentReportKind.List, listId, block, leaving)
         }
     }
 
@@ -297,21 +301,21 @@ class ShareListViewModel(
         blocked: ListParticipant?,
         failedBlock: Boolean,
         reported: Boolean = true,
-        action: suspend (ModerationService) -> Unit,
+        action: suspend (ModerationService, leaving: String?) -> Unit,
     ) {
         val remote = moderation ?: return
         if (state.value.busyId != null) return
         state.update { it.copy(busyId = id) }
+        val leaves = blocked != null && blocked.role == ListRole.Owner && !blocked.isMe
         viewModelScope.launch {
             try {
-                action(remote)
-                val leaves = blocked != null && blocked.role == ListRole.Owner && !blocked.isMe
+                action(remote, listId.takeIf { leaves })
                 val leftList = state.value.listName.takeIf { leaves }
                 val notice =
                     when {
-                        blocked == null -> ModerationNotice.Reported
-                        reported -> ModerationNotice.ReportedAndBlocked(blocked.displayName, leftList)
-                        else -> ModerationNotice.Blocked(blocked.displayName, leftList)
+                        blocked == null -> ModerationOutcome.Reported
+                        reported -> ModerationOutcome.ReportedAndBlocked(blocked.displayName, leftList)
+                        else -> ModerationOutcome.Blocked(blocked.displayName, leftList)
                     }
                 if (leaves) {
                     onLeftByBlock(AccessChange.Removed(listId, state.value.listName, notice = notice))
@@ -321,8 +325,10 @@ class ShareListViewModel(
                     if (blocked != null) reload(quiet = true)
                 }
             } catch (e: ModerationFailure) {
-                val notice = ModerationNotice.Failed(e.kind, failedBlock)
+                val notice = ModerationOutcome.Failed(e.kind, failedBlock)
                 state.update { it.copy(busyId = null, message = ShareMessage.Moderation(notice)) }
+                // Membre déjà parti, liste déjà quittée : la relecture montre l'état réel.
+                if (e.kind == ContentReportErrorKind.NotFound) reload(quiet = true)
             }
         }
     }

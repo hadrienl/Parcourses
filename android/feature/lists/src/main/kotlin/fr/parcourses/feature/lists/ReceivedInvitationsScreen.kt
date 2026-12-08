@@ -94,7 +94,7 @@ fun ReceivedInvitationsScreen(
 ) {
     val title = pluralStringResource(R.plurals.inv_entry, state.invitations.size, state.invitations.size)
     val snackbar = remember { SnackbarHostState() }
-    ModerationNoticeEffect(snackbar, state.notice, onNoticeShown)
+    ModerationOutcomeEffect(snackbar, state.notice, onNoticeShown)
     Scaffold(
         modifier = modifier,
         containerColor = Ticket.colors.desk,

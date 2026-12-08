@@ -1,7 +1,6 @@
 package fr.parcourses.feature.lists
 
 import androidx.compose.runtime.Immutable
-import fr.parcourses.core.data.moderation.ModerationDecisions
 import fr.parcourses.core.database.entity.ListItemEntity
 import fr.parcourses.core.database.entity.ProductEntity
 import kotlin.time.Instant
@@ -19,8 +18,11 @@ data class ItemSuggestion(
 ) {
     val id: String get() = normalizedName
 
-    /** Venue du catalogue commun, jamais saisie par la personne : peut être signalée (#173). */
-    val isReportable: Boolean get() = ModerationDecisions.isReportableSuggestion(productId, useCount)
+    /**
+     * Venue du catalogue commun, jamais saisie par la personne (historique) : seule elle peut être signalée (#173).
+     * Même nom qu'iOS.
+     */
+    val isFromCatalog: Boolean get() = productId != null && useCount == 0
 }
 
 /**
@@ -60,17 +62,22 @@ class ItemSuggestionIndex(
         entries = byName.values.sortedWith(RANKING)
     }
 
-    /** Propositions dont un mot commence par l'une des formes, hors articles déjà à acheter. */
+    /**
+     * Propositions dont un mot commence par l'une des formes, hors articles déjà à acheter. [reported] : produits
+     * signalés depuis cet appareil (#173), retirés avant la limite ; un libellé de l'historique reste, comme sur iOS.
+     */
     fun suggestions(
         forms: List<String>,
         excluding: Set<String>,
         limit: Int = DEFAULT_LIMIT,
+        reported: Set<String> = emptySet(),
     ): List<ItemSuggestion> {
         if (forms.isEmpty()) return emptyList()
         return entries
             .asSequence()
             .filter { entry ->
                 entry.normalizedName !in excluding &&
+                    !(entry.isFromCatalog && entry.productId in reported) &&
                     forms.any { entry.normalizedName.startsWith(it) || entry.normalizedName.contains(" $it") }
             }.take(limit)
             .toList()

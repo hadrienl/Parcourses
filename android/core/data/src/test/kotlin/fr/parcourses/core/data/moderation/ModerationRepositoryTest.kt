@@ -76,6 +76,36 @@ class ModerationRepositoryTest {
         }
 
     @Test
+    fun aListLeftByTheBlockIsForgottenEvenIfThePullFails() =
+        runBlocking {
+            val steps = mutableListOf<String>()
+            val leaving =
+                ModerationRepository(
+                    gateway,
+                    products,
+                    pull = {
+                        steps += "pull"
+                        throw RemoteError.Network()
+                    },
+                    forgetList = { steps += "forget:$it" },
+                )
+            leaving.blockUser(target, leaving = "L")
+            leaving.reportContent(ContentReportKind.List, target, block = true, leaving = "L")
+            leaving.reportContent(ContentReportKind.Member, target, block = false, leaving = "L")
+            assertEquals(listOf("forget:L", "pull", "forget:L", "pull"), steps)
+        }
+
+    @Test
+    fun anUnpublishedProductIsHiddenAnyway() {
+        gateway.failNext("reportContent", SharingRequestError("not_found"))
+        assertEquals(
+            ContentReportErrorKind.NotFound,
+            failure { repository.reportContent(ContentReportKind.Product, target) },
+        )
+        assertEquals(setOf(target), repository.reportedProductIds.value)
+    }
+
+    @Test
     fun errorsBecomeMessages() {
         gateway.failNext("reportContent", SharingRequestError("report_limit"))
         assertEquals(
@@ -121,12 +151,5 @@ class ModerationRepositoryTest {
         listOf("invalid_kind", "invalid_block", "rpc_failed", "unauthorized", "daily_limit").forEach {
             assertEquals(it, ContentReportErrorKind.Unknown, ModerationDecisions.reportErrorKind(it))
         }
-    }
-
-    @Test
-    fun onlyCatalogSuggestionsAreReportable() {
-        assertTrue(ModerationDecisions.isReportableSuggestion("p", useCount = 0))
-        assertEquals(false, ModerationDecisions.isReportableSuggestion("p", useCount = 1))
-        assertEquals(false, ModerationDecisions.isReportableSuggestion(null, useCount = 0))
     }
 }

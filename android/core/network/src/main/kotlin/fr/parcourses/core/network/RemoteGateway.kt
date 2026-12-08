@@ -190,9 +190,8 @@ interface RemoteGateway {
     // region Modération (#173) : réseau exigé, rien en file. Un refus lève [SharingRequestError].
 
     /**
-     * Signale un contenu vu dans l'app : Edge Function `report-content` (RPC `report_content`, puis e-mail à l'équipe).
-     * [block] : « Signaler et bloquer », refusé pour un produit. [ContentReportResult.notified] faux : le signalement
-     * est enregistré, mais l'e-mail à l'équipe n'est pas parti.
+     * Signale un contenu vu dans l'app : Edge Function `report-content` (RPC `report_content` ; l'équipe est prévenue
+     * par le récapitulatif horaire). [block] : « Signaler et bloquer », refusé pour un produit.
      */
     suspend fun reportContent(
         kind: ContentReportKind,

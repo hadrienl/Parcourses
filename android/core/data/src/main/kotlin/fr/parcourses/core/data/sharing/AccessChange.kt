@@ -1,6 +1,6 @@
 package fr.parcourses.core.data.sharing
 
-import fr.parcourses.core.data.moderation.ModerationNotice
+import fr.parcourses.core.data.moderation.ModerationOutcome
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,7 +18,7 @@ sealed interface AccessChange {
     data class Removed(
         override val listId: String,
         val listName: String,
-        val notice: ModerationNotice? = null,
+        val notice: ModerationOutcome? = null,
     ) : AccessChange
 
     /** Passé en lecture seule. [lostChanges] : modifications en attente jetées (0 : aucune). */

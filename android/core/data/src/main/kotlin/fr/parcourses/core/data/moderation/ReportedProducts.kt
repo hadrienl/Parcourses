@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 
 /**
  * Produits du catalogue signalés depuis cet appareil (#173 §4, `reportedProductIds`) : masqués des suggestions, même
@@ -18,7 +19,10 @@ interface ReportedProducts {
     fun clear()
 }
 
-/** Préférences `moderation`, écrites de façon synchrone. */
+/**
+ * Préférences `moderation`. Un ajout s'écrit en arrière-plan (`apply`) : appelé sur le fil principal après un
+ * signalement réussi, il ne bloque ni ne lève. L'effacement de la purge reste synchrone et vérifié.
+ */
 class SharedPreferencesReportedProducts(
     context: Context,
 ) : ReportedProducts {
@@ -28,9 +32,8 @@ class SharedPreferencesReportedProducts(
     override val reportedProductIds: StateFlow<Set<String>> = current.asStateFlow()
 
     override fun add(productId: String) {
-        val next = current.value + productId
-        check(prefs.edit().putStringSet(KEY, next).commit()) { "Produit signalé non écrit" }
-        current.value = next
+        val next = current.updateAndGet { it + productId }
+        prefs.edit().putStringSet(KEY, next).apply()
     }
 
     override fun clear() {

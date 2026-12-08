@@ -2,7 +2,7 @@ package fr.parcourses.feature.lists
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.data.moderation.ContentReportErrorKind
-import fr.parcourses.core.data.moderation.ModerationNotice
+import fr.parcourses.core.data.moderation.ModerationOutcome
 import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.database.entity.ProductEntity
 import fr.parcourses.core.model.ListRole
@@ -50,7 +50,7 @@ class ModerationViewModelsTest : ListsTest() {
         model.report(invitation(), block = false)
 
         val state = model.uiState.await { it.notice != null }
-        assertEquals(ModerationNotice.Reported, state.notice)
+        assertEquals(ModerationOutcome.Reported, state.notice)
         assertEquals(1, state.invitations.size)
         assertEquals(listOf("report:invitation:${invitation().id}:false"), moderation.calls)
     }
@@ -65,7 +65,7 @@ class ModerationViewModelsTest : ListsTest() {
         model.report(invitation(inviterId = null), block = true)
 
         val state = model.uiState.await { it.notice != null }
-        assertEquals(ModerationNotice.ReportedAndBlocked("Camille"), state.notice)
+        assertEquals(ModerationOutcome.ReportedAndBlocked("Camille"), state.notice)
         assertTrue(state.invitations.isEmpty())
     }
 
@@ -79,7 +79,7 @@ class ModerationViewModelsTest : ListsTest() {
         model.block(invitation(inviterId = null))
 
         val state = model.uiState.await { it.notice != null }
-        assertEquals(ModerationNotice.Blocked("Camille"), state.notice)
+        assertEquals(ModerationOutcome.Blocked("Camille"), state.notice)
         assertEquals(
             listOf("sender:${invitation().id}", "block:${moderation.invitationSender}"),
             moderation.calls,
@@ -109,11 +109,26 @@ class ModerationViewModelsTest : ListsTest() {
         model.report(invitation(), block = true)
 
         val state = model.uiState.await { it.notice != null }
-        assertEquals(ModerationNotice.Failed(ContentReportErrorKind.ReportLimit), state.notice)
+        assertEquals(ModerationOutcome.Failed(ContentReportErrorKind.ReportLimit), state.notice)
         assertEquals(1, state.invitations.size)
         assertNull(state.moderating)
         model.noticeShown()
         assertNull(model.uiState.value.notice)
+    }
+
+    @Test
+    fun anInvitationThatNoLongerExistsLeavesTheCards() {
+        sharing.received = listOf(invitation())
+        val model = invitationsModel()
+        model.uiState.await { it.invitations.size == 1 }
+        // Révoquée entre-temps : `not_found`, puis la relecture retire la carte.
+        sharing.received = emptyList()
+        moderation.failure = ContentReportErrorKind.NotFound
+
+        model.report(invitation(), block = false)
+
+        val state = model.uiState.await { it.notice != null && it.invitations.isEmpty() }
+        assertEquals(ModerationOutcome.Failed(ContentReportErrorKind.NotFound), state.notice)
     }
 
     @Test
@@ -163,7 +178,9 @@ class ModerationViewModelsTest : ListsTest() {
         assertTrue(model.uiState.await { it.left }.left)
         assertEquals(listOf("block:$camille"), moderation.calls)
         assertEquals(sharing.listId.toString(), removed?.listId)
-        assertEquals(ModerationNotice.Blocked("Camille", leftList = "Courses du week-end"), removed?.notice)
+        assertEquals(ModerationOutcome.Blocked("Camille", leftList = "Courses du week-end"), removed?.notice)
+        // Retirée de l'appareil avant la descente, même hors ligne juste après.
+        assertEquals(listOf(sharing.listId.toString()), moderation.left)
     }
 
     @Test
@@ -175,9 +192,10 @@ class ModerationViewModelsTest : ListsTest() {
         model.reportMember(leo, block = true)
 
         val message = model.uiState.await { it.message != null }.message
-        assertEquals(ShareMessage.Moderation(ModerationNotice.ReportedAndBlocked("Léo")), message)
+        assertEquals(ShareMessage.Moderation(ModerationOutcome.ReportedAndBlocked("Léo")), message)
         assertFalse(model.uiState.value.left)
         assertEquals(listOf("report:member:${leo.userId}:true"), moderation.calls)
+        assertTrue(moderation.left.isEmpty())
     }
 
     @Test
@@ -187,7 +205,7 @@ class ModerationViewModelsTest : ListsTest() {
 
         model.reportList(block = false)
         assertEquals(
-            ShareMessage.Moderation(ModerationNotice.Reported),
+            ShareMessage.Moderation(ModerationOutcome.Reported),
             model.uiState.await { it.message != null }.message,
         )
         model.messageShown()
@@ -199,6 +217,7 @@ class ModerationViewModelsTest : ListsTest() {
             listOf("report:list:${sharing.listId}:false", "report:list:${sharing.listId}:true"),
             moderation.calls,
         )
+        assertEquals(listOf(sharing.listId.toString()), moderation.left)
     }
 
     @Test
@@ -210,7 +229,7 @@ class ModerationViewModelsTest : ListsTest() {
         model.blockMember(state.members.first { it.displayName == "Léo" })
 
         assertEquals(
-            ShareMessage.Moderation(ModerationNotice.Failed(ContentReportErrorKind.Offline, block = true)),
+            ShareMessage.Moderation(ModerationOutcome.Failed(ContentReportErrorKind.Offline, block = true)),
             model.uiState.await { it.message != null }.message,
         )
     }
@@ -234,7 +253,7 @@ class ModerationViewModelsTest : ListsTest() {
             model.type("ya")
             val suggestions = model.uiState.await { it.suggestions.size == 2 }.suggestions
             // Seule la suggestion du catalogue peut être signalée, jamais un libellé de l'historique.
-            assertEquals(listOf(false, true), suggestions.map { it.isReportable })
+            assertEquals(listOf(false, true), suggestions.map { it.isFromCatalog })
 
             model.reportSuggestion(suggestions[0])
             assertTrue(moderation.calls.isEmpty())
@@ -242,7 +261,7 @@ class ModerationViewModelsTest : ListsTest() {
 
             val state = model.uiState.await { it.suggestions.size == 1 && it.notice != null }
             assertEquals(listOf("yaourt"), state.suggestions.map { it.normalizedName })
-            assertEquals(ModerationNotice.ProductReported("yakitori"), state.notice)
+            assertEquals(ModerationOutcome.ProductReported("yakitori"), state.notice)
             assertEquals(listOf("report:product:${yakitori.id}:false"), moderation.calls)
         }
 
@@ -265,8 +284,17 @@ class ModerationViewModelsTest : ListsTest() {
             model.reportSuggestion(suggestion)
 
             val state = model.uiState.await { it.notice != null }
-            assertEquals(ModerationNotice.Failed(ContentReportErrorKind.Offline), state.notice)
+            assertEquals(ModerationOutcome.Failed(ContentReportErrorKind.Offline), state.notice)
             assertEquals(1, state.suggestions.size)
+
+            // Déjà retiré du catalogue (`not_found`) : il ne sera plus proposé, comme après un signalement.
+            model.noticeShown()
+            moderation.failure = ContentReportErrorKind.NotFound
+            model.reportSuggestion(suggestion)
+            assertEquals(
+                ModerationOutcome.ProductReported("yakitori"),
+                model.uiState.await { it.notice != null }.notice,
+            )
         }
 
     @Test

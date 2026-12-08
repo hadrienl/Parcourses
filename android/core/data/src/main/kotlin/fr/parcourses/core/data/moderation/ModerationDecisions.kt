@@ -30,13 +30,4 @@ object ModerationDecisions {
             "not_found" -> ContentReportErrorKind.NotFound
             else -> ContentReportErrorKind.Unknown
         }
-
-    /**
-     * Une suggestion peut être signalée seulement si elle vient du catalogue commun : un produit, jamais un libellé
-     * déjà saisi par la personne (historique).
-     */
-    fun isReportableSuggestion(
-        productId: String?,
-        useCount: Int,
-    ): Boolean = productId != null && useCount == 0
 }

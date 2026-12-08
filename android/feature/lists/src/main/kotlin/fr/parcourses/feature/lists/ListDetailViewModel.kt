@@ -14,8 +14,9 @@ import fr.parcourses.core.categorizer.QuantityItem
 import fr.parcourses.core.data.EntryAnalyzer
 import fr.parcourses.core.data.ItemEdit
 import fr.parcourses.core.data.applyEdit
+import fr.parcourses.core.data.moderation.ContentReportErrorKind
 import fr.parcourses.core.data.moderation.ModerationFailure
-import fr.parcourses.core.data.moderation.ModerationNotice
+import fr.parcourses.core.data.moderation.ModerationOutcome
 import fr.parcourses.core.data.moderation.ModerationService
 import fr.parcourses.core.data.repository.CategoryRepository
 import fr.parcourses.core.data.repository.ListRepository
@@ -56,6 +57,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -172,7 +174,7 @@ data class ListDetailUiState(
     /** Astuce « Maintiens un article pour changer sa quantité » (#110), au-dessus des articles. */
     val showsQuantityTip: Boolean = false,
     /** Message bref après le signalement d'une suggestion (#173). */
-    val notice: ModerationNotice? = null,
+    val notice: ModerationOutcome? = null,
 ) {
     val isEmpty: Boolean get() = sections.isEmpty()
 }
@@ -190,7 +192,7 @@ private data class Overlays(
     val error: String?,
     val editing: ItemEditTarget?,
     val tipEligible: Boolean,
-    val notice: ModerationNotice?,
+    val notice: ModerationOutcome?,
 )
 
 /**
@@ -217,7 +219,7 @@ class ListDetailViewModel(
     private val errorDetail = MutableStateFlow<String?>(null)
     private val editing = MutableStateFlow<ItemEditTarget?>(null)
 
-    private val notice = MutableStateFlow<ModerationNotice?>(null)
+    private val notice = MutableStateFlow<ModerationOutcome?>(null)
 
     private val overlays: Flow<Overlays> = combine(errorDetail, editing, quantityTip.isEligible, notice, ::Overlays)
 
@@ -282,9 +284,11 @@ class ListDetailViewModel(
             SuggestionQuery(index, text, pending, reported)
         }.mapLatest { query ->
             withContext(computation) {
-                query.index
-                    .suggestions(analyzer.searchForms(analyzer.analyze(query.text).label), query.pending)
-                    .filterNot { it.productId != null && it.productId in query.reported }
+                query.index.suggestions(
+                    analyzer.searchForms(analyzer.analyze(query.text).label),
+                    query.pending,
+                    reported = query.reported,
+                )
             }
         }.distinctUntilChanged()
 
@@ -323,18 +327,31 @@ class ListDetailViewModel(
      * enregistré le signalement. Hors ligne ou refusé : un message, rien n'est mis en file.
      */
     fun reportSuggestion(suggestion: ItemSuggestion) {
-        val remote = moderation ?: return
-        val productId = suggestion.productId?.takeIf { suggestion.isReportable } ?: return
+        val remote = moderation
+        val productId = suggestion.productId?.takeIf { suggestion.isFromCatalog }
+        // Double appui : un seul appel.
+        if (remote == null || productId == null || !reporting.add(productId)) return
         viewModelScope.launch {
             notice.value =
                 try {
                     remote.reportContent(ContentReportKind.Product, productId)
-                    ModerationNotice.ProductReported(suggestion.label)
+                    ModerationOutcome.ProductReported(suggestion.label)
                 } catch (e: ModerationFailure) {
-                    ModerationNotice.Failed(e.kind)
+                    // `not_found` : produit déjà retiré du catalogue (quarantaine, §12). Le dépôt l'a masqué : il ne
+                    // sera plus proposé, comme après un signalement.
+                    if (e.kind == ContentReportErrorKind.NotFound) {
+                        ModerationOutcome.ProductReported(suggestion.label)
+                    } else {
+                        ModerationOutcome.Failed(e.kind)
+                    }
+                } finally {
+                    reporting.remove(productId)
                 }
         }
     }
+
+    /** Produits dont le signalement est en cours. */
+    private val reporting: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     fun noticeShown() = notice.update { null }
 

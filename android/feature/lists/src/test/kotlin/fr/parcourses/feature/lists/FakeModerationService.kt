@@ -31,13 +31,24 @@ class FakeModerationService : ModerationService {
         kind: ContentReportKind,
         targetId: String,
         block: Boolean,
+        leaving: String?,
     ): ContentReportResult {
         enter("report:${kind.wireName}:$targetId:$block")
+        leaving?.let { left += it }
         if (kind == ContentReportKind.Product) products.add(targetId)
         return ContentReportResult(Uuid.random(), notified = true)
     }
 
-    override suspend fun blockUser(userId: String) = enter("block:$userId")
+    override suspend fun blockUser(
+        userId: String,
+        leaving: String?,
+    ) {
+        enter("block:$userId")
+        leaving?.let { left += it }
+    }
+
+    /** Listes retirées de l'appareil après le blocage de leur propriétaire. */
+    val left = mutableListOf<String>()
 
     /** Expéditeur renvoyé par `invitation_sender`. */
     var invitationSender = "00000000-0000-4000-8000-0000000005e7"

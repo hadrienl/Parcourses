@@ -27,3 +27,11 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
+
+// Vecteurs partagés du signalement (#173) : `ModerationOutcomeTextTest` relit `002` depuis le dépôt.
+val moderationVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/moderation")
+
+tasks.withType<Test>().configureEach {
+    inputs.dir(moderationVectors).withPropertyName("moderationVectors")
+    systemProperty("parcourses.moderationVectors", moderationVectors.asFile.absolutePath)
+}

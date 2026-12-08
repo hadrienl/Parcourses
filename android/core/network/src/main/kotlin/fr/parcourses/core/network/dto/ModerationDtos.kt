@@ -23,7 +23,10 @@ enum class ContentReportKind(
     Product("product"),
 }
 
-/** Réponse 200 de l'Edge Function `report-content`. [notified] faux : signalement enregistré, e-mail non parti. */
+/**
+ * Réponse 200 de l'Edge Function `report-content`. [notified] : toujours vrai depuis le §12 de #173 (récapitulatif
+ * horaire) ; l'app ne s'en sert pas.
+ */
 @Serializable
 data class ContentReportResult(
     @SerialName("report_id") val reportId: Uuid,

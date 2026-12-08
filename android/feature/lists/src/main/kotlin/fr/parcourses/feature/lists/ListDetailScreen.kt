@@ -205,13 +205,8 @@ fun ListDetailScreen(
     }
     val upgrade = sharing.notice as? AccessChange.Upgraded
     val upgradeText = upgrade?.let { stringResource(R.string.ro_upgrade, ownerName(it.ownerName)) }
-    LaunchedEffect(upgrade) {
-        if (upgrade != null && upgradeText != null) {
-            onAcknowledge(upgrade)
-            snackbar.showSnackbar(upgradeText)
-        }
-    }
-    ModerationNoticeEffect(snackbar, state.notice, suggestionReporting?.onNoticeShown ?: {})
+    AcknowledgedSnackbarEffect(snackbar, upgrade, upgradeText) { upgrade?.let(onAcknowledge) }
+    ModerationOutcomeEffect(snackbar, state.notice, suggestionReporting?.onNoticeShown ?: {})
     val removed = (sharing.notice as? AccessChange.Removed)?.takeIf { state.isMissing }
     Scaffold(
         modifier = modifier,
@@ -593,7 +588,7 @@ private fun Suggestions(
         modifier = Modifier.testTag(TAG_SUGGESTIONS),
     ) {
         items(suggestions, key = { it.id }, contentType = { "suggestion" }) { suggestion ->
-            if (onReportSuggestion != null && suggestion.isReportable) {
+            if (onReportSuggestion != null && suggestion.isFromCatalog) {
                 ReportableSuggestionChip(suggestion, onSuggestion) { confirming = suggestion }
             } else {
                 val label = stringResource(R.string.detail_add_suggestion, suggestion.label)

@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,9 +39,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.data.moderation.ContentReportErrorKind
-import fr.parcourses.core.data.moderation.ModerationNotice
+import fr.parcourses.core.data.moderation.ModerationOutcome
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
+import kotlinx.coroutines.launch
 
 // Signaler et bloquer (#173, App Review 1.2) : menu « ⋮ », feuille « Signaler » à trois boutons, confirmation
 // « Bloquer ». Textes de l'issue §7, identiques sur iOS.
@@ -71,25 +73,25 @@ private fun icon(
 const val RULES_URL = "https://parcourses.hadrien.eu/regles/"
 
 @Composable
-internal fun moderationNoticeText(notice: ModerationNotice): String =
+internal fun moderationOutcomeText(notice: ModerationOutcome): String =
     when (notice) {
-        ModerationNotice.Reported -> {
+        ModerationOutcome.Reported -> {
             stringResource(R.string.mod_reported)
         }
 
-        is ModerationNotice.Blocked -> {
+        is ModerationOutcome.Blocked -> {
             blockedText(notice.name, notice.leftList)
         }
 
-        is ModerationNotice.ReportedAndBlocked -> {
+        is ModerationOutcome.ReportedAndBlocked -> {
             stringResource(R.string.mod_reported_and_blocked, blockedText(notice.name, notice.leftList))
         }
 
-        is ModerationNotice.ProductReported -> {
+        is ModerationOutcome.ProductReported -> {
             stringResource(R.string.mod_product_reported, notice.label)
         }
 
-        is ModerationNotice.Failed -> {
+        is ModerationOutcome.Failed -> {
             moderationErrorText(notice.kind, notice.block)
         }
     }
@@ -128,17 +130,32 @@ internal fun moderationErrorText(
 
 /** Montre [notice] dans [host] (Snackbar, annoncée par TalkBack), puis l'acquitte. */
 @Composable
-internal fun ModerationNoticeEffect(
+internal fun ModerationOutcomeEffect(
     host: SnackbarHostState,
-    notice: ModerationNotice?,
+    notice: ModerationOutcome?,
     onShown: () -> Unit,
 ) {
-    val text = notice?.let { moderationNoticeText(it) }
-    LaunchedEffect(notice) {
-        if (text == null) return@LaunchedEffect
-        // Acquitté dès l'affichage : une rotation ne le remontre pas.
+    val text = notice?.let { moderationOutcomeText(it) }
+    AcknowledgedSnackbarEffect(host, notice, text, onShown)
+}
+
+/**
+ * Montre [text] dans [host] et acquitte [key] aussitôt : une rotation ne le remontre pas. Le Snackbar vit dans la
+ * portée de l'écran, pas dans celle de l'effet : l'acquittement change la clé et annulerait l'effet, et avec lui le
+ * message (relecture de la PR #177).
+ */
+@Composable
+internal fun AcknowledgedSnackbarEffect(
+    host: SnackbarHostState,
+    key: Any?,
+    text: String?,
+    onShown: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(key) {
+        if (key == null || text == null) return@LaunchedEffect
+        scope.launch { host.showSnackbar(text) }
         onShown()
-        host.showSnackbar(text)
     }
 }
 

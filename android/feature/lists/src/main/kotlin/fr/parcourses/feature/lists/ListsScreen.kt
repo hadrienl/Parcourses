@@ -223,7 +223,7 @@ fun ListsScreen(
     }
     val colors = Ticket.colors
     val snackbar = removedListMessage(invitations.removed, invitations.onRemovedShown)
-    ModerationNoticeEffect(snackbar, invitations.state.notice, invitations.onNoticeShown)
+    ModerationOutcomeEffect(snackbar, invitations.state.notice, invitations.onNoticeShown)
     Scaffold(
         modifier = modifier,
         containerColor = colors.desk,

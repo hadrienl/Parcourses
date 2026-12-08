@@ -24,13 +24,18 @@ interface ModerationService {
     /** Produits signalés depuis cet appareil, masqués des suggestions. */
     val reportedProductIds: StateFlow<Set<String>>
 
+    /** [leaving] : liste quittée du fait du blocage (son propriétaire est bloqué), retirée de l'appareil. */
     suspend fun reportContent(
         kind: ContentReportKind,
         targetId: String,
         block: Boolean = false,
+        leaving: String? = null,
     ): ContentReportResult
 
-    suspend fun blockUser(userId: String)
+    suspend fun blockUser(
+        userId: String,
+        leaving: String? = null,
+    )
 
     /** Expéditeur d'une invitation reçue, pour « Bloquer {prénom} » (même nom qu'iOS). */
     suspend fun invitationSender(invitationId: String): String
@@ -45,6 +50,11 @@ class ModerationRepository(
      * quittent l'appareil avant que l'écran ne se mette à jour.
      */
     private val pull: suspend () -> Unit = {},
+    /**
+     * Retire de l'appareil une liste quittée par le blocage de son propriétaire, avant la descente (comme iOS) : la
+     * liste part même hors ligne juste après, et la descente ne l'annonce pas comme « n'est plus partagée ».
+     */
+    private val forgetList: suspend (String) -> Unit = {},
 ) : ModerationService {
     override val reportedProductIds: StateFlow<Set<String>> get() = reportedProducts.reportedProductIds
 
@@ -52,25 +62,43 @@ class ModerationRepository(
         kind: ContentReportKind,
         targetId: String,
         block: Boolean,
+        leaving: String?,
     ): ContentReportResult {
-        val result = call { it.reportContent(kind, Uuid.parse(targetId), block) }
-        // Le produit disparaît des suggestions de cet appareil, même si l'e-mail à l'équipe n'est pas parti.
+        val result =
+            try {
+                call { it.reportContent(kind, Uuid.parse(targetId), block) }
+            } catch (e: ModerationFailure) {
+                // Produit déjà retiré du catalogue (quarantaine, §12) : masqué ici aussi, sinon l'échec se répète.
+                if (kind == ContentReportKind.Product && e.kind == ContentReportErrorKind.NotFound) {
+                    reportedProducts.add(targetId)
+                }
+                throw e
+            }
+        // Le produit disparaît des suggestions de cet appareil.
         if (kind == ContentReportKind.Product) reportedProducts.add(targetId)
-        if (block) synced()
+        if (block) synced(leaving)
         return result
     }
 
-    override suspend fun blockUser(userId: String) {
+    override suspend fun blockUser(
+        userId: String,
+        leaving: String?,
+    ) {
         call { it.blockUser(Uuid.parse(userId)) }
-        synced()
+        synced(leaving)
     }
 
     override suspend fun invitationSender(invitationId: String): String =
         call { it.invitationSender(Uuid.parse(invitationId)) }.toString()
 
     /** Une panne de la descente ne fait pas échouer le blocage, déjà fait : la prochaine synchronisation rattrapera. */
-    private suspend fun synced() {
-        runCatching { pull() }.onFailure { if (it is CancellationException) throw it }
+    private suspend fun synced(leaving: String?) {
+        if (leaving != null) quietly { forgetList(leaving) }
+        quietly { pull() }
+    }
+
+    private suspend fun quietly(step: suspend () -> Unit) {
+        runCatching { step() }.onFailure { if (it is CancellationException) throw it }
     }
 
     @Suppress("TooGenericExceptionCaught") // toute panne devient un message ; l'annulation est relancée

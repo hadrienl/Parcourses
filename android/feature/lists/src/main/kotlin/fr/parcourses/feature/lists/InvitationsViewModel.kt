@@ -3,8 +3,9 @@ package fr.parcourses.feature.lists
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fr.parcourses.core.data.moderation.ContentReportErrorKind
 import fr.parcourses.core.data.moderation.ModerationFailure
-import fr.parcourses.core.data.moderation.ModerationNotice
+import fr.parcourses.core.data.moderation.ModerationOutcome
 import fr.parcourses.core.data.moderation.ModerationService
 import fr.parcourses.core.data.sharing.AcceptOutcome
 import fr.parcourses.core.data.sharing.InvitationCardState
@@ -51,7 +52,7 @@ data class InvitationsUiState(
     /** Liste à ouvrir, consommée par la navigation. */
     val openList: String? = null,
     /** Message bref après un signalement ou un blocage (#173), consommé par l'écran. */
-    val notice: ModerationNotice? = null,
+    val notice: ModerationOutcome? = null,
     /** Invitation dont le signalement ou le blocage est en cours. */
     val moderating: String? = null,
 )
@@ -156,7 +157,7 @@ class InvitationsViewModel(
         block: Boolean,
     ) = moderate(invitation, failedBlock = false) { remote ->
         remote.reportContent(ContentReportKind.Invitation, invitation.id.toString(), block)
-        if (block) ModerationNotice.ReportedAndBlocked(invitation.inviterName) else ModerationNotice.Reported
+        if (block) ModerationOutcome.ReportedAndBlocked(invitation.inviterName) else ModerationOutcome.Reported
     }
 
     /**
@@ -167,7 +168,7 @@ class InvitationsViewModel(
         moderate(invitation, failedBlock = true) { remote ->
             val inviter = invitation.inviterId?.toString() ?: remote.invitationSender(invitation.id.toString())
             remote.blockUser(inviter)
-            ModerationNotice.Blocked(invitation.inviterName)
+            ModerationOutcome.Blocked(invitation.inviterName)
         }
 
     fun noticeShown() = state.update { it.copy(notice = null) }
@@ -179,7 +180,7 @@ class InvitationsViewModel(
     private fun moderate(
         invitation: ReceivedInvitation,
         failedBlock: Boolean,
-        action: suspend (ModerationService) -> ModerationNotice,
+        action: suspend (ModerationService) -> ModerationOutcome,
     ) {
         val remote = moderation ?: return
         if (state.value.moderating != null) return
@@ -188,7 +189,7 @@ class InvitationsViewModel(
         viewModelScope.launch {
             try {
                 val notice = action(remote)
-                val blocked = notice !is ModerationNotice.Reported
+                val blocked = notice !is ModerationOutcome.Reported
                 state.update { current ->
                     current.copy(
                         moderating = null,
@@ -204,7 +205,9 @@ class InvitationsViewModel(
                     )
                 }
             } catch (e: ModerationFailure) {
-                state.update { it.copy(moderating = null, notice = ModerationNotice.Failed(e.kind, failedBlock)) }
+                state.update { it.copy(moderating = null, notice = ModerationOutcome.Failed(e.kind, failedBlock)) }
+                // Invitation révoquée, expirée ou acceptée ailleurs : la relecture retire la carte.
+                if (e.kind == ContentReportErrorKind.NotFound) reload()
             }
         }
     }
