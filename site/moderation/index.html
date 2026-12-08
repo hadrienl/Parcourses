@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://wqqnehsbepwpsjfvdpuh.supabase.co; img-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
+  <title>Modération · Parcourses</title>
+  <link rel="stylesheet" href="/assets.css">
+  <script src="/moderation/config.js" defer></script>
+  <script src="/moderation/review.js" defer></script>
+  <script src="/moderation/page.js" defer></script>
+</head>
+<body>
+  <!-- Page /moderation/#<jeton> (#173 §8 et §12), réservée à l'équipe : lien du récapitulatif horaire des
+       signalements. Le jeton est dans le fragment : jamais envoyé à l'hébergeur ni écrit dans ses journaux. L'ouverture
+       ne fait que lire le mot (moderation_preview) ; seul le bouton le réapprouve (approve_product). -->
+  <main>
+    <p class="brand">Parcourses · modération</p>
+    <div aria-live="polite">
+      <h1 id="title">Vérification du lien…</h1>
+      <p id="text" hidden></p>
+    </div>
+    <button id="approve" class="button primary" type="button" hidden>Réapprouver</button>
+    <button id="retry" class="button store" type="button" hidden>Réessayer</button>
+    <noscript><p class="note">Cette page a besoin de JavaScript pour lire le lien.</p></noscript>
+  </main>
+</body>
+</html>
