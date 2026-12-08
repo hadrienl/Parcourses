@@ -103,6 +103,8 @@ fun InvitationCard(
     modifier: Modifier = Modifier,
     acceptLabel: String = stringResource(R.string.inv_accept),
     footer: (@Composable () -> Unit)? = null,
+    /** Menu « ⋮ » (Signaler, Bloquer, #173), en haut à droite, hors de l'élément de lecture de la carte. */
+    menu: (@Composable () -> Unit)? = null,
 ) {
     val colors = Ticket.colors
     val large = isLargeText()
@@ -131,16 +133,7 @@ fun InvitationCard(
             .testTag(TAG_INVITATION_CARD),
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
     ) {
-        Column(Modifier.clearAndSetSemantics { contentDescription = spoken }) {
-            CapsText(label, style = TicketType.aisle, color = colors.inkMuted)
-            Row(Modifier.padding(top = TicketDimens.spaceXs), verticalAlignment = Alignment.Top) {
-                MemberAvatar(SharingDecisions.memberInitial(content.inviterName), size = AvatarSize.member)
-                Column(Modifier.padding(start = TicketDimens.spaceS)) {
-                    Text(headline, style = TicketType.item.copy(fontWeight = FontWeight.Bold), color = colors.ink)
-                    if (meta.isNotEmpty()) Text(meta, style = TicketType.meta, color = colors.inkMuted)
-                }
-            }
-        }
+        CardHeader(content.inviterName, label, headline, meta, spoken, menu)
         footer?.invoke()
         if (accepting) {
             Button(
@@ -158,6 +151,33 @@ fun InvitationCard(
         } else {
             InvitationButtons(acceptLabel, onAccept, onDecline, stacked = large)
         }
+        RulesNote()
+    }
+}
+
+/** En-tête de la carte, lu d'un bloc (« Invitation. Hadrien vous invite à … ») ; le menu « ⋮ » à part. */
+@Composable
+private fun CardHeader(
+    inviterName: String?,
+    label: String,
+    headline: String,
+    meta: String,
+    spoken: String,
+    menu: (@Composable () -> Unit)?,
+) {
+    val colors = Ticket.colors
+    Row(verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken }) {
+            CapsText(label, style = TicketType.aisle, color = colors.inkMuted)
+            Row(Modifier.padding(top = TicketDimens.spaceXs), verticalAlignment = Alignment.Top) {
+                MemberAvatar(SharingDecisions.memberInitial(inviterName), size = AvatarSize.member)
+                Column(Modifier.padding(start = TicketDimens.spaceS)) {
+                    Text(headline, style = TicketType.item.copy(fontWeight = FontWeight.Bold), color = colors.ink)
+                    if (meta.isNotEmpty()) Text(meta, style = TicketType.meta, color = colors.inkMuted)
+                }
+            }
+        }
+        menu?.invoke()
     }
 }
 
@@ -232,6 +252,7 @@ internal fun InvitationsEntry(
     onAccept: (ReceivedInvitation) -> Unit,
     onDecline: (ReceivedInvitation) -> Unit,
     onOpenAll: () -> Unit,
+    moderation: InvitationModeration? = null,
 ) {
     val invitations = state.invitations
     if (invitations.isEmpty()) return
@@ -245,6 +266,7 @@ internal fun InvitationsEntry(
         onAccept,
         onDecline,
         label = pluralStringResource(R.plurals.inv_entry, 1, 1),
+        moderation = moderation,
     )
 }
 
@@ -256,9 +278,14 @@ internal fun InvitationItem(
     onAccept: (ReceivedInvitation) -> Unit,
     onDecline: (ReceivedInvitation) -> Unit,
     label: String,
+    moderation: InvitationModeration? = null,
 ) {
     var confirming by rememberSaveable(invitation.id.toString()) { mutableStateOf(false) }
+    // Feuille « Signaler » ou « Bloquer » ouverte (#173).
+    var reporting by rememberSaveable(invitation.id.toString()) { mutableStateOf(false) }
+    var blocking by rememberSaveable(invitation.id.toString()) { mutableStateOf(false) }
     val id = invitation.id.toString()
+    val inviter = invitation.inviterName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.inv_someone)
     Column(
         Modifier.padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
@@ -269,11 +296,35 @@ internal fun InvitationItem(
             accepting = state.accepting == id,
             onAccept = { onAccept(invitation) },
             onDecline = { confirming = true },
+            menu =
+                moderation?.let {
+                    {
+                        InvitationMenu(
+                            inviter = inviter,
+                            canBlock = invitation.inviterId != null,
+                            busy = state.moderating == id,
+                            onReport = { reporting = true },
+                            onBlock = { blocking = true },
+                        )
+                    }
+                },
         )
         state.error?.takeIf { it.first == id }?.let { InvitationErrorText(it.second) }
     }
+    if (moderation != null) {
+        InvitationModerationDialogs(
+            invitation,
+            inviter,
+            moderation,
+            reporting = reporting,
+            blocking = blocking,
+            onClose = {
+                reporting = false
+                blocking = false
+            },
+        )
+    }
     if (confirming) {
-        val inviter = invitation.inviterName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.inv_someone)
         ConfirmDialog(
             title = stringResource(R.string.inv_decline_title),
             body = stringResource(R.string.inv_decline_body, inviter),
@@ -323,6 +374,72 @@ private fun InvitationsRow(
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.inkMuted)
     }
+}
+
+/** Signaler et bloquer depuis une invitation reçue (#173). */
+class InvitationModeration(
+    val onReport: (ReceivedInvitation, Boolean) -> Unit,
+    val onBlock: (ReceivedInvitation) -> Unit,
+)
+
+/** Feuilles « Signaler cette invitation ? » et « Bloquer {prénom} ? » (#173). */
+@Composable
+private fun InvitationModerationDialogs(
+    invitation: ReceivedInvitation,
+    inviter: String,
+    moderation: InvitationModeration,
+    reporting: Boolean,
+    blocking: Boolean,
+    onClose: () -> Unit,
+) {
+    if (reporting) {
+        ReportDialog(
+            title = stringResource(R.string.mod_report_title_invitation),
+            blockName = inviter,
+            onReport = { block ->
+                onClose()
+                moderation.onReport(invitation, block)
+            },
+            onDismiss = onClose,
+        )
+    }
+    if (blocking) {
+        BlockDialog(
+            name = inviter,
+            onBlock = {
+                onClose()
+                moderation.onBlock(invitation)
+            },
+            onDismiss = onClose,
+        )
+    }
+}
+
+/** « ⋮ » de la carte : « Signaler l'invitation », puis « Bloquer {prénom} » si l'expéditeur est connu. */
+@Composable
+private fun InvitationMenu(
+    inviter: String,
+    canBlock: Boolean,
+    busy: Boolean,
+    onReport: () -> Unit,
+    onBlock: () -> Unit,
+) {
+    if (busy) {
+        CircularProgressIndicator(
+            Modifier.padding(TicketDimens.spaceS).size(24.dp),
+            color = Ticket.colors.accent,
+            strokeWidth = 2.dp,
+        )
+        return
+    }
+    val report = stringResource(R.string.mod_report_invitation_menu)
+    val block = stringResource(R.string.mod_block_menu, inviter)
+    val entries =
+        buildList {
+            add(ModerationMenuEntry(report, block = false, tag = TAG_MENU_REPORT, onClick = onReport))
+            if (canBlock) add(ModerationMenuEntry(block, block = true, tag = TAG_MENU_BLOCK, onClick = onBlock))
+        }
+    ModerationMenuButton(stringResource(R.string.mod_more_actions_for, inviter), entries)
 }
 
 internal const val TAG_INVITATION_CARD = "invitation-card"

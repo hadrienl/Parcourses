@@ -14,6 +14,9 @@ import fr.parcourses.core.categorizer.QuantityItem
 import fr.parcourses.core.data.EntryAnalyzer
 import fr.parcourses.core.data.ItemEdit
 import fr.parcourses.core.data.applyEdit
+import fr.parcourses.core.data.moderation.ModerationFailure
+import fr.parcourses.core.data.moderation.ModerationNotice
+import fr.parcourses.core.data.moderation.ModerationService
 import fr.parcourses.core.data.repository.CategoryRepository
 import fr.parcourses.core.data.repository.ListRepository
 import fr.parcourses.core.data.repository.ProductRepository
@@ -28,6 +31,7 @@ import fr.parcourses.core.database.entity.ListParticipantEntity
 import fr.parcourses.core.database.entity.ShoppingListEntity
 import fr.parcourses.core.designsystem.ItemEditTarget
 import fr.parcourses.core.model.ListRole
+import fr.parcourses.core.network.dto.ContentReportKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
@@ -167,15 +171,26 @@ data class ListDetailUiState(
     val editing: ItemEditTarget? = null,
     /** Astuce « Maintiens un article pour changer sa quantité » (#110), au-dessus des articles. */
     val showsQuantityTip: Boolean = false,
+    /** Message bref après le signalement d'une suggestion (#173). */
+    val notice: ModerationNotice? = null,
 ) {
     val isEmpty: Boolean get() = sections.isEmpty()
 }
+
+/** Entrées de la recherche des suggestions. */
+private data class SuggestionQuery(
+    val index: ItemSuggestionIndex,
+    val text: String,
+    val pending: Set<String>,
+    val reported: Set<String>,
+)
 
 /** Ce que l'écran montre en plus des articles : erreur, panneau de l'article, astuce. */
 private data class Overlays(
     val error: String?,
     val editing: ItemEditTarget?,
     val tipEligible: Boolean,
+    val notice: ModerationNotice?,
 )
 
 /**
@@ -195,12 +210,22 @@ class ListDetailViewModel(
     computation: CoroutineDispatcher = Dispatchers.Default,
     private val sharingSources: ListSharingSources = ListSharingSources(),
     private val quantityTip: QuantityTipMemory = InMemoryQuantityTipMemory(),
+    /** Signaler une suggestion du catalogue (#173) ; `null` sans Supabase. */
+    private val moderation: ModerationService? = null,
 ) : ViewModel() {
     private val currentListId = MutableStateFlow(listId)
     private val errorDetail = MutableStateFlow<String?>(null)
     private val editing = MutableStateFlow<ItemEditTarget?>(null)
 
-    private val overlays: Flow<Overlays> = combine(errorDetail, editing, quantityTip.isEligible, ::Overlays)
+    private val notice = MutableStateFlow<ModerationNotice?>(null)
+
+    private val overlays: Flow<Overlays> = combine(errorDetail, editing, quantityTip.isEligible, notice, ::Overlays)
+
+    /** Signaler une suggestion du catalogue est proposé (#173). */
+    val canReportSuggestions: Boolean get() = moderation != null
+
+    /** Produits signalés depuis cet appareil : jamais proposés (#173 §4). */
+    private val reportedProducts: Flow<Set<String>> = moderation?.reportedProductIds ?: flowOf(emptySet())
 
     /** Champ de saisie rapide, hissé ici pour survivre à la recomposition et à la rotation. */
     val input = TextFieldState()
@@ -253,12 +278,15 @@ class ListDetailViewModel(
      * bloquent jamais la frappe suivante, et une frappe plus récente annule le calcul en cours.
      */
     private val suggestions: Flow<List<ItemSuggestion>> =
-        combine(index, typed, pendingNames, ::Triple)
-            .mapLatest { (index, text, pending) ->
-                withContext(computation) {
-                    index.suggestions(analyzer.searchForms(analyzer.analyze(text).label), pending)
-                }
-            }.distinctUntilChanged()
+        combine(index, typed, pendingNames, reportedProducts) { index, text, pending, reported ->
+            SuggestionQuery(index, text, pending, reported)
+        }.mapLatest { query ->
+            withContext(computation) {
+                query.index
+                    .suggestions(analyzer.searchForms(analyzer.analyze(query.text).label), query.pending)
+                    .filterNot { it.productId != null && it.productId in query.reported }
+            }
+        }.distinctUntilChanged()
 
     val uiState: StateFlow<ListDetailUiState> =
         combine(
@@ -286,8 +314,29 @@ class ListDetailViewModel(
                 sharing = sharingUi,
                 editing = editingTarget,
                 showsQuantityTip = overlays.tipEligible && canEdit && items.isNotEmpty(),
+                notice = overlays.notice,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ListDetailUiState())
+
+    /**
+     * « Signaler « libellé » » (#173) : le produit disparaît des suggestions de l'appareil dès que le serveur a
+     * enregistré le signalement. Hors ligne ou refusé : un message, rien n'est mis en file.
+     */
+    fun reportSuggestion(suggestion: ItemSuggestion) {
+        val remote = moderation ?: return
+        val productId = suggestion.productId?.takeIf { suggestion.isReportable } ?: return
+        viewModelScope.launch {
+            notice.value =
+                try {
+                    remote.reportContent(ContentReportKind.Product, productId)
+                    ModerationNotice.ProductReported(suggestion.label)
+                } catch (e: ModerationFailure) {
+                    ModerationNotice.Failed(e.kind)
+                }
+        }
+    }
+
+    fun noticeShown() = notice.update { null }
 
     /** Le message d'accès est lu : il ne revient plus. */
     fun acknowledge(notice: AccessChange) = sharingSources.acknowledge(notice)

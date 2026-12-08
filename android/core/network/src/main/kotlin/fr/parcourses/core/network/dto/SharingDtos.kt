@@ -79,6 +79,11 @@ data class ReceivedInvitation(
     @SerialName("inviter_name") val inviterName: String? = null,
     @Serializable(with = ListRoleSerializer::class) val role: ListRole,
     @SerialName("expires_at") val expiresAt: Instant,
+    /**
+     * Expéditeur (#173), pour « Bloquer {prénom} ». Colonne ajoutée par le serveur de la modération : absente d'un
+     * serveur plus ancien, l'entrée « Bloquer » de l'invitation est alors masquée.
+     */
+    @SerialName("inviter_id") val inviterId: Uuid? = null,
 )
 
 /**

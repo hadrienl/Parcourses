@@ -4,6 +4,8 @@ import fr.parcourses.core.model.ListRole
 import fr.parcourses.core.network.dto.CategoryRow
 import fr.parcourses.core.network.dto.CheckInsert
 import fr.parcourses.core.network.dto.CheckUpload
+import fr.parcourses.core.network.dto.ContentReportKind
+import fr.parcourses.core.network.dto.ContentReportResult
 import fr.parcourses.core.network.dto.CreatedInvitation
 import fr.parcourses.core.network.dto.EmailCodePurpose
 import fr.parcourses.core.network.dto.FunctionError
@@ -954,6 +956,43 @@ class SupabaseGateway internal constructor(
                 withContext(NonCancellable) { runCatching { client.realtime.removeChannel(channel) } }
             }
         }
+
+    // region Modération (#173)
+
+    override suspend fun reportContent(
+        kind: ContentReportKind,
+        targetId: Uuid,
+        block: Boolean,
+    ): ContentReportResult =
+        authorized {
+            val token = auth.currentAccessTokenOrNull() ?: throw RemoteError.Unauthorized(noLocalSession = true)
+            val body =
+                buildJsonObject {
+                    put("kind", kind.wireName)
+                    put("target_id", targetId.toString())
+                    put("block", block)
+                }
+            // Comme `send-invitation` : la fonction appelle la RPC avec le JWT de l'utilisateur.
+            val response =
+                client.httpClient.request("$functionsBase/report-content") {
+                    method = HttpMethod.Post
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    contentType(ContentType.Application.Json)
+                    setBody(body.toString())
+                }
+            val text = response.bodyAsText()
+            if (!response.status.isSuccess()) {
+                val error = runCatching { RemoteJson.decodeFromString(FunctionError.serializer(), text) }.getOrNull()
+                throw error?.error?.let { SharingRequestError(it) } ?: RemoteError.fromHttp(response.status.value)
+            }
+            RemoteJson.decodeFromString(ContentReportResult.serializer(), text)
+        }
+
+    override suspend fun blockUser(userId: Uuid) {
+        sharingRpc { rest.rpc("block_user", buildJsonObject { put("p_user_id", userId.toString()) }) }
+    }
+
+    // endregion
 
     /** Erreurs des RPC du partage : message stable (`P0001`) en [SharingRequestError], `42501` en `Forbidden`. */
     private suspend fun <T> sharingRpc(operation: suspend () -> T): T =

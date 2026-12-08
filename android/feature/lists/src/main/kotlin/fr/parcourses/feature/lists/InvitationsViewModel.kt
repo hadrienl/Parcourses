@@ -3,6 +3,9 @@ package fr.parcourses.feature.lists
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fr.parcourses.core.data.moderation.ModerationFailure
+import fr.parcourses.core.data.moderation.ModerationNotice
+import fr.parcourses.core.data.moderation.ModerationService
 import fr.parcourses.core.data.sharing.AcceptOutcome
 import fr.parcourses.core.data.sharing.InvitationCardState
 import fr.parcourses.core.data.sharing.InviteErrorKind
@@ -10,6 +13,7 @@ import fr.parcourses.core.data.sharing.SharingDecisions
 import fr.parcourses.core.data.sharing.SharingFailure
 import fr.parcourses.core.data.sharing.SharingService
 import fr.parcourses.core.model.ListRole
+import fr.parcourses.core.network.dto.ContentReportKind
 import fr.parcourses.core.network.dto.InvitationPreview
 import fr.parcourses.core.network.dto.ReceivedInvitation
 import kotlinx.coroutines.CancellationException
@@ -46,6 +50,10 @@ data class InvitationsUiState(
     val outcome: AcceptOutcome? = null,
     /** Liste à ouvrir, consommée par la navigation. */
     val openList: String? = null,
+    /** Message bref après un signalement ou un blocage (#173), consommé par l'écran. */
+    val notice: ModerationNotice? = null,
+    /** Invitation dont le signalement ou le blocage est en cours. */
+    val moderating: String? = null,
 )
 
 /**
@@ -57,6 +65,8 @@ class InvitationsViewModel(
     private val service: SharingService?,
     isEmailAccount: Flow<Boolean> = flowOf(false),
     reloads: Flow<Unit> = emptyFlow(),
+    /** Signaler et bloquer (#173) ; `null` sans Supabase. */
+    private val moderation: ModerationService? = null,
 ) : ViewModel() {
     private val state = MutableStateFlow(InvitationsUiState())
     val uiState: StateFlow<InvitationsUiState> = state.asStateFlow()
@@ -136,6 +146,66 @@ class InvitationsViewModel(
     fun listOpened() = state.update { it.copy(openList = null) }
 
     fun outcomeShown() = state.update { it.copy(outcome = null) }
+
+    /**
+     * « Signaler » (#173) ; [block] : « Signaler et bloquer », l'expéditeur est bloqué et l'invitation refusée par le
+     * serveur (elle disparaît). Un simple signalement laisse l'invitation : la personne peut encore la refuser.
+     */
+    fun report(
+        invitation: ReceivedInvitation,
+        block: Boolean,
+    ) = moderate(invitation, failedBlock = false) { remote ->
+        remote.reportContent(ContentReportKind.Invitation, invitation.id.toString(), block)
+        if (block) ModerationNotice.ReportedAndBlocked(invitation.inviterName) else ModerationNotice.Reported
+    }
+
+    /** « Bloquer {prénom} » : l'invitation en attente est refusée par le serveur, elle disparaît. */
+    fun block(invitation: ReceivedInvitation) {
+        val inviter = invitation.inviterId ?: return
+        moderate(invitation, failedBlock = true) { remote ->
+            remote.blockUser(inviter.toString())
+            ModerationNotice.Blocked(invitation.inviterName)
+        }
+    }
+
+    fun noticeShown() = state.update { it.copy(notice = null) }
+
+    /** Actions du menu « ⋮ » des cartes ; `null` sans service de modération (pas de menu). */
+    val moderationActions: InvitationModeration? =
+        moderation?.let { InvitationModeration(onReport = ::report, onBlock = ::block) }
+
+    private fun moderate(
+        invitation: ReceivedInvitation,
+        failedBlock: Boolean,
+        action: suspend (ModerationService) -> ModerationNotice,
+    ) {
+        val remote = moderation ?: return
+        if (state.value.moderating != null) return
+        val id = invitation.id.toString()
+        state.update { it.copy(moderating = id) }
+        viewModelScope.launch {
+            try {
+                val notice = action(remote)
+                val blocked = notice !is ModerationNotice.Reported
+                state.update { current ->
+                    current.copy(
+                        moderating = null,
+                        notice = notice,
+                        invitations =
+                            if (blocked) {
+                                current.invitations.filterNot {
+                                    it.id == invitation.id
+                                }
+                            } else {
+                                current.invitations
+                            },
+                    )
+                }
+            } catch (e: ModerationFailure) {
+                state.update { it.copy(moderating = null, notice = ModerationNotice.Failed(e.kind, failedBlock)) }
+            }
+        }
+    }
 }
 
 /** Carte d'une invitation ouverte par son lien (`preview_invitation`). */

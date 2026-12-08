@@ -1,0 +1,41 @@
+package fr.parcourses.feature.lists
+
+import fr.parcourses.core.data.moderation.ContentReportErrorKind
+import fr.parcourses.core.data.moderation.InMemoryReportedProducts
+import fr.parcourses.core.data.moderation.ModerationFailure
+import fr.parcourses.core.data.moderation.ModerationService
+import fr.parcourses.core.network.dto.ContentReportKind
+import fr.parcourses.core.network.dto.ContentReportResult
+import kotlinx.coroutines.flow.StateFlow
+import kotlin.uuid.Uuid
+
+/** Doublure de la modération (#173) : appels enregistrés, échec programmable, produits signalés en mémoire. */
+class FakeModerationService : ModerationService {
+    private val products = InMemoryReportedProducts()
+
+    override val reportedProductIds: StateFlow<Set<String>> get() = products.reportedProductIds
+
+    /** Prochain échec, consommé par l'appel suivant. */
+    var failure: ContentReportErrorKind? = null
+    val calls = mutableListOf<String>()
+
+    private fun enter(call: String) {
+        calls += call
+        failure?.let {
+            failure = null
+            throw ModerationFailure(it)
+        }
+    }
+
+    override suspend fun reportContent(
+        kind: ContentReportKind,
+        targetId: String,
+        block: Boolean,
+    ): ContentReportResult {
+        enter("report:${kind.wireName}:$targetId:$block")
+        if (kind == ContentReportKind.Product) products.add(targetId)
+        return ContentReportResult(Uuid.random(), notified = true)
+    }
+
+    override suspend fun blockUser(userId: String) = enter("block:$userId")
+}

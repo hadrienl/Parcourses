@@ -29,6 +29,10 @@ import fr.parcourses.core.data.account.purgeStep
 import fr.parcourses.core.data.attestation.AttestationStore
 import fr.parcourses.core.data.attestation.DeviceAttestation
 import fr.parcourses.core.data.attestation.SharedPreferencesAttestationStore
+import fr.parcourses.core.data.moderation.ModerationRepository
+import fr.parcourses.core.data.moderation.ModerationService
+import fr.parcourses.core.data.moderation.ReportedProducts
+import fr.parcourses.core.data.moderation.SharedPreferencesReportedProducts
 import fr.parcourses.core.data.repository.CategoryRepository
 import fr.parcourses.core.data.repository.GraphRepository
 import fr.parcourses.core.data.repository.ListRepository
@@ -523,6 +527,7 @@ class AppContainer(
             accountKind = accountKind,
             switchFlag = switchFlag,
             attestation = attestationStore,
+            reportedProducts = reportedProducts,
         )
     }
 
@@ -689,6 +694,22 @@ class AppContainer(
 
     /** Envois d'articles récents : l'écho de ses propres écritures ne relance pas de descente (#87 §6.2). */
     private val recentSends = RecentSends()
+
+    /** Produits du catalogue signalés depuis cet appareil (#173) : masqués des suggestions. */
+    private val reportedProducts: ReportedProducts by lazy { SharedPreferencesReportedProducts(context) }
+
+    /** Signaler et bloquer (#173) : réseau exigé, rien en file ; `null` sans Supabase. */
+    val moderation: ModerationService? by lazy {
+        gateway?.let { remote ->
+            ModerationRepository(
+                remote,
+                reportedProducts,
+                isOnline = { networkMonitor.isOnline },
+                // Après un blocage : les listes quittées partent de l'appareil avant que l'écran ne change.
+                pull = { engine?.drain(pull = true) },
+            )
+        }
+    }
 
     /** Partage d'une liste : réseau exigé, rien en file ; `null` sans Supabase. */
     val sharing: SharingRepository? by lazy {

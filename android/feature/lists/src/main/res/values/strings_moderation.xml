@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Signaler et bloquer (#173, App Review 1.2) : textes de l’issue §7, identiques sur iOS. -->
+<resources>
+    <string name="mod_more_actions">Plus d’actions</string>
+    <string name="mod_more_actions_for">Plus d’actions pour %1$s</string>
+    <string name="mod_report">Signaler</string>
+    <string name="mod_report_invitation_menu">Signaler l’invitation</string>
+    <string name="mod_report_member_menu">Signaler %1$s</string>
+    <string name="mod_report_list_menu">Signaler la liste</string>
+    <string name="mod_block_menu">Bloquer %1$s</string>
+    <string name="mod_report_title_list">Signaler la liste « %1$s » ?</string>
+    <string name="mod_report_title_member">Signaler %1$s ?</string>
+    <string name="mod_report_title_invitation">Signaler cette invitation ?</string>
+    <string name="mod_report_message">L’équipe Parcourses examine chaque signalement sous 24 h.</string>
+    <string name="mod_report_and_block">Signaler et bloquer %1$s</string>
+    <string name="mod_block_title">Bloquer %1$s ?</string>
+    <string name="mod_block_message">%1$s ne pourra plus vous inviter. Vous quittez ses listes, et %1$s quitte les vôtres. Cette personne n’en est pas prévenue.</string>
+    <string name="mod_block">Bloquer</string>
+    <string name="mod_reported">Merci. Nous examinons votre signalement sous 24 h.</string>
+    <string name="mod_blocked">Vous avez bloqué %1$s.</string>
+    <string name="mod_blocked_left">Vous avez bloqué %1$s. Vous avez quitté « %2$s ».</string>
+    <!-- Provisoire, à aligner sur le vecteur moderation/002 (reportedAndBlocked) : %1$s = texte « Vous avez bloqué… ». -->
+    <string name="mod_reported_and_blocked">Merci. Nous examinons votre signalement sous 24 h. %1$s</string>
+    <string name="mod_err_limit">Trop de signalements aujourd’hui. Réessayez demain.</string>
+    <string name="mod_err_offline">Pas de connexion. Réessayez plus tard.</string>
+    <string name="mod_err_failed">Le signalement n’a pas abouti. Réessayez dans un instant.</string>
+    <string name="mod_err_block_failed">Le blocage n’a pas abouti. Réessayez dans un instant.</string>
+    <string name="mod_add">Ajouter</string>
+    <string name="mod_report_product_menu">Signaler « %1$s »</string>
+    <string name="mod_report_product_title">Signaler « %1$s » ?</string>
+    <string name="mod_report_product_message">Ce mot vient du catalogue commun. L’équipe Parcourses l’examine sous 24 h et le retire s’il est choquant. Il disparaît dès maintenant de vos suggestions.</string>
+    <string name="mod_product_reported">Merci, « %1$s » ne vous sera plus proposé.</string>
+    <string name="mod_rules_note">En partageant, vous acceptez les règles d’utilisation.</string>
+    <string name="mod_rules_link">règles d’utilisation</string>
+    <string name="mod_rules_action">Ouvrir les règles d’utilisation dans le navigateur</string>
+</resources>

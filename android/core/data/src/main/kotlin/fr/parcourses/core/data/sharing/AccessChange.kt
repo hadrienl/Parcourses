@@ -1,5 +1,6 @@
 package fr.parcourses.core.data.sharing
 
+import fr.parcourses.core.data.moderation.ModerationNotice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,10 +10,15 @@ import kotlinx.coroutines.flow.update
 sealed interface AccessChange {
     val listId: String
 
-    /** La liste n'est plus accessible (retrait, liste supprimée) : elle a quitté l'appareil. */
+    /**
+     * La liste n'est plus accessible (retrait, liste supprimée) : elle a quitté l'appareil. [notice] : quittée parce
+     * que la personne a bloqué son propriétaire (#173), « Vous avez bloqué… Vous avez quitté… » au lieu de « n'est plus
+     * partagée avec vous ».
+     */
     data class Removed(
         override val listId: String,
         val listName: String,
+        val notice: ModerationNotice? = null,
     ) : AccessChange
 
     /** Passé en lecture seule. [lostChanges] : modifications en attente jetées (0 : aucune). */

@@ -1,6 +1,7 @@
 package fr.parcourses.feature.lists
 
 import androidx.compose.runtime.Immutable
+import fr.parcourses.core.data.moderation.ModerationDecisions
 import fr.parcourses.core.database.entity.ListItemEntity
 import fr.parcourses.core.database.entity.ProductEntity
 import kotlin.time.Instant
@@ -17,6 +18,9 @@ data class ItemSuggestion(
     val lastUsedAt: Instant?,
 ) {
     val id: String get() = normalizedName
+
+    /** Venue du catalogue commun, jamais saisie par la personne : peut être signalée (#173). */
+    val isReportable: Boolean get() = ModerationDecisions.isReportableSuggestion(productId, useCount)
 }
 
 /**
