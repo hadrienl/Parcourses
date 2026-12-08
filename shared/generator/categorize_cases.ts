@@ -531,6 +531,45 @@ export function categorizeGroups(): CategorizeGroup[] {
         T("raquette", "produce"),
       ],
     },
+    {
+      id: "110-classify-recipe-ingredients",
+      description:
+        "Noms d'ingrédients précis écrits par les agents de recettes (#180) : coupe, forme, " +
+        "variété, conditionnement. « en boîte » est retiré comme unité : les tomates concassées, " +
+        "entières pelées et la pulpe sont donc des expressions d'épicerie salée.",
+      cases: lines(`
+        tomates concassées en boîte => savory-grocery
+        tomates concassées en conserve => savory-grocery
+        tomates concassées => savory-grocery
+        tomates entières pelées => savory-grocery
+        pulpe de tomate => savory-grocery
+        pois chiches en boîte => savory-grocery
+        tomates cerises => produce
+        bœuf haché 5 % MG => butcher
+        paleron de bœuf => butcher
+        blanc de poulet => butcher
+        cuisse de poulet => butcher
+        filet de cabillaud => seafood
+        lardons fumés => deli
+        épinards surgelés => frozen
+        crème fraîche épaisse => dairy
+        crème liquide 30 % MG => dairy
+        lait de coco => world-food
+        riz basmati => savory-grocery
+        parmesan râpé => cheese
+        gousse d'ail => produce
+        oignon jaune => produce
+        huile d'olive => savory-grocery
+        beurre doux => dairy
+        poivre noir moulu => savory-grocery
+        champignons de Paris => produce
+        pommes de terre à chair ferme => produce
+        farine de blé T55 => sweet-grocery
+        sucre en poudre => sweet-grocery
+        lentilles vertes => savory-grocery
+        pâte feuilletée => deli
+      `),
+    },
   ];
 }
 

@@ -1,0 +1,307 @@
+{
+  "id": "110-classify-recipe-ingredients",
+  "description": "Noms d'ingrédients précis écrits par les agents de recettes (#180) : coupe, forme, variété, conditionnement. « en boîte » est retiré comme unité : les tomates concassées, entières pelées et la pulpe sont donc des expressions d'épicerie salée.",
+  "format_version": 1,
+  "cases": [
+    {
+      "input": "tomates concassées en boîte",
+      "expected": {
+        "normalized": "tomate concassee",
+        "category_id": "savory-grocery",
+        "matched_keyword": "tomate concassee",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "tomates concassées en conserve",
+      "expected": {
+        "normalized": "tomate concassee conserve",
+        "category_id": "savory-grocery",
+        "matched_keyword": "conserve",
+        "match": "override",
+        "organic": false
+      }
+    },
+    {
+      "input": "tomates concassées",
+      "expected": {
+        "normalized": "tomate concassee",
+        "category_id": "savory-grocery",
+        "matched_keyword": "tomate concassee",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "tomates entières pelées",
+      "expected": {
+        "normalized": "tomate entiere pelee",
+        "category_id": "savory-grocery",
+        "matched_keyword": "tomate entiere pelee",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "pulpe de tomate",
+      "expected": {
+        "normalized": "pulpe tomate",
+        "category_id": "savory-grocery",
+        "matched_keyword": "pulpe tomate",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "pois chiches en boîte",
+      "expected": {
+        "normalized": "pois chiche",
+        "category_id": "savory-grocery",
+        "matched_keyword": "pois chiche",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "tomates cerises",
+      "expected": {
+        "normalized": "tomate cerise",
+        "category_id": "produce",
+        "matched_keyword": "tomate cerise",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "bœuf haché 5 % MG",
+      "expected": {
+        "normalized": "boeuf hache",
+        "category_id": "butcher",
+        "matched_keyword": "boeuf",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "paleron de bœuf",
+      "expected": {
+        "normalized": "paleron boeuf",
+        "category_id": "butcher",
+        "matched_keyword": "boeuf",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "blanc de poulet",
+      "expected": {
+        "normalized": "blanc poulet",
+        "category_id": "butcher",
+        "matched_keyword": "blanc poulet",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "cuisse de poulet",
+      "expected": {
+        "normalized": "cuisse poulet",
+        "category_id": "butcher",
+        "matched_keyword": "cuisse poulet",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "filet de cabillaud",
+      "expected": {
+        "normalized": "filet cabillaud",
+        "category_id": "seafood",
+        "matched_keyword": "cabillaud",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "lardons fumés",
+      "expected": {
+        "normalized": "lardon fume",
+        "category_id": "deli",
+        "matched_keyword": "lardon",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "épinards surgelés",
+      "expected": {
+        "normalized": "epinard surgele",
+        "category_id": "frozen",
+        "matched_keyword": "surgele",
+        "match": "override",
+        "organic": false
+      }
+    },
+    {
+      "input": "crème fraîche épaisse",
+      "expected": {
+        "normalized": "creme fraiche epaisse",
+        "category_id": "dairy",
+        "matched_keyword": "creme fraiche",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "crème liquide 30 % MG",
+      "expected": {
+        "normalized": "creme liquide",
+        "category_id": "dairy",
+        "matched_keyword": "creme liquide",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "lait de coco",
+      "expected": {
+        "normalized": "lait coco",
+        "category_id": "world-food",
+        "matched_keyword": "lait coco",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "riz basmati",
+      "expected": {
+        "normalized": "riz basmati",
+        "category_id": "savory-grocery",
+        "matched_keyword": "riz basmati",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "parmesan râpé",
+      "expected": {
+        "normalized": "parmesan rape",
+        "category_id": "cheese",
+        "matched_keyword": "parmesan",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "gousse d'ail",
+      "expected": {
+        "normalized": "gousse ail",
+        "category_id": "produce",
+        "matched_keyword": "ail",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "oignon jaune",
+      "expected": {
+        "normalized": "oignon jaune",
+        "category_id": "produce",
+        "matched_keyword": "oignon",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "huile d'olive",
+      "expected": {
+        "normalized": "huile olive",
+        "category_id": "savory-grocery",
+        "matched_keyword": "huile olive",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "beurre doux",
+      "expected": {
+        "normalized": "beurre doux",
+        "category_id": "dairy",
+        "matched_keyword": "beurre doux",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "poivre noir moulu",
+      "expected": {
+        "normalized": "poivre noir moulu",
+        "category_id": "savory-grocery",
+        "matched_keyword": "poivre",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "champignons de Paris",
+      "expected": {
+        "normalized": "champignon pari",
+        "category_id": "produce",
+        "matched_keyword": "champignon pari",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "pommes de terre à chair ferme",
+      "expected": {
+        "normalized": "pomme terre chair ferme",
+        "category_id": "produce",
+        "matched_keyword": "pomme terre",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "farine de blé T55",
+      "expected": {
+        "normalized": "farine ble t55",
+        "category_id": "sweet-grocery",
+        "matched_keyword": "farine ble",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "sucre en poudre",
+      "expected": {
+        "normalized": "sucre poudre",
+        "category_id": "sweet-grocery",
+        "matched_keyword": "sucre poudre",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "lentilles vertes",
+      "expected": {
+        "normalized": "lentille verte",
+        "category_id": "savory-grocery",
+        "matched_keyword": "lentille",
+        "match": "keyword",
+        "organic": false
+      }
+    },
+    {
+      "input": "pâte feuilletée",
+      "expected": {
+        "normalized": "pate feuilletee",
+        "category_id": "deli",
+        "matched_keyword": "pate feuilletee",
+        "match": "keyword",
+        "organic": false
+      }
+    }
+  ]
+}
