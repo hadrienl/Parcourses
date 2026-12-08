@@ -133,7 +133,7 @@ extension SupabaseGateway {
   }
 
   /// Session exigée, jamais créée ; les erreurs deviennent `SharingRequestError` (vecteur `003`).
-  private func sharing<T: Sendable>(_ operation: @Sendable () async throws -> T) async throws -> T {
+  func sharing<T: Sendable>(_ operation: @Sendable () async throws -> T) async throws -> T {
     do {
       _ = try await resolveExistingSession()
       return try await operation()

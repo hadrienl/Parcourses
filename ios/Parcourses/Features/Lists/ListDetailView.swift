@@ -29,6 +29,8 @@ struct ListDetailView: View {
   /// Lecteur : la capsule « Lecture seule… » ne s'affiche qu'une fois par ouverture.
   @State private var readOnlyNoticeShown = false
   @State private var toast: String?
+  /// Suggestion du catalogue à signaler (#173).
+  @State private var moderation: ModerationRequest?
   @State private var toastRevision = 0
   @AccessibilityFocusState private var badgeFocused: Bool
   /// Panneau de l'article ouvert par un appui long (#110).
@@ -143,6 +145,7 @@ struct ListDetailView: View {
     }
     .opaqueBottomBar()
     .sharingToast(toast, revision: toastRevision) { toast = nil }
+    .moderationAlert($moderation) { request, _ in reportProduct(request) }
     .onReceive(NotificationCenter.default.publisher(for: .syncDidChangeData)) { _ in model.load() }
     .task {
       model.load()
@@ -531,6 +534,20 @@ struct ListDetailView: View {
     toastRevision += 1
   }
 
+  /// Signalement d'une suggestion du catalogue : elle disparaît de cet appareil une fois le signalement enregistré.
+  private func reportProduct(_ request: ModerationRequest) {
+    guard let sharing else { return }
+    Task {
+      switch await sharing.perform(request, choice: .report) {
+      case .done:
+        model.hideReportedProduct(request.targetId)
+        show(ModerationTexts.productReported(request.subject ?? ""))
+      case .failed(let message):
+        show(message)
+      }
+    }
+  }
+
   private var dock: some View {
     VStack(spacing: 8) {
       let suggestions = model.suggestions
@@ -552,6 +569,12 @@ struct ListDetailView: View {
               .buttonStyle(.plain)
               .accessibilityLabel("Ajouter \(suggestion.label)")
               .accessibilityIdentifier("suggestion")
+              .modifier(
+                SuggestionReport(suggestion: suggestion, isEnabled: sharing?.isAvailable == true) {
+                  donate(model.add(suggestion))
+                } report: { productId in
+                  moderation = .report(.product, targetId: productId, subject: suggestion.label)
+                })
             }
           }
         }
@@ -592,5 +615,29 @@ struct ListDetailView: View {
 
   private var errorIsPresented: Binding<Bool> {
     Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
+  }
+}
+
+/// Appui long sur une suggestion venue du catalogue commun (#173 §7, maquette #175) : menu « Ajouter », « Signaler
+/// « libellé » » ; VoiceOver : action « Signaler ». Un libellé déjà saisi par la personne n'a rien de plus.
+private struct SuggestionReport: ViewModifier {
+  let suggestion: ItemSuggestion
+  let isEnabled: Bool
+  let add: () -> Void
+  let report: (UUID) -> Void
+
+  func body(content: Content) -> some View {
+    if isEnabled, suggestion.isFromCatalog, let productId = suggestion.productId {
+      content
+        .contextMenu {
+          Button("Ajouter", systemImage: "plus", action: add)
+          Button(ModerationTexts.reportProductMenu(suggestion.label), systemImage: "flag", role: .destructive) {
+            report(productId)
+          }
+        }
+        .accessibilityAction(named: ModerationTexts.reportButton) { report(productId) }
+    } else {
+      content
+    }
   }
 }

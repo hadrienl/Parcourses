@@ -57,6 +57,28 @@ struct AboutView: View {
         } header: {
           Text("Confidentialité")
         }
+        // Contact publié et règles (#173, App Review 1.2), pour tous les comptes, même sans serveur.
+        Section {
+          Text(ModerationTexts.contactBody)
+            .accessibilityIdentifier("aboutContactBody")
+          if let url = ModerationLinks.contact {
+            Link(destination: url) {
+              Label(ModerationLinks.contactAddress, systemImage: "envelope").touchTarget()
+            }
+            .accessibilityLabel("Écrire à \(ModerationLinks.contactAddress)")
+            .accessibilityHint("Ouvre un nouvel e-mail")
+            .accessibilityIdentifier("aboutContactLink")
+          }
+          if let url = ModerationLinks.rules {
+            Link(destination: url) {
+              Text(ModerationTexts.rulesLink).touchTarget()
+            }
+            .accessibilityHint("Ouvre les règles d'utilisation dans le navigateur")
+            .accessibilityIdentifier("aboutRulesLink")
+          }
+        } header: {
+          Text(ModerationTexts.contactTitle)
+        }
         if let deletion, !isEmailAccount {
           YourDataSection(deletion: deletion, isEmailAccount: false, isBlocked: isBlocking) {
             interruptsShopping = deletion.interruptsShopping

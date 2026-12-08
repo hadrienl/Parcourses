@@ -35,8 +35,10 @@ final class InvitationCardModel: Identifiable {
   private(set) var invitationId: UUID?
   /// Liste déjà rejointe (déjà membre).
   private(set) var memberListId: UUID?
+  /// Expéditeur (`my_invitations.inviter_id`), s'il est donné ; sinon « Bloquer » le demande à `invitation_sender`.
+  private(set) var inviterId: UUID?
 
-  @ObservationIgnored private weak var center: SharingCenter?
+  @ObservationIgnored private(set) weak var center: SharingCenter?
 
   init(source: Source, center: SharingCenter) {
     self.source = source
@@ -49,6 +51,7 @@ final class InvitationCardModel: Identifiable {
       role = invitation.role
       expiresAt = invitation.expiresAt
       invitationId = invitation.id
+      inviterId = invitation.inviterId
     case .link:
       phase = .loading
     }
@@ -108,6 +111,20 @@ final class InvitationCardModel: Identifiable {
 
   /// Refus possible : seulement une invitation à mon adresse (`decline_invitation` l'exige).
   var canDecline: Bool { canAccept && state == .acceptable && invitationId != nil }
+
+  /// « Signaler l'invitation » : seulement une invitation en attente à mon adresse, que le serveur voit (#173 §4).
+  var canReport: Bool { canDecline }
+
+  /// Expéditeur à bloquer : prénom affiché (« Quelqu'un » sans prénom) et compte, s'il est connu.
+  var inviter: ModerationRequest.Person {
+    ModerationRequest.Person(userId: inviterId, name: SharingFormat.inviterName(inviterName))
+  }
+
+  /// Signalé et bloqué, ou bloqué : l'invitation a été refusée par le serveur, la carte n'a plus d'action.
+  func markBlocked() {
+    state = .invalid
+    phase = .ready
+  }
 
   // MARK: - Actions
 

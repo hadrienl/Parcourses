@@ -74,6 +74,8 @@ struct ListsView: View {
       .sharingToast(removalMessage, revision: sharing?.removedLists.count ?? 0) {
         if let removed = sharing?.removedLists.first { sharing?.acknowledgeRemoval(removed) }
       }
+      // Signalement ou blocage (#173) : « Merci… », « Vous avez bloqué… ».
+      .sharingToast(sharing?.notice, revision: sharing?.noticeRevision ?? 0) { sharing?.dismissNotice() }
       .alert("Nouvelle liste", isPresented: $isCreating) {
         TextField("Nom de la liste", text: $nameInput)
         Button("Annuler", role: .cancel) { isCreating = false }

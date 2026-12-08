@@ -176,6 +176,59 @@ final class ShareListModel: Identifiable {
     }
   }
 
+  // MARK: - Signaler et bloquer (#173)
+
+  /// « Signaler {prénom} » : un autre participant, propriétaire compris.
+  func reportRequest(for member: ListParticipant) -> ModerationRequest {
+    .report(.member, targetId: member.userId, subject: member.name, person: person(member))
+  }
+
+  func blockRequest(for member: ListParticipant) -> ModerationRequest {
+    .block(person(member), from: .member, targetId: member.userId)
+  }
+
+  /// « Signaler la liste » : seulement une liste dont je ne suis pas propriétaire ; « Signaler et bloquer » vise son
+  /// propriétaire.
+  var listReportRequest: ModerationRequest? {
+    guard let sharing, !isOwner else { return nil }
+    return .report(.list, targetId: listId, subject: listName, person: person(sharing.owner))
+  }
+
+  /// Signale ou bloque. Bloquer le propriétaire fait quitter la liste (§6) : la feuille se ferme, Mes listes l'annonce.
+  /// Sinon la feuille reste ouverte et se relit (un membre bloqué par le propriétaire en disparaît).
+  func moderate(_ request: ModerationRequest, _ choice: ModerationChoice) async {
+    guard let center else { return }
+    let busyId = request.person?.userId ?? request.targetId
+    // Bloquer le propriétaire fait quitter sa liste : elle est oubliée ici, avant la descente.
+    let leaves = !isOwner && choice != .report && request.person?.userId == sharing?.owner.userId
+    busy.insert(busyId)
+    let outcome = await center.perform(request, choice: choice, leaving: leaves ? listId : nil)
+    busy.remove(busyId)
+    switch outcome {
+    case .failed(let message):
+      show(message)
+    case .done(blocked: false):
+      show(ModerationTexts.reported)
+    case .done(blocked: true):
+      let name = request.person?.name ?? ""
+      let left = leaves ? listName : nil
+      let message =
+        choice == .block
+        ? ModerationTexts.blocked(name, leftList: left) : ModerationTexts.reportedAndBlocked(name, leftList: left)
+      if leaves {
+        center.announce(message)
+        didLeave = true
+      } else {
+        show(message)
+        await load()
+      }
+    }
+  }
+
+  private func person(_ member: ListParticipant) -> ModerationRequest.Person {
+    ModerationRequest.Person(userId: member.userId, name: member.name)
+  }
+
   func dismissToast() {
     toast = nil
   }

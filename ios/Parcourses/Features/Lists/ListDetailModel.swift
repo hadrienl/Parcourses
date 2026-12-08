@@ -75,14 +75,17 @@ final class ListDetailModel {
   private let accountId: () -> UUID?
   /// Listes quittées volontairement ici (« Quitter la liste »).
   private let departures: ListDepartures?
+  /// Produits du catalogue signalés depuis l'appareil (#173) : plus jamais proposés.
+  private let reportedProducts: ReportedProducts?
 
   init(
     listId: UUID, lists: any ListRepository, products: any ProductRepository, categories: any CategoryRepository,
     analyzer: EntryAnalyzer, now: @escaping () -> Date = { .now }, accountId: @escaping () -> UUID? = { nil },
-    departures: ListDepartures? = nil
+    departures: ListDepartures? = nil, reportedProducts: ReportedProducts? = nil
   ) {
     self.accountId = accountId
     self.departures = departures
+    self.reportedProducts = reportedProducts
     self.listId = listId
     self.lists = lists
     self.products = products
@@ -146,8 +149,9 @@ final class ListDetailModel {
   /// Index d'autocomplétion, à refaire seulement quand l'ensemble des articles change.
   private func rebuildIndex() {
     perform {
+      let reported = reportedProducts?.reportedProductIds ?? []
       index = ItemSuggestionIndex(
-        history: try lists.itemHistory(), products: try products.products(),
+        history: try lists.itemHistory(), products: try products.products().filter { !reported.contains($0.id) },
         normalizeFallback: { [analyzer] in analyzer.analyze($0).normalizedName })
     }
   }
@@ -182,6 +186,13 @@ final class ListDetailModel {
     return add(
       label: suggestion.label, normalizedName: suggestion.normalizedName, quantity: entry.quantity,
       productId: suggestion.productId, categoryId: categoryId)
+  }
+
+  /// Suggestion du catalogue signalée (#173) : elle disparaît des suggestions de cet appareil, même après un redémarrage.
+  /// Un libellé que la personne a déjà saisi reste proposé (il vient de son historique).
+  func hideReportedProduct(_ productId: UUID) {
+    reportedProducts?.insert(productId)
+    rebuildIndex()
   }
 
   /// Article de la liste à mettre à jour plutôt qu'ajouter, dans l'ordre de la liste (`position`).

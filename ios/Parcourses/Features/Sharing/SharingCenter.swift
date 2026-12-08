@@ -51,6 +51,10 @@ final class SharingCenter {
   private(set) var accessChanges: [UUID: SharingAccessChange] = [:]
   /// Listes retirées de l'appareil, à annoncer dans Mes listes.
   private(set) var removedLists: [SharingAccessChange] = []
+  /// Confirmation d'un signalement ou d'un blocage (#173), affichée par Mes listes et l'écran Invitations.
+  var notice: String?
+  /// Change à chaque message : la capsule repart pour 4 s.
+  var noticeRevision = 0
 
   @ObservationIgnored private(set) var signals: RealtimeSignals?
   @ObservationIgnored let gateway: (any RemoteGateway)?

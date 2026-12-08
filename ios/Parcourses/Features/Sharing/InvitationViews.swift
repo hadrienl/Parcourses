@@ -15,6 +15,9 @@ struct InvitationCard: View {
   var showsSectionTitle = true
 
   @State private var confirmsDecline = false
+  /// Feuille « Signaler » ou « Bloquer » ouverte depuis le menu « … » (#173).
+  @State private var moderation: ModerationRequest?
+  @State private var moderating = false
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
@@ -43,6 +46,58 @@ struct InvitationCard: View {
       Text(
         "Elle disparaîtra. \(SharingFormat.inviterName(model.inviterName)) pourra vous en envoyer une autre.")
     }
+    .moderationAlert($moderation) { request, choice in moderate(request, choice) }
+  }
+
+  /// Menu « … » de la carte (maquette #175) : « Signaler l'invitation », « Bloquer {prénom} ».
+  @ViewBuilder private var moreMenu: some View {
+    if model.canReport, let invitationId = model.invitationId {
+      let inviter = model.inviter
+      Menu {
+        Button(ModerationTexts.reportInvitationMenu, systemImage: "flag") {
+          moderation = .report(.invitation, targetId: invitationId, subject: nil, person: inviter)
+        }
+        Button(ModerationTexts.blockMenu(inviter.name), systemImage: "hand.raised", role: .destructive) {
+          moderation = .block(inviter, from: .invitation, targetId: invitationId)
+        }
+      } label: {
+        Group {
+          if moderating {
+            ProgressView()
+          } else {
+            Image(systemName: "ellipsis").font(.body.weight(.bold)).foregroundStyle(Palette.ink)
+          }
+        }
+        .frame(width: 44, height: 44)
+        .contentShape(Rectangle())
+      }
+      .disabled(moderating)
+      .accessibilityLabel("Autres actions pour l'invitation de \(inviter.name)")
+      .accessibilityIdentifier("invitationMore")
+    }
+  }
+
+  private func moderate(_ request: ModerationRequest, _ choice: ModerationChoice) {
+    guard let center = model.center else { return }
+    moderating = true
+    Task {
+      let outcome = await center.perform(request, choice: choice)
+      moderating = false
+      switch outcome {
+      case .done(let blocked):
+        let name = request.person?.name ?? ""
+        center.announce(
+          blocked
+            ? (choice == .block ? ModerationTexts.blocked(name) : ModerationTexts.reportedAndBlocked(name))
+            : ModerationTexts.reported)
+        if blocked {
+          model.markBlocked()
+          onClose?()
+        }
+      case .failed(let message):
+        center.announce(message)
+      }
+    }
   }
 
   @ViewBuilder private var content: some View {
@@ -70,8 +125,12 @@ struct InvitationCard: View {
   @ViewBuilder private var readyContent: some View {
     switch model.state {
     case .acceptable:
-      summary
+      HStack(alignment: .top, spacing: Space.xs) {
+        summary
+        moreMenu
+      }
       actions(acceptLabel: "Accepter")
+      RulesNotice()
     case .otherAddress:
       CautionCard {
         Label {
@@ -83,6 +142,7 @@ struct InvitationCard: View {
       }
       summary
       primaryButton("Accepter avec ce compte", identifier: "acceptInvitation") { accept() }
+      RulesNotice()
       Button("Changer de compte", action: onSignIn)
         .frame(maxWidth: .infinity)
         .touchTarget()
@@ -105,6 +165,7 @@ struct InvitationCard: View {
           .foregroundStyle(Palette.inkMuted)
       }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(model.accessibilityLabel)
     .accessibilityIdentifier("invitationCard")
@@ -239,6 +300,7 @@ struct ReceivedInvitationsScreen: View {
     }
     .ticketBackground()
     .navigationTitle("Invitations")
+    .sharingToast(center.notice, revision: center.noticeRevision) { center.dismissNotice() }
     .task { await center.loadInvitations() }
     .refreshable { await center.loadInvitations() }
   }

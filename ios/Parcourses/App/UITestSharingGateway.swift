@@ -13,6 +13,13 @@
   ///
   /// `PARCOURSES_TEST_PENDING_SWITCH=1` : changement de compte interrompu (drapeau `account.switch` posé), rejoué au
   /// lancement vers le compte du scénario (#129).
+  /// Signalement reçu par la passerelle de test (#173).
+  nonisolated struct ContentReportRecord: Sendable, Equatable {
+    let kind: ContentReportKind
+    let targetId: UUID
+    let block: Bool
+  }
+
   actor UITestSharingGateway: RemoteGateway {
     static let variable = "PARCOURSES_TEST_SHARING"
     static let pendingSwitchVariable = "PARCOURSES_TEST_PENDING_SWITCH"
@@ -27,6 +34,11 @@
     static let listId = UUID(uuidString: "44444444-4444-4444-8444-444444444444") ?? UUID()
     static let invitationId = UUID(uuidString: "55555555-5555-4555-8555-555555555555") ?? UUID()
     /// Jeton du lien de test (`https://<hôte>/i/#…`, ou `parcourses://invitation#…` sans hôte).
+    /// Produit du catalogue proposé en suggestion, signalable (#173).
+    static let catalogProductId = UUID(uuidString: "99999999-9999-4999-8999-999999999999") ?? UUID()
+    /// `PARCOURSES_TEST_REPORT_ERROR` : erreur renvoyée par `report-content` et `block_user` (`report_limit`…, ou
+    /// `offline` pour une absence de réponse).
+    static let reportErrorVariable = "PARCOURSES_TEST_REPORT_ERROR"
     static let token = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCde"
 
     private let scenario: Scenario
@@ -38,6 +50,11 @@
     private var invitations: [PendingInvitation] = []
     private var invitationPending: Bool
     private var signedOut = false
+    /// Signalements reçus (#173), et comptes bloqués par moi.
+    private(set) var reports: [ContentReportRecord] = []
+    private var blocked: Set<UUID> = []
+    /// Erreur imposée à `report-content` et `block_user` (`PARCOURSES_TEST_REPORT_ERROR`, ou tests unitaires).
+    private let reportError: String?
 
     /// `nil` hors scénario de partage.
     static func fromEnvironment() -> UITestSharingGateway? {
@@ -46,6 +63,7 @@
       }
       // Rien d'un lancement précédent : curseurs et nature du compte repartent de zéro.
       UserDefaultsSyncCursors().removeAll()
+      ReportedProducts().removeAll()
       UserDefaultsAccountKindStore().clear()
       if scenario != .anonymous { UserDefaultsAccountKindStore().save(.email) }
       // Ni déconnexion ni changement de compte laissés en plan par un test interrompu (#129).
@@ -59,8 +77,11 @@
       return UITestSharingGateway(scenario: scenario)
     }
 
-    init(scenario: Scenario) {
+    init(
+      scenario: Scenario, reportError: String? = ProcessInfo.processInfo.environment[reportErrorVariable]
+    ) {
       self.scenario = scenario
+      self.reportError = reportError
       switch scenario {
       case .owner, .anonymous, .demo: me = Self.hadrien
       case .viewer: me = Self.tom
@@ -220,7 +241,14 @@
     func fetchTombstones(ids: [UUID]) async throws -> [TombstoneRow] { [] }
     func fetchCategories() async throws -> [CategoryRow] { [] }
     func fetchProducts() async throws -> [RemoteProduct] {
-      guard scenario == .demo else { return [] }
+      // Hors captures : un seul produit du catalogue commun, « Yakitori », à signaler depuis ses suggestions (#173).
+      guard scenario == .demo else {
+        return [
+          RemoteProduct(
+            id: Self.catalogProductId, name: "Yakitori", normalizedName: "yakitori", categorySlug: "deli",
+            offCode: nil, createdAt: start)
+        ]
+      }
       return UITestDemoData.articles.map {
         RemoteProduct(
           id: $0.productId, name: $0.label, normalizedName: $0.normalizedName, categorySlug: $0.categorySlug,
@@ -329,6 +357,7 @@
       return [
         ReceivedInvitation(
           id: Self.invitationId, listId: Self.listId, listName: "Courses de la semaine", inviterName: "Hadrien",
+          // Pas d'`inviter_id` : `my_invitations` ne le renvoie pas ; « Bloquer » passe par `invitation_sender` (#176).
           role: .editor, expiresAt: .now.addingTimeInterval(6 * 86_400))
       ]
     }
@@ -384,6 +413,53 @@
 
     func removeMember(listId: UUID, userId: UUID) async throws {
       members.removeAll { $0.listId == listId && $0.userId == userId }
+    }
+
+    // MARK: - Signalement et blocage (#173 §6)
+
+    func reportContent(kind: ContentReportKind, targetId: UUID, block: Bool) async throws -> ContentReportResult {
+      try failIfAsked()
+      let reported: UUID? =
+        switch kind {
+        case .list: lists.first { $0.id == targetId }?.ownerId
+        case .invitation: Self.hadrien
+        case .member: targetId
+        case .product, .calendar: nil
+        }
+      guard !block || kind != .product else { throw SharingRequestError(error: "invalid_block") }
+      reports.append(ContentReportRecord(kind: kind, targetId: targetId, block: block))
+      if block, let reported { applyBlock(reported) }
+      return ContentReportResult(reportId: UUID(), notified: true)
+    }
+
+    var blockedUsers: Set<UUID> { blocked }
+
+    func invitationSender(invitationId: UUID) async throws -> UUID {
+      try failIfAsked()
+      guard invitationPending, invitationId == Self.invitationId else { throw SharingRequestError(error: "not_found") }
+      return Self.hadrien
+    }
+
+    func blockUser(userId: UUID) async throws {
+      try failIfAsked()
+      guard userId != me else { throw SharingRequestError(error: "invalid_block") }
+      applyBlock(userId)
+    }
+
+    /// §6 : invitation en attente refusée, je quitte ses listes, il quitte les miennes.
+    private func applyBlock(_ userId: UUID) {
+      blocked.insert(userId)
+      if userId == Self.hadrien { invitationPending = false }
+      let theirs = Set(lists.filter { $0.ownerId == userId }.map(\.id))
+      let mine = Set(lists.filter { $0.ownerId == me }.map(\.id))
+      members.removeAll { row in
+        (theirs.contains(row.listId) && row.userId == me) || (mine.contains(row.listId) && row.userId == userId)
+      }
+    }
+
+    private func failIfAsked() throws {
+      guard let error = reportError else { return }
+      throw SharingRequestError(error: error == "offline" ? nil : error)
     }
 
     func fetchListMembers() async throws -> [ListMemberRow] {

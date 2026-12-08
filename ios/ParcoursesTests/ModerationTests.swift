@@ -1,0 +1,393 @@
+import Domain
+import Foundation
+import Supabase
+import SwiftData
+import Testing
+
+@testable import Parcourses
+
+private final class ModerationVectorBundleToken {}
+
+/// Fichier de `shared/test-vectors/moderation/`, copié dans le bundle de test.
+nonisolated struct ModerationVectorFile: Sendable, CustomTestStringConvertible {
+  let name: String
+  let data: Data
+
+  var testDescription: String { name }
+
+  static let all: [ModerationVectorFile] = {
+    guard
+      let directory = Bundle(for: ModerationVectorBundleToken.self).url(forResource: "moderation", withExtension: nil),
+      let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+    else { return [] }
+    return files.filter { $0.pathExtension == "json" }
+      .sorted { $0.lastPathComponent < $1.lastPathComponent }
+      .compactMap { url in
+        (try? Data(contentsOf: url)).map { ModerationVectorFile(name: url.lastPathComponent, data: $0) }
+      }
+  }()
+}
+
+/// `ModerationDecisions` et `ModerationTexts` contre les vecteurs communs avec Android (#173). Une fonction ou une clé
+/// inconnue fait échouer le test : un vecteur ajouté doit être pris en charge des deux côtés.
+struct ModerationVectorTests {
+  private struct Unknown: Error, CustomStringConvertible {
+    let name: String
+    var description: String { "inconnu : \(name)" }
+  }
+
+  @Test func everyFunctionHasItsVectors() throws {
+    let functions = try ModerationVectorFile.all.map { file in
+      let object = try #require(try JSONSerialization.jsonObject(with: file.data) as? [String: Any])
+      #expect(object["format_version"] as? Int == 1, "\(file.name)")
+      return try #require(object["function"] as? String)
+    }
+    #expect(Set(functions) == ["reportErrorKind", "moderationText"])
+  }
+
+  @Test(arguments: ModerationVectorFile.all)
+  func vectorFileMatches(_ file: ModerationVectorFile) throws {
+    let object = try #require(try JSONSerialization.jsonObject(with: file.data) as? [String: Any])
+    let function = try #require(object["function"] as? String)
+    let cases = try #require(object["cases"] as? [[String: Any]])
+    #expect(!cases.isEmpty)
+    for testCase in cases {
+      let name = testCase["name"] as? String ?? "?"
+      let input = try #require(testCase["input"] as? [String: Any])
+      let expected = try #require(testCase["expected"] as? String)
+      switch function {
+      case "reportErrorKind":
+        #expect(ModerationDecisions.reportErrorKind(input["error"] as? String).rawValue == expected, "\(name)")
+      case "moderationText":
+        let key = try #require(input["key"] as? String)
+        let args = input["args"] as? [String: String] ?? [:]
+        let text = try Self.text(key, args)
+        // Chaque app garde son apostrophe (README) : ’ et ' se valent.
+        #expect(Self.apostrophes(text) == Self.apostrophes(expected), "\(name)")
+      default:
+        throw Unknown(name: function)
+      }
+    }
+  }
+
+  private static func apostrophes(_ text: String) -> String {
+    text.replacingOccurrences(of: "\u{2019}", with: "'")
+  }
+
+  private static func text(_ key: String, _ args: [String: String]) throws -> String {
+    let name = args["name"] ?? ""
+    let label = args["label"] ?? ""
+    switch key {
+    case "reportInvitationMenu": return ModerationTexts.reportInvitationMenu
+    case "reportListMenu": return ModerationTexts.reportListMenu
+    case "reportMemberMenu": return ModerationTexts.reportMemberMenu(name)
+    case "reportProductMenu": return ModerationTexts.reportProductMenu(label)
+    case "blockMenu": return ModerationTexts.blockMenu(name)
+    case "reportTitle":
+      let kind = try #require(ContentReportKind(rawValue: args["kind"] ?? ""))
+      return ModerationTexts.reportTitle(kind: kind, name: args["name"])
+    case "reportMessage": return ModerationTexts.reportMessage
+    case "productReportMessage": return ModerationTexts.productReportMessage
+    case "reportButton": return ModerationTexts.reportButton
+    case "reportAndBlockButton": return ModerationTexts.reportAndBlockButton(name)
+    case "blockButton": return ModerationTexts.blockButton
+    case "cancelButton": return ModerationTexts.cancelButton
+    case "blockTitle": return ModerationTexts.blockTitle(name)
+    case "blockMessage": return ModerationTexts.blockMessage(name)
+    case "reported": return ModerationTexts.reported
+    case "productReported": return ModerationTexts.productReported(label)
+    case "blocked": return ModerationTexts.blocked(name, leftList: args["leftList"])
+    case "reportedAndBlocked": return ModerationTexts.reportedAndBlocked(name, leftList: args["leftList"])
+    case "reportLimitError": return ModerationTexts.reportLimitError
+    case "offlineError": return ModerationTexts.offlineError
+    case "reportFailedError": return ModerationTexts.reportFailedError
+    case "blockFailedError": return ModerationTexts.blockFailedError
+    case "contactTitle": return ModerationTexts.contactTitle
+    case "contactBody": return ModerationTexts.contactBody
+    case "rulesLink": return ModerationTexts.rulesLink
+    case "rulesNotice": return ModerationTexts.rulesNotice
+    default: throw Unknown(name: key)
+    }
+  }
+}
+
+// MARK: - Contrat avec le serveur
+
+struct ModerationContractTests {
+  @Test func kindsAreTheServerValues() {
+    #expect(ContentReportKind.allCases.map(\.rawValue) == ["list", "calendar", "invitation", "member", "product"])
+  }
+
+  @Test func reportBodyUsesTheFunctionNames() throws {
+    let id = UUID(uuidString: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")!
+    let data = try JSONEncoder().encode(ReportContentBody(kind: "invitation", targetId: id, block: true))
+    let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    #expect(object["kind"] as? String == "invitation")
+    #expect((object["target_id"] as? String)?.lowercased() == id.uuidString.lowercased())
+    #expect(object["block"] as? Bool == true)
+    #expect(object.count == 3)
+  }
+
+  @Test func reportReplyIsRead() throws {
+    let json = #"{"report_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","notified":false}"#
+    let wire = try JSONDecoder().decode(ReportContentWire.self, from: Data(json.utf8))
+    #expect(wire.reportId.uuidString.lowercased() == "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+    #expect(!wire.notified)
+  }
+
+  @Test func functionErrorsAreRelayed() {
+    #expect(SupabaseGateway.functionError(data: Data(#"{"error":"report_limit"}"#.utf8), status: 429) == "report_limit")
+    #expect(SupabaseGateway.functionError(data: Data(), status: 401) == "unauthorized")
+    #expect(SupabaseGateway.functionError(data: Data("<html>".utf8), status: 502) == "rpc_failed")
+  }
+
+  /// `inviter_id` est lu s'il est là, et facultatif pour un serveur qui ne le renvoie pas encore.
+  @Test(arguments: [true, false])
+  func invitationRowsReadTheInviter(withInviter: Bool) throws {
+    let inviter = withInviter ? #","inviter_id":"11111111-1111-4111-8111-111111111111""# : ""
+    let json = """
+      [{"id":"55555555-5555-4555-8555-555555555555","list_id":"44444444-4444-4444-8444-444444444444",\
+      "list_name":"Courses","inviter_name":"Camille","role":"editor","expires_at":"2026-12-15T10:00:00+00:00"\(inviter)}]
+      """
+    let rows = try PostgrestClient.Configuration.jsonDecoder.decode(
+      [ReceivedInvitationRow].self, from: Data(json.utf8))
+    let model = try #require(rows.first).model
+    #expect(model.inviterId == (withInviter ? UUID(uuidString: "11111111-1111-4111-8111-111111111111") : nil))
+    #expect(model.inviterName == "Camille")
+  }
+
+  @Test(arguments: [
+    ("report_limit", ModerationTexts.reportLimitError), ("not_found", ModerationTexts.reportFailedError),
+    ("rpc_failed", ModerationTexts.reportFailedError),
+  ])
+  func errorsGiveTheirMessage(error: String, message: String) {
+    #expect(ModerationTexts.error(SharingRequestError(error: error).reportKind) == message)
+  }
+
+  @Test func blockErrorsSayBlocking() {
+    #expect(ModerationTexts.error(.unknown, blocking: true) == ModerationTexts.blockFailedError)
+    #expect(ModerationTexts.error(.offline, blocking: true) == ModerationTexts.offlineError)
+  }
+
+  @Test func publicAddresses() {
+    #expect(ModerationLinks.contact?.absoluteString == "mailto:parcourses@hadrien.eu")
+    #expect(ModerationLinks.rules?.absoluteString == "https://parcourses.hadrien.eu/regles/")
+  }
+}
+
+// MARK: - Écrans
+
+private let hadrien = UITestSharingGateway.hadrien
+private let lea = UITestSharingGateway.lea
+private let tom = UITestSharingGateway.tom
+
+@MainActor
+@Suite(.serialized) struct ModerationScreenTests {
+  private final class Forgotten {
+    var ids: [UUID] = []
+    var pulls = 0
+  }
+
+  private func center(
+    _ gateway: UITestSharingGateway, me: UUID, forgotten: Forgotten = Forgotten()
+  ) -> SharingCenter {
+    SharingCenter(
+      gateway: gateway, transport: nil,
+      dependencies: SharingCenter.Dependencies(
+        isEmailAccount: { true }, accountEmail: { "moi@exemple.fr" }, requestPull: { forgotten.pulls += 1 },
+        listExists: { $0 == UITestSharingGateway.listId }, forgetList: { forgotten.ids.append($0) },
+        accountId: { me }),
+      monitorsNetwork: false)
+  }
+
+  /// Le modèle ne retient pas le centre (référence faible) : l'appelant le garde.
+  private func sheet(_ center: SharingCenter) async -> ShareListModel {
+    let model = center.makeShareModel(listId: UITestSharingGateway.listId, listName: "Courses de la semaine")
+    await model.load()
+    return model
+  }
+
+  /// Tom, lecteur : il signale Léa, la feuille reste ouverte avec « Merci… ».
+  @Test func aMemberReportsAnotherMember() async throws {
+    let gateway = UITestSharingGateway(scenario: .viewer, reportError: nil)
+    let center = center(gateway, me: tom)
+    let model = await sheet(center)
+    let leaRow = try #require(model.members.first { $0.userId == lea })
+    let request = model.reportRequest(for: leaRow)
+    #expect(request.title == "Signaler Léa\u{00A0}?")
+    #expect(request.person == ModerationRequest.Person(userId: lea, name: "Léa"))
+
+    await model.moderate(request, .report)
+    #expect(model.toast == ModerationTexts.reported)
+    #expect(!model.didLeave)
+    #expect(
+      await gateway.reports == [
+        ContentReportRecord(kind: .member, targetId: lea, block: false)
+      ])
+  }
+
+  /// Bloquer le propriétaire fait quitter sa liste : la feuille se ferme, Mes listes l'annonce (maquette #175).
+  @Test func blockingTheOwnerLeavesTheList() async throws {
+    let gateway = UITestSharingGateway(scenario: .viewer, reportError: nil)
+    let forgotten = Forgotten()
+    let center = center(gateway, me: tom, forgotten: forgotten)
+    let model = await sheet(center)
+    let owner = try #require(model.members.first { $0.role == .owner })
+
+    await model.moderate(model.blockRequest(for: owner), .block)
+    #expect(model.didLeave)
+    #expect(forgotten.ids == [UITestSharingGateway.listId])
+    #expect(forgotten.pulls == 1)
+    #expect(center.notice == "Vous avez bloqué Hadrien. Vous avez quitté «\u{00A0}Courses de la semaine\u{00A0}».")
+    #expect(await gateway.blockedUsers == [hadrien])
+  }
+
+  /// « Signaler la liste » vise la liste ; « Signaler et bloquer » bloque son propriétaire.
+  @Test func reportingTheListAndBlockingItsOwner() async throws {
+    let gateway = UITestSharingGateway(scenario: .viewer, reportError: nil)
+    let center = center(gateway, me: tom)
+    let model = await sheet(center)
+    let request = try #require(model.listReportRequest)
+    #expect(request.kind == .list && request.targetId == UITestSharingGateway.listId)
+    #expect(request.title == "Signaler la liste «\u{00A0}Courses de la semaine\u{00A0}»\u{00A0}?")
+    #expect(request.person?.name == "Hadrien")
+
+    await model.moderate(request, .reportAndBlock)
+    #expect(model.didLeave)
+    #expect(center.notice?.hasPrefix(ModerationTexts.reported) == true)
+    #expect(await gateway.blockedUsers == [hadrien])
+  }
+
+  /// Le propriétaire bloque Tom : Tom quitte la liste, la feuille reste ouverte.
+  @Test func theOwnerBlocksAMember() async throws {
+    let gateway = UITestSharingGateway(scenario: .owner, reportError: nil)
+    let center = center(gateway, me: hadrien)
+    let model = await sheet(center)
+    #expect(model.listReportRequest == nil)
+    let tomRow = try #require(model.members.first { $0.userId == tom })
+
+    await model.moderate(model.blockRequest(for: tomRow), .block)
+    #expect(model.toast == "Vous avez bloqué Tom.")
+    #expect(!model.didLeave)
+    #expect(model.members.map(\.name) == ["Hadrien", "Léa"])
+  }
+
+  @Test(arguments: [
+    ("report_limit", ModerationTexts.reportLimitError), ("offline", ModerationTexts.offlineError),
+    ("not_found", ModerationTexts.reportFailedError),
+  ])
+  func refusalsAreShown(error: String, message: String) async throws {
+    let gateway = UITestSharingGateway(scenario: .viewer, reportError: error)
+    let center = center(gateway, me: tom)
+    let model = await sheet(center)
+    let leaRow = try #require(model.members.first { $0.userId == lea })
+    await model.moderate(model.reportRequest(for: leaRow), .report)
+    #expect(model.toast == message)
+    #expect(model.busy.isEmpty)
+  }
+
+  /// Léa signale et bloque l'expéditeur depuis la carte : l'invitation disparaît.
+  @Test func reportingAndBlockingFromAnInvitation() async throws {
+    let gateway = UITestSharingGateway(scenario: .invitation, reportError: nil)
+    let center = center(gateway, me: lea)
+    await center.loadInvitations()
+    let invitation = try #require(center.invitations.first)
+    let card = center.makeCard(for: invitation)
+    #expect(card.canReport)
+    // `my_invitations` ne donne pas l'expéditeur : seul « Signaler et bloquer » le bloque, côté serveur.
+    #expect(card.inviter == ModerationRequest.Person(userId: nil, name: "Hadrien"))
+
+    let request = ModerationRequest.report(.invitation, targetId: invitation.id, subject: nil, person: card.inviter)
+    #expect(request.title == "Signaler cette invitation\u{00A0}?")
+    #expect(await center.perform(request, choice: .report) == .done(blocked: false))
+    #expect(center.invitations.count == 1)
+
+    #expect(await center.perform(request, choice: .reportAndBlock) == .done(blocked: true))
+    #expect(center.invitations.isEmpty)
+    #expect(await gateway.blockedUsers == [hadrien])
+  }
+
+  /// « Bloquer Hadrien » sur la carte : l'expéditeur est demandé à `invitation_sender`, puis bloqué.
+  @Test func blockingFromAnInvitationAsksForTheSender() async throws {
+    let gateway = UITestSharingGateway(scenario: .invitation, reportError: nil)
+    let center = center(gateway, me: lea)
+    await center.loadInvitations()
+    let invitation = try #require(center.invitations.first)
+    let card = center.makeCard(for: invitation)
+    let request = ModerationRequest.block(card.inviter, from: .invitation, targetId: invitation.id)
+    #expect(request.title == "Bloquer Hadrien\u{00A0}?")
+    #expect(await center.perform(request, choice: .block) == .done(blocked: true))
+    #expect(center.invitations.isEmpty)
+    #expect(await gateway.blockedUsers == [hadrien])
+    #expect(await gateway.reports.isEmpty)
+  }
+
+  /// Invitation déjà traitée : `invitation_sender` répond `not_found`, le blocage échoue proprement.
+  @Test func blockingAGoneInvitationFails() async {
+    let gateway = UITestSharingGateway(scenario: .invitation, reportError: nil)
+    let center = center(gateway, me: lea)
+    let request = ModerationRequest.block(
+      ModerationRequest.Person(userId: nil, name: "Quelqu'un"), from: .invitation, targetId: UUID())
+    #expect(await center.perform(request, choice: .block) == .failed(ModerationTexts.blockFailedError))
+  }
+}
+
+// MARK: - Suggestions du catalogue
+
+@MainActor
+@Suite(.serialized) struct ReportedSuggestionTests {
+  private let defaults: UserDefaults
+  private let container: ModelContainer
+  private let context: ModelContext
+  private let lists: SwiftDataListRepository
+  private let productId = UUID()
+
+  init() throws {
+    let suite = "moderation-tests-\(UUID().uuidString)"
+    defaults = try #require(UserDefaults(suiteName: suite))
+    defaults.removePersistentDomain(forName: suite)
+    container = try PersistenceStack.makeContainer(storage: .inMemory)
+    context = container.mainContext
+    lists = SwiftDataListRepository(context: context)
+    context.insert(Product(id: productId, name: "Yakitori", normalizedName: "yakitori", categoryId: "deli"))
+    try context.save()
+  }
+
+  private func screen(_ listId: UUID) throws -> ListDetailModel {
+    let model = ListDetailModel(
+      listId: listId, lists: lists, products: SwiftDataProductRepository(context: context),
+      categories: SwiftDataCategoryRepository(context: context), analyzer: try EntryAnalyzer(),
+      reportedProducts: ReportedProducts(defaults: defaults))
+    model.load()
+    model.input = "yak"
+    return model
+  }
+
+  @Test func aReportedProductLeavesTheSuggestionsForGood() throws {
+    let listId = try lists.createList(name: "Apéro", at: .now).id
+    let model = try screen(listId)
+    let suggestion = try #require(model.suggestions.first)
+    #expect(suggestion.label == "Yakitori" && suggestion.isFromCatalog)
+
+    model.hideReportedProduct(productId)
+    #expect(model.suggestions.isEmpty)
+    // Redémarrage : un nouvel écran relit l'ensemble persistant.
+    #expect(try screen(listId).suggestions.isEmpty)
+    #expect(ReportedProducts(defaults: defaults).reportedProductIds == [productId])
+  }
+
+  /// Un libellé déjà saisi par la personne vient de son historique : il n'a pas « Signaler » et reste proposé.
+  @Test func aLabelTypedBeforeIsNotReportable() throws {
+    let listId = try lists.createList(name: "Apéro", at: .now).id
+    let model = try screen(listId)
+    model.input = "Yakitori"
+    model.submit()
+    model.toggle(try #require(model.sections.first?.items.first))
+    model.input = "yak"
+    let suggestion = try #require(model.suggestions.first)
+    #expect(!suggestion.isFromCatalog)
+
+    model.hideReportedProduct(productId)
+    #expect(model.suggestions.map(\.label) == ["Yakitori"])
+  }
+}

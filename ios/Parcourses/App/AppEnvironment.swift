@@ -33,6 +33,8 @@ final class AppEnvironment {
   private let echoes: RecentItemWrites
   /// « Quitter la liste » : l'écran Liste revient à Mes listes sans annoncer un retrait.
   private let departures = ListDepartures()
+  /// Produits du catalogue signalés depuis l'appareil (#173), retirés des suggestions.
+  private let reportedProducts = ReportedProducts()
   /// « Cocher le suivant » de la Live Activity, branché sur `CheckNextItemRouter` au lancement.
   private(set) lazy var activityActions = ShoppingActivityActions(
     lists: lists, visits: visits, stores: stores, categories: categories, analyzer: entryAnalyzer,
@@ -205,7 +207,7 @@ final class AppEnvironment {
   func makeListDetailModel(listId: UUID) -> ListDetailModel {
     ListDetailModel(
       listId: listId, lists: lists, products: products, categories: categories, analyzer: entryAnalyzer,
-      accountId: accountId, departures: departures)
+      accountId: accountId, departures: departures, reportedProducts: reportedProducts)
   }
 
   /// Partage (#87, lot 87.4) : invitations, liens, feuille « Partager », signaux temps réel.

@@ -38,6 +38,8 @@ actor SupabaseGateway: RemoteGateway {
   private var categoryMap: CategoryMap?
   /// Edge Function `send-invitation` (#87) ; les tests d'intégration la lancent avec Deno, ailleurs que la pile.
   let sendInvitationURL: URL
+  /// Edge Function `report-content` (#173).
+  let reportContentURL: URL
   /// Edge Function `attest-device` (#137).
   let attestDeviceURL: URL
   /// Edge Function `review-sign-in` (#149), connexion du compte de revue des stores.
@@ -59,6 +61,7 @@ actor SupabaseGateway: RemoteGateway {
   ) {
     self.sendInvitationURL =
       sendInvitationURL ?? configuration.url.appending(path: "functions/v1/send-invitation")
+    reportContentURL = configuration.url.appending(path: "functions/v1/report-content")
     attestDeviceURL = configuration.url.appending(path: "functions/v1/attest-device")
     reviewSignInURL = configuration.url.appending(path: "functions/v1/review-sign-in")
     self.invitationLinks = invitationLinks
