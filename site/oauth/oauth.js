@@ -80,10 +80,22 @@
    const row=document.createElement('div');row.className='calendar';
    const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.dataset.calendar=cal.id;
    label.append(check,document.createTextNode(cal.name));row.append(label);
-   const select=document.createElement('select');select.setAttribute('aria-label','Droits pour '+cal.name);
-   const read=new Option('Lecture seule','read');select.add(read);
-   if(cal.role!=='viewer')select.add(new Option('Lecture et modification des plats','write'));
-   row.append(select);q('calendars').append(row);
+   // Écriture proposée par défaut ; un calendrier que l'utilisateur n'a qu'en lecture ne propose pas de choix.
+   // La phrase sous le menu dit ce que l'assistant pourra faire avec le droit choisi.
+   const rights=flow.calendarRights(cal.role),effect=document.createElement('p');
+   effect.className='right';effect.id='right-'+cal.id;
+   if(rights.length>1){
+    const select=document.createElement('select');select.setAttribute('aria-label','Droits pour '+cal.name);
+    select.setAttribute('aria-describedby',effect.id);
+    for(const right of rights)select.add(new Option(right.label,right.value));
+    select.value=rights[0].value;effect.textContent=rights[0].effect;
+    select.addEventListener('change',()=>{effect.textContent=rights.find(right=>right.value===select.value).effect;});
+    row.append(select);
+   }else{
+    effect.textContent='Lecture seule, car vous ne pouvez vous-même que consulter ce calendrier. '+rights[0].effect;
+   }
+   row.append(effect);
+   q('calendars').append(row);
   }
   say(calendars.length?'Votre accord concerne uniquement les calendriers cochés.':'Créez d’abord un calendrier dans l’app, puis recommencez la connexion.');
   watchDeadline();
@@ -113,7 +125,7 @@
  q('approve').addEventListener('click',()=>guarded(async()=>{
   consentError('');
   if(isExpired())throw new Error('Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent.');
-  const calendars=Array.from(q('calendars').querySelectorAll('input:checked')).map(check=>({id:check.dataset.calendar,writable:check.closest('.calendar').querySelector('select').value==='write'}));
+  const calendars=Array.from(q('calendars').querySelectorAll('input:checked')).map(check=>({id:check.dataset.calendar,writable:check.closest('.calendar').querySelector('select')?.value==='write'}));
   if(!calendars.length)throw new Error('Sélectionnez au moins un calendrier, ou refusez la demande.');
   await rpc('agent_grant',{client_id:details.client.client_id||details.client.id,calendars});
   const result=await api('/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId)+'/consent',{action:'approve'});redirect(result.redirect_url);
