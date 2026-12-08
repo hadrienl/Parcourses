@@ -3,14 +3,16 @@
 // Appelée chaque heure par pg_cron (job moderation-hourly, fonction moderation.request_digest, via pg_net), seulement
 // s'il y a un signalement à envoyer : POST avec Authorization: Bearer <MODERATION_DIGEST_SECRET>, corps ignoré. La
 // passerelle ne vérifie pas de JWT (verify_jwt = false) : le secret partagé, comparé en temps constant, est le seul
-// accès. Sans secret, sans clé de service ou sans destinataire configurés, la fonction refuse tout.
+// accès. Sans secret, sans clé de service ou sans destinataire configurés, la fonction refuse tout, avec la même
+// réponse 401 qu'un mauvais secret : un inconnu n'apprend pas si les secrets sont posés.
 //
 // Destinataire : secret MODERATION_EMAIL_TO, une adresse privée posée dans les secrets des Edge Functions. Elle n'est
 // écrite ni dans le dépôt, ni dans une réponse, ni dans les journaux.
-// Lit moderation_digest (clé de service : jamais d'adresse e-mail, des ids de comptes et la photo), envoie un seul
-// e-mail, puis note les signalements envoyés (moderation_digest_sent). Un envoi refusé n'est pas noté : les signalements
-// repartent l'heure suivante. Une note perdue après un envoi accepté : la clé d'idempotence de Resend (les ids envoyés)
-// empêche le second e-mail pendant 24 h. Réponse 200 { reports } (nombre de signalements envoyés).
+// Lit moderation_digest (clé de service : jamais d'adresse e-mail, des ids de comptes et la photo), un lot figé dont
+// le contenu ne change pas tant qu'il n'est pas noté envoyé ; envoie un seul e-mail, puis note le lot
+// (moderation_digest_sent). Un envoi refusé n'est pas noté : le même lot repart l'heure suivante. Une note perdue après
+// un envoi accepté : le même lot repart à l'identique, avec la même clé d'idempotence (l'id du lot), et Resend ne
+// l'envoie pas une seconde fois dans les 24 h. Réponse 200 { reports } (nombre de signalements envoyés).
 // Mots du catalogue en quarantaine (#173 §12) : regroupés par mot, chacun avec un lien vers la page de confirmation du
 // site (APPROVE_URL, jeton dans le fragment). La page n'agit qu'au clic sur son bouton : un préchargement du lien ne
 // change rien. Les jetons ne sont jamais journalisés.
@@ -46,7 +48,8 @@ export type QuarantinedProduct = {
   token: string;
 };
 
-export type Digest = { reports: Report[]; products?: QuarantinedProduct[] };
+// batch_id : id du lot figé (nul s'il n'y a rien à envoyer) ; created_at : date du lot, en tête de l'e-mail.
+export type Digest = { batch_id?: string | null; created_at?: string; reports: Report[]; products?: QuarantinedProduct[] };
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -129,7 +132,8 @@ function commandLines(report: Report): string[] {
       lines.push("-- (un prénom : bannir ou supprimer le compte ci-dessous)");
       break;
     default:
-      lines.push(`select catalog.unpublish_product('${target}');`);
+      // Mot resté visible (plafond de quarantaines atteint) ou déjà traité à la main.
+      lines.push(`select moderation.ban_product('${target}');`);
   }
   if (report.reported_user_id) {
     const user = report.reported_user_id;
@@ -185,15 +189,19 @@ function productLines(product: QuarantinedProduct, approveUrl: string): string[]
   ];
 }
 
-export function digestMail(to: string, digest: Digest, now = new Date(), approveUrl = APPROVE_URL): Mail {
+export function digestMail(to: string, digest: Digest, approveUrl = APPROVE_URL): Mail {
   const count = digest.reports.length;
   const products = digest.products ?? [];
-  // Les signalements de produits sont regroupés par mot ; les autres sont détaillés un par un.
-  const others = digest.reports.filter((report) => report.kind !== "product");
+  // Les signalements d'un mot en quarantaine sont regroupés par mot ; tous les autres sont détaillés un par un, dont
+  // ceux d'un mot resté visible (plafond atteint) ou déjà traité.
+  const grouped = new Set(products.map((product) => product.product_id));
+  const others = digest.reports.filter((report) => report.kind !== "product" || !grouped.has(report.target_id));
+  const first = products.reduce((min, p) => (p.quarantined_at < min ? p.quarantined_at : min), products[0]?.quarantined_at ?? "");
+  const last = products.reduce((max, p) => (p.quarantined_at > max ? p.quarantined_at : max), "");
   const subject = `[Parcourses] Signalements : ${count} nouveau${count > 1 ? "x" : ""}` +
     (products.length ? `, ${products.length} mot${products.length > 1 ? "s" : ""} en quarantaine` : "");
   const text = [
-    `Récapitulatif du ${dateFr(now)}.`,
+    `Récapitulatif du ${dateFr(digest.created_at ?? new Date())}.`,
     "À traiter sous 24 h après chaque signalement.",
     "",
     ...(products.length
@@ -202,6 +210,13 @@ export function digestMail(to: string, digest: Digest, now = new Date(), approve
         "Sans réapprobation, chacun est banni au bout de 30 jours.",
         "",
         ...products.flatMap((product) => productLines(product, approveUrl)),
+        ...(products.length > 1
+          ? [
+            "Signalement en masse ? Tout réapprouver d'un coup (éditeur SQL) :",
+            `  select moderation.approve_quarantined('${first}', '${last}');`,
+            "",
+          ]
+          : []),
       ]
       : []),
     ...(others.length ? [`== Autres signalements (${others.length}) ==`, "", ...others.flatMap(reportLines)] : []),
@@ -229,14 +244,6 @@ async function sameSecret(given: string, expected: string): Promise<boolean> {
   return diff === 0;
 }
 
-// Clé d'idempotence de Resend : les ids envoyés, triés. Le même récapitulatif renvoyé dans les 24 h ne part pas deux fois.
-async function idempotencyKey(ids: string[]): Promise<string> {
-  const bytes = new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode([...ids].sort((a, b) => a.localeCompare(b)).join(","))),
-  );
-  return `moderation-digest/${Array.from(bytes.slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("")}`;
-}
-
 export async function runDigest(
   request: Request,
   config: DigestConfig,
@@ -244,8 +251,11 @@ export async function runDigest(
   send: (mail: Mail, options: DeliveryOptions) => Promise<boolean> = deliver,
 ): Promise<Response> {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  if (!config.url || !config.key || !config.secret || !config.to) return json({ error: "misconfigured" }, 500);
   const authorization = request.headers.get("Authorization") ?? "";
+  if (!config.url || !config.key || !config.secret || !config.to) {
+    console.error("moderation-digest : configuration incomplète");
+    return json({ error: "unauthorized" }, 401);
+  }
   if (!authorization.startsWith("Bearer ") || !(await sameSecret(authorization.slice(7), config.secret))) {
     return json({ error: "unauthorized" }, 401);
   }
@@ -272,13 +282,14 @@ export async function runDigest(
     console.error("moderation-digest : lecture impossible (réseau)");
     return json({ error: "digest_failed" }, 502);
   }
-  const ids = digest.reports.map((report) => report.id);
-  if (ids.length === 0) return json({ reports: 0 });
+  const count = digest.reports?.length ?? 0;
+  if (count === 0 || !digest.batch_id) return json({ reports: 0 });
 
-  const delivered = await send(digestMail(config.to, digest, new Date(), config.approveUrl || APPROVE_URL), {
+  const delivered = await send(digestMail(config.to, digest, config.approveUrl || APPROVE_URL), {
     label: "moderation-digest",
     localSender: "signalements@parcourses.local",
-    idempotencyKey: await idempotencyKey(ids),
+    // Le lot ne change pas d'un essai à l'autre : même contenu, même clé.
+    idempotencyKey: `moderation-digest/${digest.batch_id}`,
   });
   // Refusé : rien n'est noté, les signalements repartent l'heure suivante.
   if (!delivered) return json({ error: "send_failed" }, 502);
@@ -286,14 +297,14 @@ export async function runDigest(
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1000));
     try {
-      const marked = await rpc("moderation_digest_sent", { p_report_ids: ids });
+      const marked = await rpc("moderation_digest_sent", { p_batch_id: digest.batch_id });
       await marked.body?.cancel();
-      if (marked.ok) return json({ reports: ids.length });
+      if (marked.ok) return json({ reports: count });
     } catch {
       // Réseau : nouvel essai.
     }
   }
-  // Envoyé mais pas noté : renvoyé l'heure suivante, sans second e-mail grâce à la clé d'idempotence.
+  // Envoyé mais pas noté : le même lot repart l'heure suivante, sans second e-mail grâce à la clé d'idempotence.
   console.error("moderation-digest : envoi non noté");
-  return json({ error: "mark_failed", reports: ids.length }, 502);
+  return json({ error: "mark_failed", reports: count }, 502);
 }

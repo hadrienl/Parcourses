@@ -3,7 +3,7 @@
 -- les deux sens, réservé à la clé de service, compte de revue, suppression des comptes.
 begin;
 \ir 00_helpers.psql
-select plan(123);
+select plan(127);
 
 create or replace function tests.email_user(p_email text, p_name text) returns uuid language plpgsql as $$
 declare v_id uuid := tests.create_user(p_email);
@@ -77,7 +77,7 @@ from unnest(array['public.block_user(uuid)', 'public.report_content(text, uuid, 
 select ok(has_function_privilege('service_role', f, 'EXECUTE') and not has_function_privilege('authenticated', f, 'EXECUTE')
           and not has_function_privilege('anon', f, 'EXECUTE'), f || ' : clé de service seulement')
 from unnest(array['public.invitation_mail_muted(text, uuid, text)', 'public.moderation_digest(integer)',
-                  'public.moderation_digest_sent(uuid[])']) as f;
+                  'public.moderation_digest_sent(uuid)']) as f;
 select ok(not has_function_privilege('service_role', 'moderation.request_digest()', 'EXECUTE')
           and not has_function_privilege('authenticated', 'moderation.request_digest()', 'EXECUTE'),
   'moderation.request_digest : job pg_cron seulement');
@@ -287,19 +287,28 @@ select ok(not exists (select 1 from menus.members where calendar_id = '00000000-
 select ok(exists (select 1 from public.list_members where list_id = '00000000-0000-4000-8000-000000173003' and user_id = :'a'),
   'Alice reste dans la liste de Claire');
 
--- 8. Récapitulatif horaire (clé de service) : signalements ouverts pas encore envoyés, notés après l'envoi.
+-- 8. Récapitulatif horaire (clé de service) : lots figés de signalements ouverts pas encore envoyés, notés après
+-- l'envoi. Un lot en attente est rendu à l'identique (clé d'idempotence de Resend stable).
 select set_config('role', 'service_role', true);
-select ok(public.moderation_digest() -> 'reports' @> jsonb_build_array(jsonb_build_object('id', :'r1')),
+select public.moderation_digest(1) as d1 \gset
+select is(jsonb_array_length((:'d1'::jsonb) -> 'reports'), 1, 'au plus p_limit signalements');
+select is(public.moderation_digest(), :'d1'::jsonb, 'lot en attente : rendu à l''identique (même id, même contenu)');
+select is(public.moderation_digest_sent((:'d1'::jsonb ->> 'batch_id')::uuid), 1, 'envoi noté');
+select is(public.moderation_digest_sent((:'d1'::jsonb ->> 'batch_id')::uuid), 0, 'noté une seule fois');
+select public.moderation_digest() as d2 \gset
+select isnt(:'d2'::jsonb ->> 'batch_id', :'d1'::jsonb ->> 'batch_id', 'lot suivant : nouvel id');
+select ok(((:'d1'::jsonb) -> 'reports') || ((:'d2'::jsonb) -> 'reports') @> jsonb_build_array(jsonb_build_object('id', :'r1')),
   'récapitulatif : signalement à envoyer');
-select is((select e ->> 'reported_user_id' from jsonb_array_elements(public.moderation_digest() -> 'reports') as e
+select is((select e ->> 'reported_user_id'
+           from jsonb_array_elements(((:'d1'::jsonb) -> 'reports') || ((:'d2'::jsonb) -> 'reports')) as e
            where e ->> 'id' = :'r1'), :'b', 'ids des comptes');
-select ok(not (public.moderation_digest()::text ~ '@'), 'aucune adresse e-mail');
-select is(jsonb_array_length(public.moderation_digest(1) -> 'reports'), 1, 'au plus p_limit signalements');
-select is(public.moderation_digest_sent(array[:'r1']::uuid[]), 1, 'envoi noté');
-select is(public.moderation_digest_sent(array[:'r1']::uuid[]), 0, 'noté une seule fois');
-select ok(not (public.moderation_digest() -> 'reports' @> jsonb_build_array(jsonb_build_object('id', :'r1'))),
-  'envoyé : plus dans le récapitulatif');
+select ok(not ((:'d1' || :'d2') ~ '@'), 'aucune adresse e-mail');
+select ok(public.moderation_digest_sent((:'d2'::jsonb ->> 'batch_id')::uuid) > 0, 'second lot noté');
+select is(public.moderation_digest(), '{"batch_id": null, "reports": [], "products": []}'::jsonb,
+  'tout est envoyé : rien à envoyer, aucun lot');
 reset role;
+select ok(not exists (select 1 from moderation.digest_batches where payload is not null),
+  'lots notés : contenu et jetons en clair effacés');
 select ok(not moderation.request_digest(), 'sans secret dans Vault : aucun appel');
 select ok(exists (select 1 from cron.job where jobname = 'moderation-hourly' and schedule = '7 * * * *'),
   'job pg_cron horaire');

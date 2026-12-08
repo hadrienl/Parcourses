@@ -387,7 +387,7 @@ isOneToOne: false
 { Args: { "p_limit"?: number }; Returns: Json
                            },
 "moderation_digest_sent":
-{ Args: { "p_report_ids": (string)[] }; Returns: number
+{ Args: { "p_batch_id": string }; Returns: number
                            },
 "moderation_preview":
 { Args: { "p_token": string }; Returns: Json

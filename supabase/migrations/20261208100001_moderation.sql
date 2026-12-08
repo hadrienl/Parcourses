@@ -277,11 +277,13 @@ $$;
 --                { display_name, list_or_calendar_name } (une liste ou un calendrier en commun) ;
 --   product    : un produit publié du catalogue, ou déjà suivi par la modération (en quarantaine, approuvé, banni),
 --                ouvert aussi aux comptes anonymes ; pas d'auteur ; { name, category_id }. Quarantaine (#173 §12,
---                moderation.review_product) : un premier signalement masque le mot pour tous ; sur un mot approuvé
+--                moderation.review_product) : un premier signalement masque le mot pour tous (au plus 20 mots sur
+--                24 h glissantes, tous comptes confondus ; au-delà, le mot reste visible) ; sur un mot approuvé
 --                (ou du catalogue de départ) ou banni, le signalement est enregistré déjà clos et n'est jamais
 --                envoyé. La réponse est la même dans tous les cas.
 -- Idempotente : la même cible signalée à nouveau par le même compte, tant que le premier signalement n'est pas clos,
--- renvoie l'id existant (sans compter dans le plafond ; le blocage demandé est tout de même appliqué).
+-- renvoie l'id existant (sans compter dans le plafond ; le blocage demandé est tout de même appliqué). Pour un
+-- produit, même clos : le signalant n'apprend pas l'état du mot.
 -- Au plus 20 signalements par compte et par jour (Europe/Paris). Renvoie l'id du signalement.
 -- Erreurs (P0001, message exact) : invalid_kind, not_found (appelant non connecté, cible absente ou invisible),
 -- invalid_block (p_block pour un produit), report_limit.
@@ -316,8 +318,13 @@ begin
   -- Signalement déjà ouvert de cette cible par ce compte : même id, sans nouveau contrôle de visibilité (une reprise
   -- après « Signaler et bloquer » ne voit plus la liste), sans doublon ni compte dans le plafond. Le blocage demandé
   -- n'est appliqué qu'aux conditions de block_user (déjà bloqué, ou encore un partage ou une invitation en commun).
+  -- Produit : même un signalement clos (mot approuvé ou banni) rend son id, comme un signalement ouvert d'un mot en
+  -- quarantaine. Un second signalement du même mot par le même compte ne dit rien de l'état du mot.
   select r.id, r.reported_user_id into v_id, v_reported from moderation.reports as r
-  where r.reporter_id = v_me and r.kind = p_kind and r.target_id = p_target_id and r.resolved_at is null
+  where r.reporter_id = v_me and r.kind = p_kind and r.target_id = p_target_id
+    and (r.resolved_at is null or p_kind = 'product')
+  order by r.resolved_at is null desc, r.created_at desc, r.id
+  limit 1
   for update;
   if v_id is not null then
     if v_block and v_reported is not null and v_reported <> v_me and (
