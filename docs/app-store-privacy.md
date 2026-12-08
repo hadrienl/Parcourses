@@ -1,6 +1,7 @@
 # App Store : étiquettes de confidentialité (« Confidentialité de l'app »)
 
-Lot 87.8 (#87), état du code au 16 novembre 2026 (`main` à `8fde13e`). Ce document propose les réponses à donner dans
+Lot 87.8 (#87), état du code au 16 novembre 2026 (`main` à `8fde13e`), complété le 8 décembre 2026 pour les menus et
+l'accès des assistants IA (#158, `main` à `b67ff05`). Ce document propose les réponses à donner dans
 App Store Connect, à la rubrique *Confidentialité de l'app*. Il suit la même analyse que la section « Sécurité des
 données » de Google Play (`docs/play-data-safety.md`) et le manifeste `ios/Parcourses/PrivacyInfo.xcprivacy`, que
 vérifie `PrivacyManifestTests` (`ios/ParcoursesTests/AccessibilityTests.swift`).
@@ -25,9 +26,9 @@ personnalisation, ni marketing.
 
 | Catégorie App Store | Type | Clé du manifeste | Ce que c'est dans Parcourses |
 | --- | --- | --- | --- |
-| Coordonnées | Adresse e-mail | `NSPrivacyCollectedDataTypeEmailAddress` | L'adresse du compte, facultative (connexion par code, #87), et celle d'une personne invitée à une liste |
+| Coordonnées | Adresse e-mail | `NSPrivacyCollectedDataTypeEmailAddress` | L'adresse du compte, facultative (connexion par code, #87), et celle d'une personne invitée à une liste ou à un calendrier de menus |
 | Coordonnées | Nom | `NSPrivacyCollectedDataTypeName` | Le prénom, facultatif, montré aux membres des listes partagées |
-| Contenu utilisateur | Autre contenu utilisateur | `NSPrivacyCollectedDataTypeOtherUserContent` | Listes, libellés et quantités, partagés avec les membres invités |
+| Contenu utilisateur | Autre contenu utilisateur | `NSPrivacyCollectedDataTypeOtherUserContent` | Listes, libellés et quantités ; calendriers de menus et leurs recettes (#158) ; partagés avec les membres invités |
 | Identifiants | Identifiant utilisateur | `NSPrivacyCollectedDataTypeUserID` | UUID du compte Supabase (anonyme ou e-mail) |
 | Achats | Historique d'achats | `NSPrivacyCollectedDataTypePurchaseHistory` | Les articles cochés en magasin, pendant une visite |
 | Données d'utilisation | Interaction avec le produit | `NSPrivacyCollectedDataTypeProductInteraction` | Visites (magasin, début et fin) et ordre des coches |
@@ -68,8 +69,37 @@ Le serveur la vérifie et ne garde que la plateforme et la date, rattachées au 
 - Finalité : *App Functionality*, qui couvre explicitement la prévention de la fraude et la sécurité.
 - `PrivacyInfo.xcprivacy` : rien à ajouter. DeviceCheck n'est pas une API à raison obligatoire.
 
+## Menus et assistants IA (#158)
+
+Les calendriers de menus, leurs plats et leurs recettes relèvent d'`OtherUserContent`, l'adresse d'une personne invitée
+à un calendrier d'`EmailAddress` : aucun type nouveau, et le manifeste ne change pas. L'app n'embarque aucune IA et
+n'envoie rien à un service d'IA.
+
+Les recettes sont écrites par un assistant IA externe (Claude, ChatGPT, Codex…) que l'utilisateur connecte lui-même au
+serveur MCP `menus-mcp` (`docs/weekly-menus.md`). Ce n'est ni un sous-traitant ni un partenaire au sens des étiquettes
+d'Apple : c'est l'utilisateur qui choisit l'assistant, et les données ne lui parviennent qu'à sa demande. La règle
+5.1.2(i) de l'App Review demande en revanche un consentement explicite avant de partager des données personnelles avec
+une IA tierce. Ce que fait le code :
+
+- **Consentement** : page `https://parcourses.hadrien.eu/oauth/` (serveur OAuth de Supabase Auth, code d'autorisation et PKCE). Connexion par code
+  e-mail à un compte existant, nom de l'assistant affiché, aucun calendrier coché d'avance, « Refuser » possible
+  (`site/oauth/oauth.js`).
+- **Droits** : par calendrier, « Lecture seule » ou « Lecture et modification des plats » (`menus.agent_grants`). Le
+  jeton OAuth prend le rôle isolé `menu_agent` (`menus_access_token_hook`), qui n'a que `menus_execute`, limité à six
+  actions sur les plats (`calendars_list`, `entries_list`, `entry_get`, `entry_create`, `entry_update`, `entry_delete`).
+  Ni listes, ni adresse, ni partage, ni courses, ni suppression de compte. Les droits sont l'intersection du
+  consentement et du rôle actuel dans le calendrier, revérifiés à chaque appel (`menus.access`).
+- **Révocation** : « Menus » › « Agents autorisés » › « Révoquer » (iOS `MenusView.swift`, Android `MenusScreen.kt`) :
+  action `agent_revoke`, qui retire le consentement OAuth et toutes les autorisations de cet assistant. La suppression
+  du compte les retire aussi (cascade).
+
+La politique de confidentialité (`/confidentialite/`, section « Les assistants IA ») décrit ces trois points et nomme
+les services externes.
+
 ## Points à revoir si le code change
 
 - Ajouter des notifications push : le jeton d'appareil devient un identifiant à déclarer.
 - Ajouter un rapport de plantage (Crashlytics, Sentry…) : déclarer « Diagnostics ».
 - Enregistrer la position : déclarer « Localisation », et revoir #9 §15.
+- Faire appeler une IA par l'app ou par le serveur (génération de recettes, par exemple) : ce serait un partage avec
+  un tiers choisi par nous, à déclarer, avec un consentement dans l'app avant tout envoi (5.1.2(i)).
