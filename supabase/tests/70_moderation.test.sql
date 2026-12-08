@@ -277,7 +277,7 @@ select is(public.report_mail(:'r1') ->> 'already_notified', 'true', 'après l''e
 select is(public.report_mail(:'r1') ->> 'reported_user_id', :'b', 'ids des comptes');
 select ok(not (public.report_mail(:'r1')::text ~ '@'), 'aucune adresse e-mail');
 select ok(public.report_mail(gen_random_uuid()) is null, 'id inconnu : nul');
-select tests.clear_authentication();
+reset role;
 
 -- 9. Côté équipe : clore.
 select ok(moderation.resolve_report(:'r1', 'dismissed'), 'clos');
