@@ -1,10 +1,11 @@
 // Bout en bout (#173) : signaler et bloquer.
 // - l'Edge Function report-content, lancée avec Deno contre la pile locale, enregistre le signalement (RPC
-//   report_content avec le JWT), lit report_mail avec la clé de service et écrit à l'équipe (Mailpit) ;
+//   report_content avec le JWT) ; l'Edge Function moderation-digest, appelée comme par pg_cron (secret partagé),
+//   l'envoie dans le récapitulatif à l'équipe (Mailpit), une seule fois ;
 // - « Signaler et bloquer » fait quitter la liste du propriétaire bloqué ;
 // - une nouvelle invitation du propriétaire bloqué est muette : send-invitation répond sent = true, mais aucun e-mail
 //   ne part et l'invitation n'apparaît pas chez la personne qui a bloqué ;
-// - un second signalement de la même cible rend le même id, sans second e-mail.
+// - un second récapitulatif sans nouveau signalement n'envoie rien.
 //
 // Prérequis : Supabase local démarré avec Mailpit (`supabase start`).
 //
@@ -58,7 +59,19 @@ Deno.test("signaler et bloquer : e-mail à l'équipe, sortie de la liste, invita
   const call = client(stack);
   const team = address("team-173");
   const invite = await startFunction(stack, "send-invitation", 54990, { SEND_INVITATION_PORT: "54990" });
-  const report = await startFunction(stack, "report-content", 54991, { REPORT_CONTENT_PORT: "54991", REPORTS_TO: team });
+  const report = await startFunction(stack, "report-content", 54991, { REPORT_CONTENT_PORT: "54991" });
+  const digestSecret = crypto.randomUUID();
+  const digest = await startFunction(stack, "moderation-digest", 54992, {
+    MODERATION_DIGEST_PORT: "54992",
+    MODERATION_DIGEST_SECRET: digestSecret,
+    MODERATION_EMAIL_TO: team,
+  });
+  const runDigest = async () => {
+    const response = await fetch(digest.url, { method: "POST", headers: { Authorization: `Bearer ${digestSecret}` } });
+    const body = await response.json();
+    assert(response.ok, `récapitulatif : ${response.status} ${JSON.stringify(body)}`);
+    return body as { reports: number };
+  };
   const hadrien = await emailAccount(stack, "owner-173", "Hadrien");
   const lea = await emailAccount(stack, "member-173", "Léa");
   try {
@@ -107,8 +120,12 @@ Deno.test("signaler et bloquer : e-mail à l'équipe, sortie de la liste, invita
     const reportedBody = await reported.json();
     assert(reported.ok && typeof reportedBody.report_id === "string" && reportedBody.notified === true,
       `signalement : ${reported.status} ${JSON.stringify(reportedBody)}`);
+    assert(await mailCount(stack.mailpit, team) === 0, "e-mail parti avant le récapitulatif");
+    const first = await runDigest();
+    assert(first.reports >= 1, `récapitulatif vide : ${JSON.stringify(first)}`);
     const mail = await mailSentTo(stack.mailpit, team, reportedAt);
-    assert(mail.subject === "[Parcourses] Signalement : liste « Apéro de samedi »", `objet : ${mail.subject}`);
+    assert(mail.subject.startsWith("[Parcourses] Signalements : "), `objet : ${mail.subject}`);
+    assert(mail.text.includes("liste « Apéro de samedi »"), `e-mail : ${mail.text}`);
     assert(mail.text.includes("Lait") && mail.text.includes("Bloqué aussi : oui"), `e-mail : ${mail.text}`);
     assert(mail.text.includes(hadrien.user.id) && mail.text.includes(lea.user.id), "ids des comptes absents");
     assert(!mail.text.includes(hadrien.email) && !mail.text.includes(lea.email), "une adresse e-mail est dans le signalement");
@@ -143,11 +160,13 @@ Deno.test("signaler et bloquer : e-mail à l'équipe, sortie de la liste, invita
     // Attente bornée : l'e-mail muet serait parti en même temps que la réponse.
     await new Promise((resolve) => setTimeout(resolve, 1500));
     assert(await mailCount(stack.mailpit, lea.email) === leaMails, "l'invitation muette a envoyé un e-mail");
+    assert((await runDigest()).reports === 0, "signalement renvoyé");
     assert(await mailCount(stack.mailpit, team) === 1, "plusieurs e-mails pour un signalement");
   } finally {
     await forget(call, hadrien.access_token);
     await forget(call, lea.access_token);
     await invite.stop();
     await report.stop();
+    await digest.stop();
   }
 });

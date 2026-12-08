@@ -3,7 +3,7 @@
 -- les deux sens, réservé à la clé de service, compte de revue, suppression des comptes.
 begin;
 \ir 00_helpers.psql
-select plan(121);
+select plan(123);
 
 create or replace function tests.email_user(p_email text, p_name text) returns uuid language plpgsql as $$
 declare v_id uuid := tests.create_user(p_email);
@@ -76,8 +76,11 @@ select ok(has_function_privilege('authenticated', f, 'EXECUTE') and not has_func
 from unnest(array['public.block_user(uuid)', 'public.report_content(text, uuid, boolean)']) as f;
 select ok(has_function_privilege('service_role', f, 'EXECUTE') and not has_function_privilege('authenticated', f, 'EXECUTE')
           and not has_function_privilege('anon', f, 'EXECUTE'), f || ' : clé de service seulement')
-from unnest(array['public.invitation_mail_muted(text, uuid, text)', 'public.report_mail(uuid)',
-                  'public.report_mail_sent(uuid)']) as f;
+from unnest(array['public.invitation_mail_muted(text, uuid, text)', 'public.moderation_digest(integer)',
+                  'public.moderation_digest_sent(uuid[])']) as f;
+select ok(not has_function_privilege('service_role', 'moderation.request_digest()', 'EXECUTE')
+          and not has_function_privilege('authenticated', 'moderation.request_digest()', 'EXECUTE'),
+  'moderation.request_digest : job pg_cron seulement');
 select ok(not has_function_privilege(r, f, 'EXECUTE'), f || ' fermée à ' || r)
 from unnest(array['anon', 'authenticated']) as r,
      unnest(array['moderation.resolve_report(uuid, text)', 'sharing.apply_block(uuid, uuid)',
@@ -159,22 +162,11 @@ select is(public.report_content('list', '00000000-0000-4000-8000-000000173001'),
 select tests.clear_authentication();
 delete from sharing.rate_counters where scope = 'report';
 
--- Plafonds globaux des e-mails à l'équipe (revue, point 1) : le signalement est enregistré, l'e-mail ne part pas.
-select ok((select mail_wanted from moderation.reports where id = :'rp'), 'premier signalement d''un produit : e-mail');
+-- Même produit, autre signalant : un autre signalement, regroupé dans le récapitulatif (plus de plafond global).
 select tests.authenticate_as(:'c');
 select public.report_content('product', '00000000-0000-4000-8000-0000001730f1') as rp2 \gset
 select tests.clear_authentication();
-select ok((select not mail_wanted from moderation.reports where id = :'rp2'),
-  'même produit, autre signalant, signalement ouvert : pas de second e-mail');
-insert into sharing.rate_counters (scope, subject, window_start, count)
-values ('report_mail', 'all', date_trunc('day', now(), 'Europe/Paris'), 50)
-on conflict (scope, subject, window_start) do update set count = 50;
-select tests.authenticate_as(:'a');
-select public.report_content('list', '00000000-0000-4000-8000-000000173003') as rcap \gset
-select tests.clear_authentication();
-select ok((select not mail_wanted from moderation.reports where id = :'rcap'),
-  'au-delà de 50 e-mails par jour, tous comptes : signalement enregistré sans e-mail');
-delete from sharing.rate_counters where scope like 'report%';
+select isnt(:'rp2'::uuid, :'rp'::uuid, 'même produit, autre signalant : autre signalement');
 
 -- 3. Avant le blocage : l'expéditeur est identifiable pour « Bloquer {prénom} ».
 select tests.authenticate_as(:'a');
@@ -295,16 +287,22 @@ select ok(not exists (select 1 from menus.members where calendar_id = '00000000-
 select ok(exists (select 1 from public.list_members where list_id = '00000000-0000-4000-8000-000000173003' and user_id = :'a'),
   'Alice reste dans la liste de Claire');
 
--- 8. E-mail à l'équipe (clé de service) : noté seulement après l'envoi, une seule fois.
+-- 8. Récapitulatif horaire (clé de service) : signalements ouverts pas encore envoyés, notés après l'envoi.
 select set_config('role', 'service_role', true);
-select is(public.report_mail(:'r1') ->> 'already_notified', 'false', 'e-mail à envoyer');
-select is(public.report_mail(:'r1') ->> 'already_notified', 'false', 'envoi non noté (refusé) : à envoyer encore');
-select public.report_mail_sent(:'r1');
-select is(public.report_mail(:'r1') ->> 'already_notified', 'true', 'après l''envoi noté : ne repart pas');
-select is(public.report_mail(:'r1') ->> 'reported_user_id', :'b', 'ids des comptes');
-select ok(not (public.report_mail(:'r1')::text ~ '@'), 'aucune adresse e-mail');
-select ok(public.report_mail(gen_random_uuid()) is null, 'id inconnu : nul');
+select ok(public.moderation_digest() -> 'reports' @> jsonb_build_array(jsonb_build_object('id', :'r1')),
+  'récapitulatif : signalement à envoyer');
+select is((select e ->> 'reported_user_id' from jsonb_array_elements(public.moderation_digest() -> 'reports') as e
+           where e ->> 'id' = :'r1'), :'b', 'ids des comptes');
+select ok(not (public.moderation_digest()::text ~ '@'), 'aucune adresse e-mail');
+select is(jsonb_array_length(public.moderation_digest(1) -> 'reports'), 1, 'au plus p_limit signalements');
+select is(public.moderation_digest_sent(array[:'r1']::uuid[]), 1, 'envoi noté');
+select is(public.moderation_digest_sent(array[:'r1']::uuid[]), 0, 'noté une seule fois');
+select ok(not (public.moderation_digest() -> 'reports' @> jsonb_build_array(jsonb_build_object('id', :'r1'))),
+  'envoyé : plus dans le récapitulatif');
 reset role;
+select ok(not moderation.request_digest(), 'sans secret dans Vault : aucun appel');
+select ok(exists (select 1 from cron.job where jobname = 'moderation-hourly' and schedule = '7 * * * *'),
+  'job pg_cron horaire');
 
 -- 9. Côté équipe : clore.
 select ok(moderation.resolve_report(:'r1', 'dismissed'), 'clos');

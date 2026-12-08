@@ -11,8 +11,8 @@
 --    Après le blocage, une invitation entre les deux comptes, dans un sens ou dans l'autre, est « muette » : la RPC
 --    répond comme d'habitude, mais l'invitation n'apparaît pas chez l'invité (my_invitations, menus.run('snapshot')),
 --    ne s'accepte pas, et les Edge Functions n'envoient pas l'e-mail (public.invitation_mail_muted, clé de service).
--- 4. RPC des apps : block_user, report_content (l'Edge Function report-content l'appelle avec le JWT de l'utilisateur,
---    puis lit report_mail avec la clé de service pour écrire à l'équipe).
+-- 4. RPC des apps : block_user, report_content (l'Edge Function report-content l'appelle avec le JWT de l'utilisateur).
+--    L'équipe est prévenue par le récapitulatif horaire (20261208100004_moderation_digest, #173 §12).
 -- 5. Côté équipe (rôle postgres, éditeur SQL) : moderation.resolve_report. Débloquer : supprimer la ligne de
 --    sharing.blocks (docs/hosted-supabase.md, « Modération »).
 
@@ -43,8 +43,7 @@ create table if not exists moderation.reports (
   reported_user_id  uuid references auth.users (id) on delete set null,
   snapshot          jsonb not null default '{}'::jsonb,
   blocked           boolean not null default false,
-  mail_wanted       boolean not null default true,  -- faux au-delà des plafonds globaux d'e-mails (report_content)
-  notified_at       timestamptz,  -- e-mail à l'équipe parti (report_mail_sent)
+  notified_at       timestamptz,  -- parti dans le récapitulatif horaire (moderation_digest_sent)
   resolved_at       timestamptz,
   resolution        text check (resolution in ('removed', 'banned', 'dismissed')),
   check ((resolved_at is null) = (resolution is null))
@@ -292,11 +291,6 @@ set search_path = ''
 as $$
 declare
   c_daily_per_account constant integer := 20;
-  -- E-mails à l'équipe, tous comptes confondus (#173, revue) : les comptes anonymes se créent à volonté et la clé
-  -- Resend est celle des invitations. Au-delà, le signalement est enregistré sans e-mail (notified = false), et la
-  -- requête « Signalements ouverts » de docs/hosted-supabase.md le retrouve.
-  c_daily_mails constant integer := 50;         -- signalements de listes, calendriers, invitations, membres
-  c_daily_product_mails constant integer := 20; -- signalements de produits (ouverts aux comptes anonymes)
   c_max_labels constant integer := 50;
   v_me uuid := (select auth.uid());
   v_block boolean := coalesce(p_block, false);
@@ -304,7 +298,6 @@ declare
   v_reported uuid;
   v_snapshot jsonb;
   v_id uuid;
-  v_mail boolean;
 begin
   if p_kind is null or p_kind not in ('list', 'calendar', 'invitation', 'member', 'product') then
     raise exception 'invalid_kind';
@@ -404,22 +397,9 @@ begin
   if not sharing.within_limit('report', v_me::text, 'day', c_daily_per_account) then
     raise exception 'report_limit';
   end if;
-  -- Un seul e-mail par produit tant qu'un signalement de ce produit est ouvert, quel que soit le signalant ; puis les
-  -- plafonds globaux du jour.
-  if p_kind = 'product' then
-    v_mail := not exists (
-      select 1 from moderation.reports as r
-      where r.kind = 'product' and r.target_id = p_target_id and r.resolved_at is null
-    );
-    if v_mail then
-      v_mail := sharing.within_limit('report_mail_product', 'all', 'day', c_daily_product_mails);
-    end if;
-  else
-    v_mail := sharing.within_limit('report_mail', 'all', 'day', c_daily_mails);
-  end if;
   -- Appel simultané pour la même cible : l'index unique garde le premier, dont l'id est rendu.
-  insert into moderation.reports as r (reporter_id, kind, target_id, reported_user_id, snapshot, blocked, mail_wanted)
-  values (v_me, p_kind, p_target_id, v_reported, v_snapshot, v_block, v_mail)
+  insert into moderation.reports as r (reporter_id, kind, target_id, reported_user_id, snapshot, blocked)
+  values (v_me, p_kind, p_target_id, v_reported, v_snapshot, v_block)
   on conflict (reporter_id, kind, target_id) where resolved_at is null do nothing
   returning r.id into v_id;
   if v_id is null then
@@ -502,54 +482,8 @@ begin
 end;
 $$;
 
--- Pour l'Edge Function report-content (clé de service seulement) : le signalement tel que l'équipe le reçoit par
--- e-mail. Jamais d'adresse e-mail : des ids de comptes seulement. already_notified : l'e-mail est déjà parti (signalement
--- renvoyé tel quel par report_content) ; il ne repart pas. mail_wanted : faux au-delà des plafonds globaux, l'e-mail ne
--- part pas. Nul si l'id est inconnu.
--- Le contrat (#173 §4) la nomme moderation.report_mail : elle est dans public parce que PostgREST n'expose pas le
--- schéma moderation (l'Edge Function l'appelle par /rest/v1/rpc), et reste fermée à anon et authenticated.
-create or replace function public.report_mail(p_report_id uuid)
-returns jsonb
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select jsonb_build_object(
-    'id', r.id,
-    'created_at', r.created_at,
-    'kind', r.kind,
-    'target_id', r.target_id,
-    'reporter_id', r.reporter_id,
-    'reported_user_id', r.reported_user_id,
-    'snapshot', r.snapshot,
-    'blocked', r.blocked,
-    'reporter_is_review_account', accounts.is_review_account(r.reporter_id),
-    'already_notified', r.notified_at is not null,
-    'mail_wanted', r.mail_wanted
-  )
-  from moderation.reports as r
-  where r.id = p_report_id;
-$$;
-
--- Après un envoi accepté par le fournisseur : l'e-mail ne repartira plus. Un envoi refusé n'est pas noté, il repart à
--- la reprise du signalement. Deux envois simultanés portent la même clé d'idempotence (Resend : un seul e-mail).
-create or replace function public.report_mail_sent(p_report_id uuid)
-returns void
-language sql
-volatile
-security definer
-set search_path = ''
-as $$
-  update moderation.reports as r set notified_at = now() where r.id = p_report_id and r.notified_at is null;
-$$;
-
 revoke all on function public.invitation_mail_muted(text, uuid, text) from public, anon, authenticated;
-revoke all on function public.report_mail(uuid) from public, anon, authenticated;
-revoke all on function public.report_mail_sent(uuid) from public, anon, authenticated;
 grant execute on function public.invitation_mail_muted(text, uuid, text) to service_role;
-grant execute on function public.report_mail(uuid) to service_role;
-grant execute on function public.report_mail_sent(uuid) to service_role;
 
 -- 5. Côté équipe (éditeur SQL, rôle postgres) : clore un signalement. removed : contenu retiré (liste supprimée,
 -- produit dépublié) ; banned : compte banni ; dismissed : sans suite. Renvoie faux si l'id est inconnu ou déjà clos.

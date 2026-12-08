@@ -445,7 +445,9 @@ Puis réactiver, et mettre à jour les consoles.
 
 ## Modération : signalements et blocages (#173)
 
-Exigence App Store 1.2 : un contenu signalé est examiné **sous 24 h**, à l'adresse `parcourses@hadrien.eu`.
+Exigence App Store 1.2 : un contenu signalé est examiné **sous 24 h**. Les signalements arrivent dans un récapitulatif
+horaire, à une adresse privée (secret `MODERATION_EMAIL_TO`), qui n'est écrite nulle part dans le dépôt. L'adresse
+publique de contact (`parcourses@hadrien.eu`, dans les apps et sur le site) ne change pas.
 
 ### 1. Mise en place
 
@@ -453,17 +455,30 @@ Exigence App Store 1.2 : un contenu signalé est examiné **sous 24 h**, à l'ad
 `send-calendar-invitation` ne trouvent pas `invitation_mail_muted` et n'envoient plus aucune invitation (`sent = false`).
 
 ```sh
-supabase db push                                   # migrations 20261208100001 à 20261208100003
-supabase secrets set REPORTS_TO=parcourses@hadrien.eu
-supabase functions deploy report-content send-invitation send-calendar-invitation
+supabase db push                                   # migrations 20261208100001 à 20261208100004
+openssl rand -hex 32                               # secret partagé du récapitulatif, noté pour les deux commandes
+supabase secrets set MODERATION_EMAIL_TO='<adresse privée>' MODERATION_DIGEST_SECRET='<secret>'
+supabase functions deploy report-content moderation-digest send-invitation send-calendar-invitation
 ```
 
-- `report-content` réutilise `RESEND_API_KEY` et `INVITATION_FROM`. Sans `REPORTS_TO`, elle écrit à
-  `parcourses@hadrien.eu`.
-- `report-content`, `send-invitation` et `send-calendar-invitation` lisent la clé de service
+Puis, dans l'éditeur SQL (Vault, comme pour `notify-inactive-accounts`) :
+
+```sql
+select vault.create_secret('https://<ref>.supabase.co/functions/v1/moderation-digest', 'moderation_digest_url');
+select vault.create_secret('<secret>', 'moderation_digest_secret');
+```
+
+- Le job pg_cron `moderation-hourly` (minute 7 de chaque heure) appelle `moderation-digest` s'il y a un signalement
+  à envoyer. Sans les deux secrets Vault, il n'appelle rien ; sans `MODERATION_EMAIL_TO` ou
+  `MODERATION_DIGEST_SECRET`, la fonction refuse tout (`misconfigured`) : les signalements attendent, rien n'est
+  perdu.
+- `moderation-digest` réutilise `RESEND_API_KEY` et `INVITATION_FROM`. `report-content` n'envoie plus d'e-mail.
+- `moderation-digest`, `send-invitation` et `send-calendar-invitation` lisent la clé de service
   (`SUPABASE_SECRET_KEYS`, sinon `SUPABASE_SERVICE_ROLE_KEY`), fournie d'office aux Edge Functions de l'hébergé. Sans
-  elle, aucun e-mail d'invitation ne part (`sent = false`), et un signalement est enregistré sans e-mail
-  (`notified = false`).
+  elle, aucun e-mail d'invitation ne part (`sent = false`), et aucun récapitulatif.
+- Vérifier après la mise en place : `select moderation.request_digest();` rend vrai s'il y a un signalement ouvert
+  (l'e-mail arrive dans la minute), et `select * from net._http_response order by created desc limit 1;` montre la
+  réponse de la fonction.
 - Compte de revue : la migration ne touche pas aux données déjà en place. Lancer une fois
   `select accounts.reset_review_account(false);` pour créer l'invitation en attente de Camille (sa liste
   « Pique-nique », valable 30 jours, renouvelée à chaque remise à zéro).
@@ -475,8 +490,9 @@ supabase functions deploy report-content send-invitation send-calendar-invitatio
 
 ### 2. Traiter un signalement
 
-Chaque e-mail « [Parcourses] Signalement : … » donne l'id du signalement, la photo du contenu (nom, jusqu'à
-50 libellés), les ids des comptes (jamais leurs adresses) et les commandes à lancer dans l'éditeur SQL :
+Chaque récapitulatif « [Parcourses] Signalements : N nouveaux » donne, pour chaque signalement, son id, la photo du
+contenu (nom, jusqu'à 50 libellés), les ids des comptes (jamais leurs adresses) et les commandes à lancer dans
+l'éditeur SQL :
 
 ```sql
 -- Signalements ouverts
@@ -504,11 +520,7 @@ Le compte signalé d'une liste est toujours son propriétaire, même si l'articl
 avant de bannir, vérifier qui l'a écrit (`select label, updated_by from public.list_items where list_id = '<liste>'
 order by created_at desc;`).
 
-Au-delà de 50 e-mails de signalement par jour (20 pour les produits, un seul par produit tant qu'un signalement en est
-ouvert), le signalement est enregistré sans e-mail (`mail_wanted` faux) : la requête « Signalements ouverts » le
-retrouve.
-
-L'e-mail part une seule fois par signalement (`moderation.reports.notified_at`, posé après un envoi accepté). S'il
-n'est pas parti (Resend en panne), il repart quand l'app renvoie le signalement ; sinon la requête « Signalements
-ouverts » le retrouve (`notified_at` nul).
+Un signalement part dans un seul récapitulatif (`moderation.reports.notified_at`, posé après un envoi accepté), 200 au
+plus par e-mail, les plus anciens d'abord. Un envoi refusé (Resend en panne) repart l'heure suivante. Les signalements
+en attente : `select count(*) from moderation.reports where resolved_at is null and notified_at is null;`.
 Purge un an après la clôture : lot 2 (pas encore de job).

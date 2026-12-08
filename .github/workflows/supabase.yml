@@ -106,7 +106,7 @@ jobs:
       - name: Edge Functions (tests unitaires, vérifications App Attest et Play Integrity, #137)
         run: |
           deno test --allow-read supabase/tests/functions/
-          deno test --allow-env supabase/functions/menus-mcp/protocol_test.ts supabase/functions/send-calendar-invitation/handler_test.ts supabase/functions/report-content/handler_test.ts
+          deno test --allow-env supabase/functions/menus-mcp/protocol_test.ts supabase/functions/send-calendar-invitation/handler_test.ts supabase/functions/report-content/handler_test.ts supabase/functions/moderation-digest/handler_test.ts
 
       - name: Test pgTAP des vecteurs learn/ à jour (#29)
         run: deno run --allow-read supabase/tests/vectors/gen_learn_tests.ts --check

@@ -380,6 +380,12 @@ isOneToOne: false
 "menus_execute":
 { Args: { "p_action": string,"p_args"?: Json }; Returns: Json
                            },
+"moderation_digest":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
+"moderation_digest_sent":
+{ Args: { "p_report_ids": (string)[] }; Returns: number
+                           },
 "my_invitations":
 { Args: Record<PropertyKey, never>; Returns: {
               "expires_at": string,"id": string,"inviter_name": string,"list_id": string,"list_name": string,"role": string
@@ -406,12 +412,6 @@ isOneToOne: false
                            },
 "report_content":
 { Args: { "p_block"?: boolean,"p_kind": string,"p_target_id": string }; Returns: string
-                           },
-"report_mail":
-{ Args: { "p_report_id": string }; Returns: Json
-                           },
-"report_mail_sent":
-{ Args: { "p_report_id": string }; Returns: undefined
                            },
 "resolve_products":
 { Args: { "p_items": Json }; Returns: {

@@ -483,6 +483,11 @@ uri = "pg-functions://postgres/public/menus_access_token_hook"
 [functions.send-calendar-invitation]
 verify_jwt = false
 
-# #173 : signalements. Le JWT est vérifié par PostgREST (RPC report_content) ; l'e-mail part vers le secret REPORTS_TO.
+# #173 : signalements. Le JWT est vérifié par PostgREST (RPC report_content).
 [functions.report-content]
+verify_jwt = false
+
+# #173 §12 : récapitulatif horaire des signalements, appelé par pg_cron via pg_net avec un secret partagé
+# (MODERATION_DIGEST_SECRET), sans JWT. Destinataire : secret MODERATION_EMAIL_TO. Voir docs/hosted-supabase.md.
+[functions.moderation-digest]
 verify_jwt = false
