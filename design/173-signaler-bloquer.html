@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parcourses · Signaler et bloquer</title>
+<!-- Maquette du ticket #173 (App Review 1.2). Couleurs : design/tokens-ticket-v2.json, variante ticketFile. -->
+<style>
+:root{
+  --desk:#E3DCCF;--paper:#FBF7F0;--edge:#EAE2D3;--ink:#1A1C22;--muted:#545866;--accent:#2340C8;--onAccent:#fff;
+  --danger:#D70015;--accentFill:#E3E7FA;--scrim:rgba(26,28,34,.28);--menu:rgba(251,247,240,.94);--shadow:0 12px 40px rgba(26,28,34,.22);
+  --fresh:#1F7A44;--dairy:#2A6FB0;--grocery:#A3520A;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,"Roboto Mono",monospace;
+  --sans:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --desk:#08090C;--paper:#12141A;--edge:#232631;--ink:#ECEEF4;--muted:#A6ABBA;--accent:#8FA6FF;--onAccent:#0B1550;
+  --danger:#FF6961;--accentFill:#1E2540;--scrim:rgba(0,0,0,.5);--menu:rgba(35,38,49,.96);--shadow:0 12px 40px rgba(0,0,0,.6);
+  --fresh:#6FD39A;--dairy:#86BEF2;--grocery:#F2B06A;}}
+:root[data-theme=dark]{
+  --desk:#08090C;--paper:#12141A;--edge:#232631;--ink:#ECEEF4;--muted:#A6ABBA;--accent:#8FA6FF;--onAccent:#0B1550;
+  --danger:#FF6961;--accentFill:#1E2540;--scrim:rgba(0,0,0,.5);--menu:rgba(35,38,49,.96);--shadow:0 12px 40px rgba(0,0,0,.6);
+  --fresh:#6FD39A;--dairy:#86BEF2;--grocery:#F2B06A;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 var(--sans)}
+main{max-width:1240px;margin:auto;padding:32px 16px 64px}
+header{display:flex;justify-content:space-between;align-items:start;gap:16px;flex-wrap:wrap}
+h1{font:800 30px/1.15 var(--sans);letter-spacing:-.02em;margin:4px 0 8px}
+h2{font:800 20px/1.2 var(--sans);margin:48px 0 4px}
+.eyebrow{font:700 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.lede{max-width:760px;color:var(--muted);margin:0}
+.toggle{display:flex;gap:6px}
+.toggle button{font:600 14px var(--sans);border:1px solid var(--edge);background:var(--paper);color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer}
+.toggle button[aria-pressed=true]{background:var(--accent);color:var(--onAccent);border-color:var(--accent)}
+.note{color:var(--muted);max-width:760px;margin:4px 0 18px}
+.row{display:flex;gap:20px;overflow-x:auto;padding:8px 4px 16px;scroll-snap-type:x mandatory}
+figure{margin:0;flex:0 0 auto;scroll-snap-align:start;width:260px}
+figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+figcaption b{color:var(--ink);display:block;font-size:15px}
+
+/* Téléphones */
+.phone{position:relative;width:260px;height:540px;border-radius:38px;background:var(--paper);overflow:hidden;
+  border:7px solid #1A1C22;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.android .phone{border-radius:26px}
+.status{height:34px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font:600 12px var(--sans)}
+.ios .status::after{content:"";position:absolute;left:50%;top:8px;width:74px;height:20px;border-radius:20px;background:#000;transform:translateX(-50%)}
+.android .status::after{content:"";position:absolute;left:50%;top:10px;width:10px;height:10px;border-radius:50%;background:#000;transform:translateX(-50%)}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:4px 14px 0;color:var(--accent);font-size:14px}
+.title{font:800 20px/1.1 var(--mono);letter-spacing:.04em;text-transform:uppercase;padding:6px 16px 4px}
+.sub{font:12px var(--mono);color:var(--muted);padding:0 16px 8px;border-bottom:2px dashed var(--edge)}
+.aisle{font:700 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;padding:10px 16px 2px}
+.item{display:flex;align-items:center;gap:10px;padding:7px 16px;font:500 14px var(--mono)}
+.box{width:18px;height:18px;border:2px solid var(--muted);border-radius:5px;flex:none}
+.dock{position:absolute;left:0;right:0;bottom:0;padding:8px 10px 22px;background:linear-gradient(transparent,var(--paper) 18%)}
+.chips{display:flex;gap:6px;overflow:hidden;margin-bottom:8px}
+.chip{flex:none;font:500 13px var(--mono);padding:8px 12px;border:1px solid var(--edge);border-radius:999px;background:var(--paper);white-space:nowrap}
+.android .chip{border-radius:8px}
+.chip.cat::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--muted);margin-left:6px;vertical-align:middle;opacity:.6}
+.field{display:flex;gap:8px}
+.input{flex:1;border:1px solid var(--edge);border-radius:999px;padding:9px 14px;font:500 14px var(--mono);background:var(--paper)}
+.android .input{border-radius:12px}
+.input .caret{display:inline-block;width:1.5px;height:15px;background:var(--accent);vertical-align:-2px}
+.plus{width:38px;height:38px;border-radius:50%;background:var(--accent);color:var(--onAccent);display:grid;place-items:center;font-weight:800}
+.android .plus{border-radius:12px}
+.kb{height:150px;background:var(--edge);margin:8px -10px -22px;opacity:.9}
+
+/* Calques */
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.blur{position:absolute;inset:0;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);background:var(--scrim)}
+.lifted{position:absolute;box-shadow:var(--shadow);transform:scale(1.06)}
+.ctx{position:absolute;width:220px;border-radius:14px;background:var(--menu);box-shadow:var(--shadow);overflow:hidden;font-size:14px}
+.ctx div{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-top:.5px solid var(--edge)}
+.ctx div:first-child{border-top:0}
+.ctx .danger{color:var(--danger)}
+.android .ctx{border-radius:12px;width:210px;padding:6px 0;background:var(--paper);border:1px solid var(--edge)}
+.android .ctx div{border:0;justify-content:flex-start;gap:12px;padding:12px 16px}
+.ico{font-size:15px;width:18px;text-align:center}
+.alert{position:absolute;left:22px;right:22px;top:150px;border-radius:16px;background:var(--menu);box-shadow:var(--shadow);text-align:center;overflow:hidden}
+.alert h3{font:600 15px var(--sans);margin:16px 14px 4px}
+.alert p{font-size:12.5px;margin:0 14px 14px;line-height:1.4}
+.alert .btns div{border-top:.5px solid var(--edge);padding:10px;color:var(--accent);font-size:15px}
+.alert .btns .strong{font-weight:600}
+.alert .btns .danger{color:var(--danger)}
+.dialog{position:absolute;left:18px;right:18px;top:130px;border-radius:26px;background:var(--paper);box-shadow:var(--shadow);padding:20px 20px 14px}
+.dialog h3{font:500 18px/1.25 var(--sans);margin:0 0 10px}
+.dialog p{font-size:13px;color:var(--muted);margin:0 0 16px;line-height:1.45}
+.dialog .btns{display:flex;justify-content:flex-end;gap:4px;flex-wrap:wrap}
+.dialog .btns span{color:var(--accent);font:600 13px var(--sans);padding:8px 10px;border-radius:999px}
+.dialog .btns .danger{color:var(--danger)}
+.sheet{position:absolute;left:0;right:0;bottom:0;border-radius:22px 22px 0 0;background:var(--paper);box-shadow:var(--shadow);padding:10px 0 22px}
+.sheet .grab{width:36px;height:4px;border-radius:2px;background:var(--edge);margin:0 auto 10px}
+.sheet .h{font:600 14px var(--sans);text-align:center;color:var(--muted);padding:0 16px 8px;border-bottom:.5px solid var(--edge)}
+.sheet div.opt{padding:13px 20px;font-size:15px;display:flex;gap:14px;align-items:center}
+.sheet .danger{color:var(--danger)}
+.toast{position:absolute;left:14px;right:14px;bottom:110px;background:var(--ink);color:var(--paper);border-radius:14px;padding:10px 14px;font-size:12.5px;line-height:1.35;box-shadow:var(--shadow)}
+.android .toast{border-radius:6px;left:10px;right:10px}
+.touch{position:absolute;width:34px;height:34px;border-radius:50%;border:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 25%,transparent)}
+.card{margin:10px 14px;border:1px solid var(--edge);border-radius:14px;padding:12px 14px;font-size:13.5px;position:relative}
+.card .who{font-weight:600}
+.card .more{position:absolute;right:10px;top:8px;color:var(--accent);font-size:18px;letter-spacing:1px}
+.card .acts{display:flex;gap:8px;margin-top:10px}
+.card .acts span{flex:1;text-align:center;border-radius:999px;padding:7px;font-weight:600;font-size:13px}
+.card .acts .p{background:var(--accent);color:var(--onAccent)}
+.card .acts .s{background:var(--accentFill);color:var(--accent)}
+.member{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:.5px solid var(--edge);font-size:14px}
+.avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--accentFill);color:var(--accent);font-weight:700;font-size:13px;flex:none}
+.member small{display:block;color:var(--muted);font-size:12px}
+.member .more{margin-left:auto;color:var(--accent);font-size:18px}
+.sec{font:700 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:14px 16px 4px}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+.legend div{background:var(--paper);border:1px solid var(--edge);border-radius:12px;padding:12px 14px;font-size:14px}
+.legend b{display:block;margin-bottom:2px}
+@media (max-width:600px){h1{font-size:24px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <div class="eyebrow">#173 · App Review 1.2</div>
+    <h1>Signaler et bloquer</h1>
+    <p class="lede">Ce qu'on voit quand on signale une suggestion du catalogue commun, puis les menus « … » d'une invitation reçue et d'un membre. Mêmes textes sur iOS et Android ; chaque plateforme garde ses composants natifs.</p>
+  </div>
+  <div class="toggle" role="group" aria-label="Thème">
+    <button data-t="light">Clair</button><button data-t="dark">Sombre</button><button data-t="auto" aria-pressed="true">Auto</button>
+  </div>
+</header>
+
+<div class="legend">
+  <div><b>Qui peut être signalé</b>Seules les suggestions venues du catalogue commun (petit point gris dans la maquette, absent dans l'app). Un mot déjà tapé par la personne n'a pas de « Signaler ».</div>
+  <div><b>Le geste</b>Appui long sur la pastille. iOS : menu contextuel natif. Android : menu déroulant ancré à la pastille. VoiceOver et TalkBack : action « Signaler ».</div>
+  <div><b>Après</b>Le mot disparaît tout de suite des suggestions de cet appareil. L'équipe reçoit un e-mail et répond sous 24 h.</div>
+</div>
+
+<!-- ===================== CATALOGUE · iOS ===================== -->
+<h2>Suggestion du catalogue · iOS</h2>
+<p class="note">La personne tape « ya » dans la liste « Apéro de samedi ». Deux suggestions : « yaourt », de son historique, et « yakitori », du catalogue commun.</p>
+<div class="row ios">
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● 100 %</span></div>
+      <div class="nav"><span>‹ Listes</span><span>Partager</span></div>
+      <div class="title">Apéro de samedi</div>
+      <div class="sub">6 articles · Carrefour Auch</div>
+      <div class="aisle" style="color:var(--fresh)">Frais</div>
+      <div class="item"><span class="box"></span>Tomates cerises</div>
+      <div class="item"><span class="box"></span>Houmous</div>
+      <div class="aisle" style="color:var(--grocery)">Épicerie</div>
+      <div class="item"><span class="box"></span>Chips</div>
+      <div class="dock">
+        <div class="chips"><span class="chip">yaourt</span><span class="chip cat">yakitori</span></div>
+        <div class="field"><div class="input">ya<span class="caret"></span></div><div class="plus">+</div></div>
+        <div class="kb"></div>
+      </div>
+      <span class="touch" style="left:124px;bottom:208px"></span>
+    </div>
+    <figcaption><b>1. Appui long sur « yakitori »</b>Un toucher simple l'ajoute, comme aujourd'hui.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● 100 %</span></div>
+      <div class="nav"><span>‹ Listes</span><span>Partager</span></div>
+      <div class="title">Apéro de samedi</div>
+      <div class="sub">6 articles · Carrefour Auch</div>
+      <div class="aisle" style="color:var(--fresh)">Frais</div>
+      <div class="item"><span class="box"></span>Tomates cerises</div>
+      <div class="blur"></div>
+      <div class="ctx" style="left:20px;top:252px">
+        <div><span>Ajouter</span><span class="ico">＋</span></div>
+        <div class="danger"><span>Signaler « yakitori »</span><span class="ico">⚑</span></div>
+      </div>
+      <span class="chip cat lifted" style="left:80px;top:344px">yakitori</span>
+    </div>
+    <figcaption><b>2. Menu contextuel</b><code>.contextMenu</code> : « Ajouter », puis « Signaler « yakitori » » en rouge.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● 100 %</span></div>
+      <div class="nav"><span>‹ Listes</span><span>Partager</span></div>
+      <div class="title">Apéro de samedi</div>
+      <div class="sub">6 articles · Carrefour Auch</div>
+      <div class="scrim"></div>
+      <div class="alert">
+        <h3>Signaler « yakitori » ?</h3>
+        <p>Ce mot vient du catalogue commun. L'équipe Parcourses l'examine sous 24 h et le retire s'il est choquant. Il disparaît dès maintenant de vos suggestions.</p>
+        <div class="btns"><div class="danger strong">Signaler</div><div>Annuler</div></div>
+      </div>
+    </div>
+    <figcaption><b>3. Confirmation</b>Alerte native, pas de motif à choisir.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● 100 %</span></div>
+      <div class="nav"><span>‹ Listes</span><span>Partager</span></div>
+      <div class="title">Apéro de samedi</div>
+      <div class="sub">6 articles · Carrefour Auch</div>
+      <div class="aisle" style="color:var(--fresh)">Frais</div>
+      <div class="item"><span class="box"></span>Tomates cerises</div>
+      <div class="item"><span class="box"></span>Houmous</div>
+      <div class="toast">Merci, « yakitori » ne vous sera plus proposé.</div>
+      <div class="dock">
+        <div class="chips"><span class="chip">yaourt</span></div>
+        <div class="field"><div class="input">ya<span class="caret"></span></div><div class="plus">+</div></div>
+        <div class="kb"></div>
+      </div>
+    </div>
+    <figcaption><b>4. Après</b>Le bandeau habituel de l'app (4 s) ; la pastille a disparu, la saisie continue.</figcaption>
+  </figure>
+</div>
+
+<!-- ===================== CATALOGUE · ANDROID ===================== -->
+<h2>Suggestion du catalogue · Android</h2>
+<p class="note">Même parcours avec les composants Material 3 : <code>DropdownMenu</code>, <code>AlertDialog</code>, <code>Snackbar</code>.</p>
+<div class="row android">
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>▾ ▴ 100 %</span></div>
+      <div class="nav"><span>←</span><span>⋮</span></div>
+      <div class="title">Apéro de samedi</div>
+      <div class="sub">6 articles · Carrefour Auch</div>
+      <div class="aisle" style="color:var(--fresh)">Frais</div>
+      <div class="item"><span class="box"></span>Tomates cerises</div>
+      <div class="item"><span class="box"></span>Houmous</div>
+      <div class="dock">
+        <div class="chips"><span class="chip">yaourt</span><span class="chip cat">yakitori</span></div>
+        <div class="field"><div class="input">ya<span class="caret"></span></div><div class="plus">+</div></div>
+        <div class="kb"></div>
+      </div>
+      <span class="touch" style="left:124px;bottom:208px"></span>
+    </div>
+    <figcaption><b>1. Appui long</b>Retour haptique <code>LONG_PRESS</code>.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>▾ ▴ 100 %</span></div>
+      <div class="nav"><span>←</span><span>⋮</span></div>
+      <div class="title">Apéro de samedi</div>
+      <div class="sub">6 articles · Carrefour Auch</div>
+      <div class="aisle" style="color:var(--fresh)">Frais</div>
+      <div class="item"><span class="box"></span>Tomates cerises</div>
+      <div class="item"><span class="box"></span>Houmous</div>
+      <div class="dock">
+        <div class="chips"><span class="chip">yaourt</span><span class="chip cat" style="background:var(--accentFill)">yakitori</span></div>
+        <div class="field"><div class="input">ya<span class="caret"></span></div><div class="plus">+</div></div>
+        <div class="kb"></div>
+      </div>
+      <div class="ctx" style="left:36px;top:238px">
+        <div><span class="ico">＋</span>Ajouter</div>
+        <div class="danger"><span class="ico">⚑</span>Signaler « yakitori »</div>
+      </div>
+    </div>
+    <figcaption><b>2. Menu déroulant</b>Ancré au-dessus de la pastille, qui reste visible.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>▾ ▴ 100 %</span></div>
+      <div class="nav"><span>←</span><span>⋮</span></div>
+      <div class="title">Apéro de samedi</div>
+      <div class="sub">6 articles · Carrefour Auch</div>
+      <div class="scrim"></div>
+      <div class="dialog">
+        <h3>Signaler « yakitori » ?</h3>
+        <p>Ce mot vient du catalogue commun. L'équipe Parcourses l'examine sous 24 h et le retire s'il est choquant. Il disparaît dès maintenant de vos suggestions.</p>
+        <div class="btns"><span>Annuler</span><span class="danger">Signaler</span></div>
+      </div>
+    </div>
+    <figcaption><b>3. Confirmation</b><code>AlertDialog</code>, action à droite.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>▾ ▴ 100 %</span></div>
+      <div class="nav"><span>←</span><span>⋮</span></div>
+      <div class="title">Apéro de samedi</div>
+      <div class="sub">6 articles · Carrefour Auch</div>
+      <div class="aisle" style="color:var(--fresh)">Frais</div>
+      <div class="item"><span class="box"></span>Tomates cerises</div>
+      <div class="item"><span class="box"></span>Houmous</div>
+      <div class="toast">Merci, « yakitori » ne vous sera plus proposé.</div>
+      <div class="dock">
+        <div class="chips"><span class="chip">yaourt</span></div>
+        <div class="field"><div class="input">ya<span class="caret"></span></div><div class="plus">+</div></div>
+        <div class="kb"></div>
+      </div>
+    </div>
+    <figcaption><b>4. Après</b><code>Snackbar</code>, sans action « Annuler » (le signalement est déjà parti).</figcaption>
+  </figure>
+</div>
+
+<!-- ===================== INVITATION ===================== -->
+<h2>Invitation reçue · menu « … »</h2>
+<p class="note">Sur la carte d'invitation (listes et calendriers de menus). « Refuser » reste à sa place ; « Signaler » et « Bloquer » passent par le menu.</p>
+<div class="row">
+  <figure class="ios">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● 100 %</span></div>
+      <div class="title">Mes listes</div>
+      <div class="sec">Invitations</div>
+      <div class="card"><span class="more">•••</span><span class="who">Camille</span> vous invite à<br><b>« Courses du week-end »</b><br><small style="color:var(--muted)">Peut modifier · expire dans 6 jours</small>
+        <div class="acts"><span class="s">Refuser</span><span class="p">Accepter</span></div></div>
+      <div class="ctx" style="right:18px;top:168px;width:200px">
+        <div><span>Signaler l'invitation</span><span class="ico">⚑</span></div>
+        <div class="danger"><span>Bloquer Camille</span><span class="ico">⊘</span></div>
+      </div>
+    </div>
+    <figcaption><b>iOS · menu</b><code>Menu</code> sur le bouton « … ».</figcaption>
+  </figure>
+
+  <figure class="ios">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● 100 %</span></div>
+      <div class="title">Mes listes</div>
+      <div class="sec">Invitations</div>
+      <div class="card"><span class="who">Camille</span> vous invite à<br><b>« Courses du week-end »</b></div>
+      <div class="scrim"></div>
+      <div class="alert" style="top:130px">
+        <h3>Signaler cette invitation ?</h3>
+        <p>L'équipe Parcourses examine chaque signalement sous 24 h.</p>
+        <div class="btns"><div class="strong">Signaler</div><div class="danger">Signaler et bloquer Camille</div><div>Annuler</div></div>
+      </div>
+    </div>
+    <figcaption><b>iOS · Signaler</b>Trois boutons : on peut bloquer dans la foulée.</figcaption>
+  </figure>
+
+  <figure class="android">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>▾ ▴ 100 %</span></div>
+      <div class="title">Mes listes</div>
+      <div class="sec">Invitations</div>
+      <div class="card"><span class="who">Camille</span> vous invite à<br><b>« Courses du week-end »</b></div>
+      <div class="scrim"></div>
+      <div class="dialog">
+        <h3>Bloquer Camille ?</h3>
+        <p>Camille ne pourra plus vous inviter. Vous quittez ses listes et ses menus, et Camille quitte les vôtres. Cette personne n'en est pas prévenue.</p>
+        <div class="btns"><span>Annuler</span><span class="danger">Bloquer</span></div>
+      </div>
+    </div>
+    <figcaption><b>Android · Bloquer</b>Mêmes textes qu'iOS. L'invitation disparaît, Snackbar « Vous avez bloqué Camille. »</figcaption>
+  </figure>
+</div>
+
+<!-- ===================== MEMBRE ===================== -->
+<h2>Membre d'une liste partagée · menu « … »</h2>
+<p class="note">Feuille « Partager la liste ». Pour une liste dont je ne suis pas propriétaire, « Signaler la liste » s'ajoute à côté de « Quitter la liste ».</p>
+<div class="row">
+  <figure class="ios">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● 100 %</span></div>
+      <div class="nav"><span></span><span>Fermer</span></div>
+      <div class="title" style="font-size:17px">Partager la liste</div>
+      <div class="sec">Membres</div>
+      <div class="member"><span class="avatar">C</span><span>Camille<small>Propriétaire</small></span><span class="more">•••</span></div>
+      <div class="member"><span class="avatar">H</span><span>Vous<small>Peut modifier</small></span></div>
+      <div class="member"><span class="avatar">L</span><span>Léo<small>Lecture seule</small></span><span class="more">•••</span></div>
+      <div class="ctx" style="right:14px;top:186px;width:190px">
+        <div><span>Signaler Camille</span><span class="ico">⚑</span></div>
+        <div class="danger"><span>Bloquer Camille</span><span class="ico">⊘</span></div>
+      </div>
+      <div style="position:absolute;bottom:30px;left:16px;right:16px;font-size:14px">
+        <div style="color:var(--accent);padding:8px 0">Signaler la liste</div>
+        <div style="color:var(--danger);padding:8px 0">Quitter la liste</div>
+      </div>
+    </div>
+    <figcaption><b>iOS · membre</b>Le propriétaire aussi peut être signalé ou bloqué.</figcaption>
+  </figure>
+
+  <figure class="android">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>▾ ▴ 100 %</span></div>
+      <div class="nav"><span>←</span><span></span></div>
+      <div class="title" style="font-size:17px">Partager la liste</div>
+      <div class="sec">Membres</div>
+      <div class="member"><span class="avatar">C</span><span>Camille<small>Propriétaire</small></span><span class="more">⋮</span></div>
+      <div class="member"><span class="avatar">H</span><span>Vous<small>Peut modifier</small></span></div>
+      <div class="member"><span class="avatar">L</span><span>Léo<small>Lecture seule</small></span><span class="more">⋮</span></div>
+      <div class="ctx" style="right:14px;top:190px">
+        <div><span class="ico">⚑</span>Signaler Camille</div>
+        <div class="danger"><span class="ico">⊘</span>Bloquer Camille</div>
+      </div>
+    </div>
+    <figcaption><b>Android · membre</b><code>IconButton</code> « Plus d'actions » + <code>DropdownMenu</code>.</figcaption>
+  </figure>
+
+  <figure class="ios">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● 100 %</span></div>
+      <div class="title">Mes listes</div>
+      <div class="item" style="padding:12px 16px">Courses de la semaine</div>
+      <div class="item" style="padding:12px 16px">Apéro de samedi</div>
+      <div class="toast" style="bottom:40px">Vous avez bloqué Camille. Vous avez quitté « Courses du week-end ».</div>
+    </div>
+    <figcaption><b>Après un blocage</b>Camille était propriétaire : la feuille se ferme et la liste quitte « Mes listes ». Sinon, la feuille reste ouverte et Camille disparaît des membres (« Vous avez bloqué Camille. »).</figcaption>
+  </figure>
+</div>
+</main>
+<script>
+// Bascule clair / sombre / auto (préférence non mémorisée : maquette).
+document.querySelectorAll('.toggle button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.toggle button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  if(b.dataset.t==='auto')document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme',b.dataset.t);
+}));
+</script>
+</body>
+</html>
