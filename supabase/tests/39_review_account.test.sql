@@ -1,9 +1,10 @@
 -- Compte de revue des stores (#149) : droits, réglage, données de démonstration, interrupteur, adresse unique,
--- plafonds, verrou, remise à zéro, recréation après suppression, garde des identifiants, purge du journal.
+-- plafonds, verrou, remise à zéro, recréation après suppression, garde des identifiants, purge du journal, menus
+-- de démonstration (#158).
 -- La comparaison du code et la session sont testées côté Deno (supabase/tests/functions/, supabase/tests/e2e/).
 begin;
 \ir 00_helpers.psql
-select plan(94);
+select plan(115);
 
 -- Droits.
 select ok(not has_table_privilege(r, 'accounts.' || t, 'SELECT, INSERT, UPDATE, DELETE'), r || ' : aucun droit sur ' || t)
@@ -19,7 +20,8 @@ from unnest(array['authenticated', 'anon']) as r;
 select ok(not has_function_privilege(r, f, 'EXECUTE'), f || ' : pas ' || r)
 from unnest(array['authenticated', 'anon', 'service_role']) as r,
      unnest(array['accounts.setup_review_account(text, text, uuid)', 'accounts.reset_review_account(boolean, boolean)',
-                  'accounts.ensure_review_user(text)', 'accounts.seed_review_data()']) as f;
+                  'accounts.ensure_review_user(text)', 'accounts.seed_review_data()',
+                  'accounts.seed_review_menus(uuid, uuid)']) as f;
 select is((select schedule || ' ' || command from cron.job where jobname = 'accounts-review-log-purge'),
           '33 4 * * * select accounts.purge_review_sign_in_log()', 'purge du journal à 04:33 UTC');
 select throws_ok($$ insert into accounts.review_access (id) values (false) $$, '23514', null, 'une seule ligne de réglage');
@@ -63,6 +65,35 @@ select is((select role from public.list_members as m join public.lists as l on l
            where l.owner_id = :'review' and m.user_id = :'partner'), 'editor', 'partagée avec Camille, éditrice');
 select is((select role from public.list_members as m join public.lists as l on l.id = m.list_id
            where l.owner_id = :'partner' and m.user_id = :'review'), 'editor', 'liste de Camille partagée en retour');
+-- Menus de démonstration : un calendrier au compte de revue, Camille éditrice, quatre plats dans les sept jours.
+select is((select array_agg(name) from menus.calendars where owner_id in (:'review', :'partner')),
+          array['Menus du foyer'], 'un seul calendrier de menus');
+select is((select owner_id from menus.calendars where name = 'Menus du foyer'), :'review'::uuid,
+          'calendrier au compte de revue');
+select is((select role from menus.members as m join menus.calendars as c on c.id = m.calendar_id
+           where c.owner_id = :'review' and m.user_id = :'partner'), 'editor', 'calendrier partagé avec Camille, éditrice');
+select is((select count(*)::int from menus.entries as e join menus.calendars as c on c.id = e.calendar_id
+           where c.owner_id = :'review'), 4, 'quatre plats');
+select ok((select bool_and(e.date between current_date and current_date + 6 and e.servings > 0
+                           and menus.validate_recipe(e.recipe))
+           from menus.entries as e join menus.calendars as c on c.id = e.calendar_id where c.owner_id = :'review'),
+          'plats dans les sept jours affichés, avec parts et recettes conformes au contrat');
+select is((select count(distinct e.recipe ->> 'name')::int from menus.entries as e
+           join menus.calendars as c on c.id = e.calendar_id where c.owner_id = :'review'), 4, 'quatre recettes différentes');
+-- Ce que voit l'app, puis « Faire les courses » sur la semaine : une liste au compte de revue.
+select tests.authenticate_as(:'review');
+select is(jsonb_array_length(public.menus_execute('snapshot') -> 'entries'), 4, 'snapshot du relecteur : quatre plats');
+select public.menus_execute('calendars_list') -> 'calendars' -> 0 ->> 'id' as review_calendar \gset
+select ok((public.menus_execute('shopping_generate', jsonb_build_object(
+             'calendar_id', :'review_calendar', 'start_date', current_date, 'end_date', current_date + 6,
+             'request_id', gen_random_uuid())) ->> 'list_id') is not null, 'courses générées depuis les menus de démonstration');
+select tests.authenticate_as(:'partner');
+select is((public.menus_execute('calendars_list') -> 'calendars' -> 0 ->> 'role'), 'editor', 'Camille voit le calendrier');
+select tests.clear_authentication();
+select ok((select count(*) from public.list_items as i join menus.batches as b on b.list_id = i.list_id
+           join menus.calendars as c on c.id = b.calendar_id where c.owner_id = :'review') >= 15,
+          'liste de courses remplie par les ingrédients des quatre recettes');
+
 select ok(accounts.is_review_account(:'review') and accounts.is_review_account(:'partner')
           and not accounts.is_review_account(:'ordinary') and not accounts.is_review_account(null),
           'is_review_account : les deux comptes seulement');
@@ -144,6 +175,15 @@ insert into public.list_members (list_id, user_id, role) values ('00000000-0000-
 insert into auth.sessions (id, user_id, created_at, updated_at) values (gen_random_uuid(), :'review', now(), now());
 insert into auth.identities (provider_id, user_id, identity_data, provider)
 values ('github-149', :'review', '{"sub": "github-149"}', 'github');
+insert into menus.calendars (id, owner_id, name) values ('00000000-0000-4000-8000-000000001493', :'review', 'Calendrier du relecteur');
+insert into menus.calendars (id, owner_id, name) values ('00000000-0000-4000-8000-000000001494', :'ordinary', 'Calendrier ordinaire');
+insert into menus.members (calendar_id, user_id, role) values ('00000000-0000-4000-8000-000000001494', :'review', 'viewer');
+insert into menus.invitations (calendar_id, email, role)
+values ('00000000-0000-4000-8000-000000001494', 'demo@test.local', 'editor');
+insert into menus.agent_grants (user_id, client_id, calendar_id, writable)
+select :'review', 'agent-149', c.id, true from menus.calendars as c where c.name = 'Menus du foyer';
+delete from menus.entries as e using menus.calendars as c
+where c.id = e.calendar_id and c.owner_id = :'review' and c.name = 'Menus du foyer' and e.date = current_date;
 select lives_ok($$ select accounts.reset_review_account(false) $$, 'remise à zéro sans déconnexion');
 select ok((select locked_at is not null and failures_since_reset = 100 from accounts.review_access),
           'sans changement de code : verrou et compteur gardés');
@@ -155,6 +195,19 @@ select ok(exists (select 1 from public.lists where id = '00000000-0000-4000-8000
           'la liste du compte ordinaire reste');
 select is((select array_agg(provider) from auth.identities where user_id = :'review'), array['email'],
           'identité tierce retirée');
+select is((select array_agg(name) from menus.calendars where owner_id in (:'review', :'partner')),
+          array['Menus du foyer'], 'menus : calendrier de démonstration seul');
+select is((select count(*)::int from menus.entries as e join menus.calendars as c on c.id = e.calendar_id
+           where c.owner_id = :'review'), 4, 'menus : quatre plats remis');
+select ok(not exists (select 1 from menus.batches as b join menus.calendars as c on c.id = b.calendar_id
+                      where c.owner_id = :'review'), 'menus : courses préparées effacées');
+select ok(not exists (select 1 from menus.members where user_id = :'review'
+                      and calendar_id = '00000000-0000-4000-8000-000000001494'), 'menus : appartenance étrangère retirée');
+select ok(not exists (select 1 from menus.invitations where email = 'demo@test.local'),
+          'menus : invitations adressées aux comptes de revue retirées');
+select ok(not exists (select 1 from menus.agent_grants where user_id = :'review'), 'menus : autorisations d''agent retirées');
+select ok(exists (select 1 from menus.calendars where id = '00000000-0000-4000-8000-000000001494'),
+          'le calendrier du compte ordinaire reste');
 select is((select count(*)::int from auth.sessions where user_id = :'review'), 1, 'sessions gardées sur demande');
 select lives_ok($$ select accounts.reset_review_account(p_code_rotated => true) $$,
                 'remise à zéro après changement de code');
@@ -186,6 +239,8 @@ select ok(:'reborn'::uuid is not null and :'reborn'::uuid <> :'review'::uuid, 'a
 select is((select user_id from accounts.review_access), :'reborn'::uuid, 'réglage rattaché au nouveau compte');
 select is((select count(*)::int from public.lists where owner_id = :'partner'), 1, 'données de Camille remises à neuf');
 select is((select name from public.lists where owner_id = :'reborn'), 'Courses de la semaine', 'liste recréée');
+select is((select array_agg(c.name) from menus.calendars as c where c.owner_id in (:'reborn', :'partner')),
+          array['Menus du foyer'], 'calendrier transmis à Camille effacé, calendrier de démonstration recréé');
 
 -- 9. Coupé à nouveau : refus, et les sessions ouvertes sont fermées.
 insert into auth.sessions (id, user_id, created_at, updated_at) values (gen_random_uuid(), :'reborn', now(), now());

@@ -2,7 +2,7 @@
 // et la remise à zéro sont testés en pgTAP (39_review_account), la comparaison du code côté Deno (tests/functions/).
 // Ici, ce que seule la vraie pile montre :
 // - un compte créé en SQL par accounts.setup_review_account obtient une vraie session (generate_link puis verify),
-//   rafraîchissable, qui lit les listes de démonstration ;
+//   rafraîchissable, qui lit les listes de démonstration et, par la RPC des apps, le calendrier de menus semé ;
 // - aucun e-mail ne part vers l'adresse de revue ;
 // - refus uniformes : autre adresse (dont un vrai compte e-mail avec le bon code), code faux, mécanisme coupé ;
 // - un mot de passe posé avec la session ne permet pas de se connecter ;
@@ -67,6 +67,24 @@ Deno.test("review-sign-in : session du seul compte de revue, refus uniformes", a
   };
   const refused = (r: { status: number; body: unknown }, what: string) =>
     assert(r.status === 400 && JSON.stringify(r.body) === '{"error":"invalid_code"}', `${what} : ${JSON.stringify(r)}`);
+  // Le calendrier semé, tel que l'app le lit (snapshot) : un calendrier, quatre plats avec leurs parts.
+  const assertDemoMenus = async (token: string, what: string) => {
+    const r = await call("/rest/v1/rpc/menus_execute", {
+      method: "POST",
+      token,
+      body: JSON.stringify({ p_action: "snapshot", p_args: {} }),
+    });
+    const snapshot = (await r.json()) as {
+      calendars: { name: string; role: string }[];
+      entries: { servings: number | null }[];
+    };
+    assert(
+      r.ok && snapshot.calendars.length === 1 && snapshot.calendars[0].name === "Menus du foyer" &&
+        snapshot.calendars[0].role === "owner" && snapshot.entries.length === 4 &&
+        snapshot.entries.every((e) => e.servings !== null),
+      `${what} : ${r.status} ${JSON.stringify(snapshot).slice(0, 300)}`,
+    );
+  };
   const granted = (r: { status: number; body: Record<string, unknown> }, what: string) => {
     assert(r.status === 200 && typeof r.body.access_token === "string" && typeof r.body.refresh_token === "string",
       `${what} : ${JSON.stringify(r)}`);
@@ -110,6 +128,7 @@ Deno.test("review-sign-in : session du seul compte de revue, refus uniformes", a
     const lists = await call("/rest/v1/lists?select=name&order=name", { token: renewed.access_token });
     const names = ((await lists.json()) as { name: string }[]).map((l) => l.name);
     assert(JSON.stringify(names) === '["Apéro de samedi","Courses de la semaine"]', `listes : ${JSON.stringify(names)}`);
+    await assertDemoMenus(renewed.access_token, "menus de démonstration");
 
     // Un mot de passe posé avec la session ne sert à rien.
     const setPassword = await call("/auth/v1/user", {
@@ -143,6 +162,7 @@ Deno.test("review-sign-in : session du seul compte de revue, refus uniformes", a
     const relisted = await call("/rest/v1/lists?select=name&order=name", { token: again.access_token });
     const renamed = ((await relisted.json()) as { name: string }[]).map((l) => l.name);
     assert(JSON.stringify(renamed) === '["Apéro de samedi","Courses de la semaine"]', `listes recréées : ${JSON.stringify(renamed)}`);
+    await assertDemoMenus(again.access_token, "menus recréés");
 
     // Coupé : même le bon code est refusé, et la session ouverte ne se rafraîchit plus.
     await psql("update accounts.review_access set enabled = false where id;");

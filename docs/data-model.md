@@ -414,7 +414,13 @@ et un code fixes. Conception : #149, commentaire et relecture de sécurité. Mis
   - les prénoms « Alex » (revue) et « Camille » (partenaire) ;
   - « Courses de la semaine », au compte de revue, Camille éditrice, 8 articles ;
   - « Apéro de samedi », à Camille, le compte de revue éditeur, 4 articles dont un coché ;
-  - les articles sont reliés aux produits publiés de même nom.
+  - les articles sont reliés aux produits publiés de même nom ;
+  - « Menus du foyer » (`accounts.seed_review_menus`, #158), au compte de revue, Camille éditrice : quatre recettes
+    (poulet rôti, velouté de potiron, quiche lorraine, bolognaise) à J, J+1, J+3 et J+5 de la remise à zéro, avec
+    leurs parts. Les recettes ne s'ajoutent que par un agent externe : sans elles, le relecteur verrait un écran vide.
+    Avant de semer, tout ce que les deux comptes ont dans les menus est effacé (calendriers, appartenances,
+    invitations à leurs adresses, autorisations d'agent, consentements OAuth). Les plats sont datés à partir du jour
+    de la remise à zéro : la lancer juste avant une soumission.
 
   Le magasin connu est un magasin existant (`store_id`), nommé dans le texte des consoles. Aucun magasin fictif, aucune
   visite fabriquée.
