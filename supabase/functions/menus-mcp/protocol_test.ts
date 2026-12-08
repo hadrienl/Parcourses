@@ -1,5 +1,15 @@
-import { assertEquals, assertMatch } from "jsr:@std/assert@1.0.13";
-import { handleMcp } from "./protocol.ts";
+import {
+  assert,
+  assertEquals,
+  assertMatch,
+  assertStringIncludes,
+} from "jsr:@std/assert@1.0.13";
+import {
+  handleMcp,
+  recipeSchema,
+  serverInstructions,
+  writePrecision,
+} from "./protocol.ts";
 const config = { url: "https://test.supabase.co", key: "test-public" };
 const call = (body: unknown, token = true) =>
   new Request("https://test.supabase.co/functions/v1/menus-mcp", {
@@ -104,4 +114,133 @@ Deno.test("Argument inconnu : pas d’écriture envoyée à la base", async () =
   );
   assertEquals((await r.json()).error.code, -32602);
   assertEquals(calls, 1);
+});
+// #180 : consignes de précision et avertissements transmis à l'agent.
+const allowAll: typeof fetch = (_input, init) => {
+  const args = JSON.parse(String(init?.body));
+  return Promise.resolve(Response.json(
+    args.p_action === "calendars_list" ? { calendars: [] } : {},
+  ));
+};
+Deno.test("Initialisation : consignes de précision des ingrédients et des étapes", async () => {
+  const r = await handleMcp(
+    call({ jsonrpc: "2.0", id: 1, method: "initialize" }),
+    config,
+    allowAll,
+  );
+  const { instructions } = (await r.json()).result;
+  assertEquals(instructions, serverInstructions);
+  for (
+    const part of [
+      "« bœuf haché 5 % MG »",
+      "« oignon jaune », pas « oignon émincé »",
+      "pas « sel et poivre »",
+      "relisez la période avec calendar_entries_list",
+      "une action par étape",
+      "le signe que c'est prêt",
+      "Pas de quantité en chiffres",
+      "si la réponse contient des warnings, corrigez la recette avec calendar_entry_update",
+    ]
+  ) assertStringIncludes(instructions, part);
+});
+Deno.test("Outils d'écriture et champs du schéma : consignes de précision", async () => {
+  const r = await handleMcp(
+    call({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
+    config,
+    allowAll,
+  );
+  const tools = (await r.json()).result.tools as {
+    name: string;
+    description: string;
+    inputSchema: { properties: Record<string, typeof recipeSchema> };
+  }[];
+  for (const name of ["calendar_entry_create", "calendar_entry_update"]) {
+    const tool = tools.find((t) => t.name === name)!;
+    assert(tool.description.endsWith(writePrecision), name);
+    const recipe = tool.inputSchema.properties.recipe.properties;
+    assertMatch(
+      recipe.recipeIngredient.items.properties.name.description,
+      /^Produit tel qu'acheté.*Pas « bœuf », « poulet », « tomates »/,
+    );
+    assertMatch(recipe.recipeInstructions.description, /une action chacune/);
+    assertMatch(
+      recipe.recipeInstructions.items.properties.text.description,
+      /signe que c'est prêt.*Pas « Faire cuire »/,
+    );
+  }
+  for (const name of ["calendar_entry_get", "calendar_entry_delete"]) {
+    assertEquals(
+      tools.find((t) => t.name === name)!.description.includes(writePrecision),
+      false,
+    );
+  }
+});
+Deno.test("Écriture : warnings transmis tels quels, en contenu structuré et en texte", async () => {
+  const warnings = [{
+    code: "ingredient_generic",
+    path: "recipeIngredient[0].name",
+    message: "« bœuf » est trop générique pour la liste de courses",
+  }];
+  const result = { calendar_id: "c", entry: { id: "e" }, warnings };
+  const r = await handleMcp(
+    call({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: {
+        name: "calendar_entry_create",
+        arguments: {
+          calendar_id: "c",
+          request_id: "r",
+          date: "2027-01-04",
+          recipe: {},
+        },
+      },
+    }),
+    config,
+    (_input, init) =>
+      Promise.resolve(Response.json(
+        JSON.parse(String(init?.body)).p_action === "calendars_list"
+          ? { calendars: [] }
+          : result,
+      )),
+  );
+  const data = (await r.json()).result;
+  assertEquals(data.isError, undefined);
+  assertEquals(data.structuredContent.warnings, warnings);
+  assertEquals(JSON.parse(data.content[0].text).warnings, warnings);
+});
+Deno.test("Recette refusée : le champ fautif arrive à l'agent", async () => {
+  const r = await handleMcp(
+    call({
+      jsonrpc: "2.0",
+      id: 5,
+      method: "tools/call",
+      params: {
+        name: "calendar_entry_create",
+        arguments: {
+          calendar_id: "c",
+          request_id: "r",
+          date: "2027-01-04",
+          recipe: {},
+        },
+      },
+    }),
+    config,
+    (_input, init) =>
+      Promise.resolve(
+        JSON.parse(String(init?.body)).p_action === "calendars_list"
+          ? Response.json({ calendars: [] })
+          : Response.json({
+            message: "invalid_recipe: recipeIngredient[3].unitCode",
+            code: "23514",
+          }, { status: 400 }),
+      ),
+  );
+  const data = (await r.json()).result;
+  assertEquals(data.isError, true);
+  assertEquals(
+    JSON.parse(data.content[0].text).error,
+    "invalid_recipe: recipeIngredient[3].unitCode",
+  );
 });
