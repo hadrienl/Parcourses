@@ -6,7 +6,8 @@ import { reportContent } from "./handler.ts";
 const config = { url: "https://test.supabase.co", key: "public" };
 const TARGET = "00000000-0000-4000-8000-000000000173";
 const REPORT = "00000000-0000-4000-8000-0000000001a1";
-const request = (body: unknown = { kind: "list", target_id: TARGET, block: true }) =>
+const LIST_REPORT = { kind: "list", target_id: TARGET, block: true };
+const request = (body: unknown = LIST_REPORT) =>
   new Request("https://test.invalid", {
     method: "POST",
     headers: { Authorization: "Bearer user" },

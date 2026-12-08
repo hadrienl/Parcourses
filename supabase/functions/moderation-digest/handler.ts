@@ -232,7 +232,7 @@ async function sameSecret(given: string, expected: string): Promise<boolean> {
 // Clé d'idempotence de Resend : les ids envoyés, triés. Le même récapitulatif renvoyé dans les 24 h ne part pas deux fois.
 async function idempotencyKey(ids: string[]): Promise<string> {
   const bytes = new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode([...ids].sort().join(","))),
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode([...ids].sort((a, b) => a.localeCompare(b)).join(","))),
   );
   return `moderation-digest/${Array.from(bytes.slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
