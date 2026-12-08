@@ -18,10 +18,16 @@ Entre les surgelés et les packs d’eau, la 4G disparaît souvent. Votre liste 
 LE PROCHAIN ARTICLE EN UN COUP D’ŒIL
 Pendant vos courses, une notification suit votre progression : le prochain article, et ce qu’il vous reste à prendre.
 
+DES MENUS QUI FONT LA LISTE
+Planifiez les repas de la semaine dans un calendrier de menus, seul ou à plusieurs. Les recettes y sont ajoutées par l’assistant IA de votre choix, compatible MCP, que vous connectez vous-même : vous choisissez les calendriers qu’il peut lire ou modifier, et vous retirez son accès quand vous voulez. « Faire les courses » additionne les ingrédients des plats de la période, selon le nombre de parts, et en fait une liste rangée par rayon.
+
+PARTOUT EN FRANCE
+Les supermarchés de toute la France, outre-mer compris, sont référencés grâce aux données d’OpenStreetMap. Si la localisation ne trouve pas le vôtre, cherchez-le par son nom ou son adresse.
+
 VOS DONNÉES
-• Aucun compte à créer pour commencer. Votre adresse e-mail n’est demandée que si vous voulez partager une liste ou la retrouver sur un autre appareil.
+• Aucun compte à créer pour commencer. Votre adresse e-mail n’est demandée que si vous voulez partager une liste, la retrouver sur un autre appareil ou tenir des menus.
+• Ni publicité, ni outil d’analyse, ni IA dans l’app.
 • Votre position sert uniquement à trouver le magasin où vous êtes : elle n’est jamais enregistrée.
 • Vous pouvez tout supprimer depuis l’app, à tout moment.
 Politique de confidentialité : https://parcourses.hadrien.eu/confidentialite/
 
-Parcourses démarre dans les supermarchés du Gers. D’autres départements suivront.
