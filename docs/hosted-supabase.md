@@ -449,6 +449,9 @@ Exigence App Store 1.2 : un contenu signalé est examiné **sous 24 h**, à l'ad
 
 ### 1. Mise en place
 
+**Dans cet ordre : migrations, puis fonctions.** Déployées avant `db push`, `send-invitation` et
+`send-calendar-invitation` ne trouvent pas `invitation_mail_muted` et n'envoient plus aucune invitation (`sent = false`).
+
 ```sh
 supabase db push                                   # migrations 20261208100001 à 20261208100003
 supabase secrets set REPORTS_TO=parcourses@hadrien.eu
@@ -496,6 +499,14 @@ delete from sharing.blocks where blocker_id = '<qui a bloqué>' and blocked_id =
 -- Clore : 'removed' (contenu retiré), 'banned' (compte banni) ou 'dismissed' (sans suite)
 select moderation.resolve_report('<signalement>', 'removed');
 ```
+
+Le compte signalé d'une liste est toujours son propriétaire, même si l'article en cause vient d'un autre membre :
+avant de bannir, vérifier qui l'a écrit (`select label, updated_by from public.list_items where list_id = '<liste>'
+order by created_at desc;`).
+
+Au-delà de 50 e-mails de signalement par jour (20 pour les produits, un seul par produit tant qu'un signalement en est
+ouvert), le signalement est enregistré sans e-mail (`mail_wanted` faux) : la requête « Signalements ouverts » le
+retrouve.
 
 L'e-mail part une seule fois par signalement (`moderation.reports.notified_at`, posé après un envoi accepté). S'il
 n'est pas parti (Resend en panne), il repart quand l'app renvoie le signalement ; sinon la requête « Signalements

@@ -318,12 +318,15 @@ begin
 
   -- Signalement déjà ouvert de cette cible par ce compte : même id, sans nouveau contrôle de visibilité (une reprise
   -- après « Signaler et bloquer » ne voit plus la liste), sans doublon ni compte dans le plafond. Le blocage demandé
-  -- est appliqué.
+  -- n'est appliqué qu'aux conditions de block_user (déjà bloqué, ou encore un partage ou une invitation en commun).
   select r.id, r.reported_user_id into v_id, v_reported from moderation.reports as r
   where r.reporter_id = v_me and r.kind = p_kind and r.target_id = p_target_id and r.resolved_at is null
   for update;
   if v_id is not null then
-    if v_block and v_reported is not null and v_reported <> v_me then
+    if v_block and v_reported is not null and v_reported <> v_me and (
+      exists (select 1 from sharing.blocks as b where b.blocker_id = v_me and b.blocked_id = v_reported)
+      or sharing.shares_with(v_me, v_reported) or sharing.invited_by(v_me, v_reported)
+    ) then
       update moderation.reports as r set blocked = true where r.id = v_id and not r.blocked;
       perform sharing.apply_block(v_me, v_reported);
     end if;

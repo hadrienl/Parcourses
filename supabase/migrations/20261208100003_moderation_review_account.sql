@@ -34,8 +34,10 @@ begin
   delete from public.list_members as m where m.user_id in (v_review, v_partner);
   delete from public.lists as l where l.owner_id in (v_review, v_partner);
   delete from public.visits as v where v.user_id in (v_review, v_partner);
-  -- #173 : blocages entre ces comptes, calendriers et invitations de calendrier remis à neuf.
-  delete from sharing.blocks as b where b.blocker_id in (v_review, v_partner) or b.blocked_id in (v_review, v_partner);
+  -- #173 : blocages entre les deux comptes, calendriers et invitations de calendrier remis à neuf.
+  -- Seulement entre eux : un vrai compte qui aurait bloqué Alex reste bloqué.
+  delete from sharing.blocks as b
+  where (b.blocker_id = v_review and b.blocked_id = v_partner) or (b.blocker_id = v_partner and b.blocked_id = v_review);
   delete from menus.members as m where m.user_id in (v_review, v_partner);
   delete from menus.calendars as c where c.owner_id in (v_review, v_partner);
   delete from menus.invitations as i where i.email = v_review_email;

@@ -3,7 +3,7 @@
 -- les deux sens, réservé à la clé de service, compte de revue, suppression des comptes.
 begin;
 \ir 00_helpers.psql
-select plan(120);
+select plan(121);
 
 create or replace function tests.email_user(p_email text, p_name text) returns uuid language plpgsql as $$
 declare v_id uuid := tests.create_user(p_email);
@@ -194,6 +194,9 @@ select is(public.menus_execute('sharing', jsonb_build_object('calendar_id', '000
 select throws_ok(format('select public.block_user(%L)', :'a'), 'P0001', 'invalid_block', 'se bloquer soi-même');
 select throws_ok(format('select public.block_user(%L)', :'s'), 'P0001', 'not_found', 'un inconnu');
 select throws_ok($$ select public.block_user(gen_random_uuid()) $$, 'P0001', 'not_found', 'un compte inexistant');
+select tests.authenticate_as(:'anon');
+select throws_ok(format('select public.block_user(%L)', :'b'), 'P0001', 'not_found', 'compte anonyme : not_found');
+select tests.authenticate_as(:'a');
 select tests.authenticate_as(:'s');
 select throws_ok(format('select public.block_user(%L)', :'b'), 'P0001', 'not_found', 'sans rien en commun');
 -- Seulement une invitation : l'expéditeur peut être bloqué.
