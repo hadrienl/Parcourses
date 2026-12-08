@@ -9,6 +9,8 @@ const handle = (request: Request) =>
     key: secretKey(),
     secret: Deno.env.get("MODERATION_DIGEST_SECRET"),
     to: Deno.env.get("MODERATION_EMAIL_TO"),
+    // Pour les tests seulement : la page /moderation/ du site sinon.
+    approveUrl: Deno.env.get("MODERATION_APPROVE_URL"),
   });
 
 // MODERATION_DIGEST_PORT : seulement pour le test de bout en bout, qui lance la fonction avec Deno contre la pile locale.

@@ -107,3 +107,34 @@ Deno.test("contenu : photo sur une ligne, HTML échappé, commandes SQL", () => 
   assertMatch(mail.text, /delete from sharing\.blocks/);
   assert(!mail.html.includes("<b>Olives"), "HTML non échappé");
 });
+
+Deno.test("mots en quarantaine : regroupés, lien de confirmation avec le jeton dans le fragment", () => {
+  const product = report("00000000-0000-4000-8000-0000000001a3", {
+    kind: "product",
+    reported_user_id: null,
+    blocked: false,
+    snapshot: { name: "Mot <choquant>", category_id: 3 },
+  });
+  const mail = digestMail("equipe@example.invalid", {
+    reports: [product, { ...product, id: "00000000-0000-4000-8000-0000000001a4" }, report(R1)],
+    products: [{
+      product_id: TARGET,
+      name: "Mot <choquant>",
+      category_id: 3,
+      reports: 2,
+      quarantined_at: "2026-12-08T10:00:00Z",
+      banned_at: "2027-01-07T10:00:00Z",
+      token: "abc-DEF_123",
+    }],
+  }, new Date("2026-12-08T11:07:00Z"));
+  assertEquals(mail.subject, "[Parcourses] Signalements : 3 nouveaux, 1 mot en quarantaine");
+  assertMatch(mail.text, /« Mot <choquant> » \(catégorie 3\), 2 signalements\./);
+  assertMatch(mail.text, /https:\/\/parcourses\.hadrien\.eu\/moderation\/#abc-DEF_123/);
+  assertMatch(mail.text, /banni le 7 janvier 2027/);
+  assertMatch(mail.text, /moderation\.ban_product\('00000000-0000-4000-8000-000000000173'\)/);
+  assertMatch(mail.text, /== Autres signalements \(1\) ==/);
+  // Les signalements du mot ne sont pas détaillés un par un.
+  assert(!mail.text.includes("0000000001a3"), "signalement de produit détaillé");
+  assert(mail.html.includes('<a href="https://parcourses.hadrien.eu/moderation/#abc-DEF_123">'), "lien non cliquable");
+  assert(!mail.html.includes("<choquant>"), "HTML non échappé");
+});

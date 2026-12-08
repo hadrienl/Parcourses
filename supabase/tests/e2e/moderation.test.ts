@@ -161,6 +161,13 @@ Deno.test("signaler et bloquer : e-mail à l'équipe, sortie de la liste, invita
     await new Promise((resolve) => setTimeout(resolve, 1500));
     assert(await mailCount(stack.mailpit, lea.email) === leaMails, "l'invitation muette a envoyé un e-mail");
     assert((await runDigest()).reports === 0, "signalement renvoyé");
+
+    // Page /moderation/ du site : les RPC du jeton répondent avec la seule clé publishable (rôle anon).
+    for (const rpc of ["moderation_preview", "approve_product"]) {
+      const response = await call(`/rest/v1/rpc/${rpc}`, { method: "POST", body: JSON.stringify({ p_token: "faux" }) });
+      const body = await response.json();
+      assert(body.message === "not_found", `${rpc} sans session : ${response.status} ${JSON.stringify(body)}`);
+    }
     assert(await mailCount(stack.mailpit, team) === 1, "plusieurs e-mails pour un signalement");
   } finally {
     await forget(call, hadrien.access_token);

@@ -502,7 +502,7 @@ from moderation.reports where resolved_at is null order by created_at;
 -- Retirer le contenu
 delete from public.lists where id = '<liste>';
 delete from menus.calendars where id = '<calendrier>';
-select catalog.unpublish_product('<produit>');
+select catalog.unpublish_product('<produit>');          -- un mot hors quarantaine (voir § 3)
 
 -- Bannir un compte (et fermer ses sessions), ou le supprimer
 update auth.users set banned_until = 'infinity' where id = '<compte>';
@@ -519,6 +519,31 @@ select moderation.resolve_report('<signalement>', 'removed');
 Le compte signalé d'une liste est toujours son propriétaire, même si l'article en cause vient d'un autre membre :
 avant de bannir, vérifier qui l'a écrit (`select label, updated_by from public.list_items where list_id = '<liste>'
 order by created_at desc;`).
+
+### 3. Mots du catalogue en quarantaine (#173 §12)
+
+Un mot du catalogue signalé est **masqué pour tous dès le premier signalement** (dépublié, raison `reported` ; les
+apps l'effacent par `unpublished_products`). Les 150 mots du catalogue de départ sont approuvés d'office : un
+signalement sur l'un d'eux est enregistré, clos et ignoré.
+
+Le récapitulatif regroupe les mots en quarantaine, chacun avec un lien
+`https://parcourses.hadrien.eu/moderation/#<jeton>`. La page montre le mot et un bouton « Réapprouver » : un
+préchargement du lien (messagerie, antivirus) ne change rien. Réapprouvé, le mot revient pour tous et les
+signalements suivants sont ignorés. Sans réponse, il est banni au bout de 30 jours (job `moderation-hourly`) et ne
+sera plus jamais publié. **La page `/moderation/` du site est à créer** (spécification dans #173 §8) : sans elle, les
+liens ne mènent à rien, et un mot en quarantaine finit banni.
+
+```sql
+-- Mots en quarantaine, et date de leur bannissement
+select p.id, u.published_name, r.quarantined_at, r.quarantined_at + interval '30 days' as banni_le
+from moderation.product_reviews as r
+inner join public.products as p on p.id = r.product_id
+left join catalog.product_unpublications as u on u.product_id = r.product_id
+where r.status = 'quarantined' order by r.quarantined_at;
+
+-- Bannir tout de suite
+select moderation.ban_product('<produit>');
+```
 
 Un signalement part dans un seul récapitulatif (`moderation.reports.notified_at`, posé après un envoi accepté), 200 au
 plus par e-mail, les plus anciens d'abord. Un envoi refusé (Resend en panne) repart l'heure suivante. Les signalements

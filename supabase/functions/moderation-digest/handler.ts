@@ -11,11 +11,17 @@
 // e-mail, puis note les signalements envoyés (moderation_digest_sent). Un envoi refusé n'est pas noté : les signalements
 // repartent l'heure suivante. Une note perdue après un envoi accepté : la clé d'idempotence de Resend (les ids envoyés)
 // empêche le second e-mail pendant 24 h. Réponse 200 { reports } (nombre de signalements envoyés).
+// Mots du catalogue en quarantaine (#173 §12) : regroupés par mot, chacun avec un lien vers la page de confirmation du
+// site (APPROVE_URL, jeton dans le fragment). La page n'agit qu'au clic sur son bouton : un préchargement du lien ne
+// change rien. Les jetons ne sont jamais journalisés.
 
 import { keyHeaders } from "../_shared/keys.ts";
 import { deliver, type DeliveryOptions, escapeHtml, type Mail } from "../_shared/mail.ts";
 
-export type DigestConfig = { url: string; key?: string; secret?: string; to?: string };
+// approveUrl : page /moderation/ du site ; le jeton est ajouté en fragment (#…), jamais envoyé à l'hébergeur.
+export type DigestConfig = { url: string; key?: string; secret?: string; to?: string; approveUrl?: string };
+
+export const APPROVE_URL = "https://parcourses.hadrien.eu/moderation/";
 
 export type Report = {
   id: string;
@@ -29,7 +35,18 @@ export type Report = {
   reporter_is_review_account: boolean;
 };
 
-export type Digest = { reports: Report[] };
+// Mot en quarantaine parmi les signalements du récapitulatif, avec un jeton d'approbation neuf.
+export type QuarantinedProduct = {
+  product_id: string;
+  name: string;
+  category_id: number | null;
+  reports: number;
+  quarantined_at: string;
+  banned_at: string;
+  token: string;
+};
+
+export type Digest = { reports: Report[]; products?: QuarantinedProduct[] };
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -154,18 +171,51 @@ function reportLines(report: Report): string[] {
   ];
 }
 
-export function digestMail(to: string, digest: Digest, now = new Date()): Mail {
+const dayFr = (value: string) =>
+  new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" }).format(new Date(value));
+
+function productLines(product: QuarantinedProduct, approveUrl: string): string[] {
+  const reports = `${product.reports} signalement${product.reports > 1 ? "s" : ""}`;
+  return [
+    `« ${oneLine(product.name)} » (catégorie ${product.category_id ?? "aucune"}), ${reports}.`,
+    `  Masqué depuis le ${dayFr(product.quarantined_at)} ; banni le ${dayFr(product.banned_at)} sans réponse.`,
+    `  Réapprouver (page de confirmation) : ${approveUrl}#${product.token}`,
+    `  Bannir tout de suite : select moderation.ban_product('${product.product_id}');`,
+    "",
+  ];
+}
+
+export function digestMail(to: string, digest: Digest, now = new Date(), approveUrl = APPROVE_URL): Mail {
   const count = digest.reports.length;
-  const subject = `[Parcourses] Signalements : ${count} nouveau${count > 1 ? "x" : ""}`;
+  const products = digest.products ?? [];
+  // Les signalements de produits sont regroupés par mot ; les autres sont détaillés un par un.
+  const others = digest.reports.filter((report) => report.kind !== "product");
+  const subject = `[Parcourses] Signalements : ${count} nouveau${count > 1 ? "x" : ""}` +
+    (products.length ? `, ${products.length} mot${products.length > 1 ? "s" : ""} en quarantaine` : "");
   const text = [
     `Récapitulatif du ${dateFr(now)}.`,
     "À traiter sous 24 h après chaque signalement.",
     "",
-    ...digest.reports.flatMap(reportLines),
+    ...(products.length
+      ? [
+        `== Mots du catalogue en quarantaine (${products.length}) : masqués pour tous depuis le premier signalement ==`,
+        "Sans réapprobation, chacun est banni au bout de 30 jours.",
+        "",
+        ...products.flatMap((product) => productLines(product, approveUrl)),
+      ]
+      : []),
+    ...(others.length ? [`== Autres signalements (${others.length}) ==`, "", ...others.flatMap(reportLines)] : []),
   ].join("\n");
+  // Liens cliquables : seuls ceux de la page d'approbation, dont le jeton n'a que des caractères sûrs.
+  const escaped = escapeHtml(text);
+  const prefix = escapeHtml(approveUrl);
+  const linked = escaped.replace(
+    new RegExp(`${prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}#[A-Za-z0-9_-]+`, "g"),
+    (url) => `<a href="${url}">${url}</a>`,
+  );
   const html = `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head>
-<body><pre style="white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;font-size:14px">${escapeHtml(text)}</pre></body></html>`;
+<body><pre style="white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;font-size:14px">${linked}</pre></body></html>`;
   return { to, subject, text, html };
 }
 
@@ -225,7 +275,7 @@ export async function runDigest(
   const ids = digest.reports.map((report) => report.id);
   if (ids.length === 0) return json({ reports: 0 });
 
-  const delivered = await send(digestMail(config.to, digest), {
+  const delivered = await send(digestMail(config.to, digest, new Date(), config.approveUrl || APPROVE_URL), {
     label: "moderation-digest",
     localSender: "signalements@parcourses.local",
     idempotencyKey: await idempotencyKey(ids),

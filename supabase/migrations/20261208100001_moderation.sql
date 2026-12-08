@@ -275,8 +275,11 @@ $$;
 --                son expéditeur (inviter_id, ou propriétaire du calendrier) ; { kind, target_name, sender_name } ;
 --   member     : un compte avec qui l'appelant partage une liste ou un calendrier ; auteur : ce compte ;
 --                { display_name, list_or_calendar_name } (une liste ou un calendrier en commun) ;
---   product    : un produit publié du catalogue, ouvert aussi aux comptes anonymes ; pas d'auteur ;
---                { name, category_id }.
+--   product    : un produit publié du catalogue, ou déjà suivi par la modération (en quarantaine, approuvé, banni),
+--                ouvert aussi aux comptes anonymes ; pas d'auteur ; { name, category_id }. Quarantaine (#173 §12,
+--                moderation.review_product) : un premier signalement masque le mot pour tous ; sur un mot approuvé
+--                (ou du catalogue de départ) ou banni, le signalement est enregistré déjà clos et n'est jamais
+--                envoyé. La réponse est la même dans tous les cas.
 -- Idempotente : la même cible signalée à nouveau par le même compte, tant que le premier signalement n'est pas clos,
 -- renvoie l'id existant (sans compter dans le plafond ; le blocage demandé est tout de même appliqué).
 -- Au plus 20 signalements par compte et par jour (Europe/Paris). Renvoie l'id du signalement.
@@ -298,6 +301,7 @@ declare
   v_reported uuid;
   v_snapshot jsonb;
   v_id uuid;
+  v_review text;
 begin
   if p_kind is null or p_kind not in ('list', 'calendar', 'invitation', 'member', 'product') then
     raise exception 'invalid_kind';
@@ -385,9 +389,12 @@ begin
       left join public.profiles as p on p.user_id = p_target_id;
     end if;
   else
-    select jsonb_build_object('name', p.name, 'category_id', p.category_id) into v_snapshot
+    -- Libellé public : celui d'avant la quarantaine si le mot est déjà retiré.
+    select jsonb_build_object('name', coalesce(u.published_name, p.name), 'category_id', p.category_id) into v_snapshot
     from public.products as p
-    where p.id = p_target_id and p.published_at is not null;
+    left join catalog.product_unpublications as u on u.product_id = p.id
+    where p.id = p_target_id
+      and (p.published_at is not null or exists (select 1 from moderation.product_reviews as r where r.product_id = p.id));
   end if;
 
   if v_snapshot is null then
@@ -397,9 +404,16 @@ begin
   if not sharing.within_limit('report', v_me::text, 'day', c_daily_per_account) then
     raise exception 'report_limit';
   end if;
-  -- Appel simultané pour la même cible : l'index unique garde le premier, dont l'id est rendu.
-  insert into moderation.reports as r (reporter_id, kind, target_id, reported_user_id, snapshot, blocked)
-  values (v_me, p_kind, p_target_id, v_reported, v_snapshot, v_block)
+  if p_kind = 'product' then
+    v_review := moderation.review_product(p_target_id);
+  end if;
+  -- Appel simultané pour la même cible : l'index unique garde le premier, dont l'id est rendu. Mot approuvé ou banni :
+  -- signalement enregistré déjà clos, hors de l'index et du récapitulatif.
+  insert into moderation.reports as r (reporter_id, kind, target_id, reported_user_id, snapshot, blocked, resolved_at,
+                                       resolution)
+  values (v_me, p_kind, p_target_id, v_reported, v_snapshot, v_block,
+          case when v_review in ('approved', 'banned') then now() end,
+          case v_review when 'approved' then 'dismissed' when 'banned' then 'removed' end)
   on conflict (reporter_id, kind, target_id) where resolved_at is null do nothing
   returning r.id into v_id;
   if v_id is null then

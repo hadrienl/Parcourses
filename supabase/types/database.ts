@@ -337,6 +337,9 @@ isOneToOne: false
               "id": string
             }[]
                            },
+"approve_product":
+{ Args: { "p_token": string }; Returns: Json
+                           },
 "attestation_challenge":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -385,6 +388,9 @@ isOneToOne: false
                            },
 "moderation_digest_sent":
 { Args: { "p_report_ids": (string)[] }; Returns: number
+                           },
+"moderation_preview":
+{ Args: { "p_token": string }; Returns: Json
                            },
 "my_invitations":
 { Args: Record<PropertyKey, never>; Returns: {
