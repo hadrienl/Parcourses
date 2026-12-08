@@ -91,6 +91,10 @@ internal fun moderationOutcomeText(notice: ModerationOutcome): String =
             stringResource(R.string.mod_product_reported, notice.label)
         }
 
+        ModerationOutcome.Gone -> {
+            stringResource(R.string.mod_err_gone)
+        }
+
         is ModerationOutcome.Failed -> {
             moderationErrorText(notice.kind, notice.block)
         }
@@ -122,7 +126,11 @@ internal fun moderationErrorText(
                 R.string.mod_err_offline
             }
 
-            ContentReportErrorKind.NotFound, ContentReportErrorKind.Unknown -> {
+            ContentReportErrorKind.NotFound -> {
+                R.string.mod_err_gone
+            }
+
+            ContentReportErrorKind.Unknown -> {
                 if (block) R.string.mod_err_block_failed else R.string.mod_err_failed
             }
         },

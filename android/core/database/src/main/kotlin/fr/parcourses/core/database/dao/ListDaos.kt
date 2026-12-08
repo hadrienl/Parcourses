@@ -64,6 +64,10 @@ interface ShoppingListDao {
     @Query("DELETE FROM lists WHERE id = :id")
     suspend fun delete(id: String): Int
 
+    /** Listes de [owner] partagées avec moi (#173 §6.3) : bloquer ce compte me les fait quitter. */
+    @Query("SELECT id FROM lists WHERE ownerId = :owner AND role != 'Owner'")
+    suspend fun sharedBy(owner: String): List<String>
+
     /** Mon rôle sur la liste (#87, lot 87.6) : sans toucher à `updatedAt` ni à l'état d'envoi, il vient du serveur. */
     @Query("UPDATE lists SET role = :role WHERE id = :id")
     suspend fun setRole(

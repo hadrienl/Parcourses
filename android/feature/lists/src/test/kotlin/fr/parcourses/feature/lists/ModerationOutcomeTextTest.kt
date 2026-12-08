@@ -42,8 +42,9 @@ class ModerationOutcomeTextTest {
             "reportedAndBlocked" -> listOf(ModerationOutcome.ReportedAndBlocked(name, leftList))
             "reportLimitError" -> failures(ContentReportErrorKind.ReportLimit, false, true)
             "offlineError" -> failures(ContentReportErrorKind.Offline, false, true)
-            "reportFailedError" -> notFoundOrUnknown(block = false)
-            "blockFailedError" -> notFoundOrUnknown(block = true)
+            "reportFailedError" -> failures(ContentReportErrorKind.Unknown, false)
+            "blockFailedError" -> failures(ContentReportErrorKind.Unknown, true)
+            "goneError" -> listOf(ModerationOutcome.Gone) + failures(ContentReportErrorKind.NotFound, false, true)
             else -> emptyList()
         }
     }
@@ -52,12 +53,6 @@ class ModerationOutcomeTextTest {
         kind: ContentReportErrorKind,
         vararg block: Boolean,
     ) = block.map { ModerationOutcome.Failed(kind, it) }
-
-    private fun notFoundOrUnknown(block: Boolean) =
-        listOf(
-            ContentReportErrorKind.NotFound,
-            ContentReportErrorKind.Unknown,
-        ).map { ModerationOutcome.Failed(it, block) }
 
     @Test
     fun everyOutcomeShowsTheTextOfTheVector() {

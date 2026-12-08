@@ -57,7 +57,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -226,8 +225,17 @@ class ListDetailViewModel(
     /** Signaler une suggestion du catalogue est proposé (#173). */
     val canReportSuggestions: Boolean get() = moderation != null
 
-    /** Produits signalés depuis cet appareil : jamais proposés (#173 §4). */
-    private val reportedProducts: Flow<Set<String>> = moderation?.reportedProductIds ?: flowOf(emptySet())
+    /**
+     * Produits dont le signalement attend la réponse du serveur : masqués tout de suite (on ne peut plus les ajouter
+     * ni les signaler une seconde fois), sans être retenus ; ils reviennent si le serveur refuse.
+     */
+    private val reporting = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Produits signalés depuis cet appareil : jamais proposés (#173 §4) ; et ceux en cours de signalement. */
+    private val reportedProducts: Flow<Set<String>> =
+        combine(moderation?.reportedProductIds ?: flowOf(emptySet()), reporting) { reported, pending ->
+            reported + pending
+        }
 
     /** Champ de saisie rapide, hissé ici pour survivre à la recomposition et à la rotation. */
     val input = TextFieldState()
@@ -323,14 +331,15 @@ class ListDetailViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ListDetailUiState())
 
     /**
-     * « Signaler « libellé » » (#173) : le produit disparaît des suggestions de l'appareil dès que le serveur a
-     * enregistré le signalement. Hors ligne ou refusé : un message, rien n'est mis en file.
+     * « Signaler « libellé » » (#173) : le produit quitte les suggestions dès la confirmation, et pour de bon une fois
+     * le signalement enregistré. Hors ligne ou refusé : il revient avec un message, rien n'est mis en file.
      */
     fun reportSuggestion(suggestion: ItemSuggestion) {
         val remote = moderation
         val productId = suggestion.productId?.takeIf { suggestion.isFromCatalog }
-        // Double appui : un seul appel.
-        if (remote == null || productId == null || !reporting.add(productId)) return
+        // Double appui : un seul appel (appelé sur le fil principal).
+        if (remote == null || productId == null || productId in reporting.value) return
+        reporting.update { it + productId }
         viewModelScope.launch {
             notice.value =
                 try {
@@ -345,13 +354,10 @@ class ListDetailViewModel(
                         ModerationOutcome.Failed(e.kind)
                     }
                 } finally {
-                    reporting.remove(productId)
+                    reporting.update { it - productId }
                 }
         }
     }
-
-    /** Produits dont le signalement est en cours. */
-    private val reporting: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     fun noticeShown() = notice.update { null }
 

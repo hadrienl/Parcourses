@@ -246,7 +246,7 @@ class ShareListViewModel(
         member: ListParticipant,
         block: Boolean,
     ) = moderate(member.userId.toString(), blocked = member.takeIf { block }, failedBlock = false) { remote, leaving ->
-        remote.reportContent(ContentReportKind.Member, member.userId.toString(), block, leaving)
+        remote.reportContent(ContentReportKind.Member, member.userId.toString(), block, leaving = leaving)
     }
 
     /** « Bloquer {prénom} » (§6) : le serveur retire le membre de mes listes, ou me fait quitter les siennes. */
@@ -262,7 +262,13 @@ class ShareListViewModel(
     fun reportList(block: Boolean) {
         val owner = state.value.sharing?.owner ?: return
         moderate(REPORTING_LIST, blocked = owner.takeIf { block }, failedBlock = false) { remote, leaving ->
-            remote.reportContent(ContentReportKind.List, listId, block, leaving)
+            remote.reportContent(
+                ContentReportKind.List,
+                listId,
+                block,
+                owner.userId.toString().takeIf { block },
+                leaving,
+            )
         }
     }
 
@@ -325,10 +331,12 @@ class ShareListViewModel(
                     if (blocked != null) reload(quiet = true)
                 }
             } catch (e: ModerationFailure) {
-                val notice = ModerationOutcome.Failed(e.kind, failedBlock)
+                // Membre déjà parti, liste déjà quittée : réessayer échouerait toujours ; le dépôt a lancé la
+                // descente, la relecture montre l'état réel.
+                val gone = e.kind == ContentReportErrorKind.NotFound
+                val notice = if (gone) ModerationOutcome.Gone else ModerationOutcome.Failed(e.kind, failedBlock)
                 state.update { it.copy(busyId = null, message = ShareMessage.Moderation(notice)) }
-                // Membre déjà parti, liste déjà quittée : la relecture montre l'état réel.
-                if (e.kind == ContentReportErrorKind.NotFound) reload(quiet = true)
+                if (gone) reload(quiet = true)
             }
         }
     }

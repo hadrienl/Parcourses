@@ -20,6 +20,12 @@ sealed interface ModerationOutcome {
         val label: String,
     ) : ModerationOutcome
 
+    /**
+     * La cible n'existe plus (`not_found` : invitation expirée ou acceptée ailleurs, membre parti, liste quittée).
+     * Réessayer échouerait toujours : l'écran la retire au lieu de proposer de réessayer (même nom qu'iOS, `gone`).
+     */
+    data object Gone : ModerationOutcome
+
     /** [block] : blocage seul (« Le blocage n'a pas abouti »), sinon un signalement. */
     data class Failed(
         val kind: ContentReportErrorKind,

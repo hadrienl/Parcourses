@@ -205,9 +205,17 @@ class InvitationsViewModel(
                     )
                 }
             } catch (e: ModerationFailure) {
-                state.update { it.copy(moderating = null, notice = ModerationOutcome.Failed(e.kind, failedBlock)) }
-                // Invitation révoquée, expirée ou acceptée ailleurs : la relecture retire la carte.
-                if (e.kind == ContentReportErrorKind.NotFound) reload()
+                // Invitation révoquée, expirée ou acceptée ailleurs : la carte part, la relecture montre l'état réel.
+                val gone = e.kind == ContentReportErrorKind.NotFound
+                state.update { current ->
+                    current.copy(
+                        moderating = null,
+                        notice = if (gone) ModerationOutcome.Gone else ModerationOutcome.Failed(e.kind, failedBlock),
+                        invitations =
+                            if (gone) current.invitations.filterNot { it.id == invitation.id } else current.invitations,
+                    )
+                }
+                if (gone) reload()
             }
         }
     }

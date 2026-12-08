@@ -25,6 +25,8 @@
     <string name="mod_err_offline">Pas de connexion. Réessayez plus tard.</string>
     <string name="mod_err_failed">Le signalement n’a pas abouti. Réessayez dans un instant.</string>
     <string name="mod_err_block_failed">Le blocage n’a pas abouti. Réessayez dans un instant.</string>
+    <!-- Cible disparue (`not_found`) : réessayer échouerait toujours. -->
+    <string name="mod_err_gone">Introuvable : ce contenu a été retiré entre-temps.</string>
     <string name="mod_add">Ajouter</string>
     <string name="mod_report_product_menu">Signaler « %1$s »</string>
     <string name="mod_report_product_title">Signaler « %1$s » ?</string>

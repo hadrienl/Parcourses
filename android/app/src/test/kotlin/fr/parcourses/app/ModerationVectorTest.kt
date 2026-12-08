@@ -154,6 +154,10 @@ class ModerationVectorTest {
                 string(ListsR.string.mod_err_block_failed)
             }
 
+            "goneError" -> {
+                string(ListsR.string.mod_err_gone)
+            }
+
             "contactTitle" -> {
                 string(R.string.about_contact_title)
             }

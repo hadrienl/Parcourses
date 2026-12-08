@@ -9,6 +9,7 @@ import fr.parcourses.core.model.ListRole
 import fr.parcourses.core.network.dto.ListParticipant
 import fr.parcourses.core.network.dto.ListSharing
 import fr.parcourses.core.network.dto.ReceivedInvitation
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -128,7 +129,8 @@ class ModerationViewModelsTest : ListsTest() {
         model.report(invitation(), block = false)
 
         val state = model.uiState.await { it.notice != null && it.invitations.isEmpty() }
-        assertEquals(ModerationOutcome.Failed(ContentReportErrorKind.NotFound), state.notice)
+        // Pas de « Réessayez » : réessayer échouerait toujours.
+        assertEquals(ModerationOutcome.Gone, state.notice)
     }
 
     @Test
@@ -218,6 +220,22 @@ class ModerationViewModelsTest : ListsTest() {
             moderation.calls,
         )
         assertEquals(listOf(sharing.listId.toString()), moderation.left)
+        // Le propriétaire est passé au dépôt, qui oublie aussi ses autres listes avant la descente.
+        assertEquals(listOf<String?>(camille.toString()), moderation.blockedUsers)
+    }
+
+    @Test
+    fun aMemberWhoLeftMeanwhileIsGone() {
+        val model = memberSheet { error("la liste n'est pas quittée") }
+        val state = model.uiState.await { it.load == ShareLoad.Loaded }
+        moderation.failure = ContentReportErrorKind.NotFound
+
+        model.blockMember(state.members.first { it.displayName == "Léo" })
+
+        assertEquals(
+            ShareMessage.Moderation(ModerationOutcome.Gone),
+            model.uiState.await { it.message != null }.message,
+        )
     }
 
     @Test
@@ -283,9 +301,9 @@ class ModerationViewModelsTest : ListsTest() {
 
             model.reportSuggestion(suggestion)
 
-            val state = model.uiState.await { it.notice != null }
+            // Masquée pendant l'appel, elle revient après le refus.
+            val state = model.uiState.await { it.notice != null && it.suggestions.size == 1 }
             assertEquals(ModerationOutcome.Failed(ContentReportErrorKind.Offline), state.notice)
-            assertEquals(1, state.suggestions.size)
 
             // Déjà retiré du catalogue (`not_found`) : il ne sera plus proposé, comme après un signalement.
             model.noticeShown()
@@ -295,6 +313,36 @@ class ModerationViewModelsTest : ListsTest() {
                 ModerationOutcome.ProductReported("yakitori"),
                 model.uiState.await { it.notice != null }.notice,
             )
+        }
+
+    @Test
+    fun aSuggestionBeingReportedIsHiddenUntilTheServerAnswers() =
+        runBlocking {
+            val id = lists.createList("Apéro de samedi", clock).id
+            val yakitori = ProductEntity("77777777-7777-4777-8777-777777777777", "yakitori", "yakitori", "world-food")
+            db.products().upsertAll(listOf(yakitori))
+            val model = detailModel(id, moderation = moderation)
+            model.uiState.await { it.isLoaded }
+            model.type("yak")
+            val suggestion =
+                model.uiState
+                    .await { it.suggestions.size == 1 }
+                    .suggestions
+                    .single()
+            val gate = CompletableDeferred<Unit>()
+            moderation.gate = gate
+            moderation.failure = ContentReportErrorKind.ReportLimit
+
+            model.reportSuggestion(suggestion)
+            // Masquée dès la confirmation : ni ajoutée ni signalée une seconde fois pendant l'appel.
+            model.uiState.await { it.suggestions.isEmpty() }
+            model.reportSuggestion(suggestion)
+
+            gate.complete(Unit)
+            // Refusée : elle revient, avec le message.
+            val state = model.uiState.await { it.notice != null && it.suggestions.size == 1 }
+            assertEquals(ModerationOutcome.Failed(ContentReportErrorKind.ReportLimit), state.notice)
+            assertEquals(listOf("report:product:${yakitori.id}:false"), moderation.calls)
         }
 
     @Test

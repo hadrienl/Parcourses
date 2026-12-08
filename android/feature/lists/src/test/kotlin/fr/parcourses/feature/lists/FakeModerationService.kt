@@ -6,6 +6,7 @@ import fr.parcourses.core.data.moderation.ModerationFailure
 import fr.parcourses.core.data.moderation.ModerationService
 import fr.parcourses.core.network.dto.ContentReportKind
 import fr.parcourses.core.network.dto.ContentReportResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.uuid.Uuid
 
@@ -14,6 +15,12 @@ class FakeModerationService : ModerationService {
     private val products = InMemoryReportedProducts()
 
     override val reportedProductIds: StateFlow<Set<String>> get() = products.reportedProductIds
+
+    /** Tenu fermé, le signalement attend la réponse du serveur. */
+    var gate: CompletableDeferred<Unit>? = null
+
+    /** Compte bloqué passé par l'écran à chaque « Signaler et bloquer ». */
+    val blockedUsers = mutableListOf<String?>()
 
     /** Prochain échec, consommé par l'appel suivant. */
     var failure: ContentReportErrorKind? = null
@@ -31,8 +38,11 @@ class FakeModerationService : ModerationService {
         kind: ContentReportKind,
         targetId: String,
         block: Boolean,
+        blockedUser: String?,
         leaving: String?,
     ): ContentReportResult {
+        gate?.await()
+        if (block) blockedUsers += blockedUser
         enter("report:${kind.wireName}:$targetId:$block")
         leaving?.let { left += it }
         if (kind == ContentReportKind.Product) products.add(targetId)
