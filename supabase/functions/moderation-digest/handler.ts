@@ -198,8 +198,11 @@ export function digestMail(to: string, digest: Digest, approveUrl = APPROVE_URL)
   const others = digest.reports.filter((report) => report.kind !== "product" || !grouped.has(report.target_id));
   const first = products.reduce((min, p) => (p.quarantined_at < min ? p.quarantined_at : min), products[0]?.quarantined_at ?? "");
   const last = products.reduce((max, p) => (p.quarantined_at > max ? p.quarantined_at : max), "");
-  const subject = `[Parcourses] Signalements : ${count} nouveau${count > 1 ? "x" : ""}` +
-    (products.length ? `, ${products.length} mot${products.length > 1 ? "s" : ""} en quarantaine` : "");
+  const plural = (n: number, suffix: string) => (n > 1 ? suffix : "");
+  const quarantine = products.length
+    ? `, ${products.length} mot${plural(products.length, "s")} en quarantaine`
+    : "";
+  const subject = `[Parcourses] Signalements : ${count} nouveau${plural(count, "x")}${quarantine}`;
   const text = [
     `Récapitulatif du ${dateFr(digest.created_at ?? new Date())}.`,
     "À traiter sous 24 h après chaque signalement.",

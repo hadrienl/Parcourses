@@ -32,7 +32,7 @@
       return { kind: "ok", name: data.name, status: data.status };
     }
     // Jeton inconnu ou expiré : P0001 not_found (réponse identique dans les deux cas).
-    if (data && data.message === "not_found") return { kind: "invalid" };
+    if (data?.message === "not_found") return { kind: "invalid" };
     return { kind: "network" };
   }
 

@@ -44,7 +44,7 @@
     show(null);
     return;
   }
-  q("approve").addEventListener("click", () => run(approve));
-  q("retry").addEventListener("click", () => run(last));
-  run(preview);
+  q("approve").addEventListener("click", () => void run(approve));
+  q("retry").addEventListener("click", () => void run(last));
+  void run(preview);
 })();
