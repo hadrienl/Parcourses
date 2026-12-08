@@ -379,7 +379,7 @@ isOneToOne: false
                            },
 "my_invitations":
 { Args: Record<PropertyKey, never>; Returns: {
-              "expires_at": string,"id": string,"inviter_id": string,"inviter_name": string,"list_id": string,"list_name": string,"role": string
+              "expires_at": string,"id": string,"inviter_name": string,"list_id": string,"list_name": string,"role": string
             }[]
                            },
 "nearby_stores":

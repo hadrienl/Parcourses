@@ -157,8 +157,8 @@ delete from sharing.rate_counters where scope = 'report';
 
 -- 3. Avant le blocage : l'expéditeur est identifiable pour « Bloquer {prénom} ».
 select tests.authenticate_as(:'a');
-select is((select inviter_id from public.my_invitations() where id = '00000000-0000-4000-8000-0000001734a1'), :'b'::uuid,
-  'my_invitations : inviter_id');
+select is((select inviter_name from public.my_invitations() where id = '00000000-0000-4000-8000-0000001734a1'), 'Bruno',
+  'my_invitations : invitation de Bruno visible avant le blocage');
 select is(public.menus_execute('snapshot') -> 'invitations' -> 0 ->> 'owner_id', :'b', 'menus : owner_id de l''invitation');
 select is(public.menus_execute('snapshot') -> 'invitations' -> 0 ->> 'owner_name', 'Bruno', 'menus : owner_name');
 select is(public.menus_execute('sharing', jsonb_build_object('calendar_id', '00000000-0000-4000-8000-0000001730c1'))
@@ -300,7 +300,7 @@ select user_id as review, partner_id as partner from accounts.review_access \gse
 select tests.authenticate_as(:'review');
 select results_eq($$ select list_name, inviter_name, role from public.my_invitations() $$,
   $$ values ('Pique-nique'::text, 'Camille'::text, 'editor'::text) $$, 'invitation de Camille en attente, visible');
-select is((select inviter_id from public.my_invitations()), :'partner'::uuid, 'expéditrice : Camille');
+select is((select count(*)::int from public.my_invitations()), 1, 'une seule invitation');
 select ok((select expires_at > now() + interval '29 days' from public.my_invitations()), 'valable 30 jours');
 select public.report_content('invitation', (select id from public.my_invitations()), true) is not null;
 select is((select count(*)::int from public.my_invitations()), 0, 'signaler et bloquer : invitation refusée');

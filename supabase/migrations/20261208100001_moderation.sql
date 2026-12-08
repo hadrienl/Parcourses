@@ -496,13 +496,11 @@ $$;
 revoke all on function moderation.resolve_report(uuid, text) from public, anon, authenticated, service_role;
 
 -- Invitations de liste vivantes adressées à l'appelant (#87), sans celles d'un propriétaire bloqué ou qui a bloqué
--- l'appelant (#173 : invitation muette). inviter_id (#173) : le propriétaire de la liste, pour « Bloquer {prénom} ».
--- Le type de retour change : la fonction est recréée.
-drop function if exists public.my_invitations();
-create function public.my_invitations()
-returns table (
-  id uuid, list_id uuid, list_name text, inviter_name text, role text, expires_at timestamptz, inviter_id uuid
-)
+-- l'appelant (#173 : invitation muette). Même type de retour qu'en 20261114120001 : le contrôle d'idempotence de la
+-- CI rejoue cette migration, dont le « create or replace » échouerait sur un type changé. Pas de colonne inviter_id :
+-- « Bloquer » depuis une invitation passe par report_content('invitation', id, true).
+create or replace function public.my_invitations()
+returns table (id uuid, list_id uuid, list_name text, inviter_name text, role text, expires_at timestamptz)
 language plpgsql
 stable
 security definer
@@ -513,7 +511,7 @@ declare
 begin
   select a.user_id, a.email into v_me from sharing.email_account() as a;
   return query
-  select i.id, i.list_id, l.name, p.display_name, i.role, i.expires_at, l.owner_id
+  select i.id, i.list_id, l.name, p.display_name, i.role, i.expires_at
   from sharing.list_invitations as i
   inner join public.lists as l on l.id = i.list_id
   left join public.profiles as p on p.user_id = l.owner_id
