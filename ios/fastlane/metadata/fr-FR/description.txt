@@ -15,11 +15,8 @@ Partagez une liste par e-mail avec les vôtres. Ce que l'un ajoute ou coche appa
 Même sans réseau
 Entre les surgelés et les packs d'eau, le réseau disparaît souvent. La liste et l'ordre des rayons sont déjà sur votre iPhone, et vos coches partent dès que le réseau revient.
 
-Des menus qui font la liste
-Planifiez les repas de la semaine dans un calendrier de menus, seul ou à plusieurs. Les recettes y sont ajoutées par l'assistant IA de votre choix, compatible MCP, que vous connectez vous-même : vous choisissez les calendriers qu'il peut lire ou modifier, et vous retirez son accès quand vous voulez. « Faire les courses » additionne les ingrédients des plats de la période, selon le nombre de parts, et en fait une liste rangée par rayon.
-
 Sans compte, sans publicité
-Parcourses s'utilise tout de suite, sans créer de compte. Une adresse e-mail n'est demandée que pour partager une liste, la retrouver sur un autre appareil ou tenir des menus. L'app n'affiche aucune publicité, n'embarque aucun outil d'analyse ni aucune IA. Votre position sert une seule fois, à trouver le magasin où vous êtes, puis elle est oubliée. Vous pouvez supprimer votre compte, avec vos listes, vos menus et vos visites, depuis l'app, à tout moment.
+Parcourses s'utilise tout de suite, sans créer de compte. Une adresse e-mail n'est demandée que pour partager une liste ou la retrouver sur un autre appareil. L'app n'affiche aucune publicité, n'embarque aucun outil d'analyse. Votre position sert une seule fois, à trouver le magasin où vous êtes, puis elle est oubliée. Vous pouvez supprimer votre compte, avec vos listes et vos visites, depuis l'app, à tout moment.
 
 Partout en France
 Les supermarchés de toute la France, outre-mer compris, sont référencés grâce aux données d'OpenStreetMap. Si la localisation ne trouve pas le vôtre, cherchez-le par son nom ou son adresse. Dans un magasin où personne n'a encore fait ses courses, la liste suit un ordre courant, et votre passage aide à l'apprendre.
