@@ -462,8 +462,8 @@ supabase functions deploy report-content send-invitation send-calendar-invitatio
   elle, aucun e-mail d'invitation ne part (`sent = false`), et un signalement est enregistré sans e-mail
   (`notified = false`).
 - Compte de revue : la migration ne touche pas aux données déjà en place. Lancer une fois
-  `select accounts.reset_review_account(false);` pour créer l'invitation en attente de Camille (calendrier
-  « Menus de Camille », valable 30 jours, renouvelée à chaque remise à zéro).
+  `select accounts.reset_review_account(false);` pour créer l'invitation en attente de Camille (sa liste
+  « Pique-nique », valable 30 jours, renouvelée à chaque remise à zéro).
 
 ### 2. Traiter un signalement
 

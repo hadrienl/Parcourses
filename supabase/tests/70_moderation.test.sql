@@ -3,7 +3,7 @@
 -- les deux sens, réservé à la clé de service, compte de revue, suppression des comptes.
 begin;
 \ir 00_helpers.psql
-select plan(109);
+select plan(110);
 
 create or replace function tests.email_user(p_email text, p_name text) returns uuid language plpgsql as $$
 declare v_id uuid := tests.create_user(p_email);
@@ -290,28 +290,28 @@ select is((select count(*)::int from moderation.reports where id in (:'r1', :'rk
   'signalements gardés, signalant effacé');
 select is((select count(*)::int from sharing.blocks where blocker_id = :'a'), 0, 'blocages supprimés avec le bloqueur');
 
--- 11. Compte de revue : invitation en attente de Camille, blocages remis à zéro.
+-- 11. Compte de revue : invitation de liste en attente de Camille (l'app v1.0 n'a pas de Menus), blocages remis à zéro.
 insert into public.stores (id, name, address, location)
 values ('00000000-0000-4000-8000-000000173149', 'Magasin 173', '1 rue du Test, 32000 Auch',
         extensions.st_setsrid(extensions.st_makepoint(0.58, 43.64), 4326)::extensions.geography);
 select accounts.setup_review_account('revue-m173abc@test.local', 'camille-173@test.local',
   '00000000-0000-4000-8000-000000173149') is not null;
 select user_id as review, partner_id as partner from accounts.review_access \gset
-select results_eq($$ select c.name, i.role from menus.invitations as i join menus.calendars as c on c.id = i.calendar_id
-                     where i.email = 'revue-m173abc@test.local' $$,
-  $$ values ('Menus de Camille'::text, 'editor'::text) $$, 'invitation de calendrier de Camille en attente');
-select ok((select owner_id from menus.calendars where name = 'Menus de Camille') = :'partner'::uuid
-          and (select expires_at > now() + interval '29 days' from menus.invitations where email = 'revue-m173abc@test.local'),
-  'de Camille, valable 30 jours');
 select tests.authenticate_as(:'review');
-select is(public.menus_execute('snapshot') -> 'invitations' -> 0 ->> 'owner_name', 'Camille', 'visible par le relecteur');
-select lives_ok(format('select public.block_user(%L)', :'partner'), 'le relecteur bloque Camille');
+select results_eq($$ select list_name, inviter_name, role from public.my_invitations() $$,
+  $$ values ('Pique-nique'::text, 'Camille'::text, 'editor'::text) $$, 'invitation de Camille en attente, visible');
+select is((select inviter_id from public.my_invitations()), :'partner'::uuid, 'expéditrice : Camille');
+select ok((select expires_at > now() + interval '29 days' from public.my_invitations()), 'valable 30 jours');
+select public.report_content('invitation', (select id from public.my_invitations()), true) is not null;
+select is((select count(*)::int from public.my_invitations()), 0, 'signaler et bloquer : invitation refusée');
 select tests.clear_authentication();
-select ok(not exists (select 1 from menus.invitations where email = 'revue-m173abc@test.local'), 'invitation refusée');
+select ok(exists (select 1 from sharing.blocks where blocker_id = :'review' and blocked_id = :'partner'), 'Camille bloquée');
+select is((select count(*)::int from public.list_members where user_id in (:'review', :'partner')), 0,
+  'listes de démonstration quittées dans les deux sens');
 select lives_ok($$ select accounts.reset_review_account(false) $$, 'remise à zéro');
 select is((select count(*)::int from sharing.blocks where blocker_id = :'review'), 0, 'blocage effacé');
-select is((select count(*)::int from menus.invitations where email = 'revue-m173abc@test.local'), 1,
-  'invitation recréée, une seule');
+select is((select count(*)::int from sharing.list_invitations where invitee_email = 'revue-m173abc@test.local'
+           and accepted_at is null and declined_at is null and revoked_at is null), 1, 'invitation recréée, une seule');
 select is((select count(*)::int from public.list_members where user_id in (:'review', :'partner')), 2,
   'listes de démonstration partagées à nouveau');
 

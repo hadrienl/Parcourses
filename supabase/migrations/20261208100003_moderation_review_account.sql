@@ -1,13 +1,13 @@
--- #173 : le compte de revue reçoit une invitation en attente de Camille (calendrier « Menus de Camille »), pour filmer
--- « Signaler » et « Bloquer » depuis une invitation reçue. Une invitation de calendrier, et non de liste : les deux
--- listes de démonstration restent les seules (tests et notes App Review de #149). Les blocages entre les deux comptes
--- sont effacés à chaque remise à zéro. accounts.seed_review_data reprise de 20261118200001_review_account.sql.
+-- #173 : le compte de revue reçoit une invitation en attente de Camille, à sa liste « Pique-nique », pour filmer
+-- « Signaler » et « Bloquer » depuis une invitation reçue. Une invitation de liste : l'app soumise (v1.0) n'a pas de
+-- Menus. Les blocages entre les deux comptes et leurs calendriers sont effacés à chaque remise à zéro.
+-- accounts.seed_review_data reprise de 20261118200001_review_account.sql.
 --
 -- Données de démonstration, remises à neuf : tout ce que les deux comptes possèdent ou partagent est effacé, puis
 -- deux listes partagées dans les deux sens sont recréées, avec de nouveaux identifiants (les anciens sont enterrés).
 -- - « Courses de la semaine », au compte de revue, Camille en éditrice ;
 -- - « Apéro de samedi », à Camille, le compte de revue en éditeur, un article déjà coché ;
--- - « Menus de Camille », un calendrier de Camille, et son invitation en attente pour le compte de revue (#173).
+-- - « Pique-nique », à Camille, non partagée : son invitation attend le compte de revue (#173).
 -- Les articles sont reliés aux produits publiés de même nom quand il y en a (catalogue de départ).
 -- Les visites des deux comptes sont effacées ; leur trace éventuelle dans le graphe part au prochain recalcul (#29).
 create or replace function accounts.seed_review_data()
@@ -23,7 +23,7 @@ declare
   v_week uuid := gen_random_uuid();
   v_party uuid := gen_random_uuid();
   v_review_email text;
-  v_calendar uuid := gen_random_uuid();
+  v_picnic uuid := gen_random_uuid();
 begin
   select r.user_id, r.partner_id, r.email into v_review, v_partner, v_review_email
   from accounts.review_access as r where r.id;
@@ -78,9 +78,13 @@ begin
 
   -- #173 : une invitation en attente de Camille, pour montrer « Signaler » et « Bloquer » (vidéo App Review, 1.2).
   -- Valable 30 jours : la revue peut tarder ; chaque remise à zéro la renouvelle.
-  insert into menus.calendars (id, owner_id, name) values (v_calendar, v_partner, 'Menus de Camille');
-  insert into menus.invitations (calendar_id, email, role, expires_at)
-  values (v_calendar, v_review_email, 'editor', now() + interval '30 days');
+  -- Le jeton n'est remis à personne : le relecteur la trouve dans l'app (my_invitations), sans lien.
+  insert into public.lists (id, owner_id, name, updated_by) values (v_picnic, v_partner, 'Pique-nique', v_partner);
+  insert into public.list_items (list_id, label, updated_by) values
+    (v_picnic, 'Sandwichs', v_partner), (v_picnic, 'Fraises', v_partner), (v_picnic, 'Limonade', v_partner);
+  insert into sharing.list_invitations (list_id, inviter_id, invitee_email, role, token_hash, expires_at)
+  values (v_picnic, v_partner, v_review_email, 'editor', sharing.token_hash(sharing.new_token()),
+          now() + interval '30 days');
 end;
 $$;
 
