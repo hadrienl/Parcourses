@@ -399,6 +399,9 @@ La remise à zéro :
 - recrée les comptes s'ils manquent ;
 - efface les listes des deux comptes, leurs appartenances à d'autres listes et leurs visites ;
 - recrée les deux listes ;
+- efface tout ce que les deux comptes ont dans les menus (#158) et recrée « Menus du foyer », quatre recettes
+  datées de J, J+1, J+3 et J+5 (UTC). L'app montre sept jours à partir d'aujourd'hui : la lancer juste avant une
+  soumission, sans quoi le relecteur voit moins de plats ;
 - ne touche pas à l'interrupteur.
 
 À faire avant chaque soumission, quand une revue précédente a laissé des données. **Sans `p_code_rotated`, le journal,

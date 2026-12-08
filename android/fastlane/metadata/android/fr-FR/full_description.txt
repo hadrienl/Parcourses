@@ -28,6 +28,6 @@ VOS DONNÉES
 • Aucun compte à créer pour commencer. Votre adresse e-mail n’est demandée que si vous voulez partager une liste, la retrouver sur un autre appareil ou tenir des menus.
 • Ni publicité, ni outil d’analyse, ni IA dans l’app.
 • Votre position sert uniquement à trouver le magasin où vous êtes : elle n’est jamais enregistrée.
-• Vous pouvez tout supprimer depuis l’app, à tout moment.
+• Vous pouvez supprimer votre compte et toutes vos données depuis l’app, à tout moment.
 Politique de confidentialité : https://parcourses.hadrien.eu/confidentialite/
 

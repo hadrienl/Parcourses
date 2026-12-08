@@ -82,12 +82,13 @@ d'Apple : c'est l'utilisateur qui choisit l'assistant, et les données ne lui pa
 une IA tierce. Ce que fait le code :
 
 - **Consentement** : page `https://parcourses.hadrien.eu/oauth/` (serveur OAuth de Supabase Auth, code d'autorisation et PKCE). Connexion par code
-  e-mail à un compte existant, nom de l'assistant affiché, aucun calendrier coché d'avance, « Refuser » possible
+  e-mail à un compte existant, nom déclaré par l'assistant (enregistrement dynamique, non vérifié) et hôte de retour affichés, aucun calendrier coché d'avance, « Refuser » possible
   (`site/oauth/oauth.js`).
 - **Droits** : par calendrier, « Lecture seule » ou « Lecture et modification des plats » (`menus.agent_grants`). Le
   jeton OAuth prend le rôle isolé `menu_agent` (`menus_access_token_hook`), qui n'a que `menus_execute`, limité à six
   actions sur les plats (`calendars_list`, `entries_list`, `entry_get`, `entry_create`, `entry_update`, `entry_delete`).
-  Ni listes, ni adresse, ni partage, ni courses, ni suppression de compte. Les droits sont l'intersection du
+  Ni listes, ni partage, ni courses, ni suppression de compte. Le jeton est un JWT Supabase : il porte l'adresse
+  e-mail du compte (claim `email`, que le hook ne retire pas), ce que dit la politique. Les droits sont l'intersection du
   consentement et du rôle actuel dans le calendrier, revérifiés à chaque appel (`menus.access`).
 - **Révocation** : « Menus » › « Agents autorisés » › « Révoquer » (iOS `MenusView.swift`, Android `MenusScreen.kt`) :
   action `agent_revoke`, qui retire le consentement OAuth et toutes les autorisations de cet assistant. La suppression
