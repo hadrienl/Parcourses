@@ -171,7 +171,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       //    coupée, le problème reste bloquant.
       return screen.linesCutByDock > 0 ? .cutLine : nil
     }
-    let frame = element.frame
+    // Cadre résolu seulement par les règles qui le lisent. L'élément peut ne plus exister : la passe Dynamic Type
+    // change la taille du texte à chaud, la liste se remet en page et recrée ses cellules hors de l'écran. Lire son
+    // cadre fait alors échouer le test (« Failed to get matching snapshot: No matches found », pied de section du choix
+    // du magasin en AX5, run 48051965405 de la PR #177), même quand la règle 3 l'ignore sans le lire.
+    lazy var frame = element.frame
     switch issue.auditType {
     case .dynamicType:
       // 3. Écrans présentés en modal (feuilles, plein écran du mode courses) : l'audit change la taille du texte à
