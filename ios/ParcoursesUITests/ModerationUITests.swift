@@ -8,9 +8,11 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
 
   @MainActor
   private func launch(
-    _ scenario: String, dark: Bool = false, largeText: Bool = false, reportError: String? = nil
+    _ scenario: String, dark: Bool = false, largeText: Bool = false, reportError: String? = nil,
+    secondList: Bool = false
   ) -> XCUIApplication {
     let app = XCUIApplication()
+    if secondList { app.launchEnvironment["PARCOURSES_TEST_SECOND_LIST"] = "1" }
     app.launchEnvironment["PARCOURSES_TEST_SHARING"] = scenario
     app.launchEnvironment["PARCOURSES_TEST_STORE"] = "uitests-moderation"
     app.launchEnvironment["PARCOURSES_TEST_STORE_RESET"] = "1"
@@ -50,7 +52,11 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
       app.open(URL(string: "parcourses://invitation#MaTcHiNgToKeNmAtChInGtOkEn0123456789-_AbCde")!)
       let sheet = app.buttons["closeInvitationSheet"]
       XCTAssertTrue(sheet.waitForExistence(timeout: 15))
-      let more = app.buttons.matching(identifier: "invitationMore").allElementsBoundByIndex.last!
+      // Celle de Mes listes reste visible au-dessus de la feuille (détente `.medium`) : la carte de la feuille est
+      // la plus basse.
+      let menus = app.buttons.matching(identifier: "invitationMore")
+      XCTAssertTrue(menus.element(boundBy: 1).waitForExistence(timeout: 15))
+      let more = menus.allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
       tapMenu(more)
       app.buttons["Signaler l'invitation"].tap()
       let alert = app.alerts["Signaler cette invitation\u{00A0}?"]
@@ -197,6 +203,30 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
       .matching(NSPredicate(format: "label CONTAINS %@", "n'est plus partagée avec vous")).firstMatch
     XCTAssertFalse(removal.exists)
     capture(app, "moderation-9-apres-blocage\(name)")
+  }
+
+  /// Hadrien partage aussi « Apéro » avec Tom : le bloquer fait quitter les deux listes, sans annoncer de retrait
+  /// (§6.3, relecture de #178).
+  @MainActor
+  func testBlockingAnOwnerLeavesAllTheirListsSilently() {
+    let app = launch("viewer", secondList: true)
+    let apero = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Apéro")).firstMatch
+    XCTAssertTrue(apero.waitForExistence(timeout: 15))
+    openSharedList(app)
+    app.buttons["listMembers"].tap()
+    let owner = app.buttons["member-Hadrien"]
+    XCTAssertTrue(owner.waitForExistence(timeout: 10))
+    owner.tap()
+    app.buttons["Bloquer Hadrien"].tap()
+    app.alerts["Bloquer Hadrien\u{00A0}?"].buttons["Bloquer"].firstMatch.tap()
+    expectToast(
+      app, startingWith: "Vous avez bloqué Hadrien. Vous avez quitté «\u{00A0}Courses de la semaine\u{00A0}».")
+    expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: apero)
+    waitForExpectations(timeout: 10)
+    Thread.sleep(forTimeInterval: 2)
+    let removal = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label CONTAINS %@", "n'est plus partagée avec vous")).firstMatch
+    XCTAssertFalse(removal.exists)
   }
 
   /// Le propriétaire signale ou bloque un membre depuis son menu « Gérer ».
