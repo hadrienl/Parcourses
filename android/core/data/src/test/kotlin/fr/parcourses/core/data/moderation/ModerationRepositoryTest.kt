@@ -59,6 +59,14 @@ class ModerationRepositoryTest {
         }
 
     @Test
+    fun theSenderOfAnInvitationComesFromTheServer() =
+        runBlocking {
+            assertEquals(gateway.invitationSenderResult.toString(), repository.invitationSender(target))
+            assertEquals(listOf("invitationSender:$target"), gateway.callsOf("invitationSender"))
+            assertEquals(0, pulls)
+        }
+
+    @Test
     fun aFailedPullDoesNotUndoTheBlock() =
         runBlocking {
             val failing =

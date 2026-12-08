@@ -70,18 +70,33 @@ class ModerationViewModelsTest : ListsTest() {
     }
 
     @Test
-    fun blockingNeedsTheInviterId() {
+    fun blockingResolvesTheSenderFirst() {
         sharing.received = listOf(invitation(inviterId = null))
         val model = invitationsModel()
         model.uiState.await { it.invitations.size == 1 }
-        model.block(invitation(inviterId = null))
-        assertTrue(moderation.calls.isEmpty())
 
-        model.block(invitation())
+        // `my_invitations` ne donne pas l'expéditeur : `invitation_sender`, puis `block_user`.
+        model.block(invitation(inviterId = null))
+
         val state = model.uiState.await { it.notice != null }
         assertEquals(ModerationNotice.Blocked("Camille"), state.notice)
-        assertEquals(listOf("block:$camille"), moderation.calls)
+        assertEquals(
+            listOf("sender:${invitation().id}", "block:${moderation.invitationSender}"),
+            moderation.calls,
+        )
         assertTrue(state.invitations.isEmpty())
+    }
+
+    @Test
+    fun blockingUsesAKnownSender() {
+        sharing.received = listOf(invitation())
+        val model = invitationsModel()
+        model.uiState.await { it.invitations.size == 1 }
+
+        model.block(invitation())
+
+        model.uiState.await { it.notice != null }
+        assertEquals(listOf("block:$camille"), moderation.calls)
     }
 
     @Test

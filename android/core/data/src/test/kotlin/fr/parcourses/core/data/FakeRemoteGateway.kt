@@ -450,6 +450,12 @@ class FakeRemoteGateway(
 
     override suspend fun blockUser(userId: Uuid) = enter("blockUser", userId.toString())
 
+    /** Réponse de `invitation_sender` (#173). */
+    var invitationSenderResult = Uuid.parse("00000000-0000-4000-8000-0000000005e7")
+
+    override suspend fun invitationSender(invitationId: Uuid): Uuid =
+        invitationSenderResult.also { enter("invitationSender", invitationId.toString()) }
+
     override suspend fun fetchProfiles(userIds: List<Uuid>): List<ProfileRow> {
         enter("fetchProfiles")
         return profiles.filter { it.userId in userIds }

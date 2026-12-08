@@ -159,14 +159,16 @@ class InvitationsViewModel(
         if (block) ModerationNotice.ReportedAndBlocked(invitation.inviterName) else ModerationNotice.Reported
     }
 
-    /** « Bloquer {prénom} » : l'invitation en attente est refusée par le serveur, elle disparaît. */
-    fun block(invitation: ReceivedInvitation) {
-        val inviter = invitation.inviterId ?: return
+    /**
+     * « Bloquer {prénom} » : l'invitation en attente est refusée par le serveur, elle disparaît. `my_invitations` ne
+     * donne pas l'expéditeur : la RPC `invitation_sender` le résout d'abord.
+     */
+    fun block(invitation: ReceivedInvitation) =
         moderate(invitation, failedBlock = true) { remote ->
-            remote.blockUser(inviter.toString())
+            val inviter = invitation.inviterId?.toString() ?: remote.invitationSender(invitation.id.toString())
+            remote.blockUser(inviter)
             ModerationNotice.Blocked(invitation.inviterName)
         }
-    }
 
     fun noticeShown() = state.update { it.copy(notice = null) }
 

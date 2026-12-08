@@ -38,4 +38,10 @@ class FakeModerationService : ModerationService {
     }
 
     override suspend fun blockUser(userId: String) = enter("block:$userId")
+
+    /** Expéditeur renvoyé par `invitation_sender`. */
+    var invitationSender = "00000000-0000-4000-8000-0000000005e7"
+
+    override suspend fun invitationSender(invitationId: String): String =
+        invitationSender.also { enter("sender:$invitationId") }
 }

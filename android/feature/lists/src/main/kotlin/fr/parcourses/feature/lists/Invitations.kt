@@ -301,7 +301,6 @@ internal fun InvitationItem(
                     {
                         InvitationMenu(
                             inviter = inviter,
-                            canBlock = invitation.inviterId != null,
                             busy = state.moderating == id,
                             onReport = { reporting = true },
                             onBlock = { blocking = true },
@@ -415,11 +414,10 @@ private fun InvitationModerationDialogs(
     }
 }
 
-/** « ⋮ » de la carte : « Signaler l'invitation », puis « Bloquer {prénom} » si l'expéditeur est connu. */
+/** « ⋮ » de la carte : « Signaler l'invitation », puis « Bloquer {prénom} ». */
 @Composable
 private fun InvitationMenu(
     inviter: String,
-    canBlock: Boolean,
     busy: Boolean,
     onReport: () -> Unit,
     onBlock: () -> Unit,
@@ -435,10 +433,10 @@ private fun InvitationMenu(
     val report = stringResource(R.string.mod_report_invitation_menu)
     val block = stringResource(R.string.mod_block_menu, inviter)
     val entries =
-        buildList {
-            add(ModerationMenuEntry(report, block = false, tag = TAG_MENU_REPORT, onClick = onReport))
-            if (canBlock) add(ModerationMenuEntry(block, block = true, tag = TAG_MENU_BLOCK, onClick = onBlock))
-        }
+        listOf(
+            ModerationMenuEntry(report, block = false, tag = TAG_MENU_REPORT, onClick = onReport),
+            ModerationMenuEntry(block, block = true, tag = TAG_MENU_BLOCK, onClick = onBlock),
+        )
     ModerationMenuButton(stringResource(R.string.mod_more_actions_for, inviter), entries)
 }
 

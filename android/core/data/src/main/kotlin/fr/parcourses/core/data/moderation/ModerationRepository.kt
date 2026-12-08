@@ -17,7 +17,8 @@ class ModerationFailure(
 
 /**
  * Signaler et bloquer (#173), vus par les écrans ; une doublure les remplace dans les tests. Réseau exigé, rien en
- * file : un échec lève [ModerationFailure]. Mêmes noms qu'iOS (`reportContent`, `blockUser`).
+ * file : un échec lève [ModerationFailure]. Mêmes noms qu'iOS (`reportContent`, `blockUser`,
+ * `invitationSender`).
  */
 interface ModerationService {
     /** Produits signalés depuis cet appareil, masqués des suggestions. */
@@ -30,6 +31,9 @@ interface ModerationService {
     ): ContentReportResult
 
     suspend fun blockUser(userId: String)
+
+    /** Expéditeur d'une invitation reçue, pour « Bloquer {prénom} » (même nom qu'iOS). */
+    suspend fun invitationSender(invitationId: String): String
 }
 
 class ModerationRepository(
@@ -60,6 +64,9 @@ class ModerationRepository(
         call { it.blockUser(Uuid.parse(userId)) }
         synced()
     }
+
+    override suspend fun invitationSender(invitationId: String): String =
+        call { it.invitationSender(Uuid.parse(invitationId)) }.toString()
 
     /** Une panne de la descente ne fait pas échouer le blocage, déjà fait : la prochaine synchronisation rattrapera. */
     private suspend fun synced() {

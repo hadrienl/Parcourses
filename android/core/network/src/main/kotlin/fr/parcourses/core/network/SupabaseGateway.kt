@@ -78,6 +78,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -991,6 +992,12 @@ class SupabaseGateway internal constructor(
     override suspend fun blockUser(userId: Uuid) {
         sharingRpc { rest.rpc("block_user", buildJsonObject { put("p_user_id", userId.toString()) }) }
     }
+
+    override suspend fun invitationSender(invitationId: Uuid): Uuid =
+        sharingRpc {
+            val parameters = buildJsonObject { put("p_invitation_id", invitationId.toString()) }
+            Uuid.parse(decodeRpc("invitation_sender", parameters, String.serializer()))
+        }
 
     // endregion
 

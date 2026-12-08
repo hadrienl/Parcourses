@@ -203,6 +203,12 @@ interface RemoteGateway {
     /** Bloque un co-membre ou l'expéditeur d'une invitation reçue (RPC `block_user`, idempotente). */
     suspend fun blockUser(userId: Uuid)
 
+    /**
+     * Expéditeur d'une invitation reçue (RPC `invitation_sender`), que `my_invitations` ne donne pas : « Bloquer
+     * {prénom} » le résout avant [blockUser]. `not_found` si l'invitation n'est plus adressée à ce compte.
+     */
+    suspend fun invitationSender(invitationId: Uuid): Uuid
+
     // endregion
 
     /**
