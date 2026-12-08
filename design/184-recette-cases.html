@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recette en cuisine</title>
+<!-- Maquette de conception (issue #184) : cases à cocher pour les ingrédients et les étapes d'une recette.
+     Pas de code applicatif. Écrans statiques, iOS et Android, clair et sombre. Style repris de design/181-recette-depuis-liste.html. -->
+<style>
+:root{
+  --bg:#EDEAE4;--fg:#1B1B1B;--muted:#5A5650;--card:#FFFFFF;--line:#D9D4CA;
+  --paper:#FBF7F0;--edge:#EAE2D3;--ink:#1A1C22;--ink-muted:#545866;--accent:#2340C8;--on-accent:#fff;
+  --hl:rgba(35,64,200,.10);--sheet:#FFFFFF;--scrim:rgba(0,0,0,.28);--menu:rgba(250,248,244,.97);--ok:#2F7A3A;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0F0F10;--fg:#EEE;--muted:#A9A49B;--card:#1A1A1C;--line:#2E2E31;
+  --paper:#12141A;--edge:#2A2E3A;--ink:#ECEEF4;--ink-muted:#A6ABBA;--accent:#8FA6FF;--on-accent:#0B1550;
+  --hl:rgba(143,166,255,.14);--sheet:#1C1F27;--scrim:rgba(0,0,0,.5);--menu:rgba(38,41,50,.97);--ok:#8FD175;
+}}
+:root[data-theme="dark"]{
+  --bg:#0F0F10;--fg:#EEE;--muted:#A9A49B;--card:#1A1A1C;--line:#2E2E31;
+  --paper:#12141A;--edge:#2A2E3A;--ink:#ECEEF4;--ink-muted:#A6ABBA;--accent:#8FA6FF;--on-accent:#0B1550;
+  --hl:rgba(143,166,255,.14);--sheet:#1C1F27;--scrim:rgba(0,0,0,.5);--menu:rgba(38,41,50,.97);--ok:#8FD175;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:clamp(26px,5vw,40px);margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:22px;margin:48px 0 8px}
+.lead{color:var(--muted);max-width:780px;margin:0 0 8px}
+.rule{max-width:780px;font-size:17px;border-left:3px solid var(--accent);padding:2px 0 2px 12px;margin:16px 0}
+.toolbar{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:transparent;color:var(--fg);font:inherit;font-size:14px;min-height:38px;padding:0 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.toolbar .hint{font-size:13px;color:var(--muted)}
+.dashed-legend{display:inline-block;border:1px dashed var(--muted);border-radius:6px;padding:0 6px;font-size:13px}
+
+.phones{display:flex;gap:28px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+figcaption{max-width:330px;font-size:14px;color:var(--muted)}
+figcaption strong{display:block;color:var(--fg);font-size:16px;margin-bottom:2px}
+.phone{width:340px;max-width:calc(100vw - 32px);height:700px;border-radius:46px;padding:10px;background:#0b0b0b;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.android .phone{border-radius:34px}
+.screen{width:100%;height:100%;border-radius:37px;overflow:hidden;position:relative;background:var(--paper);color:var(--ink);font:15px/1.4 -apple-system,system-ui,sans-serif}
+.android .screen{border-radius:26px;font-family:Roboto,system-ui,sans-serif}
+.sbar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font:600 13px -apple-system,system-ui,sans-serif}
+.island{width:96px;height:28px;background:#000;border-radius:16px}
+.android .island{width:12px;height:12px;border-radius:50%}
+.under{padding:6px 18px;font-size:22px;font-weight:700}
+.under small{display:block;font-size:13px;font-weight:400;color:var(--ink-muted)}
+.veil{position:absolute;inset:0;background:var(--scrim);z-index:10}
+
+/* Feuille de recette (composant commun avec #181) */
+.sheet{position:absolute;left:0;right:0;bottom:0;top:52px;z-index:12;background:var(--sheet);overflow:hidden;display:flex;flex-direction:column}
+.ios .sheet{left:6px;right:6px;bottom:6px;border-radius:32px}
+.android .sheet{border-radius:28px 28px 0 0;top:40px}
+.grab{width:36px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--ink) 25%,transparent);margin:7px auto 4px;flex:none}
+.android .grab{width:32px;height:4px;margin:12px auto 6px}
+.sh-top{flex:none;display:flex;align-items:flex-start;gap:8px;padding:4px 16px 8px;border-bottom:1px solid var(--edge);background:var(--sheet);position:relative;z-index:2}
+.sh-top h3{margin:0;font-size:19px;line-height:1.2;letter-spacing:-.01em}
+.android .sh-top h3{font-size:21px;font-weight:500}
+.sh-top .meta{font-size:12.5px;color:var(--ink-muted)}
+.sh-top .btns{margin-left:auto;display:flex;gap:6px;flex:none}
+.round{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 9%,transparent);font-size:15px;color:var(--ink-muted)}
+.android .round{background:none;font-size:19px}
+.progress{display:flex;gap:10px;margin-top:6px;font-size:12px;color:var(--ink-muted);align-items:center}
+.progress .bar{flex:1;height:4px;border-radius:2px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden}
+.progress .bar i{display:block;height:100%;background:var(--accent)}
+.progress b{color:var(--ink);font-weight:600}
+.scroll{position:relative;flex:1;overflow:hidden}
+.body{padding:4px 16px 20px}
+.photo{height:84px;border-radius:14px;border:1.5px dashed var(--ink-muted);display:grid;place-items:center;color:var(--ink-muted);font-size:12px;margin:6px 0 4px;text-align:center;opacity:.8}
+.sub{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-muted);margin:14px 0 2px}
+.sub span{font-weight:500;letter-spacing:0;text-transform:none}
+
+/* Cases : cercle sur iOS (comme Rappels), carré Material sur Android */
+.box{width:24px;height:24px;flex:none;border:2px solid var(--ink-muted);border-radius:50%;position:relative;margin-top:1px}
+.android .box{width:20px;height:20px;border-radius:3px;margin:3px 2px 0}
+.on .box{background:var(--accent);border-color:var(--accent)}
+.on .box::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid var(--on-accent);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.android .on .box::after{left:5px;top:1px}
+
+.ing{display:flex;gap:12px;align-items:center;min-height:44px;border-bottom:1px solid var(--edge);font-size:15px}
+.android .ing{min-height:48px}
+.ing .q{margin-left:auto;font:12.5px "SF Mono",ui-monospace,Menlo,"Roboto Mono",monospace;color:var(--ink-muted);flex:none}
+.ing.on .nm{text-decoration:line-through;color:var(--ink-muted)}
+.ing.on .q{opacity:.6}
+
+.step{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--edge);font-size:14.5px}
+.step .n{font-size:12px;font-weight:700;color:var(--ink-muted);display:block;margin-bottom:1px}
+.step.on{opacity:.5}
+.step.cur{background:var(--hl);border:2px solid var(--accent);border-radius:16px;padding:12px;margin:8px -6px;font-size:17px;line-height:1.38;opacity:1}
+.android .step.cur{border-radius:12px}
+.step.cur .n{color:var(--accent)}
+.pill{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;padding:0 7px;border-radius:9px;background:var(--accent);color:var(--on-accent);vertical-align:1px}
+.facts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.fact{font-size:11.5px;border:1px dashed var(--ink-muted);border-radius:8px;padding:1px 7px;color:var(--ink-muted)}
+.cur .fact{font-size:12.5px;color:var(--ink)}
+.fade{position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(transparent,var(--sheet))}
+
+.done-card{margin:14px 0 4px;border-radius:16px;border:1.5px solid color-mix(in srgb,var(--ok) 55%,transparent);background:color-mix(in srgb,var(--ok) 10%,transparent);padding:14px;text-align:center}
+.done-card b{display:block;font-size:18px}
+.done-card small{display:block;color:var(--ink-muted);font-size:13px;margin:2px 0 10px}
+.btn{display:inline-block;border-radius:22px;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--accent);font-weight:600;padding:9px 18px;font-size:15px}
+.android .btn{border-radius:20px;border:1px solid var(--ink-muted);background:none}
+
+/* Menu « … » */
+.imenu{position:absolute;right:20px;top:104px;width:230px;z-index:14;background:var(--menu);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.28);font:15px/1.25 -apple-system,system-ui,sans-serif;overflow:hidden}
+.imenu .it{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:.5px solid var(--edge);min-height:44px}
+.imenu .it:first-child{border-top:0}
+.imenu .it .ic{margin-left:auto;width:18px;text-align:center}
+.imenu .dis{color:var(--ink-muted)}
+.amenu{position:absolute;right:16px;top:92px;width:230px;z-index:14;background:var(--sheet);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.3);font:15px/1.25 Roboto,system-ui,sans-serif;padding:8px 0}
+.amenu .it{display:flex;align-items:center;gap:12px;padding:4px 16px;min-height:48px}
+.amenu .dis{opacity:.55}
+
+/* Feuille #181 en lecture seule */
+.need{border-radius:16px;background:var(--hl);border:1.5px solid color-mix(in srgb,var(--accent) 45%,transparent);padding:10px 14px;margin:6px 0 4px}
+.need .k{font-size:12px;color:var(--ink-muted)}
+.need .v{font:700 21px/1.2 "SF Mono",ui-monospace,Menlo,monospace}
+.ro .ing{min-height:36px}
+.ro .step .n{display:inline;margin-right:4px}
+.ing.me{font-weight:700}
+
+.callouts{max-width:780px;font-size:15px}
+.callouts li{margin:6px 0}
+code{font:13px "SF Mono",ui-monospace,Menlo,monospace;background:color-mix(in srgb,var(--fg) 8%,transparent);padding:1px 5px;border-radius:5px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Cuisiner avec la recette</h1>
+  <p class="lead">Issue #184. Devant les fourneaux, on coche chaque ingrédient sorti, puis chaque étape faite. L'étape en cours est mise en avant, les étapes faites s'effacent, l'écran reste allumé jusqu'à la fin. Les coches restent sur le téléphone, attachées à ce repas du calendrier.</p>
+  <p class="rule">Rien à apprendre : une case devant chaque ligne, la première étape non cochée est « en cours ». On peut cocher dans le désordre, revenir en arrière, tout recommencer.</p>
+
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="Thème">
+      <button data-theme-btn="auto" aria-pressed="true">Auto</button>
+      <button data-theme-btn="light" aria-pressed="false">Clair</button>
+      <button data-theme-btn="dark" aria-pressed="false">Sombre</button>
+    </div>
+    <span class="hint">Écrans fixes. Les cadres en <span class="dashed-legend">pointillés</span> viennent de #182 (photo) et #180 (durée, ingrédients de l'étape).</span>
+  </div>
+
+  <h2>1. Les ingrédients, en partie cochés</h2>
+  <p class="lead">Recette ouverte depuis l'écran Menus, en feuille agrandie. Sous le titre, l'avancement : ingrédients sortis et étapes faites. Un ingrédient coché est barré et grisé, sa quantité reste lisible.</p>
+  <div class="phones" id="s1"></div>
+
+  <h2>2. L'étape en cours</h2>
+  <p class="lead">Les deux premières étapes sont faites : atténuées, pas barrées, pour pouvoir les relire. L'étape 3, la première non cochée, est encadrée, en plus grand, avec ses ingrédients et sa durée quand #180 les fournit. Cocher une étape fait remonter la suivante en vue.</p>
+  <div class="phones" id="s2"></div>
+
+  <h2>3. Recette terminée, et remise à zéro</h2>
+  <p class="lead">La dernière étape cochée : la carte « Recette terminée » remplace l'étape en cours, l'écran peut de nouveau se mettre en veille. « Recommencer » décoche tout ; la même action est dans le menu « … » à tout moment.</p>
+  <div class="phones" id="s3"></div>
+
+  <h2>4. Dans la feuille du mode courses (#181) : pas de cases</h2>
+  <p class="lead">Même composant, en lecture seule : en magasin, on lève un doute, on ne cuisine pas. Pas de case, pas d'étape en cours, pas de maintien de l'écran (le mode courses s'en charge déjà).</p>
+  <div class="phones" id="s4"></div>
+
+  <h2>Accessibilité</h2>
+  <ul class="callouts">
+    <li><b>Une ligne = un interrupteur.</b> Toute la ligne se touche (44 pt iOS, 48 dp Android), pas seulement la case. VoiceOver : « Bœuf haché 5 % MG, 500 grammes, case à cocher, non cochée » ; TalkBack : rôle Case à cocher, état « cochée / non cochée ».</li>
+    <li><b>Étape en cours</b> : « Étape 3 sur 6, en cours. Faire dorer… ». Le repère « En cours » est écrit, pas seulement porté par la couleur ou le cadre.</li>
+    <li>En-têtes de section avec leur compte : « Ingrédients, 3 sur 6 cochés », « Étapes, 2 sur 6 faites ». À la dernière étape, annonce « Recette terminée ».</li>
+    <li>Texte agrandi : la quantité passe sous le nom, la case reste alignée sur la première ligne. Mouvement réduit : pas de défilement animé vers l'étape suivante, saut direct.</li>
+    <li>Les étapes faites restent à 50 % d'opacité, au-dessus du contraste minimal du texte secondaire ; le contraste élevé du système les rend opaques.</li>
+  </ul>
+</main>
+
+<script>
+// Recette de la maquette : la bolognaise « bonne » de #180, pour 4 parts.
+const INGS = [
+  ['Bœuf haché 5 % MG','500 g',[0]],
+  ['Tomates concassées en conserve','800 g'],
+  ['Oignon jaune','2 pièce(s)'],
+  ["Gousse d'ail",'4 pièce(s)'],
+  ["Huile d'olive",'40 ml'],
+  ['Spaghetti','400 g'],
+];
+const STEPS = [
+  ["Éplucher l'oignon jaune et le couper en dés de 5 mm ; éplucher l'ail et le hacher finement.", '5 min'],
+  ["Chauffer l'huile d'olive dans une sauteuse à feu moyen. Ajouter l'oignon et l'ail, 4 min, jusqu'à ce que l'oignon soit translucide.", '4 min'],
+  ["Monter à feu vif, ajouter le bœuf haché et le faire dorer en l'émiettant, jusqu'à ce qu'il n'y ait plus de rose.", '6 min', ['Bœuf haché 5 % MG · 500 g']],
+  ["Ajouter les tomates concassées, saler, poivrer. Mijoter à couvert à feu doux, jusqu'à ce que la sauce ait épaissi.", '20 min', ['Tomates concassées · 800 g']],
+  ["Pendant ce temps, cuire les spaghetti dans une grande casserole d'eau bouillante salée, jusqu'à ce qu'ils soient al dente. Égoutter.", '10 min', ['Spaghetti · 400 g']],
+  ["Servir les spaghetti nappés de sauce.", ''],
+];
+
+function sbar(){ return `<div class="sbar"><span>19:12</span><span class="island"></span><span>5G ▮▮▮</span></div>`; }
+function under(){ return `<div class="under">Menus<small>Semaine du 8 décembre</small></div>`; }
+
+// Feuille de recette. ingOn : indices cochés ; stepOn : nombre d'étapes faites ; scroll : décalage simulé.
+function sheet(platform, {ingOn=[], stepOn=0, scroll=0, extra=''}={}){
+  const iCount = ingOn.length, done = stepOn===STEPS.length;
+  const pct = Math.round(stepOn/STEPS.length*100);
+  const btns = platform==='ios'
+    ? `<span class="round" aria-label="Plus">…</span><span class="round" aria-label="Fermer">✕</span>`
+    : `<span class="round" aria-label="Plus">⋮</span><span class="round" aria-label="Fermer">✕</span>`;
+  let h = `<div class="sheet"><div class="grab"></div>
+  <div class="sh-top"><div style="flex:1;min-width:0"><h3>Spaghetti bolognaise</h3><div class="meta">Mercredi 10 déc. · dîner · 4 parts</div>
+    <div class="progress"><span>Ingrédients <b>${iCount}/6</b></span><span class="bar"><i style="width:${pct}%"></i></span><span>Étapes <b>${stepOn}/6</b></span></div></div>${btns}</div>
+  <div class="scroll"><div class="body" style="${scroll==="end"?"position:absolute;left:0;right:0;bottom:0":`margin-top:${-scroll}px`}">
+    <div class="photo">Photo du plat (#182)</div>
+    <div class="sub">Ingrédients<span>${iCount} sur 6 sortis</span></div>`;
+  INGS.forEach((g,i)=>{
+    h += `<div class="ing${ingOn.includes(i)?' on':''}"><span class="box"></span><span class="nm">${g[0]}</span><span class="q">${g[1]}</span></div>`;
+  });
+  h += `<div class="sub">Étapes<span>${stepOn} sur 6 faites</span></div>`;
+  STEPS.forEach((s,i)=>{
+    const on = i<stepOn, cur = i===stepOn;
+    let facts = '';
+    if(cur){
+      facts = `<div class="facts">${s[1]?`<span class="fact">⏱ ${s[1]}</span>`:''}${(s[2]||[]).map(x=>`<span class="fact">${x}</span>`).join('')}</div>`;
+    }
+    h += `<div class="step${on?' on':''}${cur?' cur':''}"><span class="box"></span><div><span class="n">Étape ${i+1}${cur?'<span class="pill">En cours</span>':''}</span>${s[0]}${facts}</div></div>`;
+  });
+  if(done){
+    h += `<div class="done-card"><b>Recette terminée</b><small>Bon appétit ! Les coches restent jusqu'à ce que tu recommences.</small><span class="btn">Recommencer</span></div>`;
+  }
+  h += `</div><div class="fade"></div></div></div>${extra}`;
+  return h;
+}
+
+// Feuille de #181, en lecture seule.
+function readOnly(platform){
+  let h = `<div class="sheet ro" style="top:200px"><div class="grab"></div>
+  <div class="sh-top"><div style="flex:1"><h3>Spaghetti bolognaise</h3><div class="meta">Mercredi 10 déc. · 4 parts</div></div><span class="round">✕</span></div>
+  <div class="scroll"><div class="body">
+    <div class="need"><div class="k">Pour cette recette</div><div class="v">500 g <span style="font:600 14px system-ui">de bœuf haché 5 % MG</span></div></div>
+    <div class="sub">Ingrédients · 4 parts</div>`;
+  INGS.slice(0,5).forEach((g,i)=>{ h += `<div class="ing${i===0?' me':''}"><span class="nm">${i===0?'▸ ':''}${g[0]}</span><span class="q">${g[1]}</span></div>`; });
+  h += `</div><div class="fade"></div></div></div>`;
+  const tk = `<div class="under" style="font:800 18px 'SF Mono',ui-monospace,monospace;letter-spacing:.04em">MAGASIN DU CENTRE<small>Menus 08/12 → 14/12 · reste 7</small></div>`;
+  return sbar()+tk+`<div class="veil"></div>`+h;
+}
+
+function phone(inner){ return `<div class="phone"><div class="screen">${inner}</div></div>`; }
+function fig(platform, title, text, inner){
+  return `<figure class="${platform}">${phone(inner)}<figcaption><strong>${platform==='ios'?'iOS':'Android'} · ${title}</strong>${text}</figcaption></figure>`;
+}
+const base = () => sbar()+under()+`<div class="veil"></div>`;
+
+function render(){
+  document.getElementById('s1').innerHTML =
+    fig('ios','3 ingrédients sur 6 sortis','Case ronde, comme dans Rappels. Toucher la ligne entière coche ou décoche. La feuille s\'ouvre en grand (.large) pour cuisiner.', base()+sheet('ios',{ingOn:[2,3,4]})) +
+    fig('android','3 ingrédients sur 6 sortis','Case Material, ligne entière cliquable (toggleable). Feuille ModalBottomSheet dépliée, la même que celle de #181.', base()+sheet('android',{ingOn:[2,3,4]}));
+
+  document.getElementById('s2').innerHTML =
+    fig('ios','Étape 3 en cours','Étapes 1 et 2 faites, atténuées. L\'étape en cours : cadre, texte plus grand, repère « En cours », durée et ingrédients de l\'étape (#180) avec la quantité pour 4 parts. Écran maintenu allumé.', base()+sheet('ios',{ingOn:[0,1,2,3,4,5],stepOn:2,scroll:430})) +
+    fig('android','Étape 3 en cours','Mêmes règles. L\'écran reste allumé (keepScreenOn) dès la première coche, tant que la recette est ouverte et pas terminée.', base()+sheet('android',{ingOn:[0,1,2,3,4,5],stepOn:2,scroll:430}));
+
+  const iMenu = `<div class="imenu"><div class="it">Recommencer<span class="ic">↺</span></div><div class="it dis">Coches sur ce téléphone seulement</div></div>`;
+  const aMenu = `<div class="amenu"><div class="it">Recommencer</div><div class="it dis">Coches sur ce téléphone seulement</div></div>`;
+  document.getElementById('s3').innerHTML =
+    fig('ios','Recette terminée','Les 6 étapes faites, atténuées ; carte de fin et bouton « Recommencer ». VoiceOver annonce « Recette terminée ».', base()+sheet('ios',{ingOn:[0,1,2,3,4,5],stepOn:6,scroll:"end"})) +
+    fig('android','Recette terminée','Même carte. Le maintien de l\'écran est relâché.', base()+sheet('android',{ingOn:[0,1,2,3,4,5],stepOn:6,scroll:"end"})) +
+    fig('ios','Menu « … » à tout moment','« Recommencer » décoche ingrédients et étapes, sans confirmation ; un bandeau « Coches effacées · Annuler » rattrape une erreur pendant 5 s.', base()+sheet('ios',{ingOn:[2,3,4],stepOn:0})+`<div class="veil" style="z-index:13;background:transparent"></div>`+iMenu) +
+    fig('android','Menu ⋮ à tout moment','Même entrée ; un Snackbar « Coches effacées · Annuler » rattrape une erreur.', base()+sheet('android',{ingOn:[2,3,4],stepOn:0})+aMenu);
+
+  document.getElementById('s4').innerHTML =
+    fig('ios','Feuille #181, lecture seule','Ouverte depuis le ticket en magasin : ingrédient consulté surligné, aucune case.', readOnly('ios'));
+}
+render();
+
+document.querySelectorAll('[data-theme-btn]').forEach(b=>b.addEventListener('click',()=>{
+  const t=b.dataset.themeBtn;
+  if(t==='auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme=t;
+  document.querySelectorAll('[data-theme-btn]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+}));
+</script>
+</body>
+</html>
