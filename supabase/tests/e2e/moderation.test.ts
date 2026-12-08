@@ -46,11 +46,11 @@ async function startFunction(
   throw new Error(`${name} ne répond pas`);
 }
 
-// Nombre de messages reçus par `to` depuis `since`.
-async function mailCount(mailpit: string, to: string, since: Date): Promise<number> {
+// Nombre de messages reçus par `to` (Mailpit garde tout : on compare avant et après).
+async function mailCount(mailpit: string, to: string): Promise<number> {
   const search = await fetch(`${mailpit}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
-  const { messages } = (await search.json()) as { messages: { Created: string }[] | null };
-  return (messages ?? []).filter((m) => new Date(m.Created).getTime() >= since.getTime() - 1000).length;
+  const { messages } = (await search.json()) as { messages: unknown[] | null };
+  return (messages ?? []).length;
 }
 
 Deno.test("signaler et bloquer : e-mail à l'équipe, sortie de la liste, invitation muette", async () => {
@@ -118,7 +118,7 @@ Deno.test("signaler et bloquer : e-mail à l'équipe, sortie de la liste, invita
     assert(lists.length === 0, `liste encore visible : ${JSON.stringify(lists)}`);
 
     // Hadrien l'invite à nouveau : réponse d'un envoi réussi, mais rien ne part et rien n'apparaît chez Léa.
-    const mutedAt = new Date();
+    const leaMails = await mailCount(stack.mailpit, lea.email);
     const muted = await sendInvitation();
     const mutedBody = await muted.json();
     assert(muted.ok && mutedBody.sent === true, `invitation muette : ${muted.status} ${JSON.stringify(mutedBody)}`);
@@ -142,8 +142,8 @@ Deno.test("signaler et bloquer : e-mail à l'équipe, sortie de la liste, invita
 
     // Attente bornée : l'e-mail muet serait parti en même temps que la réponse.
     await new Promise((resolve) => setTimeout(resolve, 1500));
-    assert(await mailCount(stack.mailpit, lea.email, mutedAt) === 0, "l'invitation muette a envoyé un e-mail");
-    assert(await mailCount(stack.mailpit, team, reportedAt) === 1, "plusieurs e-mails pour un signalement");
+    assert(await mailCount(stack.mailpit, lea.email) === leaMails, "l'invitation muette a envoyé un e-mail");
+    assert(await mailCount(stack.mailpit, team) === 1, "plusieurs e-mails pour un signalement");
   } finally {
     await forget(call, hadrien.access_token);
     await forget(call, lea.access_token);
