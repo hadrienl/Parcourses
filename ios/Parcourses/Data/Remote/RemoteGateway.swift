@@ -288,7 +288,8 @@ nonisolated protocol RemoteGateway: AttestationGateway {
 
   // Signalement et blocage (#173 §4) : réseau exigé, rien en file. Les refus lèvent `SharingRequestError` (son `error`
   // est l'entrée du vecteur `moderation/001`, `nil` sans réponse).
-  /// Edge Function `report-content` : enregistre le signalement (et bloque l'auteur si `block`), prévient l'équipe.
+  /// Edge Function `report-content` : enregistre le signalement (et bloque l'auteur si `block`) ; l'équipe le
+  /// voit dans le récapitulatif horaire (§12).
   func reportContent(kind: ContentReportKind, targetId: UUID, block: Bool) async throws -> ContentReportResult
   /// RPC `block_user` : effets immédiats côté serveur (§6), idempotente.
   func blockUser(userId: UUID) async throws

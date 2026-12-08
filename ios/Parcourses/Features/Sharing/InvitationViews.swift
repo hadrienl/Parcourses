@@ -13,6 +13,10 @@ struct InvitationCard: View {
   /// « Fermer » d'un état sans action (feuille ouverte par un lien).
   var onClose: (() -> Void)?
   var showsSectionTitle = true
+  /// Message d'un signalement ou d'un blocage (#173), affiché par l'écran qui montre la carte. `nil` : Mes listes
+  /// (`SharingCenter.announce`). La feuille d'un lien et l'écran Invitations recouvrent Mes listes : ils affichent
+  /// le leur, sinon le message resterait caché dessous.
+  var onNotice: ((String) -> Void)?
 
   @State private var confirmsDecline = false
   /// Feuille « Signaler » ou « Bloquer » ouverte depuis le menu « … » (#173).
@@ -77,25 +81,34 @@ struct InvitationCard: View {
     }
   }
 
+  /// La tâche n'est pas liée à la vue : la carte disparaît dès que le blocage retire l'invitation, et la réponse
+  /// doit quand même s'afficher. Elle ne touche alors plus qu'au centre et à l'écran hôte.
   private func moderate(_ request: ModerationRequest, _ choice: ModerationChoice) {
     guard let center = model.center else { return }
     moderating = true
+    let notify = onNotice ?? center.announce
+    let close = onClose
+    let model = model
     Task {
       let outcome = await center.perform(request, choice: choice)
       moderating = false
       switch outcome {
       case .done(let blocked):
         let name = request.person?.name ?? ""
-        center.announce(
-          blocked
-            ? (choice == .block ? ModerationTexts.blocked(name) : ModerationTexts.reportedAndBlocked(name))
-            : ModerationTexts.reported)
-        if blocked {
-          model.markBlocked()
-          onClose?()
+        guard blocked else { return notify(ModerationTexts.reported) }
+        let message = choice == .block ? ModerationTexts.blocked(name) : ModerationTexts.reportedAndBlocked(name)
+        if let close {
+          // Feuille d'un lien : elle se ferme, Mes listes reprend le message.
+          center.announce(message)
+          close()
+        } else {
+          notify(message)
         }
+      case .gone:
+        model.markUnavailable()
+        notify(ModerationTexts.goneError)
       case .failed(let message):
-        center.announce(message)
+        notify(message)
       }
     }
   }
@@ -235,6 +248,7 @@ struct InvitationLinkSheet: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(AccountSession.self) private var account: AccountSession?
   @State private var signIn: AccountLink?
+  @State private var toast = ToastState()
 
   var body: some View {
     NavigationStack {
@@ -244,12 +258,14 @@ struct InvitationLinkSheet: View {
           onOpen: { listId in
             dismiss()
             onOpen(listId)
-          }, onSignIn: { signIn = account?.makeLink() }, onClose: { dismiss() }, showsSectionTitle: false
+          }, onSignIn: { signIn = account?.makeLink() }, onClose: { dismiss() }, showsSectionTitle: false,
+          onNotice: { toast.show($0) }
         )
         .id(model.id)
         .padding(Space.m)
       }
       .ticketBackground()
+      .sharingToast(toast.message, revision: toast.revision) { toast.dismiss() }
       .navigationTitle("Invitation")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -276,13 +292,17 @@ struct InvitationLinkSheet: View {
 struct ReceivedInvitationsScreen: View {
   let center: SharingCenter
   let onOpen: (UUID) -> Void
+  @State private var toast = ToastState()
 
   var body: some View {
     ScrollView {
       VStack(spacing: Space.m) {
         ForEach(center.invitations) { invitation in
-          InvitationCard(model: center.makeCard(for: invitation), onOpen: onOpen, showsSectionTitle: false)
-            .id(invitation.id)
+          InvitationCard(
+            model: center.makeCard(for: invitation), onOpen: onOpen, showsSectionTitle: false,
+            onNotice: { toast.show($0) }
+          )
+          .id(invitation.id)
         }
         if center.invitations.isEmpty {
           let none = SharingFormat.noInvitation(email: center.dependencies.accountEmail())
@@ -300,7 +320,7 @@ struct ReceivedInvitationsScreen: View {
     }
     .ticketBackground()
     .navigationTitle("Invitations")
-    .sharingToast(center.notice, revision: center.noticeRevision) { center.dismissNotice() }
+    .sharingToast(toast.message, revision: toast.revision) { toast.dismiss() }
     .task { await center.loadInvitations() }
     .refreshable { await center.loadInvitations() }
   }

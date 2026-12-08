@@ -10,8 +10,8 @@ nonisolated enum ContentReportKind: String, Codable, Sendable, CaseIterable {
   case product
 }
 
-/// Réponse de l'Edge Function `report-content`. `notified` faux : le signalement existe, l'e-mail à l'équipe n'est pas
-/// parti.
+/// Réponse de l'Edge Function `report-content`. `notified` est lu mais ne sert pas : depuis le §12, l'équipe reçoit
+/// un récapitulatif horaire et le serveur renvoie toujours `true`.
 nonisolated struct ContentReportResult: Sendable, Equatable {
   let reportId: UUID
   let notified: Bool

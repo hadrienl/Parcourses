@@ -62,29 +62,46 @@ enum ModerationChoice: Equatable {
 enum ModerationOutcome: Equatable {
   /// Signalement enregistré, et l'auteur bloqué si `blocked`.
   case done(blocked: Bool)
+  /// La cible n'existe plus (`not_found` : invitation expirée ou acceptée ailleurs, membre parti, produit dépublié).
+  /// Réessayer échouerait toujours : l'écran la retire au lieu de proposer de réessayer.
+  case gone
   case failed(String)
 }
 
 // MARK: - Appels
 
 extension SharingCenter {
-  /// Signale (et bloque si `block`) : réseau exigé, rien en file (#173 §4). Après un blocage, une descente retire les
-  /// listes quittées. `leaving` : liste quittée du fait du blocage, oubliée avant la descente, qui sinon l'annoncerait
-  /// comme un retrait (« n'est plus partagée avec vous »).
+  /// Signale (et bloque si `block`) : réseau exigé, rien en file (#173 §4). Après un blocage, les listes dont la
+  /// personne bloquée est propriétaire sont oubliées avant la descente, qui sinon annoncerait chacune comme un retrait
+  /// (« n'est plus partagée avec vous ») alors que c'est moi qui pars (§6.3). `leaving` : liste de l'écran ouvert, à
+  /// oublier aussi quand le propriétaire n'est pas connu de l'appareil.
   func perform(
     _ request: ModerationRequest, choice: ModerationChoice, leaving: UUID? = nil
   ) async -> ModerationOutcome {
     guard let gateway else { return .failed(ModerationTexts.error(.unknown, blocking: choice == .block)) }
     guard isOnline else { return .failed(ModerationTexts.offlineError) }
+    var blockedUser = request.person?.userId
     do {
       switch choice {
-      case .report, .reportAndBlock:
-        _ = try await gateway.reportContent(
-          kind: request.kind, targetId: request.targetId, block: choice == .reportAndBlock)
+      case .report:
+        _ = try await gateway.reportContent(kind: request.kind, targetId: request.targetId, block: false)
+      case .reportAndBlock:
+        // Expéditeur d'une invitation : demandé avant, l'invitation disparaît avec le blocage. Sans réponse, le
+        // signalement part quand même ; seules ses listes ne seraient pas oubliées avant la descente.
+        if blockedUser == nil, request.kind == .invitation {
+          blockedUser = try? await gateway.invitationSender(invitationId: request.targetId)
+        }
+        _ = try await gateway.reportContent(kind: request.kind, targetId: request.targetId, block: true)
       case .block:
-        try await gateway.blockUser(userId: try await blockedUserId(request, gateway: gateway))
+        let userId = try await blockedUserId(request, gateway: gateway)
+        blockedUser = userId
+        try await gateway.blockUser(userId: userId)
       }
     } catch let error as SharingRequestError {
+      if error.reportKind == .notFound {
+        await forgetGone(request)
+        return .gone
+      }
       return .failed(ModerationTexts.error(error.reportKind, blocking: choice == .block))
     } catch {
       return .failed(ModerationTexts.error(.unknown, blocking: choice == .block))
@@ -93,11 +110,26 @@ extension SharingCenter {
     if blocked {
       // Invitation de cette personne refusée par le serveur, listes quittées : relecture.
       if request.kind == .invitation { dropInvitation(request.targetId) }
-      if let leaving { dependencies.forgetList(leaving) }
+      var left = Set(blockedUser.map(dependencies.listsOwnedBy) ?? [])
+      if let leaving { left.insert(leaving) }
+      for listId in left { dependencies.forgetList(listId) }
       dependencies.requestPull()
       await loadInvitations()
     }
     return .done(blocked: blocked)
+  }
+
+  /// Cible disparue : l'invitation quitte l'écran, et la descente relit listes et membres.
+  private func forgetGone(_ request: ModerationRequest) async {
+    switch request.kind {
+    case .invitation:
+      dropInvitation(request.targetId)
+      await loadInvitations()
+    case .list, .member, .calendar:
+      dependencies.requestPull()
+    case .product:
+      break
+    }
   }
 
   /// Compte à bloquer : celui du membre, ou l'expéditeur d'une invitation demandé au serveur (`invitation_sender`) ;

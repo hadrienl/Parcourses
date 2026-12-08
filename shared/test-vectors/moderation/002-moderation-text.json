@@ -256,6 +256,14 @@
       "expected": "Le blocage n'a pas abouti. Réessayez dans un instant."
     },
     {
+      "name": "erreur : cible disparue",
+      "input": {
+        "key": "goneError",
+        "args": {}
+      },
+      "expected": "Introuvable : ce contenu a été retiré entre-temps."
+    },
+    {
       "name": "À propos : titre",
       "input": {
         "key": "contactTitle",

@@ -534,15 +534,18 @@ struct ListDetailView: View {
     toastRevision += 1
   }
 
-  /// Signalement d'une suggestion du catalogue : elle disparaît de cet appareil une fois le signalement enregistré.
+  /// Signalement d'une suggestion du catalogue : elle disparaît dès la confirmation, revient si le serveur refuse.
+  /// Produit déjà dépublié (`not_found`) : il reste masqué et la réponse est la même (#173 §12).
   private func reportProduct(_ request: ModerationRequest) {
     guard let sharing else { return }
+    model.beginReporting(request.targetId)
     Task {
       switch await sharing.perform(request, choice: .report) {
-      case .done:
+      case .done, .gone:
         model.hideReportedProduct(request.targetId)
         show(ModerationTexts.productReported(request.subject ?? ""))
       case .failed(let message):
+        model.cancelReporting(request.targetId)
         show(message)
       }
     }

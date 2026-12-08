@@ -30,6 +30,8 @@ final class SharingCenter {
     var forgetList: (UUID) -> Void = { _ in
       // Sans stockage.
     }
+    /// Listes partagées avec moi dont ce compte est propriétaire : quittées quand je le bloque (#173 §6.3).
+    var listsOwnedBy: (UUID) -> [UUID] = { _ in [] }
     /// Mon compte, pour les marques d'auteur et « vous ».
     var accountId: () -> UUID? = { nil }
     /// Signal `items` qui n'est probablement que l'écho de ma dernière écriture (#87 §6.6) : temps restant de la
@@ -51,7 +53,8 @@ final class SharingCenter {
   private(set) var accessChanges: [UUID: SharingAccessChange] = [:]
   /// Listes retirées de l'appareil, à annoncer dans Mes listes.
   private(set) var removedLists: [SharingAccessChange] = []
-  /// Confirmation d'un signalement ou d'un blocage (#173), affichée par Mes listes et l'écran Invitations.
+  /// Confirmation d'un signalement ou d'un blocage (#173), affichée par Mes listes. L'écran Invitations et la feuille
+  /// d'un lien d'invitation, qui recouvrent Mes listes, affichent les leurs.
   var notice: String?
   /// Change à chaque message : la capsule repart pour 4 s.
   var noticeRevision = 0

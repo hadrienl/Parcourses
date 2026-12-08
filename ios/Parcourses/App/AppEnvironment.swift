@@ -236,6 +236,9 @@ final class AppEnvironment {
           try? lists.forgetList(id: id)
           NotificationCenter.default.post(name: .syncDidChangeData, object: nil)
         },
+        listsOwnedBy: { owner in
+          ((try? lists.lists()) ?? []).filter { $0.ownerId == owner && $0.role != .owner }.map(\.id)
+        },
         accountId: accountId, echoDelay: { echoes.echoDelay($0) }),
       monitorsNetwork: monitorsNetwork)
   }

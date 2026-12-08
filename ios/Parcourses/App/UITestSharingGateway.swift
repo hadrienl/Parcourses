@@ -40,6 +40,11 @@
     /// `offline` pour une absence de réponse).
     static let reportErrorVariable = "PARCOURSES_TEST_REPORT_ERROR"
     static let token = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCde"
+    /// Lien de la même invitation, envoyé à l'adresse du compte : la carte s'ouvre signalable (#173).
+    static let matchingToken = "MaTcHiNgToKeNmAtChInGtOkEn0123456789-_AbCde"
+    /// `PARCOURSES_TEST_SECOND_LIST=1` (scénario `viewer`) : Hadrien partage aussi « Apéro » avec Tom (#173 §6.3).
+    static let secondListVariable = "PARCOURSES_TEST_SECOND_LIST"
+    static let secondListId = UUID(uuidString: "77777777-7777-4777-8777-777777777777") ?? UUID()
 
     private let scenario: Scenario
     private let me: UUID
@@ -78,7 +83,8 @@
     }
 
     init(
-      scenario: Scenario, reportError: String? = ProcessInfo.processInfo.environment[reportErrorVariable]
+      scenario: Scenario, reportError: String? = ProcessInfo.processInfo.environment[reportErrorVariable],
+      secondList: Bool = ProcessInfo.processInfo.environment[secondListVariable] == "1"
     ) {
       self.scenario = scenario
       self.reportError = reportError
@@ -129,6 +135,14 @@
             id: Self.invitationId, email: "c.martin@exemple.fr", role: .editor, createdAt: created,
             expiresAt: .now.addingTimeInterval(7 * 86_400 - 60), sentCount: 1, expired: false)
         ]
+      }
+      if scenario == .viewer && secondList {
+        lists.append(
+          ListRow(id: Self.secondListId, ownerId: Self.hadrien, name: "Apéro", createdAt: created, updatedAt: created))
+        members.append(
+          ListMemberRow(
+            listId: Self.secondListId, userId: Self.tom, role: "viewer", addedBy: Self.hadrien,
+            createdAt: created.addingTimeInterval(120), updatedAt: created))
       }
     }
 
@@ -363,6 +377,12 @@
     }
 
     func previewInvitation(token: String) async throws -> InvitationPreview {
+      if token == Self.matchingToken {
+        return InvitationPreview(
+          status: invitationPending ? "pending" : "member", invitationId: Self.invitationId, listId: nil,
+          listName: "Courses de la semaine", inviterName: "Hadrien", role: .editor, emailMatches: true,
+          invitedEmailMasked: nil, expiresAt: .now.addingTimeInterval(6 * 86_400))
+      }
       guard token == Self.token else {
         return InvitationPreview(
           status: "invalid", invitationId: nil, listId: nil, listName: nil, inviterName: nil, role: nil,
@@ -427,6 +447,8 @@
         case .product, .calendar: nil
         }
       guard !block || kind != .product else { throw SharingRequestError(error: "invalid_block") }
+      // Invitation refusée, acceptée ou bloquée entre-temps : le serveur ne la voit plus.
+      if kind == .invitation && !invitationPending { throw SharingRequestError(error: "not_found") }
       reports.append(ContentReportRecord(kind: kind, targetId: targetId, block: block))
       if block, let reported { applyBlock(reported) }
       return ContentReportResult(reportId: UUID(), notified: true)

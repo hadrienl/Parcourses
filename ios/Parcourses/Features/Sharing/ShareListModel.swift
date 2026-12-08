@@ -207,6 +207,10 @@ final class ShareListModel: Identifiable {
     switch outcome {
     case .failed(let message):
       show(message)
+    case .gone:
+      // Membre parti ou liste retirée entre-temps : la feuille relit les membres.
+      show(ModerationTexts.goneError)
+      await load()
     case .done(blocked: false):
       show(ModerationTexts.reported)
     case .done(blocked: true):

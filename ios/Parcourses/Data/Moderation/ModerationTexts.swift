@@ -62,6 +62,8 @@ nonisolated enum ModerationTexts {
   static let offlineError = "Pas de connexion. Réessayez plus tard."
   static let reportFailedError = "Le signalement n'a pas abouti. Réessayez dans un instant."
   static let blockFailedError = "Le blocage n'a pas abouti. Réessayez dans un instant."
+  /// Cible disparue (`not_found`) : réessayer ne servirait à rien, l'écran la retire.
+  static let goneError = "Introuvable\(nbsp): ce contenu a été retiré entre-temps."
 
   /// Message d'un refus : `blocking` choisit le message générique du blocage seul.
   static func error(_ kind: ContentReportErrorKind, blocking: Bool = false) -> String {

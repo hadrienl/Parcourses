@@ -120,8 +120,8 @@ final class InvitationCardModel: Identifiable {
     ModerationRequest.Person(userId: inviterId, name: SharingFormat.inviterName(inviterName))
   }
 
-  /// Signalé et bloqué, ou bloqué : l'invitation a été refusée par le serveur, la carte n'a plus d'action.
-  func markBlocked() {
+  /// Invitation disparue entre-temps (`not_found`) : la carte n'a plus d'action.
+  func markUnavailable() {
     state = .invalid
     phase = .ready
   }

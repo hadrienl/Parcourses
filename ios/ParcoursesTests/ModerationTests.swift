@@ -102,6 +102,7 @@ struct ModerationVectorTests {
     case "offlineError": return ModerationTexts.offlineError
     case "reportFailedError": return ModerationTexts.reportFailedError
     case "blockFailedError": return ModerationTexts.blockFailedError
+    case "goneError": return ModerationTexts.goneError
     case "contactTitle": return ModerationTexts.contactTitle
     case "contactBody": return ModerationTexts.contactBody
     case "rulesLink": return ModerationTexts.rulesLink
@@ -157,8 +158,7 @@ struct ModerationContractTests {
   }
 
   @Test(arguments: [
-    ("report_limit", ModerationTexts.reportLimitError), ("not_found", ModerationTexts.reportFailedError),
-    ("rpc_failed", ModerationTexts.reportFailedError),
+    ("report_limit", ModerationTexts.reportLimitError), ("rpc_failed", ModerationTexts.reportFailedError),
   ])
   func errorsGiveTheirMessage(error: String, message: String) {
     #expect(ModerationTexts.error(SharingRequestError(error: error).reportKind) == message)
@@ -185,18 +185,25 @@ private let tom = UITestSharingGateway.tom
 @Suite(.serialized) struct ModerationScreenTests {
   private final class Forgotten {
     var ids: [UUID] = []
+    var idsAtPull: [UUID] = []
     var pulls = 0
   }
 
+  /// `owned` : listes partagées avec moi, par propriétaire, comme l'appareil les connaît.
   private func center(
-    _ gateway: UITestSharingGateway, me: UUID, forgotten: Forgotten = Forgotten()
+    _ gateway: UITestSharingGateway, me: UUID, forgotten: Forgotten = Forgotten(), owned: [UUID: [UUID]] = [:]
   ) -> SharingCenter {
     SharingCenter(
       gateway: gateway, transport: nil,
       dependencies: SharingCenter.Dependencies(
-        isEmailAccount: { true }, accountEmail: { "moi@exemple.fr" }, requestPull: { forgotten.pulls += 1 },
+        isEmailAccount: { true }, accountEmail: { "moi@exemple.fr" },
+        requestPull: {
+          // La descente annoncerait un retrait pour toute liste encore là : il faut l'avoir oubliée avant.
+          forgotten.pulls += 1
+          forgotten.idsAtPull = forgotten.ids
+        },
         listExists: { $0 == UITestSharingGateway.listId }, forgetList: { forgotten.ids.append($0) },
-        accountId: { me }),
+        listsOwnedBy: { owned[$0] ?? [] }, accountId: { me }),
       monitorsNetwork: false)
   }
 
@@ -272,9 +279,39 @@ private let tom = UITestSharingGateway.tom
     #expect(model.members.map(\.name) == ["Hadrien", "Léa"])
   }
 
+  /// Bloquer Hadrien, qui partage aussi « Apéro » avec Tom : ses deux listes sont oubliées avant la descente, qui
+  /// n'annonce donc aucun retrait (§6.3).
+  @Test func blockingAnOwnerForgetsAllTheirListsBeforeThePull() async throws {
+    let gateway = UITestSharingGateway(scenario: .viewer, reportError: nil, secondList: true)
+    let forgotten = Forgotten()
+    let other = UITestSharingGateway.secondListId
+    let center = center(
+      gateway, me: tom, forgotten: forgotten, owned: [hadrien: [UITestSharingGateway.listId, other]])
+    let model = await sheet(center)
+    let owner = try #require(model.members.first { $0.role == .owner })
+
+    await model.moderate(model.blockRequest(for: owner), .block)
+    #expect(Set(forgotten.idsAtPull) == [UITestSharingGateway.listId, other])
+    #expect(forgotten.pulls == 1)
+  }
+
+  /// Même chose depuis une invitation : « Signaler et bloquer » demande d'abord l'expéditeur.
+  @Test func reportingAndBlockingAnInviterForgetsTheirLists() async throws {
+    let gateway = UITestSharingGateway(scenario: .invitation, reportError: nil)
+    let forgotten = Forgotten()
+    let other = UUID()
+    let center = center(gateway, me: lea, forgotten: forgotten, owned: [hadrien: [other]])
+    await center.loadInvitations()
+    let invitation = try #require(center.invitations.first)
+    let request = ModerationRequest.report(
+      .invitation, targetId: invitation.id, subject: nil, person: center.makeCard(for: invitation).inviter)
+    #expect(await center.perform(request, choice: .reportAndBlock) == .done(blocked: true))
+    #expect(forgotten.idsAtPull == [other])
+  }
+
   @Test(arguments: [
     ("report_limit", ModerationTexts.reportLimitError), ("offline", ModerationTexts.offlineError),
-    ("not_found", ModerationTexts.reportFailedError),
+    ("rpc_failed", ModerationTexts.reportFailedError),
   ])
   func refusalsAreShown(error: String, message: String) async throws {
     let gateway = UITestSharingGateway(scenario: .viewer, reportError: error)
@@ -322,13 +359,45 @@ private let tom = UITestSharingGateway.tom
     #expect(await gateway.reports.isEmpty)
   }
 
-  /// Invitation déjà traitée : `invitation_sender` répond `not_found`, le blocage échoue proprement.
-  @Test func blockingAGoneInvitationFails() async {
+  /// Membre parti entre-temps (`not_found`) : pas de « Réessayez », la feuille relit ses membres.
+  @Test func aGoneMemberIsNotRetried() async throws {
+    let gateway = UITestSharingGateway(scenario: .viewer, reportError: "not_found")
+    let forgotten = Forgotten()
+    let center = center(gateway, me: tom, forgotten: forgotten)
+    let model = await sheet(center)
+    let leaRow = try #require(model.members.first { $0.userId == lea })
+    await model.moderate(model.reportRequest(for: leaRow), .report)
+    #expect(model.toast == ModerationTexts.goneError)
+    #expect(model.busy.isEmpty)
+    #expect(forgotten.pulls == 1)
+  }
+
+  /// Invitation déjà traitée ailleurs : `invitation_sender` répond `not_found`, la carte quitte l'écran.
+  @Test func blockingAGoneInvitationDropsIt() async throws {
     let gateway = UITestSharingGateway(scenario: .invitation, reportError: nil)
     let center = center(gateway, me: lea)
+    await center.loadInvitations()
+    let invitation = try #require(center.invitations.first)
     let request = ModerationRequest.block(
-      ModerationRequest.Person(userId: nil, name: "Quelqu'un"), from: .invitation, targetId: UUID())
-    #expect(await center.perform(request, choice: .block) == .failed(ModerationTexts.blockFailedError))
+      ModerationRequest.Person(userId: nil, name: "Hadrien"), from: .invitation, targetId: invitation.id)
+    // Acceptée sur un autre appareil.
+    _ = try await gateway.acceptInvitation(id: invitation.id)
+    #expect(await center.perform(request, choice: .block) == .gone)
+    #expect(center.invitations.isEmpty)
+    #expect(await gateway.blockedUsers.isEmpty)
+  }
+
+  /// Signaler une invitation disparue : même issue, aucun signalement enregistré.
+  @Test func reportingAGoneInvitationDropsIt() async throws {
+    let gateway = UITestSharingGateway(scenario: .invitation, reportError: nil)
+    let center = center(gateway, me: lea)
+    await center.loadInvitations()
+    let invitation = try #require(center.invitations.first)
+    _ = try await gateway.acceptInvitation(id: invitation.id)
+    let request = ModerationRequest.report(.invitation, targetId: invitation.id, subject: nil)
+    #expect(await center.perform(request, choice: .report) == .gone)
+    #expect(center.invitations.isEmpty)
+    #expect(await gateway.reports.isEmpty)
   }
 }
 
@@ -374,6 +443,22 @@ private let tom = UITestSharingGateway.tom
     // Redémarrage : un nouvel écran relit l'ensemble persistant.
     #expect(try screen(listId).suggestions.isEmpty)
     #expect(ReportedProducts(defaults: defaults).reportedProductIds == [productId])
+  }
+
+  /// Pendant l'appel, la suggestion est masquée (ni ajout ni second signalement) ; un refus la rend.
+  @Test func aSuggestionIsHiddenWhileItIsReported() throws {
+    let listId = try lists.createList(name: "Apéro", at: .now).id
+    let model = try screen(listId)
+    model.beginReporting(productId)
+    #expect(model.suggestions.isEmpty)
+    #expect(ReportedProducts(defaults: defaults).reportedProductIds.isEmpty)
+
+    model.cancelReporting(productId)
+    #expect(model.suggestions.map(\.label) == ["Yakitori"])
+
+    model.beginReporting(productId)
+    model.hideReportedProduct(productId)
+    #expect(try screen(listId).suggestions.isEmpty)
   }
 
   /// Un libellé déjà saisi par la personne vient de son historique : il n'a pas « Signaler » et reste proposé.

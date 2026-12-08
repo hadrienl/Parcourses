@@ -33,6 +33,34 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     let toast = app.descendants(matching: .any)
       .matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "sharingToast", prefix)).firstMatch
     XCTAssertTrue(toast.waitForExistence(timeout: 10), prefix)
+    // Visible, pas seulement présente : une capsule restée sous une feuille n'est pas touchable (#178, relecture).
+    XCTAssertTrue(toast.isHittable, "capsule cachée : \(prefix)")
+    XCTAssertTrue(app.windows.firstMatch.frame.contains(toast.frame), "capsule hors de l'écran : \(prefix)")
+  }
+
+  /// Carte ouverte par le lien de l'e-mail (feuille) : la confirmation et le refus s'affichent dans la feuille.
+  @MainActor
+  func testReportFromAnInvitationLinkShowsItsMessageInTheSheet() {
+    for (error, message) in [
+      ("report_limit", "Trop de signalements aujourd'hui. Réessayez demain."),
+      (nil, "Merci. Nous examinons votre signalement sous 24\u{00A0}h."),
+    ] {
+      let app = launch("invitation", reportError: error)
+      XCTAssertTrue(app.buttons["invitationMore"].waitForExistence(timeout: 15))
+      app.open(URL(string: "parcourses://invitation#MaTcHiNgToKeNmAtChInGtOkEn0123456789-_AbCde")!)
+      let sheet = app.buttons["closeInvitationSheet"]
+      XCTAssertTrue(sheet.waitForExistence(timeout: 15))
+      let more = app.buttons.matching(identifier: "invitationMore").allElementsBoundByIndex.last!
+      tapMenu(more)
+      app.buttons["Signaler l'invitation"].tap()
+      let alert = app.alerts["Signaler cette invitation\u{00A0}?"]
+      XCTAssertTrue(alert.waitForExistence(timeout: 5))
+      alert.buttons["Signaler"].firstMatch.tap()
+      expectToast(app, startingWith: message)
+      XCTAssertTrue(sheet.exists)
+      if error == nil { capture(app, "moderation-15-lien-signale-clair") }
+      app.terminate()
+    }
   }
 
   @MainActor

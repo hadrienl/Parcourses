@@ -77,6 +77,8 @@ final class ListDetailModel {
   private let departures: ListDepartures?
   /// Produits du catalogue signalés depuis l'appareil (#173) : plus jamais proposés.
   private let reportedProducts: ReportedProducts?
+  /// Produits dont le signalement attend la réponse du serveur, masqués en attendant.
+  private var productsBeingReported: Set<UUID> = []
 
   init(
     listId: UUID, lists: any ListRepository, products: any ProductRepository, categories: any CategoryRepository,
@@ -149,7 +151,7 @@ final class ListDetailModel {
   /// Index d'autocomplétion, à refaire seulement quand l'ensemble des articles change.
   private func rebuildIndex() {
     perform {
-      let reported = reportedProducts?.reportedProductIds ?? []
+      let reported = (reportedProducts?.reportedProductIds ?? []).union(productsBeingReported)
       index = ItemSuggestionIndex(
         history: try lists.itemHistory(), products: try products.products().filter { !reported.contains($0.id) },
         normalizeFallback: { [analyzer] in analyzer.analyze($0).normalizedName })
@@ -191,7 +193,21 @@ final class ListDetailModel {
   /// Suggestion du catalogue signalée (#173) : elle disparaît des suggestions de cet appareil, même après un redémarrage.
   /// Un libellé que la personne a déjà saisi reste proposé (il vient de son historique).
   func hideReportedProduct(_ productId: UUID) {
+    productsBeingReported.remove(productId)
     reportedProducts?.insert(productId)
+    rebuildIndex()
+  }
+
+  /// Signalement en cours : la suggestion disparaît tout de suite (on ne peut plus l'ajouter ni la signaler une
+  /// seconde fois), sans être retenue tant que le serveur n'a pas répondu.
+  func beginReporting(_ productId: UUID) {
+    productsBeingReported.insert(productId)
+    rebuildIndex()
+  }
+
+  /// Signalement refusé (hors ligne, limite du jour) : la suggestion revient.
+  func cancelReporting(_ productId: UUID) {
+    productsBeingReported.remove(productId)
     rebuildIndex()
   }
 
