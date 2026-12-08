@@ -64,7 +64,7 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     XCTAssertTrue(more.waitForExistence(timeout: 15))
     XCTAssertEqual(more.label, "Autres actions pour l'invitation de Hadrien")
     capture(app, "moderation-1-invitation\(name)")
-    more.tap()
+    tapMenu(more)
     let report = app.buttons["Signaler l'invitation"]
     XCTAssertTrue(report.waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Bloquer Hadrien"].exists)
@@ -90,7 +90,7 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     let app = launch("invitation")
     let more = app.buttons["invitationMore"]
     XCTAssertTrue(more.waitForExistence(timeout: 15))
-    more.tap()
+    tapMenu(more)
     let block = app.buttons["Bloquer Hadrien"]
     XCTAssertTrue(block.waitForExistence(timeout: 5))
     block.tap()
@@ -108,7 +108,7 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     let app = launch("invitation", reportError: "report_limit")
     let more = app.buttons["invitationMore"]
     XCTAssertTrue(more.waitForExistence(timeout: 15))
-    more.tap()
+    tapMenu(more)
     app.buttons["Signaler l'invitation"].tap()
     let alert = app.alerts["Signaler cette invitation\u{00A0}?"]
     XCTAssertTrue(alert.waitForExistence(timeout: 5))
@@ -248,5 +248,12 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     XCTAssertEqual(link.label, "Écrire à parcourses@hadrien.eu")
     XCTAssertTrue(app.descendants(matching: .any)["aboutRulesLink"].exists)
     capture(app, "moderation-15-a-propos-contact-clair")
+  }
+
+  /// Sous iOS 18, un `Menu` dans une carte plus haute que l'écran (texte agrandi) est signalé « not hittable »
+  /// alors qu'il est visible : on touche son centre.
+  @MainActor
+  private func tapMenu(_ menu: XCUIElement) {
+    menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
   }
 }

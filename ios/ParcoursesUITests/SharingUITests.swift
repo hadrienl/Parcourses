@@ -163,7 +163,7 @@ nonisolated final class SharingUITests: ParcoursesUITestCase {
     XCTAssertTrue(card.label.hasPrefix("Invitation. Hadrien vous invite à"), card.label)
     capture(app, "sharing-9-invitation\(name)")
     let accept = app.buttons["acceptInvitation"]
-    reveal(accept, in: app)
+    reveal(accept, above: app.buttons["Nouvelle liste"], in: app)
     accept.tap()
     // Acceptée : la liste descend puis s'ouvre.
     XCTAssertTrue(app.descendants(matching: .any)["itemList"].waitForExistence(timeout: 15))
