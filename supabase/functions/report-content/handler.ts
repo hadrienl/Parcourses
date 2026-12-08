@@ -25,6 +25,8 @@ type Report = {
   blocked: boolean;
   reporter_is_review_account: boolean;
   already_notified: boolean;
+  // Faux au-delà des plafonds globaux d'e-mails (report_content) : le signalement existe, l'e-mail ne part pas.
+  mail_wanted: boolean;
 };
 
 const KINDS = new Set(["list", "calendar", "invitation", "member", "product"]);
@@ -232,6 +234,8 @@ export async function reportContent(
     if (!report) throw new Error("report_mail : signalement introuvable");
     if (report.already_notified) {
       notified = true;
+    } else if (report.mail_wanted === false) {
+      console.error("report-content : plafond d'e-mails atteint, signalement enregistré sans e-mail");
     } else {
       notified = await send(reportMail(config.to, report), {
         label: "report-content",

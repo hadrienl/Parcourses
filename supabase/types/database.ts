@@ -368,6 +368,9 @@ isOneToOne: false
 "invitation_mail_muted":
 { Args: { "p_email": string,"p_kind": string,"p_target_id": string }; Returns: boolean
                            },
+"invitation_sender":
+{ Args: { "p_invitation_id": string }; Returns: string
+                           },
 "list_sharing":
 { Args: { "p_list_id": string }; Returns: Json
                            },

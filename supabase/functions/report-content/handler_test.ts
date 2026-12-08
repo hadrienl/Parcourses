@@ -149,3 +149,20 @@ Deno.test("produit : objet et commande de dépublication", async () => {
   assertMatch(text, /catalog\.unpublish_product\('00000000-0000-4000-8000-000000000173'\)/);
   assert(!text.includes("banned_until"), "pas de compte à bannir pour un produit");
 });
+
+Deno.test("plafond global atteint (mail_wanted = false) : pas d'e-mail, notified = false", async () => {
+  let sent = false;
+  const calls: { url: string }[] = [];
+  const result = await reportContent(
+    request(),
+    config,
+    database(() => Response.json(report({ mail_wanted: false })), calls),
+    () => {
+      sent = true;
+      return Promise.resolve(true);
+    },
+  );
+  assertEquals(sent, false);
+  assertEquals(await result.json(), { report_id: REPORT, notified: false });
+  assert(!calls.some((c) => c.url.endsWith("/report_mail_sent")), "envoi noté sans e-mail");
+});

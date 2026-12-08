@@ -3,7 +3,7 @@
 -- les deux sens, réservé à la clé de service, compte de revue, suppression des comptes.
 begin;
 \ir 00_helpers.psql
-select plan(113);
+select plan(120);
 
 create or replace function tests.email_user(p_email text, p_name text) returns uuid language plpgsql as $$
 declare v_id uuid := tests.create_user(p_email);
@@ -103,8 +103,10 @@ select results_eq(format($$ select reporter_id, reported_user_id, kind, blocked 
 select is((select snapshot ->> 'name' from moderation.reports where id = :'r1'), 'Liste de Bruno', 'photo : nom');
 select is((select jsonb_array_length(snapshot -> 'items') from moderation.reports where id = :'r1'), 50,
   'photo : 50 libellés au plus');
-select is((select snapshot -> 'items' ->> 0 from moderation.reports where id = :'r1'), 'Article 01',
-  'photo : libellés dans l''ordre d''ajout');
+select is((select snapshot -> 'items' ->> 0 from moderation.reports where id = :'r1'), 'Article 11',
+  'photo : les 50 plus récents, dans l''ordre d''ajout');
+select is((select snapshot -> 'items' ->> 49 from moderation.reports where id = :'r1'), 'Article 60',
+  'photo : le dernier article ajouté y figure (revue, point 3)');
 select ok((select not (snapshot::text ~ '@') from moderation.reports where id = :'r1'), 'photo : aucune adresse');
 
 select tests.authenticate_as(:'a');
@@ -157,11 +159,33 @@ select is(public.report_content('list', '00000000-0000-4000-8000-000000173001'),
 select tests.clear_authentication();
 delete from sharing.rate_counters where scope = 'report';
 
+-- Plafonds globaux des e-mails à l'équipe (revue, point 1) : le signalement est enregistré, l'e-mail ne part pas.
+select ok((select mail_wanted from moderation.reports where id = :'rp'), 'premier signalement d''un produit : e-mail');
+select tests.authenticate_as(:'c');
+select public.report_content('product', '00000000-0000-4000-8000-0000001730f1') as rp2 \gset
+select tests.clear_authentication();
+select ok((select not mail_wanted from moderation.reports where id = :'rp2'),
+  'même produit, autre signalant, signalement ouvert : pas de second e-mail');
+insert into sharing.rate_counters (scope, subject, window_start, count)
+values ('report_mail', 'all', date_trunc('day', now(), 'Europe/Paris'), 50)
+on conflict (scope, subject, window_start) do update set count = 50;
+select tests.authenticate_as(:'a');
+select public.report_content('list', '00000000-0000-4000-8000-000000173003') as rcap \gset
+select tests.clear_authentication();
+select ok((select not mail_wanted from moderation.reports where id = :'rcap'),
+  'au-delà de 50 e-mails par jour, tous comptes : signalement enregistré sans e-mail');
+delete from sharing.rate_counters where scope like 'report%';
+
 -- 3. Avant le blocage : l'expéditeur est identifiable pour « Bloquer {prénom} ».
 select tests.authenticate_as(:'a');
 select is((select inviter_name from public.my_invitations() where id = '00000000-0000-4000-8000-0000001734a1'), 'Bruno',
   'my_invitations : invitation de Bruno visible avant le blocage');
 select is(public.menus_execute('snapshot') -> 'invitations' -> 0 ->> 'owner_id', :'b', 'menus : owner_id de l''invitation');
+-- « Bloquer {prénom} » depuis une invitation, sans signaler (revue, point 2).
+select is(public.invitation_sender('00000000-0000-4000-8000-0000001734a1'), :'b'::uuid, 'expéditeur d''une invitation de liste');
+select is(public.invitation_sender('00000000-0000-4000-8000-0000001734c1'), :'b'::uuid, 'expéditeur d''une invitation de calendrier');
+select throws_ok($$ select public.invitation_sender('00000000-0000-4000-8000-0000001735a1') $$, 'P0001', 'not_found',
+  'invitation adressée à un autre : not_found');
 select is(public.menus_execute('snapshot') -> 'invitations' -> 0 ->> 'owner_name', 'Bruno', 'menus : owner_name');
 select is(public.menus_execute('sharing', jsonb_build_object('calendar_id', '00000000-0000-4000-8000-0000001730c1'))
   ->> 'owner_name', 'Bruno', 'menus sharing : owner_name');

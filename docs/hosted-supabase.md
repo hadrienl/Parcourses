@@ -464,6 +464,11 @@ supabase functions deploy report-content send-invitation send-calendar-invitatio
 - Compte de revue : la migration ne touche pas aux données déjà en place. Lancer une fois
   `select accounts.reset_review_account(false);` pour créer l'invitation en attente de Camille (sa liste
   « Pique-nique », valable 30 jours, renouvelée à chaque remise à zéro).
+- **Avant chaque soumission aux stores, et après chaque refus : `select accounts.reset_review_account(false);`.**
+  « Signaler et bloquer » consomme la démonstration : l'invitation de Camille est refusée, et les deux listes ne sont
+  plus partagées. Sans remise à zéro, le relecteur suivant n'a plus rien à signaler ni à bloquer. La remise à zéro
+  n'est pas automatique à la connexion : elle effacerait le travail d'un relecteur qui se connecte sur un second
+  appareil.
 
 ### 2. Traiter un signalement
 

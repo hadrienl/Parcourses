@@ -43,6 +43,7 @@ create table if not exists moderation.reports (
   reported_user_id  uuid references auth.users (id) on delete set null,
   snapshot          jsonb not null default '{}'::jsonb,
   blocked           boolean not null default false,
+  mail_wanted       boolean not null default true,  -- faux au-delà des plafonds globaux d'e-mails (report_content)
   notified_at       timestamptz,  -- e-mail à l'équipe parti (report_mail_sent)
   resolved_at       timestamptz,
   resolution        text check (resolution in ('removed', 'banned', 'dismissed')),
@@ -291,6 +292,11 @@ set search_path = ''
 as $$
 declare
   c_daily_per_account constant integer := 20;
+  -- E-mails à l'équipe, tous comptes confondus (#173, revue) : les comptes anonymes se créent à volonté et la clé
+  -- Resend est celle des invitations. Au-delà, le signalement est enregistré sans e-mail (notified = false), et la
+  -- requête « Signalements ouverts » de docs/hosted-supabase.md le retrouve.
+  c_daily_mails constant integer := 50;         -- signalements de listes, calendriers, invitations, membres
+  c_daily_product_mails constant integer := 20; -- signalements de produits (ouverts aux comptes anonymes)
   c_max_labels constant integer := 50;
   v_me uuid := (select auth.uid());
   v_block boolean := coalesce(p_block, false);
@@ -298,6 +304,7 @@ declare
   v_reported uuid;
   v_snapshot jsonb;
   v_id uuid;
+  v_mail boolean;
 begin
   if p_kind is null or p_kind not in ('list', 'calendar', 'invitation', 'member', 'product') then
     raise exception 'invalid_kind';
@@ -329,10 +336,11 @@ begin
     select l.owner_id, jsonb_build_object(
         'name', l.name,
         'items', coalesce((
+          -- Les 50 plus récents (l'article en cause est souvent le dernier ajouté), remis dans l'ordre d'ajout.
           select jsonb_agg(x.label order by x.created_at, x.id)
           from (
             select i.label, i.created_at, i.id from public.list_items as i
-            where i.list_id = l.id order by i.created_at, i.id limit c_max_labels
+            where i.list_id = l.id order by i.created_at desc, i.id desc limit c_max_labels
           ) as x
         ), '[]'::jsonb))
       into v_reported, v_snapshot
@@ -345,8 +353,9 @@ begin
         'recipes', coalesce((
           select jsonb_agg(x.label order by x.date, x.position, x.id)
           from (
+            -- Les 50 plus récemment modifiées, remises dans l'ordre du calendrier.
             select left(e.recipe ->> 'name', 200) as label, e.date, e.position, e.id from menus.entries as e
-            where e.calendar_id = c.id order by e.date, e.position, e.id limit c_max_labels
+            where e.calendar_id = c.id order by e.updated_at desc, e.id desc limit c_max_labels
           ) as x
         ), '[]'::jsonb))
       into v_reported, v_snapshot
@@ -392,9 +401,22 @@ begin
   if not sharing.within_limit('report', v_me::text, 'day', c_daily_per_account) then
     raise exception 'report_limit';
   end if;
+  -- Un seul e-mail par produit tant qu'un signalement de ce produit est ouvert, quel que soit le signalant ; puis les
+  -- plafonds globaux du jour.
+  if p_kind = 'product' then
+    v_mail := not exists (
+      select 1 from moderation.reports as r
+      where r.kind = 'product' and r.target_id = p_target_id and r.resolved_at is null
+    );
+    if v_mail then
+      v_mail := sharing.within_limit('report_mail_product', 'all', 'day', c_daily_product_mails);
+    end if;
+  else
+    v_mail := sharing.within_limit('report_mail', 'all', 'day', c_daily_mails);
+  end if;
   -- Appel simultané pour la même cible : l'index unique garde le premier, dont l'id est rendu.
-  insert into moderation.reports as r (reporter_id, kind, target_id, reported_user_id, snapshot, blocked)
-  values (v_me, p_kind, p_target_id, v_reported, v_snapshot, v_block)
+  insert into moderation.reports as r (reporter_id, kind, target_id, reported_user_id, snapshot, blocked, mail_wanted)
+  values (v_me, p_kind, p_target_id, v_reported, v_snapshot, v_block, v_mail)
   on conflict (reporter_id, kind, target_id) where resolved_at is null do nothing
   returning r.id into v_id;
   if v_id is null then
@@ -413,6 +435,38 @@ begin
 end;
 $$;
 
+-- Expéditeur d'une invitation en attente adressée à l'appelant (#173 §2 : « Bloquer {prénom} » depuis une invitation
+-- reçue, sans signaler). my_invitations ne peut pas porter cette colonne (son type de retour est figé par
+-- 20261114120001, que la CI rejoue). Même contrôle que report_content('invitation') : invitation de liste en attente
+-- (son inviter_id), puis invitation de calendrier (son propriétaire). Erreur (P0001) : not_found.
+create or replace function public.invitation_sender(p_invitation_id uuid)
+returns uuid
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_email text := sharing.confirmed_email((select auth.uid()));
+  v_sender uuid;
+begin
+  select i.inviter_id into v_sender from sharing.list_invitations as i
+  where i.id = p_invitation_id and i.invitee_email = v_email
+    and i.accepted_at is null and i.declined_at is null and i.revoked_at is null and i.expires_at > now();
+  if v_sender is null then
+    select c.owner_id into v_sender from menus.invitations as i
+    inner join menus.calendars as c on c.id = i.calendar_id
+    where i.id = p_invitation_id and i.email = v_email and i.expires_at > now();
+  end if;
+  if v_sender is null then
+    raise exception 'not_found';
+  end if;
+  return v_sender;
+end;
+$$;
+
+revoke all on function public.invitation_sender(uuid) from public, anon, authenticated;
+grant execute on function public.invitation_sender(uuid) to authenticated;
 revoke all on function public.block_user(uuid) from public, anon, authenticated;
 revoke all on function public.report_content(text, uuid, boolean) from public, anon, authenticated;
 grant execute on function public.block_user(uuid) to authenticated;
@@ -447,7 +501,8 @@ $$;
 
 -- Pour l'Edge Function report-content (clé de service seulement) : le signalement tel que l'équipe le reçoit par
 -- e-mail. Jamais d'adresse e-mail : des ids de comptes seulement. already_notified : l'e-mail est déjà parti (signalement
--- renvoyé tel quel par report_content) ; il ne repart pas. Nul si l'id est inconnu.
+-- renvoyé tel quel par report_content) ; il ne repart pas. mail_wanted : faux au-delà des plafonds globaux, l'e-mail ne
+-- part pas. Nul si l'id est inconnu.
 -- Le contrat (#173 §4) la nomme moderation.report_mail : elle est dans public parce que PostgREST n'expose pas le
 -- schéma moderation (l'Edge Function l'appelle par /rest/v1/rpc), et reste fermée à anon et authenticated.
 create or replace function public.report_mail(p_report_id uuid)
@@ -467,7 +522,8 @@ as $$
     'snapshot', r.snapshot,
     'blocked', r.blocked,
     'reporter_is_review_account', accounts.is_review_account(r.reporter_id),
-    'already_notified', r.notified_at is not null
+    'already_notified', r.notified_at is not null,
+    'mail_wanted', r.mail_wanted
   )
   from moderation.reports as r
   where r.id = p_report_id;
