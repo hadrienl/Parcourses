@@ -19,7 +19,7 @@
     <string name="mod_reported">Merci. Nous examinons votre signalement sous 24 h.</string>
     <string name="mod_blocked">Vous avez bloqué %1$s.</string>
     <string name="mod_blocked_left">Vous avez bloqué %1$s. Vous avez quitté « %2$s ».</string>
-    <!-- Provisoire, à aligner sur le vecteur moderation/002 (reportedAndBlocked) : %1$s = texte « Vous avez bloqué… ». -->
+    <!-- Vecteur moderation/002, reportedAndBlocked : %1$s = texte « Vous avez bloqué… ». -->
     <string name="mod_reported_and_blocked">Merci. Nous examinons votre signalement sous 24 h. %1$s</string>
     <string name="mod_err_limit">Trop de signalements aujourd’hui. Réessayez demain.</string>
     <string name="mod_err_offline">Pas de connexion. Réessayez plus tard.</string>

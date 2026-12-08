@@ -11,7 +11,7 @@ import kotlin.uuid.Uuid
 
 /**
  * Ce que l'on signale (`report_content.p_kind`). Déclaré en entier pour garder les mêmes noms sur les deux apps :
- * [Calendar] n'est utilisé par aucun écran de la v1.0 (sans Menus).
+ * [Calendar] n'est utilisé par aucun écran de la v0.1.x (sans Menus).
  */
 enum class ContentReportKind(
     val wireName: String,
