@@ -1,0 +1,197 @@
+package fr.parcourses.app
+
+import android.app.Application
+import android.content.Context
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+
+/** Coches de recette (#184) : vecteurs partagés rejoués sur le vrai dépôt, puis persistance propre à Android. */
+@RunWith(AndroidJUnit4::class)
+@Config(application = Application::class)
+class RecipeProgressTest {
+    private val prefs =
+        RuntimeEnvironment.getApplication().getSharedPreferences("menus", Context.MODE_PRIVATE).also {
+            it.edit().clear().commit()
+        }
+    private var account = "a"
+    private val clock = Clock.fixed(Instant.parse("2026-12-09T19:12:00Z"), ZoneOffset.UTC)
+
+    private fun store() = RecipeProgressStore(prefs, { account }, clock)
+
+    private val dir =
+        File(
+            requireNotNull(System.getProperty("parcourses.recipeProgressVectors")) {
+                "parcourses.recipeProgressVectors absent"
+            },
+        )
+
+    private fun vectors() =
+        dir
+            .listFiles()
+            .orEmpty()
+            .filter { it.extension == "json" }
+            .sortedBy { it.name }
+            .map { Json.parseToJsonElement(it.readText()).jsonObject }
+
+    @Test
+    fun everyVectorFunctionIsKnown() {
+        val functions = vectors().map { it.getValue("function").jsonPrimitive.content }.toSet()
+        assertEquals(setOf("recipeProgress", "pruneProgress"), functions)
+    }
+
+    @Test
+    fun everyCaseMatchesTheReference() {
+        val failures =
+            vectors().flatMap { vector ->
+                val function = vector.getValue("function").jsonPrimitive.content
+                vector.getValue("cases").jsonArray.map { it.jsonObject }.mapNotNull { case ->
+                    prefs.edit().clear().commit()
+                    val input = case.getValue("input").jsonObject
+                    val actual = if (function == "recipeProgress") replay(input) else prune(input)
+                    val expected = case.getValue("expected")
+                    if (actual == expected) null else "${vector["id"]} « ${case["name"]} » : $actual ≠ $expected"
+                }
+            }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    private fun ints(list: List<Int>) = JsonArray(list.map(::JsonPrimitive))
+
+    // Rejoue les actions sur le dépôt, comme la feuille de recette : « Annuler » est tenu par l'écran ouvert.
+    private fun replay(input: JsonObject): JsonElement {
+        val store = store()
+        val stepCount = input.getValue("stepCount").jsonPrimitive.int
+        var revision = input.getValue("revision").jsonPrimitive.long
+        var progress = store.progressFor(ID, revision)
+        var undo: RecipeProgress? = null
+        input.getValue("actions").jsonArray.map { it.jsonObject }.forEach { a ->
+            when (a.getValue("action").jsonPrimitive.content) {
+                "toggleIngredient" -> {
+                    progress = store.toggleIngredient(ID, revision, a.index())
+                }
+
+                "toggleStep" -> {
+                    progress = store.toggleStep(ID, revision, a.index())
+                }
+
+                "open" -> {
+                    revision = a.getValue("revision").jsonPrimitive.long
+                    progress = store.progressFor(ID, revision)
+                    undo = null
+                }
+
+                "reset" -> {
+                    undo = store.reset(ID)
+                    progress = RecipeProgress(ID, revision)
+                }
+
+                "undoReset" -> {
+                    undo?.let {
+                        store.restore(it)
+                        progress = it
+                    }
+                    undo = null
+                }
+
+                else -> {
+                    error("action inconnue : $a")
+                }
+            }
+        }
+        // Ce qui est relu du disque doit être ce que l'écran montre.
+        assertEquals(
+            progress.copy(updatedAt = Instant.EPOCH),
+            store.progressFor(ID, revision).copy(updatedAt = Instant.EPOCH),
+        )
+        return JsonObject(
+            mapOf(
+                "revision" to JsonPrimitive(progress.revision),
+                "checkedIngredients" to ints(progress.checkedIngredients),
+                "checkedSteps" to ints(progress.checkedSteps),
+                "currentStepIndex" to (progress.currentStepIndex(stepCount)?.let(::JsonPrimitive) ?: JsonNull),
+                "isFinished" to JsonPrimitive(progress.isFinished(stepCount)),
+            ),
+        )
+    }
+
+    private fun JsonObject.index() = getValue("index").jsonPrimitive.int
+
+    private fun prune(input: JsonObject): JsonElement {
+        val store = store()
+        input.getValue("stored").jsonArray.forEach { store.toggleStep(it.jsonPrimitive.content, 1, 0) }
+        store.prune(
+            input
+                .getValue("keeping")
+                .jsonArray
+                .map { it.jsonPrimitive.content }
+                .toSet(),
+        )
+        return JsonArray(store.storedEntryIds().map(::JsonPrimitive))
+    }
+
+    @Test
+    fun checksSurviveANewStoreAndCarryTheirDate() {
+        store().toggleIngredient(ID, 2, 1)
+        store().toggleStep(ID, 2, 0)
+        val reloaded = store().progressFor(ID, 2)
+        assertEquals(listOf(1), reloaded.checkedIngredients)
+        assertEquals(listOf(0), reloaded.checkedSteps)
+        assertEquals(clock.instant(), reloaded.updatedAt)
+    }
+
+    @Test
+    fun checksAreStoredPerAccountUnderTheMenusCacheKey() {
+        store().toggleStep(ID, 1, 0)
+        assertTrue(prefs.getString("progress.a", null)!!.contains(ID))
+        account = "b"
+        assertEquals(emptyList<Int>(), store().progressFor(ID, 1).checkedSteps)
+    }
+
+    @Test
+    fun signOutPurgeOfTheMenusCacheClearsChecks() {
+        store().toggleStep(ID, 1, 0)
+        prefs.edit().clear().commit()
+        assertEquals(emptyList<Int>(), store().progressFor(ID, 1).checkedSteps)
+    }
+
+    @Test
+    fun oldChecksAreNeverDroppedByAge() {
+        val old =
+            RecipeProgressStore(prefs, { account }, Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC))
+        old.toggleStep(ID, 1, 0)
+        store().prune(setOf(ID))
+        assertEquals(listOf(0), store().progressFor(ID, 1).checkedSteps)
+    }
+
+    @Test
+    fun corruptStorageStartsEmpty() {
+        prefs.edit().putString("progress.a", "pas du JSON").commit()
+        assertEquals(RecipeProgress(ID, 1), store().progressFor(ID, 1))
+        assertNull(store().reset(ID))
+    }
+
+    private companion object {
+        const val ID = "3f0c3a52-8f53-4c1e-9b8e-1c1f2a3b4c5d"
+    }
+}

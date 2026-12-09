@@ -89,3 +89,14 @@ Chaque changement fonctionnel fait sur une plateforme est noté ici, jusqu'à ce
 ## #158 — Calendriers de menus (décembre 2026)
 
 Backend commun : `menus_execute(action, arguments)` en base ; MCP Supabase avec consentement par calendrier et rôle isolé `menu_agent`. Les mêmes clés sont employées sur les deux plateformes : `calendar_id`, `date`, `position`, `servings`, `recipe`, `revision`, `ready`, `shopping_outdated`. Contrat : `shared/contracts/menu-recipe-v1.schema.json`. Vue de sept jours, détail recette, invitations par e-mail, cache par compte purgé à la déconnexion, relecture toutes les trois secondes au premier plan, génération de listes et confirmation explicite de fin des achats. Les listes produites passent par les dépôts/synchronisations existants. Voir `docs/weekly-menus.md`.
+
+## #184 — Cases de recette (décembre 2026)
+
+Coches locales à l'appareil, par repas (`entryId`) et `revision`, sans serveur. Modèle `RecipeProgress(entryId, revision, checkedIngredients, checkedSteps, updatedAt)`, dépôt `RecipeProgressStore` (`progressFor`, `toggleIngredient`, `toggleStep`, `reset`, `restore`, `prune`), calculs `currentStepIndex` et `isFinished`, composant `RecipeDetail` en mode `RecipeDetailMode.Cooking`. Vecteurs `shared/test-vectors/recipe-progress/`, référence `shared/reference/recipe_progress.ts`. Pas d'effacement après 7 jours ; écran allumé dès l'ouverture de la recette, relâché à la fin. Stockage : Android `SharedPreferences` `menus`, clé `progress.<compte>` ; iOS `UserDefaults` `menus.progress.<compte>`.
+
+| Sujet | iOS | Android |
+| --- | --- | --- |
+| Vecteurs et référence | ⏳ | ✅ |
+| Cases, étape en cours, Recommencer / Annuler, écran allumé | ⏳ | ✅ |
+
+Écarts Android avec la maquette (#185) : note de la carte de fin « Les coches restent jusqu’à « Recommencer ». » (au lieu du tutoiement, l’app vouvoie) ; pas de durée ni d’ingrédients dans l’étape en cours tant que #180 lot 3 n’est pas livré ; pas de photo (#182).

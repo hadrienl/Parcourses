@@ -1,0 +1,447 @@
+{
+  "id": "001-recipe-progress",
+  "function": "recipeProgress",
+  "description": "Coches d'un repas après une suite d'actions : toggleIngredient / toggleStep (indice base 0), open (ouverture avec la revision courante de l'entrée : différente → coches effacées), reset (Recommencer), undoReset (Annuler du bandeau). Indices triés sans doublon ; currentStepIndex = première étape non cochée ou null ; isFinished = au moins une étape et toutes cochées.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "recette jamais ouverte",
+      "input": {
+        "revision": 1,
+        "stepCount": 6,
+        "actions": []
+      },
+      "expected": {
+        "revision": 1,
+        "checkedIngredients": [],
+        "checkedSteps": [],
+        "currentStepIndex": 0,
+        "isFinished": false
+      }
+    },
+    {
+      "name": "trois ingrédients cochés dans le désordre",
+      "input": {
+        "revision": 1,
+        "stepCount": 6,
+        "actions": [
+          {
+            "action": "toggleIngredient",
+            "index": 4
+          },
+          {
+            "action": "toggleIngredient",
+            "index": 2
+          },
+          {
+            "action": "toggleIngredient",
+            "index": 3
+          }
+        ]
+      },
+      "expected": {
+        "revision": 1,
+        "checkedIngredients": [
+          2,
+          3,
+          4
+        ],
+        "checkedSteps": [],
+        "currentStepIndex": 0,
+        "isFinished": false
+      }
+    },
+    {
+      "name": "décocher un ingrédient",
+      "input": {
+        "revision": 1,
+        "stepCount": 6,
+        "actions": [
+          {
+            "action": "toggleIngredient",
+            "index": 2
+          },
+          {
+            "action": "toggleIngredient",
+            "index": 3
+          },
+          {
+            "action": "toggleIngredient",
+            "index": 2
+          }
+        ]
+      },
+      "expected": {
+        "revision": 1,
+        "checkedIngredients": [
+          3
+        ],
+        "checkedSteps": [],
+        "currentStepIndex": 0,
+        "isFinished": false
+      }
+    },
+    {
+      "name": "deux premières étapes faites : étape 3 en cours",
+      "input": {
+        "revision": 1,
+        "stepCount": 6,
+        "actions": [
+          {
+            "action": "toggleStep",
+            "index": 0
+          },
+          {
+            "action": "toggleStep",
+            "index": 1
+          }
+        ]
+      },
+      "expected": {
+        "revision": 1,
+        "checkedIngredients": [],
+        "checkedSteps": [
+          0,
+          1
+        ],
+        "currentStepIndex": 2,
+        "isFinished": false
+      }
+    },
+    {
+      "name": "étape cochée dans le désordre : la première non cochée reste en cours",
+      "input": {
+        "revision": 1,
+        "stepCount": 6,
+        "actions": [
+          {
+            "action": "toggleStep",
+            "index": 0
+          },
+          {
+            "action": "toggleStep",
+            "index": 3
+          }
+        ]
+      },
+      "expected": {
+        "revision": 1,
+        "checkedIngredients": [],
+        "checkedSteps": [
+          0,
+          3
+        ],
+        "currentStepIndex": 1,
+        "isFinished": false
+      }
+    },
+    {
+      "name": "décocher une étape la remet en cours",
+      "input": {
+        "revision": 1,
+        "stepCount": 6,
+        "actions": [
+          {
+            "action": "toggleStep",
+            "index": 0
+          },
+          {
+            "action": "toggleStep",
+            "index": 1
+          },
+          {
+            "action": "toggleStep",
+            "index": 0
+          }
+        ]
+      },
+      "expected": {
+        "revision": 1,
+        "checkedIngredients": [],
+        "checkedSteps": [
+          1
+        ],
+        "currentStepIndex": 0,
+        "isFinished": false
+      }
+    },
+    {
+      "name": "toutes les étapes faites, ingrédients incomplets : terminée",
+      "input": {
+        "revision": 1,
+        "stepCount": 3,
+        "actions": [
+          {
+            "action": "toggleIngredient",
+            "index": 0
+          },
+          {
+            "action": "toggleStep",
+            "index": 2
+          },
+          {
+            "action": "toggleStep",
+            "index": 0
+          },
+          {
+            "action": "toggleStep",
+            "index": 1
+          }
+        ]
+      },
+      "expected": {
+        "revision": 1,
+        "checkedIngredients": [
+          0
+        ],
+        "checkedSteps": [
+          0,
+          1,
+          2
+        ],
+        "currentStepIndex": null,
+        "isFinished": true
+      }
+    },
+    {
+      "name": "recette sans étape : jamais terminée",
+      "input": {
+        "revision": 1,
+        "stepCount": 0,
+        "actions": [
+          {
+            "action": "toggleIngredient",
+            "index": 0
+          }
+        ]
+      },
+      "expected": {
+        "revision": 1,
+        "checkedIngredients": [
+          0
+        ],
+        "checkedSteps": [],
+        "currentStepIndex": null,
+        "isFinished": false
+      }
+    },
+    {
+      "name": "réouverture même revision : coches gardées",
+      "input": {
+        "revision": 3,
+        "stepCount": 6,
+        "actions": [
+          {
+            "action": "toggleIngredient",
+            "index": 1
+          },
+          {
+            "action": "toggleStep",
+            "index": 0
+          },
+          {
+            "action": "open",
+            "revision": 3
+          }
+        ]
+      },
+      "expected": {
+        "revision": 3,
+        "checkedIngredients": [
+          1
+        ],
+        "checkedSteps": [
+          0
+        ],
+        "currentStepIndex": 1,
+        "isFinished": false
+      }
+    },
+    {
+      "name": "recette modifiée (revision +1) : coches effacées",
+      "input": {
+        "revision": 3,
+        "stepCount": 6,
+        "actions": [
+          {
+            "action": "toggleIngredient",
+            "index": 1
+          },
+          {
+            "action": "toggleStep",
+            "index": 0
+          },
+          {
+            "action": "open",
+            "revision": 4
+          }
+        ]
+      },
+      "expected": {
+        "revision": 4,
+        "checkedIngredients": [],
+        "checkedSteps": [],
+        "currentStepIndex": 0,
+        "isFinished": false
+      }
+    },
+    {
+      "name": "recommencer efface tout",
+      "input": {
+        "revision": 1,
+        "stepCount": 3,
+        "actions": [
+          {
+            "action": "toggleIngredient",
+            "index": 0
+          },
+          {
+            "action": "toggleStep",
+            "index": 0
+          },
+          {
+            "action": "toggleStep",
+            "index": 1
+          },
+          {
+            "action": "toggleStep",
+            "index": 2
+          },
+          {
+            "action": "reset"
+          }
+        ]
+      },
+      "expected": {
+        "revision": 1,
+        "checkedIngredients": [],
+        "checkedSteps": [],
+        "currentStepIndex": 0,
+        "isFinished": false
+      }
+    },
+    {
+      "name": "annuler après recommencer rend les coches",
+      "input": {
+        "revision": 1,
+        "stepCount": 3,
+        "actions": [
+          {
+            "action": "toggleIngredient",
+            "index": 0
+          },
+          {
+            "action": "toggleStep",
+            "index": 0
+          },
+          {
+            "action": "toggleStep",
+            "index": 1
+          },
+          {
+            "action": "toggleStep",
+            "index": 2
+          },
+          {
+            "action": "reset"
+          },
+          {
+            "action": "undoReset"
+          }
+        ]
+      },
+      "expected": {
+        "revision": 1,
+        "checkedIngredients": [
+          0
+        ],
+        "checkedSteps": [
+          0,
+          1,
+          2
+        ],
+        "currentStepIndex": null,
+        "isFinished": true
+      }
+    },
+    {
+      "name": "annuler sans recommencer ne change rien",
+      "input": {
+        "revision": 1,
+        "stepCount": 6,
+        "actions": [
+          {
+            "action": "toggleIngredient",
+            "index": 0
+          },
+          {
+            "action": "undoReset"
+          }
+        ]
+      },
+      "expected": {
+        "revision": 1,
+        "checkedIngredients": [
+          0
+        ],
+        "checkedSteps": [],
+        "currentStepIndex": 0,
+        "isFinished": false
+      }
+    },
+    {
+      "name": "annuler n'est plus possible après réouverture",
+      "input": {
+        "revision": 1,
+        "stepCount": 6,
+        "actions": [
+          {
+            "action": "toggleIngredient",
+            "index": 0
+          },
+          {
+            "action": "reset"
+          },
+          {
+            "action": "open",
+            "revision": 1
+          },
+          {
+            "action": "undoReset"
+          }
+        ]
+      },
+      "expected": {
+        "revision": 1,
+        "checkedIngredients": [],
+        "checkedSteps": [],
+        "currentStepIndex": 0,
+        "isFinished": false
+      }
+    },
+    {
+      "name": "indice négatif ignoré",
+      "input": {
+        "revision": 1,
+        "stepCount": 6,
+        "actions": [
+          {
+            "action": "toggleIngredient",
+            "index": -1
+          },
+          {
+            "action": "toggleStep",
+            "index": -1
+          }
+        ]
+      },
+      "expected": {
+        "revision": 1,
+        "checkedIngredients": [],
+        "checkedSteps": [],
+        "currentStepIndex": 0,
+        "isFinished": false
+      }
+    }
+  ]
+}

@@ -144,4 +144,28 @@
     <string name="link_welcome_cta">Voir mes listes</string>
     <string name="link_linked">Adresse liée. Vos listes sont rattachées à votre compte.</string>
     <string name="link_done_cta">Terminer</string>
+    <!-- Recette en cuisine (#184) : mêmes libellés qu'iOS. -->
+    <string name="recipe_current">En cours</string>
+    <string name="recipe_step">Étape %1$d</string>
+    <string name="recipe_ingredients">Ingrédients</string>
+    <string name="recipe_steps">Étapes</string>
+    <string name="recipe_ingredients_count">Ingrédients %1$d/%2$d</string>
+    <string name="recipe_steps_count">Étapes %1$d/%2$d</string>
+    <string name="recipe_section_count">%1$d sur %2$d</string>
+    <string name="recipe_ingredients_heading_a11y">Ingrédients, %1$d sur %2$d cochés</string>
+    <string name="recipe_steps_heading_a11y">Étapes, %1$d sur %2$d faites</string>
+    <string name="recipe_step_a11y">Étape %1$d sur %2$d. %3$s</string>
+    <string name="recipe_current_step_a11y">Étape %1$d sur %2$d, en cours. %3$s</string>
+    <string name="recipe_finished">Recette terminée</string>
+    <string name="recipe_enjoy">Bon appétit !</string>
+    <string name="recipe_finished_note">Les coches restent jusqu’à « Recommencer ».</string>
+    <string name="recipe_restart">Recommencer</string>
+    <string name="recipe_cleared">Coches effacées</string>
+    <string name="recipe_undo">Annuler</string>
+    <string name="recipe_more">Plus d’options</string>
+    <string name="recipe_close">Fermer</string>
+    <string name="recipe_local_only">Coches sur ce téléphone seulement</string>
+    <string name="recipe_servings">%1$s parts</string>
+    <string name="recipe_servings_unknown">Quantités pour une personne · parts à préciser</string>
+    <string name="recipe_no_steps">Pas d’étape dans cette recette.</string>
 </resources>
