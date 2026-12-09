@@ -1,8 +1,8 @@
--- Suggestions personnelles masquées (#191, lot 1) : droits, RLS, le changed_at le plus récent l'emporte, plafond,
+-- Suggestions personnelles masquées (#191, lot 1) : droits, RLS, le changed_at le plus récent l'emporte, plafond et recyclage,
 -- lecture par différence, erreurs, cascade à la suppression du compte.
 begin;
 \ir 00_helpers.psql
-select plan(50);
+select plan(54);
 
 -- Droits.
 select ok(has_function_privilege('authenticated', 'public.set_suggestion_hidden(jsonb)', 'EXECUTE'), 'écriture : authenticated');
@@ -94,29 +94,51 @@ select results_eq($$ select normalized_name, hidden from public.hidden_suggestio
   $$ values ('riz', false), ('tomate', true), ('lait', true) $$, 'depuis le curseur (inclus) : masquées et réaffichées');
 select is_empty($$ select 1 from public.hidden_suggestions('2026-12-05T00:00:00Z') $$, 'rien après la dernière écriture');
 
--- 5. Plafond : 1 000 formes masquées par compte.
+-- 5. Plafond : 1 000 lignes par compte, masquées ou réaffichées.
 select tests.clear_authentication();
 insert into public.suggestion_hides (user_id, normalized_name, hidden, changed_at)
-select :'alice', 'mot ' || g, true, '2026-11-01T00:00:00Z' from generate_series(1, 995) as g;
--- alice : pain, tomate, lait + 995 = 998 masquées ; riz réaffiché.
+select :'alice', 'mot ' || g, true, '2026-11-01T00:00:00Z' from generate_series(1, 994) as g;
+-- alice : pain, tomate, lait masqués, riz réaffiché + 994 = 998 lignes.
 select tests.authenticate_as(:'alice');
 select results_eq(
   $$ select normalized_name from public.set_suggestion_hidden(
        '[{"normalized_name": "c", "hidden": true, "changed_at": "2026-12-08T10:00:00Z"},
+         {"normalized_name": "e", "hidden": false, "changed_at": "2026-12-01T10:00:00Z"},
          {"normalized_name": "a", "hidden": true, "changed_at": "2026-12-06T10:00:00Z"},
          {"normalized_name": "b", "hidden": true, "changed_at": "2026-12-07T10:00:00Z"},
          {"normalized_name": "pain", "hidden": true, "changed_at": "2026-12-08T10:00:00Z"}]') $$,
-  $$ values ('a'), ('b'), ('pain') $$, 'deux places : les deux masquages nouveaux les plus anciens, « pain » déjà masqué passe');
-select is((select count(*)::int from public.suggestion_hides where hidden), 1000, '1 000 formes masquées');
+  $$ values ('a'), ('b'), ('pain') $$,
+  'deux places : les deux nouveaux masquages les plus anciens ; « c » refusé et « e » non écrit, absents de la réponse');
+select is((select count(*)::int from public.suggestion_hides), 1000, '1 000 lignes');
 select is_empty($$ select 1 from public.set_suggestion_hidden(
-  '[{"normalized_name": "d", "hidden": true, "changed_at": "2026-12-08T10:00:00Z"}]') $$, 'plafond atteint : nouveau masquage ignoré, sans erreur');
+  '[{"normalized_name": "d", "hidden": true, "changed_at": "2026-12-08T10:00:00Z"}]') $$,
+  'plafond atteint, aucune ligne réaffichée ancienne : nouveau masquage ignoré, sans erreur');
 select is((select hidden from public.set_suggestion_hidden(
-  '[{"normalized_name": "riz", "hidden": true, "changed_at": "2026-12-08T10:00:00Z"}]')), false,
-  'plafond atteint : « riz » réaffiché ne se masque pas à nouveau');
+  '[{"normalized_name": "riz", "hidden": true, "changed_at": "2026-12-08T10:00:00Z"}]')), true,
+  'plafond atteint : masquer à nouveau une forme réaffichée passe (pas de ligne en plus)');
 select is((select hidden from public.set_suggestion_hidden(
-  '[{"normalized_name": "a", "hidden": false, "changed_at": "2026-12-09T10:00:00Z"}]')), false, 'un réaffichage passe toujours');
+  '[{"normalized_name": "riz", "hidden": false, "changed_at": "2026-12-09T09:00:00Z"}]')), false, 'un réaffichage passe toujours');
+select is((select count(*)::int from public.suggestion_hides), 1000, 'masquer et réafficher en boucle : toujours 1 000 lignes');
+
+-- Recyclage des lignes réaffichées depuis plus de 30 jours, les plus anciennes d'abord, hors formes du lot.
+select tests.clear_authentication();
+update public.suggestion_hides set hidden = false, updated_at = now() - interval '40 days'
+where user_id = :'alice' and normalized_name = 'mot 1';
+update public.suggestion_hides set updated_at = now() - interval '31 days' where user_id = :'alice' and normalized_name = 'riz';
+update public.suggestion_hides set hidden = false, updated_at = now() - interval '29 days'
+where user_id = :'alice' and normalized_name = 'mot 2';
+select tests.authenticate_as(:'alice');
 select is((select hidden from public.set_suggestion_hidden(
-  '[{"normalized_name": "d", "hidden": true, "changed_at": "2026-12-09T10:00:00Z"}]')), true, 'la place libérée est reprise');
+  '[{"normalized_name": "d", "hidden": true, "changed_at": "2026-12-09T10:00:00Z"}]')), true,
+  'la ligne réaffichée la plus ancienne laisse sa place');
+select is((select count(*)::int from public.suggestion_hides where normalized_name in ('mot 1', 'riz', 'mot 2')), 2,
+  '« mot 1 » recyclé, « riz » et « mot 2 » (moins de 30 jours) gardés');
+select results_eq(
+  $$ select normalized_name, hidden from public.set_suggestion_hidden(
+       '[{"normalized_name": "f", "hidden": true, "changed_at": "2026-12-09T10:00:00Z"},
+         {"normalized_name": "riz", "hidden": false, "changed_at": "2026-12-09T10:00:00Z"}]') $$,
+  $$ values ('riz', false) $$, 'une forme du lot n''est pas recyclée : « f » refusé');
+select is((select count(*)::int from public.suggestion_hides), 1000, 'toujours 1 000 lignes');
 select tests.authenticate_as(:'bob');
 select is((select hidden from public.set_suggestion_hidden(
   '[{"normalized_name": "d", "hidden": true, "changed_at": "2026-12-09T10:00:00Z"}]')), true, 'le plafond est par compte');

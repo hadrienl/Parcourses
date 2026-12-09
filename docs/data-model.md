@@ -86,8 +86,8 @@ auth.users ─┬─< lists ─┬─< list_items >─ products >─ categories
 | `…_graph_rebuild_prune.sql` | Recalcul complet (`graph.rebuild_jobs`, `start_rebuild`, `run_rebuild_jobs`, job `graph-rebuild`, bascule de version), verrou consultatif par magasin, traitement d'une visite partagé (`graph.process_visit`), publication d'un magasin partagée (`graph.publish_store_snapshot`), purge `graph-prune`, `graph.apply_deltas_jsonb` pour les vecteurs (#29) |
 | `…_device_attestation.sql` | Preuve d'appareil (#137) : `accounts.device_attestations`, défis à usage unique `accounts.attestation_challenges`, interrupteur `accounts.attestation_policy`, `catalog.is_established` recréée (anonyme : 7 jours ET attesté quand la preuve est exigée), RPC `attestation_challenge` (`authenticated`), `consume_attestation_challenge` et `record_device_attestation` (`service_role`, pour l'Edge Function `attest-device`), purge `accounts-attestation-challenges-purge` (04:27 UTC) |
 | `…_review_account.sql` | Compte de revue des stores (#149) : réglage sur une ligne `accounts.review_access` (interrupteur, adresse unique, comptes, magasin, compteur d'échecs, verrou), journal `accounts.review_sign_in_log` (purge `accounts-review-log-purge`, 04:33 UTC), RPC `review_sign_in_attempt` (`service_role`), `accounts.setup_review_account` et `accounts.reset_review_account` (`postgres`), trigger `parcourses_guard_review_credentials` sur `auth.users`, trigger `review_access_disabled` (coupure : sessions fermées) |
-
 | `…_suggestion_hides.sql` | Suggestions personnelles masquées (#191, lot 1) : `suggestion_hides`, RPC `set_suggestion_hidden` et `hidden_suggestions` ; voir « Suggestions masquées » |
+
 Toutes les migrations sont rejouables (`if not exists`, `drop policy if exists`, `create or replace`).
 Une nouvelle table est **fermée par défaut** (`alter default privileges ... revoke all`) : sa migration
 doit ajouter ses `grant` et sa RLS (le test `02_rls_enabled` échoue sinon).
@@ -702,8 +702,14 @@ physique, donc pas de pierre tombale : « réafficher » écrit `hidden = false`
   l'emporte ; à égalité la ligne enregistrée reste (un renvoi ne change rien). Un `changed_at` futur est ramené à
   l'heure du serveur ; une forme répétée dans le lot garde son entrée la plus récente. Un réaffichage d'une forme sans
   ligne n'est pas écrit. Renvoie l'état enregistré de chaque forme du lot qui a une ligne : l'app s'y aligne.
-  **Plafond** : 1 000 formes masquées par compte. Au-delà, les nouveaux masquages du lot (les plus anciens d'abord)
-  sont ignorés **sans erreur** ; un réaffichage passe toujours. Erreurs : `42501` sans session, `22023` lot mal formé.
+  **Une forme du lot absente de la réponse n'est pas masquée sur le serveur** (nouveau masquage refusé au plafond, ou
+  réaffichage d'une forme inconnue) : l'app la traite comme non masquée et la retire de sa file, sans erreur.
+  **Plafond** : 1 000 lignes par compte, masquées ou réaffichées : masquer puis réafficher en boucle ne fait pas
+  grossir la table. Seul un masquage d'une forme sans ligne en crée une ; masquer à nouveau ou réafficher passe
+  toujours. Quand la place manque, les lignes réaffichées depuis plus de 30 jours (hors formes du lot) sont recyclées,
+  les plus anciennes d'abord ; un appareil resté 30 jours sans synchro peut alors garder la forme masquée jusqu'à ce
+  qu'elle soit ressaisie. Sans place, les nouveaux masquages du lot (les plus anciens d'abord) sont ignorés **sans
+  erreur**. Erreurs : `42501` sans session, `22023` lot mal formé.
 - **RPC `hidden_suggestions(p_since timestamptz = null)`** → mêmes colonnes, triées par `updated_at`. Sans curseur,
   les seules formes masquées ; avec un curseur, toutes les lignes écrites depuis (`updated_at >= p_since`), masquées
   ou réaffichées. L'app relit depuis son curseur moins 1 h, comme le catalogue incrémental (#47).
