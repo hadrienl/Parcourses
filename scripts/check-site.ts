@@ -4,7 +4,8 @@
 //   - assetlinks.json : JSON valide, paquet = applicationId d'android/app/build.gradle.kts, empreintes SHA-256 ;
 //   - aucune ressource distante dans les fichiers du site (CSP stricte, ni police ni image ni script d'un autre hôte),
 //     ressources locales et ancres internes qui existent, image de partage locale ;
-//   - les pages /confidentialite/ et /supprimer-mes-donnees/ existent (#87, lot 87.8) ;
+//   - les pages /confidentialite/, /supprimer-mes-donnees/ (#87, lot 87.8) et /regles/ (#173) existent, et le pied de
+//     page de l'accueil renvoie vers chacune ;
 //   - le jeton de la page /i/ suit la règle de SharingDecisions.parseInvitationLink (vecteur 001).
 //
 //   deno run --allow-read scripts/check-site.ts              # PR
@@ -106,19 +107,23 @@ for (const path of files.filter((p) => /\.(html|css|js|svg)$/.test(p))) {
   }
 }
 
-// Pages légales : le pied de page du site et la Play Console (#68 Q4) y renvoient.
-for (const page of ["confidentialite/index.html", "supprimer-mes-donnees/index.html"]) {
+// Pages légales : le pied de page du site et la Play Console (#68 Q4) y renvoient ; les apps renvoient vers /regles/
+// (#173, Guideline 1.2 d'Apple), un lien mort ferait échouer la revue.
+const LEGAL_PAGES = ["confidentialite/index.html", "supprimer-mes-donnees/index.html", "regles/index.html"];
+for (const page of LEGAL_PAGES) {
   try {
     if (!/<h1>/.test(read(page))) fail(`${page} : titre h1 absent`);
   } catch {
     fail(`${page} absente`);
   }
+  const path = "/" + page.replace(/index\.html$/, "");
+  if (!read("index.html").includes(`href="${path}"`)) fail(`index.html : pied de page sans lien vers ${path}`);
 }
 
 // Avant publication (--publish, workflow pages sur main) : aucun passage « […] » à compléter dans une page. Les textes
 // légaux (87.8) ne partent pas en ligne avant d'être validés et complétés par l'éditeur.
 if (Deno.args.includes("--publish")) {
-  for (const page of ["confidentialite/index.html", "supprimer-mes-donnees/index.html"]) {
+  for (const page of LEGAL_PAGES) {
     try {
       const body = read(page).replace(/<!--[\s\S]*?-->/g, "");
       for (const m of body.matchAll(/\[[^\]<]*(compléter|vérifier)[^\]<]*\]/g)) {
