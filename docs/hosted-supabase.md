@@ -458,7 +458,7 @@ publique de contact (`parcourses@hadrien.eu`, dans les apps et sur le site) ne c
 `send-calendar-invitation` ne trouvent pas `invitation_mail_muted` et n'envoient plus aucune invitation (`sent = false`).
 
 ```sh
-supabase db push                                   # migrations 20261208100001 à 20261208100004
+supabase db push                                   # migrations 20261208100000 à 20261208100005
 openssl rand -hex 32                               # secret partagé du récapitulatif, noté pour les deux commandes
 supabase secrets set MODERATION_EMAIL_TO='<adresse privée>' MODERATION_DIGEST_SECRET='<secret>'
 supabase functions deploy report-content moderation-digest send-invitation send-calendar-invitation
