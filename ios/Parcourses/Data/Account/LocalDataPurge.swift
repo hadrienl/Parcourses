@@ -92,6 +92,8 @@ struct LocalDataPurge {
       // Attestation d'appareil (#137) : celle du compte quitté ne passe pas au suivant.
       UserDefaultsAttestationStateStore(defaults: defaults).clear()
       UserDefaultsActivityDismissals.forget(in: defaults)
+      // Produits signalés depuis l'appareil (#173) : ils disent ce que la personne a signalé.
+      ReportedProducts(defaults: defaults).removeAll()
       urlCache.removeAllCachedResponses()
     }
     try checkpoint(.preferencesPurged)

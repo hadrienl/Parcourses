@@ -13,8 +13,15 @@ struct InvitationCard: View {
   /// « Fermer » d'un état sans action (feuille ouverte par un lien).
   var onClose: (() -> Void)?
   var showsSectionTitle = true
+  /// Message d'un signalement ou d'un blocage (#173), affiché par l'écran qui montre la carte. `nil` : Mes listes
+  /// (`SharingCenter.announce`). La feuille d'un lien et l'écran Invitations recouvrent Mes listes : ils affichent
+  /// le leur, sinon le message resterait caché dessous.
+  var onNotice: ((String) -> Void)?
 
   @State private var confirmsDecline = false
+  /// Feuille « Signaler » ou « Bloquer » ouverte depuis le menu « … » (#173).
+  @State private var moderation: ModerationRequest?
+  @State private var moderating = false
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
@@ -43,6 +50,69 @@ struct InvitationCard: View {
       Text(
         "Elle disparaîtra. \(SharingFormat.inviterName(model.inviterName)) pourra vous en envoyer une autre.")
     }
+    .moderationAlert($moderation) { request, choice in moderate(request, choice) }
+  }
+
+  /// Menu « … » de la carte (maquette #175) : « Signaler l'invitation », « Bloquer {prénom} ».
+  @ViewBuilder private var moreMenu: some View {
+    if model.canReport, let invitationId = model.invitationId {
+      let inviter = model.inviter
+      Menu {
+        Button(ModerationTexts.reportInvitationMenu, systemImage: "flag") {
+          moderation = .report(.invitation, targetId: invitationId, subject: nil, person: inviter)
+        }
+        Button(ModerationTexts.blockMenu(inviter.name), systemImage: "hand.raised", role: .destructive) {
+          moderation = .block(inviter, from: .invitation, targetId: invitationId)
+        }
+      } label: {
+        Group {
+          if moderating {
+            ProgressView()
+          } else {
+            Image(systemName: "ellipsis").font(.body.weight(.bold)).foregroundStyle(Palette.ink)
+          }
+        }
+        .frame(width: 44, height: 44)
+        .contentShape(Rectangle())
+      }
+      .disabled(moderating)
+      .accessibilityLabel("Autres actions pour l'invitation de \(inviter.name)")
+      .accessibilityIdentifier("invitationMore")
+    }
+  }
+
+  /// La tâche n'est pas liée à la vue : dans Mes listes ou Invitations, la carte disparaît dès que le blocage retire
+  /// l'invitation, et la réponse doit quand même s'afficher. Elle ne touche alors plus qu'au modèle, au centre et à
+  /// l'écran hôte.
+  private func moderate(_ request: ModerationRequest, _ choice: ModerationChoice) {
+    guard let center = model.center else { return }
+    moderating = true
+    let notify = onNotice ?? center.announce
+    let inLinkSheet = onClose != nil
+    let model = model
+    Task {
+      let outcome = await center.perform(request, choice: choice)
+      moderating = false
+      switch outcome {
+      case .done(let blocked):
+        let name = request.person?.name ?? ""
+        guard blocked else { return notify(ModerationTexts.reported) }
+        let message = choice == .block ? ModerationTexts.blocked(name) : ModerationTexts.reportedAndBlocked(name)
+        if inLinkSheet {
+          // Feuille d'un lien : elle reste ouverte sur la confirmation, avec « Fermer ». Fermée, son message
+          // tomberait sous l'écran d'où l'on vient (liste, Invitations, À propos) sans être vu (#178, relecture).
+          model.markBlocked(message)
+          AccessibilityNotification.Announcement(message).post()
+        } else {
+          notify(message)
+        }
+      case .gone:
+        model.markUnavailable()
+        notify(ModerationTexts.goneError)
+      case .failed(let message):
+        notify(message)
+      }
+    }
   }
 
   @ViewBuilder private var content: some View {
@@ -70,8 +140,12 @@ struct InvitationCard: View {
   @ViewBuilder private var readyContent: some View {
     switch model.state {
     case .acceptable:
-      summary
+      HStack(alignment: .top, spacing: Space.xs) {
+        summary
+        moreMenu
+      }
       actions(acceptLabel: "Accepter")
+      RulesNotice()
     case .otherAddress:
       CautionCard {
         Label {
@@ -83,6 +157,7 @@ struct InvitationCard: View {
       }
       summary
       primaryButton("Accepter avec ce compte", identifier: "acceptInvitation") { accept() }
+      RulesNotice()
       Button("Changer de compte", action: onSignIn)
         .frame(maxWidth: .infinity)
         .touchTarget()
@@ -105,6 +180,7 @@ struct InvitationCard: View {
           .foregroundStyle(Palette.inkMuted)
       }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(model.accessibilityLabel)
     .accessibilityIdentifier("invitationCard")
@@ -174,6 +250,7 @@ struct InvitationLinkSheet: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(AccountSession.self) private var account: AccountSession?
   @State private var signIn: AccountLink?
+  @State private var toast = ToastState()
 
   var body: some View {
     NavigationStack {
@@ -183,12 +260,14 @@ struct InvitationLinkSheet: View {
           onOpen: { listId in
             dismiss()
             onOpen(listId)
-          }, onSignIn: { signIn = account?.makeLink() }, onClose: { dismiss() }, showsSectionTitle: false
+          }, onSignIn: { signIn = account?.makeLink() }, onClose: { dismiss() }, showsSectionTitle: false,
+          onNotice: { toast.show($0) }
         )
         .id(model.id)
         .padding(Space.m)
       }
       .ticketBackground()
+      .sharingToast(toast.message, revision: toast.revision) { toast.dismiss() }
       .navigationTitle("Invitation")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -215,13 +294,17 @@ struct InvitationLinkSheet: View {
 struct ReceivedInvitationsScreen: View {
   let center: SharingCenter
   let onOpen: (UUID) -> Void
+  @State private var toast = ToastState()
 
   var body: some View {
     ScrollView {
       VStack(spacing: Space.m) {
         ForEach(center.invitations) { invitation in
-          InvitationCard(model: center.makeCard(for: invitation), onOpen: onOpen, showsSectionTitle: false)
-            .id(invitation.id)
+          InvitationCard(
+            model: center.makeCard(for: invitation), onOpen: onOpen, showsSectionTitle: false,
+            onNotice: { toast.show($0) }
+          )
+          .id(invitation.id)
         }
         if center.invitations.isEmpty {
           let none = SharingFormat.noInvitation(email: center.dependencies.accountEmail())
@@ -239,6 +322,7 @@ struct ReceivedInvitationsScreen: View {
     }
     .ticketBackground()
     .navigationTitle("Invitations")
+    .sharingToast(toast.message, revision: toast.revision) { toast.dismiss() }
     .task { await center.loadInvitations() }
     .refreshable { await center.loadInvitations() }
   }

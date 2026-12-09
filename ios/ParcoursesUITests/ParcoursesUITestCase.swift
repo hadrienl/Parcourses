@@ -145,6 +145,25 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     XCTAssertTrue(reached, "élément introuvable après défilement", file: file, line: line)
   }
 
+  /// Comme `reveal`, puis glissés courts tant qu'un bouton flottant (« Nouvelle liste ») recouvre le bas de
+  /// `element` : aux tailles d'accessibilité, le centre d'« Accepter » peut tomber sous ce bouton.
+  @MainActor
+  func reveal(
+    _ element: XCUIElement, above floating: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    reveal(element, in: app, file: file, line: line)
+    var drags = 0
+    while drags < 6, floating.exists, element.frame.maxY > floating.frame.minY - 8 {
+      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+      let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+      from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+      drags += 1
+    }
+    XCTAssertLessThanOrEqual(
+      element.frame.maxY, floating.frame.minY, "élément sous le bouton flottant", file: file, line: line)
+  }
+
   /// 0 : la ligne est entière entre la barre de navigation et le dock ; 1 : à faire monter ; -1 : à faire descendre.
   @MainActor
   private static func position(of element: XCUIElement, in app: XCUIApplication) -> Int {

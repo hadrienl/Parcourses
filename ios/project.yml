@@ -116,6 +116,10 @@ targets:
       - path: ../shared/test-vectors/sharing
         type: folder
         buildPhase: resources
+      # Vecteurs du signalement et du blocage (#173), lus tous par ModerationVectorTests.
+      - path: ../shared/test-vectors/moderation
+        type: folder
+        buildPhase: resources
       # Vecteurs de la preuve d'appareil (#137), lus tous par AttestationDecisionVectorTests.
       - path: ../shared/test-vectors/attestation
         type: folder

@@ -189,3 +189,18 @@ extension View {
     }
   }
 }
+
+/// Capsule propre à un écran : message et révision, qui relance la minuterie de 4 s quand le même message revient.
+struct ToastState: Equatable {
+  private(set) var message: String?
+  private(set) var revision = 0
+
+  mutating func show(_ message: String) {
+    self.message = message
+    revision += 1
+  }
+
+  mutating func dismiss() {
+    message = nil
+  }
+}

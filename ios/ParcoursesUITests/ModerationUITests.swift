@@ -1,0 +1,400 @@
+import XCTest
+
+/// Signaler et bloquer (#173, App Review 1.2), sur le serveur en mémoire de `UITestSharingGateway` : invitation reçue,
+/// membres d'une liste partagée, suggestion du catalogue, section Contact d'À propos. Les captures (`moderation-…`)
+/// servent à la PR (`xcrun xcresulttool export attachments`).
+nonisolated final class ModerationUITests: ParcoursesUITestCase {
+  private static let largeText = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+
+  @MainActor
+  private func launch(
+    _ scenario: String, dark: Bool = false, largeText: Bool = false, reportError: String? = nil,
+    secondList: Bool = false
+  ) -> XCUIApplication {
+    let app = XCUIApplication()
+    if secondList { app.launchEnvironment["PARCOURSES_TEST_SECOND_LIST"] = "1" }
+    app.launchEnvironment["PARCOURSES_TEST_SHARING"] = scenario
+    app.launchEnvironment["PARCOURSES_TEST_STORE"] = "uitests-moderation"
+    app.launchEnvironment["PARCOURSES_TEST_STORE_RESET"] = "1"
+    if let reportError { app.launchEnvironment["PARCOURSES_TEST_REPORT_ERROR"] = reportError }
+    if dark { app.launchEnvironment["PARCOURSES_TEST_COLOR_SCHEME"] = "dark" }
+    if largeText { app.launchArguments += Self.largeText }
+    app.launch()
+    return app
+  }
+
+  @MainActor
+  private func suffix(dark: Bool, largeText: Bool) -> String {
+    (dark ? "-sombre" : "-clair") + (largeText ? "-texte-agrandi" : "")
+  }
+
+  /// Capsule de confirmation : son texte commence par `prefix`.
+  @MainActor
+  private func expectToast(_ app: XCUIApplication, startingWith prefix: String) {
+    // Une capsule par écran empilé (feuille, liste, Mes listes) : on cherche celle qui porte le message.
+    let toast = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "sharingToast", prefix)).firstMatch
+    XCTAssertTrue(toast.waitForExistence(timeout: 10), prefix)
+    // Visible, pas seulement présente : une capsule restée sous une feuille n'est pas touchable (#178, relecture).
+    XCTAssertTrue(toast.isHittable, "capsule cachée : \(prefix)")
+    XCTAssertTrue(app.windows.firstMatch.frame.contains(toast.frame), "capsule hors de l'écran : \(prefix)")
+  }
+
+  /// Carte ouverte par le lien de l'e-mail (feuille) : la confirmation et le refus s'affichent dans la feuille.
+  @MainActor
+  func testReportFromAnInvitationLinkShowsItsMessageInTheSheet() {
+    for (error, message) in [
+      ("report_limit", "Trop de signalements aujourd'hui. Réessayez demain."),
+      (nil, "Merci. Nous examinons votre signalement sous 24\u{00A0}h."),
+    ] {
+      let app = launch("invitation", reportError: error)
+      XCTAssertTrue(app.buttons["invitationMore"].waitForExistence(timeout: 15))
+      app.open(URL(string: "parcourses://invitation#MaTcHiNgToKeNmAtChInGtOkEn0123456789-_AbCde")!)
+      let sheet = app.buttons["closeInvitationSheet"]
+      XCTAssertTrue(sheet.waitForExistence(timeout: 15))
+      // Celle de Mes listes reste visible au-dessus de la feuille (détente `.medium`) : la carte de la feuille est
+      // la plus basse.
+      let menus = app.buttons.matching(identifier: "invitationMore")
+      XCTAssertTrue(menus.element(boundBy: 1).waitForExistence(timeout: 15))
+      let more = menus.allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
+      tapMenu(more)
+      app.buttons["Signaler l'invitation"].tap()
+      let alert = app.alerts["Signaler cette invitation\u{00A0}?"]
+      XCTAssertTrue(alert.waitForExistence(timeout: 5))
+      alert.buttons["Signaler"].firstMatch.tap()
+      expectToast(app, startingWith: message)
+      XCTAssertTrue(sheet.exists)
+      if error == nil { capture(app, "moderation-15-lien-signale-clair") }
+      app.terminate()
+    }
+  }
+
+  /// Blocage depuis le lien de l'e-mail, ouvert par-dessus une liste : la confirmation reste dans la feuille, à
+  /// l'écran, jusqu'à « Fermer ». Fermée tout de suite, elle tombait sous la liste, sans être vue (#178, relecture).
+  @MainActor
+  func testBlockingFromAnInvitationLinkOverAListShowsItsConfirmation() {
+    let app = launch("invitation")
+    let newList = app.buttons["Nouvelle liste"]
+    XCTAssertTrue(newList.waitForExistence(timeout: 15))
+    newList.tap()
+    let name = app.alerts.textFields.firstMatch
+    XCTAssertTrue(name.waitForExistence(timeout: 15))
+    type("Semaine", into: name, app)
+    let entry = app.textFields["quickEntry"]
+    tap(app.alerts.buttons["Créer"], until: entry)
+
+    // Par le système, comme un lien touché dans Mail : `app.open` relancerait l'app et perdrait la liste ouverte.
+    XCUIDevice.shared.system.open(URL(string: "parcourses://invitation#MaTcHiNgToKeNmAtChInGtOkEn0123456789-_AbCde")!)
+    // « Ouvrir dans Parcourses ? » éventuel : son bouton d'ouverture est le dernier, quelle que soit la langue.
+    let prompt = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+    if prompt.waitForExistence(timeout: 3) { prompt.buttons.element(boundBy: prompt.buttons.count - 1).tap() }
+    XCTAssertTrue(app.buttons["closeInvitationSheet"].waitForExistence(timeout: 15))
+    // La liste est toujours ouverte sous la feuille.
+    XCTAssertTrue(entry.exists)
+    // La carte de Mes listes peut rester dans la hiérarchie sous la liste : celle de la feuille est la plus basse.
+    let menus = app.buttons.matching(identifier: "invitationMore")
+    XCTAssertTrue(menus.firstMatch.waitForExistence(timeout: 15))
+    let more = menus.allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
+    tapMenu(more)
+    app.buttons["Bloquer Hadrien"].tap()
+    let alert = app.alerts["Bloquer Hadrien\u{00A0}?"]
+    XCTAssertTrue(alert.waitForExistence(timeout: 5))
+    alert.buttons["Bloquer"].firstMatch.tap()
+
+    let message = app.staticTexts["invitationMessage"]
+    XCTAssertTrue(message.waitForExistence(timeout: 10))
+    XCTAssertEqual(message.label, "Vous avez bloqué Hadrien.")
+    // Visible, pas seulement présent, et pour de bon : pas d'échéance de 4 s comme une capsule.
+    XCTAssertTrue(message.isHittable)
+    XCTAssertTrue(app.windows.firstMatch.frame.contains(message.frame))
+    XCTAssertFalse(menus.firstMatch.exists)
+    capture(app, "moderation-16-lien-bloque-clair")
+    let close = app.buttons["closeInvitation"]
+    XCTAssertTrue(close.isHittable)
+    close.tap()
+    XCTAssertTrue(app.buttons["closeInvitationSheet"].waitForNonExistence(timeout: 10))
+    XCTAssertTrue(entry.waitForExistence(timeout: 5))
+  }
+
+  @MainActor
+  private func openSharedList(_ app: XCUIApplication) {
+    let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Courses de la semaine")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 15))
+    row.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["itemList"].waitForExistence(timeout: 10))
+  }
+
+  // MARK: - Invitation reçue
+
+  @MainActor
+  func testReportAndBlockFromAnInvitation() {
+    runInvitationReport(dark: false, largeText: false)
+  }
+
+  @MainActor
+  func testReportAndBlockFromAnInvitationDarkWithLargeText() {
+    runInvitationReport(dark: true, largeText: true)
+  }
+
+  /// Menu « … » de la carte, « Signaler l'invitation », puis « Signaler et bloquer Hadrien » : la carte disparaît.
+  @MainActor
+  private func runInvitationReport(dark: Bool, largeText: Bool) {
+    let app = launch("invitation", dark: dark, largeText: largeText)
+    let name = suffix(dark: dark, largeText: largeText)
+    let more = app.buttons["invitationMore"]
+    XCTAssertTrue(more.waitForExistence(timeout: 15))
+    XCTAssertEqual(more.label, "Autres actions pour l'invitation de Hadrien")
+    capture(app, "moderation-1-invitation\(name)")
+    tapMenu(more)
+    let report = app.buttons["Signaler l'invitation"]
+    XCTAssertTrue(report.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Bloquer Hadrien"].exists)
+    capture(app, "moderation-2-invitation-menu\(name)")
+    report.tap()
+
+    let alert = app.alerts["Signaler cette invitation\u{00A0}?"]
+    XCTAssertTrue(alert.waitForExistence(timeout: 5))
+    XCTAssertTrue(alert.buttons["Signaler"].firstMatch.exists)
+    XCTAssertTrue(alert.buttons["Annuler"].firstMatch.exists)
+    capture(app, "moderation-3-invitation-signaler\(name)")
+    alert.buttons["Signaler et bloquer Hadrien"].firstMatch.tap()
+
+    expectToast(
+      app, startingWith: "Merci. Nous examinons votre signalement sous 24\u{00A0}h. Vous avez bloqué Hadrien.")
+    XCTAssertFalse(app.descendants(matching: .any)["invitationCard"].exists)
+    capture(app, "moderation-4-invitation-bloquee\(name)")
+  }
+
+  /// « Bloquer Hadrien » seul : feuille « Bloquer », puis « Vous avez bloqué Hadrien. ».
+  @MainActor
+  func testBlockFromAnInvitation() {
+    let app = launch("invitation")
+    let more = app.buttons["invitationMore"]
+    XCTAssertTrue(more.waitForExistence(timeout: 15))
+    tapMenu(more)
+    let block = app.buttons["Bloquer Hadrien"]
+    XCTAssertTrue(block.waitForExistence(timeout: 5))
+    block.tap()
+    let alert = app.alerts["Bloquer Hadrien\u{00A0}?"]
+    XCTAssertTrue(alert.waitForExistence(timeout: 5))
+    capture(app, "moderation-5-bloquer-clair")
+    alert.buttons["Bloquer"].firstMatch.tap()
+    expectToast(app, startingWith: "Vous avez bloqué Hadrien.")
+    XCTAssertFalse(app.descendants(matching: .any)["invitationCard"].exists)
+  }
+
+  /// Plafond du jour atteint : le message de l'issue, la carte reste.
+  @MainActor
+  func testTheDailyLimitIsExplained() {
+    let app = launch("invitation", reportError: "report_limit")
+    let more = app.buttons["invitationMore"]
+    XCTAssertTrue(more.waitForExistence(timeout: 15))
+    tapMenu(more)
+    app.buttons["Signaler l'invitation"].tap()
+    let alert = app.alerts["Signaler cette invitation\u{00A0}?"]
+    XCTAssertTrue(alert.waitForExistence(timeout: 5))
+    alert.buttons["Signaler"].firstMatch.tap()
+    expectToast(app, startingWith: "Trop de signalements aujourd'hui. Réessayez demain.")
+    XCTAssertTrue(app.descendants(matching: .any)["invitationCard"].exists)
+  }
+
+  // MARK: - Membres d'une liste partagée
+
+  @MainActor
+  func testAMemberReportsThenBlocksTheOwner() {
+    runMember(dark: false, largeText: false)
+  }
+
+  @MainActor
+  func testAMemberReportsThenBlocksTheOwnerDarkWithLargeText() {
+    runMember(dark: true, largeText: true)
+  }
+
+  /// Tom, lecteur : « Signaler Hadrien », « Signaler la liste », puis « Bloquer Hadrien » fait quitter la liste.
+  @MainActor
+  private func runMember(dark: Bool, largeText: Bool) {
+    let app = launch("viewer", dark: dark, largeText: largeText)
+    let name = suffix(dark: dark, largeText: largeText)
+    openSharedList(app)
+    app.buttons["listMembers"].tap()
+    let owner = app.buttons["member-Hadrien"]
+    XCTAssertTrue(owner.waitForExistence(timeout: 10))
+    owner.tap()
+    let report = app.buttons["Signaler Hadrien"]
+    XCTAssertTrue(report.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Bloquer Hadrien"].exists)
+    capture(app, "moderation-6-membre-menu\(name)")
+    report.tap()
+    let alert = app.alerts["Signaler Hadrien\u{00A0}?"]
+    XCTAssertTrue(alert.waitForExistence(timeout: 5))
+    capture(app, "moderation-7-membre-signaler\(name)")
+    alert.buttons["Signaler"].firstMatch.tap()
+    expectToast(app, startingWith: "Merci. Nous examinons votre signalement sous 24\u{00A0}h.")
+
+    let reportList = app.buttons["reportList"]
+    reveal(reportList, in: app)
+    XCTAssertTrue(reportList.exists)
+    capture(app, "moderation-8-signaler-la-liste\(name)")
+
+    owner.tap()
+    app.buttons["Bloquer Hadrien"].tap()
+    let block = app.alerts["Bloquer Hadrien\u{00A0}?"]
+    XCTAssertTrue(block.waitForExistence(timeout: 5))
+    block.buttons["Bloquer"].firstMatch.tap()
+    // Hadrien était propriétaire : la feuille se ferme et la liste quitte Mes listes.
+    expectToast(
+      app, startingWith: "Vous avez bloqué Hadrien. Vous avez quitté «\u{00A0}Courses de la semaine\u{00A0}».")
+    // Liste quittée par le blocage : pas annoncée en plus comme un retrait par le propriétaire.
+    Thread.sleep(forTimeInterval: 2)
+    let removal = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label CONTAINS %@", "n'est plus partagée avec vous")).firstMatch
+    XCTAssertFalse(removal.exists)
+    capture(app, "moderation-9-apres-blocage\(name)")
+  }
+
+  /// Hadrien partage aussi « Apéro » avec Tom : le bloquer fait quitter les deux listes, sans annoncer de retrait
+  /// (§6.3, relecture de #178).
+  @MainActor
+  func testBlockingAnOwnerLeavesAllTheirListsSilently() {
+    let app = launch("viewer", secondList: true)
+    let apero = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Apéro")).firstMatch
+    XCTAssertTrue(apero.waitForExistence(timeout: 15))
+    openSharedList(app)
+    app.buttons["listMembers"].tap()
+    let owner = app.buttons["member-Hadrien"]
+    XCTAssertTrue(owner.waitForExistence(timeout: 10))
+    owner.tap()
+    app.buttons["Bloquer Hadrien"].tap()
+    app.alerts["Bloquer Hadrien\u{00A0}?"].buttons["Bloquer"].firstMatch.tap()
+    expectToast(
+      app, startingWith: "Vous avez bloqué Hadrien. Vous avez quitté «\u{00A0}Courses de la semaine\u{00A0}».")
+    expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: apero)
+    waitForExpectations(timeout: 10)
+    Thread.sleep(forTimeInterval: 2)
+    let removal = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label CONTAINS %@", "n'est plus partagée avec vous")).firstMatch
+    XCTAssertFalse(removal.exists)
+  }
+
+  /// Le propriétaire signale ou bloque un membre depuis son menu « Gérer ».
+  @MainActor
+  func testTheOwnerBlocksAMember() {
+    let app = launch("owner")
+    openSharedList(app)
+    app.buttons["listMembers"].tap()
+    let tom = app.buttons["member-Tom"]
+    XCTAssertTrue(tom.waitForExistence(timeout: 10))
+    tom.tap()
+    let block = app.buttons["Bloquer Tom"]
+    XCTAssertTrue(block.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Signaler Tom"].exists)
+    capture(app, "moderation-10-proprietaire-menu-clair")
+    block.tap()
+    app.alerts["Bloquer Tom\u{00A0}?"].buttons["Bloquer"].firstMatch.tap()
+    expectToast(app, startingWith: "Vous avez bloqué Tom.")
+    XCTAssertTrue(app.buttons["member-Léa"].exists)
+    let gone = NSPredicate(format: "exists == false")
+    expectation(for: gone, evaluatedWith: tom)
+    waitForExpectations(timeout: 10)
+  }
+
+  // MARK: - Suggestion du catalogue
+
+  @MainActor
+  func testReportACatalogSuggestion() {
+    runSuggestion(dark: false)
+  }
+
+  @MainActor
+  func testReportACatalogSuggestionDark() {
+    runSuggestion(dark: true)
+  }
+
+  @MainActor
+  func testReportACatalogSuggestionDarkWithLargeText() {
+    runSuggestion(dark: true, largeText: true)
+  }
+
+  /// Appui long sur « Yakitori » (catalogue), « Signaler « Yakitori » », confirmation : la pastille disparaît.
+  @MainActor
+  private func runSuggestion(dark: Bool, largeText: Bool = false) {
+    let app = launch("owner", dark: dark, largeText: largeText)
+    let name = suffix(dark: dark, largeText: largeText)
+    openSharedList(app)
+    let field = app.textFields["quickEntry"]
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    if !field.hasFocus { field.tap() }
+    type("yak", into: field, app)
+    let chip = app.buttons["suggestion"]
+    XCTAssertTrue(chip.waitForExistence(timeout: 5))
+    XCTAssertEqual(chip.label, "Ajouter Yakitori")
+    capture(app, "moderation-11-suggestion\(name)")
+    chip.press(forDuration: 1.2)
+    let report = app.buttons["Signaler «\u{00A0}Yakitori\u{00A0}»"]
+    XCTAssertTrue(report.waitForExistence(timeout: 5))
+    capture(app, "moderation-12-suggestion-menu\(name)")
+    report.tap()
+    let alert = app.alerts["Signaler «\u{00A0}Yakitori\u{00A0}»\u{00A0}?"]
+    XCTAssertTrue(alert.waitForExistence(timeout: 5))
+    XCTAssertFalse(alert.buttons["confirmReportAndBlock"].firstMatch.exists)
+    capture(app, "moderation-13-suggestion-signaler\(name)")
+    alert.buttons["Signaler"].firstMatch.tap()
+    expectToast(app, startingWith: "Merci, «\u{00A0}Yakitori\u{00A0}» ne vous sera plus proposé.")
+    XCTAssertFalse(app.buttons["suggestion"].exists)
+    capture(app, "moderation-14-suggestion-retiree\(name)")
+  }
+
+  /// Rechargements de l'écran (synchronisation) pendant l'appui long et pendant que le menu est ouvert : le menu
+  /// s'ouvre, reste ouvert et « Signaler » fonctionne (plantage de UIKit vu sur iPhone, #173).
+  @MainActor
+  func testCatalogSuggestionMenuSurvivesReloads() {
+    let app = XCUIApplication()
+    app.launchEnvironment["PARCOURSES_TEST_SHARING"] = "owner"
+    app.launchEnvironment["PARCOURSES_TEST_STORE"] = "uitests-moderation"
+    app.launchEnvironment["PARCOURSES_TEST_STORE_RESET"] = "1"
+    app.launchEnvironment["PARCOURSES_TEST_SYNC_PULSE_MS"] = "200"
+    app.launch()
+    openSharedList(app)
+    let field = app.textFields["quickEntry"]
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    if !field.hasFocus { field.tap() }
+    type("yak", into: field, app)
+    let chip = app.buttons["suggestion"]
+    XCTAssertTrue(chip.waitForExistence(timeout: 5))
+    chip.press(forDuration: 1.2)
+    let report = app.buttons["Signaler «\u{00A0}Yakitori\u{00A0}»"]
+    XCTAssertTrue(report.waitForExistence(timeout: 5))
+    // Menu ouvert pendant plusieurs rechargements : il ne se ferme pas, l'app tourne toujours.
+    Thread.sleep(forTimeInterval: 1.5)
+    XCTAssertTrue(report.exists)
+    XCTAssertEqual(app.state, .runningForeground)
+    report.tap()
+    let alert = app.alerts["Signaler «\u{00A0}Yakitori\u{00A0}»\u{00A0}?"]
+    XCTAssertTrue(alert.waitForExistence(timeout: 10))
+    alert.buttons["Signaler"].firstMatch.tap()
+    expectToast(app, startingWith: "Merci, «\u{00A0}Yakitori\u{00A0}» ne vous sera plus proposé.")
+  }
+
+  // MARK: - À propos
+
+  @MainActor
+  func testAboutShowsTheContact() {
+    let app = launch("owner")
+    let about = app.buttons["about"]
+    XCTAssertTrue(about.waitForExistence(timeout: 15))
+    about.tap()
+    XCTAssertTrue(app.navigationBars["À propos"].waitForExistence(timeout: 15))
+    let link = app.descendants(matching: .any)["aboutContactLink"]
+    reveal(link, in: app)
+    XCTAssertEqual(link.label, "Écrire à parcourses@hadrien.eu")
+    XCTAssertTrue(app.descendants(matching: .any)["aboutRulesLink"].exists)
+    capture(app, "moderation-15-a-propos-contact-clair")
+  }
+
+  /// Sous iOS 18, un `Menu` dans une carte plus haute que l'écran (texte agrandi) est signalé « not hittable »
+  /// alors qu'il est visible : on touche son centre.
+  @MainActor
+  private func tapMenu(_ menu: XCUIElement) {
+    menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+  }
+}

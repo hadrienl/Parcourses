@@ -285,6 +285,16 @@ nonisolated protocol RemoteGateway: AttestationGateway {
   func fetchListMembers() async throws -> [ListMemberRow]
   /// Prénoms lisibles : le mien et ceux des autres membres de mes listes (`profiles`).
   func fetchProfiles() async throws -> [ProfileRow]
+
+  // Signalement et blocage (#173 §4) : réseau exigé, rien en file. Les refus lèvent `SharingRequestError` (son `error`
+  // est l'entrée du vecteur `moderation/001`, `nil` sans réponse).
+  /// Edge Function `report-content` : enregistre le signalement (et bloque l'auteur si `block`) ; l'équipe le
+  /// voit dans le récapitulatif horaire (§12).
+  func reportContent(kind: ContentReportKind, targetId: UUID, block: Bool) async throws -> ContentReportResult
+  /// RPC `block_user` : effets immédiats côté serveur (§6), idempotente.
+  func blockUser(userId: UUID) async throws
+  /// RPC `invitation_sender` : expéditeur d'une invitation en attente qui m'est adressée (« Bloquer » sur sa carte).
+  func invitationSender(invitationId: UUID) async throws -> UUID
 }
 
 /// Réponse de `accept_invitation` : son statut, la liste rejointe pour l'ouvrir, et mon rôle.
