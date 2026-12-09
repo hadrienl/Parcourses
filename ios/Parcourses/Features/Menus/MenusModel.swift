@@ -34,8 +34,12 @@ nonisolated struct MenuEntry: Codable, Identifiable {
   let recipe: MenuRecipe
   let ready: Bool
   let shoppingOutdated: Bool
+  /// +1 à chaque modification de l'entrée. Absente d'un cache antérieur à #184.
+  var revision: Int? = nil
+  /// Revision qui vaut pour les coches de la recette (#184).
+  var currentRevision: Int { revision ?? 0 }
   enum CodingKeys: String, CodingKey {
-    case id, date, position, servings, recipe, ready
+    case id, date, position, servings, recipe, ready, revision
     case calendarId = "calendar_id"
     case shoppingOutdated = "shopping_outdated"
   }
@@ -84,6 +88,8 @@ nonisolated struct MenuSnapshot: Codable {
   }
   var calendar: MenuCalendar? { snapshot.calendars.first { $0.id == selected } }
   var canWrite: Bool { calendar?.role == "owner" || calendar?.role == "editor" }
+  /// Coches des recettes du compte (#184), sur l'appareil seulement.
+  var progressStore: RecipeProgressStore? { account.map { RecipeProgressStore(accountId: $0) } }
 
   func load() async {
     guard !busy else { return }
@@ -106,6 +112,8 @@ nonisolated struct MenuSnapshot: Codable {
       let data = try await gateway.menusRequest(action: "snapshot", arguments: Data("{}".utf8))
       snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: data)
       UserDefaults.standard.set(data, forKey: "menus.cache.\(id)")
+      // Instantané complet reçu : les coches des plats retirés du calendrier ne servent plus.
+      RecipeProgressStore(accountId: id).prune(keeping: Set(snapshot.entries.map(\.id)))
       if !snapshot.calendars.contains(where: { $0.id == selected }) { selected = snapshot.calendars.first?.id }
       offline = false
     } catch {

@@ -21,8 +21,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     "quickEntry", "shoppingEntry", "finish", "undo", "undoMessage", "allChecked", "suggestion", "addItem",
   ]
 
-  /// Boutons « OK » des feuilles, en `.confirmationAction` (exception 1 bis).
-  private static let sheetConfirmButtons: Set<String> = ["closeAbout", "closeAccount", "closeSupportAddress"]
+  /// Boutons « OK » des feuilles, en `.confirmationAction`, et « Fermer » de la recette (#184), en
+  /// `.cancellationAction`, même capsule de verre (exception 1 bis).
+  private static let sheetConfirmButtons: Set<String> = [
+    "closeAbout", "closeAccount", "closeSupportAddress", "closeRecipe",
+  ]
 
   /// Attribution OpenStreetMap, pied de page du choix du magasin : elle reste auditée.
   fileprivate static let pickerFooter = "osmAttribution"
@@ -617,6 +620,42 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   func testAuditAccountDark() {
     auditAccount(arguments: [], suffix: "-sombre", dark: true)
+  }
+
+  /// Recette ouverte depuis l'écran Menus, en cuisine (#184) : cases, étape en cours, carte de fin. Feuille modale.
+  @MainActor
+  private func auditRecipe(arguments: [String], suffix: String, dark: Bool = false) {
+    let app = launch(
+      reset: true, launchArguments: arguments, dark: dark,
+      settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"])
+    let menus = app.buttons["menusCalendar"]
+    XCTAssertTrue(menus.waitForExistence(timeout: 15))
+    menus.tap()
+    let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
+    reveal(meal, in: app)
+    meal.tap()
+    let first = app.switches["recipe.ingredient.0"]
+    XCTAssertTrue(first.waitForExistence(timeout: 15))
+    first.tap()
+    let step = app.switches["recipe.step.0"]
+    reveal(step, in: app)
+    step.tap()
+    audit(app, "recette\(suffix)", modal: true)
+  }
+
+  @MainActor
+  func testAuditRecipe() {
+    auditRecipe(arguments: [], suffix: "")
+  }
+
+  @MainActor
+  func testAuditRecipeAX5() {
+    auditRecipe(arguments: Self.ax5, suffix: "-ax5")
+  }
+
+  @MainActor
+  func testAuditRecipeDark() {
+    auditRecipe(arguments: [], suffix: "-sombre", dark: true)
   }
 
   /// Purge qui échoue toujours (#129) : bandeau « Changement de compte inachevé » de l'écran Compte, puis alerte de la

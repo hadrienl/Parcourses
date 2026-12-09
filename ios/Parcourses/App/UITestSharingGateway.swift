@@ -56,6 +56,12 @@
       } else {
         switchFlags.clear()
       }
+      if ProcessInfo.processInfo.environment[menusVariable] == "fresh" {
+        let defaults = UserDefaults.standard
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.") {
+          defaults.removeObject(forKey: key)
+        }
+      }
       return UITestSharingGateway(scenario: scenario)
     }
 
@@ -134,6 +140,46 @@
 
     func ensureSession(captchaToken: String?) async throws -> UUID { me }
     func currentAccountId() async throws -> UUID { me }
+
+    // MARK: - Menus (#184)
+
+    /// `PARCOURSES_TEST_MENUS` : un calendrier avec une recette de 3 ingrédients et 3 étapes, servie aujourd'hui.
+    /// `fresh` efface d'abord les menus et les coches gardés sur l'appareil ; `keep` les garde (relance).
+    static let menusVariable = "PARCOURSES_TEST_MENUS"
+    static let menusCalendarId = UUID(uuidString: "66666666-6666-4666-8666-666666666666") ?? UUID()
+    static let menusEntryId = UUID(uuidString: "77777777-7777-4777-8777-777777777777") ?? UUID()
+
+    func menusRequest(action: String, arguments: Data) async throws -> Data {
+      guard ProcessInfo.processInfo.environment[Self.menusVariable] != nil, action == "snapshot" else {
+        throw RemoteError.unexpected
+      }
+      let snapshot: [String: Any] = [
+        "calendars": [["id": Self.menusCalendarId.uuidString, "name": "Menus du foyer", "role": "owner"]],
+        "entries": [
+          [
+            "id": Self.menusEntryId.uuidString, "calendar_id": Self.menusCalendarId.uuidString,
+            "date": Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day()), "position": 0,
+            "servings": 2, "ready": false,
+            "shopping_outdated": false, "revision": 1,
+            "recipe": [
+              "name": "Spaghetti bolognaise",
+              "recipeIngredient": [
+                ["name": "Bœuf haché", "value": 250, "unitCode": "GRM"],
+                ["name": "Tomates concassées", "value": 400, "unitCode": "GRM"],
+                ["name": "Spaghetti", "value": 200, "unitCode": "GRM"],
+              ],
+              "recipeInstructions": [
+                ["text": "Faire dorer le bœuf haché."],
+                ["text": "Ajouter les tomates et laisser mijoter."],
+                ["text": "Cuire les spaghetti et servir."],
+              ],
+            ],
+          ]
+        ],
+        "batches": [], "invitations": [],
+      ]
+      return try JSONSerialization.data(withJSONObject: snapshot)
+    }
     func verifySession() async throws {}
     func sessionAccountId() async throws -> UUID { me }
     func acknowledgeAccount(_ id: UUID) async throws {}
