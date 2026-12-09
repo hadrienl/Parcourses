@@ -267,6 +267,17 @@ class ModerationScreenshotTest {
         captureScreen("moderation-suggestion-menu-light")
     }
 
+    /**
+     * Texte agrandi à 200 % : le menu reste accroché à la pastille, au-dessus du dock empilé. Par la configuration
+     * aussi : une `LocalDensity` ne passerait pas dans la fenêtre du menu.
+     */
+    @Test
+    @Config(fontScale = 2f)
+    fun suggestionMenuDarkLarge() {
+        suggestions(dark = true, fontScale = 2f)
+        captureScreen("moderation-suggestion-menu-dark-200")
+    }
+
     @Test
     fun suggestionReportDark() {
         suggestions(dark = true)
