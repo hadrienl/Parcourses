@@ -18,10 +18,13 @@ Entre les surgelés et les packs d’eau, la 4G disparaît souvent. Votre liste 
 LE PROCHAIN ARTICLE EN UN COUP D’ŒIL
 Pendant vos courses, une notification suit votre progression : le prochain article, et ce qu’il vous reste à prendre.
 
+PARTOUT EN FRANCE
+Les supermarchés de toute la France, outre-mer compris, sont référencés grâce aux données d’OpenStreetMap. Si la localisation ne trouve pas le vôtre, cherchez-le par son nom ou son adresse.
+
 VOS DONNÉES
 • Aucun compte à créer pour commencer. Votre adresse e-mail n’est demandée que si vous voulez partager une liste ou la retrouver sur un autre appareil.
+• Ni publicité, ni outil d’analyse dans l’app.
 • Votre position sert uniquement à trouver le magasin où vous êtes : elle n’est jamais enregistrée.
-• Vous pouvez tout supprimer depuis l’app, à tout moment.
+• Vous pouvez supprimer votre compte et toutes vos données depuis l’app, à tout moment.
 Politique de confidentialité : https://parcourses.hadrien.eu/confidentialite/
 
-Parcourses démarre dans les supermarchés du Gers. D’autres départements suivront.

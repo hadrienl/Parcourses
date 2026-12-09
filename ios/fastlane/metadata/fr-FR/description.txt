@@ -16,7 +16,7 @@ Même sans réseau
 Entre les surgelés et les packs d'eau, le réseau disparaît souvent. La liste et l'ordre des rayons sont déjà sur votre iPhone, et vos coches partent dès que le réseau revient.
 
 Sans compte, sans publicité
-Parcourses s'utilise tout de suite, sans créer de compte. Une adresse e-mail n'est demandée que pour partager une liste ou la retrouver sur un autre appareil. L'app n'affiche aucune publicité et n'embarque aucun outil d'analyse. Votre position sert une seule fois, à trouver le magasin où vous êtes, puis elle est oubliée. Vous pouvez supprimer votre compte, vos listes et vos visites depuis l'app, à tout moment.
+Parcourses s'utilise tout de suite, sans créer de compte. Une adresse e-mail n'est demandée que pour partager une liste ou la retrouver sur un autre appareil. L'app n'affiche aucune publicité, n'embarque aucun outil d'analyse. Votre position sert une seule fois, à trouver le magasin où vous êtes, puis elle est oubliée. Vous pouvez supprimer votre compte, avec vos listes et vos visites, depuis l'app, à tout moment.
 
-D'abord dans le Gers
-Parcourses démarre avec les supermarchés du Gers, où les premiers trajets s'apprennent dès maintenant. Ailleurs, les magasins ne sont pas encore référencés : votre liste reste rangée par rayon, dans un ordre courant.
+Partout en France
+Les supermarchés de toute la France, outre-mer compris, sont référencés grâce aux données d'OpenStreetMap. Si la localisation ne trouve pas le vôtre, cherchez-le par son nom ou son adresse. Dans un magasin où personne n'a encore fait ses courses, la liste suit un ordre courant, et votre passage aide à l'apprendre.
