@@ -4,7 +4,7 @@
 -- La comparaison du code et la session sont testées côté Deno (supabase/tests/functions/, supabase/tests/e2e/).
 begin;
 \ir 00_helpers.psql
-select plan(118);
+select plan(119);
 
 -- Droits.
 select ok(not has_table_privilege(r, 'accounts.' || t, 'SELECT, INSERT, UPDATE, DELETE'), r || ' : aucun droit sur ' || t)
@@ -198,6 +198,12 @@ select is((select array_agg(provider) from auth.identities where user_id = :'rev
           'identité tierce retirée');
 select is((select array_agg(name) from menus.calendars where owner_id in (:'review', :'partner')),
           array['Menus du foyer'], 'menus : calendrier de démonstration seul');
+-- #173 et #174 redéfinissaient seed_review_data chacun de leur côté : la remise à zéro doit rendre les deux.
+select ok(exists (select 1 from sharing.list_invitations as i join public.lists as l on l.id = i.list_id
+                  where l.owner_id = :'partner' and l.name = 'Pique-nique' and i.invitee_email = 'revue-a1b2c3d4@test.local'
+                    and i.accepted_at is null and i.declined_at is null and i.revoked_at is null and i.expires_at > now())
+          and exists (select 1 from menus.calendars where owner_id = :'review' and name = 'Menus du foyer'),
+          'remise à zéro : invitation « Pique-nique » en attente et menus de démonstration, ensemble');
 select is((select count(*)::int from menus.entries as e join menus.calendars as c on c.id = e.calendar_id
            where c.owner_id = :'review'), 4, 'menus : quatre plats remis');
 select ok(not exists (select 1 from menus.batches as b join menus.calendars as c on c.id = b.calendar_id
