@@ -118,6 +118,9 @@ data class ListsInvitationsUi(
     val onOpenAll: () -> Unit = {},
     val removed: AccessChange.Removed? = null,
     val onRemovedShown: (AccessChange.Removed) -> Unit = {},
+    /** Signaler et bloquer depuis la carte d'invitation (#173) ; `null` : pas de menu. */
+    val moderation: InvitationModeration? = null,
+    val onNoticeShown: () -> Unit = {},
 )
 
 /** Dialogue ouvert sur l'écran Listes. */
@@ -220,6 +223,7 @@ fun ListsScreen(
     }
     val colors = Ticket.colors
     val snackbar = removedListMessage(invitations.removed, invitations.onRemovedShown)
+    ModerationOutcomeEffect(snackbar, invitations.state.notice, invitations.onNoticeShown)
     Scaffold(
         modifier = modifier,
         containerColor = colors.desk,

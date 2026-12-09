@@ -70,6 +70,8 @@ internal fun ShareSheets(
                     },
                     onRemove = { onSheet(ShareSheet.ConfirmRemove(sheet.userId)) },
                     onDismiss = close,
+                    onReport = { onSheet(ShareSheet.ConfirmReportMember(sheet.userId)) }.takeIf { actions.canModerate },
+                    onBlock = { onSheet(ShareSheet.ConfirmBlockMember(sheet.userId)) }.takeIf { actions.canModerate },
                 )
             }
         }
@@ -82,6 +84,10 @@ internal fun ShareSheets(
 
         is ShareSheet.ConfirmRemove, is ShareSheet.ConfirmRevoke, ShareSheet.ConfirmLeave -> {
             ShareConfirmation(state, sheet, actions, close)
+        }
+
+        is ShareSheet.ConfirmReportMember, is ShareSheet.ConfirmBlockMember, ShareSheet.ConfirmReportList -> {
+            ModerationConfirmation(state, sheet, actions, close)
         }
 
         null -> {
@@ -150,8 +156,72 @@ private fun ShareConfirmation(
     }
 }
 
+/** Feuilles « Signaler » et « Bloquer » d'un membre, ou « Signaler » de la liste (#173). */
+@Composable
+private fun ModerationConfirmation(
+    state: ShareListUiState,
+    sheet: ShareSheet,
+    actions: ShareListActions,
+    close: () -> Unit,
+) {
+    val userId =
+        when (sheet) {
+            is ShareSheet.ConfirmReportMember -> sheet.userId
+            is ShareSheet.ConfirmBlockMember -> sheet.userId
+            else -> null
+        }
+    val member = userId?.let { id -> state.members.firstOrNull { it.userId.toString() == id } }
+    when {
+        sheet is ShareSheet.ConfirmReportMember && member != null -> {
+            val name = memberName(member.displayName)
+            ReportDialog(
+                title = stringResource(R.string.mod_report_title_member, name),
+                blockName = name,
+                onReport = { block ->
+                    close()
+                    actions.onReportMember(member, block)
+                },
+                onDismiss = close,
+            )
+        }
+
+        sheet is ShareSheet.ConfirmBlockMember && member != null -> {
+            BlockDialog(
+                name = memberName(member.displayName),
+                onBlock = {
+                    close()
+                    actions.onBlockMember(member)
+                },
+                onDismiss = close,
+            )
+        }
+
+        sheet == ShareSheet.ConfirmReportList -> {
+            ReportDialog(
+                title = stringResource(R.string.mod_report_title_list, state.listName),
+                blockName = memberName(state.sharing?.owner?.displayName),
+                onReport = { block ->
+                    close()
+                    actions.onReportList(block)
+                },
+                onDismiss = close,
+            )
+        }
+    }
+}
+
 /** Feuille ouverte au-dessus de « Partager » : un membre, une invitation, une confirmation. */
 internal sealed interface ShareSheet {
+    data class ConfirmReportMember(
+        val userId: String,
+    ) : ShareSheet
+
+    data class ConfirmBlockMember(
+        val userId: String,
+    ) : ShareSheet
+
+    data object ConfirmReportList : ShareSheet
+
     data class Member(
         val userId: String,
     ) : ShareSheet
@@ -182,6 +252,8 @@ private fun MemberSheet(
     onRole: (ListRole) -> Unit,
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
+    onReport: (() -> Unit)? = null,
+    onBlock: (() -> Unit)? = null,
 ) {
     val name = memberName(member.displayName)
     ModalBottomSheet(
@@ -229,7 +301,35 @@ private fun MemberSheet(
                 onRemove,
                 Modifier.testTag(TAG_MEMBER_REMOVE),
             )
+            MemberModerationActions(name, onReport, onBlock)
         }
+    }
+}
+
+/** « Signaler {prénom} » et « Bloquer {prénom} » dans la feuille d'un membre (propriétaire de la liste, #173). */
+@Composable
+private fun MemberModerationActions(
+    name: String,
+    onReport: (() -> Unit)?,
+    onBlock: (() -> Unit)?,
+) {
+    if (onReport != null) {
+        SheetAction(
+            FlagIcon,
+            stringResource(R.string.mod_report_member_menu, name),
+            Ticket.colors.destructive,
+            onReport,
+            Modifier.testTag(TAG_MENU_REPORT),
+        )
+    }
+    if (onBlock != null) {
+        SheetAction(
+            BlockIcon,
+            stringResource(R.string.mod_block_menu, name),
+            Ticket.colors.destructive,
+            onBlock,
+            Modifier.testTag(TAG_MENU_BLOCK),
+        )
     }
 }
 

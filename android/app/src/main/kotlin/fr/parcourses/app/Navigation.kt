@@ -216,6 +216,8 @@ fun ParcoursesNavHost(
                                 },
                                 removed = notices.firstNotNullOfOrNull { it as? AccessChange.Removed },
                                 onRemovedShown = container.sharingNotices::acknowledge,
+                                moderation = invitationsModel.moderationActions,
+                                onNoticeShown = invitationsModel::noticeShown,
                             ),
                     )
                 }
@@ -310,6 +312,7 @@ fun ParcoursesNavHost(
                                                     acknowledge = container.sharingNotices::acknowledge,
                                                 ),
                                             quantityTip = container.quantityTip,
+                                            moderation = container.moderation,
                                         )
                                     }
                                 },
@@ -354,6 +357,8 @@ fun ParcoursesNavHost(
                                                         realtime?.sharingSheetClosed(key.listId)
                                                     }
                                                 },
+                                                moderation = container.moderation,
+                                                onLeftByBlock = container.sharingNotices::post,
                                             )
                                         }
                                     },
@@ -522,6 +527,7 @@ private fun invitationsViewModel(container: AppContainer): InvitationsViewModel 
                         service = container.sharing,
                         isEmailAccount = container.accountKind.kind.map { it == AccountKind.Email },
                         reloads = container.realtime?.invitationReloads ?: emptyFlow(),
+                        moderation = container.moderation,
                     )
                 }
             },

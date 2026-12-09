@@ -3,6 +3,8 @@ package fr.parcourses.core.network
 import fr.parcourses.core.model.ListRole
 import fr.parcourses.core.network.dto.CategoryRow
 import fr.parcourses.core.network.dto.CheckUpload
+import fr.parcourses.core.network.dto.ContentReportKind
+import fr.parcourses.core.network.dto.ContentReportResult
 import fr.parcourses.core.network.dto.EmailCodePurpose
 import fr.parcourses.core.network.dto.GraphSnapshotResponse
 import fr.parcourses.core.network.dto.InvitationAcceptance
@@ -182,6 +184,29 @@ interface RemoteGateway {
 
     /** Prénoms de ces comptes (`profiles`, lisibles entre membres d'une même liste). */
     suspend fun fetchProfiles(userIds: List<Uuid>): List<ProfileRow>
+
+    // endregion
+
+    // region Modération (#173) : réseau exigé, rien en file. Un refus lève [SharingRequestError].
+
+    /**
+     * Signale un contenu vu dans l'app : Edge Function `report-content` (RPC `report_content` ; l'équipe est prévenue
+     * par le récapitulatif horaire). [block] : « Signaler et bloquer », refusé pour un produit.
+     */
+    suspend fun reportContent(
+        kind: ContentReportKind,
+        targetId: Uuid,
+        block: Boolean,
+    ): ContentReportResult
+
+    /** Bloque un co-membre ou l'expéditeur d'une invitation reçue (RPC `block_user`, idempotente). */
+    suspend fun blockUser(userId: Uuid)
+
+    /**
+     * Expéditeur d'une invitation reçue (RPC `invitation_sender`), que `my_invitations` ne donne pas : « Bloquer
+     * {prénom} » le résout avant [blockUser]. `not_found` si l'invitation n'est plus adressée à ce compte.
+     */
+    suspend fun invitationSender(invitationId: Uuid): Uuid
 
     // endregion
 
