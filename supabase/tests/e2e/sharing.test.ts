@@ -24,6 +24,8 @@ async function startSendInvitation(stack: Stack): Promise<{ url: string; stop: (
       SUPABASE_ANON_KEY: stack.key,
       MAILPIT_API_URL: stack.mailpit,
       SEND_INVITATION_PORT: String(FUNCTION_PORT),
+      // Invitation muette (#173) : la fonction interroge invitation_mail_muted avec la clé de service.
+      SUPABASE_SERVICE_ROLE_KEY: stack.serviceRoleKey,
     },
     stdout: "null",
     stderr: "null",

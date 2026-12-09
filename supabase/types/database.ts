@@ -337,8 +337,14 @@ isOneToOne: false
               "id": string
             }[]
                            },
+"approve_product":
+{ Args: { "p_token": string }; Returns: Json
+                           },
 "attestation_challenge":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"block_user":
+{ Args: { "p_user_id": string }; Returns: undefined
                            },
 "claim_inactivity_notices":
 { Args: { "p_limit"?: number }; Returns: {
@@ -362,6 +368,12 @@ isOneToOne: false
 "delete_my_account":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"invitation_mail_muted":
+{ Args: { "p_email": string,"p_kind": string,"p_target_id": string }; Returns: boolean
+                           },
+"invitation_sender":
+{ Args: { "p_invitation_id": string }; Returns: string
+                           },
 "list_sharing":
 { Args: { "p_list_id": string }; Returns: Json
                            },
@@ -370,6 +382,15 @@ isOneToOne: false
                            },
 "menus_execute":
 { Args: { "p_action": string,"p_args"?: Json }; Returns: Json
+                           },
+"moderation_digest":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
+"moderation_digest_sent":
+{ Args: { "p_batch_id": string }; Returns: number
+                           },
+"moderation_preview":
+{ Args: { "p_token": string }; Returns: Json
                            },
 "my_invitations":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -394,6 +415,9 @@ isOneToOne: false
                            },
 "remove_member":
 { Args: { "p_list_id": string,"p_user_id": string }; Returns: undefined
+                           },
+"report_content":
+{ Args: { "p_block"?: boolean,"p_kind": string,"p_target_id": string }; Returns: string
                            },
 "resolve_products":
 { Args: { "p_items": Json }; Returns: {

@@ -9,12 +9,17 @@
 //
 // Envoi par ../_shared/mail.ts : Resend (RESEND_API_KEY et INVITATION_FROM), sinon Mailpit (MAILPIT_API_URL), sinon
 // rien (sent = false).
+// Blocage (#173) : si le propriétaire et le compte de l'adresse invitée se sont bloqués, l'e-mail ne part pas, mais la
+// réponse est celle d'un envoi réussi (sent = true) ; vérifié avec la clé de service (../_shared/moderation.ts). Si
+// cette vérification échoue, ou sans clé de service, rien ne part (sent = false) : l'invitation existe, l'app propose
+// « Copier le lien ».
 // Lien : INVITATION_BASE_URL + "#" + jeton (le jeton est dans le fragment : jamais envoyé à l'hébergeur de la page).
 // Sans domaine, le lien passe par le schéma de l'app : parcourses://invitation#<jeton>.
 // Sans dépendance : rien à télécharger au déploiement.
 
-import { publishableKey } from "../_shared/keys.ts";
+import { publishableKey, secretKey } from "../_shared/keys.ts";
 import { deliver, escapeHtml, type Mail } from "../_shared/mail.ts";
+import { invitationMailMuted } from "../_shared/moderation.ts";
 
 type Role = "editor" | "viewer";
 
@@ -98,6 +103,7 @@ async function handle(request: Request): Promise<Response> {
   const url = Deno.env.get("SUPABASE_URL");
   // Clé publique : SUPABASE_PUBLISHABLE_KEYS (hébergé), sinon SUPABASE_ANON_KEY (historique, pile locale).
   const key = publishableKey();
+  const secret = secretKey();
   if (!url || !key) return json({ error: "misconfigured" }, 500);
 
   // La RPC est appelée avec le JWT de l'utilisateur : auth.uid() est le sien.
@@ -121,6 +127,17 @@ async function handle(request: Request): Promise<Response> {
 
   const base = Deno.env.get("INVITATION_BASE_URL") ?? "parcourses://invitation";
   const link = `${base}#${invitation.token}`;
+  let muted: boolean;
+  try {
+    if (!secret) throw new Error("clé de service absente");
+    muted = await invitationMailMuted(fetch, { url, secret }, "list", body.list_id, invitation.invitee_email);
+  } catch (error) {
+    console.error("send-invitation : vérification du blocage impossible", error instanceof Error ? error.message : "erreur");
+    return json({ invitation_id: invitation.invitation_id, link, sent: false, expires_at: invitation.expires_at });
+  }
+  if (muted) {
+    return json({ invitation_id: invitation.invitation_id, link, sent: true, expires_at: invitation.expires_at });
+  }
   const sent = await deliver(
     // L'adresse enregistrée par la RPC, et non celle reçue : c'est elle que comptent les plafonds.
     invitationMail(invitation.invitee_email, invitation.sender_name, role, link, new Date(invitation.expires_at)),

@@ -442,3 +442,138 @@ select accounts.setup_review_account('<nouvelle adresse revue-…>', '<nouvelle 
 
 Les apps n'ont pas à changer, tant que la nouvelle adresse garde la forme `revue-<suffixe>@parcourses.hadrien.eu`.
 Puis réactiver, et mettre à jour les consoles.
+
+## Modération : signalements et blocages (#173)
+
+Exigence App Store 1.2 : un contenu signalé est examiné **sous 24 h**. Les signalements arrivent dans un récapitulatif
+horaire, à une adresse privée (secret `MODERATION_EMAIL_TO`), qui n'est écrite nulle part dans le dépôt. L'adresse
+publique de contact (`parcourses@hadrien.eu`, dans les apps et sur le site) ne change pas.
+
+### 1. Mise en place
+
+**Dans cet ordre : migrations, puis fonctions.** Déployées avant `db push`, `send-invitation` et
+`send-calendar-invitation` ne trouvent pas `invitation_mail_muted` et n'envoient plus aucune invitation (`sent = false`).
+
+```sh
+supabase db push                                   # migrations 20261208100001 à 20261208100004
+openssl rand -hex 32                               # secret partagé du récapitulatif, noté pour les deux commandes
+supabase secrets set MODERATION_EMAIL_TO='<adresse privée>' MODERATION_DIGEST_SECRET='<secret>'
+supabase functions deploy report-content moderation-digest send-invitation send-calendar-invitation
+```
+
+Puis, dans l'éditeur SQL (Vault, comme pour `notify-inactive-accounts`) :
+
+```sql
+select vault.create_secret('https://<ref>.supabase.co/functions/v1/moderation-digest', 'moderation_digest_url');
+select vault.create_secret('<secret>', 'moderation_digest_secret');
+```
+
+- Le job pg_cron `moderation-hourly` (minute 7 de chaque heure) appelle `moderation-digest` s'il y a un signalement
+  à envoyer. Sans les deux secrets Vault, il n'appelle rien ; sans `MODERATION_EMAIL_TO` ou
+  `MODERATION_DIGEST_SECRET`, la fonction refuse tout (401, comme un mauvais secret ; « configuration incomplète »
+  dans ses journaux) : les signalements attendent, rien n'est perdu.
+- `moderation-digest` réutilise `RESEND_API_KEY` et `INVITATION_FROM`. `report-content` n'envoie plus d'e-mail.
+- `moderation-digest`, `send-invitation` et `send-calendar-invitation` lisent la clé de service
+  (`SUPABASE_SECRET_KEYS`, sinon `SUPABASE_SERVICE_ROLE_KEY`), fournie d'office aux Edge Functions de l'hébergé. Sans
+  elle, aucun e-mail d'invitation ne part (`sent = false`), et aucun récapitulatif.
+- Vérifier après la mise en place : `select moderation.request_digest();` rend vrai s'il y a un signalement ouvert
+  (l'e-mail arrive dans la minute), et `select * from net._http_response order by created desc limit 1;` montre la
+  réponse de la fonction.
+- Compte de revue : la migration ne touche pas aux données déjà en place. Lancer une fois
+  `select accounts.reset_review_account(false);` pour créer l'invitation en attente de Camille (sa liste
+  « Pique-nique », valable 30 jours, renouvelée à chaque remise à zéro).
+- **Avant chaque soumission aux stores, et après chaque refus : `select accounts.reset_review_account(false);`.**
+  « Signaler et bloquer » consomme la démonstration : l'invitation de Camille est refusée, et les deux listes ne sont
+  plus partagées. Sans remise à zéro, le relecteur suivant n'a plus rien à signaler ni à bloquer. La remise à zéro
+  n'est pas automatique à la connexion : elle effacerait le travail d'un relecteur qui se connecte sur un second
+  appareil.
+
+### 2. Traiter un signalement
+
+Chaque récapitulatif « [Parcourses] Signalements : N nouveaux » donne, pour chaque signalement, son id, la photo du
+contenu (nom, jusqu'à 50 libellés), les ids des comptes (jamais leurs adresses) et les commandes à lancer dans
+l'éditeur SQL :
+
+```sql
+-- Signalements ouverts
+select id, created_at, kind, target_id, reported_user_id, snapshot, blocked
+from moderation.reports where resolved_at is null order by created_at;
+
+-- Retirer le contenu
+delete from public.lists where id = '<liste>';
+delete from menus.calendars where id = '<calendrier>';
+select moderation.ban_product('<produit>');             -- un mot resté visible (voir § 3)
+
+-- Bannir un compte (et fermer ses sessions), ou le supprimer
+update auth.users set banned_until = 'infinity' where id = '<compte>';
+delete from auth.sessions where user_id = '<compte>';
+select accounts.delete_account('<compte>');
+
+-- Débloquer, à la demande de la personne qui a bloqué (pas d'écran avant le lot 2)
+delete from sharing.blocks where blocker_id = '<qui a bloqué>' and blocked_id = '<compte bloqué>';
+
+-- Clore : 'removed' (contenu retiré), 'banned' (compte banni) ou 'dismissed' (sans suite)
+select moderation.resolve_report('<signalement>', 'removed');
+```
+
+Le compte signalé d'une liste est toujours son propriétaire, même si l'article en cause vient d'un autre membre :
+avant de bannir, vérifier qui l'a écrit (`select label, updated_by from public.list_items where list_id = '<liste>'
+order by created_at desc;`).
+
+### 3. Mots du catalogue en quarantaine (#173 §12)
+
+Un mot du catalogue signalé est **masqué pour tous dès le premier signalement** (dépublié, raison `reported` ; les
+apps l'effacent par `unpublished_products`). Les 150 mots du catalogue de départ sont approuvés d'office : un
+signalement sur l'un d'eux est enregistré, clos et ignoré.
+
+**Plafond** (garde contre un signalement en masse, des comptes anonymes se créant à volonté) : au plus **20 mises en
+quarantaine sur 24 heures glissantes**, tous comptes confondus. Au-delà, le signalement est enregistré et part dans le
+récapitulatif, parmi les « Autres signalements », mais le mot reste visible : le bannir en SQL si besoin
+(`moderation.ban_product`). Le dommage d'une attaque est donc borné à 20 mots par jour, réparables d'une commande.
+
+Le récapitulatif regroupe les mots en quarantaine, chacun avec un lien
+`https://parcourses.hadrien.eu/moderation/#<jeton>` vers la page `site/moderation/`. La page montre le mot et un
+bouton « Réapprouver » : un préchargement du lien (messagerie, antivirus) ne change rien, et un appel en GET de
+`approve_product` échoue (PostgREST l'exécute en lecture seule). Réapprouvé, le mot revient pour tous et les
+signalements suivants sont ignorés ; s'il contient entre-temps un terme refusé, il reste retiré (raison
+`blocked_term`, levée par `catalog.restore_unblocked` si le terme l'est un jour). Sans réponse, il est banni au bout de
+30 jours (job `moderation-hourly`). Le lien vaut jusqu'à cette date ; un second clic dit « déjà réapprouvé ».
+
+Les mêmes gestes, sans le lien, dans l'éditeur SQL (rôle `postgres`) :
+
+```sql
+-- Mots en quarantaine, et date de leur bannissement
+select p.id, u.published_name, r.quarantined_at, r.quarantined_at + interval '30 days' as banni_le
+from moderation.product_reviews as r
+inner join public.products as p on p.id = r.product_id
+left join catalog.product_unpublications as u on u.product_id = r.product_id
+where r.status = 'quarantined' order by r.quarantined_at;
+
+-- Réapprouver par l'id (lien perdu ou expiré)
+select moderation.approve_product_by_id('<produit>');
+
+-- Après un signalement en masse : tout réapprouver sur une période (le récapitulatif donne la commande)
+select moderation.approve_quarantined('<début>', '<fin>');
+
+-- Bannir tout de suite : un mot en quarantaine, approuvé, ou resté visible (plafond atteint)
+select moderation.ban_product('<produit>');
+
+-- Lever un bannissement : le mot est réapprouvé et republié
+select moderation.unban_product('<produit>');
+
+-- Mots bannis
+select p.id, u.published_name, r.decided_at
+from moderation.product_reviews as r
+inner join public.products as p on p.id = r.product_id
+left join catalog.product_unpublications as u on u.product_id = r.product_id
+where r.status = 'banned' order by r.decided_at desc;
+```
+
+Un signalement part dans un seul récapitulatif (`moderation.reports.notified_at`, posé après un envoi accepté), 200 au
+plus par e-mail, les plus anciens d'abord. Chaque e-mail est un **lot figé** (`moderation.digest_batches`) : tant qu'il
+n'est pas noté envoyé, chaque appel rend exactement le même contenu, et la clé d'idempotence de Resend (l'id du lot)
+empêche un second e-mail dans les 24 h si l'envoi est passé mais pas sa note. Un envoi refusé (Resend en panne)
+repart à l'identique l'heure suivante ; un lot qui ne part jamais bloque les suivants (voir
+`select id, created_at, cardinality(report_ids) from moderation.digest_batches where sent_at is null;`). Les
+signalements en attente : `select count(*) from moderation.reports where resolved_at is null and notified_at is null;`.
+Purge un an après la clôture : lot 2 (pas encore de job).

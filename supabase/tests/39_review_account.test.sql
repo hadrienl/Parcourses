@@ -52,7 +52,8 @@ select is((select count(*)::int from auth.identities where user_id in (:'review'
 select is((select display_name from public.profiles where user_id = :'review'), 'Alex', 'prénom du compte de revue');
 select is((select display_name from public.profiles where user_id = :'partner'), 'Camille', 'prénom du partenaire');
 select is((select name from public.lists where owner_id = :'review'), 'Courses de la semaine', 'liste du compte de revue');
-select is((select name from public.lists where owner_id = :'partner'), 'Apéro de samedi', 'liste du partenaire');
+select is((select array_agg(name order by name) from public.lists where owner_id = :'partner'),
+          array['Apéro de samedi', 'Pique-nique'], 'listes du partenaire (Pique-nique : invitation en attente, #173)');
 select is((select count(*)::int from public.list_items as i join public.lists as l on l.id = i.list_id
            where l.owner_id = :'review'), 8, 'huit articles');
 select is((select count(*)::int from public.list_items as i join public.lists as l on l.id = i.list_id
@@ -148,7 +149,7 @@ select lives_ok($$ select accounts.reset_review_account(false) $$, 'remise à z�
 select ok((select locked_at is not null and failures_since_reset = 100 from accounts.review_access),
           'sans changement de code : verrou et compteur gardés');
 select is((select array_agg(name order by name) from public.lists where owner_id in (:'review', :'partner')),
-          array['Apéro de samedi', 'Courses de la semaine'], 'listes de démonstration seules');
+          array['Apéro de samedi', 'Courses de la semaine', 'Pique-nique'], 'listes de démonstration seules');
 select ok(not exists (select 1 from public.list_members where user_id = :'review'
                       and list_id = '00000000-0000-4000-8000-000000001492'), 'appartenance étrangère retirée');
 select ok(exists (select 1 from public.lists where id = '00000000-0000-4000-8000-000000001492'),
@@ -176,7 +177,7 @@ select is((select encrypted_password from auth.users where id = :'ordinary'), 's
 -- 8. Le relecteur supprime son compte : le prochain accord le recrée, avec des données neuves.
 select accounts.delete_account(:'review');
 select is((select user_id from accounts.review_access), null::uuid, 'compte supprimé : réglage détaché');
-select is((select count(*)::int from public.lists where owner_id = :'partner'), 2,
+select is((select count(*)::int from public.lists where owner_id = :'partner'), 3,
           'la liste du relecteur est confiée à Camille');
 select is((select status from public.review_sign_in_attempt('revue-a1b2c3d4@test.local', false)), 'rejected',
           'code faux : rien n''est recréé');
@@ -184,7 +185,7 @@ select is((select user_id from accounts.review_access), null::uuid, 'toujours d�
 select user_id as reborn from public.review_sign_in_attempt('revue-a1b2c3d4@test.local', true) \gset
 select ok(:'reborn'::uuid is not null and :'reborn'::uuid <> :'review'::uuid, 'accord : nouveau compte de revue');
 select is((select user_id from accounts.review_access), :'reborn'::uuid, 'réglage rattaché au nouveau compte');
-select is((select count(*)::int from public.lists where owner_id = :'partner'), 1, 'données de Camille remises à neuf');
+select is((select count(*)::int from public.lists where owner_id = :'partner'), 2, 'données de Camille remises à neuf');
 select is((select name from public.lists where owner_id = :'reborn'), 'Courses de la semaine', 'liste recréée');
 
 -- 9. Coupé à nouveau : refus, et les sessions ouvertes sont fermées.

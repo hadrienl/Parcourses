@@ -106,7 +106,7 @@ jobs:
       - name: Edge Functions (tests unitaires, vérifications App Attest et Play Integrity, #137)
         run: |
           deno test --allow-read supabase/tests/functions/
-          deno test --allow-env supabase/functions/menus-mcp/protocol_test.ts supabase/functions/send-calendar-invitation/handler_test.ts
+          deno test --allow-env supabase/functions/menus-mcp/protocol_test.ts supabase/functions/send-calendar-invitation/handler_test.ts supabase/functions/report-content/handler_test.ts supabase/functions/moderation-digest/handler_test.ts
 
       - name: Test pgTAP des vecteurs learn/ à jour (#29)
         run: deno run --allow-read supabase/tests/vectors/gen_learn_tests.ts --check
@@ -128,7 +128,7 @@ jobs:
           done
 
       - name: Lint de la base
-        run: supabase db lint -s public,graph,accounts,catalog,sharing,store_sync,menus --level warning --fail-on warning
+        run: supabase db lint -s public,graph,accounts,catalog,sharing,store_sync,menus,moderation --level warning --fail-on warning
 
       - name: Advisors
         run: supabase db advisors --local --level warn --fail-on warn
