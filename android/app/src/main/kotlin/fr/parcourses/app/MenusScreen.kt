@@ -91,7 +91,7 @@ fun MenusDialog(
             MenuTimeline(state, padding, onOpenList)
         }
         MenuDialogs(state, onOpenList)
-        state.detail?.let { MenuRecipe(it) { state.detail = null } }
+        state.detail?.let { RecipeDetailSheet(it, state.progress) { state.detail = null } }
     }
 }
 

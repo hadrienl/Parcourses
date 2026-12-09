@@ -1,6 +1,5 @@
 package fr.parcourses.app
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,13 +16,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.LocalDate
-import java.util.Locale
 
 @Composable
 internal fun MenuDialogs(
@@ -270,54 +267,6 @@ private fun MenuCompletion(
 @Composable
 private fun MenuCancel(state: MenusState) {
     TextButton(onClick = { state.dialog = null }) { Text("Annuler") }
-}
-
-@Composable
-internal fun MenuRecipe(
-    entry: JsonObject,
-    close: () -> Unit,
-) {
-    val recipe = entry["recipe"] as JsonObject
-    val parts = entry.text("servings").toDoubleOrNull()
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(recipe.text("name")) },
-        text = {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item {
-                    Text(
-                        parts?.let { "$it parts" }
-                            ?: "Quantités pour une personne · parts à préciser",
-                    )
-                }
-                items(recipe.rows("recipeIngredient")) { i ->
-                    val units =
-                        mapOf(
-                            "GRM" to "g",
-                            "KGM" to "kg",
-                            "MLT" to "ml",
-                            "CLT" to "cl",
-                            "LTR" to "l",
-                            "C62" to "pièce(s)",
-                        )
-                    val amount = (i.text("value").toDoubleOrNull() ?: 0.0) * (parts ?: 1.0)
-                    val number =
-                        java.text.NumberFormat
-                            .getNumberInstance(Locale.FRENCH)
-                            .format(amount)
-                    Text("${i.text("name")} · $number ${units[i.text("unitCode")].orEmpty()}")
-                }
-                items(
-                    recipe.rows("recipeInstructions").mapIndexed { index, item ->
-                        "${index + 1}. ${item.text("text")}"
-                    },
-                ) {
-                    Text(it)
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = close) { Text("Fermer") } },
-    )
 }
 
 @Composable

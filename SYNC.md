@@ -98,3 +98,5 @@ Coches locales à l'appareil, par repas (`entryId`) et `revision`, sans serveur.
 | --- | --- | --- |
 | Vecteurs et référence | ⏳ | ✅ |
 | Cases, étape en cours, Recommencer / Annuler, écran allumé | ⏳ | ✅ |
+
+Écarts Android avec la maquette (#185) : note de la carte de fin « Les coches restent jusqu’à « Recommencer ». » (au lieu du tutoiement, l’app vouvoie) ; pas de durée ni d’ingrédients dans l’étape en cours tant que #180 lot 3 n’est pas livré ; pas de photo (#182).

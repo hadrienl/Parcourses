@@ -280,6 +280,14 @@ tasks.withType<Test>().configureEach {
     systemProperty("parcourses.sharingVectors", sharingVectors.asFile.absolutePath)
 }
 
+// Vecteurs des coches de recette (#184), même règle.
+val recipeProgressVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/recipe-progress")
+
+tasks.withType<Test>().configureEach {
+    inputs.dir(recipeProgressVectors).withPropertyName("recipeProgressVectors")
+    systemProperty("parcourses.recipeProgressVectors", recipeProgressVectors.asFile.absolutePath)
+}
+
 // Images de la fiche Google Play (`PlayListingImagesTest`) : écrites dans la fiche fr-FR de fastlane seulement avec
 // `-Pparcourses.playListing` (lane `fastlane android screenshots`). Sans elle, les tests les composent sans rien écrire.
 val playListingImages = rootProject.layout.projectDirectory.dir("fastlane/metadata/android/fr-FR/images")

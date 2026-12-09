@@ -45,6 +45,9 @@ internal class MenusState(
     var grants by mutableStateOf(emptyList<JsonObject>())
     var members by mutableStateOf(emptyList<JsonObject>())
     private var accountId = ""
+
+    /** Coches des recettes en cuisine (#184), rangées par compte avec le cache. */
+    val progress = RecipeProgressStore(cache, { accountId })
     val endpoint: String? get() = gateway?.menusEndpoint
     val calendars
         get() = snapshot.rows("calendars")
@@ -72,6 +75,8 @@ internal class MenusState(
             }
             snapshot = gateway.menusRequest("snapshot", buildJsonObject {})
             cache.edit().putString(id, snapshot.toString()).apply()
+            // Calendrier complet reçu : les repas supprimés perdent leurs coches.
+            progress.prune(snapshot.rows("entries").map { it.text("id") }.toSet())
             if (calendars.none { it.text("id") == selectedId }) {
                 selectedId = calendars.firstOrNull()?.text("id").orEmpty()
             }
