@@ -3,7 +3,7 @@ name: iOS
 
 # Les runners macOS sont rares : le workflow ne part que pour ce que l'app iOS lit (ios/, et dans shared/ et design/
 # les seuls dossiers qu'elle consomme), puis le job « changes » (ubuntu) lance chaque job macOS seulement si l'une de
-# ses entrées a changé (.github/scripts/ios_ci_scope.py). Aucune vérification n'est requise sur main ni release/0.1 :
+# ses entrées a changé (.github/scripts/ios_ci_scope.py) ; un push sur main lance tout. Aucune vérification n'est requise sur main ni release/0.1 :
 # un job sauté ne bloque pas une PR. Liste à tenir à jour avec la règle du script.
 on:
   pull_request:
@@ -25,6 +25,10 @@ on:
     branches: [main]
     paths: *ios-inputs
 
+permissions:
+  contents: read
+
+# Un run annulé ici est sans perte : une PR est toujours comparée à sa base en entier, et un push lance tous les jobs.
 concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
@@ -41,8 +45,6 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
     defaults:
       run:
         working-directory: .
@@ -57,10 +59,12 @@ jobs:
           fetch-depth: 0
       - name: Règle de sélection (cas connus et aiguillage des jobs)
         run: python3 .github/scripts/ios_ci_scope.py --self-test
+      # Sur un push, tous les jobs : comparer au commit précédent laisserait sans test un push dont le run a été
+      # annulé par le suivant (concurrency). Seules les PR sont filtrées.
       - name: Jobs macOS à lancer
         id: scope
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
         run: |
           python3 .github/scripts/ios_ci_scope.py "$BASE" HEAD | tee -a "$GITHUB_OUTPUT"
 

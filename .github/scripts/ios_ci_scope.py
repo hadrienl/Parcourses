@@ -8,7 +8,7 @@ ses clés « needs » et « if », qui ne font que l'aiguiller, sont ignorées.
 
 Usage :
   ios_ci_scope.py <base> <head>   écrit packages=…, lint=…, app=… (au format de $GITHUB_OUTPUT) ;
-                                  base vide ou introuvable : tout est lancé.
+                                  base vide (push) ou introuvable : tout est lancé.
   ios_ci_scope.py --self-test     vérifie la règle sur des cas connus et l'aiguillage des jobs dans ios.yml.
 """
 
@@ -44,6 +44,8 @@ def touches_packages(path: str) -> bool:
         path.startswith("ios/Packages/")
         or path.startswith("shared/categories/")
         or path.startswith("design/icons/categories/")
+        # Copie des icônes comparée à design/icons/categories par sync-category-icons.sh --check.
+        or path.startswith("ios/Shared/DesignAssets.xcassets/Categories/")
         or any(path.startswith(f"shared/test-vectors/{v}/") for v in PACKAGE_VECTORS)
         or path
         in (
@@ -125,7 +127,7 @@ def show(rev: str) -> str | None:
 def main(base: str, head: str) -> None:
     try:
         if not base or set(base) == {"0"}:
-            raise ValueError("pas de base")
+            raise ValueError("pas de base de PR")
         files = git("diff", "--name-only", base, head).split()
         result = scope(files, show(base), show(head))
     except (ValueError, subprocess.CalledProcessError) as error:
@@ -157,6 +159,9 @@ def self_test() -> None:
         (["ios/project.yml"], {"packages": False, "lint": False, "app": True}),
         (["shared/test-vectors/sharing/1.json"], {"packages": False, "lint": False, "app": True}),
         (["design/icons/categories/fruits.svg"], {"packages": True, "lint": False, "app": False}),
+        # Catalogue d'icônes de l'app : vérifié par packages, compilé dans l'app.
+        (["ios/Shared/DesignAssets.xcassets/Categories/fruits.imageset/fruits.svg"],
+         {"packages": True, "lint": False, "app": True}),
     ]
     failures = 0
     for files, expected in cases:
