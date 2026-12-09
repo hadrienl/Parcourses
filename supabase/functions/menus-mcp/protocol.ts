@@ -10,6 +10,22 @@ const servings = {
   maximum: 1000,
   multipleOf: 0.001,
 };
+// Consignes de précision (#180) : lues par l'agent à l'initialisation, dans la description des
+// outils d'écriture, puis dans celle des champs au moment où il les remplit. Les avertissements
+// renvoyés sous `warnings` viennent de menus.recipe_warnings, en base.
+export const serverInstructions = [
+  "Parcourses planifie des repas et en tire une liste de courses.",
+  "Recettes : composez-les pour une personne ; les parts se règlent dans l'entrée. Ne confondez pas les unités. Écrivez dans la langue de l'utilisateur.",
+  "Ingrédients : la liste de courses reprend chaque nom tel quel, et on la lit en magasin sans la recette. Nommez le produit tel qu'on l'achète : espèce, morceau ou coupe, forme, variété, conditionnement. Bon : « bœuf haché 5 % MG », « blanc de poulet », « tomates concassées en conserve », « crème fraîche épaisse », « riz basmati », « parmesan râpé ». Mauvais : « bœuf », « poulet », « tomates », « crème », « fromage », « riz ». La préparation (émincé, en dés, fondu) va dans les étapes, pas dans le nom : « oignon jaune », pas « oignon émincé ». Un produit par ligne : pas « sel et poivre », pas « beurre ou huile ». Même produit, même nom d'une recette à l'autre : relisez la période avec calendar_entries_list avant d'écrire.",
+  "Étapes : une action par étape, dans l'ordre, que l'on suit devant les fourneaux sans autre source. Chaque étape dit quels ingrédients (avec leur nom de la liste), la taille de coupe, l'ustensile, le mode et l'intensité de cuisson (feu vif, four 180 °C chaleur tournante), la durée et le signe que c'est prêt. Pas de quantité en chiffres dans le texte, elle serait fausse une fois les parts appliquées : écrivez « tout le beurre », « la moitié du lait ». Mauvais : « Couper les ingrédients. », « Faire cuire. » Bon : « Faire dorer le bœuf haché dans une sauteuse à feu vif, 5 à 6 min, en l'émiettant à la spatule, jusqu'à ce qu'il n'y ait plus de rose. »",
+  "Après une écriture, si la réponse contient des warnings, corrigez la recette avec calendar_entry_update, ou dites à l'utilisateur pourquoi vous la gardez. Les achats sont générés depuis l'app.",
+].join("\n\n");
+export const writePrecision =
+  "Suivre les consignes de précision du serveur pour les ingrédients et les étapes. La réponse peut contenir des warnings à corriger.";
+const ingredientNameDescription =
+  "Produit tel qu'acheté, lisible seul dans la liste de courses : espèce + morceau, forme, variété ou conditionnement. Ex. « bœuf haché 5 % MG », « blanc de poulet », « tomates concassées en conserve ». Pas « bœuf », « poulet », « tomates ». Ni préparation, ni quantité.";
+const stepTextDescription =
+  "Une action, suivie sans autre source : ingrédients (noms de la liste, sans chiffres), coupe, ustensile, feu ou four (°C), durée, signe que c'est prêt. Ex. « Faire dorer le bœuf haché à feu vif, 5 à 6 min, jusqu'à ce qu'il n'y ait plus de rose. » Pas « Faire cuire ».";
 export const recipeSchema = {
   type: "object",
   additionalProperties: false,
@@ -48,7 +64,12 @@ export const recipeSchema = {
         required: ["@type", "name", "value", "unitCode"],
         properties: {
           "@type": { const: "PropertyValue" },
-          name: { type: "string", minLength: 1, maxLength: 200 },
+          name: {
+            type: "string",
+            minLength: 1,
+            maxLength: 200,
+            description: ingredientNameDescription,
+          },
           value: {
             type: "number",
             exclusiveMinimum: 0,
@@ -61,6 +82,8 @@ export const recipeSchema = {
     },
     recipeInstructions: {
       type: "array",
+      description:
+        "Étapes dans l'ordre, une action chacune ; le plus souvent 4 à 12.",
       minItems: 1,
       maxItems: 100,
       items: {
@@ -69,7 +92,12 @@ export const recipeSchema = {
         required: ["@type", "text"],
         properties: {
           "@type": { const: "HowToStep" },
-          text: { type: "string", minLength: 1, maxLength: 3000 },
+          text: {
+            type: "string",
+            minLength: 1,
+            maxLength: 3000,
+            description: stepTextDescription,
+          },
         },
       },
     },
@@ -104,7 +132,8 @@ const tools = [
   ],
   [
     "calendar_entry_create",
-    "Ajouter un plat. Recette pour une personne ; parts null si inconnues. Utiliser une nouvelle request_id par intention et la conserver en cas de réessai.",
+    "Ajouter un plat. Recette pour une personne ; parts null si inconnues. Utiliser une nouvelle request_id par intention et la conserver en cas de réessai. " +
+    writePrecision,
     {
       ...mutation,
       date,
@@ -118,7 +147,8 @@ const tools = [
   ],
   [
     "calendar_entry_update",
-    "Modifier un plat avec sa révision courante. Sur conflit, relire. Les champs absents restent inchangés.",
+    "Modifier un plat avec sa révision courante. Sur conflit, relire. Les champs absents restent inchangés. " +
+    writePrecision,
     {
       ...mutation,
       id: uuid,
@@ -271,8 +301,7 @@ export async function handleMcp(
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
           serverInfo: { name: "parcourses-menus", version: "1.0.0" },
-          instructions:
-            "Composez les recettes pour une personne, adaptez les parts dans les entrées. Ne confondez pas les unités. Les achats sont générés depuis l’app.",
+          instructions: serverInstructions,
         },
       });
     }
