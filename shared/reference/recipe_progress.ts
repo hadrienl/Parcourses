@@ -16,12 +16,17 @@ export type RecipeProgressAction =
   | { action: "reset" }
   | { action: "undoReset" };
 
-const toggled = (indices: number[], index: number): number[] =>
-  index < 0
-    ? indices
-    : indices.includes(index)
-    ? indices.filter((i) => i !== index)
-    : [...indices, index].sort((a, b) => a - b);
+function toggled(indices: number[], index: number): number[] {
+  if (index < 0) return indices;
+  if (indices.includes(index)) return indices.filter((i) => i !== index);
+  return [...indices, index].sort((a, b) => a - b);
+}
+
+/** Ordre des unités de code, comme `sorted()` en Kotlin et `sorted()` en Swift, sans règle de langue. */
+function byCodeUnit(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
 
 /** Première étape non cochée ; `null` si toutes sont faites ou s'il n'y a pas d'étape. */
 export function currentStepIndex(checkedSteps: number[], stepCount: number): number | null {
@@ -84,5 +89,5 @@ export function recipeProgress(input: {
 
 /** Nettoyage : ne garde que les repas encore présents dans le calendrier reçu. Pas de limite de durée. */
 export function pruneProgress(input: { stored: string[]; keeping: string[] }): string[] {
-  return input.stored.filter((id) => input.keeping.includes(id)).sort();
+  return input.stored.filter((id) => input.keeping.includes(id)).sort(byCodeUnit);
 }
