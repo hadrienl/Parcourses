@@ -81,13 +81,14 @@ struct InvitationCard: View {
     }
   }
 
-  /// La tâche n'est pas liée à la vue : la carte disparaît dès que le blocage retire l'invitation, et la réponse
-  /// doit quand même s'afficher. Elle ne touche alors plus qu'au centre et à l'écran hôte.
+  /// La tâche n'est pas liée à la vue : dans Mes listes ou Invitations, la carte disparaît dès que le blocage retire
+  /// l'invitation, et la réponse doit quand même s'afficher. Elle ne touche alors plus qu'au modèle, au centre et à
+  /// l'écran hôte.
   private func moderate(_ request: ModerationRequest, _ choice: ModerationChoice) {
     guard let center = model.center else { return }
     moderating = true
     let notify = onNotice ?? center.announce
-    let close = onClose
+    let inLinkSheet = onClose != nil
     let model = model
     Task {
       let outcome = await center.perform(request, choice: choice)
@@ -97,10 +98,11 @@ struct InvitationCard: View {
         let name = request.person?.name ?? ""
         guard blocked else { return notify(ModerationTexts.reported) }
         let message = choice == .block ? ModerationTexts.blocked(name) : ModerationTexts.reportedAndBlocked(name)
-        if let close {
-          // Feuille d'un lien : elle se ferme, Mes listes reprend le message.
-          center.announce(message)
-          close()
+        if inLinkSheet {
+          // Feuille d'un lien : elle reste ouverte sur la confirmation, avec « Fermer ». Fermée, son message
+          // tomberait sous l'écran d'où l'on vient (liste, Invitations, À propos) sans être vu (#178, relecture).
+          model.markBlocked(message)
+          AccessibilityNotification.Announcement(message).post()
         } else {
           notify(message)
         }

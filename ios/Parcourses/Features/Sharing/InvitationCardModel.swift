@@ -37,6 +37,8 @@ final class InvitationCardModel: Identifiable {
   private(set) var memberListId: UUID?
   /// Expéditeur (`my_invitations.inviter_id`), s'il est donné ; sinon « Bloquer » le demande à `invitation_sender`.
   private(set) var inviterId: UUID?
+  /// Confirmation d'un blocage fait depuis la carte (#173) : elle remplace le message de l'état.
+  private(set) var blockedMessage: String?
 
   @ObservationIgnored private(set) weak var center: SharingCenter?
 
@@ -83,6 +85,7 @@ final class InvitationCardModel: Identifiable {
     case .failed: return "L'invitation n'a pas pu être acceptée. Réessayez dans un instant."
     case .loading, .accepting, .ready: break
     }
+    if let blockedMessage { return blockedMessage }
     switch state {
     case .acceptable, .otherAddress: return nil
     case .alreadyMember: return "Vous faites déjà partie de cette liste."
@@ -124,6 +127,12 @@ final class InvitationCardModel: Identifiable {
   func markUnavailable() {
     state = .invalid
     phase = .ready
+  }
+
+  /// Expéditeur bloqué depuis la carte : l'invitation est retirée, la carte garde la confirmation.
+  func markBlocked(_ message: String) {
+    blockedMessage = message
+    markUnavailable()
   }
 
   // MARK: - Actions

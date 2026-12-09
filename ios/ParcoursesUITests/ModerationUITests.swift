@@ -69,6 +69,53 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     }
   }
 
+  /// Blocage depuis le lien de l'e-mail, ouvert par-dessus une liste : la confirmation reste dans la feuille, à
+  /// l'écran, jusqu'à « Fermer ». Fermée tout de suite, elle tombait sous la liste, sans être vue (#178, relecture).
+  @MainActor
+  func testBlockingFromAnInvitationLinkOverAListShowsItsConfirmation() {
+    let app = launch("invitation")
+    let newList = app.buttons["Nouvelle liste"]
+    XCTAssertTrue(newList.waitForExistence(timeout: 15))
+    newList.tap()
+    let name = app.alerts.textFields.firstMatch
+    XCTAssertTrue(name.waitForExistence(timeout: 15))
+    type("Semaine", into: name, app)
+    let entry = app.textFields["quickEntry"]
+    tap(app.alerts.buttons["Créer"], until: entry)
+
+    // Par le système, comme un lien touché dans Mail : `app.open` relancerait l'app et perdrait la liste ouverte.
+    XCUIDevice.shared.system.open(URL(string: "parcourses://invitation#MaTcHiNgToKeNmAtChInGtOkEn0123456789-_AbCde")!)
+    // « Ouvrir dans Parcourses ? » éventuel : son bouton d'ouverture est le dernier, quelle que soit la langue.
+    let prompt = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+    if prompt.waitForExistence(timeout: 3) { prompt.buttons.element(boundBy: prompt.buttons.count - 1).tap() }
+    XCTAssertTrue(app.buttons["closeInvitationSheet"].waitForExistence(timeout: 15))
+    // La liste est toujours ouverte sous la feuille.
+    XCTAssertTrue(entry.exists)
+    // La carte de Mes listes peut rester dans la hiérarchie sous la liste : celle de la feuille est la plus basse.
+    let menus = app.buttons.matching(identifier: "invitationMore")
+    XCTAssertTrue(menus.firstMatch.waitForExistence(timeout: 15))
+    let more = menus.allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
+    tapMenu(more)
+    app.buttons["Bloquer Hadrien"].tap()
+    let alert = app.alerts["Bloquer Hadrien\u{00A0}?"]
+    XCTAssertTrue(alert.waitForExistence(timeout: 5))
+    alert.buttons["Bloquer"].firstMatch.tap()
+
+    let message = app.staticTexts["invitationMessage"]
+    XCTAssertTrue(message.waitForExistence(timeout: 10))
+    XCTAssertEqual(message.label, "Vous avez bloqué Hadrien.")
+    // Visible, pas seulement présent, et pour de bon : pas d'échéance de 4 s comme une capsule.
+    XCTAssertTrue(message.isHittable)
+    XCTAssertTrue(app.windows.firstMatch.frame.contains(message.frame))
+    XCTAssertFalse(menus.firstMatch.exists)
+    capture(app, "moderation-16-lien-bloque-clair")
+    let close = app.buttons["closeInvitation"]
+    XCTAssertTrue(close.isHittable)
+    close.tap()
+    XCTAssertTrue(app.buttons["closeInvitationSheet"].waitForNonExistence(timeout: 10))
+    XCTAssertTrue(entry.waitForExistence(timeout: 5))
+  }
+
   @MainActor
   private func openSharedList(_ app: XCUIApplication) {
     let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Courses de la semaine")).firstMatch
