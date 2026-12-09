@@ -87,18 +87,25 @@ def touches_app(path: str) -> bool:
 RULES = {"packages": touches_packages, "lint": touches_lint, "app": touches_app}
 
 
+TOP_KEY = re.compile(r"^(\S[^:]*):")
+JOB_KEY = re.compile(r"^ {2}(\S[^:]*):")
+GATE_KEY = re.compile(r"^ {4}(needs|if):")
+# Seules révisions acceptées : un SHA complet (base de la PR) ou HEAD. Rien qui puisse passer pour une option de git.
+REVISION = re.compile(r"[0-9a-f]{40}|HEAD")
+
+
 def blocks(text: str) -> dict:
     """Découpe le workflow en blocs comparables : un par job (sans needs ni if) et un pour env + defaults."""
     out = {"*": [], **{j: [] for j in JOBS}}
     top = job = None
     for line in text.splitlines():
-        if m := re.match(r"^(\S[^:]*):", line):
+        if m := TOP_KEY.match(line):
             top, job = m.group(1), None
-        elif top == "jobs" and (m := re.match(r"^  (\S[^:]*):", line)):
+        elif top == "jobs" and (m := JOB_KEY.match(line)):
             job = m.group(1)
         if top in ("env", "defaults"):
             out["*"].append(line)
-        elif top == "jobs" and job in JOBS and not re.match(r"^    (needs|if):", line):
+        elif top == "jobs" and job in JOBS and not GATE_KEY.match(line):
             out[job].append(line)
     return out
 
@@ -128,80 +135,94 @@ def main(base: str, head: str) -> None:
     try:
         if not base or set(base) == {"0"}:
             raise ValueError("pas de base de PR")
-        files = git("diff", "--name-only", base, head).split()
+        if not REVISION.fullmatch(base) or not REVISION.fullmatch(head):
+            raise ValueError("révision attendue : SHA complet ou HEAD")
+        files = git("diff", "--name-only", base, head, "--").split()
         result = scope(files, show(base), show(head))
     except (ValueError, subprocess.CalledProcessError) as error:
         print(f"Base inutilisable ({error}) : tous les jobs sont lancés.", file=sys.stderr)
-        files, result = [], {j: True for j in JOBS}
+        files, result = [], dict.fromkeys(JOBS, True)
     for f in files:
         print(f"  {f}", file=sys.stderr)
     for j in JOBS:
         print(f"{j}={'true' if result[j] else 'false'}")
 
 
-def self_test() -> None:
-    cases = [
-        # PR #192 (suggestions masquées, serveur) : un test d'app iOS et le contrat ont changé.
-        (["supabase/migrations/x.sql", "ios/ParcoursesTests/RemoteContractTests.swift", "shared/contract/tables.json",
-          "SYNC.md", "docs/data-model.md", "site/confidentialite/index.html"],
-         {"packages": False, "lint": True, "app": True}),
-        # PR #189 (MCP) : dictionnaire du paquet Domain et vecteur categorize/.
-        (["ios/Packages/Domain/Sources/Domain/Dictionary/keywords.fr.json", "shared/categories/keywords.fr.json",
-          "shared/test-vectors/categorize/110.json", "supabase/functions/menus-mcp/protocol.ts"],
-         {"packages": True, "lint": False, "app": True}),
-        # Serveur, site, documentation, référence et vecteurs que seul le serveur lit.
-        (["supabase/migrations/x.sql", "supabase/functions/a/index.ts", "site/index.html", "docs/a.md", "SYNC.md",
-          "shared/reference/learn.ts", "shared/generator/x.ts", "shared/test-vectors/learn/1.json",
-          "shared/catalog/starter.json", "android/app/build.gradle.kts", "scripts/check-site.ts", "README.md"],
-         {"packages": False, "lint": False, "app": False}),
-        # Fiche App Store seule.
-        (["ios/fastlane/metadata/fr-FR/description.txt"], {"packages": False, "lint": True, "app": False}),
-        (["ios/project.yml"], {"packages": False, "lint": False, "app": True}),
-        (["shared/test-vectors/sharing/1.json"], {"packages": False, "lint": False, "app": True}),
-        (["design/icons/categories/fruits.svg"], {"packages": True, "lint": False, "app": False}),
-        # Catalogue d'icônes de l'app : vérifié par packages, compilé dans l'app.
-        (["ios/Shared/DesignAssets.xcassets/Categories/fruits.imageset/fruits.svg"],
-         {"packages": True, "lint": False, "app": True}),
-    ]
-    failures = 0
-    for files, expected in cases:
+CASES = [
+    # PR #192 (suggestions masquées, serveur) : un test d'app iOS et le contrat ont changé.
+    (["supabase/migrations/x.sql", "ios/ParcoursesTests/RemoteContractTests.swift", "shared/contract/tables.json",
+      "SYNC.md", "docs/data-model.md", "site/confidentialite/index.html"],
+     {"packages": False, "lint": True, "app": True}),
+    # PR #189 (MCP) : dictionnaire du paquet Domain et vecteur categorize/.
+    (["ios/Packages/Domain/Sources/Domain/Dictionary/keywords.fr.json", "shared/categories/keywords.fr.json",
+      "shared/test-vectors/categorize/110.json", "supabase/functions/menus-mcp/protocol.ts"],
+     {"packages": True, "lint": False, "app": True}),
+    # Serveur, site, documentation, référence et vecteurs que seul le serveur lit.
+    (["supabase/migrations/x.sql", "supabase/functions/a/index.ts", "site/index.html", "docs/a.md", "SYNC.md",
+      "shared/reference/learn.ts", "shared/generator/x.ts", "shared/test-vectors/learn/1.json",
+      "shared/catalog/starter.json", "android/app/build.gradle.kts", "scripts/check-site.ts", "README.md"],
+     {"packages": False, "lint": False, "app": False}),
+    # Fiche App Store seule.
+    (["ios/fastlane/metadata/fr-FR/description.txt"], {"packages": False, "lint": True, "app": False}),
+    (["ios/project.yml"], {"packages": False, "lint": False, "app": True}),
+    (["shared/test-vectors/sharing/1.json"], {"packages": False, "lint": False, "app": True}),
+    (["design/icons/categories/fruits.svg"], {"packages": True, "lint": False, "app": False}),
+    # Catalogue d'icônes de l'app : vérifié par packages, compilé dans l'app.
+    (["ios/Shared/DesignAssets.xcassets/Categories/fruits.imageset/fruits.svg"],
+     {"packages": True, "lint": False, "app": True}),
+]
+
+
+def check_cases() -> list:
+    errors = []
+    for files, expected in CASES:
         got = scope(files, None, None)
         if got != expected:
-            failures += 1
-            print(f"ÉCHEC {files[0]}… : attendu {expected}, obtenu {got}")
+            errors.append(f"{files[0]}… : attendu {expected}, obtenu {got}")
+    return errors
 
-    # Le workflow : un changement de needs/if ou du job changes ne lance rien, une étape d'un job lance ce job.
-    text = Path(WORKFLOW).read_text()
+
+def check_workflow_edits(text: str) -> list:
+    """Un changement de needs/if ou du job changes ne lance rien ; une modification d'un job lance ce job seul."""
+    errors = []
     if any(scope([WORKFLOW], text, text).values()):
-        failures += 1
-        print("ÉCHEC : workflow identique, jobs lancés")
-    gated = re.sub(r"(?m)^(    if: .*)$", r"\1 && true", text)
+        errors.append("workflow identique, jobs lancés")
+    gated = re.sub(r"(?m)^( {4}if: .*)$", r"\1 && true", text)
     if any(scope([WORKFLOW], text, gated).values()):
-        failures += 1
-        print("ÉCHEC : seul l'aiguillage (if) change, jobs lancés")
+        errors.append("seul l'aiguillage (if) change, jobs lancés")
     for j in JOBS:
-        if f"\n  {j}:\n" not in text:
-            failures += 1
-            print(f"ÉCHEC : job {j} introuvable dans {WORKFLOW}")
+        header = f"\n  {j}:\n"
+        if header not in text:
+            errors.append(f"job {j} introuvable dans {WORKFLOW}")
             continue
-        edited = text.replace(f"\n  {j}:\n", f"\n  {j}:\n    timeout-minutes: 1\n", 1)
+        edited = text.replace(header, f"{header}    timeout-minutes: 1\n", 1)
         if scope([WORKFLOW], text, edited) != {k: k == j for k in JOBS}:
-            failures += 1
-            print(f"ÉCHEC : une modification du job {j} ne lance pas lui seul")
+            errors.append(f"une modification du job {j} ne lance pas lui seul")
+    return errors
 
-    # Aiguillage : chaque job macOS dépend de changes et lit sa propre sortie, sinon il serait sauté en silence.
-    outputs = set(re.findall(r"(?m)^      (\w+): \$\{\{ steps\.scope\.outputs\.(\w+) \}\}$", text))
+
+def check_gating(text: str) -> list:
+    """Chaque job macOS dépend de changes et lit sa propre sortie, sinon il serait sauté en silence."""
+    errors = []
+    outputs = set(re.findall(r"(?m)^ {6}(\w+): \$\{\{ steps\.scope\.outputs\.(\w+) \}\}$", text))
+    lines = text.splitlines()
     for j in JOBS:
         if (j, j) not in outputs:
-            failures += 1
-            print(f"ÉCHEC : sortie {j} absente du job changes")
-        job = "\n".join(line for line in text.splitlines()[text.splitlines().index(f"  {j}:"):][:6])
-        if "needs: changes" not in job or f"if: needs.changes.outputs.{j} == 'true'" not in job:
-            failures += 1
-            print(f"ÉCHEC : le job {j} n'est pas aiguillé par needs.changes.outputs.{j}")
-    if failures:
+            errors.append(f"sortie {j} absente du job changes")
+        head = "\n".join(lines[lines.index(f"  {j}:"):][:6]) if f"  {j}:" in lines else ""
+        if "needs: changes" not in head or f"if: needs.changes.outputs.{j} == 'true'" not in head:
+            errors.append(f"le job {j} n'est pas aiguillé par needs.changes.outputs.{j}")
+    return errors
+
+
+def self_test() -> None:
+    text = Path(WORKFLOW).read_text()
+    errors = check_cases() + check_workflow_edits(text) + check_gating(text)
+    for error in errors:
+        print(f"ÉCHEC : {error}")
+    if errors:
         sys.exit(1)
-    print(f"{len(cases)} cas et l'aiguillage de {WORKFLOW} : OK")
+    print(f"{len(CASES)} cas et l'aiguillage de {WORKFLOW} : OK")
 
 
 if __name__ == "__main__":
