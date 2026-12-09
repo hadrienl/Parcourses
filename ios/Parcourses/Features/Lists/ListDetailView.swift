@@ -558,26 +558,12 @@ struct ListDetailView: View {
         ScrollView(.horizontal, showsIndicators: false) {
           HStack {
             ForEach(suggestions) { suggestion in
-              Button {
+              SuggestionChip(suggestion: suggestion, canReport: sharing?.isAvailable == true) {
                 donate(model.add(suggestion))
-              } label: {
-                Text(suggestion.label)
-                  .font(.system(.body, design: .monospaced).weight(.medium))
-                  .foregroundStyle(Palette.ink)
-                  .padding(.horizontal, Space.m)
-                  .touchTarget()
-                  .background(Palette.paper, in: Capsule())
-                  .overlay { Capsule().strokeBorder(Palette.paperEdge) }
+              } report: { productId in
+                moderation = .report(.product, targetId: productId, subject: suggestion.label)
               }
-              .buttonStyle(.plain)
-              .accessibilityLabel("Ajouter \(suggestion.label)")
-              .accessibilityIdentifier("suggestion")
-              .modifier(
-                SuggestionReport(suggestion: suggestion, isEnabled: sharing?.isAvailable == true) {
-                  donate(model.add(suggestion))
-                } report: { productId in
-                  moderation = .report(.product, targetId: productId, subject: suggestion.label)
-                })
+              .equatable()
             }
           }
         }
@@ -621,26 +607,58 @@ struct ListDetailView: View {
   }
 }
 
-/// Appui long sur une suggestion venue du catalogue commun (#173 §7, maquette #175) : menu « Ajouter », « Signaler
-/// « libellé » » ; VoiceOver : action « Signaler ». Un libellé déjà saisi par la personne n'a rien de plus.
-private struct SuggestionReport: ViewModifier {
+/// Pastille de suggestion : un appui l'ajoute. Venue du catalogue commun (#173 §7, maquette #175), l'appui long ouvre
+/// le menu « Ajouter », « Signaler « libellé » » ; VoiceOver : action « Signaler ». Un libellé déjà saisi par la
+/// personne n'a rien de plus.
+///
+/// Un `Menu` à action principale plutôt qu'un `.contextMenu` : même geste, mais sans l'aperçu soulevé de UIKit, qui a
+/// fait planter l'app sur iPhone (iOS 27.2.1) pendant son animation, dans la rangée défilante du dock. Le menu tient
+/// aux rechargements de l'écran : la pastille garde son identité (`ForEach` sur la forme normalisée), et une
+/// synchronisation qui ne change ni la suggestion ni le droit de signaler ne reconstruit pas le menu ouvert (sinon le
+/// toucher sur « Signaler » se perd, constaté sur iPhone avec un rechargement toutes les 200 ms).
+private struct SuggestionChip: View, Equatable {
   let suggestion: ItemSuggestion
-  let isEnabled: Bool
+  let canReport: Bool
   let add: () -> Void
   let report: (UUID) -> Void
 
-  func body(content: Content) -> some View {
-    if isEnabled, suggestion.isFromCatalog, let productId = suggestion.productId {
-      content
-        .contextMenu {
+  /// Les actions ne comptent pas : elles ne dépendent que de la suggestion.
+  static func == (lhs: Self, rhs: Self) -> Bool {
+    lhs.suggestion == rhs.suggestion && lhs.canReport == rhs.canReport
+  }
+
+  var body: some View {
+    Group {
+      if canReport, suggestion.isFromCatalog, let productId = suggestion.productId {
+        Menu {
           Button("Ajouter", systemImage: "plus", action: add)
           Button(ModerationTexts.reportProductMenu(suggestion.label), systemImage: "flag", role: .destructive) {
             report(productId)
           }
+        } label: {
+          label
+        } primaryAction: {
+          add()
         }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
         .accessibilityAction(named: ModerationTexts.reportButton) { report(productId) }
-    } else {
-      content
+      } else {
+        Button(action: add) { label }
+      }
     }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Ajouter \(suggestion.label)")
+    .accessibilityIdentifier("suggestion")
+  }
+
+  private var label: some View {
+    Text(suggestion.label)
+      .font(.system(.body, design: .monospaced).weight(.medium))
+      .foregroundStyle(Palette.ink)
+      .padding(.horizontal, Space.m)
+      .touchTarget()
+      .background(Palette.paper, in: Capsule())
+      .overlay { Capsule().strokeBorder(Palette.paperEdge) }
   }
 }

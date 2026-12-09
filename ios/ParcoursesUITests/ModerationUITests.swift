@@ -263,11 +263,16 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     runSuggestion(dark: true)
   }
 
+  @MainActor
+  func testReportACatalogSuggestionDarkWithLargeText() {
+    runSuggestion(dark: true, largeText: true)
+  }
+
   /// Appui long sur « Yakitori » (catalogue), « Signaler « Yakitori » », confirmation : la pastille disparaît.
   @MainActor
-  private func runSuggestion(dark: Bool) {
-    let app = launch("owner", dark: dark)
-    let name = suffix(dark: dark, largeText: false)
+  private func runSuggestion(dark: Bool, largeText: Bool = false) {
+    let app = launch("owner", dark: dark, largeText: largeText)
+    let name = suffix(dark: dark, largeText: largeText)
     openSharedList(app)
     let field = app.textFields["quickEntry"]
     XCTAssertTrue(field.waitForExistence(timeout: 10))
@@ -290,6 +295,37 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     expectToast(app, startingWith: "Merci, «\u{00A0}Yakitori\u{00A0}» ne vous sera plus proposé.")
     XCTAssertFalse(app.buttons["suggestion"].exists)
     capture(app, "moderation-14-suggestion-retiree\(name)")
+  }
+
+  /// Rechargements de l'écran (synchronisation) pendant l'appui long et pendant que le menu est ouvert : le menu
+  /// s'ouvre, reste ouvert et « Signaler » fonctionne (plantage de UIKit vu sur iPhone, #173).
+  @MainActor
+  func testCatalogSuggestionMenuSurvivesReloads() {
+    let app = XCUIApplication()
+    app.launchEnvironment["PARCOURSES_TEST_SHARING"] = "owner"
+    app.launchEnvironment["PARCOURSES_TEST_STORE"] = "uitests-moderation"
+    app.launchEnvironment["PARCOURSES_TEST_STORE_RESET"] = "1"
+    app.launchEnvironment["PARCOURSES_TEST_SYNC_PULSE_MS"] = "200"
+    app.launch()
+    openSharedList(app)
+    let field = app.textFields["quickEntry"]
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    if !field.hasFocus { field.tap() }
+    type("yak", into: field, app)
+    let chip = app.buttons["suggestion"]
+    XCTAssertTrue(chip.waitForExistence(timeout: 5))
+    chip.press(forDuration: 1.2)
+    let report = app.buttons["Signaler «\u{00A0}Yakitori\u{00A0}»"]
+    XCTAssertTrue(report.waitForExistence(timeout: 5))
+    // Menu ouvert pendant plusieurs rechargements : il ne se ferme pas, l'app tourne toujours.
+    Thread.sleep(forTimeInterval: 1.5)
+    XCTAssertTrue(report.exists)
+    XCTAssertEqual(app.state, .runningForeground)
+    report.tap()
+    let alert = app.alerts["Signaler «\u{00A0}Yakitori\u{00A0}»\u{00A0}?"]
+    XCTAssertTrue(alert.waitForExistence(timeout: 10))
+    alert.buttons["Signaler"].firstMatch.tap()
+    expectToast(app, startingWith: "Merci, «\u{00A0}Yakitori\u{00A0}» ne vous sera plus proposé.")
   }
 
   // MARK: - À propos

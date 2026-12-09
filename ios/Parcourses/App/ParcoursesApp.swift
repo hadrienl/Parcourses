@@ -226,6 +226,15 @@ struct RootView: View {
       environment.endOrphanActivities(keeping: session?.visitId)
       isStarting = false
     }
+    // Tests UI (#173) : synchronisation simulée en continu, pour qu'un rechargement tombe pendant l'appui long.
+    .task {
+      guard let raw = ProcessInfo.processInfo.environment["PARCOURSES_TEST_SYNC_PULSE_MS"], let ms = Int(raw)
+      else { return }
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .milliseconds(ms))
+        NotificationCenter.default.post(name: .syncDidChangeData, object: nil)
+      }
+    }
   }
 
   /// Un double appui ne doit pas empiler deux fois le même écran.
