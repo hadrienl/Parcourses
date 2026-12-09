@@ -621,6 +621,8 @@ private struct SuggestionChip: View, Equatable {
   let canReport: Bool
   let add: () -> Void
   let report: (UUID) -> Void
+  /// Ouvertures du menu par appui long : chacune déclenche le retour haptique.
+  @State private var menuOpenings = 0
 
   /// Les actions ne comptent pas : elles ne dépendent que de la suggestion.
   static func == (lhs: Self, rhs: Self) -> Bool {
@@ -632,6 +634,8 @@ private struct SuggestionChip: View, Equatable {
       if canReport, suggestion.isFromCatalog, let productId = suggestion.productId {
         Menu {
           Button("Ajouter", systemImage: "plus", action: add)
+            // Le contenu du menu n'apparaît qu'à son ouverture (appui long), jamais au simple appui qui ajoute.
+            .onAppear { menuOpenings += 1 }
           Button(ModerationTexts.reportProductMenu(suggestion.label), systemImage: "flag", role: .destructive) {
             report(productId)
           }
@@ -642,6 +646,8 @@ private struct SuggestionChip: View, Equatable {
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
+        // Vibration du menu contextuel du système, que le `Menu` ne donne pas.
+        .sensoryFeedback(.impact(weight: .medium), trigger: menuOpenings)
         .accessibilityAction(named: ModerationTexts.reportButton) { report(productId) }
       } else {
         Button(action: add) { label }
