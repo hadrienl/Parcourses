@@ -1,0 +1,299 @@
+{
+  "id": "002-moderation-text",
+  "function": "moderationText",
+  "description": "Textes du signalement et du blocage (#173 §7, maquette #175), identiques sur iOS et Android. key : nom du texte ; args : name (prénom, nom de liste ou libellé selon le cas), kind (list | member | invitation | product), label, leftList (liste quittée par le blocage). Espaces insécables (U+00A0) dans les guillemets, avant « ? », « : » et « h ». Apostrophes : chaque app garde la sienne (' sur iOS, ’ sur Android) ; la comparaison remplace ’ par ' des deux côtés.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "menu : invitation",
+      "input": {
+        "key": "reportInvitationMenu",
+        "args": {}
+      },
+      "expected": "Signaler l'invitation"
+    },
+    {
+      "name": "menu : membre",
+      "input": {
+        "key": "reportMemberMenu",
+        "args": {
+          "name": "Camille"
+        }
+      },
+      "expected": "Signaler Camille"
+    },
+    {
+      "name": "menu : liste",
+      "input": {
+        "key": "reportListMenu",
+        "args": {}
+      },
+      "expected": "Signaler la liste"
+    },
+    {
+      "name": "menu : suggestion",
+      "input": {
+        "key": "reportProductMenu",
+        "args": {
+          "label": "yakitori"
+        }
+      },
+      "expected": "Signaler « yakitori »"
+    },
+    {
+      "name": "menu : bloquer",
+      "input": {
+        "key": "blockMenu",
+        "args": {
+          "name": "Camille"
+        }
+      },
+      "expected": "Bloquer Camille"
+    },
+    {
+      "name": "titre : liste",
+      "input": {
+        "key": "reportTitle",
+        "args": {
+          "kind": "list",
+          "name": "Apéro de samedi"
+        }
+      },
+      "expected": "Signaler la liste « Apéro de samedi » ?"
+    },
+    {
+      "name": "titre : membre",
+      "input": {
+        "key": "reportTitle",
+        "args": {
+          "kind": "member",
+          "name": "Camille"
+        }
+      },
+      "expected": "Signaler Camille ?"
+    },
+    {
+      "name": "titre : invitation",
+      "input": {
+        "key": "reportTitle",
+        "args": {
+          "kind": "invitation"
+        }
+      },
+      "expected": "Signaler cette invitation ?"
+    },
+    {
+      "name": "titre : suggestion",
+      "input": {
+        "key": "reportTitle",
+        "args": {
+          "kind": "product",
+          "name": "yakitori"
+        }
+      },
+      "expected": "Signaler « yakitori » ?"
+    },
+    {
+      "name": "message",
+      "input": {
+        "key": "reportMessage",
+        "args": {}
+      },
+      "expected": "L'équipe Parcourses examine chaque signalement sous 24 h."
+    },
+    {
+      "name": "message : suggestion",
+      "input": {
+        "key": "productReportMessage",
+        "args": {}
+      },
+      "expected": "Ce mot vient du catalogue commun. L'équipe Parcourses l'examine sous 24 h et le retire s'il est choquant. Il disparaît dès maintenant de vos suggestions."
+    },
+    {
+      "name": "bouton signaler",
+      "input": {
+        "key": "reportButton",
+        "args": {}
+      },
+      "expected": "Signaler"
+    },
+    {
+      "name": "bouton signaler et bloquer",
+      "input": {
+        "key": "reportAndBlockButton",
+        "args": {
+          "name": "Camille"
+        }
+      },
+      "expected": "Signaler et bloquer Camille"
+    },
+    {
+      "name": "bouton bloquer",
+      "input": {
+        "key": "blockButton",
+        "args": {}
+      },
+      "expected": "Bloquer"
+    },
+    {
+      "name": "bouton annuler",
+      "input": {
+        "key": "cancelButton",
+        "args": {}
+      },
+      "expected": "Annuler"
+    },
+    {
+      "name": "titre : bloquer",
+      "input": {
+        "key": "blockTitle",
+        "args": {
+          "name": "Camille"
+        }
+      },
+      "expected": "Bloquer Camille ?"
+    },
+    {
+      "name": "message : bloquer",
+      "input": {
+        "key": "blockMessage",
+        "args": {
+          "name": "Camille"
+        }
+      },
+      "expected": "Camille ne pourra plus vous inviter. Vous quittez ses listes, et Camille quitte les vôtres. Cette personne n'en est pas prévenue."
+    },
+    {
+      "name": "confirmation : signalement",
+      "input": {
+        "key": "reported",
+        "args": {}
+      },
+      "expected": "Merci. Nous examinons votre signalement sous 24 h."
+    },
+    {
+      "name": "confirmation : suggestion",
+      "input": {
+        "key": "productReported",
+        "args": {
+          "label": "yakitori"
+        }
+      },
+      "expected": "Merci, « yakitori » ne vous sera plus proposé."
+    },
+    {
+      "name": "confirmation : blocage",
+      "input": {
+        "key": "blocked",
+        "args": {
+          "name": "Camille"
+        }
+      },
+      "expected": "Vous avez bloqué Camille."
+    },
+    {
+      "name": "confirmation : blocage, liste quittée",
+      "input": {
+        "key": "blocked",
+        "args": {
+          "name": "Camille",
+          "leftList": "Courses du week-end"
+        }
+      },
+      "expected": "Vous avez bloqué Camille. Vous avez quitté « Courses du week-end »."
+    },
+    {
+      "name": "confirmation : signalement et blocage",
+      "input": {
+        "key": "reportedAndBlocked",
+        "args": {
+          "name": "Camille"
+        }
+      },
+      "expected": "Merci. Nous examinons votre signalement sous 24 h. Vous avez bloqué Camille."
+    },
+    {
+      "name": "confirmation : signalement et blocage, liste quittée",
+      "input": {
+        "key": "reportedAndBlocked",
+        "args": {
+          "name": "Camille",
+          "leftList": "Courses du week-end"
+        }
+      },
+      "expected": "Merci. Nous examinons votre signalement sous 24 h. Vous avez bloqué Camille. Vous avez quitté « Courses du week-end »."
+    },
+    {
+      "name": "erreur : limite",
+      "input": {
+        "key": "reportLimitError",
+        "args": {}
+      },
+      "expected": "Trop de signalements aujourd'hui. Réessayez demain."
+    },
+    {
+      "name": "erreur : hors ligne",
+      "input": {
+        "key": "offlineError",
+        "args": {}
+      },
+      "expected": "Pas de connexion. Réessayez plus tard."
+    },
+    {
+      "name": "erreur : signalement",
+      "input": {
+        "key": "reportFailedError",
+        "args": {}
+      },
+      "expected": "Le signalement n'a pas abouti. Réessayez dans un instant."
+    },
+    {
+      "name": "erreur : blocage",
+      "input": {
+        "key": "blockFailedError",
+        "args": {}
+      },
+      "expected": "Le blocage n'a pas abouti. Réessayez dans un instant."
+    },
+    {
+      "name": "erreur : cible disparue",
+      "input": {
+        "key": "goneError",
+        "args": {}
+      },
+      "expected": "Introuvable : ce contenu a été retiré entre-temps."
+    },
+    {
+      "name": "À propos : titre",
+      "input": {
+        "key": "contactTitle",
+        "args": {}
+      },
+      "expected": "Contact"
+    },
+    {
+      "name": "À propos : texte",
+      "input": {
+        "key": "contactBody",
+        "args": {}
+      },
+      "expected": "Une question, un contenu choquant, un abus ? Écrivez-nous : parcourses@hadrien.eu. Nous répondons aux signalements sous 24 h."
+    },
+    {
+      "name": "À propos : lien des règles",
+      "input": {
+        "key": "rulesLink",
+        "args": {}
+      },
+      "expected": "Règles d'utilisation"
+    },
+    {
+      "name": "sous Inviter et Accepter",
+      "input": {
+        "key": "rulesNotice",
+        "args": {}
+      },
+      "expected": "En partageant, vous acceptez les règles d'utilisation."
+    }
+  ]
+}

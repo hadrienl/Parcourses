@@ -38,6 +38,7 @@ import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.TicketSheet
 import fr.parcourses.core.designsystem.TicketType
+import fr.parcourses.feature.lists.RULES_URL
 
 /** Politique de confidentialité publiée sur le site (#87, lot 87.8), la même pour tous les builds. */
 const val PRIVACY_POLICY_URL = "https://parcourses.hadrien.eu/confidentialite/"
@@ -47,6 +48,10 @@ const val PRIVACY_POLICY_URL = "https://parcourses.hadrien.eu/confidentialite/"
  * (iOS : `PrivacyLinks.deletionRequest`).
  */
 const val DELETION_REQUEST_URI = "mailto:parcourses@hadrien.eu?subject=Supprimer%20mes%20donn%C3%A9es"
+
+/** Contact de l'équipe (#173 §7) : questions, contenus choquants, abus ; réponse aux signalements sous 24 h. */
+const val CONTACT_EMAIL = "parcourses@hadrien.eu"
+const val CONTACT_URI = "mailto:$CONTACT_EMAIL"
 
 /** Objet de la demande, aussi passé à part : toutes les messageries ne lisent pas celui de l'adresse `mailto:`. */
 const val DELETION_REQUEST_SUBJECT = "Supprimer mes données"
@@ -114,6 +119,7 @@ fun AboutScreen(
                         AccountDeletionContent(accountDeletion, accountDeletionActions)
                     }
                 }
+                ContactSection()
                 InfoSection(stringResource(R.string.about_font_title)) {
                     InfoParagraph(stringResource(R.string.about_font_body))
                 }
@@ -153,6 +159,53 @@ private fun PrivacySection(
         // Même sans serveur : la politique décrit aussi ce qui reste sur l'appareil.
         PrivacyPolicyLink()
     }
+}
+
+/**
+ * « Contact » (#173, App Review 1.2) : l'adresse de l'équipe, qui ouvre la messagerie, et les règles d'utilisation,
+ * ouvertes dans le navigateur. Chaque lien est une ligne d'au moins 48 dp, nommée pour TalkBack.
+ */
+@Composable
+private fun ContactSection() {
+    InfoSection(stringResource(R.string.about_contact_title)) {
+        InfoParagraph(stringResource(R.string.about_contact_body))
+        AboutLink(
+            text = CONTACT_EMAIL,
+            url = CONTACT_URI,
+            action = stringResource(R.string.about_contact_action),
+            tag = TAG_CONTACT_MAIL,
+        )
+        AboutLink(
+            text = stringResource(R.string.about_rules),
+            url = RULES_URL,
+            action = stringResource(R.string.about_rules_action),
+            tag = TAG_RULES,
+        )
+    }
+}
+
+/** Lien souligné sur toute la largeur, cible d'au moins 48 dp. Sans application pour l'ouvrir : rien ne se passe. */
+@Composable
+private fun AboutLink(
+    text: String,
+    url: String,
+    action: String,
+    tag: String,
+) {
+    val uriHandler = LocalUriHandler.current
+    Text(
+        buildAnnotatedString { withLink(LinkAnnotation.Url(url)) { append(text) } },
+        style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.Underline),
+        color = Ticket.colors.ink,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = TicketDimens.touchMin)
+                .clickable(onClickLabel = action) { runCatching { uriHandler.openUri(url) } }
+                .wrapContentHeight(Alignment.CenterVertically)
+                .padding(horizontal = TicketDimens.spaceM, vertical = 2.dp)
+                .testTag(tag),
+    )
 }
 
 /** Section d'un écran d'information (À propos, Compte) : titre lu comme un titre, puis son contenu. */
@@ -214,3 +267,5 @@ private fun PrivacyPolicyLink() {
 }
 
 internal const val TAG_PRIVACY_POLICY = "about-privacy-policy"
+internal const val TAG_CONTACT_MAIL = "about-contact-mail"
+internal const val TAG_RULES = "about-rules"

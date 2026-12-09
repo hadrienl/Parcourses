@@ -83,7 +83,13 @@ import kotlin.time.Duration.Companion.seconds
 /** Invitations en tête de « Mes listes ». */
 @Composable
 internal fun InvitationsEntry(invitations: ListsInvitationsUi) =
-    InvitationsEntry(invitations.state, invitations.onAccept, invitations.onDecline, invitations.onOpenAll)
+    InvitationsEntry(
+        invitations.state,
+        invitations.onAccept,
+        invitations.onDecline,
+        invitations.onOpenAll,
+        invitations.moderation,
+    )
 
 /** Supprimer une liste partagée : la confirmation nomme les membres qui la perdront. */
 @Composable
@@ -227,7 +233,12 @@ internal fun removedListMessage(
     onShown: (AccessChange.Removed) -> Unit,
 ): SnackbarHostState {
     val host = remember { SnackbarHostState() }
-    val text = notice?.let { stringResource(R.string.sharing_removed_title, it.listName) }
+    // Liste quittée par un blocage (#173) : le message du blocage remplace « n'est plus partagée avec vous ».
+    val text =
+        notice?.let { removed ->
+            removed.notice?.let { moderationOutcomeText(it) }
+                ?: stringResource(R.string.sharing_removed_title, removed.listName)
+        }
     LaunchedEffect(notice) {
         if (notice == null || text == null) return@LaunchedEffect
         val shown = launch { host.showSnackbar(text, duration = SnackbarDuration.Indefinite) }

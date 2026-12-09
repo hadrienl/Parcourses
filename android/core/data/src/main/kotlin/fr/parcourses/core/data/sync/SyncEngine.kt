@@ -223,6 +223,11 @@ class SyncEngine(
         }
     }
 
+    /** Liste déjà quittée côté serveur (blocage de son propriétaire, #173) : elle part de l'appareil. */
+    suspend fun forgetList(listId: String) {
+        passLock.withLock { store.removeLists(listOf(listId)) }
+    }
+
     /** Note qu'une passe est due. `pull` : lancement, premier plan, retour du réseau ; lève aussi le délai. */
     fun request(pull: Boolean = false) {
         isRunRequested.set(true)

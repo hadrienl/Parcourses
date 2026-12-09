@@ -142,8 +142,18 @@ fun ListDetailRoute(
                     onDismissTip = viewModel::dismissQuantityTip,
                 )
             },
+        suggestionReporting =
+            remember(viewModel) {
+                SuggestionReporting(onReport = viewModel::reportSuggestion, onNoticeShown = viewModel::noticeShown)
+            }.takeIf { viewModel.canReportSuggestions },
     )
 }
+
+/** Signaler une suggestion du catalogue (#173) : appui long sur la pastille, ou action TalkBack « Signaler ». */
+class SuggestionReporting(
+    val onReport: (ItemSuggestion) -> Unit = {},
+    val onNoticeShown: () -> Unit = {},
+)
 
 /**
  * Panneau de l'article (#110) : [onEdit] l'ouvre (appui long, action TalkBack), [onSave] reçoit le texte des deux
@@ -177,6 +187,7 @@ fun ListDetailScreen(
     onShare: (() -> Unit)? = null,
     onAcknowledge: (AccessChange) -> Unit = {},
     itemEditing: ItemEditing = ItemEditing(),
+    suggestionReporting: SuggestionReporting? = null,
 ) {
     val colors = Ticket.colors
     val sharing = state.sharing
@@ -194,12 +205,8 @@ fun ListDetailScreen(
     }
     val upgrade = sharing.notice as? AccessChange.Upgraded
     val upgradeText = upgrade?.let { stringResource(R.string.ro_upgrade, ownerName(it.ownerName)) }
-    LaunchedEffect(upgrade) {
-        if (upgrade != null && upgradeText != null) {
-            onAcknowledge(upgrade)
-            snackbar.showSnackbar(upgradeText)
-        }
-    }
+    AcknowledgedSnackbarEffect(snackbar, upgrade, upgradeText) { upgrade?.let(onAcknowledge) }
+    ModerationOutcomeEffect(snackbar, state.notice, suggestionReporting?.onNoticeShown ?: {})
     val removed = (sharing.notice as? AccessChange.Removed)?.takeIf { state.isMissing }
     Scaffold(
         modifier = modifier,
@@ -208,7 +215,9 @@ fun ListDetailScreen(
         topBar = {
             DetailTopBar(state, onBack, onShare.takeIf { !state.isMissing })
         },
-        bottomBar = { DetailBottomBar(state, input, onSubmit, onSuggestion, onStartShopping) },
+        bottomBar = {
+            DetailBottomBar(state, input, onSubmit, onSuggestion, onStartShopping, suggestionReporting?.onReport)
+        },
     ) { padding ->
         TicketSheet(Modifier.padding(padding)) {
             val actions = ItemActions(!capabilities.canEditItems, onToggle, onDelete, onReadOnlyTap, itemEditing.onEdit)
@@ -227,6 +236,7 @@ private fun DetailBottomBar(
     onSubmit: () -> Unit,
     onSuggestion: (ItemSuggestion) -> Unit,
     onStartShopping: (() -> Unit)?,
+    onReportSuggestion: ((ItemSuggestion) -> Unit)?,
 ) {
     val capabilities = state.sharing.capabilities
     when {
@@ -244,6 +254,7 @@ private fun DetailBottomBar(
                 input = input,
                 onSubmit = onSubmit,
                 onSuggestion = onSuggestion,
+                onReportSuggestion = onReportSuggestion,
                 focusOnStart = state.isLoaded && state.isEmpty,
                 onStartShopping = onStartShopping.takeIf { !state.isEmpty && capabilities.canShop },
             )
@@ -509,6 +520,7 @@ private fun Dock(
     input: TextFieldState,
     onSubmit: () -> Unit,
     onSuggestion: (ItemSuggestion) -> Unit,
+    onReportSuggestion: ((ItemSuggestion) -> Unit)?,
     focusOnStart: Boolean,
     onStartShopping: (() -> Unit)?,
 ) {
@@ -527,7 +539,7 @@ private fun Dock(
             .padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
     ) {
-        if (suggestions.isNotEmpty()) Suggestions(suggestions, onSuggestion)
+        if (suggestions.isNotEmpty()) Suggestions(suggestions, onSuggestion, onReportSuggestion)
         val field: @Composable (Modifier) -> Unit = { modifier -> EntryField(input, onSubmit, focus, modifier) }
         // Libellé court à l'écran (« Courses », comme la maquette) ; le nom complet le contient (WCAG 2.5.3).
         val shopLabel = stringResource(R.string.detail_start_shopping)
@@ -567,20 +579,39 @@ private fun Dock(
 private fun Suggestions(
     suggestions: List<ItemSuggestion>,
     onSuggestion: (ItemSuggestion) -> Unit,
+    onReportSuggestion: ((ItemSuggestion) -> Unit)?,
 ) {
+    // Suggestion dont le signalement attend sa confirmation (#173).
+    var confirming by remember { mutableStateOf<ItemSuggestion?>(null) }
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
         modifier = Modifier.testTag(TAG_SUGGESTIONS),
     ) {
         items(suggestions, key = { it.id }, contentType = { "suggestion" }) { suggestion ->
-            val label = stringResource(R.string.detail_add_suggestion, suggestion.label)
-            AssistChip(
-                onClick = { onSuggestion(suggestion) },
-                label = { Text(suggestion.label) },
-                colors = AssistChipDefaults.assistChipColors(containerColor = Ticket.colors.paper),
-                modifier = Modifier.sizeIn(minHeight = 48.dp).semantics { contentDescription = label },
-            )
+            if (onReportSuggestion != null && suggestion.isFromCatalog) {
+                ReportableSuggestionChip(suggestion, onSuggestion) { confirming = suggestion }
+            } else {
+                val label = stringResource(R.string.detail_add_suggestion, suggestion.label)
+                AssistChip(
+                    onClick = { onSuggestion(suggestion) },
+                    label = { Text(suggestion.label) },
+                    colors = AssistChipDefaults.assistChipColors(containerColor = Ticket.colors.paper),
+                    modifier = Modifier.sizeIn(minHeight = 48.dp).semantics { contentDescription = label },
+                )
+            }
         }
+    }
+    confirming?.let { suggestion ->
+        ReportDialog(
+            title = stringResource(R.string.mod_report_product_title, suggestion.label),
+            message = stringResource(R.string.mod_report_product_message),
+            blockName = null,
+            onReport = {
+                confirming = null
+                onReportSuggestion?.invoke(suggestion)
+            },
+            onDismiss = { confirming = null },
+        )
     }
 }
 

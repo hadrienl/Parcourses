@@ -221,6 +221,8 @@ internal fun MemberRow(
     manageable: Boolean,
     busy: Boolean,
     onManage: () -> Unit,
+    /** « ⋮ » Signaler / Bloquer (#173), hors de l'élément de lecture de la ligne. */
+    menu: (@Composable () -> Unit)? = null,
 ) {
     val colors = Ticket.colors
     val name = memberName(member.displayName)
@@ -232,26 +234,30 @@ internal fun MemberRow(
         } else {
             stringResource(R.string.member_a11y, shown, roleText.lowercase())
         }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = TicketDimens.rowMin)
-            .then(if (manageable) Modifier.clickable(onClick = onManage) else Modifier)
-            .clearAndSetSemantics {
-                contentDescription = label
-                if (manageable) role = Role.Button
-            }.testTag("$TAG_SHARE_MEMBER-${member.userId}"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MemberAvatar(SharingDecisions.memberInitial(member.displayName), size = AvatarSize.member)
-        Column(Modifier.weight(1f).padding(horizontal = TicketDimens.spaceS, vertical = TicketDimens.spaceXs)) {
-            Text(shown, style = TicketType.item.copy(fontWeight = FontWeight.Bold), color = colors.ink)
-            Text(roleText, style = MaterialTheme.typography.bodyMedium, color = colors.inkMuted)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .weight(1f)
+                .heightIn(min = TicketDimens.rowMin)
+                .then(if (manageable) Modifier.clickable(onClick = onManage) else Modifier)
+                .clearAndSetSemantics {
+                    contentDescription = label
+                    if (manageable) role = Role.Button
+                }.testTag("$TAG_SHARE_MEMBER-${member.userId}"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MemberAvatar(SharingDecisions.memberInitial(member.displayName), size = AvatarSize.member)
+            Column(Modifier.weight(1f).padding(horizontal = TicketDimens.spaceS, vertical = TicketDimens.spaceXs)) {
+                Text(shown, style = TicketType.item.copy(fontWeight = FontWeight.Bold), color = colors.ink)
+                Text(roleText, style = MaterialTheme.typography.bodyMedium, color = colors.inkMuted)
+            }
+            when {
+                busy -> CircularProgressIndicator(Modifier.size(24.dp), color = colors.accent, strokeWidth = 2.dp)
+                manageable -> IconButton(onClick = onManage) { Icon(Icons.Default.MoreVert, contentDescription = null) }
+            }
         }
-        when {
-            busy -> CircularProgressIndicator(Modifier.size(24.dp), color = colors.accent, strokeWidth = 2.dp)
-            manageable -> IconButton(onClick = onManage) { Icon(Icons.Default.MoreVert, contentDescription = null) }
-        }
+        // Le propriétaire gère ses membres par leur feuille, qui porte aussi Signaler et Bloquer.
+        if (!busy && !manageable) menu?.invoke()
     }
 }
 

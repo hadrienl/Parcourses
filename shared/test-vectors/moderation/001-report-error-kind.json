@@ -1,0 +1,64 @@
+{
+  "id": "001-report-error-kind",
+  "function": "reportErrorKind",
+  "description": "Erreur de l'Edge Function report-content ({ error }) ou de la RPC block_user (message) → message affiché (#173 §4, §7). error nul : pas de réponse (hors ligne, délai). Seuls les noms du contrat §4 sont lus.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "limite du jour",
+      "input": {
+        "error": "report_limit"
+      },
+      "expected": "reportLimit"
+    },
+    {
+      "name": "cible absente ou invisible",
+      "input": {
+        "error": "not_found"
+      },
+      "expected": "notFound"
+    },
+    {
+      "name": "type inconnu",
+      "input": {
+        "error": "invalid_kind"
+      },
+      "expected": "unknown"
+    },
+    {
+      "name": "blocage refusé (produit, soi-même)",
+      "input": {
+        "error": "invalid_block"
+      },
+      "expected": "unknown"
+    },
+    {
+      "name": "autre erreur de la fonction",
+      "input": {
+        "error": "rpc_failed"
+      },
+      "expected": "unknown"
+    },
+    {
+      "name": "session refusée",
+      "input": {
+        "error": "unauthorized"
+      },
+      "expected": "unknown"
+    },
+    {
+      "name": "nom hors contrat (pas de traduction)",
+      "input": {
+        "error": "daily_limit"
+      },
+      "expected": "unknown"
+    },
+    {
+      "name": "pas de réponse",
+      "input": {
+        "error": null
+      },
+      "expected": "offline"
+    }
+  ]
+}
