@@ -1,12 +1,29 @@
 # CI de l'app iOS : paquets, lint, build et tests sur iOS 18 et sur le dernier iOS.
 name: iOS
 
+# Les runners macOS sont rares : le workflow ne part que pour ce que l'app iOS lit (ios/, et dans shared/ et design/
+# les seuls dossiers qu'elle consomme), puis le job « changes » (ubuntu) lance chaque job macOS seulement si l'une de
+# ses entrées a changé (.github/scripts/ios_ci_scope.py). Aucune vérification n'est requise sur main ni release/0.1 :
+# un job sauté ne bloque pas une PR. Liste à tenir à jour avec la règle du script.
 on:
   pull_request:
-    paths: ["ios/**", "shared/**", ".github/workflows/ios.yml"]
+    paths: &ios-inputs
+      - "ios/**"
+      - "shared/categories/**"
+      - "shared/contract/tables.json"
+      - "shared/test-vectors/sort/**"
+      - "shared/test-vectors/categorize/**"
+      - "shared/test-vectors/quantity/**"
+      - "shared/test-vectors/effective-category/**"
+      - "shared/test-vectors/sync/**"
+      - "shared/test-vectors/sharing/**"
+      - "shared/test-vectors/attestation/**"
+      - "design/icons/categories/**"
+      - ".github/scripts/ios_ci_scope.py"
+      - ".github/workflows/ios.yml"
   push:
     branches: [main]
-    paths: ["ios/**", "shared/**", ".github/workflows/ios.yml"]
+    paths: *ios-inputs
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -21,7 +38,35 @@ defaults:
     working-directory: ios
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: .
+    outputs:
+      packages: ${{ steps.scope.outputs.packages }}
+      lint: ${{ steps.scope.outputs.lint }}
+      app: ${{ steps.scope.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Historique complet : la base de la PR, ou le commit d'avant le push, doit être présente.
+          fetch-depth: 0
+      - name: Règle de sélection (cas connus et aiguillage des jobs)
+        run: python3 .github/scripts/ios_ci_scope.py --self-test
+      - name: Jobs macOS à lancer
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          python3 .github/scripts/ios_ci_scope.py "$BASE" HEAD | tee -a "$GITHUB_OUTPUT"
+
   packages:
+    needs: changes
+    if: needs.changes.outputs.packages == 'true'
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,6 +89,8 @@ jobs:
         run: swift test -c release --filter PerformanceTests
 
   lint:
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,6 +101,8 @@ jobs:
         run: ruby scripts/check-store-metadata.rb
 
   app:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     name: app (iOS ${{ matrix.ios }})
     # iOS 18 reste sur macos-26 (Xcode 26.6) : Xcode 27 ne propose plus aucun runtime iOS 18 (« iOS 18.6 is not
     # available for download », quels que soient la version, le build 22G86 ou -architectureVariant), et l'image
