@@ -135,7 +135,8 @@ end $$;
 
 revoke all on function menus.recipe_words(text),menus.recipe_error(jsonb),menus.recipe_warnings(jsonb) from public,anon,authenticated;
 
--- Reprise de menus.run (20261207002307) : erreur de recette nommée, warnings à l'écriture et à la lecture.
+-- Reprise de menus.run (20261208100002_moderation_menus, #176) : contrôles de blocage conservés,
+-- erreur de recette nommée, warnings à l'écriture et à la lecture.
 create or replace function menus.run(p_action text,p_args jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare
@@ -182,9 +183,10 @@ begin
     select b.* from menus.batches b where menus.access(u,b.calendar_id)
    ) x;
    result:=result||jsonb_build_object('batches',v);
-   select coalesce(jsonb_agg(jsonb_build_object('id',i.id,'name',ca.name,'role',i.role)),'[]') into v
+   select coalesce(jsonb_agg(jsonb_build_object('id',i.id,'name',ca.name,'role',i.role,'owner_id',ca.owner_id,
+    'owner_name',(select pr.display_name from public.profiles pr where pr.user_id=ca.owner_id))),'[]') into v
    from menus.invitations i join menus.calendars ca on ca.id=i.calendar_id join auth.users au on au.id=u
-   where lower(au.email)=i.email and i.expires_at>now() and cid is null;
+   where lower(au.email)=i.email and i.expires_at>now() and cid is null and not sharing.blocked_between(ca.owner_id,u);
    result:=result||jsonb_build_object('invitations',v,'account_id',u);
   end if;
   return result;
@@ -194,7 +196,8 @@ begin
   result:=jsonb_build_object('calendar_id',c.id,'calendar',to_jsonb(c));
  elsif p_action='invitation_accept' or p_action='invitation_decline' then
   if cid is not null then raise insufficient_privilege; end if;
-  select i.* into inv from menus.invitations i join auth.users au on au.id=u where i.id=(p_args->>'id')::uuid and i.email=lower(au.email) and i.expires_at>now() for update of i;
+  select i.* into inv from menus.invitations i join auth.users au on au.id=u join menus.calendars ca on ca.id=i.calendar_id
+  where i.id=(p_args->>'id')::uuid and i.email=lower(au.email) and i.expires_at>now() and not sharing.blocked_between(ca.owner_id,u) for update of i;
   if not found then raise insufficient_privilege; end if;
   if p_action='invitation_accept' then
    insert into menus.members(calendar_id,user_id,role) values(inv.calendar_id,u,inv.role) on conflict(calendar_id,user_id) do update set role=excluded.role;
@@ -278,7 +281,8 @@ begin
   elsif p_action='sharing' then
    select coalesce(jsonb_agg(jsonb_build_object('user_id',m.user_id,'role',m.role,'name',p.display_name)),'[]') into v
    from menus.members m left join public.profiles p on p.user_id=m.user_id where m.calendar_id=cal;
-   return jsonb_build_object('members',v,'owner_id',c.owner_id);
+   return jsonb_build_object('members',v,'owner_id',c.owner_id,
+    'owner_name',(select pr.display_name from public.profiles pr where pr.user_id=c.owner_id));
   elsif p_action in ('invite','member_remove','invitation_revoke') then
    if cid is not null or c.owner_id<>u then raise insufficient_privilege; end if;
    if p_action='invite' then

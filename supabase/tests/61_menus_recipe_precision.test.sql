@@ -1,7 +1,7 @@
 -- #180 : avertissements de précision des recettes (jamais bloquants) et erreurs de recette nommées.
 begin;
 \ir 00_helpers.psql
-select plan(36);
+select plan(40);
 
 -- Exemples de l'issue : la mauvaise bolognaise, puis la bonne.
 select '{"@context":"https://schema.org","@type":"Recipe","name":"Bolognaise","recipeYield":{"@type":"QuantitativeValue","value":1,"unitText":"portion"},
@@ -78,6 +78,21 @@ select is((public.menus_execute('entries_list',jsonb_build_object('calendar_id',
 select is(public.menus_execute('entry_update',jsonb_build_object('calendar_id',:'calendar','id',:'created'::jsonb->'entry'->>'id','expected_revision',1,'request_id',gen_random_uuid(),'recipe',:'good'::jsonb))->'warnings','[]'::jsonb,'Recette corrigée : plus d’avertissement');
 select throws_ok(format('select public.menus_execute(''entry_create'',%L::jsonb)',jsonb_build_object('calendar_id',:'calendar','date','2027-02-02','request_id',gen_random_uuid(),'recipe',jsonb_set(:'good'::jsonb,'{recipeIngredient,3,unitCode}','"cuillère"'))),
  '23514','invalid_recipe: recipeIngredient[3].unitCode','Création refusée avec le champ fautif');
+-- menus.run repris de #176 : les contrôles de blocage tiennent toujours après cette migration.
+select tests.clear_authentication();
+select tests.create_user('menus-precision-blocked@example.invalid') as blocked \gset
+update auth.users set email_confirmed_at=now() where id=:'blocked';
+select tests.authenticate_as(:'owner');
+select public.menus_execute('invite',jsonb_build_object('calendar_id',:'calendar','email','menus-precision-blocked@example.invalid','role','viewer','request_id',gen_random_uuid()));
+select is((public.menus_execute('sharing',jsonb_build_object('calendar_id',:'calendar'))->>'owner_id')::uuid,:'owner'::uuid,'Partage : réponse de #176 conservée');
+-- Blocage inscrit directement : l'invitation reste en base, seul menus.run doit la filtrer.
+select tests.clear_authentication();
+select id as invitation from menus.invitations where calendar_id=:'calendar' \gset
+select is((select count(*) from menus.invitations where id=:'invitation'),1::bigint,'Invitation toujours en base');
+insert into sharing.blocks(blocker_id,blocked_id) values(:'blocked',:'owner');
+select tests.authenticate_as(:'blocked');
+select is(jsonb_array_length(public.menus_execute('snapshot')->'invitations'),0,'Blocage : invitation du compte bloqué masquée');
+select throws_ok(format('select public.menus_execute(''invitation_accept'',%L::jsonb)',jsonb_build_object('id',:'invitation','request_id',gen_random_uuid())),'42501',null,'Blocage : invitation du compte bloqué refusée');
 select tests.clear_authentication();
 select * from finish();
 rollback;
