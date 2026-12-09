@@ -1,0 +1,47 @@
+{
+  "id": "002-prune-progress",
+  "function": "pruneProgress",
+  "description": "Nettoyage après réception du calendrier : seuls les repas encore présents (keeping) gardent leurs coches. Aucune limite de durée (décision du 9 décembre 2026). Résultat trié.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "repas supprimés du calendrier retirés",
+      "input": {
+        "stored": [
+          "b",
+          "a",
+          "c"
+        ],
+        "keeping": [
+          "a",
+          "c",
+          "d"
+        ]
+      },
+      "expected": [
+        "a",
+        "c"
+      ]
+    },
+    {
+      "name": "calendrier vide : tout est retiré",
+      "input": {
+        "stored": [
+          "a"
+        ],
+        "keeping": []
+      },
+      "expected": []
+    },
+    {
+      "name": "rien de stocké",
+      "input": {
+        "stored": [],
+        "keeping": [
+          "a"
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
