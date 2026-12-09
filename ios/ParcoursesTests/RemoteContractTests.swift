@@ -18,9 +18,10 @@ struct RemoteContractTests {
     return tables
   }()
 
-  /// Tables que l'app ne lit pas directement : magasins par RPC, graphe écrit et servi par le serveur.
+  /// Tables que l'app ne lit pas directement : magasins par RPC, graphe écrit et servi par le serveur,
+  /// suggestions masquées par `set_suggestion_hidden` / `hidden_suggestions` (#191).
   private static let tablesWithoutDTO: Set<String> = [
-    "stores", "store_edges", "store_entries", "store_stats", "store_graph_snapshots",
+    "stores", "store_edges", "store_entries", "store_stats", "store_graph_snapshots", "suggestion_hides",
   ]
 
   /// Colonnes accordées à `authenticated` : `verb` vaut `insert` ou `update`, lues dans les migrations.

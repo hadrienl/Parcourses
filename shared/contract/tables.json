@@ -108,6 +108,13 @@
     "osm_seen_at",
     "osm_type"
   ],
+  "suggestion_hides": [
+    "changed_at",
+    "hidden",
+    "normalized_name",
+    "updated_at",
+    "user_id"
+  ],
   "visits": [
     "auto_closed",
     "ended_at",
