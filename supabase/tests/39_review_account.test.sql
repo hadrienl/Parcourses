@@ -4,7 +4,7 @@
 -- La comparaison du code et la session sont testées côté Deno (supabase/tests/functions/, supabase/tests/e2e/).
 begin;
 \ir 00_helpers.psql
-select plan(115);
+select plan(118);
 
 -- Droits.
 select ok(not has_table_privilege(r, 'accounts.' || t, 'SELECT, INSERT, UPDATE, DELETE'), r || ' : aucun droit sur ' || t)
@@ -21,7 +21,7 @@ select ok(not has_function_privilege(r, f, 'EXECUTE'), f || ' : pas ' || r)
 from unnest(array['authenticated', 'anon', 'service_role']) as r,
      unnest(array['accounts.setup_review_account(text, text, uuid)', 'accounts.reset_review_account(boolean, boolean)',
                   'accounts.ensure_review_user(text)', 'accounts.seed_review_data()',
-                  'accounts.seed_review_menus(uuid, uuid)']) as f;
+                  'accounts.seed_review_lists()', 'accounts.seed_review_menus(uuid, uuid)']) as f;
 select is((select schedule || ' ' || command from cron.job where jobname = 'accounts-review-log-purge'),
           '33 4 * * * select accounts.purge_review_sign_in_log()', 'purge du journal à 04:33 UTC');
 select throws_ok($$ insert into accounts.review_access (id) values (false) $$, '23514', null, 'une seule ligne de réglage');

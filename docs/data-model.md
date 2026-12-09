@@ -410,11 +410,13 @@ et un code fixes. Conception : #149, commentaire et relecture de sécurité. Mis
   à zéro ferment les sessions ; la remise à zéro retire aussi les facteurs MFA et les identités autres que l'e-mail.
 - **Remise à zéro** (`accounts.reset_review_account(p_sign_out = true, p_code_rotated = false)`) : le journal, le
   compteur d'échecs et le verrou ne repartent de zéro qu'après un changement de code (`p_code_rotated`).
-- **Données de démonstration** (`accounts.seed_review_data`) :
+- **Données de démonstration** (`accounts.seed_review_data`, qui appelle `accounts.seed_review_lists` puis
+  `accounts.seed_review_menus`) :
   - les prénoms « Alex » (revue) et « Camille » (partenaire) ;
   - « Courses de la semaine », au compte de revue, Camille éditrice, 8 articles ;
   - « Apéro de samedi », à Camille, le compte de revue éditeur, 4 articles dont un coché ;
   - les articles sont reliés aux produits publiés de même nom ;
+  - « Pique-nique », à Camille, non partagée : son invitation attend le compte de revue (#173) ;
   - « Menus du foyer » (`accounts.seed_review_menus`, #158), au compte de revue, Camille éditrice : quatre recettes
     (poulet rôti, velouté de potiron, quiche lorraine, bolognaise) à J, J+1, J+3 et J+5 de la remise à zéro, avec
     leurs parts. Les recettes ne s'ajoutent que par un agent externe : sans elles, le relecteur verrait un écran vide.
