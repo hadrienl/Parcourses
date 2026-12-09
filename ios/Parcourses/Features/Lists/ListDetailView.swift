@@ -558,7 +558,7 @@ struct ListDetailView: View {
         ScrollView(.horizontal, showsIndicators: false) {
           HStack {
             ForEach(suggestions) { suggestion in
-              SuggestionChip(suggestion: suggestion, canReport: sharing?.isAvailable == true) {
+              SuggestionChip(suggestion: suggestion, canReport: sharing?.isAvailable == true, haptic: editHaptic) {
                 donate(model.add(suggestion))
               } report: { productId in
                 moderation = .report(.product, targetId: productId, subject: suggestion.label)
@@ -619,11 +619,10 @@ struct ListDetailView: View {
 private struct SuggestionChip: View, Equatable {
   let suggestion: ItemSuggestion
   let canReport: Bool
+  /// Celui de l'appui long des articles (`PressHaptic`), pour le même choc.
+  let haptic: PressHaptic
   let add: () -> Void
   let report: (UUID) -> Void
-  /// Ouvertures du menu par appui long : chacune déclenche le retour haptique.
-  @State private var menuOpenings = 0
-
   /// Les actions ne comptent pas : elles ne dépendent que de la suggestion.
   static func == (lhs: Self, rhs: Self) -> Bool {
     lhs.suggestion == rhs.suggestion && lhs.canReport == rhs.canReport
@@ -634,8 +633,6 @@ private struct SuggestionChip: View, Equatable {
       if canReport, suggestion.isFromCatalog, let productId = suggestion.productId {
         Menu {
           Button("Ajouter", systemImage: "plus", action: add)
-            // Le contenu du menu n'apparaît qu'à son ouverture (appui long), jamais au simple appui qui ajoute.
-            .onAppear { menuOpenings += 1 }
           Button(ModerationTexts.reportProductMenu(suggestion.label), systemImage: "flag", role: .destructive) {
             report(productId)
           }
@@ -646,8 +643,9 @@ private struct SuggestionChip: View, Equatable {
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        // Vibration du menu contextuel du système, que le `Menu` ne donne pas.
-        .sensoryFeedback(.impact(weight: .medium), trigger: menuOpenings)
+        // Choc de l'appui long, que le `Menu` ne donne pas : le même que sur les articles (`PressHaptic`), moteur
+        // démarré au toucher, joué quand le menu s'ouvre (`MenuOpeningSignal`).
+        .gesture(MenuOpeningSignal(touched: { haptic.prepare() }, opened: { haptic.play() }))
         .accessibilityAction(named: ModerationTexts.reportButton) { report(productId) }
       } else {
         Button(action: add) { label }
@@ -666,5 +664,90 @@ private struct SuggestionChip: View, Equatable {
       .touchTarget()
       .background(Palette.paper, in: Capsule())
       .overlay { Capsule().strokeBorder(Palette.paperEdge) }
+  }
+}
+
+/// Ouverture du menu d'une pastille, à chaque fois. Le `Menu` n'en dit rien, et son contenu ne signale que la première
+/// (`onAppear` ne se rejoue pas : SwiftUI garde le menu, même avec une nouvelle identité). À l'ouverture, UIKit annule
+/// les touchers en cours : un toucher annulé après un appui tenu sans bouger est l'ouverture du menu ; un défilement de
+/// la rangée annule aussi, mais après un déplacement.
+///
+/// Le reconnaisseur ne reconnaît jamais rien : ni annulé, ni retardé, ni concurrent des gestes du `Menu` (un
+/// `LongPressGesture` de SwiftUI, même simultané, empêchait l'appui simple d'ajouter ; un appui long UIKit était
+/// interrompu par l'ouverture du menu avant d'aboutir).
+private struct MenuOpeningSignal: UIGestureRecognizerRepresentable {
+  /// Appui tenu au moins ce temps avant l'annulation : plus court, ce n'est pas le menu.
+  static let minimumHold: TimeInterval = 0.25
+  /// Déplacement au-delà duquel le toucher est un défilement.
+  static let maximumMovement: CGFloat = 10
+
+  let touched: @MainActor () -> Void
+  let opened: @MainActor () -> Void
+
+  func makeUIGestureRecognizer(context: Context) -> TouchTracker {
+    let tracker = TouchTracker()
+    tracker.cancelsTouchesInView = false
+    tracker.delaysTouchesBegan = false
+    tracker.delaysTouchesEnded = false
+    tracker.delegate = tracker
+    update(tracker)
+    return tracker
+  }
+
+  func updateUIGestureRecognizer(_ tracker: TouchTracker, context: Context) { update(tracker) }
+
+  private func update(_ tracker: TouchTracker) {
+    tracker.touched = touched
+    tracker.opened = opened
+  }
+
+  final class TouchTracker: UIGestureRecognizer, UIGestureRecognizerDelegate {
+    var touched: @MainActor () -> Void = {}
+    var opened: @MainActor () -> Void = {}
+    private var start: (time: TimeInterval, location: CGPoint)?
+    private var moved = false
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+      guard start == nil, let touch = touches.first else { return }
+      start = (touch.timestamp, touch.location(in: nil))
+      moved = false
+      touched()
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+      guard let start, let touch = touches.first else { return }
+      let point = touch.location(in: nil)
+      if hypot(point.x - start.location.x, point.y - start.location.y) > MenuOpeningSignal.maximumMovement {
+        moved = true
+      }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+      finish()
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+      if let start {
+        // L'horodatage d'un toucher annulé reste celui de son début : l'heure courante, même horloge.
+        let held = ProcessInfo.processInfo.systemUptime - start.time
+        if !moved, held >= MenuOpeningSignal.minimumHold { opened() }
+      }
+      finish()
+    }
+
+    /// Ne reconnaît rien : le reconnaisseur repart à zéro pour le toucher suivant.
+    private func finish() {
+      start = nil
+      state = .failed
+    }
+
+    override func reset() {
+      start = nil
+      moved = false
+    }
+
+    func gestureRecognizer(
+      _ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool { true }
   }
 }
