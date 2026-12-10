@@ -57,7 +57,8 @@ TestFlight, fiche App Store et captures passent par fastlane, depuis `ios/` : `b
 | Job | Runner | Xcode / SDK | Simulateur |
 | --- | --- | --- | --- |
 | `packages`, `lint` | `xcode-27` | 27.x / iOS 27 | aucun |
-| `app (iOS latest)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image, plus le bundle iPhone Release signé ad hoc |
+| `app (iOS latest, audits)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : audits d'accessibilité, animations coupées (#188) |
+| `app (iOS latest, parcours)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : tous les autres tests, animations coupées (#188), plus le bundle iPhone Release signé ad hoc |
 | `app (iOS 18)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6, téléchargé par le job |
 
 Les builds livrés doivent être compilés avec le SDK iOS 27 (ITMS-90725, obligatoire en avril 2027) : tout ce qui

@@ -107,11 +107,15 @@ jobs:
   app:
     needs: changes
     if: needs.changes.outputs.app == 'true'
-    name: app (iOS ${{ matrix.ios }})
+    name: app (iOS ${{ matrix.ios }}${{ matrix.part && format(', {0}', matrix.part) || '' }})
     # iOS 18 reste sur macos-26 (Xcode 26.6) : Xcode 27 ne propose plus aucun runtime iOS 18 (« iOS 18.6 is not
     # available for download », quels que soient la version, le build 22G86 ou -architectureVariant), et l'image
     # xcode-27 n'a ni Xcode 26 ni runtime iOS 18. Le SDK livré (iOS 27) est couvert par « latest » : tests sur
     # iOS 27 et bundle iPhone Release compilés avec Xcode 27.
+    # « latest » est réparti en deux jobs parallèles (#188) : les tests UI y sont plus lents, et la suite entière
+    # (6 045 s de tests UI sur 754fe7d, 101 min) ne tenait plus dans la limite avec la compilation. « audits » lance
+    # les audits d'accessibilité (3 171 s), « parcours » tout le reste (2 875 s), unitaires compris : le second est
+    # défini par exclusion du premier, une nouvelle classe de tests y entre donc d'elle-même.
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -121,6 +125,12 @@ jobs:
             runner: macos-26
           - ios: latest
             runner: xcode-27
+            part: audits
+            tests: -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests
+          - ios: latest
+            runner: xcode-27
+            part: parcours
+            tests: -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Dernier Xcode stable
@@ -149,7 +159,8 @@ jobs:
           key: dd-${{ matrix.ios }}-${{ matrix.runner }}-${{ hashFiles('ios/project.yml', 'ios/Package.resolved', 'ios/Config/*.xcconfig', 'ios/Packages/*/Package.swift') }}
       - name: Build et tests
         # ~75 min sur macos-26 (iOS 18.6, iOS 26.5). Sur xcode-27, la suite UI est 1,27 fois plus lente sur iOS 27 :
-        # 75 min de tests UI plus 23 min de compilation sans cache le 20/11/2026, au-delà des 100 min d'avant.
+        # 75 min de tests UI plus 23 min de compilation sans cache le 20/11/2026, au-delà des 100 min d'avant. Le
+        # 10/12/2026, 101 min de tests UI : d'où la répartition de « latest » en deux jobs (#188).
         # Borne un démarrage de simulateur bloqué (bootstatus attend sans limite).
         timeout-minutes: 130
         run: |
@@ -186,8 +197,17 @@ jobs:
           sleep 5
           xcrun simctl terminate "$udid" app.parcourses || true
           xcrun simctl uninstall "$udid" app.parcourses || true
+          # Animations de l'app coupées pendant les tests UI sur le dernier iOS (#188, `UITestAnimations`) : sur iOS 27,
+          # XCUITest attendait parfois en vain leur fin, 60 s par action jusqu'à la fin du test (57 fois sur le run de
+          # ca89972). iOS 18 n'a pas ce défaut et garde ses animations, pour les captures des PR.
+          if [[ "${{ matrix.ios }}" != 18 ]]; then
+            xcrun simctl spawn "$udid" defaults write -g ParcoursesTestAnimations off
+          fi
+          # Un test bloqué échoue au bout de 15 min (le plus long mesuré : 5 min) au lieu d'épuiser la limite du job.
           xcodebuild test-without-building -project Parcourses.xcodeproj -scheme Parcourses \
-            -destination "id=$udid" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult
+            -destination "id=$udid" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 900 \
+            -maximum-test-execution-time-allowance 900 ${{ matrix.tests }}
       - name: Charge du runner pendant les tests
         if: failure()
         run: cat "$RUNNER_TEMP/charge.log" || true
@@ -203,7 +223,7 @@ jobs:
           path: ios/captures
           retention-days: 7
       - name: Bundle iPhone signable (un bundle mal formé empêche l'installation)
-        if: matrix.ios != '18'
+        if: matrix.ios != '18' && matrix.part == 'parcours'
         # xcodebuild refuse la signature ad hoc pour iphoneos : on compile sans signer, puis on signe à la main.
         run: |
           xcodebuild build -project Parcourses.xcodeproj -scheme Parcourses -sdk iphoneos -configuration Release \
@@ -216,5 +236,5 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: xcresult-ios-${{ matrix.ios }}
+          name: xcresult-ios-${{ matrix.ios }}${{ matrix.part && format('-{0}', matrix.part) || '' }}
           path: ios/TestResults.xcresult
