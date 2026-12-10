@@ -67,14 +67,28 @@ try {
 const walk = (dir: string): string[] =>
   [...Deno.readDirSync(SITE + dir)].flatMap((e) => e.isDirectory ? walk(`${dir}${e.name}/`) : [`${dir}${e.name}`]);
 const files = walk("");
+// Seuls liens sortants admis : les fiches des apps, dans un <a> (navigation, pas une ressource chargée). Jamais de
+// fragment ni de jeton, et rel="noopener noreferrer" : rien de la page (jeton de /i/, adresse) ne part vers le store.
+const STORE_LINKS = [
+  "https://apps.apple.com/fr/app/parcourses-liste-de-courses/id6836288730",
+  "https://play.google.com/store/apps/details?id=eu.hadrien.parcourses&amp;hl=fr",
+];
 for (const path of files.filter((p) => /\.(html|css|js|svg)$/.test(p))) {
   const text = read(path);
+  const storeAnchors = path.endsWith(".html")
+    ? [...text.matchAll(/<a\s[^>]*href="(https:\/\/[^"]*)"[^>]*>/g)].filter((m) => STORE_LINKS.includes(m[1]))
+    : [];
+  for (const a of storeAnchors) {
+    if (!/\srel="noopener noreferrer"/.test(a[0])) fail(`${path} : lien de store sans rel="noopener noreferrer"`);
+    if (/\starget=/.test(a[0])) fail(`${path} : lien de store avec target, inutile`);
+  }
+  const allowed = new Set(storeAnchors.map((a) => `href="${a[1]}"`));
   for (
     const m of text.matchAll(
       /(?:src|href|srcset)\s*=\s*["'](https?:)?\/\/[^"']*["']|url\(\s*['"]?(https?:)?\/\/|@import/g,
     )
   ) {
-    fail(`${path} : ressource distante ${m[0]}`);
+    if (!allowed.has(m[0])) fail(`${path} : ressource distante ${m[0]}`);
   }
   if (path.endsWith(".html")) {
     if (!/Content-Security-Policy" content="default-src 'none'/.test(text)) {

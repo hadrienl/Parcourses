@@ -50,7 +50,6 @@ ol > li::before {
 }
 .button.primary { width: 100%; background: var(--brand); color: var(--on-brand); }
 .button.store { flex: 1 1 9rem; background: var(--raised); color: var(--text); }
-.button[aria-disabled="true"] { color: var(--muted); }
 .note { color: var(--muted); font-size: 0.875rem; }
 .broken { padding: 2rem 0; text-align: center; }
 a { color: var(--brand); }
