@@ -277,11 +277,15 @@ struct RecipeDetail: View {
   /// (maquette #185 : `.step.cur`, rayon 16, marge 8 × −6). Dessiné derrière le contenu et non en `listRowBackground` :
   /// celui-ci remplit la cellule bord à bord, et ses coins carrés dépassaient des coins arrondis de la carte sur la
   /// première et la dernière étape (retour sur iPhone, thème sombre, build 754fe7d).
+  private static let currentRadius: CGFloat = 16
+
   private var currentBackground: some View {
-    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-    return shape
+    RoundedRectangle(cornerRadius: Self.currentRadius, style: .continuous)
       .fill(Color.accentColor.opacity(0.10))
-      .overlay(shape.strokeBorder(Color.accentColor, lineWidth: 1.5))
+      .overlay(
+        RoundedRectangle(cornerRadius: Self.currentRadius, style: .continuous)
+          .strokeBorder(Color.accentColor, lineWidth: 1.5)
+      )
       .padding(.horizontal, -10)
       .accessibilityHidden(true)
   }

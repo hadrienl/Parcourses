@@ -165,8 +165,15 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
   ) {
     let cell = app.cells.containing(.switch, identifier: id).firstMatch
     XCTAssertTrue(cell.waitForExistence(timeout: 5), "cellule de \(id) introuvable", file: file, line: line)
-    // Défilement de la liste vers l'étape en cours : animé.
-    Thread.sleep(forTimeInterval: 1)
+    // Défilement de la liste vers l'étape en cours : animé. On attend que le cadre de la cellule ne bouge plus
+    // (deux relevés identiques à 0,3 s d'écart, 5 s au plus), plutôt qu'une pause fixe.
+    var previous = cell.frame
+    for _ in 0..<16 {
+      Thread.sleep(forTimeInterval: 0.3)
+      let current = cell.frame
+      if current == previous { break }
+      previous = current
+    }
     let shot = app.screenshot()
     let attachment = XCTAttachment(screenshot: shot)
     attachment.name = name
@@ -195,8 +202,12 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
         color.blueShift, 9, "\(name) : \(label) \(point) bleuté \(color), surlignage hors de la carte", file: file,
         line: line)
     }
-    // Filet du surlignage : nettement bleu quelque part entre le bord gauche de la carte et le texte.
-    let y = frame.midY
+    // Filet du surlignage : nettement bleu quelque part entre le bord gauche de la carte et le texte. Ligne de mesure
+    // au milieu de la partie visible de la cellule, jamais sous la barre de navigation (translucide, teintée).
+    let visibleTop = max(frame.minY, top + 1)
+    let visibleBottom = min(frame.maxY, app.frame.maxY - 1)
+    XCTAssertLessThan(visibleTop, visibleBottom, "\(name) : cellule hors de la zone visible", file: file, line: line)
+    let y = (visibleTop + visibleBottom) / 2
     let stroke = stride(from: frame.minX, to: frame.minX + 40, by: 0.5).map { pixels[CGPoint(x: $0, y: y)].blueShift }
     XCTAssertGreaterThan(stroke.max() ?? 0, 60, "\(name) : filet du surlignage introuvable", file: file, line: line)
   }
