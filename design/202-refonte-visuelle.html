@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parcourses · refonte visuelle (#202)</title>
+<!--
+  Maquette de conception, issue #202 : accueil, calendrier des menus, recette, carnet de recettes.
+  Fichier autonome : aucune ressource réseau, aucune image externe. Les illustrations et les
+  « photos » de remplacement sont dessinées en SVG en ligne. Pas de code applicatif.
+  Échelle des téléphones : 0,77 (un écran de 393 pt fait 300 px), donc 44 pt = 34 px.
+-->
+<style>
+/* ===== Page ===== */
+:root{--bg:#EEE9E1;--fg:#1E1A16;--muted:#5C554C;--card:#FFFFFF;--line:#D8D0C4;--hl:#B93A12}
+:root[data-page="dark"]{--bg:#100E0C;--fg:#EFE8DE;--muted:#B4AA9C;--card:#1C1916;--line:#36302A;--hl:#FF9468}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:1400px;margin:0 auto;padding:24px 20px 96px}
+h1{font-size:clamp(28px,4.4vw,44px);line-height:1.1;margin:8px 0 8px;letter-spacing:-.02em}
+h2{font-size:28px;margin:64px 0 6px;letter-spacing:-.01em}
+h3{font-size:18px;margin:28px 0 8px}
+p,li{max-width:860px}
+a{color:var(--hl)}
+.lead{font-size:18px;color:var(--muted);max-width:860px}
+.toolbar{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+.toolbar span{color:var(--muted);font-size:14px;margin-right:4px}
+.toolbar button,.toolbar a.btnl{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;font-size:15px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.toolbar button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.rowlabel{font-size:13px;font-weight:700;color:var(--muted);margin:18px 0 6px;text-transform:none}
+.row{display:flex;gap:22px;overflow-x:auto;padding:6px 4px 18px;scroll-snap-type:x proximity}
+figure{margin:0;flex:none;scroll-snap-align:start}
+figcaption{font-size:13px;color:var(--muted);margin-top:8px;max-width:320px}
+figcaption b{color:var(--fg)}
+.note{font-size:15px;color:var(--muted);max-width:900px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.panel h3{margin-top:0}
+.sw{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.sw i{display:inline-flex;align-items:flex-end;width:56px;height:44px;border-radius:10px;font:600 9px/1.1 ui-monospace,Menlo,monospace;padding:4px;font-style:normal;border:1px solid rgba(0,0,0,.08)}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--card)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tablewrap{overflow-x:auto;margin:10px 0}
+.reco{background:var(--card);border:2px solid var(--hl);border-radius:18px;padding:22px;margin-top:18px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+[data-show="light"] .only-dark,[data-show="dark"] .only-light{display:none}
+.ill-sample{height:96px;display:flex;gap:10px;align-items:center;border-radius:12px;padding:8px;margin:8px 0}
+.ill-sample svg{height:80px;width:auto}
+
+/* ===== Téléphone ===== */
+.phone{width:320px;height:660px;border-radius:48px;padding:10px;background:#0b0b0b;position:relative;box-shadow:0 12px 32px rgba(0,0,0,.2)}
+.phone.android{border-radius:36px}
+.screen{width:100%;height:100%;border-radius:38px;overflow:hidden;position:relative;background:var(--canvas);color:var(--ink);
+  font-family:var(--font);font-size:13px;line-height:1.35;-webkit-font-smoothing:antialiased}
+.android .screen{border-radius:28px}
+.screen *{box-sizing:border-box}
+.sbar{height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font:600 12px -apple-system,system-ui,sans-serif;color:var(--ink);position:relative;z-index:3}
+.sbar .island{width:92px;height:26px;background:#000;border-radius:14px}
+.android .sbar .island{width:11px;height:11px;border-radius:50%}
+.scroll{position:absolute;inset:40px 0 0 0;overflow:hidden;padding:0 14px 120px}
+.fade{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(transparent,var(--canvas) 60%);pointer-events:none;z-index:2}
+
+/* ===== Directions × thèmes (valeurs = proposition de jetons) ===== */
+.d-marche{--font:-apple-system,"SF Pro Text",system-ui,Roboto,sans-serif;--titleFont:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,Roboto,sans-serif;--titleW:800;--r:20px;--rs:14px;--btnR:999px}
+.d-marche.light{--canvas:#FBF3E6;--card:#FFFDF8;--ink:#2A1F17;--inkMuted:#6B5849;--accent:#B93A12;--onAccent:#FFFFFF;--herb:#2F6B3A;--onHerb:#FFFFFF;
+  --accentC:#FBDCCB;--onAccentC:#6E1F05;--herbC:#DCEBD3;--onHerbC:#1E4A27;--saffronC:#FCE6B4;--onSaffronC:#6A4300;--outline:#8F7B69;--line:#EADFCF;--shadow:0 1px 2px rgba(80,45,15,.08),0 4px 14px rgba(80,45,15,.06);
+  --il1:#E4572E;--il2:#6BA368;--il3:#F2B544;--il4:#FFFDF8;--il5:#C98B4A;--ilLine:#7A4E2D;--ilS:transparent;--ilSw:0;--band:#F8E6CF}
+.d-marche.dark{--canvas:#1B1512;--card:#271F1A;--ink:#F7EDE2;--inkMuted:#C9B7A6;--accent:#FF9468;--onAccent:#3A1203;--herb:#93D3A0;--onHerb:#10301A;
+  --accentC:#5A2814;--onAccentC:#FFDCCB;--herbC:#1F3B27;--onHerbC:#C5ECCB;--saffronC:#4A3612;--onSaffronC:#FCE2A8;--outline:#9C8A7A;--line:#3A2F28;--shadow:none;
+  --il1:#F27A50;--il2:#7FC08A;--il3:#E9AE45;--il4:#3A2E27;--il5:#B07A45;--ilLine:#E8C9A8;--ilS:transparent;--ilSw:0;--band:#2A211B}
+
+.d-cahier{--font:-apple-system,"SF Pro Text",system-ui,Roboto,sans-serif;--titleFont:ui-serif,"New York","Iowan Old Style",Georgia,"Noto Serif",serif;--titleW:600;--r:6px;--rs:4px;--btnR:8px}
+.d-cahier.light{--canvas:#F6F0E4;--card:#FDFAF3;--ink:#1F1B16;--inkMuted:#5F574C;--accent:#9C3D22;--onAccent:#FFFFFF;--herb:#4F5F22;--onHerb:#FFFFFF;
+  --accentC:#F1DDD2;--onAccentC:#5E2111;--herbC:#E3E6CF;--onHerbC:#323D12;--saffronC:#F2E4C4;--onSaffronC:#5A4210;--outline:#8A8172;--line:#DCD2C0;--shadow:none;
+  --il1:#F1DDD2;--il2:#E3E6CF;--il3:#F2E4C4;--il4:#FDFAF3;--il5:#EADCC8;--ilLine:#1F1B16;--ilS:#1F1B16;--ilSw:1.4;--band:#EFE6D4}
+.d-cahier.dark{--canvas:#15130F;--card:#201D18;--ink:#EFE7D9;--inkMuted:#B9AE9D;--accent:#EE9F80;--onAccent:#3A1407;--herb:#C1CF8A;--onHerb:#232A0B;
+  --accentC:#46261A;--onAccentC:#F7D8CA;--herbC:#2C3218;--onHerbC:#DDE6B4;--saffronC:#3A3018;--onSaffronC:#EEDCAF;--outline:#8E8475;--line:#34302A;--shadow:none;
+  --il1:#46261A;--il2:#2C3218;--il3:#3A3018;--il4:#201D18;--il5:#3A3127;--ilLine:#EFE7D9;--ilS:#EFE7D9;--ilSw:1.4;--band:#1D1A15}
+
+.d-gourmand{--font:-apple-system,"SF Pro Text",system-ui,Roboto,sans-serif;--titleFont:-apple-system,"SF Pro Display",system-ui,Roboto,sans-serif;--titleW:900;--r:28px;--rs:18px;--btnR:999px}
+.d-gourmand.light{--canvas:#FFF4EA;--card:#FFFFFF;--ink:#25141C;--inkMuted:#654E58;--accent:#6E2A6E;--onAccent:#FFFFFF;--herb:#2E6B4F;--onHerb:#FFFFFF;
+  --accentC:#F0D9F0;--onAccentC:#4A144A;--herbC:#BFE3CC;--onHerbC:#123D29;--saffronC:#FFC94D;--onSaffronC:#3D2600;--outline:#8C7680;--line:#F0DCD0;--shadow:none;
+  --il1:#E8553A;--il2:#3FAE7A;--il3:#FFC94D;--il4:#FFFFFF;--il5:#C77B3C;--ilLine:#25141C;--ilS:#25141C;--ilSw:2.4;--band:#FFC94D}
+.d-gourmand.dark{--canvas:#170E13;--card:#24171E;--ink:#FBEFF4;--inkMuted:#CDB5C0;--accent:#E7A6E4;--onAccent:#3A0D3A;--herb:#8FD8B0;--onHerb:#0E3020;
+  --accentC:#4C2350;--onAccentC:#F8D8F6;--herbC:#173A2A;--onHerbC:#BDEFD3;--saffronC:#5B4310;--onSaffronC:#FFE3A3;--outline:#9A8590;--line:#3A2630;--shadow:none;
+  --il1:#E8553A;--il2:#3FAE7A;--il3:#F2B23B;--il4:#2E1E27;--il5:#B06E36;--ilLine:#FBEFF4;--ilS:#0D0609;--ilSw:2.4;--band:#5B4310}
+
+/* Avant : ticket B3 (listes) et listes système (menus, recette) */
+.d-avant.light{--canvas:#FBF7F0;--card:#FFFFFF;--ink:#1A1C22;--inkMuted:#545866;--accent:#2340C8;--onAccent:#fff;--sys:#F2F2F7;--sysCell:#FFFFFF;--sysSec:#6C6C70;--sep:#D1D1D6;--font:-apple-system,system-ui,sans-serif}
+.d-avant.dark{--canvas:#12141A;--card:#1C1C1E;--ink:#ECEEF4;--inkMuted:#A6ABBA;--accent:#8FA6FF;--onAccent:#0B1550;--sys:#000;--sysCell:#1C1C1E;--sysSec:#98989F;--sep:#38383A;--font:-apple-system,system-ui,sans-serif}
+
+/* ===== Illustrations : un seul dessin, trois traitements ===== */
+.il .f1{fill:var(--il1)}.il .f2{fill:var(--il2)}.il .f3{fill:var(--il3)}.il .f4{fill:var(--il4)}.il .f5{fill:var(--il5)}
+.il .f1,.il .f2,.il .f3,.il .f4,.il .f5{stroke:var(--ilS);stroke-width:var(--ilSw);stroke-linejoin:round;stroke-linecap:round}
+.il .ln{fill:none;stroke:var(--ilLine);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.d-cahier .il .ln{stroke-width:1.4}
+.d-gourmand .il .ln{stroke-width:2.6}
+.il .dot{fill:var(--ilLine)}
+
+/* ===== « Photos » #182 : carreau ivoire #FFF7E8, sujet centré ===== */
+.ph{display:block;overflow:hidden;background:#FFF7E8;flex:none}
+.ph svg{display:block;width:100%;height:100%}
+.dark .ph svg{filter:brightness(.92)}
+.d-marche .ph{border-radius:var(--rs)}
+.d-cahier .ph{border-radius:3px;box-shadow:0 0 0 1px var(--line)}
+.d-gourmand .ph{clip-path:var(--cookie)}
+.d-gourmand .ph.wide{clip-path:none;border-radius:var(--r)}
+.ph.round{border-radius:50% !important;clip-path:none !important}
+
+/* ===== Composants communs ===== */
+.t-title{font-family:var(--titleFont);font-weight:var(--titleW);letter-spacing:-.015em;line-height:1.12;margin:0}
+.d-cahier .t-title{letter-spacing:0}
+.eyebrow{font-size:.85em;color:var(--inkMuted);font-weight:600}
+.meta{color:var(--inkMuted);font-size:.9em}
+.sec{font-family:var(--titleFont);font-weight:var(--titleW);font-size:1.12em;margin:16px 2px 8px;display:flex;justify-content:space-between;align-items:baseline}
+.sec a{font-family:var(--font);font-weight:600;font-size:.8em;color:var(--accent);text-decoration:none}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow)}
+.d-cahier .card{border:1px solid var(--line)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;min-width:34px;padding:0 16px;border-radius:var(--btnR);font-weight:700;font-size:1em;border:0;font-family:var(--font)}
+.btn.primary{background:var(--accent);color:var(--onAccent)}
+.btn.tonal{background:var(--accentC);color:var(--onAccentC)}
+.d-cahier .btn.tonal{background:transparent;color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.btn.block{width:100%}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:.8em;font-weight:700;padding:3px 9px;border-radius:999px;line-height:1.3}
+.d-cahier .chip{border-radius:3px;font-weight:600}
+.chip.ok{background:var(--herbC);color:var(--onHerbC)}
+.chip.buy{background:var(--saffronC);color:var(--onSaffronC)}
+.chip.mod{background:var(--accentC);color:var(--onAccentC)}
+.chip.done{background:transparent;color:var(--inkMuted);padding-left:0}
+.ibtn{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--card);color:var(--ink);flex:none;box-shadow:var(--shadow)}
+.d-cahier .ibtn{box-shadow:inset 0 0 0 1px var(--line)}
+.ibtn svg{width:16px;height:16px}
+.glass{background:color-mix(in srgb,var(--card) 72%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 14%,transparent),0 6px 20px rgba(0,0,0,.12)}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--herbC);color:var(--onHerbC);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none}
+.avatars{display:inline-flex}.avatars .avatar{width:24px;height:24px;font-size:11px;box-shadow:0 0 0 2px var(--canvas)}.avatars .avatar+.avatar{margin-left:-7px;background:var(--saffronC);color:var(--onSaffronC)}
+
+/* Barre d'onglets : iOS 26 en verre flottant, Android NavigationBar */
+.tabbar{position:absolute;left:14px;right:14px;bottom:12px;height:56px;border-radius:30px;display:flex;justify-content:space-around;align-items:center;z-index:5;padding:0 6px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:600;color:var(--inkMuted);min-width:56px;min-height:44px;justify-content:center;border-radius:22px}
+.tab svg{width:20px;height:20px}
+.tab.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.android .tabbar{left:0;right:0;bottom:0;height:70px;border-radius:0;background:var(--card);box-shadow:0 -1px 0 var(--line);-webkit-backdrop-filter:none;backdrop-filter:none;padding-bottom:10px}
+.android .tab{background:none;font-size:10.5px}
+.android .tab svg{width:44px;height:24px;padding:2px 12px;border-radius:12px;box-sizing:content-box}
+.android .tab.on svg{background:var(--accentC);color:var(--onAccentC)}
+.android .tab.on{color:var(--ink);background:none}
+
+/* ===== Accueil ===== */
+.hhead{position:relative;padding:6px 2px 10px;display:flex;align-items:flex-start;gap:8px}
+.hhead .hello{flex:1;position:relative;z-index:1}
+.hhead .t-title{font-size:1.75em}
+.hhead .hill{position:absolute;right:30px;top:-6px;width:104px;opacity:1}
+.d-cahier .hhead .hill{right:34px;top:-2px;width:84px}
+.d-gourmand .hhead{background:var(--band);margin:0 -14px;padding:10px 16px 18px;border-radius:0 0 34px 34px}
+.d-gourmand.light .hhead .eyebrow{color:#5A3B00}
+.d-gourmand.dark .hhead .eyebrow{color:#FFE3A3}
+.d-gourmand .hhead .hill{right:38px;top:2px;width:88px}
+.d-marche .hhead{background:linear-gradient(var(--band),transparent);margin:0 -14px;padding:8px 16px 14px}
+.tonight{padding:12px;margin-top:4px}
+.tonight .top{display:flex;gap:12px;align-items:center}
+.tonight .ph{width:96px;height:96px}
+.tonight .kicker{font-size:.8em;font-weight:800;color:var(--accent);letter-spacing:.02em}
+.tonight .t-title{font-size:1.3em;margin:2px 0 4px}
+.tonight .actions{display:flex;gap:8px;margin-top:10px}
+.tonight .actions .btn.primary{flex:1}
+.d-gourmand .tonight{background:var(--accentC);color:var(--onAccentC)}
+.d-gourmand .tonight .meta{color:var(--onAccentC)}
+.d-gourmand .tonight .kicker{color:var(--onAccentC)}
+.d-cahier .tonight{border:0;border-top:2px solid var(--ink);border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:12px 2px}
+.weekstrip{display:flex;gap:4px;justify-content:space-between}
+.wd{flex:1;min-width:34px;min-height:58px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;padding:5px 0;font-size:.82em;color:var(--inkMuted)}
+.wd b{font-size:1.15em;color:var(--ink)}
+.wd .ph{width:22px;height:22px}
+.wd .nothing{width:22px;height:22px;border-radius:50%;border:1.5px dashed var(--outline)}
+.wd.today{background:var(--accent);color:var(--onAccent)}
+.wd.today b{color:var(--onAccent)}
+.wd.past{opacity:.75}
+.d-cahier .wd{border-radius:3px}.d-cahier .wd.today{background:transparent;color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}.d-cahier .wd.today b{color:var(--accent)}
+.d-gourmand .wd{border-radius:20px;background:var(--card)}
+.shop{display:flex;gap:12px;align-items:center;padding:12px;margin-top:12px}
+.shop .grow{flex:1;min-width:0}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--herb);border-radius:4px}
+.d-gourmand .shop{background:var(--herbC);color:var(--onHerbC)}.d-gourmand .shop .meta{color:var(--onHerbC)}.d-gourmand .shop .bar{background:color-mix(in srgb,var(--onHerbC) 20%,transparent)}
+.lrow{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px}
+.lrow+.lrow{border-top:1px solid var(--line)}
+.lrow .grow{flex:1}
+.lists{margin-top:4px;overflow:hidden}
+
+/* ===== Menus : semaine ===== */
+.mtop{display:flex;align-items:center;gap:8px;padding:4px 0 8px}
+.mtop .t-title{font-size:1.55em;flex:1}
+.mtop .cal{font-size:.85em;color:var(--inkMuted);font-weight:600;display:block;font-family:var(--font)}
+.weeknav{display:flex;align-items:center;justify-content:space-between;margin:2px 0 8px;font-weight:700}
+.past{display:flex;align-items:center;gap:6px;color:var(--inkMuted);font-size:.88em;padding:6px 2px;min-height:34px}
+.day{margin-top:10px}
+.dayh{display:flex;align-items:baseline;gap:6px;margin:0 2px 6px}
+.dayh .t-title{font-size:1.08em}
+.dayh .rel{font-size:.8em;font-weight:800;color:var(--accent)}
+.dish{display:flex;align-items:center;gap:10px;padding:8px;min-height:72px}
+.dish+.dish{margin-top:8px}
+.dish .ph{width:58px;height:58px}
+.dish .grow{flex:1;min-width:0}
+.dish .name{font-weight:700;font-size:1.02em;line-height:1.2}
+.dish .meta{margin:2px 0 4px}
+.d-cahier .dish{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 2px}
+.d-cahier .dish .name{font-family:var(--titleFont);font-weight:600;font-size:1.08em}
+.d-gourmand .day.c1 .dish{background:var(--herbC)}.d-gourmand .day.c2 .dish{background:var(--saffronC)}.d-gourmand .day.c3 .dish{background:var(--accentC)}
+.d-gourmand .day.c1 .dish .meta{color:var(--onHerbC)}.d-gourmand .day.c2 .dish .meta{color:var(--onSaffronC)}.d-gourmand .day.c3 .dish .meta{color:var(--onAccentC)}
+.free{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border-radius:var(--r);border:1.5px dashed var(--outline);color:var(--inkMuted)}
+.free svg{width:40px;height:28px;flex:none}
+.fab{position:absolute;left:50%;transform:translateX(-50%);bottom:78px;z-index:6;min-height:40px;padding:0 18px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.android .fab{bottom:84px;border-radius:16px}
+.d-cahier .fab{box-shadow:none}
+
+/* ===== Menus : jour ===== */
+.dayhero{margin:0 -14px;padding:4px 16px 14px;position:relative;background:var(--band)}
+.d-cahier .dayhero{background:transparent;border-bottom:1px solid var(--line)}
+.dayhero .num{font-family:var(--titleFont);font-weight:var(--titleW);font-size:3.4em;line-height:.95;letter-spacing:-.03em}
+.dayhero .t-title{font-size:1.25em}
+.dayhero .hill{position:absolute;right:16px;bottom:10px;width:96px}
+.bigdish{margin-top:12px;overflow:hidden}
+.bigdish .ph.wide{width:100%;height:118px;border-radius:0}
+.bigdish .ph.wide svg{width:118px;margin:0 auto}
+.bigdish .body{padding:10px 12px 12px}
+.bigdish .t-title{font-size:1.2em;margin-bottom:2px}
+.bigdish .actions{display:flex;gap:8px;margin-top:10px}
+.d-gourmand .bigdish .ph.wide{border-radius:0}
+.d-cahier .bigdish .ph.wide{box-shadow:none;border-bottom:1px solid var(--line)}
+.info{display:flex;gap:10px;align-items:center;padding:10px 12px;margin-top:12px;font-size:.92em}
+.info svg{width:20px;height:20px;flex:none;color:var(--herb)}
+
+/* ===== État vide ===== */
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 8px 0}
+.empty .hero{width:200px;margin:4px 0 6px}
+.empty .t-title{font-size:1.5em;margin:4px 0 6px}
+.empty p{margin:0 0 14px;color:var(--inkMuted);max-width:24em}
+.empty .btn{width:100%;margin-top:8px}
+.steps3{display:flex;gap:6px;margin:16px 0 0;width:100%}
+.steps3 div{flex:1;font-size:.8em;color:var(--inkMuted);padding:8px 6px;border-radius:14px;background:var(--card);text-align:left}
+.steps3 b{display:block;font-family:var(--titleFont);font-size:1.4em;color:var(--accent);line-height:1}
+.d-cahier .steps3 div{background:transparent;border-top:1px solid var(--ink);border-radius:0}
+
+/* ===== Recette ===== */
+.rhero{position:relative;margin:-40px -14px 0;height:196px;background:#FFF7E8;display:flex;align-items:flex-end;justify-content:center}
+.dark .rhero{background:#EBE3D6}
+.rhero .ph{width:170px;height:170px;background:transparent;border-radius:0 !important;clip-path:none !important;box-shadow:none !important}
+.rhero .navb{position:absolute;top:46px;left:14px;right:14px;display:flex;justify-content:space-between}
+.rhero .navb .ibtn{background:rgba(255,253,248,.86);color:#2A1F17;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.d-cahier .rhero{margin:-40px -14px 0;height:180px;border-bottom:1px solid var(--line)}
+.d-gourmand .rhero{border-radius:0 0 40px 40px}
+.rtitle{font-size:1.55em;margin:12px 0 6px}
+.rmeta{display:flex;flex-wrap:wrap;gap:6px}
+.rmeta span{display:inline-flex;align-items:center;gap:4px;font-size:.84em;font-weight:600;padding:5px 9px;border-radius:999px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.rmeta svg{width:13px;height:13px}
+.d-cahier .rmeta span{border-radius:3px;background:transparent}
+.rsec{display:flex;align-items:center;justify-content:space-between;margin:16px 2px 6px}
+.rsec .t-title{font-size:1.15em}
+.prog{display:inline-flex;align-items:center;gap:6px;font-size:.85em;font-weight:700;color:var(--inkMuted)}
+.ring{width:22px;height:22px}
+.ing{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:44px;padding:5px 4px}
+.ing+.ing{border-top:1px solid var(--line)}
+.cb{width:22px;height:22px;border-radius:7px;box-shadow:inset 0 0 0 2px var(--outline);flex:none;display:inline-flex;align-items:center;justify-content:center}
+.cb.on{background:var(--herb);box-shadow:none;color:var(--onHerb)}
+.cb svg{width:14px;height:14px}
+.d-cahier .cb{border-radius:3px;box-shadow:inset 0 0 0 1.5px var(--ink)}.d-cahier .cb.on{box-shadow:none}
+.d-gourmand .cb{border-radius:50%}.d-gourmand .cb.on{clip-path:var(--cookie);border-radius:0;width:24px;height:24px}
+.ing .ph{width:32px;height:32px}
+.ing .nm{flex:1 1 8em;min-width:0}
+.ing .q{color:var(--inkMuted);font-variant-numeric:tabular-nums;font-weight:600}
+.ing.on .nm{text-decoration:line-through;color:var(--inkMuted)}
+.ing.on .ph{opacity:.55}
+.inglist{padding:2px 8px}
+.d-cahier .inglist{padding:0;background:transparent;border:0}
+.step{display:flex;gap:10px;padding:10px 8px;min-height:44px;align-items:flex-start}
+.step .n{width:26px;height:26px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:.9em;box-shadow:inset 0 0 0 2px var(--outline);color:var(--ink)}
+.step.done .n{background:var(--herb);color:var(--onHerb);box-shadow:none}
+.step.done .tx{color:var(--inkMuted);text-decoration:line-through;text-decoration-thickness:1px}
+.step.cur{background:var(--accentC);color:var(--onAccentC);border-radius:var(--rs)}
+.step.cur .n{background:var(--accent);color:var(--onAccent);box-shadow:none}
+.step.cur .lbl{display:block;font-size:.78em;font-weight:800;margin-bottom:2px}
+.d-cahier .step.cur{background:transparent;color:var(--ink);box-shadow:inset 3px 0 0 var(--accent);border-radius:0}
+.d-cahier .step.cur .lbl{color:var(--accent)}
+.d-cahier .step .n{font-family:var(--titleFont);border-radius:2px}
+.bottombar{position:absolute;left:14px;right:14px;bottom:16px;z-index:6;display:flex;gap:8px;padding:6px;border-radius:30px}
+.bottombar .btn{flex:1}
+.android .bottombar{border-radius:20px}
+.d-cahier .bottombar{border-radius:10px}
+
+/* Recette terminée */
+.done{display:flex;flex-direction:column;align-items:center;text-align:center;padding:4px 6px}
+.done .hero{width:220px;margin:0 0 2px}
+.done .t-title{font-size:1.7em;margin:0 0 4px}
+.done .sub{font-family:var(--titleFont);font-size:1.15em;color:var(--accent);font-weight:700;margin:0 0 10px}
+.d-cahier .done .sub{font-style:italic;font-weight:500}
+.done .recap{display:flex;gap:8px;width:100%;margin:6px 0 10px}
+.done .recap div{flex:1;padding:10px 6px;border-radius:var(--rs);background:var(--herbC);color:var(--onHerbC);font-size:.85em;font-weight:600}
+.done .recap b{display:block;font-size:1.5em;font-family:var(--titleFont)}
+.done .note2{font-size:.85em;color:var(--inkMuted);margin:2px 0 12px}
+.done .btn{width:100%;margin-top:8px}
+.done .mini{display:flex;align-items:center;gap:10px;width:100%;padding:10px;text-align:left;margin-top:4px}
+.done .mini .ph{width:44px;height:44px}
+
+/* Carnet */
+.search{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 12px;border-radius:999px;background:var(--card);color:var(--inkMuted);box-shadow:inset 0 0 0 1px var(--line);margin:4px 0 10px}
+.d-cahier .search{border-radius:4px}
+.search svg{width:15px;height:15px}
+.chips{display:flex;gap:6px;overflow:hidden;margin-bottom:12px}
+.fchip{flex:none;min-height:34px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;font-weight:600;font-size:.88em;box-shadow:inset 0 0 0 1px var(--outline);color:var(--ink)}
+.fchip.on{background:var(--ink);color:var(--canvas);box-shadow:none}
+.d-cahier .fchip{border-radius:3px}
+.d-gourmand .fchip.on{background:var(--accent);color:var(--onAccent)}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rc{padding:8px 8px 10px;display:flex;flex-direction:column;gap:2px}
+.rc .ph{width:100%;aspect-ratio:1;height:auto;margin-bottom:6px}
+.rc .name{font-weight:700;line-height:1.2}
+.d-cahier .rc{background:transparent;border:0;padding:0}
+.d-cahier .rc .name{font-family:var(--titleFont);font-weight:600;font-size:1.05em}
+.rc .tagd{align-self:flex-start;margin-top:4px}
+.noimg{width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:var(--band);border-radius:var(--rs);margin-bottom:6px}
+.noimg svg{width:70%}
+.d-gourmand .noimg{clip-path:var(--cookie);border-radius:0;background:var(--saffronC)}
+
+/* ===== Avant ===== */
+.sys{background:var(--sys);position:absolute;inset:0;font-family:-apple-system,system-ui,sans-serif;color:var(--ink)}
+.sheettop{position:absolute;top:40px;left:0;right:0;bottom:0;background:var(--sys);border-radius:14px 14px 0 0;padding:0 14px}
+.navrow{display:flex;justify-content:space-between;align-items:center;height:40px;color:var(--accent);font-size:13px}
+.navrow b{color:var(--ink)}
+.lt{font-size:22px;font-weight:800;margin:2px 2px 8px}
+.grp{background:var(--sysCell);border-radius:10px;margin-bottom:12px;overflow:hidden}
+.grp .c{padding:9px 12px;min-height:38px;font-size:12.5px;display:flex;justify-content:space-between;gap:8px}
+.grp .c+.c{border-top:.5px solid var(--sep)}
+.gh{font-size:10.5px;color:var(--sysSec);text-transform:uppercase;margin:10px 12px 4px}
+.sec2{color:var(--sysSec)}
+.avant-ticket{font-family:"JetBrains Mono","SF Mono",ui-monospace,Menlo,monospace}
+.missing{position:absolute;inset:40px 0 0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--inkMuted);font-size:13px;background:repeating-linear-gradient(135deg,transparent 0 10px,color-mix(in srgb,var(--inkMuted) 8%,transparent) 10px 20px)}
+.missing b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
+
+/* ===== Grandes tailles de texte (Dynamic Type AX3 ≈ 200 %) ===== */
+.ax .screen{font-size:23px}
+.ax .tonight .top{flex-direction:column;align-items:flex-start}
+.ax .tonight .actions{flex-direction:column}
+.ax .hhead .hill{display:none}
+.ax .weekstrip{overflow:hidden;justify-content:flex-start}
+.ax .wd{flex:none;min-width:60px}
+.ax .tab span{display:none}
+.ax .dish{flex-wrap:wrap}
+.ax .ing .ph{width:44px;height:44px}
+.ax .rhero{height:150px}.ax .rhero .ph{width:130px;height:130px}
+.ax .rmeta span{font-size:.75em}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Modelé « pâte à modeler » des photos de remplacement (#182, style D) -->
+    <radialGradient id="clay" cx=".32" cy=".28" r=".85">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#3a1a00" stop-opacity=".24"/>
+    </radialGradient>
+  </defs>
+</svg>
+<main>
+  <p class="tag">Issue #202 · maquette de conception, pas de code applicatif</p>
+  <h1>Parcourses, côté cuisine : accueil, menus, recettes</h1>
+  <p class="lead">Le mode courses garde son ticket bleu, fait pour cocher vite en magasin. L'accueil, le calendrier des menus et les recettes passent dans une ambiance <b>cuisine</b> : palette chaude, illustrations, et place pour les photos de #182. Trois directions sont appliquées aux mêmes écrans, en clair et en sombre, à côté de l'existant.</p>
+
+  <div class="toolbar" role="toolbar" aria-label="Affichage">
+    <span>Thème des téléphones</span>
+    <button data-show="both" aria-pressed="true">Clair et sombre</button>
+    <button data-show="light" aria-pressed="false">Clair</button>
+    <button data-show="dark" aria-pressed="false">Sombre</button>
+    <span style="margin-left:12px">Page</span>
+    <button id="pagetheme" aria-pressed="false">Page sombre</button>
+    <a class="btnl" href="#directions">Directions</a>
+    <a class="btnl" href="#ecrans">Écrans</a>
+    <a class="btnl" href="#contrastes">Contrastes</a>
+    <a class="btnl" href="#reco">Recommandation</a>
+    <a class="btnl" href="#questions">Questions</a>
+  </div>
+
+  <h2 id="constat">Le constat, en bref</h2>
+  <ul>
+    <li><b>Accueil</b> : une liste de noms de listes. Rien sur le repas du soir, les courses en cours ou la semaine. Les menus sont cachés derrière une icône.</li>
+    <li><b>Menus</b> : une feuille en liste système, avec un sélecteur de date et sept sections. « Aucun plat » est répété sur les jours vides, et un plat n'est qu'un nom. Pas de vue jour, et l'état vide est générique.</li>
+    <li><b>Recette</b> : du texte, sans visuel ni durée (pourtant présente dans le contrat). La fin de recette n'est qu'une ligne de texte.</li>
+    <li><b>Carnet de recettes</b> : il n'existe pas.</li>
+    <li><b>Partout</b> : l'encre bleue et la police à chasse fixe du ticket sont faites pour le magasin, pas pour donner faim.</li>
+  </ul>
+
+  <h2 id="directions">Trois directions</h2>
+  <p class="note">Les directions sont réellement différentes par la palette, la place des illustrations, les formes et le ton. Les structures d'écran sont communes, pour comparer à contenu égal. Chaque illustration est <b>un seul dessin SVG</b> rendu de trois façons : aplats sans contour (A), trait d'encre et lavis (B), autocollant à gros contour (C).</p>
+  <div class="grid3" id="dircards"></div>
+
+  <h2 id="ecrans">Écran par écran</h2>
+  <p class="note">Pour chaque écran : l'existant (<b>Avant</b>), puis A, B et C. Les téléphones sont au format iOS, à l'échelle 0,77 (44 pt = 34 px). La version Android de la direction recommandée est montrée plus bas. Les « photos » sont des remplaçants dessinés dans le style retenu pour #182 (rendu 3D doux, fond ivoire <code>#FFF7E8</code>).</p>
+  <div id="screens"></div>
+
+  <h2 id="grand-texte">Grandes tailles de texte (direction A)</h2>
+  <p class="note">Dynamic Type AX3 (environ 200 %) et échelle de police Android à 200 %. Les rangées passent à la ligne au lieu de tronquer. La carte « Ce soir » s'empile, la bande de la semaine défile, la quantité passe sous le nom de l'ingrédient, et les vignettes grandissent jusqu'à 44 pt. Les libellés de la barre d'onglets ne grandissent pas : ils ont la visionneuse de grand contenu sous iOS, comme les onglets système.</p>
+  <div class="row" id="axrow"></div>
+
+  <h2 id="android">Sous Android (direction A)</h2>
+  <p class="note">Mêmes écrans, mêmes noms. La NavigationBar M3 a un indicateur en pilule. « Faire les courses » est un bouton flottant étendu (forme M3 Expressive), et la barre basse de la recette est une <code>HorizontalFloatingToolbar</code>. La couleur dynamique est désactivée côté cuisine : la palette est l'identité de ces écrans.</p>
+  <div class="row" id="androidrow"></div>
+
+  <h2 id="photos">Place des photos (#182)</h2>
+  <div class="tablewrap"><table>
+    <tr><th>Où</th><th>Taille</th><th>Forme</th><th>Sans photo</th></tr>
+    <tr><td>Recette, en-tête</td><td>170 pt dans un bandeau pleine largeur</td><td>Le carré est posé sur un bandeau de la <b>même couleur ivoire <code>#FFF7E8</code></b> : le format carré remplit n'importe quelle largeur sans recadrage.</td><td>Illustration « cloche » sur <code>band</code></td></tr>
+    <tr><td>Accueil, carte « Ce soir »</td><td>96 pt</td><td>Rayon <code>radius.photo</code> (A), filet (B), forme cookie (C)</td><td>Illustration « cloche »</td></tr>
+    <tr><td>Menus, carte de plat</td><td>58 pt (jour : bandeau 118 pt)</td><td>Idem</td><td>Illustration « cloche » réduite</td></tr>
+    <tr><td>Bande de la semaine (accueil)</td><td>22 pt</td><td>Rond</td><td>Cercle en pointillés = rien de prévu</td></tr>
+    <tr><td>Carnet de recettes</td><td>Demi-largeur, carré</td><td>Idem carte</td><td>Illustration « cloche » sur <code>band</code></td></tr>
+    <tr><td>Ingrédient d'une recette (et de la liste, #182 B1)</td><td>32 pt (44 pt en grande taille de texte)</td><td>Idem, sans ombre</td><td>Pas de vignette : la ligne reste alignée par la case à cocher</td></tr>
+  </table></div>
+  <p class="note">En sombre, la photo reste ivoire, puisque son fond est cuit dans l'image. On l'encadre comme un carreau et on la baisse de 8 % de luminosité (<code>.brightness(-0.08)</code> en SwiftUI, <code>ColorMatrix</code> en Compose). Le bandeau d'en-tête de recette passe à <code>#EBE3D6</code>. Aucun texte n'est jamais posé sur une photo.</p>
+
+  <h2 id="contrastes">Contrastes (calculés)</h2>
+  <p class="note">Ratios WCAG 2.x, calculés dans cette page à partir des valeurs des jetons (même formule que <code>design/tokens-ticket-v2.json</code>). Seuil AA : 4,5:1 pour le texte, 3:1 pour les contours de contrôles (<code>outline</code>). Les couleurs des illustrations sont décoratives : elles ne portent jamais seules une information.</p>
+  <div class="tablewrap" id="ratios"></div>
+
+  <h2 id="reco">Recommandation</h2>
+  <div class="reco" id="recotext">
+    <h3>Direction A « Marché »</h3>
+    <ul>
+      <li><b>Elle donne faim sans fatiguer.</b> Le fond crème, le rouge tomate et le vert herbe évoquent le marché. Les cartes blanches laissent toute la place aux plats.</li>
+      <li><b>Elle accueille les photos de #182 telles quelles.</b> Le crème <code>#FBF3E6</code> et le carreau ivoire <code>#FFF7E8</code> sont voisins : les photos s'y fondent, en clair comme dans le bandeau de recette.</li>
+      <li><b>C'est la plus simple à construire des deux côtés.</b> Les illustrations en aplats sans contour s'exportent proprement en vecteurs : <i>Preserve Vector Data</i> dans Xcode, <code>VectorDrawable</code> sous Android. Leur variante sombre passe par les apparences de l'asset et par <code>drawable-night</code>. Les cartes à rayon de 20 sont natives (<code>RoundedRectangle</code>, <code>RoundedCornerShape</code>).</li>
+      <li><b>Elle cohabite avec le ticket.</b> Le passage en magasin change d'ambiance, du marché au ticket de caisse, et ce changement a du sens. Le vert herbe de la cuisine sert de couleur « prêt » dans les deux mondes.</li>
+      <li><b>Ce qu'on prend aux autres directions.</b> De B, la typographie à empattement pour les titres de recette en option, et le récapitulatif « Recette terminée ». De C, la case cochée en forme de cookie sous Android (<code>MaterialShapes.Cookie9Sided</code>), qui reste discrète.</li>
+    </ul>
+    <p class="note"><b>B « Cahier »</b> est la plus élégante, mais elle est sobre. Elle donne moins « envie » au premier regard, et le trait fin des illustrations souffre en petite taille. <b>C « Gourmand »</b> est la plus joyeuse, mais les blocs de couleur par jour se disputent l'attention avec les photos, et elle s'éloigne le plus du ticket.</p>
+  </div>
+
+  <h2 id="faisabilite">Faisabilité et jetons</h2>
+  <ul>
+    <li><b>Mêmes noms des deux côtés.</b> Les jetons proposés sont dans <code>design/202-tokens-proposition.json</code> : <code>kitchen.color.*</code>, <code>kitchen.radius.*</code>, <code>kitchen.photo.*</code>, <code>kitchen.illustration.*</code> et <code>kitchen.type.*</code>. Les fichiers de jetons existants ne changent pas. Le mode courses reste sur <code>ticketFile</code>.</li>
+    <li><b>Composants partagés</b> (mêmes noms) : <code>DishCard</code>, <code>WeekStrip</code>, <code>TonightCard</code>, <code>RecipeHeader</code>, <code>IngredientRow</code>, <code>StepRow</code>, <code>RecipeDoneView</code>, <code>KitchenIllustration</code> (cas : <code>home</code>, <code>emptyCalendar</code>, <code>freeEvening</code>, <code>recipeDone</code>, <code>noPhoto</code>) et <code>ProductPhoto</code> (#182).</li>
+    <li><b>iOS</b> : <code>TabView</code> en Liquid Glass sur iOS 26 (repli <code>.regularMaterial</code> sur iOS 18), <code>ScrollView</code> et <code>LazyVStack</code> pour les cartes, <code>ViewThatFits</code> pour la carte « Ce soir » en grande taille de texte, et <code>@ScaledMetric</code> pour les vignettes.</li>
+    <li><b>Android</b> : <code>NavigationBar</code>, <code>LazyColumn</code>, <code>FlowRow</code> pour les ingrédients et les métadonnées, <code>ExtendedFloatingActionButton</code> et <code>HorizontalFloatingToolbar</code>. Les tailles en <code>sp</code> suivent l'échelle de police, et les cibles font 48 dp minimum.</li>
+    <li><b>Mouvement</b> : pas d'animation en boucle. L'illustration de fin de recette apparaît avec <code>motion.celebration</code> (700 ms) ; avec Réduire les animations, c'est un fondu de 150 ms.</li>
+    <li><b>Ce qui reste à décider</b> : la barre d'onglets (question 2) et le badge « Cuisiné », qui viendrait de l'état local des coches (#184) et non du serveur.</li>
+  </ul>
+
+  <h2 id="questions">Questions ouvertes</h2>
+  <ol>
+    <li><b>Direction</b> : A « Marché » (recommandée), B « Cahier », C « Gourmand », ou un mélange ?</li>
+    <li><b>Navigation</b> : passer à une barre d'onglets (Aujourd'hui · Menus · Recettes · Listes) à la place de « Mes listes » plus la feuille Menus ? C'est ce que montre la maquette.</li>
+    <li><b>Deux ambiances</b> : garder le ticket bleu pour le mode courses et la cuisine chaude ailleurs, ou réchauffer aussi le ticket (accent tomate au lieu du bleu) ?</li>
+    <li><b>Carnet de recettes</b> : il ne contient que les recettes déjà prévues dans un calendrier. Faut-il pouvoir y garder des recettes hors calendrier ? Cela demanderait un changement côté serveur.</li>
+    <li><b>Badge « Cuisiné »</b> sur les jours passés : il viendrait des coches locales (#184), donc il serait propre à chaque téléphone. Est-ce acceptable ?</li>
+    <li><b>Photos en sombre</b> : le carreau ivoire légèrement assombri vous convient-il, ou faut-il demander à #182 une variante détourée ?</li>
+  </ol>
+</main>
+
+<script>
+// ===== Données de démonstration (aucune donnée personnelle) =====
+const C_=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#clay)"/>`;
+const E_=(x,y,rx,ry,c,rot)=>{const t=rot?` transform="rotate(${rot} ${x} ${y})"`:'';return `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}"${t}/><ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#clay)"${t}/>`};
+const P_=(d,c)=>`<path d="${d}" fill="${c}"/><path d="${d}" fill="url(#clay)"/>`;
+const shadow=(w=32)=>`<ellipse cx="50" cy="82" rx="${w}" ry="5" fill="#5a3a1a" opacity=".16"/>`;
+const bowl=(b,f,top='')=>shadow(30)+P_('M17 52 Q19 82 50 82 Q81 82 83 52 Z',b)+E_(50,52,33,9,b)+E_(50,52,29,7,f)+top;
+const plate=(food)=>shadow(38)+E_(50,66,38,12,'#F1EAE0')+E_(50,64,29,8,'#FBF8F3')+food;
+// « Photos » de remplacement, dans le style D de #182 : carré ivoire, sujet centré, modelé doux
+const PHOTOS={
+  curry:bowl('#C9653A','#E8A23A',C_(40,50,3.2,'#F3DCA6')+C_(47,54,3.2,'#F3DCA6')+C_(58,49,3.2,'#F3DCA6')+E_(52,48,5,2.4,'#4E8A3A',-20)+E_(62,54,5,2.4,'#4E8A3A',25)+E_(36,55,4.5,2.2,'#4E8A3A',10)),
+  pates:plate(P_('M28 62 Q30 46 50 44 Q70 46 72 62 Q50 70 28 62Z','#F2C56B')+P_('M38 54 Q42 44 52 45 Q62 46 63 55 Q50 60 38 54Z','#D2452B')+E_(52,47,5,2.6,'#3F8A3A',-30)+E_(58,50,4,2,'#3F8A3A',30)),
+  soupe:bowl('#EDE5D8','#E98A2E',`<path d="M38 51 q12 -6 24 0" stroke="#FFF3DF" stroke-width="3" fill="none" stroke-linecap="round"/>`+C_(55,54,1.8,'#5E7A3A')+C_(44,55,1.8,'#5E7A3A')),
+  gratin:shadow(36)+P_('M14 50 h72 v18 q0 12 -12 12 h-48 q-12 0 -12 -12z','#B8562E')+P_('M18 50 h64 v6 q-32 6 -64 0z','#E9B25A')+E_(50,50,34,8,'#E9B25A')+C_(36,49,4,'#86AC4E')+C_(52,51,4,'#86AC4E')+C_(66,48,4,'#86AC4E')+C_(44,47,2,'#C47A2E')+C_(60,53,2,'#C47A2E'),
+  quiche:shadow(36)+E_(50,60,36,15,'#D9A055')+E_(50,56,30,11,'#F2D27A')+`<g fill="none" stroke="#7FA64A" stroke-width="2.6">`+'<circle cx="38" cy="55" r="4"/><circle cx="52" cy="58" r="4"/><circle cx="62" cy="52" r="4"/><circle cx="46" cy="51" r="3"/></g>',
+  poulet:plate(C_(31,60,7,'#E8C26A')+C_(70,61,7,'#E8C26A')+E_(50,54,22,14,'#C8782F')+E_(35,50,7,5,'#B5662A',-30)+E_(65,50,7,5,'#B5662A',30)),
+  compote:bowl('#EDE5D8','#E9C97A',C_(50,50,2,'#8A4A20')+E_(58,49,6,2,'#8A4A20',15)),
+  pois:shadow(26)+[[40,62],[50,60],[60,63],[45,52],[56,52],[50,44],[36,54],[64,54]].map(([x,y])=>C_(x,y,8,'#E9C98A')).join(''),
+  coco:shadow(22)+P_('M32 34 h36 v42 q-18 6 -36 0z','#F2EDE4')+E_(50,34,18,5,'#D8D2C8'),
+  oignon:shadow(22)+P_('M50 28 Q70 50 66 66 Q60 80 50 80 Q40 80 34 66 Q30 50 50 28Z','#C98B4A')+`<path d="M50 28 q-2 -6 2 -10" stroke="#7FA64A" stroke-width="2.5" fill="none" stroke-linecap="round"/>`,
+  ail:shadow(20)+P_('M50 34 Q68 50 64 68 Q58 80 50 79 Q42 80 36 68 Q32 50 50 34Z','#F3E9D8')+`<path d="M50 40 v36 M43 48 q-3 14 1 28 M57 48 q3 14 -1 28" stroke="#E0D2BA" stroke-width="1.5" fill="none"/>`,
+  tomates:bowl('#EDE5D8','#D23F28',C_(42,50,3,'#E8573C')+C_(55,53,3,'#B9321F')+C_(60,48,2.6,'#E8573C')),
+  epinards:shadow(26)+E_(42,58,18,9,'#3F7F35',-30)+E_(58,56,18,9,'#4E8F3E',25)+E_(50,48,16,8,'#5A9C48',-80),
+  epice:bowl('#EDE5D8','#E0A12A'),
+  riz:bowl('#EDE5D8','#FBF8F1',C_(44,50,1.4,'#E2D8C6')+C_(54,52,1.4,'#E2D8C6')+C_(50,48,1.4,'#E2D8C6')),
+};
+const photo=(k,cls='')=>`<span class="ph ${cls}" role="img" aria-label="Photo : ${k}"><svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#FFF7E8"/>${PHOTOS[k]}</svg></span>`;
+
+// ===== Illustrations : formes à classes f1..f5 (couleur et contour fixés par la direction) =====
+const ILL={
+  home:`<svg class="il" viewBox="0 0 120 90" aria-hidden="true">
+    <path class="ln" d="M32 50 C32 16 88 16 88 50"/>
+    <rect class="f2" x="74" y="14" width="9" height="40" rx="4" transform="rotate(18 78 34)"/>
+    <path class="f2" d="M86 14 q10 -6 14 2 q-8 2 -12 8z"/>
+    <ellipse class="f3" cx="44" cy="40" rx="20" ry="7" transform="rotate(-28 44 40)"/>
+    <circle class="f1" cx="60" cy="44" r="11"/><path class="f2" d="M56 34 l4 3 l4 -3 l-1 4 l-3 1z"/>
+    <circle class="f1" cx="76" cy="47" r="8"/>
+    <path class="f5" d="M18 48 H102 L94 84 H26 Z"/>
+    <path class="ln" d="M24 60 H96 M27 72 H93"/>
+    <path class="f2" d="M100 70 q10 -10 16 -4 q-6 8 -16 4z"/>
+  </svg>`,
+  emptyCalendar:`<svg class="il" viewBox="0 0 170 120" aria-hidden="true">
+    <rect class="f4" x="92" y="12" width="64" height="70" rx="8"/>
+    <rect class="f1" x="92" y="12" width="64" height="16" rx="8"/><rect class="f1" x="92" y="20" width="64" height="8"/>
+    <g class="dot"><circle cx="104" cy="40" r="2.4"/><circle cx="116" cy="40" r="2.4"/><circle cx="128" cy="40" r="2.4"/><circle cx="140" cy="40" r="2.4"/><circle cx="104" cy="52" r="2.4"/><circle cx="116" cy="52" r="2.4"/><circle cx="128" cy="52" r="2.4"/><circle cx="104" cy="64" r="2.4"/></g>
+    <circle class="f2" cx="140" cy="64" r="7"/>
+    <path class="ln" d="M52 40 c-6 -8 6 -12 0 -20 M68 38 c-6 -8 6 -12 0 -20 M84 40 c-6 -8 6 -10 0 -16"/>
+    <path class="f1" d="M26 58 H112 V86 Q112 104 94 104 H44 Q26 104 26 86 Z"/>
+    <rect class="f5" x="16" y="62" width="14" height="8" rx="4"/><rect class="f5" x="108" y="62" width="14" height="8" rx="4"/>
+    <ellipse class="f4" cx="69" cy="56" rx="48" ry="8"/>
+    <rect class="f5" x="62" y="44" width="14" height="8" rx="4"/>
+    <path class="f3" d="M128 96 l26 -10 q6 2 2 8 z"/><path class="f2" d="M152 86 q6 -8 12 -4 q-4 6 -10 6z"/>
+    <ellipse class="f2" cx="16" cy="100" rx="10" ry="5" transform="rotate(-30 16 100)"/>
+  </svg>`,
+  recipeDone:`<svg class="il" viewBox="0 0 180 120" aria-hidden="true">
+    <path class="ln" d="M70 34 c-6 -8 6 -12 0 -20 M90 30 c-6 -8 6 -12 0 -20 M110 34 c-6 -8 6 -12 0 -20"/>
+    <ellipse class="f4" cx="90" cy="88" rx="62" ry="18"/>
+    <ellipse class="f3" cx="90" cy="84" rx="44" ry="11"/>
+    <path class="f1" d="M60 82 Q62 54 90 52 Q118 54 120 82 Q90 90 60 82Z"/>
+    <ellipse class="f2" cx="84" cy="56" rx="9" ry="4.5" transform="rotate(-25 84 56)"/>
+    <ellipse class="f2" cx="98" cy="58" rx="7" ry="3.5" transform="rotate(30 98 58)"/>
+    <path class="ln" d="M14 64 v40 M10 64 v12 q4 6 8 0 v-12 M166 64 v40 M166 64 q8 8 0 22"/>
+    <path class="f3" d="M34 24 l3 7 l7 1 l-5 5 l1 7 l-6 -3 l-6 3 l1 -7 l-5 -5 l7 -1z"/>
+    <circle class="f1" cx="150" cy="28" r="4"/><rect class="f2" x="140" y="44" width="7" height="7" rx="2" transform="rotate(20 143 47)"/>
+    <circle class="f2" cx="40" cy="52" r="3"/><rect class="f1" x="22" y="40" width="6" height="6" rx="2" transform="rotate(-15 25 43)"/>
+  </svg>`,
+  freeEvening:`<svg class="il" viewBox="0 0 48 32" aria-hidden="true">
+    <path class="f3" d="M20 4 a12 12 0 1 0 12 18 a10 10 0 1 1 -12 -18z"/>
+    <path class="f1" d="M38 6 l1.5 3 l3 .5 l-2.2 2 l.6 3 l-2.9 -1.6 l-2.9 1.6 l.6 -3 l-2.2 -2 l3 -.5z"/>
+    <circle class="dot" cx="42" cy="24" r="1.6"/>
+  </svg>`,
+  noPhoto:`<svg class="il" viewBox="0 0 120 90" aria-hidden="true">
+    <path class="f3" d="M22 66 Q22 30 60 28 Q98 30 98 66 Z"/>
+    <circle class="f5" cx="60" cy="24" r="5"/>
+    <path class="ln" d="M36 52 q6 -14 18 -16"/>
+    <rect class="f4" x="12" y="66" width="96" height="8" rx="4"/>
+  </svg>`,
+};
+
+// Icônes de trait (onglets, métadonnées)
+const IC={
+  today:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>',
+  menus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  recipes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>',
+  lists:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  people:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg>',
+  fire:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  fwd:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+  more:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  cart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg>',
+  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+  calendar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+};
+
+const sbar=()=>`<div class="sbar"><span>18:42</span><span class="island"></span><span>●●● ▮</span></div>`;
+const tabbar=(on)=>`<nav class="tabbar glass" aria-label="Onglets">${[['today',"Aujourd'hui"],['menus','Menus'],['recipes','Recettes'],['lists','Listes']].map(([k,l])=>`<span class="tab ${k===on?'on':''}">${IC[k]}<span>${l}</span></span>`).join('')}</nav>`;
+const ringSvg=(n,t)=>{const r=9,c=2*Math.PI*r,v=c*n/t;return `<svg class="ring" viewBox="0 0 22 22"><circle cx="11" cy="11" r="${r}" fill="none" stroke="var(--line)" stroke-width="3"/><circle cx="11" cy="11" r="${r}" fill="none" stroke="var(--herb)" stroke-width="3" stroke-dasharray="${v} ${c}" transform="rotate(-90 11 11)" stroke-linecap="round"/></svg>`};
+
+const WEEK=[
+  {d:'L',n:8,k:'soupe',past:true},{d:'M',n:9,k:'pates',past:true},{d:'M',n:10,k:'curry',today:true},
+  {d:'J',n:11,k:'gratin'},{d:'V',n:12},{d:'S',n:13,k:'quiche'},{d:'D',n:14,k:'poulet'}];
+
+// ===== Écrans des nouvelles directions =====
+const NEW={
+home:()=>`${sbar()}<div class="scroll">
+  <header class="hhead"><div class="hello"><span class="eyebrow">Bonsoir</span><h1 class="t-title">Mercredi<br>10 décembre</h1></div>
+    <span class="hill">${ILL.home}</span><span class="avatar" aria-label="Compte">C</span></header>
+  <section class="tonight card"><div class="top">${photo('curry')}<div><span class="kicker">CE SOIR</span><h2 class="t-title">Curry de pois chiches</h2>
+    <div class="meta">35 min · 4 parts</div><div style="margin-top:6px"><span class="chip ok">${IC.check.replace('<svg','<svg width="11" height="11"')} Prêt à cuisiner</span></div></div></div>
+    <div class="actions"><span class="btn primary">Cuisiner</span><span class="btn tonal">Demain</span></div></section>
+  <h3 class="sec">Cette semaine <a>Menus</a></h3>
+  <div class="weekstrip">${WEEK.map(w=>`<span class="wd ${w.today?'today':''} ${w.past?'past':''}">${w.d}<b>${w.n}</b>${w.k?photo(w.k,'round'):'<i class="nothing"></i>'}</span>`).join('')}</div>
+  <section class="shop card">${IC.cart.replace('<svg','<svg width="26" height="26" style="color:var(--herb);flex:none"')}<div class="grow"><b>Courses du week-end</b><div class="meta">12 sur 30 articles · liste partagée</div><div class="bar"><i style="width:40%"></i></div></div><span class="ibtn" aria-label="Ouvrir">${IC.fwd}</span></section>
+  <h3 class="sec">Mes listes</h3>
+  <div class="card lists"><div class="lrow"><span class="grow"><b>Courses du week-end</b><div class="meta">30 articles</div></span><span class="avatars"><span class="avatar">C</span><span class="avatar">M</span></span></div>
+  <div class="lrow"><span class="grow"><b>Pharmacie</b><div class="meta">3 articles</div></span></div></div>
+  </div><div class="fade"></div>${tabbar('today')}`,
+
+week:()=>`${sbar()}<div class="scroll">
+  <div class="mtop"><h1 class="t-title"><span class="cal">Menus du foyer ▾</span>Cette semaine</h1><span class="avatars"><span class="avatar">C</span><span class="avatar">M</span></span><span class="ibtn" aria-label="Actions du calendrier">${IC.more}</span></div>
+  <div class="weeknav"><span class="ibtn" aria-label="Semaine précédente">${IC.back}</span><span>8 – 14 décembre</span><span class="ibtn" aria-label="Semaine suivante">${IC.fwd}</span></div>
+  <div class="past">${IC.fwd.replace('<svg','<svg width="12" height="12" style="transform:rotate(90deg)"')} Lun. et mar. · 2 plats cuisinés</div>
+  <div class="day c1"><div class="dayh"><h2 class="t-title">Mercredi 10</h2><span class="rel">CE SOIR</span></div>
+    <div class="dish card">${photo('curry')}<div class="grow"><div class="name">Curry de pois chiches</div><div class="meta">35 min · 4 parts</div><span class="chip ok">Prêt à cuisiner</span></div></div></div>
+  <div class="day c2"><div class="dayh"><h2 class="t-title">Jeudi 11</h2></div>
+    <div class="dish card">${photo('gratin')}<div class="grow"><div class="name">Gratin de courgettes</div><div class="meta">50 min · 4 parts</div><span class="chip ok">Prêt à cuisiner</span></div></div>
+    <div class="dish card">${photo('compote')}<div class="grow"><div class="name">Compote de pommes</div><div class="meta">25 min · 4 parts</div><span class="chip ok">Prêt à cuisiner</span></div></div></div>
+  <div class="day"><div class="dayh"><h2 class="t-title">Vendredi 12</h2></div>
+    <div class="free">${ILL.freeEvening}<span><b style="color:var(--ink)">Soirée libre</b><br>Rien de prévu ce soir-là.</span></div></div>
+  <div class="day c3"><div class="dayh"><h2 class="t-title">Samedi 13</h2></div>
+    <div class="dish card">${photo('quiche')}<div class="grow"><div class="name">Quiche aux poireaux</div><div class="meta">1 h 05 · 6 parts</div><span class="chip buy">À acheter</span></div></div></div>
+  </div><div class="fade"></div><span class="btn primary fab">${IC.cart.replace('<svg','<svg width="16" height="16"')} Faire les courses</span>${tabbar('menus')}`,
+
+day:()=>`${sbar()}<div class="scroll">
+  <div class="dayhero"><div style="display:flex;gap:8px;margin-bottom:6px"><span class="ibtn" aria-label="Semaine">${IC.back}</span></div>
+    <div class="num">11</div><h1 class="t-title">Jeudi · décembre</h1><div class="meta">2 plats · courses faites</div><span class="hill" style="width:84px">${ILL.home}</span></div>
+  <article class="bigdish card">${photo('gratin','wide')}<div class="body"><span class="chip ok">Prêt à cuisiner</span><h2 class="t-title" style="margin-top:6px">Gratin de courgettes</h2>
+    <div class="meta">Prép. 20 min · cuisson 30 min · 4 parts</div><div class="actions"><span class="btn primary" style="flex:1">Cuisiner</span><span class="btn tonal">Parts</span></div></div></article>
+  <article class="bigdish card">${photo('compote','wide')}<div class="body"><h2 class="t-title">Compote de pommes</h2><div class="meta">25 min · 4 parts</div></div></article>
+  </div><div class="fade"></div>${tabbar('menus')}`,
+
+empty:()=>`${sbar()}<div class="scroll"><div class="mtop"><h1 class="t-title">Menus</h1></div>
+  <div class="empty"><span class="hero">${ILL.emptyCalendar}</span><h2 class="t-title">Votre semaine en un coup d'œil</h2>
+    <p>Créez un calendrier, puis laissez votre agent y proposer des recettes. Les courses se préparent toutes seules.</p>
+    <span class="btn primary">Créer un calendrier</span><span class="btn tonal">Connecter mon agent</span>
+    <div class="steps3"><div><b>1</b>Un calendrier, partagé ou non</div><div><b>2</b>L'agent propose les plats</div><div><b>3</b>La liste de courses suit</div></div></div>
+  </div>${tabbar('menus')}`,
+
+recipe:()=>`${sbar()}<div class="scroll">
+  <div class="rhero">${photo('curry')}<div class="navb"><span class="ibtn" aria-label="Fermer">${IC.close}</span><span class="ibtn" aria-label="Plus d'options">${IC.more}</span></div></div>
+  <h1 class="t-title rtitle">Curry de pois chiches</h1>
+  <div class="rmeta"><span>${IC.clock} Prép. 15 min</span><span>${IC.fire} Cuisson 20 min</span><span>${IC.people} 4 parts</span></div>
+  <div class="rsec"><h2 class="t-title">Ingrédients</h2><span class="prog">${ringSvg(5,8)} 5 sur 8</span></div>
+  <div class="card inglist">
+  ${[['pois','Pois chiches cuits','530 g',1],['coco','Lait de coco','400 ml',1],['oignon','Oignon','1',1],['ail','Ail','2 gousses',1],['tomates','Tomates concassées','400 g',1],['epinards','Épinards frais','150 g',0],['epice','Curry en poudre','10 g',0],['riz','Riz basmati','300 g',0]]
+    .map(([k,n,q,on])=>`<div class="ing ${on?'on':''}"><span class="cb ${on?'on':''}" role="checkbox" aria-checked="${!!on}">${on?IC.check:''}</span>${photo(k)}<span class="nm">${n}</span><span class="q">${q}</span></div>`).join('')}
+  </div></div><div class="fade"></div>
+  <div class="bottombar glass"><span class="btn tonal">Parts</span><span class="btn primary">Aux étapes</span></div>`,
+
+steps:()=>`${sbar()}<div class="scroll" style="padding-top:6px">
+  <div class="mtop"><span class="ibtn" aria-label="Fermer">${IC.close}</span><h1 class="t-title" style="font-size:1.15em">Curry de pois chiches</h1><span class="ibtn" aria-label="Plus d'options">${IC.more}</span></div>
+  <div class="rsec"><h2 class="t-title">Ingrédients</h2><span class="prog">${ringSvg(8,8)} 8 sur 8</span></div>
+  <div class="rsec"><h2 class="t-title">Étapes</h2><span class="prog">${ringSvg(2,5)} 2 sur 5</span></div>
+  ${[['Émincer l’oignon et l’ail.','done'],['Les faire revenir 5 min dans une sauteuse avec un filet d’huile et le curry.','done'],
+     ['Ajouter les tomates, le lait de coco et les pois chiches égouttés. Laisser mijoter 15 min.','cur'],['Pendant ce temps, cuire le riz.',''],['Hors du feu, incorporer les épinards. Servir avec le riz.','']]
+    .map(([t,s],i)=>`<div class="step ${s}" role="checkbox" aria-checked="${s==='done'}"><span class="n">${s==='done'?IC.check.replace('<svg','<svg width="13" height="13"'):i+1}</span><span class="tx">${s==='cur'?'<span class="lbl">EN COURS</span>':''}${t}</span></div>`).join('')}
+  </div><div class="fade"></div>
+  <div class="bottombar glass"><span class="btn tonal">Précédente</span><span class="btn primary">Étape faite</span></div>`,
+
+done:()=>`${sbar()}<div class="scroll"><div class="mtop"><span class="ibtn" aria-label="Fermer">${IC.close}</span><span style="flex:1"></span><span class="ibtn" aria-label="Plus d'options">${IC.more}</span></div>
+  <div class="done"><span class="hero">${ILL.recipeDone}</span><h1 class="t-title">Recette terminée</h1><p class="sub">Bon appétit !</p>
+    <div class="recap"><div><b>8/8</b>ingrédients</div><div><b>5/5</b>étapes</div><div><b>35</b>minutes</div></div>
+    <p class="note2">Les coches restent jusqu’à « Recommencer ».</p>
+    <div class="mini card">${photo('gratin')}<span style="flex:1"><span class="meta">Demain soir</span><br><b>Gratin de courgettes</b></span>${IC.fwd.replace('<svg','<svg width="16" height="16"')}</div>
+    <span class="btn primary">Retour au menu</span><span class="btn tonal">Recommencer</span></div></div>`,
+
+catalog:()=>`${sbar()}<div class="scroll"><div class="mtop"><h1 class="t-title">Recettes</h1></div>
+  <div class="search">${IC.search}<span>Chercher une recette, un ingrédient</span></div>
+  <div class="chips"><span class="fchip on">Cette semaine · 7</span><span class="fchip">Prêtes</span><span class="fchip">Déjà cuisinées</span><span class="fchip">Toutes</span></div>
+  <div class="rgrid">
+   ${[['curry','Curry de pois chiches','35 min · 4 parts','<span class="chip ok tagd">Ce soir</span>'],['gratin','Gratin de courgettes','50 min · 4 parts','<span class="chip ok tagd">Jeu.</span>'],
+      ['quiche','Quiche aux poireaux','1 h 05 · 6 parts','<span class="chip buy tagd">Sam.</span>'],[null,'Velouté de châtaignes','30 min · 4 parts','<span class="chip done tagd">Pas de photo</span>'],
+      ['pates','Pâtes tomate basilic','25 min · 4 parts','<span class="chip done tagd">✓ Cuisiné</span>'],['poulet','Poulet rôti','1 h 30 · 6 parts','<span class="chip buy tagd">Dim.</span>']]
+     .map(([k,n,m,t])=>`<div class="rc card">${k?photo(k):`<span class="noimg">${ILL.noPhoto}</span>`}<span class="name">${n}</span><span class="meta">${m}</span>${t}</div>`).join('')}
+  </div></div><div class="fade"></div>${tabbar('recipes')}`,
+};
+
+// ===== Écrans « Avant » (existant, résumé fidèle) =====
+const AVANT={
+home:()=>`${sbar()}<div class="scroll avant-ticket" style="padding-top:4px">
+  <div class="navrow"><span>Se connecter</span><span>📅 ⓘ</span></div><div class="lt" style="font-family:-apple-system,system-ui">Mes listes</div>
+  <div style="background:var(--card);border-radius:8px;padding:2px 12px">
+   <div style="padding:12px 0;border-bottom:1px dashed var(--inkMuted)"><b>Courses du week-end</b><div style="color:var(--inkMuted);font-size:11px">30 articles · partagée</div></div>
+   <div style="padding:12px 0"><b>Pharmacie</b><div style="color:var(--inkMuted);font-size:11px">3 articles</div></div></div>
+  </div><div style="position:absolute;left:14px;right:14px;bottom:22px;min-height:40px;border-radius:10px;background:var(--accent);color:var(--onAccent);display:flex;align-items:center;justify-content:center;font-weight:700">+ Nouvelle liste</div>`,
+week:()=>`${sbar()}<div class="sys"><div class="sheettop"><div class="navrow"><span>Fermer</span><b>Mes menus</b><span>⋯</span></div>
+  <div class="grp"><div class="c"><span>Calendrier</span><span class="sec2">Menus du foyer ⌃</span></div></div>
+  <div class="grp"><div class="c"><span>Semaine du</span><span class="sec2">8 déc. 2026</span></div><div class="c" style="color:var(--accent)"><span>‹ Précédente</span><span>Suivante ›</span></div></div>
+  <div class="gh">mercredi 10 décembre</div><div class="grp"><div class="c" style="display:block">Curry de pois chiches<div class="sec2">4 parts</div><div style="font-size:11px">✓ Prêt à cuisiner</div></div></div>
+  <div class="gh">jeudi 11 décembre</div><div class="grp"><div class="c" style="display:block">Gratin de courgettes<div class="sec2">4 parts</div></div><div class="c" style="display:block">Compote de pommes<div class="sec2">4 parts</div></div></div>
+  <div class="gh">vendredi 12 décembre</div><div class="grp"><div class="c sec2">Aucun plat</div></div>
+  <div class="gh">samedi 13 décembre</div><div class="grp"><div class="c" style="display:block">Quiche aux poireaux<div class="sec2">6 parts</div></div></div>
+  </div><div style="position:absolute;left:0;right:0;bottom:0;height:56px;background:var(--sysCell);border-top:.5px solid var(--sep);display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:13px">🛒 Faire les courses</div></div>`,
+day:()=>`${sbar()}<div class="missing"><div><b>Pas de vue jour</b>Un jour n'est qu'une section de la liste de la semaine.</div></div>`,
+empty:()=>`${sbar()}<div class="sys"><div class="sheettop"><div class="navrow"><span>Fermer</span><b>Mes menus</b><span>⋯</span></div>
+  <div style="text-align:center;margin-top:150px;color:var(--sysSec)"><div style="font-size:40px">📅</div><div style="font-size:18px;font-weight:700;color:var(--ink);margin:6px 0">Vos menus</div><div style="font-size:12.5px;padding:0 20px">Créez un calendrier, puis connectez votre agent pour y ajouter des recettes.</div></div></div></div>`,
+recipe:()=>`${sbar()}<div class="sys"><div class="sheettop"><div class="navrow"><span></span><b>Curry de pois chiches</b><span>Fermer</span></div>
+  <div class="grp"><div class="c">4 parts</div></div><div class="gh">Ingrédients</div><div class="grp">
+  ${[['Pois chiches cuits','530 g'],['Lait de coco','400 ml'],['Oignon','1 pièce(s)'],['Ail','2 pièce(s)'],['Tomates concassées','400 g'],['Épinards frais','150 g'],['Curry en poudre','10 g'],['Riz basmati','300 g']].map(([n,q])=>`<div class="c"><span>${n}</span><span class="sec2">${q}</span></div>`).join('')}
+  </div><div class="gh">Préparation</div><div class="grp"><div class="c">1. Émincer l’oignon et l’ail.</div></div></div></div>`,
+steps:()=>`${sbar()}<div class="sys"><div class="sheettop"><div class="navrow"><span></span><b>Curry de pois chiches</b><span>Fermer</span></div>
+  <div class="gh">Préparation</div><div class="grp">
+  ${['Émincer l’oignon et l’ail.','Les faire revenir 5 min dans une sauteuse avec un filet d’huile et le curry.','Ajouter les tomates, le lait de coco et les pois chiches égouttés. Laisser mijoter 15 min.','Pendant ce temps, cuire le riz.','Hors du feu, incorporer les épinards. Servir avec le riz.'].map((t,i)=>`<div class="c">${i+1}. ${t}</div>`).join('')}
+  </div><div style="font-size:11px;color:var(--sysSec);padding:0 6px">Sous Android, cases à cocher et compteurs « Étapes 2/5 » (#184), en texte seul.</div></div></div>`,
+done:()=>`${sbar()}<div class="sys"><div class="sheettop"><div class="navrow"><span></span><b>Curry de pois chiches</b><span>✕</span></div>
+  <div class="grp" style="padding:14px 12px"><div style="font-size:15px;font-weight:700">Recette terminée</div><div>Bon appétit !</div><div class="sec2" style="font-size:11px">Les coches restent jusqu’à « Recommencer ».</div><div style="color:var(--accent);margin-top:8px">Recommencer</div></div>
+  <div style="font-size:11px;color:var(--sysSec);padding:0 6px">Android (#184). Sous iOS, pas encore d'état « terminée ».</div></div></div>`,
+catalog:()=>`${sbar()}<div class="missing"><div><b>Pas de carnet de recettes</b>On retrouve une recette en revenant au jour où elle est prévue.</div></div>`,
+};
+
+const SCREENS=[
+  ['home','Accueil','Répond à « qu’est-ce qu’on mange ce soir ? » : plat du jour, semaine, courses en cours, puis les listes.'],
+  ['week','Calendrier des menus : semaine','Une carte par plat avec photo, durée, parts et état. Les jours passés sont repliés, un jour vide est une « soirée libre », et « Faire les courses » est toujours visible.'],
+  ['day','Calendrier des menus : jour','Nouveau : on arrive ici en touchant un jour de la bande (accueil) ou son titre (semaine).'],
+  ['empty','Calendrier des menus : état vide','Illustration, promesse en une phrase, deux actions et les trois temps du fonctionnement.'],
+  ['recipe','Recette : ingrédients (en cours)','Photo en tête, durée et parts. Une case de 22 px dans une ligne de 44 pt, et la vignette de l’ingrédient (#182).'],
+  ['steps','Recette : étapes (en cours)','Étapes faites barrées, étape en cours mise en avant. La barre basse « Étape faite » se tient à une main.'],
+  ['done','Recette terminée','Une récompense : illustration, récapitulatif, le plat du lendemain, puis « Recommencer ».'],
+  ['catalog','Carnet de recettes','Nouveau : toutes les recettes des menus, filtrées par semaine, prêtes ou déjà cuisinées.'],
+];
+const DIRS=[
+  ['marche','A · Marché'],['cahier','B · Cahier'],['gourmand','C · Gourmand']];
+
+// Forme « cookie » à 9 lobes (MaterialShapes.Cookie9Sided ; Shape personnalisée sous iOS)
+(function(){const pts=[];for(let i=0;i<180;i++){const a=i/180*2*Math.PI;const r=.46+.04*Math.cos(9*a);pts.push(`${(50+100*r*Math.cos(a)).toFixed(2)}% ${(50+100*r*Math.sin(a)).toFixed(2)}%`)}
+  document.documentElement.style.setProperty('--cookie',`polygon(${pts.join(',')})`)})();
+
+const phone=(dir,theme,html,{android=false,ax=false}={})=>`<div class="phone ${android?'android':''} ${ax?'ax':''}"><div class="screen d-${dir} ${theme}">${html}</div></div>`;
+const fig=(dir,theme,html,cap,opts)=>`<figure class="only-${theme}">${phone(dir,theme,html,opts)}<figcaption>${cap}</figcaption></figure>`;
+
+// Écrans
+const host=document.getElementById('screens');
+host.innerHTML=SCREENS.map(([id,title,note])=>`<section id="s-${id}"><h3>${title}</h3><p class="note">${note}</p>
+  ${['light','dark'].map(t=>`<div class="rowlabel only-${t}">${t==='light'?'Clair':'Sombre'}</div><div class="row only-${t}">
+    ${fig('avant',t,AVANT[id](),'<b>Avant</b> · existant')}
+    ${DIRS.map(([d,l])=>fig(d,t,NEW[id](),`<b>${l}</b>`)).join('')}
+  </div>`).join('')}</section>`).join('');
+
+// Grandes tailles et Android (direction A)
+document.getElementById('axrow').innerHTML=['light','dark'].map(t=>['home','recipe','week'].map(id=>`<figure class="only-${t}">${phone('marche',t,NEW[id](),{ax:true})}<figcaption><b>${SCREENS.find(s=>s[0]===id)[1]}</b> · AX3 · ${t==='light'?'clair':'sombre'}</figcaption></figure>`).join('')).join('');
+document.getElementById('androidrow').innerHTML=['light','dark'].map(t=>['home','week','recipe','done'].map(id=>`<figure class="only-${t}">${phone('marche',t,NEW[id](),{android:true})}<figcaption><b>${SCREENS.find(s=>s[0]===id)[1]}</b> · Android · ${t==='light'?'clair':'sombre'}</figcaption></figure>`).join('')).join('');
+
+// Cartes des directions
+const DESC={
+  marche:{ton:'Chaleureux, généreux, appétissant. Le marché du samedi matin.',pal:'Fond crème, cartes blanches, rouge tomate (action), vert herbe (« prêt »), safran (« à acheter »).',ill:'Aplats colorés sans contour, en en-tête d’accueil et de jour, et dans les états vides et la fin de recette. Les photos de #182 sont la vedette des cartes.',type:'Titres système arrondis (SF Pro Rounded, repli Roboto Flex), gras 800.'},
+  cahier:{ton:'Calme, éditorial, adulte. Le carnet de recettes de famille.',pal:'Papier, encre, terre cuite, olive. Des filets plutôt que des cartes.',ill:'Dessins au trait d’encre avec un lavis pâle, plus rares et plus petits. Photos encadrées d’un filet, comme collées.',type:'Titres à empattement (New York / Noto Serif), texte système.'},
+  gourmand:{ton:'Joyeux, expressif, ludique. L’affiche de bistrot pop.',pal:'Aubergine (action), safran, menthe et rose en grands aplats, un bloc de couleur par jour.',ill:'Autocollants à gros contour, en grand dans les en-têtes. Photos en forme de cookie (M3 Expressive).',type:'Titres système très gras (900), grandes tailles.'},
+};
+document.getElementById('dircards').innerHTML=DIRS.map(([d,l])=>{const x=DESC[d];return `<div class="panel"><h3>${l}</h3>
+  ${['light','dark'].map(t=>`<div class="ill-sample screen d-${d} ${t}" style="height:96px;border-radius:12px;position:relative">${ILL.home}${ILL.recipeDone}${photo('curry')}</div>`).join('')}
+  <p><b>Ton</b> : ${x.ton}</p><p><b>Palette</b> : ${x.pal}</p><p><b>Illustrations</b> : ${x.ill}</p><p><b>Typographie</b> : ${x.type}</p><div class="sw" data-sw="${d}"></div></div>`}).join('');
+document.querySelectorAll('.ill-sample .ph').forEach(p=>{p.style.width='80px';p.style.height='80px'});
+
+// ===== Contrastes, calculés depuis les variables CSS =====
+function hex2rgb(h){h=h.trim().replace('#','');return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255)}
+function lum(h){const [r,g,b]=hex2rgb(h).map(c=>c<=0.03928?c/12.92:Math.pow((c+0.055)/1.055,2.4));return .2126*r+.7152*g+.0722*b}
+function ratio(a,b){const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)}
+const PAIRS=[['ink','canvas','texte'],['ink','card','texte'],['inkMuted','canvas','texte secondaire'],['inkMuted','card','texte secondaire'],['accent','canvas','lien, kicker'],['accent','card','lien sur carte'],['onAccent','accent','bouton principal'],
+  ['herb','card','progression, coche (≥ 3)'],['onHerb','herb','coche'],['onHerbC','herbC','pastille « prêt »'],['onSaffronC','saffronC','pastille « à acheter »'],['onAccentC','accentC','bouton tonal, étape en cours'],['ink','accentC','texte sur étape en cours'],['ink','saffronC','carte safran (C)'],['ink','herbC','carte menthe (C)'],['outline','card','contour de case (≥ 3)'],['outline','canvas','pointillés, jour libre (≥ 3)']];
+const probe=document.createElement('div');probe.style.display='none';document.body.appendChild(probe);
+function vars(d,t){probe.className=`screen d-${d} ${t}`;const cs=getComputedStyle(probe);const o={};['canvas','card','ink','inkMuted','accent','onAccent','herb','onHerb','accentC','onAccentC','herbC','onHerbC','saffronC','onSaffronC','outline'].forEach(k=>o[k]=cs.getPropertyValue('--'+k).trim());return o}
+const fmt=r=>r.toFixed(2).replace('.',',');
+let rows='';PAIRS.forEach(([f,b,use])=>{rows+=`<tr><td><code>${f}</code> sur <code>${b}</code></td><td>${use}</td>`;
+  DIRS.forEach(([d])=>['light','dark'].forEach(t=>{const v=vars(d,t);const r=ratio(v[f],v[b]);const min=use.includes('≥ 3')?3:4.5;rows+=`<td class="num" style="${r<min?'color:#c00;font-weight:700':''}">${fmt(r)}:1</td>`}));rows+='</tr>'});
+document.getElementById('ratios').innerHTML=`<table><tr><th>Paire</th><th>Usage</th>${DIRS.map(([d,l])=>`<th>${l}<br>clair</th><th>${l}<br>sombre</th>`).join('')}</tr>${rows}</table>`;
+// Nuanciers
+DIRS.forEach(([d])=>{const el=document.querySelector(`[data-sw="${d}"]`);el.innerHTML=['light','dark'].map(t=>{const v=vars(d,t);return ['canvas','card','ink','accent','herb','saffronC','accentC','herbC'].map(k=>{const bg=v[k];const fg=lum(bg)>.35?'#1E1A16':'#FFF';return `<i style="background:${bg};color:${fg}" title="${t} ${k}">${k}<br>${bg}</i>`}).join('')}).join('')});
+
+// Affichage clair / sombre
+document.querySelectorAll('.toolbar [data-show]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.toolbar [data-show]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  const v=b.dataset.show;document.body.dataset.show=v==='both'?'':v}));
+document.getElementById('pagetheme').addEventListener('click',e=>{const on=document.documentElement.dataset.page!=='dark';document.documentElement.dataset.page=on?'dark':'';e.currentTarget.setAttribute('aria-pressed',on)});
+</script>
+</body>
+</html>
