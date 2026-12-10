@@ -188,7 +188,7 @@ struct RecipeDetail: View {
           store?.toggleIngredient(index, in: entry)
           ?? toggledLocally { $0.toggleIngredient(index) }
       } label: {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        checkRow {
           CheckMark(checked: checked)
           layout {
             Text(ingredient.name)
@@ -211,6 +211,15 @@ struct RecipeDetail: View {
     }
   }
 
+  /// Case puis texte d'une ligne à cocher. Texte agrandi : la case passe au-dessus, le texte prend toute la largeur.
+  /// À côté de la case (68 pt en AX5), « Tomates concassées » n'avait que 254 pt et « concassées » se coupait en plein
+  /// mot (audit AX5 « Text clipped », iOS 18, écran de 414 pt, run 48489660057).
+  private var checkRow: AnyLayout {
+    typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+      : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+  }
+
   @ViewBuilder
   private func stepRow(_ index: Int, _ step: MenuStep) -> some View {
     if cooking {
@@ -219,7 +228,7 @@ struct RecipeDetail: View {
       Button {
         progress = store?.toggleStep(index, in: entry) ?? toggledLocally { $0.toggleStep(index) }
       } label: {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        checkRow {
           CheckMark(checked: checked)
           // Étapes faites atténuées en gris secondaire, pas barrées : on relit parfois l'étape d'avant. Pas d'opacité à
           // 50 % comme dans la maquette : le gris secondaire à demi-opacité échoue à l'audit de contraste.
