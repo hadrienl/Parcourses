@@ -2,6 +2,8 @@ package fr.parcourses.feature.shopping
 
 import androidx.compose.runtime.Immutable
 import fr.parcourses.core.designsystem.ItemEditTarget
+import fr.parcourses.feature.shopping.recipes.ListRecipes
+import fr.parcourses.feature.shopping.recipes.RecipeSheetTarget
 import kotlinx.serialization.Serializable
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -136,6 +138,14 @@ data class ShoppingUiState(
     val accessLost: Boolean = false,
     /** Article ouvert dans le panneau de l'article (#110), `null` : panneau fermé. */
     val editing: ItemEditTarget? = null,
+    /** Recettes des articles (#181) : `null` sans cache pour cette liste. */
+    val listRecipes: ListRecipes? = null,
+    /** La liste vient d'un lot de menus : sans cache, le menu dit « Recettes indisponibles ». */
+    val listFromBatch: Boolean = false,
+    /** Recette ouverte dans la feuille, `null` : feuille fermée. */
+    val recipeSheet: RecipeSheetTarget? = null,
+    /** Astuce unique « Un doute sur un ingrédient ? » (#181). */
+    val showsRecipeTip: Boolean = false,
 ) {
     /** Articles ni cochés ni décidés : la feuille de fin demande s'il faut les garder. */
     val remainingCount: Int get() = toBuy.count { !it.isChecked } + notFound.size

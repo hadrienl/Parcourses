@@ -2,6 +2,7 @@ package fr.parcourses.app
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ import fr.parcourses.feature.lists.ListsViewModel
 import fr.parcourses.feature.lists.ReceivedInvitationsRoute
 import fr.parcourses.feature.lists.ShareListRoute
 import fr.parcourses.feature.lists.ShareListViewModel
+import fr.parcourses.feature.shopping.LocalRecipeContent
 import fr.parcourses.feature.shopping.ShoppingRoute
 import fr.parcourses.feature.shopping.ShoppingSummaryRoute
 import fr.parcourses.feature.shopping.ShoppingViewModel
@@ -331,6 +333,8 @@ fun ParcoursesNavHost(
                                     }
                                 },
                         )
+                    // Recettes de la liste (#181) chargées dès son ouverture en ligne, pour le magasin hors connexion.
+                    LaunchedEffect(key.listId) { container.listRecipes?.refresh(key.listId) }
                     ListDetailRoute(
                         viewModel = model,
                         onBack = { backStack.popIfTop(key.slot) },
@@ -463,12 +467,15 @@ fun ParcoursesNavHost(
                                     }
                                 },
                         )
-                    ShoppingRoute(
-                        viewModel = model,
-                        onBack = { backStack.popIfTop(key.slot) },
-                        onClose = { backStack.popIfTop(key.slot) },
-                        onFinished = { summary -> backStack.finishShopping(key.slot, summary) },
-                    )
+                    // Feuille de recette (#181) : le composant de recette de l'app, posé sur le mode courses.
+                    CompositionLocalProvider(LocalRecipeContent provides shoppingRecipeContent) {
+                        ShoppingRoute(
+                            viewModel = model,
+                            onBack = { backStack.popIfTop(key.slot) },
+                            onClose = { backStack.popIfTop(key.slot) },
+                            onFinished = { summary -> backStack.finishShopping(key.slot, summary) },
+                        )
+                    }
                     // Live Update : seulement avec un magasin (une visite à suivre).
                     if (key.storeId != null) {
                         NotificationPermissionPrompt(

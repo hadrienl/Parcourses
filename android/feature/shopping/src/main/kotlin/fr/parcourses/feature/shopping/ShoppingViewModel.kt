@@ -35,6 +35,13 @@ import fr.parcourses.core.sorting.PreparedStore
 import fr.parcourses.core.sorting.sortItems
 import fr.parcourses.feature.shopping.live.LiveUpdateSink
 import fr.parcourses.feature.shopping.live.ShoppingLiveState
+import fr.parcourses.feature.shopping.recipes.InMemoryRecipeTipMemory
+import fr.parcourses.feature.shopping.recipes.ListRecipes
+import fr.parcourses.feature.shopping.recipes.ListRecipesRefresh
+import fr.parcourses.feature.shopping.recipes.ListRecipesStore
+import fr.parcourses.feature.shopping.recipes.RecipeSheetTarget
+import fr.parcourses.feature.shopping.recipes.RecipeTipMemory
+import fr.parcourses.feature.shopping.recipes.recipeSheet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -79,6 +86,10 @@ class ShoppingDependencies(
     val accessNotices: Flow<List<AccessChange>> = emptyFlow(),
     /** Rôles réparés au lancement (#87) : attendu avant d'ouvrir la visite et de lire le rôle de la liste. */
     val rolesReady: suspend () -> Unit = {},
+    /** Recettes des articles (#181) : cache par liste ; `null` : pas de menu de recette (tests, app sans compte). */
+    val recipes: ListRecipesStore? = null,
+    /** Astuce unique « Un doute sur un ingrédient ? » (#181). */
+    val recipeTip: RecipeTipMemory = InMemoryRecipeTipMemory(),
 )
 
 /**
@@ -196,6 +207,14 @@ class ShoppingViewModel(
     /** Article ouvert dans le panneau de l'article (#110). */
     private var editing: ItemEditTarget? = null
 
+    /** Recettes des articles de la liste (#181), `null` tant qu'aucune réponse n'est en cache. */
+    private var listRecipes: ListRecipes? = null
+    private var listFromBatch = false
+
+    /** Recette ouverte dans la feuille (#181) : état d'interface, il survit à la rotation avec ce modèle. */
+    private var recipeTarget: RecipeSheetTarget? = null
+    private var recipesJob: Job? = null
+
     init {
         viewModelScope.launch { remaps.collect { remap -> lock.withLock { apply(remap) } } }
         viewModelScope.launch {
@@ -264,7 +283,82 @@ class ShoppingViewModel(
         }
         publish(loaded = true)
         observeExternalChanges()
+        loadRecipes()
     }
+
+    // region Recettes (#181)
+
+    /**
+     * Cache des recettes de la liste, puis rafraîchissement en tâche de fond : rien n'attend le réseau, ni
+     * l'ouverture ni les coches. Hors ligne, le cache reste ; sans cache, le menu dit « Recettes indisponibles » si la
+     * liste vient d'un lot de menus.
+     */
+    private fun loadRecipes() {
+        val store = deps.recipes ?: return
+        val id = listId
+        recipesJob?.cancel()
+        recipesJob =
+            viewModelScope.launch {
+                val cached = attempt { store.load(id) }
+                lock.withLock {
+                    if (id != listId) return@withLock
+                    listRecipes = cached
+                    publish()
+                }
+                // « Recettes indisponibles » seulement une fois le chargement échoué : pendant la première lecture en
+                // ligne, l'entrée annoncerait à tort « hors connexion ».
+                val outcome = store.refresh(id)
+                val fromBatch = outcome == ListRecipesRefresh.Failed && store.listFromBatch(id)
+                lock.withLock {
+                    if (id != listId) return@withLock
+                    when (outcome) {
+                        is ListRecipesRefresh.Loaded -> listRecipes = outcome.listRecipes
+
+                        // Liste illisible : plus aucune recette à proposer, pas même l'entrée inactive.
+                        ListRecipesRefresh.AccessDenied -> listRecipes = ListRecipes(id)
+
+                        ListRecipesRefresh.Failed -> listFromBatch = fromBatch
+                    }
+                    publish()
+                }
+            }
+    }
+
+    /** Ouvre la feuille de recette d'un article, par-dessus le mode courses : rien n'est écrit. */
+    fun openRecipe(
+        itemId: String,
+        entryId: String,
+    ) = act {
+        if (shoppingStopped) return@act
+        recipeTarget = RecipeSheetTarget(itemId, entryId)
+        deps.recipeTip.dismiss()
+        publish()
+    }
+
+    fun closeRecipe() =
+        act {
+            recipeTarget = null
+            publish()
+        }
+
+    fun dismissRecipeTip() =
+        act {
+            deps.recipeTip.dismiss()
+            publish()
+        }
+
+    /** La feuille reste ouverte tant que l'article existe et a encore cette recette (coché ailleurs : elle reste). */
+    private fun keptRecipeTarget(): RecipeSheetTarget? =
+        recipeTarget?.takeIf { target ->
+            !shoppingStopped &&
+                (
+                    toBuy.any { it.id == target.itemId } || basket.any { it.id == target.itemId } ||
+                        notFound.any { it.id == target.itemId }
+                ) &&
+                recipeSheet(listRecipes, target.itemId, target.entryId) != null
+        }
+
+    // endregion
 
     /** Visite ouverte pour cette liste et ce magasin, active il y a moins de 45 min. */
     private suspend fun resumableVisit(storeId: String) =
@@ -983,6 +1077,7 @@ class ShoppingViewModel(
 
     /** Les données ont changé d'identifiants (perte de session) : la visite continue, tout le reste suit. */
     private fun apply(remap: IdentifierRemap) {
+        val previousListId = listId
         listIdFlow.value = remap[listId]
         visitId = visitId?.let { remap[it] }
         val renamed = settlingIds.map { remap[it] }
@@ -992,11 +1087,23 @@ class ShoppingViewModel(
         undo = undo?.renamed(remap)
         expiredVisitId = expiredVisitId?.let { remap[it] }
         editing = editing?.let { it.copy(id = remap[it.id]) }
+        // Identifiants changés : le cache des recettes ne désigne plus ces articles ; il est jeté puis relu.
+        val listChanged = previousListId != listId
+        recipeTarget = recipeTarget?.let { it.copy(itemId = remap[it.itemId]) }
 
         fun List<ShoppingRow>.remapped() = map { it.copy(id = remap[it.id]) }
         toBuy = toBuy.remapped()
         basket = basket.remapped()
         notFound = notFound.remapped()
+        if (listChanged) {
+            // Reprise d'identifiants : les articles sont neufs côté serveur, aucun lien de recette ne les désigne. Le
+            // cache de l'ancienne liste est effacé (sous l'ancien compte aussi) ; on ne relit pas le serveur, qui
+            // n'a peut-être pas encore reçu la liste et répondrait par un refus.
+            recipesJob?.cancel()
+            listRecipes = ListRecipes(listId)
+            listFromBatch = false
+            deps.recipes?.let { store -> viewModelScope.launch { store.forgetEverywhere(previousListId) } }
+        }
         if (hasUnsettledChange) scheduleSettle()
         publish()
         // Annulation touchée avant cette correspondance : rejouée sous les nouveaux identifiants, après ce verrou.
@@ -1064,6 +1171,7 @@ class ShoppingViewModel(
             editing?.takeIf { target ->
                 !shoppingStopped && toBuy.any { it.id == target.id && !it.isChecked }
             }
+        recipeTarget = keptRecipeTarget()
         val groups = mode != SortOutput.Mode.Learned
         val sections = if (groups) sections() else runs()
         if (loaded) publishLive(sections.flatMap { it.rows })
@@ -1086,6 +1194,12 @@ class ShoppingViewModel(
                 errorMessage = errorMessage,
                 accessLost = accessLost,
                 editing = editing,
+                listRecipes = listRecipes,
+                listFromBatch = listFromBatch,
+                recipeSheet = recipeTarget,
+                showsRecipeTip =
+                    loaded && !shoppingStopped && !deps.recipeTip.isDismissed &&
+                        listRecipes?.uses?.isNotEmpty() == true,
             )
         }
     }

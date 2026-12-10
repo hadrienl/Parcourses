@@ -72,6 +72,9 @@ fun ShoppingRoute(
                 onEditItem = viewModel::openItemEditor,
                 onSaveItem = viewModel::saveItem,
                 onCloseItemEditor = viewModel::closeItemEditor,
+                onOpenRecipe = viewModel::openRecipe,
+                onCloseRecipe = viewModel::closeRecipe,
+                onDismissRecipeTip = viewModel::dismissRecipeTip,
             )
         }
     ShoppingScreen(state, viewModel.input, actions, modifier)

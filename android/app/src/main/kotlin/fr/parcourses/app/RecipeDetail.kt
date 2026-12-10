@@ -182,6 +182,8 @@ internal class RecipeCooking(
 /**
  * Composant commun de recette (#184, repris par #181). En cuisine : une case par ingrédient et par étape,
  * étape en cours mise en avant, écran allumé tant que la recette est ouverte et pas terminée.
+ * Depuis la liste de courses (#181) : lecture seule, [lead] (carte « Pour cette recette ») en tête de la liste et
+ * ingrédients [highlighted] (index dans `recipeIngredient`) marqués par la graisse et « ▸ ».
  */
 @Composable
 internal fun RecipeDetail(
@@ -190,6 +192,8 @@ internal fun RecipeDetail(
     store: RecipeProgressStore?,
     close: () -> Unit,
     modifier: Modifier = Modifier,
+    highlighted: Set<Int> = emptySet(),
+    lead: (@Composable () -> Unit)? = null,
 ) {
     val recipe = remember(entry) { RecipeView(entry) }
     val cookingStore = store?.takeIf { mode == RecipeDetailMode.Cooking }
@@ -225,7 +229,7 @@ internal fun RecipeDetail(
         Column {
             RecipeHeader(recipe, cooking.progress, enabled, restart, close)
             HorizontalDivider()
-            RecipeList(recipe, cooking, enabled, listState, toggleStep, restart)
+            RecipeList(recipe, cooking, enabled, listState, toggleStep, restart, highlighted, lead)
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(TicketDimens.spaceM))
     }
@@ -239,8 +243,11 @@ private fun RecipeList(
     listState: LazyListState,
     toggleStep: (Int) -> Unit,
     restart: () -> Unit,
+    highlighted: Set<Int>,
+    lead: (@Composable () -> Unit)?,
 ) {
     val progress = cooking.progress
+    val consulted = stringResource(R.string.recipe_ingredient_consulted)
     val ingredientsA11y =
         stringResource(
             R.string.recipe_ingredients_heading_a11y,
@@ -254,6 +261,8 @@ private fun RecipeList(
         state = listState,
         contentPadding = PaddingValues(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
     ) {
+        // Mode liste seulement (pas de case) : la position des étapes de la cuisine ([stepItemIndex]) ne bouge pas.
+        if (lead != null) item(key = "lead") { lead() }
         item(key = "ingredients") {
             SectionHeader(
                 ingredientsTitle,
@@ -264,14 +273,7 @@ private fun RecipeList(
         }
         recipe.ingredients.forEachIndexed { index, ingredient ->
             item(key = "i$index") {
-                IngredientRow(
-                    name = ingredient.text("name"),
-                    quantity = recipe.quantity(ingredient),
-                    spoken = "${ingredient.text("name")}, ${recipe.quantity(ingredient, spoken = true)}",
-                    checked = index in progress.checkedIngredients,
-                    onToggle = if (enabled) ({ cooking.toggleIngredient(index) }) else null,
-                    modifier = Modifier.testTag(recipeIngredientTag(index)),
-                )
+                ConsultableIngredient(recipe, ingredient, index, cooking, enabled, index in highlighted, consulted)
             }
         }
         item(key = "steps") {
@@ -293,6 +295,33 @@ private fun RecipeList(
         }
         if (enabled && cooking.finished) item(key = "finished") { FinishedCard(restart) }
     }
+}
+
+/** Ingrédient de la recette ; depuis la liste (#181), l'ingrédient consulté est marqué et lu comme tel. */
+@Composable
+private fun ConsultableIngredient(
+    recipe: RecipeView,
+    ingredient: JsonObject,
+    index: Int,
+    cooking: RecipeCooking,
+    enabled: Boolean,
+    isConsulted: Boolean,
+    consulted: String,
+) {
+    IngredientRow(
+        name = ingredient.text("name"),
+        quantity = recipe.quantity(ingredient),
+        spoken =
+            listOfNotNull(
+                ingredient.text("name"),
+                recipe.quantity(ingredient, spoken = true),
+                consulted.takeIf { isConsulted },
+            ).joinToString(", "),
+        checked = index in cooking.progress.checkedIngredients,
+        onToggle = if (enabled) ({ cooking.toggleIngredient(index) }) else null,
+        highlighted = isConsulted,
+        modifier = Modifier.testTag(recipeIngredientTag(index)),
+    )
 }
 
 // Position des lignes dans la LazyColumn : en-tête, ingrédients, en-tête, étapes, carte de fin.

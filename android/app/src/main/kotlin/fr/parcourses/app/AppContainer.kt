@@ -77,6 +77,9 @@ import fr.parcourses.feature.shopping.live.LiveUpdatePreferences
 import fr.parcourses.feature.shopping.live.SharedPreferencesLiveUpdatePreferences
 import fr.parcourses.feature.shopping.live.ShoppingLiveUpdates
 import fr.parcourses.feature.shopping.live.SystemLiveUpdateNotifier
+import fr.parcourses.feature.shopping.recipes.ListRecipesStore
+import fr.parcourses.feature.shopping.recipes.RecipeTipMemory
+import fr.parcourses.feature.shopping.recipes.SharedPreferencesRecipeTipMemory
 import fr.parcourses.feature.storepicker.LocationPermissionMemory
 import fr.parcourses.feature.storepicker.SharedPreferencesLocationPermissionMemory
 import kotlinx.coroutines.CancellationException
@@ -103,6 +106,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -271,6 +277,8 @@ class AppContainer(
                 participants = { listId -> database.participants().get(listId) },
                 accessNotices = sharingNotices.notices,
                 rolesReady = ::awaitRolesRepaired,
+                recipes = listRecipes,
+                recipeTip = recipeTip,
             )
         }
 
@@ -365,6 +373,27 @@ class AppContainer(
 
     /** Refus définitif de la localisation, retenu d'une ouverture du choix du magasin à l'autre. */
     val locationPermission: LocationPermissionMemory by lazy { SharedPreferencesLocationPermissionMemory(context) }
+
+    /** Astuce « Un doute sur un ingrédient ? » du mode courses (#181) : vue une fois par appareil. */
+    val recipeTip: RecipeTipMemory by lazy { SharedPreferencesRecipeTipMemory(context) }
+
+    /**
+     * Recettes des articles d'une liste (#181) : cache par compte et par liste dans `filesDir/list-recipes`, vidé avec
+     * le cache des menus. `null` sans Supabase.
+     */
+    val listRecipes: ListRecipesStore? by lazy {
+        gateway?.let { remote ->
+            ListRecipesStore(
+                root = File(context.filesDir, LIST_RECIPES_DIR),
+                account = { runCatching { remote.currentAccountId().toString() }.getOrNull() },
+                fetch = { listId -> remote.menusRequest("list_recipes", buildJsonObject { put("list_id", listId) }) },
+                isAccessDenied = { it is RemoteError.Forbidden },
+                listFromBatch = { account, listId ->
+                    menusCacheHasBatch(context.getSharedPreferences("menus", 0), account, listId)
+                },
+            )
+        }
+    }
 
     /** Astuce « Maintiens un article pour changer sa quantité » (#110) : vue une fois par appareil. */
     val quantityTip: QuantityTipMemory by lazy { SharedPreferencesQuantityTipMemory(context) }
@@ -532,6 +561,13 @@ class AppContainer(
                         .clear()
                         .commit()
                 check(cleared) { "Le cache des menus n’a pas pu être effacé." }
+                // Recettes des listes (#181) : rangées avec les menus, effacées avec eux.
+                val recipesCleared =
+                    File(context.filesDir, LIST_RECIPES_DIR).let {
+                        !it.exists() ||
+                            it.deleteRecursively()
+                    }
+                check(recipesCleared) { "Le cache des recettes des listes n’a pas pu être effacé." }
             },
         )
     }

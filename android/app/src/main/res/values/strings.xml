@@ -167,5 +167,7 @@
     <string name="recipe_local_only">Coches sur ce téléphone seulement</string>
     <string name="recipe_servings">%1$s parts</string>
     <string name="recipe_servings_unknown">Quantités pour une personne · parts à préciser</string>
+    <!-- Lu par TalkBack après l'ingrédient consulté depuis la liste de courses (#181). -->
+    <string name="recipe_ingredient_consulted">ingrédient consulté</string>
     <string name="recipe_no_steps">Pas d’étape dans cette recette.</string>
 </resources>

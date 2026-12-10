@@ -35,3 +35,11 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
+
+// Vecteurs des recettes d'un article (#181), lus directement dans shared/, sans copie.
+val listRecipesVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/list-recipes")
+
+tasks.withType<Test>().configureEach {
+    inputs.dir(listRecipesVectors).withPropertyName("listRecipesVectors")
+    systemProperty("parcourses.listRecipesVectors", listRecipesVectors.asFile.absolutePath)
+}

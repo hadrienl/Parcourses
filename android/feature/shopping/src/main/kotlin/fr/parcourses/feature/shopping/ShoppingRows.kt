@@ -1,17 +1,21 @@
 package fr.parcourses.feature.shopping
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxState
@@ -30,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -55,6 +60,11 @@ import fr.parcourses.core.designsystem.TicketCheckBox
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.TicketType
 import fr.parcourses.core.designsystem.lanePress
+import fr.parcourses.feature.shopping.recipes.RecipeMenu
+import fr.parcourses.feature.shopping.recipes.RowMenu
+import fr.parcourses.feature.shopping.recipes.RowMenuItem
+import fr.parcourses.feature.shopping.recipes.RowStatus
+import fr.parcourses.feature.shopping.recipes.rowMenu
 import kotlinx.coroutines.flow.distinctUntilChanged
 import fr.parcourses.core.designsystem.R as DesignR
 
@@ -90,6 +100,7 @@ internal fun ItemRow(
     look: RowLook,
     actions: ShoppingActions,
     modifier: Modifier = Modifier,
+    recipes: RecipeMenu = RecipeMenu.None,
 ) {
     // L'état du balayage survit aux recompositions : sans cela, il agirait sur la ligne d'avant (cochée entre-temps).
     val current by rememberUpdatedState(row)
@@ -118,7 +129,7 @@ internal fun ItemRow(
             },
         )
     SwipeTracker(swipe, actions.onSwiping)
-    ItemRowContent(row, look, actions, swipe, modifier)
+    ItemRowContent(row, look, actions, swipe, modifier, recipes)
 }
 
 /**
@@ -148,12 +159,14 @@ internal fun ItemRowContent(
     actions: ShoppingActions,
     swipe: SwipeToDismissBoxState,
     modifier: Modifier = Modifier,
+    recipes: RecipeMenu = RecipeMenu.None,
 ) {
     val colors = Ticket.colors
     val checkLabel = stringResource(R.string.shopping_action_check)
     val uncheckLabel = stringResource(R.string.shopping_action_uncheck)
     val state = rowStateDescription(row)
-    val custom = rowAccessibilityActions(row, actions)
+    val menu = rowMenu(if (row.isChecked) RowStatus.Checked else RowStatus.ToBuy, recipes)
+    val custom = rowAccessibilityActions(row, actions) + recipeAccessibilityActions(row, menu, recipes, actions)
     var menuOpen by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
     Box(modifier) {
@@ -167,8 +180,8 @@ internal fun ItemRowContent(
                         indication = null,
                         onClickLabel = if (row.isChecked) uncheckLabel else checkLabel,
                         role = Role.Checkbox,
-                        // Menu sur une ligne à prendre seulement : cochée, l'appui long ne fait rien.
-                        onLongClick = if (row.isChecked) null else ({ menuOpen = true }),
+                        // Ligne cochée sans recette : l'appui long ne fait rien (#181, décision 4).
+                        onLongClick = if (menu.hasMenu) ({ menuOpen = true }) else null,
                         hapticFeedbackEnabled = true,
                     ) {
                         if (!row.isChecked) actions.onCheckFeedback()
@@ -224,8 +237,10 @@ internal fun ItemRowContent(
                 }
             }
         }
-        RowMenu(
-            expanded = menuOpen && !row.isChecked,
+        RowMenuPopup(
+            expanded = menuOpen && menu.hasMenu,
+            menu = menu,
+            recipes = recipes,
             onDismiss = { menuOpen = false },
             onNotFound = {
                 menuOpen = false
@@ -235,34 +250,10 @@ internal fun ItemRowContent(
                 menuOpen = false
                 actions.onEditItem(row)
             },
-        )
-    }
-}
-
-/** Menu de l'appui long d'une ligne à prendre, en tête de la ligne. */
-@Composable
-private fun RowMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    onNotFound: () -> Unit,
-    onQuantity: () -> Unit,
-) {
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        containerColor = Ticket.colors.paper,
-        modifier = Modifier.testTag(TAG_ROW_MENU),
-        offset = DpOffset(ThreadLayout.contentStart, 0.dp),
-    ) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.shopping_action_not_found)) },
-            onClick = onNotFound,
-            modifier = Modifier.testTag(TAG_ROW_MENU_NOT_FOUND),
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.shopping_menu_quantity)) },
-            onClick = onQuantity,
-            modifier = Modifier.testTag(TAG_ROW_MENU_QUANTITY),
+            onRecipe = { entryId ->
+                menuOpen = false
+                actions.onOpenRecipe(row.id, entryId)
+            },
         )
     }
 }
@@ -323,24 +314,64 @@ internal const val TAG_ROW_MENU = "shopping-row-menu"
 internal const val TAG_ROW_MENU_NOT_FOUND = "shopping-row-menu-not-found"
 internal const val TAG_ROW_MENU_QUANTITY = "shopping-row-menu-quantity"
 
+/**
+ * Ligne introuvable : toucher la remet dans la liste. Appui long : ses recettes (#181, décision 4), s'il y en a ;
+ * sinon l'appui long ne fait rien.
+ */
 @Composable
 internal fun NotFoundRow(
     row: ShoppingRow,
     onRestore: () -> Unit,
     modifier: Modifier = Modifier,
+    recipes: RecipeMenu = RecipeMenu.None,
+    actions: ShoppingActions = ShoppingActions(),
+) {
+    val menu = rowMenu(RowStatus.NotFound, recipes)
+    var menuOpen by remember { mutableStateOf(false) }
+    val custom = recipeAccessibilityActions(row, menu, recipes, actions)
+    Box(modifier) {
+        NotFoundRowContent(row, onRestore, menu.hasMenu, custom) { menuOpen = true }
+        RowMenuPopup(
+            expanded = menuOpen && menu.hasMenu,
+            menu = menu,
+            recipes = recipes,
+            onDismiss = { menuOpen = false },
+            onNotFound = {},
+            onQuantity = {},
+            onRecipe = { entryId ->
+                menuOpen = false
+                actions.onOpenRecipe(row.id, entryId)
+            },
+        )
+    }
+}
+
+@Composable
+private fun NotFoundRowContent(
+    row: ShoppingRow,
+    onRestore: () -> Unit,
+    hasMenu: Boolean,
+    custom: List<CustomAccessibilityAction>,
+    openMenu: () -> Unit,
 ) {
     val colors = Ticket.colors
     val state = stringResource(R.string.shopping_state_not_found)
     val hint = stringResource(R.string.shopping_restore_hint)
     Row(
         modifier =
-            modifier
+            Modifier
                 .fillMaxWidth()
                 .heightIn(min = TicketDimens.touchMin)
-                .clickable(onClickLabel = hint, role = Role.Button, onClick = onRestore)
-                .semantics(mergeDescendants = true) {
+                .combinedClickable(
+                    onClickLabel = hint,
+                    role = Role.Button,
+                    onLongClick = if (hasMenu) openMenu else null,
+                    hapticFeedbackEnabled = true,
+                    onClick = onRestore,
+                ).semantics(mergeDescendants = true) {
                     contentDescription = row.accessibilityLabel
                     stateDescription = state
+                    if (custom.isNotEmpty()) customActions = custom
                 }.padding(start = ThreadLayout.contentStart, end = ThreadLayout.end, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

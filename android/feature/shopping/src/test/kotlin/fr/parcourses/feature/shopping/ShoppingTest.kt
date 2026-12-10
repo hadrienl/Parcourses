@@ -136,7 +136,15 @@ abstract class ShoppingTest {
             analyzer = analyzer,
             cache = GraphSnapshotCache(graphs, gateway, clock),
             liveUpdates = liveSink,
+            recipes = recipesStore,
+            recipeTip = recipeTip,
         )
+
+    /** Recettes des articles (#181) : aucune par défaut. */
+    protected var recipesStore: fr.parcourses.feature.shopping.recipes.ListRecipesStore? = null
+    protected var recipeTip: fr.parcourses.feature.shopping.recipes.RecipeTipMemory =
+        fr.parcourses.feature.shopping.recipes
+            .InMemoryRecipeTipMemory()
 
     /** Live Update branchée sur les modèles du test ; aucune par défaut. */
     protected var liveSink: fr.parcourses.feature.shopping.live.LiveUpdateSink? = null

@@ -78,4 +78,23 @@
     <string name="shopping_someone">un autre membre</string>
     <string name="shopping_access_lost_title">Vous n’avez plus accès à cette liste</string>
     <string name="shopping_access_lost_body">Les courses s’arrêtent ici. Vos coches comptent quand même pour le trajet du magasin.</string>
+
+    <!-- Recettes d'un article depuis la liste (#181). -->
+    <string name="shopping_menu_recipe">Recette « %1$s »</string>
+    <string name="shopping_menu_recipes">Recettes (%1$d)</string>
+    <string name="shopping_menu_recipes_unavailable">Recettes indisponibles</string>
+    <string name="shopping_menu_recipes_unavailable_detail">Hors connexion, jamais chargées ici</string>
+    <!-- Actions TalkBack de la ligne, après les actions existantes. -->
+    <string name="shopping_action_recipe">Recette %1$s</string>
+    <string name="shopping_action_recipes">Recettes</string>
+    <string name="shopping_recipe_for_this">Pour cette recette</string>
+    <!-- « 500 g de tomates » : quantité puis article partitif (« de tomates », « d’huile »). -->
+    <string name="shopping_recipe_use">%1$s %2$s</string>
+    <string name="shopping_recipe_in_list">sur %1$s dans la liste</string>
+    <string name="shopping_recipe_rest">le reste : %1$s</string>
+    <string name="shopping_recipe_also_in">Aussi dans</string>
+    <string name="shopping_recipe_close">Fermer</string>
+    <string name="shopping_recipe_tip_title">Un doute sur un ingrédient ?</string>
+    <string name="shopping_recipe_tip">Appui long dessus pour ouvrir sa recette.</string>
+    <string name="shopping_recipe_tip_close">Fermer l\'astuce</string>
 </resources>

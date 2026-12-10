@@ -142,5 +142,7 @@ internal fun ShoppingOverlays(
     state.editing?.let { target ->
         ItemEditSheet(target, onSave = actions.onSaveItem, onDismiss = actions.onCloseItemEditor)
     }
+    // Recette (#181) : seulement tant que les courses continuent (le modèle la ferme sinon), sous l'erreur.
+    if (!state.accessLost && !state.expired && !showsRemaining) RecipeSheetHost(state, actions)
     state.errorMessage?.let { ErrorDialog(it, actions.onDismissError) }
 }
