@@ -130,7 +130,13 @@ struct RecipeDetail: View {
 
   /// « Ingrédients 3/6 · barre · Étapes 2/6 ».
   private var summary: some View {
-    HStack(spacing: 10) {
+    // Texte agrandi : les deux compteurs et la barre passent en colonne. En ligne, chaque compteur n'avait plus que
+    // 85 à 113 pt de large et se coupait au milieu des mots (« Étapes 1/3 » sur trois lignes ; audit AX5 « Text
+    // clipped », iOS 18, écran de 414 pt, run 48475188295).
+    let layout =
+      typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))
+    return layout {
       Text("Ingrédients \(progress.checkedIngredients.count)/\(ingredients.count)")
       ProgressView(value: Double(progress.checkedSteps.count), total: Double(max(steps.count, 1)))
         .accessibilityHidden(true)
@@ -147,9 +153,14 @@ struct RecipeDetail: View {
   @ViewBuilder
   private func sectionHeader(_ title: String, count: String, label: String) -> some View {
     if cooking {
-      HStack(alignment: .firstTextBaseline) {
+      // Texte agrandi : le compte passe sous le titre, pour ne pas couper « INGRÉDIENTS » ou le compte.
+      let layout =
+        typeSize.isAccessibilitySize
+        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+        : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+      layout {
         Text(title)
-        Spacer()
+        if !typeSize.isAccessibilitySize { Spacer() }
         Text(count).textCase(nil)
       }
       .accessibilityElement(children: .ignore)

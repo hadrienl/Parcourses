@@ -98,7 +98,7 @@ Coches locales à l'appareil, par repas (`entryId`) et `revision`, sans serveur.
 | --- | --- | --- |
 | Vecteurs et référence | ✅ (`RecipeProgressTests`) | ✅ |
 | Cases, étape en cours, Recommencer / Annuler, écran allumé | ✅ | ✅ |
-| Très grand texte : « En cours » sous « Étape n » | ✅ (rognage constaté en AX5 sur iOS 18, écran de 414 pt) | ⏳ même `Row`, risque de rognage à 200 % à vérifier |
+| Très grand texte : résumé, en-têtes de section et « En cours » en colonne | ✅ (rognage constaté en AX5 sur iOS 18, écran de 414 pt) | ⏳ mêmes `Row`, risque de rognage à 200 % à vérifier |
 
 Écarts de nommage : le dépôt iOS lit les coches par `progress(for:)` (Android `progressFor`) et `prune(keeping:)` ; `currentStepIndex(stepCount:)` et `isFinished(stepCount:)` sont des fonctions sur iOS. Identifiants de test : iOS `recipe.ingredient.<i>`, `recipe.step.<i>`, `recipe.finished`, `recipe.reset`, `recipe.undo` (convention pointée des identifiants d'accessibilité iOS) ; Android `recipe_ingredient_<i>`, `recipe_step_<i>`, `recipe_finished`, `recipe_more`.
 
