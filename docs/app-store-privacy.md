@@ -28,7 +28,7 @@ personnalisation, ni marketing.
 | --- | --- | --- | --- |
 | Coordonnées | Adresse e-mail | `NSPrivacyCollectedDataTypeEmailAddress` | L'adresse du compte, facultative (connexion par code, #87), et celle d'une personne invitée à une liste ou à un calendrier de menus |
 | Coordonnées | Nom | `NSPrivacyCollectedDataTypeName` | Le prénom, facultatif, montré aux membres des listes partagées |
-| Contenu utilisateur | Autre contenu utilisateur | `NSPrivacyCollectedDataTypeOtherUserContent` | Listes, libellés et quantités ; calendriers de menus et leurs recettes (#158) ; partagés avec les membres invités |
+| Contenu utilisateur | Autre contenu utilisateur | `NSPrivacyCollectedDataTypeOtherUserContent` | Listes, libellés et quantités ; suggestions masquées (#191) ; calendriers de menus et leurs recettes (#158) ; partagés avec les membres invités |
 | Identifiants | Identifiant utilisateur | `NSPrivacyCollectedDataTypeUserID` | UUID du compte Supabase (anonyme ou e-mail) |
 | Achats | Historique d'achats | `NSPrivacyCollectedDataTypePurchaseHistory` | Les articles cochés en magasin, pendant une visite |
 | Données d'utilisation | Interaction avec le produit | `NSPrivacyCollectedDataTypeProductInteraction` | Visites (magasin, début et fin) et ordre des coches |

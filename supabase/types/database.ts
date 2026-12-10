@@ -295,6 +295,20 @@ isOneToOne: true
                   Relationships: [
                     
                   ]
+                },"suggestion_hides": {
+                  Row: {
+                    "changed_at": string,"hidden": boolean,"normalized_name": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "changed_at": string,"hidden": boolean,"normalized_name": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "changed_at"?: string,"hidden"?: boolean,"normalized_name"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"visits": {
                   Row: {
                     "auto_closed": boolean,"ended_at": string | null,"id": string,"learn_outcome": string | null,"learn_weight": number | null,"list_id": string | null,"list_was_sorted": boolean,"next_attempt_at": string | null,"process_attempts": number,"process_error": string | null,"processed_algo_version": number | null,"processed_at": string | null,"started_at": string,"store_id": string,"user_id": string
@@ -368,6 +382,11 @@ isOneToOne: false
 "delete_my_account":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"hidden_suggestions":
+{ Args: { "p_since"?: string }; Returns: {
+              "changed_at": string,"hidden": boolean,"normalized_name": string,"updated_at": string
+            }[]
+                           },
 "invitation_mail_muted":
 { Args: { "p_email": string,"p_kind": string,"p_target_id": string }; Returns: boolean
                            },
@@ -439,6 +458,11 @@ isOneToOne: false
                            },
 "set_member_role":
 { Args: { "p_list_id": string,"p_role": string,"p_user_id": string }; Returns: undefined
+                           },
+"set_suggestion_hidden":
+{ Args: { "p_items": Json }; Returns: {
+              "changed_at": string,"hidden": boolean,"normalized_name": string,"updated_at": string
+            }[]
                            },
 "store_graph_snapshot":
 { Args: { "p_known_version"?: number,"p_store_id": string }; Returns: Json

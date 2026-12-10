@@ -9,6 +9,7 @@ auth.users ─┬─< lists ─┬─< list_items >─ products >─ categories
             │          ├─< list_item_tombstones   (articles supprimés, 30 jours)
             │          └─< list_members >─ auth.users   (éditeurs et lecteurs, #87)
             ├── profiles                (prénom, comptes e-mail)
+            ├─< suggestion_hides        (suggestions masquées, #191)
             └─< visits ─< checks >─────────┘
                   │
                stores ─< store_edges   (graphe de voisinage appris)
@@ -17,7 +18,7 @@ auth.users ─┬─< lists ─┬─< list_items >─ products >─ categories
 ```
 
 - **Données privées** (RLS par utilisateur et par rôle) : `lists`, `list_items`, `list_item_tombstones`, `list_members`,
-  `profiles`, `visits`, `checks`. Une liste est lisible par son propriétaire et ses membres, ses articles sont écrits par
+  `profiles`, `visits`, `checks`, `suggestion_hides`. Une liste est lisible par son propriétaire et ses membres, ses articles sont écrits par
   son propriétaire et ses éditeurs (`sharing.readable_list_ids()`, `sharing.writable_list_ids()`, #87, lot 87.2) : voir
   « Partage d'une liste ». Visites et coches restent celles d'un seul compte.
 - **Connaissance partagée** (lecture par `authenticated`, écriture par la Secret key seulement) :
@@ -85,6 +86,7 @@ auth.users ─┬─< lists ─┬─< list_items >─ products >─ categories
 | `…_graph_rebuild_prune.sql` | Recalcul complet (`graph.rebuild_jobs`, `start_rebuild`, `run_rebuild_jobs`, job `graph-rebuild`, bascule de version), verrou consultatif par magasin, traitement d'une visite partagé (`graph.process_visit`), publication d'un magasin partagée (`graph.publish_store_snapshot`), purge `graph-prune`, `graph.apply_deltas_jsonb` pour les vecteurs (#29) |
 | `…_device_attestation.sql` | Preuve d'appareil (#137) : `accounts.device_attestations`, défis à usage unique `accounts.attestation_challenges`, interrupteur `accounts.attestation_policy`, `catalog.is_established` recréée (anonyme : 7 jours ET attesté quand la preuve est exigée), RPC `attestation_challenge` (`authenticated`), `consume_attestation_challenge` et `record_device_attestation` (`service_role`, pour l'Edge Function `attest-device`), purge `accounts-attestation-challenges-purge` (04:27 UTC) |
 | `…_review_account.sql` | Compte de revue des stores (#149) : réglage sur une ligne `accounts.review_access` (interrupteur, adresse unique, comptes, magasin, compteur d'échecs, verrou), journal `accounts.review_sign_in_log` (purge `accounts-review-log-purge`, 04:33 UTC), RPC `review_sign_in_attempt` (`service_role`), `accounts.setup_review_account` et `accounts.reset_review_account` (`postgres`), trigger `parcourses_guard_review_credentials` sur `auth.users`, trigger `review_access_disabled` (coupure : sessions fermées) |
+| `…_suggestion_hides.sql` | Suggestions personnelles masquées (#191, lot 1) : `suggestion_hides`, RPC `set_suggestion_hidden` et `hidden_suggestions` ; voir « Suggestions masquées » |
 
 Toutes les migrations sont rejouables (`if not exists`, `drop policy if exists`, `create or replace`).
 Une nouvelle table est **fermée par défaut** (`alter default privileges ... revoke all`) : sa migration
@@ -101,6 +103,7 @@ doit ajouter ses `grant` et sa RLS (le test `02_rls_enabled` échoue sinon).
 | `list_items` | ✅ propriétaire et membres | `id, list_id, label, quantity, product_id, checked_at` : propriétaire et éditeurs | `label, quantity, product_id, checked_at, list_id` : propriétaire et éditeurs | ✅ propriétaire et éditeurs |
 | `list_members` | ✅ membres de la liste et son propriétaire | — (RPC) | — (RPC) | — (RPC) |
 | `list_item_tombstones` | ✅ listes lisibles (`sharing.readable_list_ids()`) | — (trigger) | — | — (purge) |
+| `suggestion_hides` | ✅ ses lignes (RPC `hidden_suggestions`) | — (RPC `set_suggestion_hidden`) | — (RPC) | — (cascade) |
 | `profiles` | ✅ sa ligne, et celles des comptes avec qui l'on partage une liste | `display_name`, compte e-mail seulement | `display_name`, compte e-mail seulement | — (cascade) |
 | `visits` | ✅ | `id, store_id, list_id, list_was_sorted, started_at` | `ended_at` | — |
 | `checks` | ✅ | `id, visit_id, product_id, category_id, checked_at` | — | — |
@@ -681,6 +684,35 @@ et `INVITATION_BASE_URL` (`supabase secrets set`). Sans ces secrets, la fonction
 **Limites connues** : un article **déplacé** d'une liste à une autre ne laisse aucune trace dans l'ancienne (les apps
 ne déplacent pas d'article). Les revendications de produits privés (#69) et les contributeurs d'un instantané (#70)
 comptent chaque membre d'un foyer comme un compte indépendant (conception §3.4) : à traiter dans ces tickets.
+
+
+## Suggestions masquées (#191)
+
+« Supprimer » une suggestion personnelle masque une **forme normalisée** pour le compte, sur tous ses appareils, sans
+toucher aux articles ni aux listes. La forme est celle de l'index des suggestions de l'app, rangée telle quelle : le
+serveur ne la recalcule pas et ne s'en sert pour rien d'autre (ni catalogue, ni graphe, ni modération).
+
+Table `public.suggestion_hides` : `user_id` (cascade à la suppression du compte), `normalized_name` (1 à 200
+caractères), `hidden`, `changed_at` (heure de l'appareil, arbitre), `updated_at` (heure du serveur, curseur) ; clé
+`(user_id, normalized_name)`. RLS : lecture de ses seules lignes ; aucune écriture directe. Pas de suppression
+physique, donc pas de pierre tombale : « réafficher » écrit `hidden = false`. Comptes anonymes compris.
+
+- **RPC `set_suggestion_hidden(p_items jsonb)`** → `table (normalized_name, hidden, changed_at, updated_at)`.
+  `p_items` : `[{ "normalized_name", "hidden", "changed_at" }]`, au plus 100. Par forme, le `changed_at` le plus récent
+  l'emporte ; à égalité la ligne enregistrée reste (un renvoi ne change rien). Un `changed_at` futur est ramené à
+  l'heure du serveur ; une forme répétée dans le lot garde son entrée la plus récente. Un réaffichage d'une forme sans
+  ligne n'est pas écrit. Renvoie l'état enregistré de chaque forme du lot qui a une ligne : l'app s'y aligne.
+  **Une forme du lot absente de la réponse n'est pas masquée sur le serveur** (nouveau masquage refusé au plafond, ou
+  réaffichage d'une forme inconnue) : l'app la traite comme non masquée et la retire de sa file, sans erreur.
+  **Plafond** : 1 000 lignes par compte, masquées ou réaffichées : masquer puis réafficher en boucle ne fait pas
+  grossir la table. Seul un masquage d'une forme sans ligne en crée une ; masquer à nouveau ou réafficher passe
+  toujours. Quand la place manque, les lignes réaffichées depuis plus de 30 jours (hors formes du lot) sont recyclées,
+  les plus anciennes d'abord ; un appareil resté 30 jours sans synchro peut alors garder la forme masquée jusqu'à ce
+  qu'elle soit ressaisie. Sans place, les nouveaux masquages du lot (les plus anciens d'abord) sont ignorés **sans
+  erreur**. Erreurs : `42501` sans session, `22023` lot mal formé.
+- **RPC `hidden_suggestions(p_since timestamptz = null)`** → mêmes colonnes, triées par `updated_at`. Sans curseur,
+  les seules formes masquées ; avec un curseur, toutes les lignes écrites depuis (`updated_at >= p_since`), masquées
+  ou réaffichées. L'app relit depuis son curseur moins 1 h, comme le catalogue incrémental (#47).
 
 ## Types et contrat
 

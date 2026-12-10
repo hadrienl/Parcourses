@@ -53,6 +53,7 @@ class RemoteContractTest {
     /**
      * Tables que l'app ne lit pas directement : magasins par RPC, graphe écrit et servi par le serveur.
      * `list_members` est lue depuis le lot 87.6 (pastilles, marques d'auteur) : elle a son DTO.
+     * `suggestion_hides` passe par `set_suggestion_hidden` / `hidden_suggestions` (#191).
      */
     private val tablesWithoutDto =
         setOf(
@@ -61,6 +62,7 @@ class RemoteContractTest {
             "store_entries",
             "store_stats",
             "store_graph_snapshots",
+            "suggestion_hides",
         )
 
     /**
