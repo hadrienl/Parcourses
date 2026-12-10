@@ -174,6 +174,18 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           settle=$((240 - ($(date +%s) - booted)))
           if ((settle > 0)); then echo "Simulateur démarré depuis peu : $settle s d'attente"; sleep "$settle"; fi
+          # Lancement à blanc (#192) : sur un simulateur neuf, le tout premier lancement de l'app dépassait le délai
+          # de XCUITest (« Application 'app.parcourses' does not have a process ID », 155 à 172 s), et seul le
+          # premier test d'UI échouait ; les suivants passaient. On paie ce premier lancement ici, borné à 5 min et
+          # sans effet sur le résultat, puis on désinstalle l'app : les tests partent d'une installation neuve.
+          app=DerivedData/Build/Products/Debug-iphonesimulator/Parcourses.app
+          xcrun simctl install "$udid" "$app" || true
+          start=$(date +%s)
+          perl -e 'alarm 300; exec @ARGV' xcrun simctl launch "$udid" app.parcourses || echo "Lancement à blanc en échec"
+          echo "Lancement à blanc : $(($(date +%s) - start)) s"
+          sleep 5
+          xcrun simctl terminate "$udid" app.parcourses || true
+          xcrun simctl uninstall "$udid" app.parcourses || true
           xcodebuild test-without-building -project Parcourses.xcodeproj -scheme Parcourses \
             -destination "id=$udid" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult
       - name: Charge du runner pendant les tests
