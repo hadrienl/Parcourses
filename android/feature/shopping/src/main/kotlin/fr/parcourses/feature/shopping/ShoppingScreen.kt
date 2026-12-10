@@ -48,6 +48,8 @@ import fr.parcourses.core.designsystem.TicketMotion
 import fr.parcourses.core.designsystem.TicketSheet
 import fr.parcourses.core.designsystem.rememberThreadTrackState
 import fr.parcourses.core.designsystem.threadTrack
+import fr.parcourses.feature.shopping.recipes.RecipeMenu
+import fr.parcourses.feature.shopping.recipes.recipeMenu
 import kotlinx.coroutines.delay
 
 /**
@@ -267,13 +269,17 @@ internal fun ShoppingList(
             contentPadding = PaddingValues(bottom = TicketDimens.spaceL),
         ) {
             item(key = "header", contentType = "header") { Header(state) }
-            toBuy(view, state.highlightedItemId, actions)
-            notFound(state.notFound, view.reduced, actions)
+            if (state.showsRecipeTip) {
+                item(key = "recipe-tip", contentType = "tip") { RecipeTip(actions.onDismissRecipeTip) }
+            }
+            val recipes = RowRecipes(state)
+            toBuy(view, state.highlightedItemId, actions, recipes)
+            notFound(state.notFound, view.reduced, actions, recipes)
             if (state.basket.isNotEmpty()) {
                 item(key = "basket-header", contentType = "basket") {
                     BasketHeader(state.basket.size, basketExpanded) { basketExpanded = !basketExpanded }
                 }
-                if (basketExpanded) basket(state.basket, view, actions)
+                if (basketExpanded) basket(state.basket, view, actions, recipes)
             }
             // Magasins d'OpenStreetMap (ODbL) : mention en pied de ticket, sans gêner la lecture de la liste.
             if (state.storeName != null) {
@@ -285,10 +291,21 @@ internal fun ShoppingList(
     }
 }
 
+/** Recettes de chaque article (#181), calculées à partir du cache de la liste. */
+private class RowRecipes(
+    state: ShoppingUiState,
+) {
+    private val listRecipes = state.listRecipes
+    private val fromBatch = state.listFromBatch
+
+    fun of(row: ShoppingRow): RecipeMenu = recipeMenu(listRecipes, row.id, fromBatch)
+}
+
 private fun LazyListScope.toBuy(
     view: ThreadView,
     highlightedItemId: String?,
     actions: ShoppingActions,
+    recipes: RowRecipes,
 ) {
     view.stops.forEachIndexed { index, stop ->
         when (stop) {
@@ -313,7 +330,7 @@ private fun LazyListScope.toBuy(
                         highlighted = highlightedItemId == row.id,
                     )
                 item(key = stop.key, contentType = "row") {
-                    ItemRow(row, look, actions, Modifier.ticketMotion(this, view.reduced))
+                    ItemRow(row, look, actions, Modifier.ticketMotion(this, view.reduced), recipes.of(row))
                 }
             }
         }
@@ -324,6 +341,7 @@ private fun LazyListScope.notFound(
     rows: List<ShoppingRow>,
     reduced: Boolean,
     actions: ShoppingActions,
+    recipes: RowRecipes,
 ) {
     if (rows.isEmpty()) return
     item(key = "not-found-header", contentType = "title") {
@@ -332,7 +350,7 @@ private fun LazyListScope.notFound(
     // Clés préfixées par section : une ligne qui change de section sort puis entre en fondu, au lieu de glisser hors
     // du fil (#115).
     items(rows, key = { "nf-${it.id}" }, contentType = { "not-found" }) { row ->
-        NotFoundRow(row, { actions.onRestore(row) }, Modifier.ticketMotion(this, reduced))
+        NotFoundRow(row, { actions.onRestore(row) }, Modifier.ticketMotion(this, reduced), recipes.of(row), actions)
     }
 }
 
@@ -341,11 +359,12 @@ private fun LazyListScope.basket(
     rows: List<ShoppingRow>,
     view: ThreadView,
     actions: ShoppingActions,
+    recipes: RowRecipes,
 ) {
     // Perles pleines, hors du fil : elles ne publient pas de marqueur.
     val look = RowLook(bead = Bead.Checked, threadKey = null)
     items(rows, key = { "basket-${it.id}" }, contentType = { "row" }) { row ->
-        ItemRow(row, look, actions, Modifier.ticketMotion(this, view.reduced))
+        ItemRow(row, look, actions, Modifier.ticketMotion(this, view.reduced), recipes.of(row))
     }
 }
 

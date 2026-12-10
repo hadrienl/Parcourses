@@ -24,4 +24,10 @@ class ShoppingActions(
     val onSaveItem: (label: String, quantityText: String) -> Unit = { _, _ -> },
     /** Panneau fermé sans enregistrer. */
     val onCloseItemEditor: () -> Unit = {},
+    /** Recette d'un article (#181) : menu d'appui long, action TalkBack ou puce « Aussi dans ». */
+    val onOpenRecipe: (itemId: String, entryId: String) -> Unit = { _, _ -> },
+    /** Feuille de recette fermée (glissement, retour, « Fermer »). */
+    val onCloseRecipe: () -> Unit = {},
+    /** Astuce « Un doute sur un ingrédient ? » fermée. */
+    val onDismissRecipeTip: () -> Unit = {},
 )

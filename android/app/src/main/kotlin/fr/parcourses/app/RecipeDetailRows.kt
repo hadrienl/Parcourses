@@ -216,23 +216,39 @@ internal fun IngredientRow(
     checked: Boolean,
     onToggle: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    // Ingrédient consulté depuis la liste (#181) : graisse et repère « ▸ », pas la seule couleur.
+    val weight = if (highlighted) FontWeight.Bold else null
     val nameText = @Composable {
         Text(
-            name,
+            if (highlighted) "▸ $name" else name,
             style = MaterialTheme.typography.bodyLarge,
+            fontWeight = weight,
             color = if (checked) muted else MaterialTheme.colorScheme.onSurface,
             textDecoration = if (checked) TextDecoration.LineThrough else null,
         )
     }
     val quantityText = @Composable {
-        Text(quantity, style = MaterialTheme.typography.bodyMedium, color = muted)
+        Text(
+            quantity,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = weight,
+            color = if (highlighted) MaterialTheme.colorScheme.onSurface else muted,
+        )
     }
+    val accent = MaterialTheme.colorScheme.primary
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = TicketDimens.touchMin)
+            .then(
+                if (highlighted) {
+                    Modifier.background(accent.copy(alpha = 0.10f), RoundedCornerShape(TicketDimens.radius))
+                } else {
+                    Modifier
+                },
+            ).heightIn(min = TicketDimens.touchMin)
             .checkRow(checked, onToggle)
             .semantics(mergeDescendants = true) { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically,
