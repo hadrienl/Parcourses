@@ -12,6 +12,14 @@ Les recettes sont ajoutées/modifiées/supprimées par l'agent. L'app affiche se
 
 L'action explicite « Déclarer les achats terminés » confirme que les ingrédients sont disponibles et marque les révisions couvertes « Prêt à cuisiner ». Une confirmation explicite permet de terminer même si toutes les lignes ne sont pas cochées. Modifier un plat invalide sa couverture et affiche un avertissement ; une fermeture de visite de courses seule ne termine pas le batch. Une liste supprimée ne prouve plus une couverture.
 
+### Recettes depuis la liste (#181)
+
+À la génération, chaque article garde le lien vers le ou les ingrédients de recette dont il vient (`menus.item_sources` : article, lot, repas, index de l'ingrédient dans l'instantané, identité, part et unité). Les listes générées avant #181 ont été rattachées par leur libellé, pour les seuls articles créés par la génération (même `created_at` que le lot) ; un article déjà renommé ou ajouté à la main reste sans lien. Un article renommé, coché ou dont la quantité change garde ses liens ; un article supprimé ou un repas retiré du calendrier les perd ; un article déplacé vers une autre liste ne les fait valoir que dans la liste produite par le lot (aucune recette sur la liste d'arrivée).
+
+`menus_execute('list_recipes', {list_id})`, en lecture et sans `request_id`, renvoie pour toute la liste les recettes **actuelles** des repas liés (`recipes` : `entry_id`, `date`, `position`, `servings`, `revision`, `recipe`) et une entrée par article et par repas (`uses` : `item_id`, `entry_id`, `ingredient_indexes`, `amount`, `unit`, `quantity`). La part (`amount`, `quantity`) est celle calculée à la génération ; `ingredient_indexes` désigne l'ingrédient dans la recette actuelle (index d'origine s'il porte toujours la même identité dans la même unité, sinon les ingrédients de même identité et de même unité, sinon vide). Contrat : `shared/contracts/list-recipes-v1.schema.json`.
+
+Droits : propriétaire ou membre de la liste, même sans accès au calendrier ; seules les recettes liées à un article de la liste sont renvoyées, rien d'autre du calendrier. Autres comptes : `42501 list_access_denied`. Refusé aux agents MCP.
+
 ## Connexion d'un agent
 
 URL de production : `https://wqqnehsbepwpsjfvdpuh.supabase.co/functions/v1/menus-mcp`.

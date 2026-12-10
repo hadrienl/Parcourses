@@ -1,0 +1,648 @@
+{
+  "id": "001-recipe-menu",
+  "function": "recipeMenu",
+  "description": "Menu d'appui long d'un article à partir de la réponse list_recipes en cache : aucune entrée, entrée inactive hors ligne sans cache, une entrée par recette jusqu'à trois, au-delà une entrée « Recettes (n) ». Recettes triées par date, position puis entry_id.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "hors ligne, jamais chargée, liste issue d'un lot : entrée inactive",
+      "input": {
+        "listRecipes": null,
+        "itemId": "00000000-0181-4000-8000-000000000001",
+        "listFromBatch": true
+      },
+      "expected": {
+        "kind": "unavailable",
+        "count": 0,
+        "entries": []
+      }
+    },
+    {
+      "name": "hors ligne, jamais chargée, liste faite à la main : rien",
+      "input": {
+        "listRecipes": null,
+        "itemId": "00000000-0181-4000-8000-000000000001",
+        "listFromBatch": false
+      },
+      "expected": {
+        "kind": "none",
+        "count": 0,
+        "entries": []
+      }
+    },
+    {
+      "name": "liste sans recette (réponse vide) : rien",
+      "input": {
+        "listRecipes": {
+          "list_id": "00000000-0181-4000-8000-0000000000aa",
+          "recipes": [],
+          "uses": []
+        },
+        "itemId": "00000000-0181-4000-8000-000000000001",
+        "listFromBatch": false
+      },
+      "expected": {
+        "kind": "none",
+        "count": 0,
+        "entries": []
+      }
+    },
+    {
+      "name": "article ajouté à la main : rien",
+      "input": {
+        "listRecipes": {
+          "list_id": "00000000-0181-4000-8000-0000000000aa",
+          "recipes": [
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "date": "2026-12-09",
+              "position": 1,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Ratatouille"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "date": "2026-12-09",
+              "position": 0,
+              "servings": 2,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Salade niçoise",
+                "image": "https://example.invalid/s.jpg"
+              }
+            }
+          ],
+          "uses": [
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [
+                2
+              ],
+              "amount": 500,
+              "unit": "g",
+              "quantity": "500 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                0,
+                3
+              ],
+              "amount": 300,
+              "unit": "g",
+              "quantity": "300 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000002",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [],
+              "amount": 40,
+              "unit": "ml",
+              "quantity": "40 ml"
+            }
+          ]
+        },
+        "itemId": "00000000-0181-4000-8000-000000000003",
+        "listFromBatch": true
+      },
+      "expected": {
+        "kind": "none",
+        "count": 0,
+        "entries": []
+      }
+    },
+    {
+      "name": "une recette ; index vide gardé (ingrédient retiré de la recette)",
+      "input": {
+        "listRecipes": {
+          "list_id": "00000000-0181-4000-8000-0000000000aa",
+          "recipes": [
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "date": "2026-12-09",
+              "position": 1,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Ratatouille"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "date": "2026-12-09",
+              "position": 0,
+              "servings": 2,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Salade niçoise",
+                "image": "https://example.invalid/s.jpg"
+              }
+            }
+          ],
+          "uses": [
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [
+                2
+              ],
+              "amount": 500,
+              "unit": "g",
+              "quantity": "500 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                0,
+                3
+              ],
+              "amount": 300,
+              "unit": "g",
+              "quantity": "300 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000002",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [],
+              "amount": 40,
+              "unit": "ml",
+              "quantity": "40 ml"
+            }
+          ]
+        },
+        "itemId": "00000000-0181-4000-8000-000000000002",
+        "listFromBatch": true
+      },
+      "expected": {
+        "kind": "recipes",
+        "count": 1,
+        "entries": [
+          {
+            "entryId": "00000000-0181-4000-8000-000000000102",
+            "name": "Ratatouille",
+            "quantity": "40 ml",
+            "date": "2026-12-09",
+            "servings": 4,
+            "ingredientIndexes": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "deux recettes : même jour, ordre de position, pas ordre de la réponse ; clés inconnues ignorées",
+      "input": {
+        "listRecipes": {
+          "list_id": "00000000-0181-4000-8000-0000000000aa",
+          "recipes": [
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "date": "2026-12-09",
+              "position": 1,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Ratatouille"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "date": "2026-12-09",
+              "position": 0,
+              "servings": 2,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Salade niçoise",
+                "image": "https://example.invalid/s.jpg"
+              }
+            }
+          ],
+          "uses": [
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [
+                2
+              ],
+              "amount": 500,
+              "unit": "g",
+              "quantity": "500 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                0,
+                3
+              ],
+              "amount": 300,
+              "unit": "g",
+              "quantity": "300 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000002",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [],
+              "amount": 40,
+              "unit": "ml",
+              "quantity": "40 ml"
+            }
+          ]
+        },
+        "itemId": "00000000-0181-4000-8000-000000000001",
+        "listFromBatch": true
+      },
+      "expected": {
+        "kind": "recipes",
+        "count": 2,
+        "entries": [
+          {
+            "entryId": "00000000-0181-4000-8000-000000000101",
+            "name": "Salade niçoise",
+            "quantity": "300 g",
+            "date": "2026-12-09",
+            "servings": 2,
+            "ingredientIndexes": [
+              0,
+              3
+            ]
+          },
+          {
+            "entryId": "00000000-0181-4000-8000-000000000102",
+            "name": "Ratatouille",
+            "quantity": "500 g",
+            "date": "2026-12-09",
+            "servings": 4,
+            "ingredientIndexes": [
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "trois recettes : une entrée par recette",
+      "input": {
+        "listRecipes": {
+          "list_id": "00000000-0181-4000-8000-0000000000aa",
+          "recipes": [
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "date": "2026-12-12",
+              "position": 0,
+              "servings": 6,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Gaspacho"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "date": "2026-12-11",
+              "position": 0,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Tian"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "date": "2026-12-10",
+              "position": 0,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Ratatouille"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "date": "2026-12-09",
+              "position": 0,
+              "servings": null,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Salade niçoise"
+              }
+            }
+          ],
+          "uses": [
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 400,
+              "unit": "g",
+              "quantity": "400 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 500,
+              "unit": "g",
+              "quantity": "500 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 300,
+              "unit": "g",
+              "quantity": "300 g"
+            }
+          ]
+        },
+        "itemId": "00000000-0181-4000-8000-000000000001",
+        "listFromBatch": true
+      },
+      "expected": {
+        "kind": "recipes",
+        "count": 3,
+        "entries": [
+          {
+            "entryId": "00000000-0181-4000-8000-000000000101",
+            "name": "Salade niçoise",
+            "quantity": "300 g",
+            "date": "2026-12-09",
+            "servings": null,
+            "ingredientIndexes": [
+              0
+            ]
+          },
+          {
+            "entryId": "00000000-0181-4000-8000-000000000102",
+            "name": "Ratatouille",
+            "quantity": "500 g",
+            "date": "2026-12-10",
+            "servings": 4,
+            "ingredientIndexes": [
+              0
+            ]
+          },
+          {
+            "entryId": "00000000-0181-4000-8000-000000000103",
+            "name": "Tian",
+            "quantity": "400 g",
+            "date": "2026-12-11",
+            "servings": 4,
+            "ingredientIndexes": [
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "quatre recettes : entrée groupée, triées par date ; parts inconnues gardées nulles",
+      "input": {
+        "listRecipes": {
+          "list_id": "00000000-0181-4000-8000-0000000000aa",
+          "recipes": [
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "date": "2026-12-12",
+              "position": 0,
+              "servings": 6,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Gaspacho"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "date": "2026-12-11",
+              "position": 0,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Tian"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "date": "2026-12-10",
+              "position": 0,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Ratatouille"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "date": "2026-12-09",
+              "position": 0,
+              "servings": null,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Salade niçoise"
+              }
+            }
+          ],
+          "uses": [
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 600,
+              "unit": "g",
+              "quantity": "600 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 400,
+              "unit": "g",
+              "quantity": "400 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 500,
+              "unit": "g",
+              "quantity": "500 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 300,
+              "unit": "g",
+              "quantity": "300 g"
+            }
+          ]
+        },
+        "itemId": "00000000-0181-4000-8000-000000000001",
+        "listFromBatch": true
+      },
+      "expected": {
+        "kind": "grouped",
+        "count": 4,
+        "entries": [
+          {
+            "entryId": "00000000-0181-4000-8000-000000000101",
+            "name": "Salade niçoise",
+            "quantity": "300 g",
+            "date": "2026-12-09",
+            "servings": null,
+            "ingredientIndexes": [
+              0
+            ]
+          },
+          {
+            "entryId": "00000000-0181-4000-8000-000000000102",
+            "name": "Ratatouille",
+            "quantity": "500 g",
+            "date": "2026-12-10",
+            "servings": 4,
+            "ingredientIndexes": [
+              0
+            ]
+          },
+          {
+            "entryId": "00000000-0181-4000-8000-000000000103",
+            "name": "Tian",
+            "quantity": "400 g",
+            "date": "2026-12-11",
+            "servings": 4,
+            "ingredientIndexes": [
+              0
+            ]
+          },
+          {
+            "entryId": "00000000-0181-4000-8000-000000000104",
+            "name": "Gaspacho",
+            "quantity": "600 g",
+            "date": "2026-12-12",
+            "servings": 6,
+            "ingredientIndexes": [
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "usage dont la recette manque : ignoré",
+      "input": {
+        "listRecipes": {
+          "list_id": "00000000-0181-4000-8000-0000000000aa",
+          "recipes": [
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "date": "2026-12-09",
+              "position": 1,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Ratatouille"
+              }
+            }
+          ],
+          "uses": [
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [
+                2
+              ],
+              "amount": 500,
+              "unit": "g",
+              "quantity": "500 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                0,
+                3
+              ],
+              "amount": 300,
+              "unit": "g",
+              "quantity": "300 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000002",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [],
+              "amount": 40,
+              "unit": "ml",
+              "quantity": "40 ml"
+            }
+          ]
+        },
+        "itemId": "00000000-0181-4000-8000-000000000001",
+        "listFromBatch": true
+      },
+      "expected": {
+        "kind": "recipes",
+        "count": 1,
+        "entries": [
+          {
+            "entryId": "00000000-0181-4000-8000-000000000102",
+            "name": "Ratatouille",
+            "quantity": "500 g",
+            "date": "2026-12-09",
+            "servings": 4,
+            "ingredientIndexes": [
+              2
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
