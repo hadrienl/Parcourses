@@ -4,13 +4,14 @@ import XCTest
 /// fermer, rouvrir, relancer l'app, étape en cours, recette terminée, « Recommencer » puis « Annuler ».
 nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
   @MainActor
-  private func launch(menus: String, dark: Bool = false) -> XCUIApplication {
+  private func launch(menus: String, dark: Bool = false, arguments: [String] = []) -> XCUIApplication {
     let app = XCUIApplication()
+    app.launchArguments += arguments
     app.launchEnvironment["PARCOURSES_TEST_SHARING"] = "owner"
     app.launchEnvironment["PARCOURSES_TEST_MENUS"] = menus
     app.launchEnvironment["PARCOURSES_TEST_STORE"] = "uitests-recipe"
     app.launchEnvironment["PARCOURSES_TEST_STORE_RESET"] = "1"
-    if dark { app.launchEnvironment["PARCOURSES_TEST_COLOR_SCHEME"] = "dark" }
+    app.launchEnvironment["PARCOURSES_TEST_COLOR_SCHEME"] = dark ? "dark" : "light"
     app.launch()
     return app
   }
@@ -27,7 +28,8 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
   @MainActor
   private func openRecipeFromMenus(_ app: XCUIApplication) {
     let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
-    XCTAssertTrue(meal.waitForExistence(timeout: 15))
+    // En AX5, le repas est sous le pli de l'écran Menus.
+    reveal(meal, in: app)
     meal.tap()
     XCTAssertTrue(app.switches["recipe.ingredient.0"].waitForExistence(timeout: 10))
   }
@@ -126,5 +128,119 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     let gone = NSPredicate(format: "exists == false")
     expectation(for: gone, evaluatedWith: app.buttons["recipe.undo"])
     waitForExpectations(timeout: 10)
+  }
+
+  // MARK: - Surlignage de l'étape en cours
+
+  /// L'étape en cours reste dans la carte des étapes : surlignage en retrait, à coins arrondis, ni bord à bord ni hors
+  /// des coins de la carte (retour sur iPhone, thème sombre, build 754fe7d : coins carrés qui dépassaient sur la
+  /// première et la dernière étape). Première, deuxième puis dernière étape en cours ; clair, sombre et AX5.
+  @MainActor
+  func testCurrentStepHighlightStaysInsideTheCard() {
+    // Tous les écarts d'un coup : trois positions × trois variantes.
+    continueAfterFailure = true
+    let variants: [(name: String, dark: Bool, arguments: [String])] = [
+      ("clair", false, []),
+      ("sombre", true, []),
+      ("ax5", false, ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]),
+    ]
+    for variant in variants {
+      let app = launch(menus: "fresh", dark: variant.dark, arguments: variant.arguments)
+      openRecipe(app)
+      for index in 0..<3 {
+        let id = "recipe.step.\(index)"
+        XCTAssertTrue(row(app, id).label.contains("en cours"), "\(variant.name) : \(id) pas en cours")
+        assertHighlightInsideCard(app, id, "recipe-etape-\(index + 1)-en-cours-\(variant.name)")
+        row(app, id).tap()
+      }
+      app.terminate()
+    }
+  }
+
+  /// Lit quelques pixels de la capture autour de la cellule de l'étape : sur les bords de la carte (milieu des côtés,
+  /// quatre coins), ni le filet ni le fond bleutés du surlignage ; près du bord gauche, le filet est bien là.
+  @MainActor
+  private func assertHighlightInsideCard(
+    _ app: XCUIApplication, _ id: String, _ name: String, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let cell = app.cells.containing(.switch, identifier: id).firstMatch
+    XCTAssertTrue(cell.waitForExistence(timeout: 5), "cellule de \(id) introuvable", file: file, line: line)
+    // Défilement de la liste vers l'étape en cours : animé.
+    Thread.sleep(forTimeInterval: 1)
+    let shot = app.screenshot()
+    let attachment = XCTAttachment(screenshot: shot)
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    add(attachment)
+    guard let pixels = Pixels(shot.image, points: app.frame.size) else {
+      XCTFail("capture illisible", file: file, line: line)
+      return
+    }
+    let frame = cell.frame
+    // Zone visible de la liste : sous la barre de navigation de la feuille, dans la fenêtre.
+    let top = app.navigationBars["Spaghetti bolognaise"].frame.maxY
+    let visible = { (point: CGPoint) in point.y > top + 1 && point.y < app.frame.maxY - 1 }
+    let edge: CGFloat = 1.5
+    let probes: [(String, CGPoint)] = [
+      ("bord gauche", CGPoint(x: frame.minX + edge, y: frame.midY)),
+      ("bord droit", CGPoint(x: frame.maxX - edge, y: frame.midY)),
+      ("coin haut gauche", CGPoint(x: frame.minX + edge, y: frame.minY + edge)),
+      ("coin haut droit", CGPoint(x: frame.maxX - edge, y: frame.minY + edge)),
+      ("coin bas gauche", CGPoint(x: frame.minX + edge, y: frame.maxY - edge)),
+      ("coin bas droit", CGPoint(x: frame.maxX - edge, y: frame.maxY - edge)),
+    ]
+    for (label, point) in probes where visible(point) {
+      let color = pixels[point]
+      XCTAssertLessThanOrEqual(
+        color.blueShift, 9, "\(name) : \(label) \(point) bleuté \(color), surlignage hors de la carte", file: file,
+        line: line)
+    }
+    // Filet du surlignage : nettement bleu quelque part entre le bord gauche de la carte et le texte.
+    let y = frame.midY
+    let stroke = stride(from: frame.minX, to: frame.minX + 40, by: 0.5).map { pixels[CGPoint(x: $0, y: y)].blueShift }
+    XCTAssertGreaterThan(stroke.max() ?? 0, 60, "\(name) : filet du surlignage introuvable", file: file, line: line)
+  }
+}
+
+/// Pixels d'une capture, en RVB 8 bits sRGB, lus par coordonnées en points.
+private struct Pixels {
+  struct Color: CustomStringConvertible {
+    let red: Int, green: Int, blue: Int
+    /// Écart du bleu sur le rouge : presque nul pour les gris des listes, net pour l'accent et son fond à 10 %.
+    var blueShift: Int { blue - red }
+    var description: String { "rgb(\(red), \(green), \(blue))" }
+  }
+
+  private let data: [UInt8]
+  private let width: Int
+  private let height: Int
+  private let scale: CGFloat
+
+  init?(_ image: UIImage, points: CGSize) {
+    guard let cg = image.cgImage, points.width > 0 else { return nil }
+    let width = cg.width
+    let height = cg.height
+    var bytes = [UInt8](repeating: 0, count: width * height * 4)
+    let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+      guard
+        let context = CGContext(
+          data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+      else { return false }
+      context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+      return true
+    }
+    guard drawn else { return nil }
+    data = bytes
+    self.width = width
+    self.height = height
+    scale = CGFloat(width) / points.width
+  }
+
+  subscript(point: CGPoint) -> Color {
+    let x = min(max(Int(point.x * scale), 0), width - 1)
+    let y = min(max(Int(point.y * scale), 0), height - 1)
+    let offset = (y * width + x) * 4
+    return Color(red: Int(data[offset]), green: Int(data[offset + 1]), blue: Int(data[offset + 2]))
   }
 }

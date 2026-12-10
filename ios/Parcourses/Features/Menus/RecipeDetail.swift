@@ -257,10 +257,11 @@ struct RecipeDetail: View {
           }
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .padding(.vertical, isCurrent ? 8 : 0)
+        .background { if isCurrent { currentBackground } }
         .contentShape(.rect)
       }
       .buttonStyle(.plain)
-      .listRowBackground(isCurrent ? currentBackground : nil)
       .accessibilityLabel(
         "Étape \(index + 1) sur \(steps.count)\(isCurrent ? ", en cours" : ""). \(step.text)"
       )
@@ -272,10 +273,17 @@ struct RecipeDetail: View {
     }
   }
 
+  /// Surlignage de l'étape en cours : carte à part, en retrait des bords de la carte des étapes, à coins continus
+  /// (maquette #185 : `.step.cur`, rayon 16, marge 8 × −6). Dessiné derrière le contenu et non en `listRowBackground` :
+  /// celui-ci remplit la cellule bord à bord, et ses coins carrés dépassaient des coins arrondis de la carte sur la
+  /// première et la dernière étape (retour sur iPhone, thème sombre, build 754fe7d).
   private var currentBackground: some View {
-    RoundedRectangle(cornerRadius: 10)
+    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+    return shape
       .fill(Color.accentColor.opacity(0.10))
-      .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.accentColor, lineWidth: 1.5))
+      .overlay(shape.strokeBorder(Color.accentColor, lineWidth: 1.5))
+      .padding(.horizontal, -10)
+      .accessibilityHidden(true)
   }
 
   private var finishedCard: some View {
