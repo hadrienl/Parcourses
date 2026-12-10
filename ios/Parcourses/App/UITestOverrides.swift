@@ -28,6 +28,9 @@ extension View {
 
     func body(content: Content) -> some View {
       content
+        .transaction { transaction in
+          if UITestAnimations.areDisabled { transaction.disablesAnimations = true }
+        }
         .preferredColorScheme(variables["PARCOURSES_TEST_COLOR_SCHEME"] == "dark" ? .dark : nil)
         .transformEnvironment(\._accessibilityReduceTransparency) { value in
           if variables["PARCOURSES_TEST_REDUCE_TRANSPARENCY"] != nil { value = true }
@@ -35,6 +38,25 @@ extension View {
         .background {
           if variables["PARCOURSES_TEST_INCREASE_CONTRAST"] != nil { IncreasedContrast() }
         }
+    }
+  }
+
+  /// Animations coupées pendant les tests UI de la CI sur le dernier iOS (#188). Sur iOS 27, XCUITest attendait parfois
+  /// en vain la fin des animations de l'app : 60 s perdues à chaque action (« App animations complete notification not
+  /// received »), jusqu'à la fin du test, souvent dès le premier article ajouté. Un test en a cumulé plus de 57, et le
+  /// job dépassait sa limite. Le réglage vient d'un défaut global du simulateur, posé par la CI
+  /// (`defaults write -g ParcoursesTestAnimations off`) : il vaut pour chaque lancement sans toucher aux tests. Il n'agit
+  /// qu'en test UI (une variable `PARCOURSES_TEST_` présente) ; un lancement à la main garde ses animations.
+  enum UITestAnimations {
+    static let areDisabled: Bool = {
+      let environment = ProcessInfo.processInfo.environment
+      return environment.keys.contains(where: { $0.hasPrefix("PARCOURSES_TEST_") })
+        && UserDefaults.standard.string(forKey: "ParcoursesTestAnimations") == "off"
+    }()
+
+    /// Au lancement : coupe aussi les animations UIKit (présentations, menus contextuels, clavier de l'app).
+    @MainActor static func configure() {
+      if areDisabled { UIView.setAnimationsEnabled(false) }
     }
   }
 
