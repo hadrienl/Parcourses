@@ -95,8 +95,9 @@ Ces réglages viennent dans les PR des apps du lot 87.7. Tant qu'ils ne sont pas
 ## Page d'accueil
 
 - **Textes à valider** : l'histoire d'origine (section `#histoire`) est une version courte et anonyme, à personnaliser.
-- **Liens des stores** : ce sont des emplacements désactivés (`aria-disabled`, sans `href`). Le jour de la sortie, leur
-  donner un `href` et retirer « bientôt ».
+- **Liens des stores** : liens actifs vers l'App Store et Google Play, ici et sur `/i/`, avec `rel="noopener noreferrer"`
+  et sans fragment. Ce sont les seuls liens sortants admis par `check-site.ts` (liste `STORE_LINKS`) : changer une
+  adresse, c'est la changer dans les pages et dans cette liste.
 - **Pages légales** (#87, lot 87.8) : le pied de page pointe vers `/confidentialite/`, `/supprimer-mes-donnees/` et `/regles/` (règles d'utilisation, #173 : les apps y renvoient depuis À propos et sous « Inviter » et « Accepter »).
   `check-site.ts` vérifie qu'elles existent, et, avec `--publish` (workflow `pages`, sur `main`), qu'il n'y reste
   aucun passage entre crochets (`[…]`).
