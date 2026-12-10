@@ -36,8 +36,22 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
   private func row(_ app: XCUIApplication, _ id: String) -> XCUIElement {
     // Ligne entière, exposée comme un interrupteur (trait `isToggle`).
     let element = app.switches[id]
-    reveal(element, in: app)
+    revealInSheet(element, in: app)
     return element
+  }
+
+  /// Fait remonter l'élément jusqu'à ce qu'il soit entier dans la feuille de recette. `reveal` le juge « hittable »
+  /// dès qu'il est dans la fenêtre, mais la feuille s'arrête avant le bas de l'écran : sur iOS 18 (écran de 896 pt,
+  /// feuille jusqu'à 863 pt), « Recommencer » de la carte de fin restait à 862–906 pt et l'appui tombait hors de la
+  /// feuille (run 48417395874, tentative 3).
+  @MainActor
+  private func revealInSheet(_ element: XCUIElement, in app: XCUIApplication) {
+    reveal(element, in: app)
+    let sheet = app.descendants(matching: .any)["recipeDetail"]
+    for _ in 0..<6 where sheet.exists && element.frame.maxY > sheet.frame.maxY - 8 {
+      sheet.swipeUp(velocity: .slow)
+    }
+    XCTAssertLessThanOrEqual(element.frame.maxY, sheet.frame.maxY, "élément sous le bas de la feuille")
   }
 
   @MainActor
@@ -89,7 +103,7 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
 
     // Recommencer, puis Annuler (bandeau de 5 s) : tout revient.
     let reset = app.buttons["recipe.finished.reset"]
-    reveal(reset, in: app)
+    revealInSheet(reset, in: app)
     reset.tap()
     let undo = app.buttons["recipe.undo"]
     XCTAssertTrue(undo.waitForExistence(timeout: 3))

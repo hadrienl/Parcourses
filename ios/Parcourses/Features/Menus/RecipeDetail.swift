@@ -74,6 +74,7 @@ struct RecipeDetail: View {
           }
           if cooking && finished { finishedCard.id(Self.finishedId) }
         }
+        .accessibilityIdentifier("recipeDetail")
         .onChange(of: current) { old, new in
           // Après une coche, la nouvelle étape en cours (ou la carte de fin) remonte en vue ; saut direct en
           // mouvement réduit.
@@ -212,11 +213,18 @@ struct RecipeDetail: View {
           // Étapes faites atténuées en gris secondaire, pas barrées : on relit parfois l'étape d'avant. Pas d'opacité à
           // 50 % comme dans la maquette : le gris secondaire à demi-opacité échoue à l'audit de contraste.
           VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
+            // Texte agrandi : le repère « En cours » passe sous « Étape n », sans couper les mots ni écraser la pastille
+            // (constaté en AX5 sur iOS 18, écran de 414 pt).
+            let header =
+              typeSize.isAccessibilitySize
+              ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+            header {
               Text("Étape \(index + 1)").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
               if isCurrent {
                 Text("En cours")
                   .font(.caption.weight(.bold))
+                  .fixedSize()
                   .padding(.horizontal, 8).padding(.vertical, 2)
                   .foregroundStyle(Color.accentColor)
                   .overlay(Capsule().stroke(Color.accentColor, lineWidth: 1))

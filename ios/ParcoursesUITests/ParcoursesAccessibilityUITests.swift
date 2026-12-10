@@ -640,6 +640,12 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let step = app.switches["recipe.step.0"]
     reveal(step, in: app)
     step.tap()
+    // Retour en haut de la feuille : sur iOS 18, une liste défilée laisse son contenu sous la barre de navigation
+    // translucide, et l'audit y mesure des pixels mélangés (« Fermer » et en-tête de section en « Contrast failed », AX5,
+    // run 48417395874). L'étape en cours reste mise en page par le parcours, en AX5 compris.
+    let sheet = app.descendants(matching: .any)["recipeDetail"]
+    let top = app.staticTexts["2 parts"]
+    for _ in 0..<6 where !(top.exists && top.isHittable) { sheet.swipeDown(velocity: .slow) }
     audit(app, "recette\(suffix)", modal: true)
   }
 
