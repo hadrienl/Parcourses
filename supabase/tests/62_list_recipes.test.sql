@@ -2,7 +2,7 @@
 -- de la liste), rattrapage des listes déjà générées.
 begin;
 \ir 00_helpers.psql
-select plan(36);
+select plan(49);
 grant usage on schema extensions to menu_agent;
 
 create or replace function tests.recipe(p_name text,p_ingredients jsonb) returns jsonb language sql as $$
@@ -17,7 +17,8 @@ grant execute on function tests.recipe(text,jsonb) to authenticated;
 select tests.create_user('lr-owner@example.invalid') as owner \gset
 select tests.create_user('lr-shopper@example.invalid') as shopper \gset
 select tests.create_user('lr-stranger@example.invalid') as stranger \gset
-update auth.users set email_confirmed_at=now() where id in (:'owner',:'shopper',:'stranger');
+select tests.create_user('lr-editor@example.invalid') as editor \gset
+update auth.users set email_confirmed_at=now() where id in (:'owner',:'shopper',:'stranger',:'editor');
 
 select tests.authenticate_as(:'owner');
 select public.menus_execute('calendar_create',jsonb_build_object('name','Semaine','request_id',gen_random_uuid()))->>'calendar_id' as calendar \gset
@@ -64,6 +65,14 @@ select is((select x->>'quantity' from jsonb_array_elements(:'r'::jsonb->'uses') 
 select is((select x->>'quantity' from jsonb_array_elements(:'r'::jsonb->'uses') x where x->>'entry_id'=:'salade' and x->>'unit'='ml'),'20 ml','cl → ml');
 select is((select jsonb_agg(x->>'entry_id') from jsonb_array_elements(:'r'::jsonb->'uses') x where x->>'item_id'=:'tomates_g'),jsonb_build_array(:'salade',:'rata'),'Usages dans l''ordre des recettes');
 
+-- Surlignage dans l'unité de l'article : un ingrédient ajouté en tête décale les index ; « Tomates » compté à la
+-- pièce appartient à l'autre article.
+select public.menus_execute('entry_update',jsonb_build_object('calendar_id',:'calendar','id',:'salade','expected_revision',1,'request_id',gen_random_uuid(),
+ 'recipe',tests.recipe('Salade','[["Oignon",1,"C62"],["Tomates ",0.15,"KGM"],["Huile",1,"CLT"],["Tomates",1,"C62"],["Tomates",25,"GRM"]]')));
+select public.menus_execute('list_recipes',jsonb_build_object('list_id',:'list')) as r \gset
+select is((select x->'ingredient_indexes' from jsonb_array_elements(:'r'::jsonb->'uses') x where x->>'item_id'=:'tomates_g' and x->>'entry_id'=:'salade'),'[1, 4]','Index retrouvés dans la même unité seulement (g)');
+select is((select x->'ingredient_indexes' from jsonb_array_elements(:'r'::jsonb->'uses') x where x->>'item_id'=:'tomates_p'),'[3]','… et à la pièce pour l''autre article');
+
 -- Article renommé, coché, quantité changée : liens gardés.
 update public.list_items set label='Tomates grappe',quantity='1 kg',checked_at=now() where id=:'tomates_g';
 select is((select count(*)::int from jsonb_array_elements(public.menus_execute('list_recipes',jsonb_build_object('list_id',:'list'))->'uses') x where x->>'item_id'=:'tomates_g'),2,'Article renommé et coché : liens gardés');
@@ -91,6 +100,47 @@ select public.menus_execute('list_recipes',jsonb_build_object('list_id',:'list')
 select is((select jsonb_agg(x->'recipe'->>'name') from jsonb_array_elements(:'r'::jsonb->'recipes') x),'["Salade","Ratatouille d''été"]','Membre de la liste hors calendrier : recettes liées seulement');
 select is(jsonb_array_length(:'r'::jsonb->'uses'),5,'… et leurs usages');
 
+-- Article déplacé vers une autre liste puis membre retiré du calendrier : aucun accès emporté.
+select tests.authenticate_as(:'owner');
+select public.menus_execute('invite',jsonb_build_object('calendar_id',:'calendar','email','lr-editor@example.invalid','role','editor','request_id',gen_random_uuid()));
+select tests.authenticate_as(:'editor');
+select public.menus_execute('snapshot')->'invitations'->0->>'id' as inv \gset
+select public.menus_execute('invitation_accept',jsonb_build_object('id',:'inv','request_id',gen_random_uuid()));
+select is((select role from public.list_members where list_id=:'list' and user_id=:'editor'),'editor','Éditeur du calendrier : éditeur hérité de la liste générée');
+reset role;
+insert into public.lists(owner_id,name) values(:'editor','Perso') returning id as own_list \gset
+select tests.authenticate_as(:'editor');
+update public.list_items set list_id=:'own_list' where id=:'courgettes';
+select is((select list_id::text from public.list_items where id=:'courgettes'),:'own_list','Article déplacé par l''éditeur vers sa liste');
+select is(public.menus_execute('list_recipes',jsonb_build_object('list_id',:'own_list')),jsonb_build_object('list_id',:'own_list','recipes','[]'::jsonb,'uses','[]'::jsonb),'Article déplacé : aucun lien ni recette emportés');
+select tests.authenticate_as(:'owner');
+select is((select count(*)::int from jsonb_array_elements(public.menus_execute('list_recipes',jsonb_build_object('list_id',:'list'))->'uses') x where x->>'item_id'=:'courgettes'),0,'… et il ne compte plus dans la liste d''origine');
+select public.menus_execute('member_remove',jsonb_build_object('calendar_id',:'calendar','user_id',:'editor','request_id',gen_random_uuid()));
+select tests.authenticate_as(:'editor');
+select throws_ok(format('select public.menus_execute(''list_recipes'',%L::jsonb)',jsonb_build_object('list_id',:'list')),'42501','list_access_denied','Membre retiré du calendrier : liste générée refusée');
+select is(public.menus_execute('list_recipes',jsonb_build_object('list_id',:'own_list'))->'recipes','[]'::jsonb,'Membre retiré : sa propre liste ne donne aucune recette');
+
+-- Membre retiré de la liste, puis compte bloqué par le propriétaire (#173).
+reset role;
+delete from public.list_members where list_id=:'list' and user_id=:'shopper';
+select tests.authenticate_as(:'shopper');
+select throws_ok(format('select public.menus_execute(''list_recipes'',%L::jsonb)',jsonb_build_object('list_id',:'list')),'42501','list_access_denied','Membre retiré de la liste refusé');
+reset role;
+insert into public.list_members(list_id,user_id,role,added_by) values(:'list',:'shopper','viewer',:'owner');
+select tests.authenticate_as(:'owner');
+select public.block_user(:'shopper');
+select tests.authenticate_as(:'shopper');
+select throws_ok(format('select public.menus_execute(''list_recipes'',%L::jsonb)',jsonb_build_object('list_id',:'list')),'42501','list_access_denied','Compte bloqué par le propriétaire refusé');
+
+-- Nouvelle génération sur une période qui chevauche la précédente : deux listes, liens séparés.
+select tests.authenticate_as(:'owner');
+select public.menus_execute('list_recipes',jsonb_build_object('list_id',:'list')) as before_overlap \gset
+select public.menus_execute('shopping_generate',jsonb_build_object('calendar_id',:'calendar','start_date','2027-02-01','end_date','2027-02-02','request_id',gen_random_uuid()))->>'list_id' as list2 \gset
+select public.menus_execute('list_recipes',jsonb_build_object('list_id',:'list2')) as r \gset
+select is((select jsonb_agg(x->'recipe'->>'name') from jsonb_array_elements(:'r'::jsonb->'recipes') x),'["Salade","Ratatouille d''été"]','Période chevauchante : mêmes recettes');
+select is((select bool_and(i.list_id=:'list2') from jsonb_array_elements(:'r'::jsonb->'uses') x join public.list_items i on i.id=(x->>'item_id')::uuid),true,'… usages sur les articles de la nouvelle liste seulement');
+select is(public.menus_execute('list_recipes',jsonb_build_object('list_id',:'list')),:'before_overlap'::jsonb,'… liste précédente inchangée');
+
 -- Étranger, liste inconnue, agent MCP, accès direct.
 select tests.authenticate_as(:'stranger');
 select throws_ok(format('select public.menus_execute(''list_recipes'',%L::jsonb)',jsonb_build_object('list_id',:'list')),'42501','list_access_denied','Non-membre refusé');
@@ -112,14 +162,14 @@ select is(public.menus_execute('list_recipes',jsonb_build_object('list_id',:'man
 -- Article supprimé, recette retirée : liens partis.
 delete from public.list_items where id=:'tomates_p';
 select is((select count(*)::int from jsonb_array_elements(public.menus_execute('list_recipes',jsonb_build_object('list_id',:'list'))->'uses') x where x->>'item_id'=:'tomates_p'),0,'Article supprimé : lien parti');
-select public.menus_execute('entry_delete',jsonb_build_object('calendar_id',:'calendar','id',:'salade','expected_revision',1,'request_id',gen_random_uuid()));
+select public.menus_execute('entry_delete',jsonb_build_object('calendar_id',:'calendar','id',:'salade','expected_revision',2,'request_id',gen_random_uuid()));
 select public.menus_execute('list_recipes',jsonb_build_object('list_id',:'list')) as r \gset
 select is((select jsonb_agg(x->>'entry_id') from jsonb_array_elements(:'r'::jsonb->'recipes') x),jsonb_build_array(:'rata'),'Recette retirée du calendrier : plus renvoyée');
 select is((select count(*)::int from jsonb_array_elements(:'r'::jsonb->'uses') x where x->>'entry_id'=:'salade'),0,'… ni ses usages');
 
 -- Rattrapage d'une liste générée avant #181.
 select public.menus_execute('entry_create',jsonb_build_object('calendar_id',:'calendar','date','2027-04-01','servings',2,'request_id',gen_random_uuid(),
- 'recipe',tests.recipe('Soupe','[["Poireaux",2,"C62"],["Lait",10,"CLT"],["Lait",1,"C62"],["Sel",1,"GRM"]]')))->'entry'->>'id' as soupe \gset
+ 'recipe',tests.recipe('Soupe','[["Poireaux",2,"C62"],["Lait",10,"CLT"],["Lait",1,"C62"],["Sel",1,"GRM"],["Persil",1,"C62"]]')))->'entry'->>'id' as soupe \gset
 select public.menus_execute('shopping_generate',jsonb_build_object('calendar_id',:'calendar','start_date','2027-04-01','end_date','2027-04-01','request_id',gen_random_uuid()))->>'list_id' as old_list \gset
 reset role;
 delete from menus.item_sources s using public.list_items li where li.id=s.item_id and li.list_id=:'old_list';
@@ -128,6 +178,12 @@ delete from menus.item_sources s using public.list_items li where li.id=s.item_i
 update public.list_items set label='Poireaux bio' where list_id=:'old_list' and label='Poireaux';
 update public.list_items set quantity='1 brique' where list_id=:'old_list' and label='Lait' and quantity='2 pièce(s)';
 update public.list_items set quantity='1 pincée' where list_id=:'old_list' and label='Sel';
+-- Persil généré supprimé puis ajouté à la main, même libellé et même unité : jamais relié (créé après le lot).
+delete from public.list_items where list_id=:'old_list' and label='Persil';
+insert into public.list_items(list_id,label,quantity,created_at) values(:'old_list','persil','2 pièce(s)',clock_timestamp()+interval '1 second');
+-- Instantané d'avant la validation : ingrédient sans quantité, ignoré sans faire échouer le rattrapage.
+update menus.sources s set recipe=jsonb_set(s.recipe,'{recipeIngredient}',(s.recipe->'recipeIngredient')||'[{"@type":"PropertyValue","name":"Sel"}]')
+from menus.batches b where b.id=s.batch_id and b.list_id=:'old_list';
 select is(menus.backfill_item_sources(),2::bigint,'Rattrapage : deux liens recréés');
 select results_eq(format($$ select li.label,li.quantity,s.unit from menus.item_sources s join public.list_items li on li.id=s.item_id where li.list_id=%L order by li.label $$,:'old_list'),
  $$ values ('Lait','200 ml','ml'),('Sel','1 pincée','g') $$,'Rattrapage : libellé intact, unité concordante ou identité unique');

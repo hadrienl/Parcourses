@@ -24,6 +24,12 @@ language sql immutable set search_path='' as $$
  select rtrim(to_char(p_amount,'FM999999999999990.999999'),'.')||' '||p_unit;
 $$;
 
+-- Unité normalisée d'un unitCode de recette (g, ml, pièce(s)), et facteur vers cette unité.
+create or replace function menus.unit_of(p_code text) returns text
+language sql immutable set search_path='' as $$
+ select case p_code when 'KGM' then 'g' when 'GRM' then 'g' when 'LTR' then 'ml' when 'CLT' then 'ml' when 'MLT' then 'ml' else 'pièce(s)' end;
+$$;
+
 -- Ingrédients d'un instantané, avec leur identité de fusion, leur part et leur unité normalisée.
 -- Seul endroit où ces règles sont écrites : shopping_generate et le rattrapage s'en servent.
 create or replace function menus.source_lines(p_batch uuid)
@@ -31,38 +37,52 @@ returns table(entry_id uuid,ingredient_index integer,name text,identity text,amo
 language sql stable set search_path='' as $$
  select s.entry_id,(i.ord-1)::integer,btrim(i.value->>'name'),lower(btrim(i.value->>'name')),
   (i.value->>'value')::numeric*s.servings*case i.value->>'unitCode' when 'KGM' then 1000 when 'LTR' then 1000 when 'CLT' then 10 else 1 end,
-  case i.value->>'unitCode' when 'KGM' then 'g' when 'GRM' then 'g' when 'LTR' then 'ml' when 'CLT' then 'ml' when 'MLT' then 'ml' else 'pièce(s)' end
+  menus.unit_of(i.value->>'unitCode')
  from menus.sources s cross join lateral jsonb_array_elements(s.recipe->'recipeIngredient') with ordinality i(value,ord)
  where s.batch_id=p_batch;
 $$;
 
 -- Index, dans la recette actuelle, de l'ingrédient d'origine : l'index gardé s'il désigne toujours la même
--- identité, sinon tous les ingrédients de cette identité, sinon aucun (recette réécrite).
-create or replace function menus.current_indexes(p_recipe jsonb,p_index integer,p_identity text) returns integer[]
+-- identité dans la même unité normalisée, sinon tous les ingrédients de cette identité et de cette unité, sinon
+-- aucun (recette réécrite). Une même identité comptée dans une autre unité appartient à un autre article.
+create or replace function menus.current_indexes(p_recipe jsonb,p_index integer,p_identity text,p_unit text) returns integer[]
 language sql immutable set search_path='' as $$
- select case when lower(btrim(p_recipe->'recipeIngredient'->p_index->>'name'))=p_identity then array[p_index]
+ select case when lower(btrim(p_recipe->'recipeIngredient'->p_index->>'name'))=p_identity
+   and menus.unit_of(p_recipe->'recipeIngredient'->p_index->>'unitCode')=p_unit then array[p_index]
   else coalesce((select array_agg((i.ord-1)::integer order by i.ord)
    from jsonb_array_elements(p_recipe->'recipeIngredient') with ordinality i(value,ord)
-   where lower(btrim(i.value->>'name'))=p_identity),'{}') end;
+   where lower(btrim(i.value->>'name'))=p_identity and menus.unit_of(i.value->>'unitCode')=p_unit),'{}') end;
 $$;
-revoke all on function menus.quantity_text(numeric,text),menus.source_lines(uuid),menus.current_indexes(jsonb,integer,text) from public,anon,authenticated;
+revoke all on function menus.unit_of(text),menus.quantity_text(numeric,text),menus.source_lines(uuid),
+ menus.current_indexes(jsonb,integer,text,text) from public,anon,authenticated;
 
--- Rattrapage des listes déjà générées : articles dont le libellé a encore l'identité de la génération et, si
--- plusieurs articles la portent ou si l'identité a plusieurs unités dans le lot, dont la quantité finit par la
--- même unité. Articles renommés : sans lien. Rejouable (on conflict do nothing) ; renvoie le nombre de liens créés.
+-- Rattrapage des listes déjà générées. Un article n'est relié que s'il a été créé par la génération (même
+-- created_at que le lot, même transaction ; colonne non modifiable par les clients : un article ajouté à la main
+-- n'est jamais relié), si son libellé a encore l'identité de la génération, et si sa quantité finit par la même
+-- unité ou si cette identité n'a qu'une unité dans le lot. Articles renommés : sans lien. Lignes d'instantané
+-- incomplètes (antérieures à la validation, sans nom ni quantité) ignorées, pour ne jamais faire échouer la
+-- migration. Un seul passage par lot (pas de sous-requête par ligne). Rejouable ; renvoie le nombre de liens créés.
 create or replace function menus.backfill_item_sources() returns bigint
 language plpgsql set search_path='' as $$
 declare n bigint;
 begin
+ with lines as materialized (
+  select b.id as batch_id,b.list_id,b.created_at,x.entry_id,x.ingredient_index,x.identity,x.amount,x.unit
+  from menus.batches b cross join lateral menus.source_lines(b.id) x
+  where b.list_id is not null and x.amount is not null and x.identity is not null and x.identity<>''
+ ), units as (
+  select l.batch_id,l.identity,count(distinct l.unit) as n from lines l group by l.batch_id,l.identity
+ ), generated as (
+  select li.id,li.list_id,lower(btrim(li.label)) as identity,li.quantity,b.id as batch_id
+  from menus.batches b join public.list_items li on li.list_id=b.list_id and li.created_at=b.created_at
+  where b.list_id is not null
+ )
  insert into menus.item_sources(item_id,batch_id,entry_id,ingredient_index,identity,amount,unit)
- select li.id,b.id,x.entry_id,x.ingredient_index,x.identity,x.amount,x.unit
- from menus.batches b
- cross join lateral menus.source_lines(b.id) x
- join public.list_items li on li.list_id=b.list_id and lower(btrim(li.label))=x.identity
- where b.list_id is not null
-  and (li.quantity like '% '||x.unit
-   or ((select count(*) from public.list_items o where o.list_id=b.list_id and lower(btrim(o.label))=x.identity)=1
-    and (select count(distinct y.unit) from menus.source_lines(b.id) y where y.identity=x.identity)=1))
+ select g.id,l.batch_id,l.entry_id,l.ingredient_index,l.identity,l.amount,l.unit
+ from lines l
+ join generated g on g.batch_id=l.batch_id and g.identity=l.identity
+ join units un on un.batch_id=l.batch_id and un.identity=l.identity
+ where g.quantity like '% '||l.unit or un.n=1
  on conflict do nothing;
  get diagnostics n=row_count;
  return n;
@@ -171,9 +191,11 @@ begin
    or exists(select 1 from public.list_members m where m.list_id=lid and m.user_id=u)) then
    raise insufficient_privilege using message='list_access_denied'; end if;
   with links as (
-   select s.item_id,s.entry_id,s.amount,s.unit,menus.current_indexes(e.recipe,s.ingredient_index,s.identity) as idx
-   from menus.item_sources s join public.list_items li on li.id=s.item_id join menus.entries e on e.id=s.entry_id
-   where li.list_id=lid
+   -- Lien valable seulement si le lot a produit cette liste : un article déplacé vers une autre liste n'y
+   -- emporte pas l'accès aux recettes (sinon un membre retiré du calendrier garderait une porte d'entrée).
+   select s.item_id,s.entry_id,s.amount,s.unit,menus.current_indexes(e.recipe,s.ingredient_index,s.identity,s.unit) as idx
+   from menus.item_sources s join menus.batches b on b.id=s.batch_id and b.list_id=lid
+   join public.list_items li on li.id=s.item_id and li.list_id=lid join menus.entries e on e.id=s.entry_id
   ), uses as (
    select l.item_id,l.entry_id,l.unit,sum(l.amount) as amount,
     coalesce((select array_agg(distinct ix.n order by ix.n) from links l2 cross join unnest(l2.idx) ix(n)
