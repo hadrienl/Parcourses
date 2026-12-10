@@ -646,7 +646,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // translucide, et l'audit y mesure des pixels mélangés (« Fermer » et en-tête de section en « Contrast failed », AX5,
     // run 48417395874). Audit complet ici.
     let sheet = app.descendants(matching: .any)["recipeDetail"]
-    let top = app.staticTexts["2 parts"]
+    // Cherché dans la feuille seule : l'écran Menus dessous affiche aussi « 2 parts » (carte du repas), et la requête
+    // ambiguë n'était jamais « hittable » quand les animations sont coupées (#201) ; les gestes fermaient la feuille.
+    let top = sheet.staticTexts["2 parts"]
     for _ in 0..<6 where sheet.exists && !(top.exists && top.isHittable) { sheet.swipeDown(velocity: .slow) }
     // Un geste de trop vers le bas ferme la feuille : l'audit passerait alors sur l'écran Menus.
     XCTAssertTrue(sheet.exists, "feuille de recette fermée avant l'audit")
