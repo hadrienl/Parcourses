@@ -383,14 +383,11 @@ class AppContainer(
      */
     val listRecipes: ListRecipesStore? by lazy {
         gateway?.let { remote ->
-            ListRecipesStore(
-                root = File(context.filesDir, LIST_RECIPES_DIR),
-                account = { runCatching { remote.currentAccountId().toString() }.getOrNull() },
+            listRecipesStore(
+                filesDir = context.filesDir,
+                cursors = cursors,
+                menus = context.getSharedPreferences("menus", 0),
                 fetch = { listId -> remote.menusRequest("list_recipes", buildJsonObject { put("list_id", listId) }) },
-                isAccessDenied = { it is RemoteError.Forbidden },
-                listFromBatch = { account, listId ->
-                    menusCacheHasBatch(context.getSharedPreferences("menus", 0), account, listId)
-                },
             )
         }
     }
@@ -480,7 +477,10 @@ class AppContainer(
         // Une liste retirée qui revient (réinvitation acceptée) n'a plus de message « n'est plus partagée ».
         scope.launch {
             lists.observeSummaries().collect { all ->
-                sharingNotices.listsPresent(all.map { it.id }.toSet())
+                val present = all.map { it.id }.toSet()
+                sharingNotices.listsPresent(present)
+                // Recettes des listes (#181) : une liste qui quitte l'appareil perd son cache.
+                listRecipes?.prune(present)
             }
         }
         scope.launch {

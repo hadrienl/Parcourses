@@ -1,5 +1,6 @@
 package fr.parcourses.feature.shopping
 
+import androidx.activity.ComponentDialog
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -30,6 +32,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 /** Menu d'appui long, actions TalkBack et feuille de recette du mode courses (#181). */
 @RunWith(AndroidJUnit4::class)
@@ -242,6 +245,42 @@ class ShoppingRecipesScreenTest {
         val close = rule.onNodeWithContentDescription("Fermer").fetchSemanticsNode().config[SemanticsActions.OnClick]
         rule.runOnUiThread { close.action?.invoke() }
         assertEquals(1, closed)
+    }
+
+    /** Rotation : la cible vit dans l'état du modèle, la feuille est reposée à l'identique après recréation. */
+    @Test
+    fun theSheetSurvivesARotation() {
+        val restoration = StateRestorationTester(rule)
+        val actions = ShoppingActions(onCloseRecipe = { closed++ })
+        restoration.setContent {
+            ParcoursesTheme {
+                ShoppingScreen(state(sheet = RecipeSheetTarget("t", RATA)), TextFieldState(), actions, announce = {})
+            }
+        }
+        rule.onNodeWithTag(TAG_RECIPE_SHEET).assertExists()
+        restoration.emulateSavedInstanceStateRestore()
+        rule.onNodeWithTag(TAG_RECIPE_SHEET).assertExists()
+        rule.onNodeWithTag(TAG_RECIPE_USE_CARD).assertExists()
+        assertEquals(0, closed)
+    }
+
+    /** Retour (prédictif compris) : il ferme la feuille, pas le mode courses. */
+    @Test
+    fun backClosesTheSheetOnly() {
+        var back = 0
+        val actions = ShoppingActions(onBack = { back++ }, onCloseRecipe = { closed++ })
+        rule.setContent {
+            ParcoursesTheme {
+                ShoppingScreen(state(sheet = RecipeSheetTarget("t", RATA)), TextFieldState(), actions, announce = {})
+            }
+        }
+        rule.onNodeWithTag(TAG_RECIPE_SHEET).assertExists()
+        // Retour reçu par la fenêtre de la feuille : le geste prédictif passe par le même `OnBackPressedDispatcher`.
+        val sheet = ShadowDialog.getLatestDialog() as ComponentDialog
+        rule.runOnUiThread { sheet.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        assertEquals(1, closed)
+        assertEquals(0, back)
     }
 
     @Test

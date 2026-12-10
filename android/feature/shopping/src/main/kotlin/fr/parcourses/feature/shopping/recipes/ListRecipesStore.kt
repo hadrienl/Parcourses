@@ -67,7 +67,7 @@ class ListRecipesStore(
                 throw e
             } catch (e: Exception) {
                 val denied = isAccessDenied(e)
-                if (denied) forget(listId, owner)
+                if (denied) withContext(io) { file(owner, listId)?.delete() }
                 return if (denied) ListRecipesRefresh.AccessDenied else ListRecipesRefresh.Failed
             }
         val decoded =
@@ -108,11 +108,16 @@ class ListRecipesStore(
         withContext(io) { root.listFiles().orEmpty().forEach { File(it, "$listId.json").delete() } }
     }
 
-    private suspend fun forget(
-        listId: String,
-        owner: String,
-    ) {
-        withContext(io) { file(owner, listId)?.delete() }
+    /** Ne garde que le cache des listes encore sur l'appareil, tous comptes confondus (liste supprimée ou quittée). */
+    suspend fun prune(keeping: Set<String>) {
+        withContext(io) {
+            root
+                .listFiles()
+                .orEmpty()
+                .flatMap { it.listFiles().orEmpty().toList() }
+                .filter { it.name.removeSuffix(".json") !in keeping }
+                .forEach { it.delete() }
+        }
     }
 
     /** Efface tout le cache, tous comptes confondus (déconnexion, suppression du compte). */

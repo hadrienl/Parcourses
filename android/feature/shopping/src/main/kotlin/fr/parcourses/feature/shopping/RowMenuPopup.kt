@@ -83,7 +83,8 @@ private fun RowMenuEntry(
         }
 
         is RowMenuItem.Recipe -> {
-            val entry = recipes.entries.first { it.entryId == item.entryId }
+            // Menu et recettes viennent du même état ; une entrée introuvable n'est simplement pas montrée.
+            val entry = recipes.entries.firstOrNull { it.entryId == item.entryId } ?: return
             DropdownMenuItem(
                 text = {
                     TwoLines(

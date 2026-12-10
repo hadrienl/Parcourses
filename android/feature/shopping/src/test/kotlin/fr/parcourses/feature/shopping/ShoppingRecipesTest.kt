@@ -1,9 +1,12 @@
 package fr.parcourses.feature.shopping
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.parcourses.core.data.sharing.AccessChange
+import fr.parcourses.core.data.sync.IdentifierRemap
 import fr.parcourses.feature.shopping.recipes.InMemoryRecipeTipMemory
 import fr.parcourses.feature.shopping.recipes.ListRecipesStore
 import fr.parcourses.feature.shopping.recipes.RecipeSheetTarget
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -219,6 +222,54 @@ class ShoppingRecipesTest : ShoppingTest() {
             runCurrent()
             assertTrue(model.uiState.value.expired)
             assertNull(model.uiState.value.recipeSheet)
+        }
+
+    @Test
+    fun lostAccessClosesTheSheet() =
+        runTest(main) {
+            useStore()
+            val (listId, tomatoes, _) = tomatoesList()
+            val model = open(listId)
+            model.openRecipe(tomatoes, RATA)
+            runCurrent()
+            assertNotNull(model.uiState.value.recipeSheet)
+
+            accessNotices.value = listOf(AccessChange.Removed(listId, "Courses"))
+            runCurrent()
+            assertTrue(model.uiState.value.accessLost)
+            assertNull(model.uiState.value.recipeSheet)
+            // Plus de courses : une recette ne se rouvre pas.
+            model.openRecipe(tomatoes, RATA)
+            runCurrent()
+            assertNull(model.uiState.value.recipeSheet)
+        }
+
+    @Test
+    fun anIdentifierRemapWithTheSheetOpenClosesItAndForgetsTheCache() =
+        runTest(main) {
+            useStore()
+            val (listId, tomatoes, _) = tomatoesList()
+            val remaps = MutableSharedFlow<IdentifierRemap>(extraBufferCapacity = 1)
+            val model = model(listId, remaps = remaps)
+            started(model)
+            runCurrent()
+            model.openRecipe(tomatoes, RATA)
+            runCurrent()
+            assertNotNull(model.uiState.value.recipeSheet)
+            val calls = fetches
+
+            remaps.tryEmit(IdentifierRemap(mapOf(listId to "liste-neuve", tomatoes to "tomates-neuves")))
+            runCurrent()
+            val state = model.uiState.value
+            // Articles neufs côté serveur : plus de recette pour cette visite, sans nouvelle requête.
+            assertNull(state.recipeSheet)
+            assertTrue(state.listRecipes!!.uses.isEmpty())
+            assertFalse(state.listFromBatch)
+            assertEquals(calls, fetches)
+            assertNull(recipesStore!!.load(listId))
+            // La visite continue (la base de ce test n'est pas réécrite : seul l'état en mémoire suit la reprise).
+            assertFalse(state.accessLost)
+            assertFalse(state.expired)
         }
 
     @Test

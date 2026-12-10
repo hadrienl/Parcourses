@@ -133,6 +133,18 @@ class ListRecipesStoreTest {
         }
 
     @Test
+    fun pruneKeepsOnlyTheListsStillOnTheDevice() =
+        runTest {
+            val other = "00000000-0181-4000-8000-0000000000bb"
+            val store = store()
+            store.refresh(LIST)
+            store.refresh(other)
+            store.prune(setOf(other))
+            assertNull(store.load(LIST))
+            assertTrue(store.load(other) != null)
+        }
+
+    @Test
     fun forgetEverywhereCleansEveryAccount() =
         runTest {
             store().refresh(LIST)

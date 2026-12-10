@@ -136,9 +136,14 @@ abstract class ShoppingTest {
             analyzer = analyzer,
             cache = GraphSnapshotCache(graphs, gateway, clock),
             liveUpdates = liveSink,
+            accessNotices = accessNotices,
             recipes = recipesStore,
             recipeTip = recipeTip,
         )
+
+    /** Messages d'accès (#87) : vides par défaut. */
+    protected val accessNotices =
+        kotlinx.coroutines.flow.MutableStateFlow<List<fr.parcourses.core.data.sharing.AccessChange>>(emptyList())
 
     /** Recettes des articles (#181) : aucune par défaut. */
     protected var recipesStore: fr.parcourses.feature.shopping.recipes.ListRecipesStore? = null

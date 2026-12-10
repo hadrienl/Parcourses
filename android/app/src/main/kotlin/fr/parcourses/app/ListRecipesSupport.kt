@@ -1,12 +1,19 @@
 package fr.parcourses.app
 
 import android.content.SharedPreferences
+import fr.parcourses.core.data.sync.SyncCursors
+import fr.parcourses.core.network.RemoteError
 import fr.parcourses.feature.shopping.RecipeContent
 import fr.parcourses.feature.shopping.recipes.ListRecipe
+import fr.parcourses.feature.shopping.recipes.ListRecipesStore
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.io.File
 
 // Recettes d'un article depuis la liste (#181) : ce que l'app fournit au mode courses.
 
@@ -26,6 +33,26 @@ internal fun menusCacheHasBatch(
     val snapshot = text?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
     return snapshot?.rows("batches")?.any { it.text("list_id") == listId } == true
 }
+
+/**
+ * Cache des recettes des listes, rangé sous le compte **enregistré sur l'appareil** (`cursors.accountId`, comme iOS) :
+ * `currentAccountId()` du serveur rafraîchit la session et échoue hors connexion, le cache ne serait alors plus lu
+ * en magasin. Refus `42501` : [RemoteError.Forbidden].
+ */
+internal fun listRecipesStore(
+    filesDir: File,
+    cursors: SyncCursors,
+    menus: SharedPreferences,
+    fetch: suspend (listId: String) -> JsonObject,
+    io: CoroutineDispatcher = Dispatchers.IO,
+) = ListRecipesStore(
+    root = File(filesDir, LIST_RECIPES_DIR),
+    account = { withContext(io) { cursors.accountId }?.toString() },
+    fetch = fetch,
+    isAccessDenied = { it is RemoteError.Forbidden },
+    listFromBatch = { account, listId -> menusCacheHasBatch(menus, account, listId) },
+    io = io,
+)
 
 /** Entrée du calendrier telle que la lit `RecipeView` : la recette actuelle d'un repas lié à la liste. */
 internal fun ListRecipe.asEntry(): JsonObject =

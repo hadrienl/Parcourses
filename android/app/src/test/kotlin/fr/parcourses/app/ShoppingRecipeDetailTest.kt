@@ -11,8 +11,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.parcourses.core.data.sync.SharedPreferencesSyncCursors
 import fr.parcourses.core.designsystem.ParcoursesTheme
+import fr.parcourses.core.network.RemoteError
 import fr.parcourses.feature.shopping.recipes.ListRecipe
+import fr.parcourses.feature.shopping.recipes.ListRecipesRefresh
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
@@ -23,6 +28,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.File
+import java.io.IOException
+import kotlin.uuid.Uuid
 
 /** Feuille de recette du mode courses (#181) : composant commun, lecture seule, ingrédient consulté marqué. */
 @RunWith(AndroidJUnit4::class)
@@ -91,6 +99,50 @@ class ShoppingRecipeDetailTest {
         assertFalse(menusCacheHasBatch(prefs, "nobody", "l1"))
     }
 
+    /**
+     * Relecture de #199 : hors connexion, la session du serveur ne se rafraîchit pas ; le cache est quand même lu, sous
+     * le compte enregistré sur l'appareil, et l'entrée « Recettes indisponibles » reste possible.
+     */
+    @Test
+    fun theCacheIsReadOfflineUnderTheAccountKeptOnTheDevice() =
+        runTest {
+            val app = RuntimeEnvironment.getApplication()
+            val cursors = SharedPreferencesSyncCursors(app).also { it.accountId = Uuid.parse(ACCOUNT) }
+            val menus =
+                app.getSharedPreferences("menus-offline", Context.MODE_PRIVATE).also {
+                    it
+                        .edit()
+                        .clear()
+                        .putString(ACCOUNT, """{"batches":[{"id":"b","list_id":"$LIST"}]}""")
+                        .commit()
+                }
+            val dir = File(app.filesDir, "recipes-offline").also { it.deleteRecursively() }
+            val online = listRecipesStore(dir, cursors, menus, fetch = { RESPONSE }, io = Dispatchers.Unconfined)
+            assertTrue(online.refresh(LIST) is ListRecipesRefresh.Loaded)
+
+            // En magasin : réseau coupé, toute requête échoue.
+            val offline =
+                listRecipesStore(
+                    dir,
+                    cursors,
+                    menus,
+                    fetch = { throw RemoteError.Network(IOException("hors ligne")) },
+                    io = Dispatchers.Unconfined,
+                )
+            assertEquals(ListRecipesRefresh.Failed, offline.refresh(LIST))
+            assertEquals(
+                "Ratatouille",
+                offline
+                    .load(LIST)
+                    ?.recipes
+                    ?.single()
+                    ?.name,
+            )
+            assertTrue(offline.listFromBatch(LIST))
+            // Une liste qui ne vient d'aucun lot de ce compte : pas d'entrée inactive.
+            assertFalse(offline.listFromBatch("autre"))
+        }
+
     @Test
     fun theEntryKeepsWhatRecipeViewReads() {
         val view = RecipeView(recipe.asEntry())
@@ -98,5 +150,17 @@ class ShoppingRecipeDetailTest {
         assertEquals(3L, view.revision)
         assertEquals(4.0, view.servings)
         assertEquals(2, view.ingredients.size)
+    }
+
+    private companion object {
+        const val ACCOUNT = "11111111-1111-4111-8111-111111111111"
+        const val LIST = "00000000-0181-4000-8000-0000000000aa"
+        val RESPONSE =
+            Json.parseToJsonElement(
+                """
+                {"list_id":"$LIST","recipes":[{"entry_id":"e1","date":"2026-12-09","position":0,"servings":4,
+                 "revision":1,"recipe":{"name":"Ratatouille"}}],"uses":[]}
+                """.trimIndent(),
+            ) as JsonObject
     }
 }
