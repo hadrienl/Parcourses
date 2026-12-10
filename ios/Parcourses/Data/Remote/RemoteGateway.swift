@@ -154,6 +154,9 @@ nonisolated protocol RemoteGateway: AttestationGateway {
   /// Calendriers : JSON partagé avec le MCP, vérifié côté serveur.
   func menusEndpoint() async -> URL?
   func menusRequest(action: String, arguments: Data) async throws -> Data
+  /// Recettes liées aux articles d'une liste (#181), réponse brute de `menus_execute('list_recipes')`.
+  /// `RemoteError.forbidden` : liste illisible (`42501 list_access_denied`).
+  func listRecipes(listId: UUID) async throws -> Data
 
   /// Renvoie l'utilisateur courant, et crée un compte anonyme s'il n'y a pas de session. Pendant une suppression de
   /// compte (drapeau `account.deletion`), n'en crée jamais : `unauthorized` sans session.
@@ -320,6 +323,10 @@ nonisolated protocol RealtimeTransport: Sendable {
 nonisolated extension RemoteGateway {
   func menusEndpoint() async -> URL? { nil }
   func menusRequest(action: String, arguments: Data) async throws -> Data { throw RemoteError.unexpected }
+  func listRecipes(listId: UUID) async throws -> Data {
+    let arguments = try JSONSerialization.data(withJSONObject: ["list_id": listId.uuidString.lowercased()])
+    return try await menusRequest(action: "list_recipes", arguments: arguments)
+  }
 
   /// Par défaut (doublures de test) : le catalogue entier, filtré sur l'appareil.
   func fetchProducts(publishedSince: Date?) async throws -> [RemoteProduct] {

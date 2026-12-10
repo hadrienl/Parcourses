@@ -41,8 +41,14 @@ final class ListsModel {
   private let repository: any ListRepository
   private let now: () -> Date
   private let accountId: () -> UUID?
+  /// Cache des recettes des listes (#181) : celui d'une liste disparue de l'appareil est effacé.
+  private let recipes: ListRecipesStore?
 
-  init(lists: any ListRepository, now: @escaping () -> Date = { .now }, accountId: @escaping () -> UUID? = { nil }) {
+  init(
+    lists: any ListRepository, now: @escaping () -> Date = { .now }, accountId: @escaping () -> UUID? = { nil },
+    recipes: ListRecipesStore? = nil
+  ) {
+    self.recipes = recipes
     repository = lists
     self.now = now
     self.accountId = accountId
@@ -56,6 +62,7 @@ final class ListsModel {
   func load() {
     perform {
       lists = try repository.lists().map(summary(of:))
+      recipes?.prune(keeping: Set(lists.map(\.id)))
     }
   }
 

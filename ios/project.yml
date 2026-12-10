@@ -124,6 +124,10 @@ targets:
       - path: ../shared/test-vectors/recipe-progress
         type: folder
         buildPhase: resources
+      # Vecteurs des recettes d'un article depuis la liste (#181), lus tous par ListRecipesTests.
+      - path: ../shared/test-vectors/list-recipes
+        type: folder
+        buildPhase: resources
       - path: ../supabase/migrations
         type: folder
         buildPhase: resources

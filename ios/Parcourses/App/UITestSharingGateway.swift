@@ -56,6 +56,13 @@
       } else {
         switchFlags.clear()
       }
+      // Recettes de liste (#181) : jamais celles d'un lancement précédent.
+      if ProcessInfo.processInfo.environment[listRecipesVariable] != nil {
+        let defaults = UserDefaults.standard
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(ListRecipesStore.prefix) {
+          defaults.removeObject(forKey: key)
+        }
+      }
       if ProcessInfo.processInfo.environment[menusVariable] == "fresh" {
         let defaults = UserDefaults.standard
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.") {
@@ -176,9 +183,103 @@
             ],
           ]
         ],
-        "batches": [], "invitations": [],
+        // Liste « Courses de la semaine » rattachée à un lot quand ses recettes sont servies (#181).
+        "batches": ProcessInfo.processInfo.environment[Self.listRecipesVariable] == nil
+          ? []
+          : [
+            [
+              "id": "88888888-8888-4888-8888-888888888888", "calendar_id": Self.menusCalendarId.uuidString,
+              "list_id": Self.listId.uuidString, "start_date": Self.day(0), "end_date": Self.day(6),
+            ]
+          ],
+        "invitations": [],
       ]
       return try JSONSerialization.data(withJSONObject: snapshot)
+    }
+
+    // MARK: - Recettes de la liste (#181)
+
+    /// `PARCOURSES_TEST_LIST_RECIPES` : `served`, les recettes des articles de « Courses de la semaine » (tomates dans la
+    /// ratatouille et la salade niçoise, basilic dans la ratatouille, comté coché dans le gratin) ; `offline`, aucune
+    /// réponse (hors connexion).
+    static let listRecipesVariable = "PARCOURSES_TEST_LIST_RECIPES"
+
+    private static func day(_ offset: Int) -> String {
+      Date.now.addingTimeInterval(Double(offset) * 86_400)
+        .formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+    }
+
+    private static func itemId(_ index: Int) -> String {
+      String(format: "66666666-6666-4666-8666-%012d", index)
+    }
+
+    func listRecipes(listId: UUID) async throws -> Data {
+      guard ProcessInfo.processInfo.environment[Self.listRecipesVariable] == "served", listId == Self.listId else {
+        throw RemoteError.network
+      }
+      let ratatouille = "99999999-9999-4999-8999-000000000001"
+      let salad = "99999999-9999-4999-8999-000000000002"
+      let gratin = "99999999-9999-4999-8999-000000000003"
+      let pieces = { (name: String, value: Double) -> [String: Any] in
+        ["name": name, "value": value, "unitCode": "C62"]
+      }
+      let grams = { (name: String, value: Double) -> [String: Any] in
+        ["name": name, "value": value, "unitCode": "GRM"]
+      }
+      let response: [String: Any] = [
+        "list_id": Self.listId.uuidString.lowercased(),
+        "recipes": [
+          [
+            "entry_id": ratatouille, "date": Self.day(1), "position": 0, "servings": 4, "revision": 2,
+            "recipe": [
+              "name": "Ratatouille",
+              "recipeIngredient": [
+                grams("Courgettes", 150), pieces("Tomates", 1), pieces("Basilic", 0.25), grams("Poivron", 50),
+              ],
+              "recipeInstructions": [
+                ["text": "Couper les tomates en dés de 2 cm, garder le jus."],
+                ["text": "Faire revenir l’oignon et l’ail dans l’huile d’olive."],
+                ["text": "Ajouter courgettes et poivron, puis les tomates ; mijoter à couvert 40 min."],
+              ],
+            ],
+          ],
+          [
+            "entry_id": salad, "date": Self.day(3), "position": 0, "servings": 2, "revision": 1,
+            "recipe": [
+              "name": "Salade niçoise",
+              "recipeIngredient": [pieces("Tomates", 1), grams("Thon", 70), pieces("Œufs", 1)],
+              "recipeInstructions": [["text": "Couper les tomates en quartiers."], ["text": "Dresser."]],
+            ],
+          ],
+          [
+            "entry_id": gratin, "date": Self.day(4), "position": 1, "servings": 2, "revision": 1,
+            "recipe": [
+              "name": "Gratin dauphinois",
+              "recipeIngredient": [grams("Pommes de terre", 400), grams("Comté", 100)],
+              "recipeInstructions": [["text": "Trancher, couvrir de crème et de comté, cuire 1 h."]],
+            ],
+          ],
+        ],
+        "uses": [
+          [
+            "item_id": Self.itemId(0), "entry_id": ratatouille, "ingredient_indexes": [1], "amount": 4,
+            "unit": "pièce(s)", "quantity": "4 pièce(s)",
+          ],
+          [
+            "item_id": Self.itemId(1), "entry_id": ratatouille, "ingredient_indexes": [2], "amount": 1,
+            "unit": "pièce(s)", "quantity": "1 pièce(s)",
+          ],
+          [
+            "item_id": Self.itemId(0), "entry_id": salad, "ingredient_indexes": [0], "amount": 2,
+            "unit": "pièce(s)", "quantity": "2 pièce(s)",
+          ],
+          [
+            "item_id": Self.itemId(4), "entry_id": gratin, "ingredient_indexes": [1], "amount": 200, "unit": "g",
+            "quantity": "200 g",
+          ],
+        ],
+      ]
+      return try JSONSerialization.data(withJSONObject: response)
     }
     func verifySession() async throws {}
     func sessionAccountId() async throws -> UUID { me }

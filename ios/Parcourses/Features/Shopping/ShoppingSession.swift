@@ -122,6 +122,10 @@ final class ShoppingSession: Identifiable {
   private var categoryLabels: [String: String] = [:]
   var input = ""
   var errorMessage: String?
+  /// Recettes des articles (#181) : le cache de l'appareil, puis la réponse du serveur. `nil` : jamais chargées ici.
+  private(set) var listRecipes: ListRecipes?
+  /// Le cache des menus rattache la liste à un lot : sans recettes en cache, le menu le dit (« indisponibles »).
+  private(set) var listFromBatch = false
 
   private var listId: UUID
   private var remapObserver: IdentifierRemapObserver?
@@ -141,6 +145,8 @@ final class ShoppingSession: Identifiable {
   private let activity: (any ShoppingActivityControlling)?
   /// Mon compte : une coche d'un autre membre se reconnaît à son auteur (`updatedBy`).
   private let accountId: () -> UUID?
+  private let recipes: ListRecipesStore?
+  private var recipesTask: Task<Void, Never>?
   private var activityState: ShoppingActivityAttributes.ContentState?
   private var activityLastActivity: Date?
   private var isActivityStarted = false
@@ -183,8 +189,10 @@ final class ShoppingSession: Identifiable {
     cache: GraphSnapshotCache, now: @escaping () -> Date = { .now }, settleDelay: Duration = .milliseconds(600),
     undoDelay: Duration = .seconds(4), highlightDelay: Duration = .milliseconds(300),
     preloadTimeout: Duration = .seconds(3), sendMargin: Duration = .seconds(1),
-    activity: (any ShoppingActivityControlling)? = nil, accountId: @escaping () -> UUID? = { nil }
+    activity: (any ShoppingActivityControlling)? = nil, accountId: @escaping () -> UUID? = { nil },
+    recipes: ListRecipesStore? = nil
   ) {
+    self.recipes = recipes
     self.activity = activity
     self.accountId = accountId
     self.listId = listId
@@ -236,6 +244,14 @@ final class ShoppingSession: Identifiable {
     generation += 1
     if hasUnsettledChange { scheduleSettle() }
     publishActivity()
+    // Recettes rattachées aux anciens identifiants : jetées pour tous les comptes. Les articles sont neufs côté serveur,
+    // sans lien de recette : plus de recette pour cette visite (même règle qu'Android).
+    if let recipes {
+      recipesTask?.cancel()
+      recipes.purgeAll()
+      listRecipes = nil
+      listFromBatch = false
+    }
   }
 
   // MARK: - Ouverture
@@ -292,6 +308,7 @@ final class ShoppingSession: Identifiable {
   }
 
   private func prepare() async {
+    loadRecipes()
     perform {
       name = try lists.list(id: listId)?.name ?? ""
       let categories = try categoryRepository.categories()
@@ -310,6 +327,50 @@ final class ShoppingSession: Identifiable {
     reloadRows()
     await sortNow(previous: nil)
   }
+
+  // MARK: - Recettes (#181)
+
+  /// Cache de l'appareil tout de suite, serveur en tâche de fond : la préparation ne l'attend pas.
+  private func loadRecipes() {
+    guard let recipes else { return }
+    listRecipes = recipes.load(listId: listId)
+    // « Recettes indisponibles » seulement après l'échec du rafraîchissement : pendant la première lecture en ligne,
+    // l'entrée dirait « hors connexion » à tort (même règle qu'Android).
+    listFromBatch = false
+    refreshRecipes()
+  }
+
+  private func refreshRecipes() {
+    guard let recipes else { return }
+    recipesTask?.cancel()
+    recipesTask = Task { [weak self] in
+      guard let listId = self?.listId else { return }
+      let outcome = await recipes.refresh(listId: listId)
+      guard let self, !Task.isCancelled, listId == self.listId else { return }
+      switch outcome {
+      case .updated: listRecipes = recipes.load(listId: listId)
+      case .denied: listRecipes = nil
+      case .failed: listFromBatch = recipes.listFromBatch(listId: listId)
+      }
+    }
+  }
+
+  /// Attend la fin du rafraîchissement des recettes (tests).
+  func recipesRefreshed() async { await recipesTask?.value }
+
+  /// Menu d'appui long d'une ligne.
+  func rowMenu(for row: ShoppingRow, status: RowStatus) -> RowMenu {
+    ListRecipesDecisions.rowMenu(
+      status: status, listRecipes: listRecipes, itemId: row.id, listFromBatch: listFromBatch)
+  }
+
+  /// Contenu de la feuille de recette, `nil` quand elle doit se fermer.
+  func recipeSheet(_ target: RecipeSheetTarget) -> RecipeSheet? {
+    ListRecipesDecisions.recipeSheet(listRecipes: listRecipes, itemId: target.itemId, entryId: target.entryId)
+  }
+
+  /// La liste a des recettes : l'astuce de l'appui long peut s'afficher.
+  var hasRecipes: Bool { !(listRecipes?.uses.isEmpty ?? true) }
 
   /// Attend le serveur au plus `preloadTimeout`. Au-delà, la réponse attend la première coche dans `pendingSnapshot`.
   private func preloadSnapshot(storeId: UUID) async {

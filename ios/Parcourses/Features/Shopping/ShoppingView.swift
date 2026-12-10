@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 import UIKit
 
 /// Mode courses, plein écran, habillé en ticket filé (B3, #6) : rayons dans l'ordre du trajet, fil du parcours qui
@@ -27,6 +28,11 @@ struct ShoppingView: View {
   @State private var thread = ThreadTrackModel()
   /// Ligne ouverte par le glisser (« Pas trouvé ») : une seule à la fois.
   @State private var openLane: String?
+  /// Recette ouverte par l'appui long (#181), en feuille sur le mode courses : rien n'est écrit, la visite continue.
+  @State private var recipeTarget: RecipeSheetTarget?
+  /// Ligne d'où la recette a été ouverte : le focus y revient à la fermeture.
+  @State private var lastRecipeItemId: UUID?
+  private let recipeTip = RecipeTip()
 
   var body: some View {
     NavigationStack {
@@ -65,6 +71,12 @@ struct ShoppingView: View {
     return List {
       Section {
         ticketHeader.closesOpenLane(closeLane).ticketRow()
+        if session.hasRecipes {
+          TipView(recipeTip, arrowEdge: nil)
+            .tipBackground(Palette.paperEdge)
+            .accessibilityIdentifier("recipeTip")
+            .ticketRow()
+        }
         ForEach(lines) { line in
           switch line {
           case .aisle(let section):
@@ -141,6 +153,16 @@ struct ShoppingView: View {
     // Article disparu (supprimé ailleurs, coché par un autre) ou courses arrêtées : le panneau se ferme.
     .onChange(of: editableIds) { _, ids in
       if let editing, !ids.contains(editing.id) { self.editing = nil }
+    }
+    // Recette disparue du cache relu, article supprimé, courses arrêtées : la feuille de recette se ferme.
+    .onChange(of: recipeSheetIsValid) { _, valid in
+      if !valid { recipeTarget = nil }
+    }
+    .onChange(of: session.hasRecipes, initial: true) { _, has in
+      if has { RecipeTip.listHasRecipes = true }
+    }
+    .sheet(item: $recipeTarget, onDismiss: recipeSheetDismissed) { target in
+      recipeSheet(target)
     }
     .sheet(item: $editing) { target in
       ItemEditSheet(target: target, largeText: dynamicTypeSize.isAccessibilitySize) { edit in
@@ -346,16 +368,14 @@ struct ShoppingView: View {
             Button("Pas trouvé") { session.markNotFound(row) }
             Button("Modifier la quantité") { edit(row) }
           }
+          recipeActions(row, status: row.isChecked ? .checked : .toBuy)
         }
         // Aperçu soulevé : le couloir seul (D4). Le système le place à 16 pt du bord d'écran et la carte cache la perle
         // de sa ligne le temps du menu ; le fil, lui, ne bouge pas sous le voile.
         .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: TicketMetrics.radius, style: .continuous))
         .contextMenu {
-          // Lignes à prendre seulement, comme Android.
-          if !row.isChecked {
-            Button("Pas trouvé", systemImage: "questionmark.circle") { session.markNotFound(row) }
-            Button("Quantité", systemImage: "number") { edit(row) }
-          }
+          // « Pas trouvé » et « Quantité » sur les lignes à prendre, puis les recettes (#181), aussi sur les cochées.
+          rowMenuContent(row, status: row.isChecked ? .checked : .toBuy)
         }
       }
     }
@@ -410,6 +430,136 @@ struct ShoppingView: View {
     editing = ItemEditTarget(id: row.id, label: row.label, quantity: row.quantity)
   }
 
+  // MARK: - Recettes (#181)
+
+  /// Menu d'appui long d'une ligne : actions existantes, séparateur, puis les recettes. Vide : pas de menu.
+  @ViewBuilder
+  private func rowMenuContent(_ row: ShoppingRow, status: RowStatus) -> some View {
+    let menu = session.rowMenu(for: row, status: status)
+    if menu.items.contains(.notFound) {
+      Button("Pas trouvé", systemImage: "questionmark.circle") { session.markNotFound(row) }
+    }
+    if menu.items.contains(.quantity) {
+      Button("Quantité", systemImage: "number") { edit(row) }
+    }
+    let recipeItems = menu.items.filter { $0 != .notFound && $0 != .quantity }
+    if !recipeItems.isEmpty {
+      if status == .toBuy { Divider() }
+      let entries = session.listRecipes?.uses(forItem: row.id) ?? []
+      if recipeItems.count > 1 {
+        Section("Recettes") {
+          ForEach(Array(recipeItems.enumerated()), id: \.offset) { _, item in
+            recipeMenuButton(item, row: row, entries: entries)
+          }
+        }
+      } else if let item = recipeItems.first {
+        recipeMenuButton(item, row: row, entries: entries)
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func recipeMenuButton(_ item: RowMenuItem, row: ShoppingRow, entries: [RecipeMenuEntry]) -> some View {
+    switch item {
+    case .recipe(let entryId):
+      if let entry = entries.first(where: { $0.entryId == entryId }) {
+        // Titre et sous-titre : « Recette « Ratatouille » », « 500 g · mardi 9 déc. · 4 parts ».
+        Button {
+          openRecipe(row, entryId: entryId)
+        } label: {
+          Label {
+            Text("Recette « \(entry.name) »")
+            Text(RecipeFormat.menuSubtitle(entry))
+          } icon: {
+            Image(systemName: "book.closed")
+          }
+        }
+      }
+    case .recipes(let count, let entryId):
+      Button("Recettes (\(count))", systemImage: "book.closed") { openRecipe(row, entryId: entryId) }
+    case .unavailable:
+      Button {
+      } label: {
+        Label {
+          Text("Recettes indisponibles")
+          Text("Hors connexion, jamais chargées ici")
+        } icon: {
+          Image(systemName: "book.closed")
+        }
+      }
+      .disabled(true)
+    case .notFound, .quantity:
+      EmptyView()
+    }
+  }
+
+  /// Actions VoiceOver ajoutées après celles de la ligne : « Recette Ratatouille », ou « Recettes » au-delà de trois.
+  @ViewBuilder
+  private func recipeActions(_ row: ShoppingRow, status: RowStatus) -> some View {
+    let menu = session.rowMenu(for: row, status: status)
+    let entries = session.listRecipes?.uses(forItem: row.id) ?? []
+    ForEach(Array(menu.accessibilityActions.enumerated()), id: \.offset) { _, item in
+      switch item {
+      case .recipe(let entryId):
+        if let entry = entries.first(where: { $0.entryId == entryId }) {
+          Button("Recette \(entry.name)") { openRecipe(row, entryId: entryId) }
+        }
+      case .recipes(_, let entryId):
+        Button("Recettes") { openRecipe(row, entryId: entryId) }
+      case .notFound, .quantity, .unavailable:
+        EmptyView()
+      }
+    }
+  }
+
+  private func openRecipe(_ row: ShoppingRow, entryId: UUID) {
+    closeLane()
+    recipeTip.invalidate(reason: .actionPerformed)
+    lastRecipeItemId = row.id
+    recipeTarget = RecipeSheetTarget(itemId: row.id, entryId: entryId)
+  }
+
+  /// Toutes les lignes de la visite, où qu'elles soient (fil, panier, introuvables).
+  private func shoppingRow(_ id: UUID) -> ShoppingRow? {
+    session.toBuy.first { $0.id == id } ?? session.basket.first { $0.id == id }
+      ?? session.notFound.first { $0.id == id }
+  }
+
+  /// Même règle que le panneau Quantité : courses arrêtées ou article disparu, la feuille laisse la place.
+  private var recipeSheetIsValid: Bool {
+    guard let recipeTarget else { return true }
+    guard session.accessEnd == nil, !session.expired, session.summary == nil else { return false }
+    return shoppingRow(recipeTarget.itemId) != nil && session.recipeSheet(recipeTarget) != nil
+  }
+
+  @ViewBuilder
+  private func recipeSheet(_ target: RecipeSheetTarget) -> some View {
+    if let sheet = session.recipeSheet(target), let recipe = session.listRecipes?.recipe(entryId: target.entryId),
+      let row = shoppingRow(target.itemId)
+    {
+      RecipeDetail(
+        entry: recipe.menuEntry, mode: .shopping, store: nil, highlighted: Set(sheet.entry.ingredientIndexes),
+        header: AnyView(
+          RecipeUseCard(
+            date: recipe.date, servings: recipe.servings, sheet: sheet,
+            itemLabel: row.label, itemQuantity: row.quantity
+          ) { entryId in
+            recipeTarget?.entryId = entryId
+          })
+      )
+      // Une autre recette de la ligne : vue neuve, défilement en haut, focus sur son titre.
+      .id(target.entryId)
+      // Fond opaque, comme les autres feuilles du mode courses.
+      .presentationBackground(Palette.paper)
+    }
+  }
+
+  /// Le focus VoiceOver revient sur la ligne d'origine.
+  private func recipeSheetDismissed() {
+    guard let itemId = lastRecipeItemId else { return }
+    focusedRow = itemId
+  }
+
   /// Article tout juste ajouté : repéré par un fond d'accent léger.
   private var highlight: Color {
     Palette.accent.opacity(contrast == .increased ? 0.3 : 0.15)
@@ -436,7 +586,9 @@ struct ShoppingView: View {
     .accessibilityFocused($focusedRow, equals: row.id)
     .accessibilityActions {
       if row.isChecked { Button("Décocher") { session.toggle(row) } }
+      recipeActions(row, status: .checked)
     }
+    .contextMenu { rowMenuContent(row, status: .checked) }
   }
 
   private func notFoundRow(_ row: ShoppingRow) -> some View {
@@ -463,6 +615,10 @@ struct ShoppingView: View {
     .accessibilityLabel(row.accessibilityLabel)
     .accessibilityValue("introuvable")
     .accessibilityHint("Remet l'article dans la liste")
+    .accessibilityFocused($focusedRow, equals: row.id)
+    .accessibilityActions { recipeActions(row, status: .notFound) }
+    // Introuvable : c'est souvent là qu'on cherche un remplaçant dans la recette (#181).
+    .contextMenu { rowMenuContent(row, status: .notFound) }
   }
 
   /// Dock flottant en verre, dans la zone du pouce : bannière « Annuler » au-dessus, saisie et « Terminer ».
