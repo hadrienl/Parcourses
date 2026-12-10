@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Parcourses list_recipes v1 — recettes liées aux articles d'une liste (#181)",
+  "description": "Réponse de menus_execute('list_recipes', {list_id}). recipes : recettes actuelles (menus.entries) liées à au moins un article de la liste, triées par date, position, entry_id. uses : une entrée par article et par recette, dans le même ordre de recette puis par item_id. Les clés inconnues sont à ignorer.",
+  "type": "object",
+  "required": ["list_id", "recipes", "uses"],
+  "properties": {
+    "list_id": { "type": "string", "format": "uuid" },
+    "recipes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["entry_id", "date", "position", "servings", "revision", "recipe"],
+        "properties": {
+          "entry_id": { "type": "string", "format": "uuid" },
+          "date": { "type": "string", "format": "date" },
+          "position": { "type": "integer", "minimum": 0 },
+          "servings": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+          "revision": { "type": "integer", "minimum": 1 },
+          "recipe": {
+            "description": "Recette actuelle, format shared/contracts/menu-recipe-v1.schema.json (et ses extensions).",
+            "type": "object"
+          }
+        }
+      }
+    },
+    "uses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["item_id", "entry_id", "ingredient_indexes", "amount", "unit", "quantity"],
+        "properties": {
+          "item_id": { "type": "string", "format": "uuid" },
+          "entry_id": { "type": "string", "format": "uuid" },
+          "ingredient_indexes": {
+            "description": "Index base 0 dans recipe.recipeIngredient de la recette actuelle, triés ; vide si l'ingrédient n'y est plus.",
+            "type": "array",
+            "items": { "type": "integer", "minimum": 0 }
+          },
+          "amount": {
+            "description": "Part de la recette dans la ligne, calculée à la génération.",
+            "type": "number"
+          },
+          "unit": { "enum": ["g", "ml", "pièce(s)"] },
+          "quantity": {
+            "description": "amount et unit mis en forme comme list_items.quantity (« 500 g »).",
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
