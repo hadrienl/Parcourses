@@ -80,7 +80,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       let top = ParcoursesAccessibilityUITests.dockTop(app, glass: glass)
       dockTop = top
       linesCutByDock = top.map { ParcoursesAccessibilityUITests.linesCut(at: $0, in: app) } ?? 0
-      sheetIsShown = app.buttons["keepRemaining"].exists
+      // Feuille de recette du mode courses (#181) à mi-hauteur, à la taille par défaut : même mise à l'échelle (règle 8).
+      sheetIsShown =
+        app.buttons["keepRemaining"].exists
+        || (!launchedAtLargestSize && app.descendants(matching: .any)["recipeUse"].exists)
       let footer = app.descendants(matching: .any)[ParcoursesAccessibilityUITests.pickerFooter]
       pickerFooterTop =
         app.navigationBars["Choisir le magasin"].exists && footer.exists ? footer.frame.minY : nil
@@ -215,7 +218,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       //    coupée par le bord ; l'élément se lit entier une fois amené à l'écran.
       if frame.minY < 0 { return .known("7 hors de l'écran en haut") }
       if frame.maxY > screen.bottom { return .known("7 hors de l'écran en bas") }
-      // 8. Feuille « articles restants » à détente `.medium` : le système la met à l'échelle, les cadres
+      // 8. Feuille « articles restants » et feuille de recette du mode courses (#181, constaté sur iOS 27.0 : cadres à
+      //    x = 38,69 ou 27,18), à détente `.medium` : le système la met à l'échelle, les cadres
       //    fractionnaires faussent la mesure du texte rogné. Les captures montrent un texte entier. Le contraste
       //    de la feuille reste audité.
       if issue.auditType == .textClipped && screen.sheetIsShown
@@ -677,6 +681,50 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   func testAuditRecipeDark() {
     auditRecipe(arguments: [], suffix: "-sombre", dark: true)
+  }
+
+  /// Recette ouverte depuis le mode courses (#181) : feuille à mi-hauteur sur le ticket (grande en AX5), carte « Pour
+  /// cette recette », « Aussi dans », puis l'ingrédient consulté, feuille agrandie.
+  @MainActor
+  private func auditRecipeFromList(arguments: [String], suffix: String, dark: Bool = false) {
+    let app = enterShoppingWithRecipes(recipes: "served", arguments: arguments, dark: dark)
+    let tomatoes = row(app, "Tomates, 6", "non coché", in: "shoppingList")
+    reveal(tomatoes, in: app, betweenBars: true)
+    let ratatouille = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Recette « Ratatouille »"))
+      .firstMatch
+    for _ in 0..<3 where !ratatouille.exists {
+      tomatoes.press(forDuration: 1.2)
+      if ratatouille.waitForExistence(timeout: 5) { break }
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+    }
+    XCTAssertTrue(ratatouille.exists, "menu de recette absent")
+    ratatouille.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["recipeUse"].waitForExistence(timeout: 15))
+    audit(app, "recette-liste\(suffix)", modal: true)
+    // Ingrédient consulté, feuille agrandie : rognage et Dynamic Type (le contraste sous la barre translucide d'une
+    // liste défilée est faussé, comme pour la recette en cuisine).
+    let highlighted = app.descendants(matching: .any)["recipe.highlighted.1"]
+    let sheet = app.descendants(matching: .any)["recipeDetail"]
+    for _ in 0..<6 where !(highlighted.exists && highlighted.isHittable) { sheet.swipeUp(velocity: .slow) }
+    XCTAssertTrue(highlighted.isHittable, "ingrédient consulté hors écran")
+    audit(
+      app, "recette-liste-ingredient\(suffix)", modal: true,
+      passes: Self.auditPasses.filter { !$0.types.intersection([.dynamicType, .textClipped]).isEmpty })
+  }
+
+  @MainActor
+  func testAuditRecipeFromList() {
+    auditRecipeFromList(arguments: [], suffix: "")
+  }
+
+  @MainActor
+  func testAuditRecipeFromListAX5() {
+    auditRecipeFromList(arguments: Self.ax5, suffix: "-ax5")
+  }
+
+  @MainActor
+  func testAuditRecipeFromListDark() {
+    auditRecipeFromList(arguments: [], suffix: "-sombre", dark: true)
   }
 
   /// Purge qui échoue toujours (#129) : bandeau « Changement de compte inachevé » de l'écran Compte, puis alerte de la
