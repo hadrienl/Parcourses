@@ -1,0 +1,1103 @@
+{
+  "id": "003-recipe-sheet",
+  "function": "recipeSheet",
+  "description": "Contenu de la feuille ouverte sur une recette d'un article : la recette affichée (quantité de la carte « Pour cette recette », index à surligner) et les autres recettes de la ligne (puces « Aussi dans », « le reste : … »), dans l'ordre du menu. null : la feuille se ferme (cache absent, article ou recette disparus après un rafraîchissement).",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "une seule recette : pas d'autre",
+      "input": {
+        "listRecipes": {
+          "list_id": "00000000-0181-4000-8000-0000000000aa",
+          "recipes": [
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "date": "2026-12-11",
+              "position": 0,
+              "servings": 2,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Salade niçoise"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "date": "2026-12-09",
+              "position": 0,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Ratatouille"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "date": "2026-12-10",
+              "position": 1,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Soupe à l'oignon"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "date": "2026-12-12",
+              "position": 0,
+              "servings": 6,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Tarte à l'oignon"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000105",
+              "date": "2026-12-13",
+              "position": 0,
+              "servings": null,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Pâtes à l'oignon"
+              }
+            }
+          ],
+          "uses": [
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 500,
+              "unit": "g",
+              "quantity": "500 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [
+                1,
+                4
+              ],
+              "amount": 300,
+              "unit": "g",
+              "quantity": "300 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000002",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                4
+              ],
+              "amount": 40,
+              "unit": "ml",
+              "quantity": "40 ml"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                3
+              ],
+              "amount": 2,
+              "unit": "pièce(s)",
+              "quantity": "2 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 6,
+              "unit": "pièce(s)",
+              "quantity": "6 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "ingredient_indexes": [],
+              "amount": 3,
+              "unit": "pièce(s)",
+              "quantity": "3 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000105",
+              "ingredient_indexes": [
+                2
+              ],
+              "amount": 1,
+              "unit": "pièce(s)",
+              "quantity": "1 pièce(s)"
+            }
+          ]
+        },
+        "itemId": "00000000-0181-4000-8000-000000000002",
+        "entryId": "00000000-0181-4000-8000-000000000101"
+      },
+      "expected": {
+        "entry": {
+          "entryId": "00000000-0181-4000-8000-000000000101",
+          "name": "Ratatouille",
+          "quantity": "40 ml",
+          "date": "2026-12-09",
+          "servings": 4,
+          "ingredientIndexes": [
+            4
+          ]
+        },
+        "others": []
+      }
+    },
+    {
+      "name": "deux recettes, ouverte sur la première",
+      "input": {
+        "listRecipes": {
+          "list_id": "00000000-0181-4000-8000-0000000000aa",
+          "recipes": [
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "date": "2026-12-11",
+              "position": 0,
+              "servings": 2,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Salade niçoise"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "date": "2026-12-09",
+              "position": 0,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Ratatouille"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "date": "2026-12-10",
+              "position": 1,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Soupe à l'oignon"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "date": "2026-12-12",
+              "position": 0,
+              "servings": 6,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Tarte à l'oignon"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000105",
+              "date": "2026-12-13",
+              "position": 0,
+              "servings": null,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Pâtes à l'oignon"
+              }
+            }
+          ],
+          "uses": [
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 500,
+              "unit": "g",
+              "quantity": "500 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [
+                1,
+                4
+              ],
+              "amount": 300,
+              "unit": "g",
+              "quantity": "300 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000002",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                4
+              ],
+              "amount": 40,
+              "unit": "ml",
+              "quantity": "40 ml"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                3
+              ],
+              "amount": 2,
+              "unit": "pièce(s)",
+              "quantity": "2 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 6,
+              "unit": "pièce(s)",
+              "quantity": "6 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "ingredient_indexes": [],
+              "amount": 3,
+              "unit": "pièce(s)",
+              "quantity": "3 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000105",
+              "ingredient_indexes": [
+                2
+              ],
+              "amount": 1,
+              "unit": "pièce(s)",
+              "quantity": "1 pièce(s)"
+            }
+          ]
+        },
+        "itemId": "00000000-0181-4000-8000-000000000001",
+        "entryId": "00000000-0181-4000-8000-000000000101"
+      },
+      "expected": {
+        "entry": {
+          "entryId": "00000000-0181-4000-8000-000000000101",
+          "name": "Ratatouille",
+          "quantity": "500 g",
+          "date": "2026-12-09",
+          "servings": 4,
+          "ingredientIndexes": [
+            0
+          ]
+        },
+        "others": [
+          {
+            "entryId": "00000000-0181-4000-8000-000000000102",
+            "name": "Salade niçoise",
+            "quantity": "300 g",
+            "date": "2026-12-11",
+            "servings": 2,
+            "ingredientIndexes": [
+              1,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "deux recettes, ouverte sur la seconde (puce « Aussi dans »)",
+      "input": {
+        "listRecipes": {
+          "list_id": "00000000-0181-4000-8000-0000000000aa",
+          "recipes": [
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "date": "2026-12-11",
+              "position": 0,
+              "servings": 2,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Salade niçoise"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "date": "2026-12-09",
+              "position": 0,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Ratatouille"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "date": "2026-12-10",
+              "position": 1,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Soupe à l'oignon"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "date": "2026-12-12",
+              "position": 0,
+              "servings": 6,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Tarte à l'oignon"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000105",
+              "date": "2026-12-13",
+              "position": 0,
+              "servings": null,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Pâtes à l'oignon"
+              }
+            }
+          ],
+          "uses": [
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 500,
+              "unit": "g",
+              "quantity": "500 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [
+                1,
+                4
+              ],
+              "amount": 300,
+              "unit": "g",
+              "quantity": "300 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000002",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                4
+              ],
+              "amount": 40,
+              "unit": "ml",
+              "quantity": "40 ml"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                3
+              ],
+              "amount": 2,
+              "unit": "pièce(s)",
+              "quantity": "2 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 6,
+              "unit": "pièce(s)",
+              "quantity": "6 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "ingredient_indexes": [],
+              "amount": 3,
+              "unit": "pièce(s)",
+              "quantity": "3 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000105",
+              "ingredient_indexes": [
+                2
+              ],
+              "amount": 1,
+              "unit": "pièce(s)",
+              "quantity": "1 pièce(s)"
+            }
+          ]
+        },
+        "itemId": "00000000-0181-4000-8000-000000000001",
+        "entryId": "00000000-0181-4000-8000-000000000102"
+      },
+      "expected": {
+        "entry": {
+          "entryId": "00000000-0181-4000-8000-000000000102",
+          "name": "Salade niçoise",
+          "quantity": "300 g",
+          "date": "2026-12-11",
+          "servings": 2,
+          "ingredientIndexes": [
+            1,
+            4
+          ]
+        },
+        "others": [
+          {
+            "entryId": "00000000-0181-4000-8000-000000000101",
+            "name": "Ratatouille",
+            "quantity": "500 g",
+            "date": "2026-12-09",
+            "servings": 4,
+            "ingredientIndexes": [
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "quatre recettes, ouverte sur une du milieu : les autres gardent l'ordre du menu",
+      "input": {
+        "listRecipes": {
+          "list_id": "00000000-0181-4000-8000-0000000000aa",
+          "recipes": [
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "date": "2026-12-11",
+              "position": 0,
+              "servings": 2,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Salade niçoise"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "date": "2026-12-09",
+              "position": 0,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Ratatouille"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "date": "2026-12-10",
+              "position": 1,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Soupe à l'oignon"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "date": "2026-12-12",
+              "position": 0,
+              "servings": 6,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Tarte à l'oignon"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000105",
+              "date": "2026-12-13",
+              "position": 0,
+              "servings": null,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Pâtes à l'oignon"
+              }
+            }
+          ],
+          "uses": [
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 500,
+              "unit": "g",
+              "quantity": "500 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [
+                1,
+                4
+              ],
+              "amount": 300,
+              "unit": "g",
+              "quantity": "300 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000002",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                4
+              ],
+              "amount": 40,
+              "unit": "ml",
+              "quantity": "40 ml"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                3
+              ],
+              "amount": 2,
+              "unit": "pièce(s)",
+              "quantity": "2 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 6,
+              "unit": "pièce(s)",
+              "quantity": "6 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "ingredient_indexes": [],
+              "amount": 3,
+              "unit": "pièce(s)",
+              "quantity": "3 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000105",
+              "ingredient_indexes": [
+                2
+              ],
+              "amount": 1,
+              "unit": "pièce(s)",
+              "quantity": "1 pièce(s)"
+            }
+          ]
+        },
+        "itemId": "00000000-0181-4000-8000-000000000004",
+        "entryId": "00000000-0181-4000-8000-000000000104"
+      },
+      "expected": {
+        "entry": {
+          "entryId": "00000000-0181-4000-8000-000000000104",
+          "name": "Tarte à l'oignon",
+          "quantity": "3 pièce(s)",
+          "date": "2026-12-12",
+          "servings": 6,
+          "ingredientIndexes": []
+        },
+        "others": [
+          {
+            "entryId": "00000000-0181-4000-8000-000000000101",
+            "name": "Ratatouille",
+            "quantity": "2 pièce(s)",
+            "date": "2026-12-09",
+            "servings": 4,
+            "ingredientIndexes": [
+              3
+            ]
+          },
+          {
+            "entryId": "00000000-0181-4000-8000-000000000103",
+            "name": "Soupe à l'oignon",
+            "quantity": "6 pièce(s)",
+            "date": "2026-12-10",
+            "servings": 4,
+            "ingredientIndexes": [
+              0
+            ]
+          },
+          {
+            "entryId": "00000000-0181-4000-8000-000000000105",
+            "name": "Pâtes à l'oignon",
+            "quantity": "1 pièce(s)",
+            "date": "2026-12-13",
+            "servings": null,
+            "ingredientIndexes": [
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "recette qui ne concerne pas cet article : fermée",
+      "input": {
+        "listRecipes": {
+          "list_id": "00000000-0181-4000-8000-0000000000aa",
+          "recipes": [
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "date": "2026-12-11",
+              "position": 0,
+              "servings": 2,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Salade niçoise"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "date": "2026-12-09",
+              "position": 0,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Ratatouille"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "date": "2026-12-10",
+              "position": 1,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Soupe à l'oignon"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "date": "2026-12-12",
+              "position": 0,
+              "servings": 6,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Tarte à l'oignon"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000105",
+              "date": "2026-12-13",
+              "position": 0,
+              "servings": null,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Pâtes à l'oignon"
+              }
+            }
+          ],
+          "uses": [
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 500,
+              "unit": "g",
+              "quantity": "500 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [
+                1,
+                4
+              ],
+              "amount": 300,
+              "unit": "g",
+              "quantity": "300 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000002",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                4
+              ],
+              "amount": 40,
+              "unit": "ml",
+              "quantity": "40 ml"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                3
+              ],
+              "amount": 2,
+              "unit": "pièce(s)",
+              "quantity": "2 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 6,
+              "unit": "pièce(s)",
+              "quantity": "6 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "ingredient_indexes": [],
+              "amount": 3,
+              "unit": "pièce(s)",
+              "quantity": "3 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000105",
+              "ingredient_indexes": [
+                2
+              ],
+              "amount": 1,
+              "unit": "pièce(s)",
+              "quantity": "1 pièce(s)"
+            }
+          ]
+        },
+        "itemId": "00000000-0181-4000-8000-000000000002",
+        "entryId": "00000000-0181-4000-8000-000000000102"
+      },
+      "expected": null
+    },
+    {
+      "name": "article sans recette (supprimé ou ajouté à la main) : fermée",
+      "input": {
+        "listRecipes": {
+          "list_id": "00000000-0181-4000-8000-0000000000aa",
+          "recipes": [
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "date": "2026-12-11",
+              "position": 0,
+              "servings": 2,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Salade niçoise"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "date": "2026-12-09",
+              "position": 0,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Ratatouille"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "date": "2026-12-10",
+              "position": 1,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Soupe à l'oignon"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "date": "2026-12-12",
+              "position": 0,
+              "servings": 6,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Tarte à l'oignon"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000105",
+              "date": "2026-12-13",
+              "position": 0,
+              "servings": null,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Pâtes à l'oignon"
+              }
+            }
+          ],
+          "uses": [
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 500,
+              "unit": "g",
+              "quantity": "500 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000102",
+              "ingredient_indexes": [
+                1,
+                4
+              ],
+              "amount": 300,
+              "unit": "g",
+              "quantity": "300 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000002",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                4
+              ],
+              "amount": 40,
+              "unit": "ml",
+              "quantity": "40 ml"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                3
+              ],
+              "amount": 2,
+              "unit": "pièce(s)",
+              "quantity": "2 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 6,
+              "unit": "pièce(s)",
+              "quantity": "6 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "ingredient_indexes": [],
+              "amount": 3,
+              "unit": "pièce(s)",
+              "quantity": "3 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000105",
+              "ingredient_indexes": [
+                2
+              ],
+              "amount": 1,
+              "unit": "pièce(s)",
+              "quantity": "1 pièce(s)"
+            }
+          ]
+        },
+        "itemId": "00000000-0181-4000-8000-000000000003",
+        "entryId": "00000000-0181-4000-8000-000000000101"
+      },
+      "expected": null
+    },
+    {
+      "name": "recette retirée du calendrier après rafraîchissement : fermée",
+      "input": {
+        "listRecipes": {
+          "list_id": "00000000-0181-4000-8000-0000000000aa",
+          "recipes": [
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "date": "2026-12-09",
+              "position": 0,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Ratatouille"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "date": "2026-12-10",
+              "position": 1,
+              "servings": 4,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Soupe à l'oignon"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "date": "2026-12-12",
+              "position": 0,
+              "servings": 6,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Tarte à l'oignon"
+              }
+            },
+            {
+              "entry_id": "00000000-0181-4000-8000-000000000105",
+              "date": "2026-12-13",
+              "position": 0,
+              "servings": null,
+              "revision": 1,
+              "recipe": {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Pâtes à l'oignon"
+              }
+            }
+          ],
+          "uses": [
+            {
+              "item_id": "00000000-0181-4000-8000-000000000001",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 500,
+              "unit": "g",
+              "quantity": "500 g"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000002",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                4
+              ],
+              "amount": 40,
+              "unit": "ml",
+              "quantity": "40 ml"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000101",
+              "ingredient_indexes": [
+                3
+              ],
+              "amount": 2,
+              "unit": "pièce(s)",
+              "quantity": "2 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000103",
+              "ingredient_indexes": [
+                0
+              ],
+              "amount": 6,
+              "unit": "pièce(s)",
+              "quantity": "6 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000104",
+              "ingredient_indexes": [],
+              "amount": 3,
+              "unit": "pièce(s)",
+              "quantity": "3 pièce(s)"
+            },
+            {
+              "item_id": "00000000-0181-4000-8000-000000000004",
+              "entry_id": "00000000-0181-4000-8000-000000000105",
+              "ingredient_indexes": [
+                2
+              ],
+              "amount": 1,
+              "unit": "pièce(s)",
+              "quantity": "1 pièce(s)"
+            }
+          ]
+        },
+        "itemId": "00000000-0181-4000-8000-000000000001",
+        "entryId": "00000000-0181-4000-8000-000000000102"
+      },
+      "expected": null
+    },
+    {
+      "name": "pas de cache : fermée",
+      "input": {
+        "listRecipes": null,
+        "itemId": "00000000-0181-4000-8000-000000000001",
+        "entryId": "00000000-0181-4000-8000-000000000101"
+      },
+      "expected": null
+    }
+  ]
+}

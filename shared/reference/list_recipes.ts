@@ -96,3 +96,73 @@ export function recipeMenu(input: {
     entries,
   };
 }
+
+/** État d'une ligne du mode courses : à prendre, cochée (fil ou panier) ou introuvable. */
+export type RowStatus = "to_buy" | "checked" | "not_found";
+
+/**
+ * Entrée du menu d'appui long : actions existantes (`not_found`, `quantity`, lignes à prendre seulement), puis une
+ * `recipe` par recette, ou une seule `recipes` groupée (ouvre la première), ou `unavailable` (inactive).
+ */
+export type RowMenuItem =
+  | { kind: "not_found" }
+  | { kind: "quantity" }
+  | { kind: "recipe"; entryId: string }
+  | { kind: "recipes"; count: number; entryId: string }
+  | { kind: "unavailable" };
+
+export interface RowMenu {
+  /** Faux : l'appui long ne fait rien (ligne cochée ou introuvable sans recette). */
+  hasMenu: boolean;
+  items: RowMenuItem[];
+  /**
+   * Actions d'accessibilité ajoutées après celles d'aujourd'hui (« Recette Ratatouille », « Recettes ») : les entrées
+   * `recipe` et `recipes` du menu, dans le même ordre. L'entrée inactive n'en donne pas.
+   */
+  accessibilityActions: RowMenuItem[];
+}
+
+/** Menu d'appui long d'une ligne (décision 4 : aussi sur les lignes cochées et introuvables). */
+export function rowMenu(input: {
+  status: RowStatus;
+  listRecipes: ListRecipes | null;
+  itemId: string;
+  listFromBatch: boolean;
+}): RowMenu {
+  const menu = recipeMenu(input);
+  const recipes: RowMenuItem[] = menu.kind === "recipes"
+    ? menu.entries.map((e) => ({ kind: "recipe", entryId: e.entryId }))
+    : menu.kind === "grouped"
+    ? [{ kind: "recipes", count: menu.count, entryId: menu.entries[0].entryId }]
+    : [];
+  const tail: RowMenuItem[] = menu.kind === "unavailable" ? [{ kind: "unavailable" }] : recipes;
+  const base: RowMenuItem[] = input.status === "to_buy"
+    ? [{ kind: "not_found" }, { kind: "quantity" }]
+    : [];
+  const items = [...base, ...tail];
+  return { hasMenu: items.length > 0, items, accessibilityActions: recipes };
+}
+
+/** Contenu de la feuille ouverte sur une recette d'un article. */
+export interface RecipeSheet {
+  /** Recette affichée (carte « Pour cette recette », ingrédients à surligner). */
+  entry: RecipeMenuEntry;
+  /** Autres recettes de la même ligne, dans l'ordre du menu : puces « Aussi dans » et « le reste : … ». */
+  others: RecipeMenuEntry[];
+}
+
+/**
+ * Feuille de `entryId` pour l'article `itemId`. `null` si l'article n'a plus cette recette dans le cache (article
+ * supprimé, recette retirée du calendrier) : la feuille se ferme.
+ */
+export function recipeSheet(input: {
+  listRecipes: ListRecipes | null;
+  itemId: string;
+  entryId: string;
+}): RecipeSheet | null {
+  if (input.listRecipes === null) return null;
+  const entries = usesForItem(input.listRecipes, input.itemId);
+  const entry = entries.find((e) => e.entryId === input.entryId);
+  if (!entry) return null;
+  return { entry, others: entries.filter((e) => e.entryId !== input.entryId) };
+}

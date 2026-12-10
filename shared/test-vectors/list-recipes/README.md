@@ -12,6 +12,8 @@ fonction inconnue. Les vecteurs sont relus par `reference/list_recipes.test.ts` 
 | Fichier | Fonction | Entrée → sortie |
 | --- | --- | --- |
 | `001` | `recipeMenu(listRecipes, itemId, listFromBatch)` | `kind`, `count`, `entries[]` (`entryId`, `name`, `quantity`, `date`, `servings`, `ingredientIndexes`) |
+| `002` | `rowMenu(status, listRecipes, itemId, listFromBatch)` | `hasMenu`, `items[]` (`kind` : `not_found`, `quantity`, `recipe` + `entryId`, `recipes` + `count` + `entryId`, `unavailable`), `accessibilityActions[]` |
+| `003` | `recipeSheet(listRecipes, itemId, entryId)` | `null` (feuille fermée) ou `entry` + `others[]` (`RecipeMenuEntry`) |
 
 Règles (décisions du 10 décembre 2026) :
 
@@ -25,3 +27,17 @@ Règles (décisions du 10 décembre 2026) :
 - `quantity` est le texte du serveur (part de la recette dans la ligne, calculée à la génération) : les apps ne le
   reformatent pas. `ingredientIndexes` désigne les ingrédients à surligner dans la recette **actuelle** ; vide :
   aucun surlignage.
+
+Menu d'une ligne (`002`, `status` : `to_buy`, `checked`, `not_found`) :
+
+- Ligne à prendre : « Pas trouvé », « Quantité » d'abord, puis les recettes (séparateur entre les deux groupes).
+- Ligne cochée ou introuvable : les recettes seules ; sans recette (et hors du cas `unavailable`), **pas de menu**,
+  l'appui long ne fait rien, comme avant.
+- `recipe` : une entrée par recette (jusqu'à trois). `recipes` : entrée groupée « Recettes (n) » qui ouvre la feuille
+  sur `entryId`, la première. `unavailable` : entrée inactive « Recettes indisponibles ».
+- `accessibilityActions` : actions TalkBack / VoiceOver **ajoutées** après celles de la ligne (« Décocher », « Pas
+  trouvé », « Modifier la quantité » restent inchangées) ; l'entrée inactive n'en donne pas.
+
+Feuille (`003`) : `entry` est la recette affichée (carte « Pour cette recette », ingrédients surlignés), `others`
+les autres recettes de la même ligne dans l'ordre du menu (puces « Aussi dans », « le reste : … »). `null` quand
+l'article n'a plus cette recette dans le cache rafraîchi : la feuille se ferme.
