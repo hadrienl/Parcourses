@@ -105,6 +105,24 @@ Deno.test("Session : jeton de rafraîchissement seul, 30 min au plus, effaçable
   assertEquals(flow.loadSession(s, 1000), null);
 });
 
+Deno.test("Droits d’un calendrier : écriture par défaut, jamais proposée à un lecteur", () => {
+  const values = (role?: string) =>
+    flow.calendarRights(role).map((r: { value: string }) => r.value);
+  assertEquals(values("owner"), ["write", "read"]);
+  assertEquals(values("editor"), ["write", "read"]);
+  assertEquals(values("viewer"), ["read"]);
+  assertEquals(values(undefined), ["read"], "rôle absent : lecture seule");
+  assertEquals(values("admin"), ["read"], "rôle inconnu : lecture seule");
+  assertEquals(
+    flow.calendarRights("owner")[0].effect,
+    "L’assistant pourra consulter, ajouter, modifier et supprimer des menus.",
+  );
+  assertEquals(
+    flow.calendarRights("viewer")[0].effect,
+    "L’assistant pourra seulement consulter les menus.",
+  );
+});
+
 // Page réelle dans un DOM minimal.
 const settle = () => new Promise((r) => setTimeout(r, 30));
 type El = Record<string, unknown> & {
@@ -121,18 +139,76 @@ const PAGE_GLOBALS = [
   "setInterval",
   "clearInterval",
   "top",
+  "Option",
 ];
+
+// Nœud créé par la page (lignes de calendriers) : juste assez de DOM pour les cases, menus et textes.
+type Node = Record<string, unknown> & {
+  tag: string;
+  children: Node[];
+  parent?: Node | El;
+  value: string;
+  checked: boolean;
+  textContent: string;
+  append: (...c: (Node | string)[]) => void;
+  querySelector: (sel: string) => Node | null;
+};
+function node(tag: string): Node {
+  const n: Node = {
+    tag,
+    children: [],
+    className: "",
+    textContent: "",
+    value: "",
+    checked: false,
+    dataset: {},
+    attributes: {},
+    listeners: {},
+    addEventListener(t: string, f: () => void) {
+      (n.listeners as Record<string, () => void>)[t] = f;
+    },
+    setAttribute(k: string, v: string) {
+      (n.attributes as Record<string, string>)[k] = v;
+    },
+    append(...c: (Node | string)[]) {
+      for (const child of c) {
+        if (typeof child === "string") continue;
+        child.parent = n;
+        n.children.push(child);
+      }
+    },
+    add(o: Node) {
+      n.append(o);
+    },
+    closest(sel: string) {
+      let cur: Node | El | undefined = n;
+      while (cur && "." + cur.className !== sel) cur = cur.parent as Node;
+      return cur;
+    },
+    querySelector(sel: string) {
+      return descendants(n).find((d) =>
+        sel.startsWith(".") ? "." + d.className === sel : d.tag === sel
+      ) ?? null;
+    },
+  };
+  return n;
+}
+const descendants = (n: { children?: Node[] }): Node[] =>
+  (n.children ?? []).flatMap((c) => [c, ...descendants(c)]);
 
 async function runPage(
   options: {
     refreshStatus?: number;
     authorizationStatus?: number;
     otp?: { status: number; body: unknown } | "offline";
+    verifyStatus?: number;
+    calendars?: { id: string; name: string; role?: string }[];
   },
   check: (page: {
     els: Record<string, El>;
     el: (id: string) => El;
     calls: string[];
+    rpcs: { p_action: string; p_args: Record<string, unknown> }[];
     assigned: string[];
     store: MemoryStorage;
     tick: (ms: number) => void;
@@ -150,9 +226,25 @@ async function runPage(
       addEventListener(t: string, f: () => void) {
         (this as El).listeners[t] = f;
       },
-      replaceChildren() {},
-      append() {},
-      querySelectorAll: () => [],
+      children: [] as Node[],
+      replaceChildren() {
+        (this as El).children = [];
+      },
+      append(...c: Node[]) {
+        for (const child of c) {
+          child.parent = this as El;
+          ((this as El).children as Node[]).push(child);
+        }
+      },
+      // Focus déplacé par la page d'une étape à l'autre (accessibilité) ; sans effet ici.
+      focus() {},
+      querySelectorAll(sel: string) {
+        return sel === "input:checked"
+          ? descendants(this as { children?: Node[] }).filter((d) =>
+            d.tag === "input" && d.checked
+          )
+          : [];
+      },
       checkValidity: () => true,
     };
     return els[id];
@@ -164,6 +256,7 @@ async function runPage(
     email: "cuisine@example.invalid",
   }, now - 60000);
   const calls: string[] = [];
+  const rpcs: { p_action: string; p_args: Record<string, unknown> }[] = [];
   const assigned: string[] = [];
   const intervals: (() => void)[] = [];
   // deno-lint-ignore no-explicit-any
@@ -191,13 +284,17 @@ async function runPage(
     getElementById: el,
     querySelectorAll: () =>
       ["send", "check", "approve", "deny", "logout"].map(el),
-    createElement: () => el("tmp"),
+    createElement: node,
+    createTextNode: (t: string) => t,
   });
   define("setInterval", (f: () => void) => {
     intervals.push(f);
     return 1;
   });
   define("clearInterval", () => {});
+  define("Option", function (this: Node, label: string, value: string) {
+    return Object.assign(node("option"), { textContent: label, value });
+  });
   define("fetch", (input: string, init: RequestInit) => {
     const path = input.replace("https://test.supabase.co", "");
     calls.push((init.method ?? "GET") + " " + path);
@@ -228,7 +325,22 @@ async function runPage(
       }
       status = options.otp?.status ?? 200;
       body = options.otp?.body ?? {};
-    } else if (path === "/rest/v1/rpc/menus_execute") body = { calendars: [] };
+    } else if (path === "/auth/v1/verify") {
+      status = options.verifyStatus ?? 200;
+      body = status === 200
+        ? {
+          access_token: "jeton",
+          refresh_token: "apres-code",
+          user: { email: "cuisine@example.invalid" },
+        }
+        : { msg: "Token has expired or is invalid" };
+    } else if (path === "/rest/v1/rpc/menus_execute") {
+      const call = JSON.parse(String(init.body));
+      rpcs.push(call);
+      body = call.p_action === "calendars_list"
+        ? { calendars: options.calendars ?? [] }
+        : {};
+    }
     return Promise.resolve(new Response(JSON.stringify(body), { status }));
   });
   const realNow = Date.now;
@@ -241,6 +353,7 @@ async function runPage(
       els,
       el,
       calls,
+      rpcs,
       assigned,
       store,
       tick: (ms) => {
@@ -420,5 +533,116 @@ Deno.test("Page : envoi réussi puis envoi refusé, retour à l'état initial", 
         "Aucun compte Parcourses n’utilise cette adresse.",
       ),
     );
+  });
+});
+
+// Revue de #172 : après un bon code, une erreur de l'écran d'accord (autorisation expirée…) ne doit pas s'afficher sous
+// le champ du code, qui laisserait croire le code faux alors que la session est ouverte.
+Deno.test("Code accepté puis accord en erreur : message dans la ligne d’état, pas sous le code", async () => {
+  await runPage(
+    { refreshStatus: 400, authorizationStatus: 404 },
+    async ({ els, el, store }) => {
+      el("code").value = "123456";
+      els.check.listeners.click();
+      await settle();
+      assertEquals(els.status.textContent, "authorization not found");
+      assertEquals(els["code-error"]?.textContent ?? "", "");
+      assertEquals(
+        JSON.parse(store.getItem(flow.SESSION_KEY)!).refresh_token,
+        "apres-code",
+        "session ouverte et conservée",
+      );
+    },
+  );
+});
+
+Deno.test("Code refusé : message sous le champ du code, ligne d’état inchangée", async () => {
+  await runPage(
+    { refreshStatus: 400, verifyStatus: 403 },
+    async ({ els, el, calls }) => {
+      const before = el("status").textContent;
+      el("code").value = "000000";
+      els.check.listeners.click();
+      await settle();
+      assertEquals(
+        els["code-error"].textContent,
+        "Token has expired or is invalid",
+      );
+      assertEquals(els["code-error"].hidden, false);
+      assertEquals(els.status.textContent, before);
+      assert(!calls.some((c) => c.includes("/oauth/authorizations")));
+    },
+  );
+});
+
+const CALENDARS = [
+  { id: "cal-famille", name: "Famille", role: "owner" },
+  { id: "cal-coloc", name: "Colocation", role: "editor" },
+  { id: "cal-parents", name: "Chez les parents", role: "viewer" },
+];
+const rows = (els: Record<string, El>) => els.calendars.children as Node[];
+
+Deno.test("Page : écriture proposée par défaut, lecture seule pour un calendrier en lecture", async () => {
+  await runPage({ calendars: CALENDARS }, async ({ els, rpcs }) => {
+    const [famille, coloc, parents] = rows(els);
+    for (const row of [famille, coloc]) {
+      const select = row.querySelector("select") as Node;
+      assertEquals(select.value, "write", "écriture choisie par défaut");
+      assertEquals(select.children.map((o) => o.value), ["write", "read"]);
+    }
+    assertEquals(
+      parents.querySelector("select"),
+      null,
+      "pas d’écriture proposée",
+    );
+    assert(
+      /Lecture seule/.test(
+        String((parents.querySelector(".right") as Node).textContent),
+      ),
+    );
+    for (const row of rows(els)) {
+      assertEquals(
+        (row.querySelector("input") as Node).checked,
+        false,
+        "aucun calendrier coché d’office",
+      );
+    }
+    for (const row of rows(els)) {
+      (row.querySelector("input") as Node).checked = true;
+    }
+    els.approve.listeners.click();
+    await settle();
+    const grant = rpcs.find((r) => r.p_action === "agent_grant");
+    assertEquals(grant?.p_args.calendars, [
+      { id: "cal-famille", writable: true },
+      { id: "cal-coloc", writable: true },
+      { id: "cal-parents", writable: false },
+    ]);
+  });
+});
+
+Deno.test("Page : lecture seule choisie, accord sans écriture", async () => {
+  await runPage({ calendars: CALENDARS }, async ({ els, rpcs }) => {
+    const [famille] = rows(els);
+    (famille.querySelector("input") as Node).checked = true;
+    const select = famille.querySelector("select") as Node;
+    const effect = famille.querySelector(".right") as Node;
+    assertEquals(
+      effect.textContent,
+      "L’assistant pourra consulter, ajouter, modifier et supprimer des menus.",
+    );
+    select.value = "read";
+    (select.listeners as Record<string, () => void>).change();
+    assertEquals(
+      effect.textContent,
+      "L’assistant pourra seulement consulter les menus.",
+    );
+    els.approve.listeners.click();
+    await settle();
+    const grant = rpcs.find((r) => r.p_action === "agent_grant");
+    assertEquals(grant?.p_args.calendars, [{
+      id: "cal-famille",
+      writable: false,
+    }]);
   });
 });
