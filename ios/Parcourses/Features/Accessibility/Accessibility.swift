@@ -228,9 +228,13 @@ struct ItemLine: View {
   /// Appui long en cours (#110) : seuls la case et le texte s'enfoncent, depuis leur bord gauche ; la marque d'auteur,
   /// comme le fil, reste immobile (même règle qu'Android).
   var pressed = false
+  /// Rayon de l'article : avec lui, une vignette (#182) suit la case, la photo standard du libellé ou l'icône du rayon.
+  /// Sans lui, pas de vignette.
+  var aisleId: String?
   /// Appui transmis par le style du couloir (`LanePressStyle`, mode courses) : même enfoncement.
   @Environment(\.lanePressed) private var lanePressed
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.dynamicTypeSize) private var typeSize
   /// Largeur de la dernière ligne du libellé (`Text.LayoutKey`) : les points de conduite d'un libellé replié partent
   /// de la fin de son texte (#110).
   @State private var lastLineWidth: CGFloat?
@@ -246,6 +250,7 @@ struct ItemLine: View {
     HStack(alignment: .firstTextBaseline, spacing: Space.s) {
       HStack(alignment: .firstTextBaseline, spacing: Space.s) {
         checkBox
+        photo
         LeaderLineLayout(spacing: Space.s, leaderMinWidth: Space.m, lastLineWidth: lastLineWidth) {
           title
           DottedRule()
@@ -283,6 +288,16 @@ struct ItemLine: View {
     } else {
       CheckBox(isChecked: isChecked, size: min(box, 44))
         .threadMarker()
+        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + offset }
+    }
+  }
+
+  /// Vignette décorative, centrée sur la première ligne comme la case. Masquée aux tailles d'accessibilité : à côté
+  /// de la case, elle prendrait au libellé la largeur qui lui évite de couper ses mots.
+  @ViewBuilder private var photo: some View {
+    if let aisleId, !typeSize.isAccessibilitySize {
+      let offset = isNext ? capHalfNext : capHalf
+      ProductPhoto(photoKey: StandardPhotos.key(for: label), aisleId: aisleId, dimmed: isChecked)
         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + offset }
     }
   }

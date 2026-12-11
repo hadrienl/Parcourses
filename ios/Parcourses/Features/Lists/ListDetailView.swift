@@ -263,7 +263,7 @@ struct ListDetailView: View {
     // L'état se lit sans couleur : case pleine avec coche, et texte barré.
     ItemLine(
       label: row.label, quantity: row.quantity, isChecked: row.isChecked, authorMark: row.authorMark,
-      readOnly: readOnly, pressed: pressed)
+      readOnly: readOnly, pressed: pressed, aisleId: row.categoryId)
   }
 
   /// Toucher coche, glisser supprime, maintenir ouvre le panneau de l'article (#110). Pendant l'appui, la case et le

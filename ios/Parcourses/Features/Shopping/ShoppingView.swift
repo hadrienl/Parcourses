@@ -320,7 +320,7 @@ struct ShoppingView: View {
           // L'état se lit sans couleur : case pleine avec coche, et texte barré.
           ItemLine(
             label: row.label, quantity: row.quantity, isChecked: row.isChecked, isNext: isNext,
-            authorMark: row.authorMark
+            authorMark: row.authorMark, aisleId: row.aisleId
           )
           // Fond dans le bouton : l'aperçu soulevé du menu le garde. Surlignage de l'article ajouté dans le couloir
           // seul (D3), la gouttière reste papier.
@@ -421,7 +421,9 @@ struct ShoppingView: View {
       uncheckTrigger += 1
       session.toggle(row)
     } label: {
-      ItemLine(label: row.label, quantity: row.quantity, isChecked: row.isChecked, authorMark: row.authorMark)
+      ItemLine(
+        label: row.label, quantity: row.quantity, isChecked: row.isChecked, authorMark: row.authorMark,
+        aisleId: row.aisleId)
     }
     .buttonStyle(.plain)
     .ticketRow()

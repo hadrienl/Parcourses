@@ -133,3 +133,36 @@ Android (#181, lot 4) : modèles et règles dans `feature/shopping/.../recipes/`
 - Pas de photo (#182) ni d'étapes détaillées (#180) : l'ingrédient consulté n'est marqué que dans la liste des ingrédients.
 - « Recettes indisponibles » n'apparaît qu'après l'échec du chargement (pas pendant la première lecture en ligne, qui dirait à tort « hors connexion ») ; `listFromBatch` ne lit que le cache des menus du compte courant. À reprendre sur iOS.
 - Reprise d'identifiants pendant les courses : plus de recette pour cette visite (les articles sont neufs côté serveur) ; le cache de l'ancienne liste est effacé pour tous les comptes. Une réponse arrivée après un changement de compte n'est pas écrite.
+
+## #182 — Photos standard dans les listes (décembre 2026)
+
+Lot 1, iOS : les photos standard embarquées (`shared/catalog/photos/256/<clé>.webp`, 395 fichiers, 1,21 Mo) remplacent l'emplacement d'icône des articles. Pas de serveur, pas de `MenuImage` (photos d'agent, lots suivants).
+
+**Association libellé → photo** : référence `shared/reference/photos.ts` (`matchStandardPhoto(label)` → clé ou `null`, classe `StandardPhotoCatalog`), vecteurs `shared/test-vectors/photos/` (fonction `matchStandardPhoto`, entrée `{label}`, attendu clé ou `null`). Règles :
+- libellé passé par `normalize` ;
+- l'expression la plus longue du catalogue gagne, puis la plus à gauche ;
+- une forme d'achat (`matching.formModifiers`), lue sur `normalizeText` au pluriel ou au féminin près, écrite dans le libellé mais absente des expressions trouvées → `null` ;
+- une expression qui commence par un mot vide est ignorée (« Dés de jambon ») ;
+- à expression égale, la première photo du fichier l'emporte.
+
+Les 395 clés sont toutes atteintes (test des deux côtés).
+
+**Affichage** :
+- Composant `ProductPhoto(photoKey, aisleId, dimmed)` : vignette de 32 pt mise à l'échelle avec le texte, plafonnée à 44 pt, coins de 8. Elle est atténuée (opacité 0,5) quand l'article est coché.
+- En sombre, la vignette est tamisée à 90 % (`brightness -0.1`, jeton `kitchen.photo.dark` de #202).
+- Sans photo : icône du rayon (`cat.<id>`) en `inkMuted`, à 70 % de la vignette.
+- Décorative pour VoiceOver.
+- Chargeur `StandardPhotoLoader` : décodage ImageIO hors du fil principal, sous-échantillonné à la taille affichée, cache mémoire par clé et taille.
+- Emplacements : lignes d'article de l'écran Liste (écriture et lecture seule), mode courses (à prendre et panier) et ingrédients de la recette (`RecipeDetail`).
+
+| Sujet | iOS | Android |
+| --- | --- | --- |
+| Référence, vecteurs `photos/` | ✅ (`StandardPhotoVectorTests`, paquet Domain) | ⏳ |
+| Photos embarquées, décodage WebP, poids | ✅ référence de dossier `shared/catalog/photos/256` (dossier `256` du bundle), `StandardPhotoTests` | ⏳ |
+| Vignette dans les lignes de liste et du mode courses | ✅ (`ItemLine(aisleId:)`) | ⏳ |
+| Vignette des ingrédients de recette | ✅ | ⏳ |
+| Très grand texte | ✅ masquée dans les lignes du ticket aux tailles d'accessibilité (le libellé garde sa largeur) ; dans la recette, passe au-dessus du nom | ⏳ |
+
+Écarts iOS :
+- Le catalogue est copié dans le paquet Domain (`ios/scripts/sync-categories.sh`, vérifié en CI). Les WebP ne sont pas copiés.
+- Le rayon d'un ingrédient de recette, pour l'icône de repli, vient du classifieur (`StandardPhotos.aisle(for:)`).
