@@ -189,7 +189,11 @@ struct RecipeDetail: View {
           ?? toggledLocally { $0.toggleIngredient(index) }
       } label: {
         checkRow {
-          CheckMark(checked: checked)
+          // Texte agrandi : la vignette reste à côté de la case, au-dessus du nom, qui garde toute la largeur.
+          HStack(spacing: 12) {
+            CheckMark(checked: checked)
+            ingredientPhoto(ingredient, dimmed: checked)
+          }
           layout {
             Text(ingredient.name)
               .strikethrough(checked)
@@ -207,8 +211,26 @@ struct RecipeDetail: View {
       .accessibilityAddTraits(.isToggle)
       .accessibilityIdentifier("recipe.ingredient.\(index)")
     } else {
-      LabeledContent(ingredient.name, value: quantity)
+      LabeledContent {
+        Text(quantity)
+      } label: {
+        // Texte agrandi : la vignette passe au-dessus du nom, qui garde toute la largeur.
+        let layout =
+          typeSize.isAccessibilitySize
+          ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+          ingredientPhoto(ingredient, dimmed: false)
+          Text(ingredient.name)
+        }
+      }
     }
+  }
+
+  /// Vignette décorative d'un ingrédient (#182) : photo standard de son nom, sinon icône de son rayon.
+  private func ingredientPhoto(_ ingredient: MenuIngredient, dimmed: Bool) -> some View {
+    ProductPhoto(
+      photoKey: StandardPhotos.key(for: ingredient.name), aisleId: StandardPhotos.aisle(for: ingredient.name),
+      dimmed: dimmed)
   }
 
   /// Case puis texte d'une ligne à cocher. Texte agrandi : la case passe au-dessus, le texte prend toute la largeur.
