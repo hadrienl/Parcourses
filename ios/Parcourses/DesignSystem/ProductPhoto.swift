@@ -97,7 +97,6 @@ enum PhotoMetrics {
   static let thumbnail: CGFloat = 32
   /// Plafond en grand texte (`ingredientLargeText`).
   static let thumbnailMax: CGFloat = 44
-  static let radius: CGFloat = 8
   /// Icône de rayon d'un produit sans photo : 70 % de la vignette.
   static let missingIconShare: CGFloat = 0.7
 }
@@ -137,8 +136,9 @@ struct ProductPhoto: View {
         Image(uiImage: image)
           .resizable()
           .interpolation(.high)
-          .scaledToFill()
-          .clipShape(.rect(cornerRadius: PhotoMetrics.radius))
+          // Photos détourées à fond transparent : ni fond, ni cadre, ni rognage ; le sujet entier
+          // tient dans le carré et se pose sur la couleur de la ligne, en clair comme en sombre.
+          .scaledToFit()
           .brightness(colorScheme == .dark ? -0.1 : 0)
       } else {
         // Le temps du décodage (quelques millisecondes) : place réservée, rien ne saute.
