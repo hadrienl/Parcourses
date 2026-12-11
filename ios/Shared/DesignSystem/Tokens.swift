@@ -51,8 +51,8 @@ enum Palette {
     static let destructive = dynamic(light: 0xD70015, dark: 0xFF6961)
   }
 
-  // Hors acteur : UIKit peut résoudre une couleur dynamique hors du fil principal.
-  nonisolated private static func dynamic(
+  // Hors acteur : UIKit peut résoudre une couleur dynamique hors du fil principal. Partagé avec `Kitchen`.
+  nonisolated static func dynamic(
     light: UInt32, dark: UInt32, lightHigh: UInt32? = nil, darkHigh: UInt32? = nil
   )
     -> Color

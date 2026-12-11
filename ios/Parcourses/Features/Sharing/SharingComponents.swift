@@ -11,6 +11,8 @@ struct MemberAvatar: View {
   /// style de texte (`subheadline`, la taille de l'initiale d'un avatar de 36 pt à la taille par défaut), et le cercle
   /// grandit avec lui. Les pastilles de la barre et des lignes gardent leur taille, la barre ne s'agrandit pas.
   var scalesWithText = false
+  /// Couleurs de la pastille : celles du ticket par défaut, celles de l'ambiance cuisine sur l'accueil (#202).
+  var style = AvatarStyle.ticket
   @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
 
   var body: some View {
@@ -21,29 +23,42 @@ struct MemberAvatar: View {
           ? .system(.subheadline, design: .monospaced).weight(.bold)
           : .system(size: size * 0.43, weight: .bold, design: .monospaced)
       )
-      .foregroundStyle(Palette.ink)
+      .foregroundStyle(style.text)
       .lineLimit(1)
       .minimumScaleFactor(scalesWithText ? 1 : 0.6)
       .frame(width: side, height: side)
-      .background(Palette.paperEdge, in: Circle())
-      .overlay { if ring { Circle().strokeBorder(Palette.paper, lineWidth: 2) } }
+      .background(style.fill, in: Circle())
+      .overlay { if ring { Circle().strokeBorder(style.ring, lineWidth: 2) } }
       .accessibilityHidden(true)
   }
+}
+
+/// Couleurs d'une pastille de membre : texte, fond, et anneau de la couleur du fond de l'écran.
+struct AvatarStyle {
+  let text: Color
+  let fill: Color
+  let ring: Color
+
+  /// Ticket : encre sur `paperEdge`, anneau `paper`.
+  static let ticket = AvatarStyle(text: Palette.ink, fill: Palette.paperEdge, ring: Palette.paper)
+  /// Accueil « Marché », sur une carte : `onHerbContainer` sur `herbContainer`, anneau `card`.
+  static let kitchen = AvatarStyle(text: Kitchen.onHerbContainer, fill: Kitchen.herbContainer, ring: Kitchen.card)
 }
 
 /// Pastilles empilées (8 pt de recouvrement). Aux tailles d'accessibilité, une seule pastille porte le nombre.
 struct AvatarStack: View {
   let labels: [String]
   var size: CGFloat = 28
+  var style = AvatarStyle.ticket
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     if typeSize >= .accessibility3, labels.count > 1 {
-      MemberAvatar(label: "\(labels.count)", size: size)
+      MemberAvatar(label: "\(labels.count)", size: size, style: style)
     } else {
       HStack(spacing: -8) {
         ForEach(Array(labels.enumerated()), id: \.offset) { _, label in
-          MemberAvatar(label: label, size: size)
+          MemberAvatar(label: label, size: size, style: style)
         }
       }
     }

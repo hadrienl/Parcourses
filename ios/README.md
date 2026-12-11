@@ -25,6 +25,17 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
   `ThreadRow` ; `AisleLine`, `ItemLine`. Les lignes à fil prennent `threadLineRow()` (fond transparent). Les listes à
   fil changent d'ordre sans animation : seuls la case et la perle s'animent, sur place.
 
+## Thème « Marché » (#202, lot 2)
+
+- Jetons de l'ambiance cuisine dans `Shared/DesignSystem/KitchenTokens.swift` (`Kitchen`), tirés de
+  `design/202-tokens-proposition.json` (`kitchen.*`), avec des variantes Contraste augmenté propres à l'app ; contrastes
+  vérifiés par `KitchenContrastTests`. `Palette` (ticket) reste celle du mode courses, de l'écran Liste, du choix du
+  magasin et du partage.
+- Accueil (`Features/Home/`) : écran racine « Mes listes » réhabillé (en-tête du jour, « Ce soir », semaine, courses en
+  cours, listes), navigation inchangée. Logique dans `HomeSummary`, tests `HomeSummaryTests` et `HomeUITests`.
+- Illustration `kitchen.home` : `design/illustrations/kitchen-home-{light,dark}.svg`, copiées dans
+  `Parcourses/Assets.xcassets/kitchen.home.imageset`.
+
 ## Installer sur un iPhone
 
 Un identifiant d'app est unique sur tout l'App Store : avec un autre compte que celui du projet, il faut les vôtres.
