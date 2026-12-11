@@ -14,6 +14,20 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
   }
 
+  /// Feuille de recette. Les requêtes sur son contenu partent d'elle : animations coupées (CI sur iOS 27, #201),
+  /// l'écran recouvert reste dans la hiérarchie.
+  @MainActor
+  func recipeSheet(_ app: XCUIApplication) -> XCUIElement {
+    app.descendants(matching: .any)["recipeDetail"]
+  }
+
+  /// Ligne du mode courses par libellé (préfixe ou égalité) et état, cherchée dans la liste du mode courses.
+  @MainActor
+  func shoppingRow(_ app: XCUIApplication, _ format: String, _ label: String, _ state: String) -> XCUIElement {
+    app.collectionViews["shoppingList"].descendants(matching: .any)
+      .matching(NSPredicate(format: "label \(format) %@ AND value == %@", label, state)).firstMatch
+  }
+
   /// Appui long sur la ligne, puis l'entrée du menu attendue.
   @MainActor
   func longPress(_ element: XCUIElement, _ app: XCUIApplication, until entry: XCUIElement) {
@@ -46,28 +60,28 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     ratatouille.tap()
 
     // Feuille à mi-hauteur : la part de la recette, puis la ligne entière ; l'ingrédient consulté surligné.
-    let use = app.descendants(matching: .any)["recipeUse"]
+    let sheet = recipeSheet(app)
+    let use = sheet.descendants(matching: .any)["recipeUse"]
     XCTAssertTrue(use.waitForExistence(timeout: 10))
     XCTAssertEqual(
       use.label, "Pour cette recette : 4 pièce(s) de tomates, sur 6 dans la liste, le reste : Salade niçoise")
     XCTAssertTrue(app.navigationBars["Ratatouille"].exists)
     capture(app, "recette-liste-2-feuille")
     // Tirée vers le haut, la feuille montre les ingrédients, celui consulté marqué.
-    let highlighted = app.descendants(matching: .any)["recipe.highlighted.1"]
-    let sheet = app.descendants(matching: .any)["recipeDetail"]
+    let highlighted = sheet.descendants(matching: .any)["recipe.highlighted.1"]
     for _ in 0..<4 where !(highlighted.exists && highlighted.isHittable) { sheet.swipeUp(velocity: .slow) }
     XCTAssertEqual(highlighted.label, "Tomates, 4 pièce(s), ingrédient consulté")
     capture(app, "recette-liste-2b-feuille-agrandie")
-    for _ in 0..<4 where !app.buttons["recipeOther.0"].isHittable { sheet.swipeDown(velocity: .slow) }
+    let other = sheet.buttons["recipeOther.0"]
+    for _ in 0..<4 where !other.isHittable { sheet.swipeDown(velocity: .slow) }
 
     // « Aussi dans » : la salade remplace la ratatouille, sans refermer la feuille.
-    let other = app.buttons["recipeOther.0"]
     XCTAssertTrue(other.waitForExistence(timeout: 5))
     XCTAssertEqual(other.label, "Salade niçoise, 2 pièce(s)")
     other.tap()
     XCTAssertTrue(app.navigationBars["Salade niçoise"].waitForExistence(timeout: 10))
     XCTAssertTrue(use.label.hasPrefix("Pour cette recette : 2 pièce(s) de tomates"), use.label)
-    XCTAssertTrue(app.descendants(matching: .any)["recipe.highlighted.0"].exists)
+    XCTAssertTrue(sheet.descendants(matching: .any)["recipe.highlighted.0"].exists)
 
     // Fermée : le mode courses est intact, même compte, et la coche marche toujours.
     app.buttons["closeRecipe"].tap()
@@ -87,15 +101,14 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     longPress(basil, app, until: notFound)
     XCTAssertTrue(menuButton(app, "Recette « Ratatouille »").exists)
     notFound.tap()
-    let missing = app.descendants(matching: .any)
-      .matching(NSPredicate(format: "label == %@ AND value == %@", "Basilic, 1", "introuvable")).firstMatch
+    let missing = shoppingRow(app, "==", "Basilic, 1", "introuvable")
     let recipe = menuButton(app, "Recette « Ratatouille »")
     longPress(missing, app, until: recipe)
     XCTAssertFalse(app.buttons["Quantité"].exists)
     XCTAssertFalse(app.buttons["Pas trouvé"].exists)
     capture(app, "recette-liste-3-introuvable")
     recipe.tap()
-    XCTAssertTrue(app.descendants(matching: .any)["recipe.highlighted.2"].waitForExistence(timeout: 10))
+    XCTAssertTrue(recipeSheet(app).descendants(matching: .any)["recipe.highlighted.2"].waitForExistence(timeout: 10))
     app.buttons["closeRecipe"].tap()
     XCTAssertTrue(app.buttons["closeRecipe"].waitForNonExistence(timeout: 10))
 
@@ -103,13 +116,12 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     let basket = app.descendants(matching: .any)["basket"]
     reveal(basket, in: app, betweenBars: true)
     basket.tap()
-    let comte = app.descendants(matching: .any)
-      .matching(NSPredicate(format: "label BEGINSWITH %@ AND value == %@", "Comté", "coché")).firstMatch
+    let comte = shoppingRow(app, "BEGINSWITH", "Comté", "coché")
     let gratin = menuButton(app, "Recette « Gratin dauphinois »")
     longPress(comte, app, until: gratin)
     XCTAssertFalse(app.buttons["Quantité"].exists)
     gratin.tap()
-    let use = app.descendants(matching: .any)["recipeUse"]
+    let use = recipeSheet(app).descendants(matching: .any)["recipeUse"]
     XCTAssertTrue(use.waitForExistence(timeout: 10))
     XCTAssertEqual(use.label, "Pour cette recette : 200 g de comté, sur 200 g dans la liste")
   }

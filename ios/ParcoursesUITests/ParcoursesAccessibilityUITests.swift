@@ -699,12 +699,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     }
     XCTAssertTrue(ratatouille.exists, "menu de recette absent")
     ratatouille.tap()
-    XCTAssertTrue(app.descendants(matching: .any)["recipeUse"].waitForExistence(timeout: 15))
+    // Requêtes depuis la feuille : animations coupées (#201), l'écran recouvert reste dans la hiérarchie.
+    let sheet = app.descendants(matching: .any)["recipeDetail"]
+    XCTAssertTrue(sheet.descendants(matching: .any)["recipeUse"].waitForExistence(timeout: 15))
     audit(app, "recette-liste\(suffix)", modal: true)
     // Ingrédient consulté, feuille agrandie : rognage et Dynamic Type (le contraste sous la barre translucide d'une
     // liste défilée est faussé, comme pour la recette en cuisine).
-    let highlighted = app.descendants(matching: .any)["recipe.highlighted.1"]
-    let sheet = app.descendants(matching: .any)["recipeDetail"]
+    let highlighted = sheet.descendants(matching: .any)["recipe.highlighted.1"]
     for _ in 0..<6 where !(highlighted.exists && highlighted.isHittable) { sheet.swipeUp(velocity: .slow) }
     XCTAssertTrue(highlighted.isHittable, "ingrédient consulté hors écran")
     audit(
