@@ -1,0 +1,274 @@
+{
+  "id": "001-match-standard-photo",
+  "function": "matchStandardPhoto",
+  "description": "Clé de la photo standard d'un libellé (shared/catalog/photos.fr.json), ou null. Libellé normalisé (normalize), expression la plus longue puis la plus à gauche ; une forme d'achat (matching.formModifiers, lue sur normalizeText, au pluriel ou au féminin près) écrite dans le libellé mais absente des expressions trouvées annule la photo. Une expression du catalogue qui commence par un mot vide est ignorée (« Dés de jambon » se réduirait à « jambon »).",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "nom du catalogue",
+      "input": {
+        "label": "Pommes"
+      },
+      "expected": "apple"
+    },
+    {
+      "name": "singulier",
+      "input": {
+        "label": "pomme"
+      },
+      "expected": "apple"
+    },
+    {
+      "name": "casse et accents",
+      "input": {
+        "label": "ÉPINARDS"
+      },
+      "expected": "spinach"
+    },
+    {
+      "name": "ligature",
+      "input": {
+        "label": "Œufs"
+      },
+      "expected": "egg"
+    },
+    {
+      "name": "quantité et unité retirées",
+      "input": {
+        "label": "2 kg pommes de terre"
+      },
+      "expected": "potato"
+    },
+    {
+      "name": "quantité composée",
+      "input": {
+        "label": "Œufs x12"
+      },
+      "expected": "egg"
+    },
+    {
+      "name": "bio ignoré",
+      "input": {
+        "label": "6 œufs bio"
+      },
+      "expected": "egg"
+    },
+    {
+      "name": "expression plus longue que le nom",
+      "input": {
+        "label": "bœuf haché 5 % MG"
+      },
+      "expected": "minced-meat"
+    },
+    {
+      "name": "expression multi-mots",
+      "input": {
+        "label": "blancs de poulet"
+      },
+      "expected": "chicken-breast"
+    },
+    {
+      "name": "la plus longue l'emporte",
+      "input": {
+        "label": "oignon rouge"
+      },
+      "expected": "red-onion"
+    },
+    {
+      "name": "mot seul",
+      "input": {
+        "label": "oignon"
+      },
+      "expected": "yellow-onion"
+    },
+    {
+      "name": "citron vert, pas citron",
+      "input": {
+        "label": "citron vert"
+      },
+      "expected": "lime"
+    },
+    {
+      "name": "forme dans l'expression : conserve",
+      "input": {
+        "label": "tomates concassées en conserve"
+      },
+      "expected": "canned-crushed-tomato"
+    },
+    {
+      "name": "« boîte » lu avant normalisation",
+      "input": {
+        "label": "Tomates concassées en boîte"
+      },
+      "expected": "canned-crushed-tomato"
+    },
+    {
+      "name": "forme au féminin pluriel",
+      "input": {
+        "label": "tomates séchées"
+      },
+      "expected": "sun-dried-tomato"
+    },
+    {
+      "name": "forme pelée",
+      "input": {
+        "label": "Tomates pelées"
+      },
+      "expected": "canned-peeled-tomato"
+    },
+    {
+      "name": "fraîche dans l'expression",
+      "input": {
+        "label": "tomates fraîches"
+      },
+      "expected": "tomato"
+    },
+    {
+      "name": "forme absente : surgelé",
+      "input": {
+        "label": "tomates surgelées"
+      },
+      "expected": null
+    },
+    {
+      "name": "forme absente : haché",
+      "input": {
+        "label": "épinards hachés"
+      },
+      "expected": null
+    },
+    {
+      "name": "forme surgelée trouvée",
+      "input": {
+        "label": "Épinards surgelés"
+      },
+      "expected": "frozen-spinach"
+    },
+    {
+      "name": "forme en plusieurs mots dans l'expression",
+      "input": {
+        "label": "épinards en branche surgelés"
+      },
+      "expected": "frozen-spinach"
+    },
+    {
+      "name": "râpé distingue",
+      "input": {
+        "label": "parmesan râpé"
+      },
+      "expected": "grated-parmesan"
+    },
+    {
+      "name": "sans forme",
+      "input": {
+        "label": "parmesan"
+      },
+      "expected": "parmesan"
+    },
+    {
+      "name": "poudre dans l'expression",
+      "input": {
+        "label": "cannelle en poudre"
+      },
+      "expected": "cinnamon"
+    },
+    {
+      "name": "forme absente : moulu",
+      "input": {
+        "label": "poivre moulu"
+      },
+      "expected": null
+    },
+    {
+      "name": "pluriel en -aux d'une forme",
+      "input": {
+        "label": "bocaux de cornichons"
+      },
+      "expected": null
+    },
+    {
+      "name": "forme absente : en tranches",
+      "input": {
+        "label": "jambon en tranches"
+      },
+      "expected": null
+    },
+    {
+      "name": "expression commençant par « dés » ignorée",
+      "input": {
+        "label": "dés de jambon"
+      },
+      "expected": null
+    },
+    {
+      "name": "mot générique sans photo",
+      "input": {
+        "label": "jambon"
+      },
+      "expected": null
+    },
+    {
+      "name": "avec quantité",
+      "input": {
+        "label": "Jambon blanc x4"
+      },
+      "expected": "cooked-ham"
+    },
+    {
+      "name": "autre expression du même produit",
+      "input": {
+        "label": "allumettes de jambon"
+      },
+      "expected": "prosciutto-dice"
+    },
+    {
+      "name": "sel marin n'est pas mariné",
+      "input": {
+        "label": "sel marin"
+      },
+      "expected": "salt"
+    },
+    {
+      "name": "surgelé, autre produit",
+      "input": {
+        "label": "haricots verts surgelés"
+      },
+      "expected": "frozen-green-bean"
+    },
+    {
+      "name": "frais",
+      "input": {
+        "label": "haricots verts"
+      },
+      "expected": "green-bean"
+    },
+    {
+      "name": "inconnu",
+      "input": {
+        "label": "lait d'amande au chocolat"
+      },
+      "expected": "plant-milk"
+    },
+    {
+      "name": "vide",
+      "input": {
+        "label": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "ponctuation seule",
+      "input": {
+        "label": "!!"
+      },
+      "expected": null
+    },
+    {
+      "name": "chiffres seuls",
+      "input": {
+        "label": "12"
+      },
+      "expected": null
+    }
+  ]
+}

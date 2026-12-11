@@ -48,3 +48,7 @@ __pycache__/
 
 # Instantanés publics OSM générés localement.
 snapshot/
+
+# Originaux PNG des photos du catalogue (#182), hors dépôt.
+design/182-photos/
+design/182-lot-essai/

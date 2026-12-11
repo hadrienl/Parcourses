@@ -21,7 +21,7 @@ WORKFLOW = ".github/workflows/ios.yml"
 JOBS = ("packages", "lint", "app")
 
 # Vecteurs de test partagés lus par les tests des paquets Swift (Domain, SortEngine).
-PACKAGE_VECTORS = ("sort", "categorize", "quantity", "effective-category")
+PACKAGE_VECTORS = ("sort", "categorize", "quantity", "effective-category", "photos")
 # Vecteurs et contrat copiés dans le bundle de ParcoursesTests (ios/project.yml).
 APP_VECTORS = ("sync", "sharing", "attestation")
 
@@ -43,6 +43,8 @@ def touches_packages(path: str) -> bool:
     return (
         path.startswith("ios/Packages/")
         or path.startswith("shared/categories/")
+        # Catalogue des photos standard (#182) : copié dans Domain, comparé par sync-categories.sh --check.
+        or path == "shared/catalog/photos.fr.json"
         or path.startswith("design/icons/categories/")
         # Copie des icônes comparée à design/icons/categories par sync-category-icons.sh --check.
         or path.startswith("ios/Shared/DesignAssets.xcassets/Categories/")
@@ -79,8 +81,11 @@ def touches_app(path: str) -> bool:
     """
     if path.startswith("ios/"):
         return not any(path == p or (p.endswith("/") and path.startswith(p)) for p in APP_IGNORED)
-    return path == "shared/contract/tables.json" or any(
-        path.startswith(f"shared/test-vectors/{v}/") for v in APP_VECTORS
+    return (
+        path == "shared/contract/tables.json"
+        # Photos standard de 256 px (#182) : référence de dossier de la cible app.
+        or path.startswith("shared/catalog/photos/256/")
+        or any(path.startswith(f"shared/test-vectors/{v}/") for v in APP_VECTORS)
     )
 
 
@@ -165,6 +170,11 @@ CASES = [
     # Fiche App Store seule.
     (["ios/fastlane/metadata/fr-FR/description.txt"], {"packages": False, "lint": True, "app": False}),
     (["ios/project.yml"], {"packages": False, "lint": False, "app": True}),
+    # Photos standard (#182) : catalogue et vecteurs pour Domain, fichiers de 256 px pour l'app, maîtres ignorés.
+    (["shared/catalog/photos.fr.json", "shared/test-vectors/photos/001.json"],
+     {"packages": True, "lint": False, "app": False}),
+    (["shared/catalog/photos/256/apple.webp"], {"packages": False, "lint": False, "app": True}),
+    (["shared/catalog/photos/apple.webp"], {"packages": False, "lint": False, "app": False}),
     (["shared/test-vectors/sharing/1.json"], {"packages": False, "lint": False, "app": True}),
     (["design/icons/categories/fruits.svg"], {"packages": True, "lint": False, "app": False}),
     # Catalogue d'icônes de l'app : vérifié par packages, compilé dans l'app.
