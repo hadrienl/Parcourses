@@ -11,7 +11,7 @@ nonisolated struct MenuCalendar: Codable, Identifiable {
     case suggestedStart = "suggested_start"
   }
 }
-nonisolated struct MenuIngredient: Codable {
+nonisolated struct MenuIngredient: Codable, Equatable {
   let name: String
   let value: Double
   let unitCode: String
@@ -19,11 +19,14 @@ nonisolated struct MenuIngredient: Codable {
     ["GRM": "g", "KGM": "kg", "MLT": "ml", "CLT": "cl", "LTR": "l", "C62": "pièce(s)"][unitCode] ?? unitCode
   }
 }
-nonisolated struct MenuStep: Codable { let text: String }
-nonisolated struct MenuRecipe: Codable {
+nonisolated struct MenuStep: Codable, Equatable { let text: String }
+nonisolated struct MenuRecipe: Codable, Equatable {
   let name: String
   let recipeIngredient: [MenuIngredient]
   let recipeInstructions: [MenuStep]
+  /// Durées ISO 8601 du contrat (`PT20M`), facultatives (#202, lot 3) : voir `RecipeDuration`.
+  var prepTime: String? = nil
+  var cookTime: String? = nil
 }
 nonisolated struct MenuEntry: Codable, Identifiable {
   let id: UUID

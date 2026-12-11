@@ -35,6 +35,12 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
   cours, listes), navigation inchangée. Logique dans `HomeSummary`, tests `HomeSummaryTests` et `HomeUITests`.
 - Illustration `kitchen.home` : `design/illustrations/kitchen-home-{light,dark}.svg`, copiées dans
   `Parcourses/Assets.xcassets/kitchen.home.imageset`.
+- Écran Menus et vue jour (lot 3, `Features/Menus/`) : semaine du lundi au dimanche, cartes de plat (`DishCard`,
+  vignette composée `DishThumbnail`), « Soirée libre », vue jour `MenuDayView`, état vide illustré. Logique pure dans
+  `MenuPresentation.swift` (`RecipeDuration`, `DishMeta`, `DishPhotos`, `MenuWeek`), tests `MenuPresentationTests`,
+  `MenusUITests` et audits `testAuditMenus…`. Menus de test : `PARCOURSES_TEST_MENUS` (`fresh`, `keep`, `empty`).
+- Illustrations `kitchen.emptyCalendar`, `freeEvening`, `recipeDone`, `noPhoto` : même principe, générées depuis la
+  maquette `design/202-refonte-visuelle.html` (palette `kitchen.illustration.palette.marche`).
 
 ## Installer sur un iPhone
 

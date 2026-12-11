@@ -765,6 +765,88 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     auditRecipeFromList(arguments: [], suffix: "-sombre", dark: true)
   }
 
+  /// Écran Menus « Marché » (#202, lot 3) : semaine (cartes de plat, soirée libre), puis vue du jour d'aujourd'hui.
+  /// Feuille modale.
+  @MainActor
+  private func auditMenus(
+    arguments: [String], suffix: String, dark: Bool = false, settings: [String: String] = [:]
+  ) {
+    let app = launch(
+      reset: true, launchArguments: arguments, dark: dark,
+      settings: settings.merging(["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"]) { _, new in
+        new
+      })
+    let menus = app.buttons["menusCalendar"]
+    XCTAssertTrue(menus.waitForExistence(timeout: 15))
+    menus.tap()
+    let week = app.descendants(matching: .any)["menusWeek"]
+    XCTAssertTrue(week.waitForExistence(timeout: 15))
+    XCTAssertTrue(
+      week.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
+        .waitForExistence(timeout: 15))
+    audit(app, "menus\(suffix)", modal: true)
+    let today = week.descendants(matching: .any).matching(
+      NSPredicate(format: "identifier BEGINSWITH 'menusDay.' AND label CONTAINS %@", "ce soir")
+    ).firstMatch
+    reveal(today, in: app)
+    today.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["menuDayHeader"].waitForExistence(timeout: 15))
+    audit(app, "menus-jour\(suffix)", modal: true)
+  }
+
+  @MainActor
+  func testAuditMenus() {
+    auditMenus(arguments: [], suffix: "")
+  }
+
+  @MainActor
+  func testAuditMenusAX5() {
+    auditMenus(arguments: Self.ax5, suffix: "-ax5")
+  }
+
+  @MainActor
+  func testAuditMenusDark() {
+    auditMenus(arguments: [], suffix: "-sombre", dark: true)
+  }
+
+  @MainActor
+  func testAuditMenusIncreasedContrast() {
+    auditMenus(arguments: [], suffix: "-contraste", settings: Self.increaseContrast)
+  }
+
+  @MainActor
+  func testAuditMenusIncreasedContrastDark() {
+    auditMenus(arguments: [], suffix: "-contraste-sombre", dark: true, settings: Self.increaseContrast)
+  }
+
+  /// Écran Menus sans calendrier (#202, lot 3) : illustration, promesse, deux boutons, trois étapes. Feuille modale.
+  @MainActor
+  private func auditMenusEmpty(arguments: [String], suffix: String, dark: Bool = false) {
+    let app = launch(
+      reset: true, launchArguments: arguments, dark: dark,
+      settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "empty"])
+    let menus = app.buttons["menusCalendar"]
+    XCTAssertTrue(menus.waitForExistence(timeout: 15))
+    menus.tap()
+    XCTAssertTrue(app.staticTexts["Votre semaine en un coup d'œil"].waitForExistence(timeout: 15))
+    audit(app, "menus-vide\(suffix)", modal: true)
+  }
+
+  @MainActor
+  func testAuditMenusEmpty() {
+    auditMenusEmpty(arguments: [], suffix: "")
+  }
+
+  @MainActor
+  func testAuditMenusEmptyAX5() {
+    auditMenusEmpty(arguments: Self.ax5, suffix: "-ax5")
+  }
+
+  @MainActor
+  func testAuditMenusEmptyDark() {
+    auditMenusEmpty(arguments: [], suffix: "-sombre", dark: true)
+  }
+
   /// Purge qui échoue toujours (#129) : bandeau « Changement de compte inachevé » de l'écran Compte, puis alerte de la
   /// déconnexion au-delà du seuil, avec son message d'aide et « Nous écrire ». Toutes les purges échouent.
   @MainActor

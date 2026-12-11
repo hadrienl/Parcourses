@@ -13,6 +13,8 @@ struct WeekDay: Identifiable, Equatable {
   let isPast: Bool
   /// Noms des plats du jour, dans l'ordre du calendrier.
   let dishes: [String]
+  /// Recette du premier plat, pour la pastille du jour (vignette composée, #202 lot 3).
+  var firstRecipe: MenuRecipe? = nil
 }
 
 /// Contenu de l'accueil (#202, lot 2), calculé à partir des données déjà présentes dans l'app : menus reçus du
@@ -58,10 +60,11 @@ enum HomeSummary {
     return (0..<7).compactMap { offset in
       guard let day = calendar.date(byAdding: .day, value: offset, to: start) else { return nil }
       let id = dayString(day, calendar: calendar)
+      let entries = tonight(in: snapshot, calendarId: calendarId, day: id)
       return WeekDay(
         id: id, letter: day.formatted(letterStyle).uppercased(), fullName: day.formatted(nameStyle),
         number: calendar.component(.day, from: day), isToday: day == today, isPast: day < today,
-        dishes: tonight(in: snapshot, calendarId: calendarId, day: id).map(\.recipe.name))
+        dishes: entries.map(\.recipe.name), firstRecipe: entries.first?.recipe)
     }
   }
 
@@ -75,6 +78,11 @@ enum HomeSummary {
       if a.lastActivity != b.lastActivity { return a.lastActivity > b.lastActivity }
       return a.name < b.name
     }
+  }
+
+  /// Demain, au format des menus.
+  static func tomorrow(after date: Date, calendar: Calendar = .current) -> String {
+    dayString(calendar.date(byAdding: .day, value: 1, to: date) ?? date, calendar: calendar)
   }
 
   /// Jour au format des menus, dans le fuseau du calendrier donné.

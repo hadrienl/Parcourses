@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+<!-- kitchen.illustration.noPhoto, direction Marché, light (#202) -->
+<path fill="#F2B544" d="M22 66 Q22 30 60 28 Q98 30 98 66 Z"/>
+<circle fill="#C98B4A" cx="60" cy="24" r="5"/>
+<path fill="none" stroke="#7A4E2D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M36 52 q6 -14 18 -16"/>
+<rect fill="#FFFDF8" x="12" y="66" width="96" height="8" rx="4"/>
+</svg>
