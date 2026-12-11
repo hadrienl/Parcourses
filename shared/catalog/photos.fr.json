@@ -1,0 +1,4434 @@
+{
+  "version": 1,
+  "locale": "fr",
+  "$description": "Photos standard des ingrédients et produits courants (#182). Une entrée = une forme d'achat. Règle : pas de photo plutôt qu'une photo trompeuse ; une forme absente (conserve, surgelé, haché, râpé…) n'a pas de photo.",
+  "style": {
+    "id": "soft-3d",
+    "decidedOn": "2026-12-08",
+    "generator": "Codex image_gen (codex exec)",
+    "promptTemplate": "Génère une image avec ton outil de génération d'images : image carrée représentant {subject}. Style : rendu 3D doux façon pâte à modeler mate (clay render), formes arrondies et légèrement simplifiées, éclairage studio doux venant du haut à gauche, ombre de contact douce sous l'objet, couleurs naturelles chaleureuses légèrement saturées, fond uni ivoire #FFF7E8 qui remplit tout le cadre jusqu'aux bords, sans dégradé, sans décor ni accessoire, sujet unique centré occupant environ 70 % du cadre avec une marge régulière, vue de trois quarts légèrement plongeante (environ 30°). Aucun texte, aucune lettre, aucun chiffre, aucun logo, aucune marque ; emballages unis sans étiquette imprimée. Silhouette claire et contrastée, lisible en vignette de 44 points ; un produit blanc garde un contour net grâce à son ombre et à un léger modelé gris chaud. Réponds seulement avec le chemin du fichier généré.",
+    "background": "#FFF7E8",
+    "source": {
+      "format": "png",
+      "size": "1254x1254 environ, carré"
+    },
+    "master": {
+      "format": "webp",
+      "size": 512,
+      "quality": 80,
+      "path": "shared/catalog/photos/{key}.webp"
+    },
+    "app": {
+      "format": "webp",
+      "size": 256,
+      "quality": 75,
+      "display": "vignette 44 pt (list), 96 pt (recette)",
+      "path": "shared/catalog/photos/256/{key}.webp"
+    }
+  },
+  "matching": {
+    "$rule": "Libellé normalisé (shared/reference/normalize.ts) ; l'expression la plus longue gagne. Une forme présente dans le libellé mais absente de l'expression trouvée annule la photo. Les formes se lisent sur normalizeText (avant retrait des unités), car normalize retire « boîte ».",
+    "formModifiers": [
+      "surgelé",
+      "conserve",
+      "boîte",
+      "bocal",
+      "haché",
+      "râpé",
+      "poudre",
+      "moulu",
+      "fumé",
+      "séché",
+      "sec",
+      "concassé",
+      "pelé",
+      "coulis",
+      "purée",
+      "concentré",
+      "confit",
+      "cuit",
+      "cru",
+      "pané",
+      "mariné",
+      "en tranches",
+      "émincé",
+      "en dés",
+      "liquide",
+      "épaisse",
+      "entier",
+      "frais"
+    ]
+  },
+  "photos": [
+    {
+      "key": "apple",
+      "name": "Pommes",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Pommes"
+      ],
+      "subject": "trois pommes rouges et jaunes entières, avec leur queue"
+    },
+    {
+      "key": "banana",
+      "name": "Bananes",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Bananes"
+      ],
+      "subject": "un régime de trois bananes jaunes mûres"
+    },
+    {
+      "key": "orange",
+      "name": "Oranges",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Oranges"
+      ],
+      "subject": "deux oranges entières, l'une avec une feuille verte"
+    },
+    {
+      "key": "lemon",
+      "name": "Citrons",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Citrons",
+        "citron jaune"
+      ],
+      "subject": "deux citrons jaunes entiers"
+    },
+    {
+      "key": "clementine",
+      "name": "Clémentines",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Clémentines",
+        "mandarine"
+      ],
+      "subject": "trois clémentines entières, dont une avec deux feuilles vertes"
+    },
+    {
+      "key": "pear",
+      "name": "Poires",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Poires"
+      ],
+      "subject": "deux poires vertes et jaunes entières"
+    },
+    {
+      "key": "grape",
+      "name": "Raisin",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Raisin",
+        "raisin blanc"
+      ],
+      "subject": "une grappe de raisin blanc vert pâle"
+    },
+    {
+      "key": "strawberry",
+      "name": "Fraises",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Fraises"
+      ],
+      "subject": "une petite barquette de fraises rouges, sans étiquette"
+    },
+    {
+      "key": "kiwi",
+      "name": "Kiwis",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Kiwis"
+      ],
+      "subject": "deux kiwis entiers et un demi kiwi montrant sa chair verte"
+    },
+    {
+      "key": "avocado",
+      "name": "Avocats",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Avocats"
+      ],
+      "subject": "un avocat entier à peau sombre et un demi avocat avec son noyau"
+    },
+    {
+      "key": "melon",
+      "name": "Melon",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Melon",
+        "melon charentais"
+      ],
+      "subject": "un melon charentais entier et une tranche orange"
+    },
+    {
+      "key": "tomato",
+      "name": "Tomates",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Tomates",
+        "tomate fraîche",
+        "tomate grappe"
+      ],
+      "subject": "trois tomates rouges fraîches entières sur leur grappe verte"
+    },
+    {
+      "key": "carrot",
+      "name": "Carottes",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Carottes"
+      ],
+      "subject": "une carotte entière fraîche avec ses fanes courtes, posée en diagonale"
+    },
+    {
+      "key": "potato",
+      "name": "Pommes de terre",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Pommes de terre",
+        "patate"
+      ],
+      "subject": "trois pommes de terre entières à peau beige"
+    },
+    {
+      "key": "yellow-onion",
+      "name": "Oignons",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Oignons",
+        "oignon jaune"
+      ],
+      "subject": "deux oignons jaunes entiers à peau dorée"
+    },
+    {
+      "key": "garlic",
+      "name": "Ail",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Ail",
+        "tête d'ail",
+        "gousse d'ail"
+      ],
+      "subject": "une tête d'ail blanche entière et deux gousses"
+    },
+    {
+      "key": "shallot",
+      "name": "Échalotes",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Échalotes"
+      ],
+      "subject": "trois échalotes entières à peau cuivrée"
+    },
+    {
+      "key": "lettuce",
+      "name": "Salade",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Salade",
+        "laitue",
+        "batavia"
+      ],
+      "subject": "une laitue verte entière"
+    },
+    {
+      "key": "cucumber",
+      "name": "Concombre",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Concombre"
+      ],
+      "subject": "un concombre vert entier"
+    },
+    {
+      "key": "zucchini",
+      "name": "Courgettes",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Courgettes",
+        "courgette verte"
+      ],
+      "subject": "deux courgettes vertes entières"
+    },
+    {
+      "key": "bell-pepper",
+      "name": "Poivrons",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Poivrons",
+        "poivron rouge",
+        "poivron vert",
+        "poivron jaune"
+      ],
+      "subject": "trois poivrons entiers, rouge, jaune et vert"
+    },
+    {
+      "key": "eggplant",
+      "name": "Aubergines",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Aubergines"
+      ],
+      "subject": "une aubergine violette entière"
+    },
+    {
+      "key": "button-mushroom",
+      "name": "Champignons",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Champignons",
+        "champignon de paris"
+      ],
+      "subject": "quatre champignons de Paris blancs entiers frais"
+    },
+    {
+      "key": "broccoli",
+      "name": "Brocoli",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Brocoli"
+      ],
+      "subject": "une tête de brocoli verte"
+    },
+    {
+      "key": "green-bean",
+      "name": "Haricots verts",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Haricots verts",
+        "haricot vert frais"
+      ],
+      "subject": "une petite poignée de haricots verts frais"
+    },
+    {
+      "key": "leek",
+      "name": "Poireaux",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Poireaux"
+      ],
+      "subject": "un poireau entier, blanc et vert"
+    },
+    {
+      "key": "spinach",
+      "name": "Épinards",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Épinards",
+        "pousse d'épinard",
+        "épinard frais"
+      ],
+      "subject": "un petit tas de feuilles d'épinard fraîches"
+    },
+    {
+      "key": "flat-parsley",
+      "name": "Persil",
+      "category": "produce",
+      "source": "starter",
+      "match": [
+        "Persil",
+        "persil plat"
+      ],
+      "subject": "un bouquet de persil plat frais"
+    },
+    {
+      "key": "baguette",
+      "name": "Baguette",
+      "category": "bakery",
+      "source": "starter",
+      "match": [
+        "Baguette"
+      ],
+      "subject": "une baguette de pain dorée"
+    },
+    {
+      "key": "country-bread",
+      "name": "Pain",
+      "category": "bakery",
+      "source": "starter",
+      "match": [
+        "Pain",
+        "pain de campagne",
+        "miche"
+      ],
+      "subject": "une miche de pain de campagne ronde"
+    },
+    {
+      "key": "sandwich-bread",
+      "name": "Pain de mie",
+      "category": "bakery",
+      "source": "starter",
+      "match": [
+        "Pain de mie"
+      ],
+      "subject": "un pain de mie tranché, quelques tranches visibles, sachet transparent uni"
+    },
+    {
+      "key": "croissant",
+      "name": "Croissants",
+      "category": "bakery",
+      "source": "starter",
+      "match": [
+        "Croissants"
+      ],
+      "subject": "deux croissants dorés"
+    },
+    {
+      "key": "pain-au-chocolat",
+      "name": "Pains au chocolat",
+      "category": "bakery",
+      "source": "starter",
+      "match": [
+        "Pains au chocolat",
+        "chocolatine"
+      ],
+      "subject": "deux pains au chocolat dorés"
+    },
+    {
+      "key": "brioche",
+      "name": "Brioche",
+      "category": "bakery",
+      "source": "starter",
+      "match": [
+        "Brioche",
+        "brioche tranchée"
+      ],
+      "subject": "une brioche dorée à têtes"
+    },
+    {
+      "key": "whole-chicken",
+      "name": "Poulet",
+      "category": "butcher",
+      "source": "starter",
+      "match": [
+        "Poulet",
+        "poulet entier",
+        "poulet fermier",
+        "poulet rôti"
+      ],
+      "subject": "un poulet entier cru, ficelé, peau claire"
+    },
+    {
+      "key": "chicken-breast",
+      "name": "Blancs de poulet",
+      "category": "butcher",
+      "source": "starter",
+      "match": [
+        "Blancs de poulet",
+        "blanc de poulet",
+        "filet de poulet",
+        "escalope de poulet"
+      ],
+      "subject": "deux blancs de poulet crus sans peau, épais et dodus en forme de goutte, chair nettement rosée et nacrée, sur une barquette blanche plate, sans film"
+    },
+    {
+      "key": "beef-patty",
+      "name": "Steak haché",
+      "category": "butcher",
+      "source": "starter",
+      "match": [
+        "Steak haché",
+        "steak haché de bœuf"
+      ],
+      "subject": "deux steaks hachés crus ronds sur une barquette blanche plate, sans film"
+    },
+    {
+      "key": "minced-meat",
+      "name": "Viande hachée",
+      "category": "butcher",
+      "source": "starter",
+      "match": [
+        "Viande hachée",
+        "bœuf haché",
+        "haché de bœuf",
+        "viande hachée de bœuf"
+      ],
+      "subject": "un petit tas de bœuf haché cru, rose, texture hachée bien visible, sur une barquette blanche plate, sans film ni étiquette"
+    },
+    {
+      "key": "pork-chop",
+      "name": "Côtes de porc",
+      "category": "butcher",
+      "source": "starter",
+      "match": [
+        "Côtes de porc",
+        "côte de porc",
+        "côtelette de porc"
+      ],
+      "subject": "deux côtes de porc crues avec l'os, sur une barquette blanche plate"
+    },
+    {
+      "key": "pork-roast",
+      "name": "Rôti de porc",
+      "category": "butcher",
+      "source": "starter",
+      "match": [
+        "Rôti de porc"
+      ],
+      "subject": "un rôti de porc cru ficelé"
+    },
+    {
+      "key": "turkey-cutlet",
+      "name": "Escalopes de dinde",
+      "category": "butcher",
+      "source": "starter",
+      "match": [
+        "Escalopes de dinde",
+        "escalope de dinde",
+        "filet de dinde"
+      ],
+      "subject": "deux escalopes de dinde crues très fines, larges et plates, chair beige ivoire mate sans reflet rosé, sur une barquette blanche plate"
+    },
+    {
+      "key": "sausage",
+      "name": "Saucisses",
+      "category": "butcher",
+      "source": "starter",
+      "match": [
+        "Saucisses",
+        "saucisse de toulouse",
+        "chipolata"
+      ],
+      "subject": "trois saucisses crues roses en chapelet"
+    },
+    {
+      "key": "merguez",
+      "name": "Merguez",
+      "category": "butcher",
+      "source": "starter",
+      "match": [
+        "Merguez"
+      ],
+      "subject": "trois merguez crues rouge sombre, fines"
+    },
+    {
+      "key": "cooked-ham",
+      "name": "Jambon blanc",
+      "category": "deli",
+      "source": "starter",
+      "match": [
+        "Jambon blanc",
+        "jambon cuit",
+        "jambon de paris"
+      ],
+      "subject": "deux tranches de jambon blanc rose pliées"
+    },
+    {
+      "key": "cured-ham",
+      "name": "Jambon cru",
+      "category": "deli",
+      "source": "starter",
+      "match": [
+        "Jambon cru",
+        "jambon de bayonne",
+        "jambon serrano",
+        "jambon de parme"
+      ],
+      "subject": "trois tranches fines de jambon cru rouge sombre marbré de blanc"
+    },
+    {
+      "key": "saucisson",
+      "name": "Saucisson",
+      "category": "deli",
+      "source": "starter",
+      "match": [
+        "Saucisson",
+        "saucisson sec"
+      ],
+      "subject": "un saucisson sec entier et trois rondelles"
+    },
+    {
+      "key": "lardons",
+      "name": "Lardons",
+      "category": "deli",
+      "source": "starter",
+      "match": [
+        "Lardons",
+        "lardon nature"
+      ],
+      "subject": "un petit tas de lardons crus roses et blancs en petits bâtonnets"
+    },
+    {
+      "key": "chorizo",
+      "name": "Chorizo",
+      "category": "deli",
+      "source": "starter",
+      "match": [
+        "Chorizo"
+      ],
+      "subject": "un chorizo rouge entier et quelques rondelles"
+    },
+    {
+      "key": "puff-pastry",
+      "name": "Pâte feuilletée",
+      "category": "deli",
+      "source": "starter",
+      "match": [
+        "Pâte feuilletée"
+      ],
+      "subject": "un rouleau de pâte feuilletée crue, à demi déroulé sur son papier sulfurisé"
+    },
+    {
+      "key": "shortcrust-pastry",
+      "name": "Pâte brisée",
+      "category": "deli",
+      "source": "starter",
+      "match": [
+        "Pâte brisée"
+      ],
+      "subject": "un rouleau de pâte brisée crue, à demi déroulé sur son papier sulfurisé, plus mate que la feuilletée"
+    },
+    {
+      "key": "tabbouleh",
+      "name": "Taboulé",
+      "category": "deli",
+      "source": "starter",
+      "match": [
+        "Taboulé"
+      ],
+      "subject": "un bol de taboulé à la semoule, menthe, tomate et concombre"
+    },
+    {
+      "key": "salmon-fillet",
+      "name": "Saumon",
+      "category": "seafood",
+      "source": "starter",
+      "match": [
+        "Saumon",
+        "pavé de saumon",
+        "filet de saumon",
+        "saumon frais"
+      ],
+      "subject": "un pavé de saumon cru orange avec sa peau"
+    },
+    {
+      "key": "smoked-salmon",
+      "name": "Saumon fumé",
+      "category": "seafood",
+      "source": "starter",
+      "match": [
+        "Saumon fumé"
+      ],
+      "subject": "trois tranches fines de saumon fumé orange pliées, avec un quartier de citron"
+    },
+    {
+      "key": "cod-fillet",
+      "name": "Cabillaud",
+      "category": "seafood",
+      "source": "starter",
+      "match": [
+        "Cabillaud",
+        "dos de cabillaud",
+        "filet de cabillaud"
+      ],
+      "subject": "un dos de cabillaud cru blanc nacré sur une barquette, contour net"
+    },
+    {
+      "key": "cooked-prawn",
+      "name": "Crevettes",
+      "category": "seafood",
+      "source": "starter",
+      "match": [
+        "Crevettes",
+        "crevette rose",
+        "crevette cuite"
+      ],
+      "subject": "cinq crevettes roses cuites entières"
+    },
+    {
+      "key": "mussel",
+      "name": "Moules",
+      "category": "seafood",
+      "source": "starter",
+      "match": [
+        "Moules",
+        "moule de bouchot"
+      ],
+      "subject": "un petit tas de moules noires fermées"
+    },
+    {
+      "key": "grated-emmental",
+      "name": "Emmental râpé",
+      "category": "cheese",
+      "source": "starter",
+      "match": [
+        "Emmental râpé",
+        "fromage râpé",
+        "gruyère râpé"
+      ],
+      "subject": "un petit tas de fromage râpé jaune pâle en filaments, dans un sachet ouvert transparent uni"
+    },
+    {
+      "key": "camembert",
+      "name": "Camembert",
+      "category": "cheese",
+      "source": "starter",
+      "match": [
+        "Camembert"
+      ],
+      "subject": "un camembert entier dans sa boîte en bois ronde, une part coupée"
+    },
+    {
+      "key": "comte",
+      "name": "Comté",
+      "category": "cheese",
+      "source": "starter",
+      "match": [
+        "Comté"
+      ],
+      "subject": "un morceau triangulaire de comté jaune avec sa croûte brune"
+    },
+    {
+      "key": "mozzarella",
+      "name": "Mozzarella",
+      "category": "cheese",
+      "source": "starter",
+      "match": [
+        "Mozzarella",
+        "mozzarella di bufala"
+      ],
+      "subject": "une boule de mozzarella blanche et une tranche, contour net"
+    },
+    {
+      "key": "parmesan",
+      "name": "Parmesan",
+      "category": "cheese",
+      "source": "starter",
+      "match": [
+        "Parmesan",
+        "parmigiano reggiano"
+      ],
+      "subject": "un morceau de parmesan granuleux en pointe avec sa croûte"
+    },
+    {
+      "key": "goat-cheese-log",
+      "name": "Chèvre",
+      "category": "cheese",
+      "source": "starter",
+      "match": [
+        "Chèvre",
+        "bûche de chèvre",
+        "fromage de chèvre"
+      ],
+      "subject": "une bûche de fromage de chèvre blanche à croûte fleurie et une rondelle"
+    },
+    {
+      "key": "raclette-cheese",
+      "name": "Raclette",
+      "category": "cheese",
+      "source": "starter",
+      "match": [
+        "Raclette",
+        "fromage à raclette"
+      ],
+      "subject": "quelques tranches de fromage à raclette jaune pâle avec leur croûte orangée"
+    },
+    {
+      "key": "milk",
+      "name": "Lait",
+      "category": "dairy",
+      "source": "starter",
+      "match": [
+        "Lait",
+        "lait demi-écrémé",
+        "lait entier",
+        "lait écrémé"
+      ],
+      "subject": "une bouteille de lait en plastique blanc à bouchon bleu, unie, et un verre de lait"
+    },
+    {
+      "key": "butter",
+      "name": "Beurre",
+      "category": "dairy",
+      "source": "starter",
+      "match": [
+        "Beurre",
+        "beurre doux"
+      ],
+      "subject": "une plaquette de beurre jaune pâle à demi déballée de son papier uni"
+    },
+    {
+      "key": "plain-yogurt",
+      "name": "Yaourts",
+      "category": "dairy",
+      "source": "starter",
+      "match": [
+        "Yaourts",
+        "yaourt nature",
+        "yaourt"
+      ],
+      "subject": "deux pots de yaourt blanc unis, l'un ouvert"
+    },
+    {
+      "key": "egg",
+      "name": "Œufs",
+      "category": "dairy",
+      "source": "starter",
+      "match": [
+        "Œufs",
+        "œuf frais",
+        "œuf plein air",
+        "œuf bio"
+      ],
+      "subject": "une boîte de six œufs en carton ouverte avec des œufs bruns"
+    },
+    {
+      "key": "creme-fraiche",
+      "name": "Crème fraîche",
+      "category": "dairy",
+      "source": "starter",
+      "match": [
+        "Crème fraîche",
+        "crème fraîche épaisse"
+      ],
+      "subject": "un pot de crème fraîche épaisse blanche ouvert, une cuillère de crème posée dessus"
+    },
+    {
+      "key": "liquid-cream",
+      "name": "Crème liquide",
+      "category": "dairy",
+      "source": "starter",
+      "match": [
+        "Crème liquide",
+        "crème fraîche liquide",
+        "crème entière liquide",
+        "crème fleurette"
+      ],
+      "subject": "une brique de crème liquide blanche unie et un filet de crème qui coule dans un petit bol"
+    },
+    {
+      "key": "fromage-blanc",
+      "name": "Fromage blanc",
+      "category": "dairy",
+      "source": "starter",
+      "match": [
+        "Fromage blanc",
+        "faisselle"
+      ],
+      "subject": "un bol de fromage blanc lisse avec une cuillère"
+    },
+    {
+      "key": "applesauce",
+      "name": "Compote",
+      "category": "dairy",
+      "source": "starter",
+      "match": [
+        "Compote",
+        "compote de pomme"
+      ],
+      "subject": "une coupelle de compote de pomme beige"
+    },
+    {
+      "key": "dry-pasta",
+      "name": "Pâtes",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Pâtes",
+        "penne",
+        "fusilli"
+      ],
+      "subject": "un petit tas de penne sèches"
+    },
+    {
+      "key": "spaghetti",
+      "name": "Spaghettis",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Spaghettis",
+        "spaghetti"
+      ],
+      "subject": "une botte de spaghetti secs crus"
+    },
+    {
+      "key": "white-rice",
+      "name": "Riz",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Riz",
+        "riz long",
+        "riz blanc"
+      ],
+      "subject": "un bol de grains de riz blanc cru, quelques grains devant, contour net"
+    },
+    {
+      "key": "olive-oil",
+      "name": "Huile d'olive",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Huile d'olive",
+        "huile d'olive vierge extra"
+      ],
+      "subject": "une bouteille en verre d'huile d'olive vert doré, sans étiquette"
+    },
+    {
+      "key": "sunflower-oil",
+      "name": "Huile de tournesol",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Huile de tournesol",
+        "huile végétale",
+        "huile neutre"
+      ],
+      "subject": "une bouteille en plastique d'huile de tournesol jaune clair, sans étiquette"
+    },
+    {
+      "key": "vinegar",
+      "name": "Vinaigre",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Vinaigre",
+        "vinaigre de vin"
+      ],
+      "subject": "une bouteille en verre de vinaigre de vin rouge, sans étiquette"
+    },
+    {
+      "key": "salt",
+      "name": "Sel",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Sel",
+        "sel fin",
+        "gros sel"
+      ],
+      "subject": "une petite salière ronde et un petit tas de sel blanc, contour net"
+    },
+    {
+      "key": "black-pepper",
+      "name": "Poivre",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Poivre",
+        "poivre noir",
+        "poivre en grain"
+      ],
+      "subject": "un moulin à poivre en bois et quelques grains de poivre noir"
+    },
+    {
+      "key": "mustard",
+      "name": "Moutarde",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Moutarde",
+        "moutarde de dijon"
+      ],
+      "subject": "un pot en verre de moutarde jaune ouvert, sans étiquette"
+    },
+    {
+      "key": "mayonnaise",
+      "name": "Mayonnaise",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Mayonnaise"
+      ],
+      "subject": "un pot en verre de mayonnaise jaune pâle ouvert, sans étiquette"
+    },
+    {
+      "key": "ketchup",
+      "name": "Ketchup",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Ketchup"
+      ],
+      "subject": "un flacon souple rouge de ketchup, sans étiquette"
+    },
+    {
+      "key": "tomato-sauce",
+      "name": "Sauce tomate",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Sauce tomate",
+        "sauce tomate cuisinée",
+        "passata",
+        "coulis de tomate"
+      ],
+      "subject": "un bocal en verre de sauce tomate rouge lisse, sans étiquette"
+    },
+    {
+      "key": "tomato-paste",
+      "name": "Concentré de tomate",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Concentré de tomate",
+        "double concentré de tomate"
+      ],
+      "subject": "un tube métallique de concentré de tomate, un peu de concentré rouge sombre sorti du tube"
+    },
+    {
+      "key": "canned-tuna",
+      "name": "Thon en boîte",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Thon en boîte",
+        "thon au naturel",
+        "thon à l'huile"
+      ],
+      "subject": "une boîte de conserve plate ouverte, sans étiquette, montrant du thon en morceaux rosé"
+    },
+    {
+      "key": "dry-lentil",
+      "name": "Lentilles",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Lentilles",
+        "lentille verte",
+        "lentille du puy"
+      ],
+      "subject": "un petit tas de lentilles vertes sèches"
+    },
+    {
+      "key": "canned-chickpea",
+      "name": "Pois chiches",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Pois chiches",
+        "pois chiche en conserve",
+        "pois chiche"
+      ],
+      "subject": "une boîte de conserve ouverte sans étiquette remplie de pois chiches beiges"
+    },
+    {
+      "key": "couscous-semolina",
+      "name": "Semoule",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Semoule",
+        "semoule de blé",
+        "couscous"
+      ],
+      "subject": "un bol de semoule fine crue jaune pâle"
+    },
+    {
+      "key": "stock-cube",
+      "name": "Bouillon",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Bouillon",
+        "bouillon cube",
+        "cube de bouillon"
+      ],
+      "subject": "trois cubes de bouillon dorés, l'un déballé, papier uni"
+    },
+    {
+      "key": "canned-corn",
+      "name": "Maïs",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Maïs",
+        "maïs doux",
+        "maïs en conserve"
+      ],
+      "subject": "une boîte de conserve ouverte sans étiquette remplie de grains de maïs jaunes"
+    },
+    {
+      "key": "gherkin",
+      "name": "Cornichons",
+      "category": "savory-grocery",
+      "source": "starter",
+      "match": [
+        "Cornichons"
+      ],
+      "subject": "un bocal en verre de cornichons verts, sans étiquette"
+    },
+    {
+      "key": "soy-sauce",
+      "name": "Sauce soja",
+      "category": "world-food",
+      "source": "starter",
+      "match": [
+        "Sauce soja",
+        "sauce soja salée"
+      ],
+      "subject": "une petite bouteille en verre de sauce soja brun très sombre, bouchon rouge, sans étiquette, et une coupelle de sauce"
+    },
+    {
+      "key": "tortilla",
+      "name": "Tortillas",
+      "category": "world-food",
+      "source": "starter",
+      "match": [
+        "Tortillas",
+        "galette de blé",
+        "wrap"
+      ],
+      "subject": "une pile de tortillas de blé souples"
+    },
+    {
+      "key": "coconut-milk",
+      "name": "Lait de coco",
+      "category": "world-food",
+      "source": "starter",
+      "match": [
+        "Lait de coco"
+      ],
+      "subject": "une boîte de conserve ouverte sans étiquette remplie de lait de coco blanc, une noix de coco ouverte à côté"
+    },
+    {
+      "key": "ground-coffee",
+      "name": "Café",
+      "category": "breakfast",
+      "source": "starter",
+      "match": [
+        "Café",
+        "café moulu",
+        "café en grain"
+      ],
+      "subject": "un petit tas de grains de café torréfiés et une tasse de café"
+    },
+    {
+      "key": "tea",
+      "name": "Thé",
+      "category": "breakfast",
+      "source": "starter",
+      "match": [
+        "Thé",
+        "sachet de thé",
+        "thé noir"
+      ],
+      "subject": "une tasse de thé et un sachet de thé uni"
+    },
+    {
+      "key": "jam",
+      "name": "Confiture",
+      "category": "breakfast",
+      "source": "starter",
+      "match": [
+        "Confiture",
+        "confiture de fraise",
+        "confiture d'abricot"
+      ],
+      "subject": "un pot de confiture rouge en verre, couvercle à carreaux, sans étiquette"
+    },
+    {
+      "key": "cereal",
+      "name": "Céréales",
+      "category": "breakfast",
+      "source": "starter",
+      "match": [
+        "Céréales",
+        "céréales du petit déjeuner",
+        "corn flakes"
+      ],
+      "subject": "un bol de corn flakes dorés"
+    },
+    {
+      "key": "honey",
+      "name": "Miel",
+      "category": "breakfast",
+      "source": "starter",
+      "match": [
+        "Miel"
+      ],
+      "subject": "un pot de miel doré en verre avec une cuillère à miel"
+    },
+    {
+      "key": "cocoa-powder",
+      "name": "Chocolat en poudre",
+      "category": "breakfast",
+      "source": "starter",
+      "match": [
+        "Chocolat en poudre",
+        "cacao en poudre",
+        "poudre chocolatée"
+      ],
+      "subject": "un petit tas de poudre de cacao brune et une tasse de chocolat chaud"
+    },
+    {
+      "key": "chocolate-spread",
+      "name": "Pâte à tartiner",
+      "category": "breakfast",
+      "source": "starter",
+      "match": [
+        "Pâte à tartiner"
+      ],
+      "subject": "un pot en verre de pâte à tartiner chocolat noisette ouvert, sans étiquette, une cuillère"
+    },
+    {
+      "key": "rusk",
+      "name": "Biscottes",
+      "category": "breakfast",
+      "source": "starter",
+      "match": [
+        "Biscottes"
+      ],
+      "subject": "une pile de biscottes dorées"
+    },
+    {
+      "key": "wheat-flour",
+      "name": "Farine",
+      "category": "sweet-grocery",
+      "source": "starter",
+      "match": [
+        "Farine",
+        "farine de blé",
+        "farine t45",
+        "farine t55"
+      ],
+      "subject": "un sac de farine en papier kraft uni ouvert et un petit tas de farine blanche, contour net"
+    },
+    {
+      "key": "caster-sugar",
+      "name": "Sucre",
+      "category": "sweet-grocery",
+      "source": "starter",
+      "match": [
+        "Sucre",
+        "sucre en poudre",
+        "sucre blanc",
+        "sucre semoule"
+      ],
+      "subject": "un bol de sucre en poudre blanc cristallin et une cuillère, contour net"
+    },
+    {
+      "key": "dark-chocolate",
+      "name": "Chocolat",
+      "category": "sweet-grocery",
+      "source": "starter",
+      "match": [
+        "Chocolat",
+        "chocolat noir",
+        "chocolat pâtissier",
+        "tablette de chocolat"
+      ],
+      "subject": "une tablette de chocolat noir à demi déballée de son papier uni, quelques carrés cassés"
+    },
+    {
+      "key": "biscuits",
+      "name": "Biscuits",
+      "category": "sweet-grocery",
+      "source": "starter",
+      "match": [
+        "Biscuits",
+        "petit beurre",
+        "gâteau sec"
+      ],
+      "subject": "une petite pile de biscuits secs dorés"
+    },
+    {
+      "key": "baking-powder",
+      "name": "Levure",
+      "category": "sweet-grocery",
+      "source": "starter",
+      "match": [
+        "Levure",
+        "levure chimique",
+        "poudre à lever"
+      ],
+      "subject": "trois petits sachets de levure chimique en papier uni et un peu de poudre blanche"
+    },
+    {
+      "key": "crisps",
+      "name": "Chips",
+      "category": "snacks",
+      "source": "starter",
+      "match": [
+        "Chips"
+      ],
+      "subject": "un bol de chips dorées ondulées"
+    },
+    {
+      "key": "peanuts",
+      "name": "Cacahuètes",
+      "category": "snacks",
+      "source": "starter",
+      "match": [
+        "Cacahuètes",
+        "cacahuète grillée",
+        "arachide"
+      ],
+      "subject": "un petit bol de cacahuètes grillées"
+    },
+    {
+      "key": "candy",
+      "name": "Bonbons",
+      "category": "snacks",
+      "source": "starter",
+      "match": [
+        "Bonbons",
+        "bonbon"
+      ],
+      "subject": "un petit tas de bonbons colorés gélifiés"
+    },
+    {
+      "key": "still-water",
+      "name": "Eau minérale",
+      "category": "beverages",
+      "source": "starter",
+      "match": [
+        "Eau minérale",
+        "eau plate",
+        "eau de source"
+      ],
+      "subject": "une bouteille d'eau en plastique transparent bleuté, bouchon bleu, sans étiquette"
+    },
+    {
+      "key": "sparkling-water",
+      "name": "Eau gazeuse",
+      "category": "beverages",
+      "source": "starter",
+      "match": [
+        "Eau gazeuse",
+        "eau pétillante"
+      ],
+      "subject": "une bouteille d'eau gazeuse en verre vert avec des bulles visibles, sans étiquette"
+    },
+    {
+      "key": "orange-juice",
+      "name": "Jus d'orange",
+      "category": "beverages",
+      "source": "starter",
+      "match": [
+        "Jus d'orange"
+      ],
+      "subject": "une carafe de jus d'orange et une demi-orange"
+    },
+    {
+      "key": "syrup",
+      "name": "Sirop",
+      "category": "beverages",
+      "source": "starter",
+      "match": [
+        "Sirop",
+        "sirop de grenadine",
+        "sirop de menthe"
+      ],
+      "subject": "une bouteille de sirop rouge grenadine en verre, sans étiquette"
+    },
+    {
+      "key": "lemonade",
+      "name": "Limonade",
+      "category": "beverages",
+      "source": "starter",
+      "match": [
+        "Limonade"
+      ],
+      "subject": "une bouteille de limonade transparente à bouchon mécanique et un verre pétillant"
+    },
+    {
+      "key": "red-wine",
+      "name": "Vin rouge",
+      "category": "alcohol",
+      "source": "starter",
+      "match": [
+        "Vin rouge"
+      ],
+      "subject": "une bouteille de vin rouge sans étiquette et un verre de vin rouge"
+    },
+    {
+      "key": "white-wine",
+      "name": "Vin blanc",
+      "category": "alcohol",
+      "source": "starter",
+      "match": [
+        "Vin blanc"
+      ],
+      "subject": "une bouteille de vin blanc sans étiquette et un verre de vin blanc doré"
+    },
+    {
+      "key": "rose-wine",
+      "name": "Rosé",
+      "category": "alcohol",
+      "source": "starter",
+      "match": [
+        "Rosé",
+        "vin rosé"
+      ],
+      "subject": "une bouteille de vin rosé transparente sans étiquette et un verre rosé"
+    },
+    {
+      "key": "beer",
+      "name": "Bière",
+      "category": "alcohol",
+      "source": "starter",
+      "match": [
+        "Bière",
+        "bière blonde"
+      ],
+      "subject": "une bouteille de bière brune sans étiquette et un verre de bière blonde mousseuse"
+    },
+    {
+      "key": "champagne",
+      "name": "Champagne",
+      "category": "alcohol",
+      "source": "starter",
+      "match": [
+        "Champagne",
+        "crémant",
+        "vin mousseux"
+      ],
+      "subject": "une bouteille de champagne vert foncé à coiffe dorée unie et une flûte pétillante"
+    },
+    {
+      "key": "frozen-peas",
+      "name": "Petits pois surgelés",
+      "category": "frozen",
+      "source": "starter",
+      "match": [
+        "Petits pois surgelés",
+        "petit pois surgelé"
+      ],
+      "subject": "un sachet ouvert de petits pois surgelés vert pâle, chaque pois couvert d'une épaisse pellicule de givre blanc, cristaux de glace blancs bien visibles sur les pois et sur le bord du sachet bleu uni"
+    },
+    {
+      "key": "vanilla-ice-cream",
+      "name": "Glace vanille",
+      "category": "frozen",
+      "source": "starter",
+      "match": [
+        "Glace vanille",
+        "crème glacée vanille"
+      ],
+      "subject": "un pot de glace ouvert avec deux boules de glace vanille crème et une gousse de vanille"
+    },
+    {
+      "key": "frozen-pizza",
+      "name": "Pizza surgelée",
+      "category": "frozen",
+      "source": "starter",
+      "match": [
+        "Pizza surgelée"
+      ],
+      "subject": "une pizza ronde surgelée crue garnie de tomate et fromage, avec un léger givre"
+    },
+    {
+      "key": "frozen-fries",
+      "name": "Frites surgelées",
+      "category": "frozen",
+      "source": "starter",
+      "match": [
+        "Frites surgelées"
+      ],
+      "subject": "un sachet ouvert de frites surgelées pâles givrées, sachet uni"
+    },
+    {
+      "key": "breaded-fish",
+      "name": "Poisson pané",
+      "category": "frozen",
+      "source": "starter",
+      "match": [
+        "Poisson pané",
+        "pané de poisson",
+        "bâtonnet de poisson"
+      ],
+      "subject": "trois bâtonnets de poisson panés dorés"
+    },
+    {
+      "key": "diapers",
+      "name": "Couches",
+      "category": "baby",
+      "source": "starter",
+      "match": [
+        "Couches",
+        "couche bébé"
+      ],
+      "subject": "une pile de trois couches pour bébé blanches pliées"
+    },
+    {
+      "key": "infant-formula",
+      "name": "Lait infantile",
+      "category": "baby",
+      "source": "starter",
+      "match": [
+        "Lait infantile",
+        "lait en poudre bébé",
+        "lait 1er âge",
+        "lait 2e âge"
+      ],
+      "subject": "une boîte de lait infantile en poudre unie avec sa mesurette et un biberon"
+    },
+    {
+      "key": "baby-food-jar",
+      "name": "Petits pots",
+      "category": "baby",
+      "source": "starter",
+      "match": [
+        "Petits pots",
+        "petit pot bébé"
+      ],
+      "subject": "deux petits pots en verre de purée pour bébé, orange et vert, couvercles unis"
+    },
+    {
+      "key": "toothpaste",
+      "name": "Dentifrice",
+      "category": "hygiene",
+      "source": "starter",
+      "match": [
+        "Dentifrice"
+      ],
+      "subject": "un tube de dentifrice blanc et bleu uni avec un ruban de dentifrice"
+    },
+    {
+      "key": "toothbrush",
+      "name": "Brosse à dents",
+      "category": "hygiene",
+      "source": "starter",
+      "match": [
+        "Brosse à dents"
+      ],
+      "subject": "une brosse à dents bleue"
+    },
+    {
+      "key": "shampoo",
+      "name": "Shampoing",
+      "category": "hygiene",
+      "source": "starter",
+      "match": [
+        "Shampoing",
+        "shampooing"
+      ],
+      "subject": "un flacon de shampoing vert d'eau uni"
+    },
+    {
+      "key": "shower-gel",
+      "name": "Gel douche",
+      "category": "hygiene",
+      "source": "starter",
+      "match": [
+        "Gel douche"
+      ],
+      "subject": "un flacon de gel douche orange uni à bouchon clapet"
+    },
+    {
+      "key": "soap",
+      "name": "Savon",
+      "category": "hygiene",
+      "source": "starter",
+      "match": [
+        "Savon",
+        "savonnette",
+        "savon de marseille"
+      ],
+      "subject": "un pain de savon vert olive avec un peu de mousse"
+    },
+    {
+      "key": "deodorant",
+      "name": "Déodorant",
+      "category": "hygiene",
+      "source": "starter",
+      "match": [
+        "Déodorant"
+      ],
+      "subject": "un déodorant à bille blanc et gris uni"
+    },
+    {
+      "key": "toilet-paper",
+      "name": "Papier toilette",
+      "category": "hygiene",
+      "source": "starter",
+      "match": [
+        "Papier toilette",
+        "papier hygiénique"
+      ],
+      "subject": "deux rouleaux de papier toilette blancs, contour net"
+    },
+    {
+      "key": "tissues",
+      "name": "Mouchoirs",
+      "category": "hygiene",
+      "source": "starter",
+      "match": [
+        "Mouchoirs",
+        "mouchoir en papier"
+      ],
+      "subject": "une boîte de mouchoirs en papier unie avec un mouchoir qui dépasse"
+    },
+    {
+      "key": "cotton-pads",
+      "name": "Coton",
+      "category": "hygiene",
+      "source": "starter",
+      "match": [
+        "Coton",
+        "coton démaquillant",
+        "disque de coton"
+      ],
+      "subject": "une petite pile de disques de coton blancs, contour net"
+    },
+    {
+      "key": "dish-soap",
+      "name": "Liquide vaisselle",
+      "category": "household",
+      "source": "starter",
+      "match": [
+        "Liquide vaisselle"
+      ],
+      "subject": "un flacon de liquide vaisselle vert uni et un peu de mousse"
+    },
+    {
+      "key": "dishwasher-tablets",
+      "name": "Pastilles lave-vaisselle",
+      "category": "household",
+      "source": "starter",
+      "match": [
+        "Pastilles lave-vaisselle",
+        "tablette lave-vaisselle"
+      ],
+      "subject": "trois pastilles de lave-vaisselle bleues et blanches"
+    },
+    {
+      "key": "laundry-detergent",
+      "name": "Lessive",
+      "category": "household",
+      "source": "starter",
+      "match": [
+        "Lessive",
+        "lessive liquide"
+      ],
+      "subject": "un bidon de lessive liquide bleu uni à bouchon doseur"
+    },
+    {
+      "key": "sponge",
+      "name": "Éponges",
+      "category": "household",
+      "source": "starter",
+      "match": [
+        "Éponges",
+        "éponge"
+      ],
+      "subject": "deux éponges jaunes à face verte"
+    },
+    {
+      "key": "trash-bags",
+      "name": "Sacs poubelle",
+      "category": "household",
+      "source": "starter",
+      "match": [
+        "Sacs poubelle",
+        "sac poubelle"
+      ],
+      "subject": "un rouleau de sacs poubelle noirs et un sac déroulé"
+    },
+    {
+      "key": "paper-towel",
+      "name": "Essuie-tout",
+      "category": "household",
+      "source": "starter",
+      "match": [
+        "Essuie-tout",
+        "sopalin"
+      ],
+      "subject": "un rouleau d'essuie-tout blanc, une feuille déroulée, contour net"
+    },
+    {
+      "key": "aluminium-foil",
+      "name": "Papier aluminium",
+      "category": "household",
+      "source": "starter",
+      "match": [
+        "Papier aluminium",
+        "papier alu"
+      ],
+      "subject": "un rouleau de papier aluminium brillant à demi déroulé, boîte unie"
+    },
+    {
+      "key": "cling-film",
+      "name": "Film alimentaire",
+      "category": "household",
+      "source": "starter",
+      "match": [
+        "Film alimentaire",
+        "film étirable"
+      ],
+      "subject": "un rouleau de film alimentaire transparent à demi déroulé, boîte unie"
+    },
+    {
+      "key": "bleach",
+      "name": "Javel",
+      "category": "household",
+      "source": "starter",
+      "match": [
+        "Javel",
+        "eau de javel"
+      ],
+      "subject": "un bidon d'eau de javel blanc à bouchon rouge, sans étiquette"
+    },
+    {
+      "key": "dry-cat-food",
+      "name": "Croquettes",
+      "category": "pets",
+      "source": "starter",
+      "match": [
+        "Croquettes",
+        "croquette pour chat",
+        "croquette pour chien"
+      ],
+      "subject": "une gamelle de croquettes brunes pour animal"
+    },
+    {
+      "key": "wet-cat-food",
+      "name": "Pâtée pour chat",
+      "category": "pets",
+      "source": "starter",
+      "match": [
+        "Pâtée pour chat",
+        "pâtée pour chien"
+      ],
+      "subject": "une petite barquette ouverte de pâtée pour chat et une gamelle"
+    },
+    {
+      "key": "cat-litter",
+      "name": "Litière",
+      "category": "pets",
+      "source": "starter",
+      "match": [
+        "Litière",
+        "litière pour chat"
+      ],
+      "subject": "un sac de litière pour chat uni et un petit tas de granulés gris clair"
+    },
+    {
+      "key": "red-onion",
+      "name": "Oignon rouge",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Oignon rouge"
+      ],
+      "subject": "deux oignons rouges entiers, l'un coupé en deux montrant ses couches violettes"
+    },
+    {
+      "key": "white-onion",
+      "name": "Oignon blanc",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Oignon blanc",
+        "oignon nouveau",
+        "cébette"
+      ],
+      "subject": "une botte d'oignons blancs nouveaux avec leur tige verte"
+    },
+    {
+      "key": "spring-onion",
+      "name": "Ciboule",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Ciboule",
+        "oignon vert"
+      ],
+      "subject": "une botte de ciboules vertes fines"
+    },
+    {
+      "key": "cherry-tomato",
+      "name": "Tomates cerises",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Tomates cerises",
+        "tomate cerise"
+      ],
+      "subject": "une petite grappe de tomates cerises rouges"
+    },
+    {
+      "key": "sweet-potato",
+      "name": "Patate douce",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Patate douce"
+      ],
+      "subject": "deux patates douces entières à peau orange rosé"
+    },
+    {
+      "key": "waxy-potato",
+      "name": "Pommes de terre à chair ferme",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Pommes de terre à chair ferme",
+        "grenaille",
+        "charlotte",
+        "ratte"
+      ],
+      "subject": "un petit tas de pommes de terre grenaille jaunes"
+    },
+    {
+      "key": "cauliflower",
+      "name": "Chou-fleur",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Chou-fleur"
+      ],
+      "subject": "un chou-fleur blanc entier avec ses feuilles vertes, contour net"
+    },
+    {
+      "key": "white-cabbage",
+      "name": "Chou blanc",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Chou blanc"
+      ],
+      "subject": "un chou blanc pommé entier"
+    },
+    {
+      "key": "savoy-cabbage",
+      "name": "Chou vert",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Chou vert",
+        "chou frisé",
+        "chou de milan"
+      ],
+      "subject": "un chou vert frisé entier"
+    },
+    {
+      "key": "red-cabbage",
+      "name": "Chou rouge",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Chou rouge"
+      ],
+      "subject": "un chou rouge entier et une moitié coupée"
+    },
+    {
+      "key": "brussels-sprout",
+      "name": "Choux de Bruxelles",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Choux de Bruxelles",
+        "chou de bruxelles"
+      ],
+      "subject": "un petit tas de choux de Bruxelles verts"
+    },
+    {
+      "key": "kale",
+      "name": "Chou kale",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Chou kale",
+        "kale"
+      ],
+      "subject": "quelques feuilles de chou kale vert foncé frisé"
+    },
+    {
+      "key": "fennel",
+      "name": "Fenouil",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Fenouil"
+      ],
+      "subject": "un bulbe de fenouil blanc vert avec ses tiges"
+    },
+    {
+      "key": "celery-stalk",
+      "name": "Céleri branche",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Céleri branche",
+        "branche de céleri"
+      ],
+      "subject": "trois branches de céleri vert"
+    },
+    {
+      "key": "celeriac",
+      "name": "Céleri-rave",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Céleri-rave",
+        "celeri rave"
+      ],
+      "subject": "une boule de céleri-rave beige rugueuse"
+    },
+    {
+      "key": "turnip",
+      "name": "Navet",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Navet"
+      ],
+      "subject": "deux navets blancs et violets avec fanes courtes"
+    },
+    {
+      "key": "parsnip",
+      "name": "Panais",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Panais"
+      ],
+      "subject": "deux panais crème entiers"
+    },
+    {
+      "key": "beetroot-cooked",
+      "name": "Betterave cuite",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Betterave cuite",
+        "betterave rouge cuite"
+      ],
+      "subject": "une betterave cuite rouge foncé entière et une moitié coupée"
+    },
+    {
+      "key": "radish",
+      "name": "Radis",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Radis",
+        "radis rose"
+      ],
+      "subject": "une botte de radis roses et blancs avec fanes"
+    },
+    {
+      "key": "butternut",
+      "name": "Courge butternut",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Courge butternut",
+        "butternut",
+        "doubeurre"
+      ],
+      "subject": "une courge butternut beige entière"
+    },
+    {
+      "key": "pumpkin",
+      "name": "Potiron",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Potiron",
+        "potimarron",
+        "citrouille"
+      ],
+      "subject": "un potimarron orange entier"
+    },
+    {
+      "key": "asparagus-green",
+      "name": "Asperges vertes",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Asperges vertes",
+        "asperge verte"
+      ],
+      "subject": "une botte d'asperges vertes"
+    },
+    {
+      "key": "artichoke",
+      "name": "Artichaut",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Artichaut"
+      ],
+      "subject": "un artichaut vert entier"
+    },
+    {
+      "key": "corn-cob",
+      "name": "Épi de maïs",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Épi de maïs",
+        "maïs frais"
+      ],
+      "subject": "un épi de maïs jaune frais à demi dénudé"
+    },
+    {
+      "key": "pea-fresh",
+      "name": "Petits pois frais",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Petits pois frais",
+        "petit pois en cosse"
+      ],
+      "subject": "trois cosses de petits pois ouvertes"
+    },
+    {
+      "key": "snow-pea",
+      "name": "Pois gourmands",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Pois gourmands",
+        "pois mange-tout"
+      ],
+      "subject": "une poignée de pois gourmands verts plats"
+    },
+    {
+      "key": "mushroom-mix",
+      "name": "Champignons de saison",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Champignons de saison",
+        "pleurote",
+        "girolle",
+        "cèpe"
+      ],
+      "subject": "un petit tas de champignons forestiers, pleurotes et girolles"
+    },
+    {
+      "key": "shiitake",
+      "name": "Shiitakés",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Shiitakés",
+        "shiitake"
+      ],
+      "subject": "quatre champignons shiitakés bruns"
+    },
+    {
+      "key": "ginger",
+      "name": "Gingembre frais",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Gingembre frais",
+        "gingembre",
+        "racine de gingembre"
+      ],
+      "subject": "un morceau de racine de gingembre frais beige"
+    },
+    {
+      "key": "red-chili",
+      "name": "Piment rouge",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Piment rouge",
+        "piment frais",
+        "piment oiseau"
+      ],
+      "subject": "deux piments rouges frais allongés"
+    },
+    {
+      "key": "lime",
+      "name": "Citron vert",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Citron vert"
+      ],
+      "subject": "deux citrons verts entiers et une moitié"
+    },
+    {
+      "key": "arugula",
+      "name": "Roquette",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Roquette"
+      ],
+      "subject": "un petit tas de feuilles de roquette"
+    },
+    {
+      "key": "lambs-lettuce",
+      "name": "Mâche",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Mâche"
+      ],
+      "subject": "un petit tas de mâche en rosettes vert foncé"
+    },
+    {
+      "key": "endive",
+      "name": "Endives",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Endives",
+        "chicon"
+      ],
+      "subject": "deux endives blanches à pointe jaune, contour net"
+    },
+    {
+      "key": "romaine",
+      "name": "Laitue romaine",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Laitue romaine",
+        "romaine",
+        "sucrine"
+      ],
+      "subject": "une laitue romaine allongée"
+    },
+    {
+      "key": "swiss-chard",
+      "name": "Blettes",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Blettes",
+        "bette"
+      ],
+      "subject": "une botte de blettes à côtes blanches et feuilles vertes"
+    },
+    {
+      "key": "pineapple",
+      "name": "Ananas",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Ananas"
+      ],
+      "subject": "un ananas entier avec sa couronne"
+    },
+    {
+      "key": "mango",
+      "name": "Mangue",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Mangue"
+      ],
+      "subject": "une mangue entière rouge et verte"
+    },
+    {
+      "key": "peach",
+      "name": "Pêches",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Pêches",
+        "pêche",
+        "nectarine"
+      ],
+      "subject": "deux pêches jaunes et rouges"
+    },
+    {
+      "key": "apricot",
+      "name": "Abricots",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Abricots",
+        "abricot frais"
+      ],
+      "subject": "trois abricots orange"
+    },
+    {
+      "key": "cherry",
+      "name": "Cerises",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Cerises"
+      ],
+      "subject": "une poignée de cerises rouges avec queues"
+    },
+    {
+      "key": "raspberry",
+      "name": "Framboises",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Framboises"
+      ],
+      "subject": "un petit tas de framboises rouges"
+    },
+    {
+      "key": "blueberry",
+      "name": "Myrtilles",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Myrtilles",
+        "bleuet"
+      ],
+      "subject": "un petit tas de myrtilles bleu foncé"
+    },
+    {
+      "key": "pomegranate",
+      "name": "Grenade",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Grenade"
+      ],
+      "subject": "une grenade entière et une moitié montrant ses grains rouges"
+    },
+    {
+      "key": "fig",
+      "name": "Figues",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Figues",
+        "figue fraîche"
+      ],
+      "subject": "deux figues violettes et une moitié"
+    },
+    {
+      "key": "plum",
+      "name": "Prunes",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Prunes",
+        "mirabelle",
+        "quetsche"
+      ],
+      "subject": "trois prunes violettes"
+    },
+    {
+      "key": "rhubarb",
+      "name": "Rhubarbe",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Rhubarbe"
+      ],
+      "subject": "trois tiges de rhubarbe rouge et verte"
+    },
+    {
+      "key": "passion-fruit",
+      "name": "Fruit de la passion",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Fruit de la passion",
+        "maracuja"
+      ],
+      "subject": "un fruit de la passion violet et une moitié montrant ses graines"
+    },
+    {
+      "key": "curly-parsley",
+      "name": "Persil frisé",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Persil frisé"
+      ],
+      "subject": "un bouquet de persil frisé vert vif"
+    },
+    {
+      "key": "coriander",
+      "name": "Coriandre fraîche",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Coriandre fraîche",
+        "coriandre"
+      ],
+      "subject": "un bouquet de coriandre fraîche à feuilles dentelées"
+    },
+    {
+      "key": "basil",
+      "name": "Basilic",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Basilic",
+        "basilic frais"
+      ],
+      "subject": "un bouquet de basilic frais à grandes feuilles vertes brillantes"
+    },
+    {
+      "key": "mint",
+      "name": "Menthe fraîche",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Menthe fraîche",
+        "menthe"
+      ],
+      "subject": "un bouquet de menthe fraîche"
+    },
+    {
+      "key": "chives",
+      "name": "Ciboulette",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Ciboulette"
+      ],
+      "subject": "une petite botte de ciboulette fine"
+    },
+    {
+      "key": "dill",
+      "name": "Aneth",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Aneth"
+      ],
+      "subject": "un bouquet d'aneth plumeux"
+    },
+    {
+      "key": "tarragon",
+      "name": "Estragon",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Estragon"
+      ],
+      "subject": "un bouquet d'estragon à feuilles fines"
+    },
+    {
+      "key": "thyme",
+      "name": "Thym",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Thym",
+        "thym frais"
+      ],
+      "subject": "un petit bouquet de thym frais"
+    },
+    {
+      "key": "rosemary",
+      "name": "Romarin",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Romarin",
+        "romarin frais"
+      ],
+      "subject": "trois branches de romarin frais"
+    },
+    {
+      "key": "bay-leaf",
+      "name": "Laurier",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Laurier",
+        "feuille de laurier"
+      ],
+      "subject": "quatre feuilles de laurier vert sombre"
+    },
+    {
+      "key": "sage",
+      "name": "Sauge",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Sauge"
+      ],
+      "subject": "un petit bouquet de sauge vert gris"
+    },
+    {
+      "key": "lemongrass",
+      "name": "Citronnelle",
+      "category": "produce",
+      "source": "cooking",
+      "match": [
+        "Citronnelle"
+      ],
+      "subject": "deux tiges de citronnelle"
+    },
+    {
+      "key": "beef-steak",
+      "name": "Steak de bœuf",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Steak de bœuf",
+        "pièce de bœuf",
+        "entrecôte",
+        "faux-filet",
+        "rumsteck",
+        "bavette",
+        "pavé de bœuf"
+      ],
+      "subject": "une pièce de bœuf crue rouge épaisse, entrecôte persillée, sur une barquette blanche plate"
+    },
+    {
+      "key": "stewing-beef",
+      "name": "Bœuf à braiser",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Bœuf à braiser",
+        "bœuf bourguignon",
+        "paleron",
+        "joue de bœuf",
+        "macreuse",
+        "bœuf à mijoter"
+      ],
+      "subject": "des cubes de bœuf crus rouge sombre pour ragoût sur une barquette blanche plate"
+    },
+    {
+      "key": "beef-roast",
+      "name": "Rôti de bœuf",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Rôti de bœuf"
+      ],
+      "subject": "un rôti de bœuf cru ficelé rouge"
+    },
+    {
+      "key": "veal-cutlet",
+      "name": "Escalope de veau",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Escalope de veau"
+      ],
+      "subject": "deux escalopes de veau crues rose pâle très fines"
+    },
+    {
+      "key": "veal-stew",
+      "name": "Veau à braiser",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Veau à braiser",
+        "blanquette de veau",
+        "tendron de veau",
+        "épaule de veau"
+      ],
+      "subject": "des morceaux de veau crus rose pâle sur une barquette"
+    },
+    {
+      "key": "pork-tenderloin",
+      "name": "Filet mignon de porc",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Filet mignon de porc",
+        "filet mignon"
+      ],
+      "subject": "un filet mignon de porc cru allongé rose"
+    },
+    {
+      "key": "pork-belly",
+      "name": "Poitrine de porc",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Poitrine de porc",
+        "poitrine fraîche"
+      ],
+      "subject": "une tranche épaisse de poitrine de porc crue rayée de gras"
+    },
+    {
+      "key": "pork-shoulder",
+      "name": "Échine de porc",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Échine de porc",
+        "épaule de porc",
+        "sauté de porc"
+      ],
+      "subject": "des morceaux d'échine de porc crus marbrés sur une barquette"
+    },
+    {
+      "key": "ground-pork",
+      "name": "Porc haché",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Porc haché",
+        "chair à saucisse"
+      ],
+      "subject": "un petit tas de chair à saucisse rose pâle sur une barquette blanche plate, texture hachée"
+    },
+    {
+      "key": "ground-veal",
+      "name": "Veau haché",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Veau haché"
+      ],
+      "subject": "un petit tas de veau haché cru rose pâle sur une barquette blanche plate"
+    },
+    {
+      "key": "lamb-leg",
+      "name": "Gigot d'agneau",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Gigot d'agneau",
+        "gigot"
+      ],
+      "subject": "un gigot d'agneau cru avec son os"
+    },
+    {
+      "key": "lamb-chop",
+      "name": "Côtelettes d'agneau",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Côtelettes d'agneau",
+        "côtelette d'agneau",
+        "carré d'agneau"
+      ],
+      "subject": "trois côtelettes d'agneau crues avec leurs os fins"
+    },
+    {
+      "key": "lamb-shoulder",
+      "name": "Épaule d'agneau",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Épaule d'agneau",
+        "agneau à braiser",
+        "souris d'agneau"
+      ],
+      "subject": "une souris d'agneau crue avec son os"
+    },
+    {
+      "key": "ground-lamb",
+      "name": "Agneau haché",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Agneau haché"
+      ],
+      "subject": "un petit tas d'agneau haché cru rouge sur une barquette blanche plate"
+    },
+    {
+      "key": "chicken-thigh",
+      "name": "Cuisses de poulet",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Cuisses de poulet",
+        "cuisse de poulet",
+        "haut de cuisse de poulet",
+        "pilon de poulet"
+      ],
+      "subject": "deux cuisses de poulet crues avec la peau sur une barquette blanche plate"
+    },
+    {
+      "key": "chicken-wing",
+      "name": "Ailes de poulet",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Ailes de poulet",
+        "aile de poulet",
+        "aileron de poulet"
+      ],
+      "subject": "quatre ailes de poulet crues"
+    },
+    {
+      "key": "ground-chicken",
+      "name": "Poulet haché",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Poulet haché",
+        "volaille hachée"
+      ],
+      "subject": "un petit tas de poulet haché cru rose très pâle sur une barquette blanche plate"
+    },
+    {
+      "key": "duck-breast",
+      "name": "Magret de canard",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Magret de canard",
+        "magret"
+      ],
+      "subject": "un magret de canard cru avec sa peau blanche quadrillée"
+    },
+    {
+      "key": "duck-leg",
+      "name": "Cuisse de canard",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Cuisse de canard",
+        "confit de canard"
+      ],
+      "subject": "deux cuisses de canard confites dorées"
+    },
+    {
+      "key": "turkey-roast",
+      "name": "Rôti de dinde",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Rôti de dinde"
+      ],
+      "subject": "un rôti de dinde cru ficelé rose pâle"
+    },
+    {
+      "key": "rabbit",
+      "name": "Lapin",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Lapin",
+        "lapin découpé",
+        "râble de lapin"
+      ],
+      "subject": "des morceaux de lapin crus rose pâle sur une barquette"
+    },
+    {
+      "key": "bacon",
+      "name": "Bacon",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Bacon",
+        "poitrine fumée en tranches",
+        "lard fumé"
+      ],
+      "subject": "quatre tranches de bacon fumé rayées"
+    },
+    {
+      "key": "strasbourg-sausage",
+      "name": "Saucisses de Strasbourg",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Saucisses de Strasbourg",
+        "knack",
+        "saucisse de francfort"
+      ],
+      "subject": "quatre saucisses de Strasbourg roses fines, cuites"
+    },
+    {
+      "key": "blood-sausage",
+      "name": "Boudin noir",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Boudin noir"
+      ],
+      "subject": "un boudin noir entier en anneau"
+    },
+    {
+      "key": "andouillette",
+      "name": "Andouillette",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Andouillette"
+      ],
+      "subject": "deux andouillettes crues"
+    },
+    {
+      "key": "chicken-liver",
+      "name": "Foies de volaille",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Foies de volaille",
+        "foie de volaille"
+      ],
+      "subject": "un petit tas de foies de volaille crus rouge sombre dans une coupelle"
+    },
+    {
+      "key": "meatballs",
+      "name": "Boulettes de viande",
+      "category": "butcher",
+      "source": "cooking",
+      "match": [
+        "Boulettes de viande",
+        "boulette de bœuf"
+      ],
+      "subject": "six boulettes de viande crues roses"
+    },
+    {
+      "key": "smoked-diced-bacon",
+      "name": "Lardons fumés",
+      "category": "deli",
+      "source": "cooking",
+      "match": [
+        "Lardons fumés",
+        "lardon fumé"
+      ],
+      "subject": "un petit tas de lardons fumés roses et blancs, un peu plus foncés"
+    },
+    {
+      "key": "pancetta",
+      "name": "Pancetta",
+      "category": "deli",
+      "source": "cooking",
+      "match": [
+        "Pancetta"
+      ],
+      "subject": "des tranches fines de pancetta roulées rose et blanc"
+    },
+    {
+      "key": "prosciutto-dice",
+      "name": "Dés de jambon",
+      "category": "deli",
+      "source": "cooking",
+      "match": [
+        "Dés de jambon",
+        "allumette de jambon",
+        "dés de jambon blanc"
+      ],
+      "subject": "un petit tas de dés de jambon blanc rose"
+    },
+    {
+      "key": "chicken-ham",
+      "name": "Blanc de volaille",
+      "category": "deli",
+      "source": "cooking",
+      "match": [
+        "Blanc de volaille",
+        "jambon de poulet",
+        "jambon de dinde"
+      ],
+      "subject": "deux tranches de blanc de poulet cuit pâle"
+    },
+    {
+      "key": "fresh-pasta",
+      "name": "Pâtes fraîches",
+      "category": "deli",
+      "source": "cooking",
+      "match": [
+        "Pâtes fraîches",
+        "tagliatelle fraîche",
+        "gnocchi"
+      ],
+      "subject": "un nid de tagliatelles fraîches jaunes"
+    },
+    {
+      "key": "ravioli-fresh",
+      "name": "Ravioles fraîches",
+      "category": "deli",
+      "source": "cooking",
+      "match": [
+        "Ravioles fraîches",
+        "ravioli frais",
+        "tortellini"
+      ],
+      "subject": "un petit tas de raviolis frais"
+    },
+    {
+      "key": "pizza-dough",
+      "name": "Pâte à pizza",
+      "category": "deli",
+      "source": "cooking",
+      "match": [
+        "Pâte à pizza"
+      ],
+      "subject": "un rouleau de pâte à pizza crue à demi déroulé"
+    },
+    {
+      "key": "hummus",
+      "name": "Houmous",
+      "category": "deli",
+      "source": "cooking",
+      "match": [
+        "Houmous"
+      ],
+      "subject": "un bol de houmous beige avec un filet d'huile d'olive et paprika"
+    },
+    {
+      "key": "white-fish-fillet",
+      "name": "Filet de poisson blanc",
+      "category": "seafood",
+      "source": "cooking",
+      "match": [
+        "Filet de poisson blanc",
+        "colin",
+        "lieu noir",
+        "merlu",
+        "églefin",
+        "filet de colin"
+      ],
+      "subject": "un filet de poisson blanc cru nacré sur une barquette, contour net"
+    },
+    {
+      "key": "sea-bream",
+      "name": "Dorade",
+      "category": "seafood",
+      "source": "cooking",
+      "match": [
+        "Dorade",
+        "daurade",
+        "bar",
+        "loup"
+      ],
+      "subject": "une dorade entière crue argentée"
+    },
+    {
+      "key": "trout-fillet",
+      "name": "Truite",
+      "category": "seafood",
+      "source": "cooking",
+      "match": [
+        "Truite",
+        "filet de truite",
+        "truite fumée"
+      ],
+      "subject": "un filet de truite rose orangé"
+    },
+    {
+      "key": "tuna-steak",
+      "name": "Thon frais",
+      "category": "seafood",
+      "source": "cooking",
+      "match": [
+        "Thon frais",
+        "steak de thon",
+        "pavé de thon"
+      ],
+      "subject": "un pavé de thon frais cru rouge sombre"
+    },
+    {
+      "key": "raw-prawn",
+      "name": "Crevettes crues",
+      "category": "seafood",
+      "source": "cooking",
+      "match": [
+        "Crevettes crues",
+        "gambas",
+        "crevette crue décortiquée"
+      ],
+      "subject": "cinq gambas crues grises bleutées"
+    },
+    {
+      "key": "scallop",
+      "name": "Noix de Saint-Jacques",
+      "category": "seafood",
+      "source": "cooking",
+      "match": [
+        "Noix de Saint-Jacques",
+        "saint-jacques"
+      ],
+      "subject": "quatre noix de Saint-Jacques crues blanc nacré dans une coquille"
+    },
+    {
+      "key": "squid",
+      "name": "Calamars",
+      "category": "seafood",
+      "source": "cooking",
+      "match": [
+        "Calamars",
+        "encornet",
+        "anneau de calamar",
+        "seiche"
+      ],
+      "subject": "des anneaux de calamar crus blanc nacré"
+    },
+    {
+      "key": "clam",
+      "name": "Palourdes",
+      "category": "seafood",
+      "source": "cooking",
+      "match": [
+        "Palourdes",
+        "coque"
+      ],
+      "subject": "un petit tas de palourdes"
+    },
+    {
+      "key": "anchovy",
+      "name": "Anchois",
+      "category": "seafood",
+      "source": "cooking",
+      "match": [
+        "Anchois",
+        "filet d'anchois"
+      ],
+      "subject": "un petit bocal de filets d'anchois à l'huile, sans étiquette"
+    },
+    {
+      "key": "canned-sardine",
+      "name": "Sardines en boîte",
+      "category": "seafood",
+      "source": "cooking",
+      "match": [
+        "Sardines en boîte",
+        "sardine à l'huile"
+      ],
+      "subject": "une boîte de sardines ouverte sans étiquette, sardines à l'huile visibles"
+    },
+    {
+      "key": "canned-mackerel",
+      "name": "Maquereaux en boîte",
+      "category": "seafood",
+      "source": "cooking",
+      "match": [
+        "Maquereaux en boîte",
+        "maquereau au vin blanc"
+      ],
+      "subject": "une boîte de maquereaux ouverte sans étiquette, filets visibles"
+    },
+    {
+      "key": "surimi",
+      "name": "Surimi",
+      "category": "seafood",
+      "source": "cooking",
+      "match": [
+        "Surimi",
+        "bâtonnet de surimi"
+      ],
+      "subject": "quatre bâtonnets de surimi blancs et orange"
+    },
+    {
+      "key": "fresh-sardine",
+      "name": "Sardines fraîches",
+      "category": "seafood",
+      "source": "cooking",
+      "match": [
+        "Sardines fraîches"
+      ],
+      "subject": "trois sardines fraîches entières argentées"
+    },
+    {
+      "key": "mackerel",
+      "name": "Maquereau frais",
+      "category": "seafood",
+      "source": "cooking",
+      "match": [
+        "Maquereau frais"
+      ],
+      "subject": "un maquereau frais entier rayé bleu vert"
+    },
+    {
+      "key": "grated-parmesan",
+      "name": "Parmesan râpé",
+      "category": "cheese",
+      "source": "cooking",
+      "match": [
+        "Parmesan râpé"
+      ],
+      "subject": "un petit bol de parmesan râpé fin jaune pâle et un morceau de parmesan"
+    },
+    {
+      "key": "feta",
+      "name": "Feta",
+      "category": "cheese",
+      "source": "cooking",
+      "match": [
+        "Feta"
+      ],
+      "subject": "un bloc de feta blanche friable et quelques dés, contour net"
+    },
+    {
+      "key": "ricotta",
+      "name": "Ricotta",
+      "category": "cheese",
+      "source": "cooking",
+      "match": [
+        "Ricotta"
+      ],
+      "subject": "un pot de ricotta blanche granuleuse avec une cuillère, contour net"
+    },
+    {
+      "key": "mascarpone",
+      "name": "Mascarpone",
+      "category": "cheese",
+      "source": "cooking",
+      "match": [
+        "Mascarpone"
+      ],
+      "subject": "un pot de mascarpone ivoire crémeux ouvert, sans étiquette"
+    },
+    {
+      "key": "cream-cheese",
+      "name": "Fromage frais à tartiner",
+      "category": "cheese",
+      "source": "cooking",
+      "match": [
+        "Fromage frais à tartiner",
+        "fromage frais",
+        "saint-moret",
+        "cream cheese"
+      ],
+      "subject": "un pot de fromage frais à tartiner blanc ouvert avec un couteau"
+    },
+    {
+      "key": "roquefort",
+      "name": "Roquefort",
+      "category": "cheese",
+      "source": "cooking",
+      "match": [
+        "Roquefort",
+        "bleu",
+        "fourme d'ambert",
+        "gorgonzola"
+      ],
+      "subject": "un morceau de fromage bleu persillé"
+    },
+    {
+      "key": "brie",
+      "name": "Brie",
+      "category": "cheese",
+      "source": "cooking",
+      "match": [
+        "Brie"
+      ],
+      "subject": "une part de brie à croûte blanche"
+    },
+    {
+      "key": "reblochon",
+      "name": "Reblochon",
+      "category": "cheese",
+      "source": "cooking",
+      "match": [
+        "Reblochon"
+      ],
+      "subject": "un reblochon entier rond à croûte orangée"
+    },
+    {
+      "key": "gruyere-block",
+      "name": "Emmental en bloc",
+      "category": "cheese",
+      "source": "cooking",
+      "match": [
+        "Emmental en bloc",
+        "emmental",
+        "gruyère"
+      ],
+      "subject": "un bloc d'emmental jaune avec des trous"
+    },
+    {
+      "key": "mozzarella-grated",
+      "name": "Mozzarella râpée",
+      "category": "cheese",
+      "source": "cooking",
+      "match": [
+        "Mozzarella râpée"
+      ],
+      "subject": "un petit tas de mozzarella râpée blanche en filaments"
+    },
+    {
+      "key": "cheddar",
+      "name": "Cheddar",
+      "category": "cheese",
+      "source": "cooking",
+      "match": [
+        "Cheddar"
+      ],
+      "subject": "un bloc de cheddar orange et deux tranches"
+    },
+    {
+      "key": "halloumi",
+      "name": "Halloumi",
+      "category": "cheese",
+      "source": "cooking",
+      "match": [
+        "Halloumi"
+      ],
+      "subject": "un bloc de halloumi blanc et deux tranches grillées"
+    },
+    {
+      "key": "burrata",
+      "name": "Burrata",
+      "category": "cheese",
+      "source": "cooking",
+      "match": [
+        "Burrata"
+      ],
+      "subject": "une burrata blanche nouée sur une assiette"
+    },
+    {
+      "key": "greek-yogurt",
+      "name": "Yaourt grec",
+      "category": "dairy",
+      "source": "cooking",
+      "match": [
+        "Yaourt grec",
+        "yaourt à la grecque"
+      ],
+      "subject": "un bol de yaourt grec blanc épais avec une cuillère"
+    },
+    {
+      "key": "whipping-cream-sweet",
+      "name": "Crème chantilly",
+      "category": "dairy",
+      "source": "cooking",
+      "match": [
+        "Crème chantilly",
+        "chantilly",
+        "bombe de chantilly"
+      ],
+      "subject": "un bol de crème chantilly blanche en volutes"
+    },
+    {
+      "key": "salted-butter",
+      "name": "Beurre demi-sel",
+      "category": "dairy",
+      "source": "cooking",
+      "match": [
+        "Beurre demi-sel"
+      ],
+      "subject": "une plaquette de beurre demi-sel jaune avec quelques cristaux de sel"
+    },
+    {
+      "key": "quail-egg",
+      "name": "Œufs de caille",
+      "category": "dairy",
+      "source": "cooking",
+      "match": [
+        "Œufs de caille",
+        "œuf de caille"
+      ],
+      "subject": "six petits œufs de caille tachetés"
+    },
+    {
+      "key": "plant-milk",
+      "name": "Lait végétal",
+      "category": "dairy",
+      "source": "cooking",
+      "match": [
+        "Lait végétal",
+        "lait d'amande",
+        "lait d'avoine",
+        "boisson végétale",
+        "lait de soja"
+      ],
+      "subject": "une brique unie beige de lait végétal et un verre de lait d'avoine"
+    },
+    {
+      "key": "tofu",
+      "name": "Tofu",
+      "category": "dairy",
+      "source": "cooking",
+      "match": [
+        "Tofu",
+        "tofu ferme",
+        "tofu nature"
+      ],
+      "subject": "un bloc de tofu ferme blanc et quelques cubes, contour net"
+    },
+    {
+      "key": "canned-crushed-tomato",
+      "name": "Tomates concassées en conserve",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Tomates concassées en conserve",
+        "tomate concassée",
+        "tomates concassées en boîte",
+        "pulpe de tomate"
+      ],
+      "subject": "une boîte de conserve métallique ouverte sans étiquette, couvercle relevé, remplie de tomates concassées rouges en morceaux"
+    },
+    {
+      "key": "canned-peeled-tomato",
+      "name": "Tomates pelées en conserve",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Tomates pelées en conserve",
+        "tomate pelée",
+        "tomates pelées entières"
+      ],
+      "subject": "une boîte de conserve ouverte sans étiquette remplie de tomates pelées entières rouges dans leur jus"
+    },
+    {
+      "key": "sun-dried-tomato",
+      "name": "Tomates séchées",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Tomates séchées",
+        "tomate séchée"
+      ],
+      "subject": "un petit bocal de tomates séchées à l'huile, sans étiquette"
+    },
+    {
+      "key": "canned-red-kidney-bean",
+      "name": "Haricots rouges en conserve",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Haricots rouges en conserve",
+        "haricot rouge"
+      ],
+      "subject": "une boîte de conserve ouverte sans étiquette remplie de haricots rouges"
+    },
+    {
+      "key": "canned-white-bean",
+      "name": "Haricots blancs en conserve",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Haricots blancs en conserve",
+        "haricot blanc",
+        "flageolet",
+        "lingot"
+      ],
+      "subject": "une boîte de conserve ouverte sans étiquette remplie de haricots blancs"
+    },
+    {
+      "key": "canned-green-bean",
+      "name": "Haricots verts en conserve",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Haricots verts en conserve",
+        "haricot vert en conserve"
+      ],
+      "subject": "une boîte de conserve ouverte sans étiquette remplie de haricots verts coupés"
+    },
+    {
+      "key": "canned-lentil",
+      "name": "Lentilles en conserve",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Lentilles en conserve",
+        "lentille cuite"
+      ],
+      "subject": "une boîte de conserve ouverte sans étiquette remplie de lentilles cuites"
+    },
+    {
+      "key": "canned-mushroom",
+      "name": "Champignons en conserve",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Champignons en conserve",
+        "champignon émincé en conserve"
+      ],
+      "subject": "une boîte de conserve ouverte sans étiquette remplie de champignons de Paris émincés"
+    },
+    {
+      "key": "canned-peas-carrots",
+      "name": "Petits pois carottes en conserve",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Petits pois carottes en conserve",
+        "petit pois carotte"
+      ],
+      "subject": "une boîte de conserve ouverte sans étiquette remplie de petits pois et dés de carottes"
+    },
+    {
+      "key": "olives-green",
+      "name": "Olives vertes",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Olives vertes"
+      ],
+      "subject": "un petit bol d'olives vertes"
+    },
+    {
+      "key": "olives-black",
+      "name": "Olives noires",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Olives noires"
+      ],
+      "subject": "un petit bol d'olives noires"
+    },
+    {
+      "key": "capers",
+      "name": "Câpres",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Câpres"
+      ],
+      "subject": "un petit bocal de câpres vertes, sans étiquette"
+    },
+    {
+      "key": "red-lentil",
+      "name": "Lentilles corail",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Lentilles corail",
+        "lentille corail"
+      ],
+      "subject": "un petit tas de lentilles corail orange sèches"
+    },
+    {
+      "key": "dry-split-pea",
+      "name": "Pois cassés",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Pois cassés"
+      ],
+      "subject": "un petit tas de pois cassés verts secs"
+    },
+    {
+      "key": "dry-white-bean",
+      "name": "Haricots blancs secs",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Haricots blancs secs",
+        "haricot coco"
+      ],
+      "subject": "un petit tas de haricots blancs secs"
+    },
+    {
+      "key": "basmati-rice",
+      "name": "Riz basmati",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Riz basmati",
+        "basmati"
+      ],
+      "subject": "un petit tas de grains de riz basmati longs et fins crus, contour net"
+    },
+    {
+      "key": "risotto-rice",
+      "name": "Riz à risotto",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Riz à risotto",
+        "arborio",
+        "carnaroli"
+      ],
+      "subject": "un petit tas de grains de riz rond nacré cru"
+    },
+    {
+      "key": "thai-rice",
+      "name": "Riz thaï",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Riz thaï",
+        "riz jasmin"
+      ],
+      "subject": "un bol de riz jasmin cru"
+    },
+    {
+      "key": "brown-rice",
+      "name": "Riz complet",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Riz complet",
+        "riz brun"
+      ],
+      "subject": "un petit tas de riz complet brun cru"
+    },
+    {
+      "key": "wild-rice",
+      "name": "Riz sauvage",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Riz sauvage",
+        "riz noir"
+      ],
+      "subject": "un petit tas de riz sauvage noir"
+    },
+    {
+      "key": "quinoa",
+      "name": "Quinoa",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Quinoa"
+      ],
+      "subject": "un petit tas de quinoa cru beige"
+    },
+    {
+      "key": "bulgur",
+      "name": "Boulgour",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Boulgour"
+      ],
+      "subject": "un petit tas de boulgour doré cru"
+    },
+    {
+      "key": "polenta",
+      "name": "Polenta",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Polenta",
+        "semoule de maïs"
+      ],
+      "subject": "un petit tas de polenta jaune en grains fins"
+    },
+    {
+      "key": "rice-noodle",
+      "name": "Nouilles de riz",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Nouilles de riz",
+        "vermicelle de riz"
+      ],
+      "subject": "un nid de nouilles de riz blanches sèches"
+    },
+    {
+      "key": "egg-noodle",
+      "name": "Nouilles aux œufs",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Nouilles aux œufs",
+        "nouille chinoise",
+        "nouille ramen"
+      ],
+      "subject": "un nid de nouilles aux œufs jaunes sèches"
+    },
+    {
+      "key": "lasagna-sheet",
+      "name": "Feuilles de lasagne",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Feuilles de lasagne",
+        "lasagne"
+      ],
+      "subject": "quatre feuilles de lasagne sèches"
+    },
+    {
+      "key": "tagliatelle-dry",
+      "name": "Tagliatelles",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Tagliatelles",
+        "tagliatelle"
+      ],
+      "subject": "trois nids de tagliatelles sèches"
+    },
+    {
+      "key": "macaroni",
+      "name": "Macaronis",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Macaronis",
+        "macaroni",
+        "coquillette"
+      ],
+      "subject": "un petit tas de macaronis secs"
+    },
+    {
+      "key": "orzo",
+      "name": "Pâtes à soupe",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Pâtes à soupe",
+        "orzo",
+        "vermicelle",
+        "pâte alphabet"
+      ],
+      "subject": "un petit tas de petites pâtes orzo sèches"
+    },
+    {
+      "key": "breadcrumbs",
+      "name": "Chapelure",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Chapelure"
+      ],
+      "subject": "un petit bol de chapelure dorée"
+    },
+    {
+      "key": "vegetable-stock",
+      "name": "Bouillon de légumes",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Bouillon de légumes",
+        "bouillon cube légume"
+      ],
+      "subject": "trois cubes de bouillon de légumes verdâtres, papier uni, et quelques légumes"
+    },
+    {
+      "key": "chicken-stock",
+      "name": "Fond de volaille",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Fond de volaille",
+        "bouillon de volaille",
+        "bouillon de poule"
+      ],
+      "subject": "un pot de fond de volaille en poudre ouvert, sans étiquette, et une tasse de bouillon doré"
+    },
+    {
+      "key": "dijon-mustard-grain",
+      "name": "Moutarde à l'ancienne",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Moutarde à l'ancienne",
+        "moutarde en grains"
+      ],
+      "subject": "un pot de moutarde à l'ancienne à grains ouvert, sans étiquette"
+    },
+    {
+      "key": "balsamic-vinegar",
+      "name": "Vinaigre balsamique",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Vinaigre balsamique",
+        "balsamique"
+      ],
+      "subject": "une bouteille de vinaigre balsamique noir, sans étiquette, et une cuillère de vinaigre sombre"
+    },
+    {
+      "key": "cider-vinegar",
+      "name": "Vinaigre de cidre",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Vinaigre de cidre"
+      ],
+      "subject": "une bouteille de vinaigre de cidre ambré, sans étiquette"
+    },
+    {
+      "key": "sesame-oil",
+      "name": "Huile de sésame",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Huile de sésame"
+      ],
+      "subject": "une petite bouteille d'huile de sésame ambrée, sans étiquette, et des graines de sésame"
+    },
+    {
+      "key": "rapeseed-oil",
+      "name": "Huile de colza",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Huile de colza"
+      ],
+      "subject": "une bouteille d'huile de colza jaune, sans étiquette"
+    },
+    {
+      "key": "pesto",
+      "name": "Pesto",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Pesto",
+        "pesto au basilic",
+        "pesto vert"
+      ],
+      "subject": "un petit bocal de pesto vert, sans étiquette, avec du basilic"
+    },
+    {
+      "key": "harissa",
+      "name": "Harissa",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Harissa"
+      ],
+      "subject": "un petit tube ou bocal de harissa rouge, sans étiquette"
+    },
+    {
+      "key": "tabasco",
+      "name": "Sauce piquante",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Sauce piquante",
+        "tabasco",
+        "sriracha"
+      ],
+      "subject": "une petite bouteille de sauce piquante rouge, sans étiquette"
+    },
+    {
+      "key": "worcestershire",
+      "name": "Sauce Worcestershire",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Sauce Worcestershire"
+      ],
+      "subject": "une petite bouteille de sauce brune, sans étiquette"
+    },
+    {
+      "key": "tapenade",
+      "name": "Tapenade",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Tapenade"
+      ],
+      "subject": "un petit pot de tapenade noire, sans étiquette"
+    },
+    {
+      "key": "vinaigrette",
+      "name": "Vinaigrette",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Vinaigrette",
+        "sauce salade"
+      ],
+      "subject": "une petite bouteille de vinaigrette dorée avec moutarde, sans étiquette"
+    },
+    {
+      "key": "croutons",
+      "name": "Croûtons",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Croûtons"
+      ],
+      "subject": "un petit bol de croûtons dorés"
+    },
+    {
+      "key": "ground-cumin",
+      "name": "Cumin en poudre",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Cumin en poudre",
+        "cumin moulu"
+      ],
+      "subject": "une petite coupelle de cumin moulu brun doré, quelques graines de cumin"
+    },
+    {
+      "key": "cumin-seed",
+      "name": "Graines de cumin",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Graines de cumin",
+        "cumin en grain"
+      ],
+      "subject": "un petit tas de graines de cumin"
+    },
+    {
+      "key": "paprika",
+      "name": "Paprika",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Paprika",
+        "paprika doux",
+        "paprika fumé"
+      ],
+      "subject": "une petite coupelle de paprika rouge vif en poudre"
+    },
+    {
+      "key": "curry-powder",
+      "name": "Curry en poudre",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Curry en poudre",
+        "curry"
+      ],
+      "subject": "une petite coupelle de curry en poudre jaune orangé"
+    },
+    {
+      "key": "turmeric",
+      "name": "Curcuma",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Curcuma",
+        "curcuma en poudre"
+      ],
+      "subject": "une petite coupelle de curcuma jaune intense et un morceau de racine"
+    },
+    {
+      "key": "cinnamon",
+      "name": "Cannelle",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Cannelle",
+        "cannelle en poudre",
+        "bâton de cannelle"
+      ],
+      "subject": "trois bâtons de cannelle et une coupelle de cannelle en poudre"
+    },
+    {
+      "key": "nutmeg",
+      "name": "Noix de muscade",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Noix de muscade",
+        "muscade"
+      ],
+      "subject": "deux noix de muscade entières et une petite râpe"
+    },
+    {
+      "key": "chili-flakes",
+      "name": "Piment en poudre",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Piment en poudre",
+        "piment d'espelette",
+        "piment de cayenne"
+      ],
+      "subject": "une petite coupelle de piment rouge en poudre"
+    },
+    {
+      "key": "herbes-de-provence",
+      "name": "Herbes de Provence",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Herbes de Provence"
+      ],
+      "subject": "une petite coupelle d'herbes séchées vert gris"
+    },
+    {
+      "key": "dried-oregano",
+      "name": "Origan séché",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Origan séché",
+        "origan"
+      ],
+      "subject": "une petite coupelle d'origan séché vert"
+    },
+    {
+      "key": "ras-el-hanout",
+      "name": "Ras el hanout",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Ras el hanout",
+        "mélange d'épices"
+      ],
+      "subject": "une petite coupelle de mélange d'épices orangé"
+    },
+    {
+      "key": "ground-ginger",
+      "name": "Gingembre en poudre",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Gingembre en poudre"
+      ],
+      "subject": "une petite coupelle de gingembre en poudre beige"
+    },
+    {
+      "key": "star-anise",
+      "name": "Badiane",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Badiane",
+        "anis étoilé"
+      ],
+      "subject": "trois étoiles de badiane brunes"
+    },
+    {
+      "key": "clove",
+      "name": "Clous de girofle",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Clous de girofle",
+        "clou de girofle"
+      ],
+      "subject": "un petit tas de clous de girofle bruns"
+    },
+    {
+      "key": "vanilla-pod",
+      "name": "Gousse de vanille",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Gousse de vanille",
+        "vanille"
+      ],
+      "subject": "deux gousses de vanille noires"
+    },
+    {
+      "key": "saffron",
+      "name": "Safran",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Safran"
+      ],
+      "subject": "quelques pistils de safran rouge dans une petite coupelle"
+    },
+    {
+      "key": "sesame-seed",
+      "name": "Graines de sésame",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Graines de sésame",
+        "sésame"
+      ],
+      "subject": "un petit tas de graines de sésame blondes"
+    },
+    {
+      "key": "garlic-powder",
+      "name": "Ail en poudre",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Ail en poudre",
+        "ail semoule"
+      ],
+      "subject": "une petite coupelle d'ail en poudre beige et une gousse d'ail"
+    },
+    {
+      "key": "fleur-de-sel",
+      "name": "Fleur de sel",
+      "category": "savory-grocery",
+      "source": "cooking",
+      "match": [
+        "Fleur de sel"
+      ],
+      "subject": "une petite coupelle de fleur de sel blanche en paillettes, contour net"
+    },
+    {
+      "key": "curry-paste",
+      "name": "Pâte de curry",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Pâte de curry",
+        "pâte de curry rouge",
+        "pâte de curry vert"
+      ],
+      "subject": "un petit pot de pâte de curry rouge, sans étiquette"
+    },
+    {
+      "key": "fish-sauce",
+      "name": "Sauce nuoc-mâm",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Sauce nuoc-mâm",
+        "nuoc mam",
+        "sauce poisson"
+      ],
+      "subject": "une petite bouteille de sauce ambrée claire, sans étiquette"
+    },
+    {
+      "key": "oyster-sauce",
+      "name": "Sauce d'huître",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Sauce d'huître"
+      ],
+      "subject": "une petite bouteille de sauce brune épaisse, sans étiquette"
+    },
+    {
+      "key": "teriyaki",
+      "name": "Sauce teriyaki",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Sauce teriyaki"
+      ],
+      "subject": "une petite bouteille de sauce teriyaki brune, sans étiquette"
+    },
+    {
+      "key": "rice-vinegar",
+      "name": "Vinaigre de riz",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Vinaigre de riz"
+      ],
+      "subject": "une petite bouteille de vinaigre de riz clair, sans étiquette"
+    },
+    {
+      "key": "miso",
+      "name": "Miso",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Miso",
+        "pâte miso"
+      ],
+      "subject": "un petit pot de pâte miso beige ouvert, sans étiquette"
+    },
+    {
+      "key": "tahini",
+      "name": "Tahin",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Tahin",
+        "purée de sésame",
+        "tahini"
+      ],
+      "subject": "un pot de tahin beige ouvert, sans étiquette"
+    },
+    {
+      "key": "rice-paper",
+      "name": "Galettes de riz",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Galettes de riz",
+        "feuille de riz"
+      ],
+      "subject": "une pile de galettes de riz rondes translucides"
+    },
+    {
+      "key": "nori",
+      "name": "Feuilles de nori",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Feuilles de nori",
+        "algue nori"
+      ],
+      "subject": "trois feuilles de nori vert noir"
+    },
+    {
+      "key": "sushi-rice",
+      "name": "Riz à sushi",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Riz à sushi"
+      ],
+      "subject": "un petit tas de riz rond japonais blanc cru"
+    },
+    {
+      "key": "corn-tortilla-chips",
+      "name": "Tortilla chips",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Tortilla chips",
+        "nachos"
+      ],
+      "subject": "un bol de tortilla chips triangulaires dorées"
+    },
+    {
+      "key": "canned-black-bean",
+      "name": "Haricots noirs",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Haricots noirs",
+        "haricot noir"
+      ],
+      "subject": "une boîte de conserve ouverte sans étiquette remplie de haricots noirs"
+    },
+    {
+      "key": "naan",
+      "name": "Pain naan",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Pain naan",
+        "naan"
+      ],
+      "subject": "deux pains naan dorés"
+    },
+    {
+      "key": "pita",
+      "name": "Pain pita",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Pain pita",
+        "pita"
+      ],
+      "subject": "deux pains pita ronds"
+    },
+    {
+      "key": "coconut-cream",
+      "name": "Crème de coco",
+      "category": "world-food",
+      "source": "cooking",
+      "match": [
+        "Crème de coco"
+      ],
+      "subject": "un petit bol de crème de coco blanche épaisse et une noix de coco"
+    },
+    {
+      "key": "brown-sugar",
+      "name": "Sucre roux",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Sucre roux",
+        "cassonade",
+        "sucre de canne",
+        "vergeoise"
+      ],
+      "subject": "un bol de sucre roux ambré"
+    },
+    {
+      "key": "icing-sugar",
+      "name": "Sucre glace",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Sucre glace"
+      ],
+      "subject": "un petit tas de sucre glace blanc très fin, contour net"
+    },
+    {
+      "key": "vanilla-sugar",
+      "name": "Sucre vanillé",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Sucre vanillé"
+      ],
+      "subject": "trois petits sachets de sucre vanillé unis et un peu de sucre"
+    },
+    {
+      "key": "sugar-cubes",
+      "name": "Sucre en morceaux",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Sucre en morceaux",
+        "sucre morceau"
+      ],
+      "subject": "une petite pile de morceaux de sucre blancs, contour net"
+    },
+    {
+      "key": "dry-yeast",
+      "name": "Levure de boulanger",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Levure de boulanger",
+        "levure boulangère",
+        "levure sèche"
+      ],
+      "subject": "un petit sachet uni et une coupelle de granulés de levure beige"
+    },
+    {
+      "key": "cornstarch",
+      "name": "Fécule de maïs",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Fécule de maïs",
+        "maïzena",
+        "fécule"
+      ],
+      "subject": "un petit tas de fécule blanche poudreuse et une cuillère, contour net"
+    },
+    {
+      "key": "milk-chocolate",
+      "name": "Chocolat au lait",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Chocolat au lait"
+      ],
+      "subject": "une tablette de chocolat au lait à demi déballée de son papier uni"
+    },
+    {
+      "key": "white-chocolate",
+      "name": "Chocolat blanc",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Chocolat blanc"
+      ],
+      "subject": "une tablette de chocolat blanc ivoire à demi déballée, contour net"
+    },
+    {
+      "key": "chocolate-chips",
+      "name": "Pépites de chocolat",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Pépites de chocolat"
+      ],
+      "subject": "un petit tas de pépites de chocolat noir"
+    },
+    {
+      "key": "ground-almond",
+      "name": "Poudre d'amande",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Poudre d'amande",
+        "amande en poudre"
+      ],
+      "subject": "une coupelle de poudre d'amande beige et quelques amandes"
+    },
+    {
+      "key": "almond",
+      "name": "Amandes",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Amandes",
+        "amande entière"
+      ],
+      "subject": "un petit tas d'amandes entières"
+    },
+    {
+      "key": "hazelnut",
+      "name": "Noisettes",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Noisettes"
+      ],
+      "subject": "un petit tas de noisettes"
+    },
+    {
+      "key": "walnut",
+      "name": "Noix",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Noix",
+        "cerneau de noix"
+      ],
+      "subject": "deux noix entières et quelques cerneaux"
+    },
+    {
+      "key": "pine-nut",
+      "name": "Pignons de pin",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Pignons de pin",
+        "pignon"
+      ],
+      "subject": "un petit tas de pignons de pin crème"
+    },
+    {
+      "key": "cashew",
+      "name": "Noix de cajou",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Noix de cajou"
+      ],
+      "subject": "un petit tas de noix de cajou"
+    },
+    {
+      "key": "pistachio",
+      "name": "Pistaches",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Pistaches"
+      ],
+      "subject": "un petit tas de pistaches dans leur coque"
+    },
+    {
+      "key": "raisin-dry",
+      "name": "Raisins secs",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Raisins secs",
+        "raisin sec"
+      ],
+      "subject": "un petit tas de raisins secs bruns"
+    },
+    {
+      "key": "dried-apricot",
+      "name": "Abricots secs",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Abricots secs",
+        "abricot sec"
+      ],
+      "subject": "un petit tas d'abricots secs orange"
+    },
+    {
+      "key": "dates",
+      "name": "Dattes",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Dattes"
+      ],
+      "subject": "un petit tas de dattes brunes"
+    },
+    {
+      "key": "oat-flakes",
+      "name": "Flocons d'avoine",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Flocons d'avoine",
+        "avoine"
+      ],
+      "subject": "un bol de flocons d'avoine"
+    },
+    {
+      "key": "desiccated-coconut",
+      "name": "Noix de coco râpée",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Noix de coco râpée",
+        "coco râpée"
+      ],
+      "subject": "un petit tas de noix de coco râpée blanche, contour net"
+    },
+    {
+      "key": "maple-syrup",
+      "name": "Sirop d'érable",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Sirop d'érable"
+      ],
+      "subject": "une petite bouteille de sirop d'érable ambré, sans étiquette"
+    },
+    {
+      "key": "condensed-milk",
+      "name": "Lait concentré sucré",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Lait concentré sucré",
+        "lait concentré"
+      ],
+      "subject": "une boîte de conserve ouverte sans étiquette de lait concentré crème et un filet qui coule"
+    },
+    {
+      "key": "gelatin",
+      "name": "Gélatine",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Gélatine",
+        "feuille de gélatine",
+        "agar-agar"
+      ],
+      "subject": "trois feuilles de gélatine translucides"
+    },
+    {
+      "key": "ladyfinger",
+      "name": "Biscuits à la cuillère",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Biscuits à la cuillère",
+        "boudoir"
+      ],
+      "subject": "une rangée de biscuits à la cuillère"
+    },
+    {
+      "key": "speculoos",
+      "name": "Spéculoos",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Spéculoos"
+      ],
+      "subject": "une petite pile de biscuits spéculoos bruns"
+    },
+    {
+      "key": "caramel-sauce",
+      "name": "Caramel",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Caramel",
+        "sauce caramel"
+      ],
+      "subject": "un petit pot de sauce caramel ambrée, sans étiquette"
+    },
+    {
+      "key": "vanilla-extract",
+      "name": "Arôme vanille",
+      "category": "sweet-grocery",
+      "source": "cooking",
+      "match": [
+        "Arôme vanille",
+        "extrait de vanille",
+        "arôme"
+      ],
+      "subject": "une petite bouteille d'extrait de vanille brun, sans étiquette"
+    },
+    {
+      "key": "frozen-spinach",
+      "name": "Épinards surgelés",
+      "category": "frozen",
+      "source": "cooking",
+      "match": [
+        "Épinards surgelés",
+        "épinard en branche surgelé",
+        "épinard haché surgelé"
+      ],
+      "subject": "des galets d'épinards hachés surgelés vert foncé givrés sur un sachet uni"
+    },
+    {
+      "key": "frozen-green-bean",
+      "name": "Haricots verts surgelés",
+      "category": "frozen",
+      "source": "cooking",
+      "match": [
+        "Haricots verts surgelés"
+      ],
+      "subject": "un sachet ouvert de haricots verts surgelés givrés, sachet uni"
+    },
+    {
+      "key": "frozen-mixed-veg",
+      "name": "Poêlée de légumes surgelée",
+      "category": "frozen",
+      "source": "cooking",
+      "match": [
+        "Poêlée de légumes surgelée",
+        "légumes surgelés",
+        "julienne surgelée"
+      ],
+      "subject": "un sachet ouvert de légumes mélangés surgelés givrés, sachet uni"
+    },
+    {
+      "key": "frozen-fish",
+      "name": "Poisson surgelé",
+      "category": "frozen",
+      "source": "cooking",
+      "match": [
+        "Poisson surgelé",
+        "filet de colin surgelé",
+        "filet de cabillaud surgelé"
+      ],
+      "subject": "deux filets de poisson blanc surgelés givrés"
+    },
+    {
+      "key": "frozen-prawns",
+      "name": "Crevettes surgelées",
+      "category": "frozen",
+      "source": "cooking",
+      "match": [
+        "Crevettes surgelées"
+      ],
+      "subject": "un sachet ouvert de crevettes surgelées givrées, sachet uni"
+    },
+    {
+      "key": "frozen-berries",
+      "name": "Fruits rouges surgelés",
+      "category": "frozen",
+      "source": "cooking",
+      "match": [
+        "Fruits rouges surgelés"
+      ],
+      "subject": "un sachet ouvert de fruits rouges surgelés givrés, sachet uni"
+    },
+    {
+      "key": "frozen-herbs",
+      "name": "Herbes surgelées",
+      "category": "frozen",
+      "source": "cooking",
+      "match": [
+        "Herbes surgelées",
+        "persil surgelé",
+        "ciboulette surgelée"
+      ],
+      "subject": "un petit pot d'herbes hachées surgelées givrées, sans étiquette"
+    },
+    {
+      "key": "frozen-puff",
+      "name": "Pâte feuilletée surgelée",
+      "category": "frozen",
+      "source": "cooking",
+      "match": [
+        "Pâte feuilletée surgelée"
+      ],
+      "subject": "deux carrés de pâte feuilletée surgelée givrée"
+    },
+    {
+      "key": "cider",
+      "name": "Cidre",
+      "category": "alcohol",
+      "source": "cooking",
+      "match": [
+        "Cidre"
+      ],
+      "subject": "une bouteille de cidre en verre à bouchon mécanique, sans étiquette, et une bolée"
+    },
+    {
+      "key": "port",
+      "name": "Porto",
+      "category": "alcohol",
+      "source": "cooking",
+      "match": [
+        "Porto",
+        "vin cuit"
+      ],
+      "subject": "une bouteille de porto sombre, sans étiquette, et un petit verre ambré"
+    },
+    {
+      "key": "cooking-white-wine",
+      "name": "Vin blanc sec",
+      "category": "alcohol",
+      "source": "cooking",
+      "match": [
+        "Vin blanc sec",
+        "vin blanc de cuisine"
+      ],
+      "subject": "une bouteille de vin blanc sec sans étiquette et un verre doré"
+    },
+    {
+      "key": "rum",
+      "name": "Rhum",
+      "category": "alcohol",
+      "source": "cooking",
+      "match": [
+        "Rhum"
+      ],
+      "subject": "une bouteille de rhum ambré, sans étiquette"
+    }
+  ]
+}
