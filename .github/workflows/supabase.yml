@@ -95,6 +95,9 @@ jobs:
       - name: Catalogue de départ conforme à shared/catalog et au classifieur
         run: deno run --allow-read scripts/check-starter-catalog.ts
 
+      - name: Photos du catalogue en WebP 512 et 256 px, une par entrée (#182)
+        run: deno run --allow-read scripts/check-photos.ts
+
       - name: Termes refusés conformes à shared/catalog, sans faux positif connu (#138)
         run: deno run --allow-read scripts/check-blocked-terms.ts
 
