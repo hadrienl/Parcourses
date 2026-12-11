@@ -630,6 +630,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let app = launch(
       reset: true, launchArguments: arguments, dark: dark,
       settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"])
+    // Accueil « Marché » (#202) avec ses menus : en-tête, « Ce soir », semaine.
+    XCTAssertTrue(app.descendants(matching: .any)["tonightDish"].waitForExistence(timeout: 15))
+    audit(app, "accueil\(suffix)")
     let menus = app.buttons["menusCalendar"]
     XCTAssertTrue(menus.waitForExistence(timeout: 15))
     menus.tap()
@@ -739,6 +742,27 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   func testAuditListsIncreasedContrast() {
     auditLists(arguments: [], suffix: "-contraste", settings: Self.increaseContrast)
+  }
+
+  /// Accueil « Marché » avec ses menus (#202), en Contraste augmenté : variantes `high` des jetons `kitchen`.
+  @MainActor
+  private func auditHomeIncreasedContrast(dark: Bool) {
+    let settings = Self.increaseContrast.merging([
+      "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh",
+    ]) { _, new in new }
+    let app = launch(reset: true, dark: dark, settings: settings)
+    XCTAssertTrue(app.descendants(matching: .any)["tonightDish"].waitForExistence(timeout: 15))
+    audit(app, "accueil-contraste\(dark ? "-sombre" : "")")
+  }
+
+  @MainActor
+  func testAuditHomeIncreasedContrast() {
+    auditHomeIncreasedContrast(dark: false)
+  }
+
+  @MainActor
+  func testAuditHomeIncreasedContrastDark() {
+    auditHomeIncreasedContrast(dark: true)
   }
 
   @MainActor

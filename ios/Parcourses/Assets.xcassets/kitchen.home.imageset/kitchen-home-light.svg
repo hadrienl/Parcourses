@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+<!-- kitchen.illustration.home, direction Marché, light (#202) -->
+<path fill="none" stroke="#7A4E2D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M32 50 C32 16 88 16 88 50"/>
+<rect fill="#6BA368" x="74" y="14" width="9" height="40" rx="4" transform="rotate(18 78 34)"/>
+<path fill="#6BA368" d="M86 14 q10 -6 14 2 q-8 2 -12 8z"/>
+<ellipse fill="#F2B544" cx="44" cy="40" rx="20" ry="7" transform="rotate(-28 44 40)"/>
+<circle fill="#E4572E" cx="60" cy="44" r="11"/><path fill="#6BA368" d="M56 34 l4 3 l4 -3 l-1 4 l-3 1z"/>
+<circle fill="#E4572E" cx="76" cy="47" r="8"/>
+<path fill="#C98B4A" d="M18 48 H102 L94 84 H26 Z"/>
+<path fill="none" stroke="#7A4E2D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M24 60 H96 M27 72 H93"/>
+<path fill="#6BA368" d="M100 70 q10 -10 16 -4 q-6 8 -16 4z"/>
+</svg>

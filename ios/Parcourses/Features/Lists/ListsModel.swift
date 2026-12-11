@@ -9,6 +9,13 @@ struct ListSummary: Identifiable, Equatable {
   let total: Int
   /// Mon rôle et les participants (#87, lot 87.4).
   var access = ListAccess()
+  /// Dernière modification de la liste ou d'un de ses articles : choix des courses en cours de l'accueil (#202).
+  var lastActivity = Date.distantPast
+  /// Libellés des prochains articles à prendre, dans l'ordre de la liste, au plus `upcomingLimit` (#202).
+  var upcoming: [String] = []
+
+  /// Articles cochés.
+  var checked: Int { total - remaining }
 
   /// Badge de la ligne : « LECTURE SEULE » pour un lecteur, « PARTAGÉE » pour une autre liste partagée.
   var badge: SharingBadge.Kind? {
@@ -79,6 +86,9 @@ final class ListsModel {
     load()
   }
 
+  /// Nombre de prochains articles montrés par la carte des courses en cours.
+  static let upcomingLimit = 3
+
   /// Vrai si le nom saisi peut être enregistré.
   static func isValid(name: String) -> Bool {
     cleaned(name) != nil
@@ -86,9 +96,12 @@ final class ListsModel {
 
   private func summary(of list: ShoppingList) throws -> ListSummary {
     let items = try repository.items(listId: list.id)
+    let toBuy = items.filter { $0.checkedAt == nil }
     return ListSummary(
-      id: list.id, name: list.name, remaining: items.count { $0.checkedAt == nil }, total: items.count,
-      access: ListAccess(list: list, me: accountId()))
+      id: list.id, name: list.name, remaining: toBuy.count, total: items.count,
+      access: ListAccess(list: list, me: accountId()),
+      lastActivity: items.map(\.updatedAt).reduce(list.updatedAt, max),
+      upcoming: toBuy.prefix(Self.upcomingLimit).map(\.label))
   }
 
   private static func cleaned(_ name: String) -> String? {

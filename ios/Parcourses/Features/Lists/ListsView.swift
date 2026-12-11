@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Écran Listes : état vide, création, renommage, suppression.
+/// Accueil (#202, lot 2, direction « Marché ») : en-tête du jour, plat du soir et semaine (menus d'un compte e-mail),
+/// courses en cours, puis les listes : état vide, création, renommage, suppression. Racine de la pile, inchangée.
 struct ListsView: View {
   @State private var model: ListsModel
   let onOpen: (UUID) -> Void
@@ -13,6 +14,10 @@ struct ListsView: View {
   @State private var nameInput = ""
   var menusModel: MenusModel?
   @State private var showsMenus = false
+  /// Plat du soir ouvert depuis la carte « Ce soir », en cuisine.
+  @State private var cooking: MenuEntry?
+  /// Hauteur du contenu de la carte des listes, qui ne défile pas d'elle-même.
+  @State private var listsHeight: CGFloat = 0
   @State private var showsAbout = false
   @State private var showsAccount = false
   @State private var signIn: AccountLink?
@@ -35,9 +40,16 @@ struct ListsView: View {
 
   var body: some View {
     content
-      .ticketBackground()
+      .scrollContentBackground(.hidden)
+      .background(Kitchen.canvas)
+      .tint(Kitchen.accent)
+      // Titre gardé pour la pile (retour depuis une liste), masqué en tête : l'en-tête du jour le remplace.
       .navigationTitle("Mes listes")
+      .navigationBarTitleDisplayMode(.inline)
       .toolbar {
+        ToolbarItem(placement: .principal) {
+          Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+        }
         // Bouton compte, visible dans tous les états (#108).
         if let account, account.isAvailable {
           ToolbarItem(placement: .topBarLeading) { accountButton(account) }
@@ -53,9 +65,12 @@ struct ListsView: View {
             .accessibilityIdentifier("about")
         }
       }
-      .onChange(of: account?.kind) { _, _ in showsMenus = false }
-      .onChange(of: account?.isSigningOut) { _, active in if active == true { showsMenus = false } }
-      .onReceive(NotificationCenter.default.publisher(for: .accountDeletionDidBegin)) { _ in showsMenus = false }
+      .onChange(of: account?.kind) { _, _ in
+        closeMenus()
+        loadMenus()
+      }
+      .onChange(of: account?.isSigningOut) { _, active in if active == true { closeMenus() } }
+      .onReceive(NotificationCenter.default.publisher(for: .accountDeletionDidBegin)) { _ in closeMenus() }
       .sheet(isPresented: $showsMenus) {
         if let menusModel {
           MenusView(model: menusModel) { id in
@@ -63,6 +78,9 @@ struct ListsView: View {
             onOpen(id)
           }
         }
+      }
+      .sheet(item: $cooking) { entry in
+        RecipeDetail(entry: entry, mode: .cooking, store: menusModel?.progressStore)
       }
       .sheet(isPresented: $showsAbout) { AboutView() }
       .sheet(isPresented: $showsAccount) {
@@ -85,8 +103,14 @@ struct ListsView: View {
       .safeAreaInset(edge: .bottom) { createButton }
       .opaqueBottomBar()
       // Relancé à chaque retour sur l'écran, pour des compteurs à jour.
-      .task { model.load() }
-      .onReceive(NotificationCenter.default.publisher(for: .syncDidChangeData)) { _ in model.load() }
+      .task {
+        model.load()
+        loadMenus()
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .syncDidChangeData)) { _ in
+        model.load()
+        loadMenus()
+      }
       .sheet(item: $members) { members in
         if let sharing { ShareListSheet(model: members, center: sharing) }
       }
@@ -179,26 +203,102 @@ struct ListsView: View {
 
   private var invitations: [ReceivedInvitation] { sharing?.invitations ?? [] }
 
-  @ViewBuilder private var content: some View {
-    if model.lists.isEmpty && invitations.isEmpty {
-      EmptyState(title: "Aucune liste", systemImage: "cart", description: emptyDescription)
-    } else {
-      List {
-        invitationsEntry
-        ForEach(model.lists) { list in
+  /// Menus d'un compte e-mail, avec au moins un calendrier : sections « Ce soir » et « Cette semaine ». Un compte
+  /// anonyme n'a pas de menus ; son instantané, d'un compte précédent, n'est pas montré.
+  private var menusSnapshot: MenusModel? {
+    guard let menusModel, account?.kind != .anonymous, !menusModel.snapshot.calendars.isEmpty else { return nil }
+    return menusModel
+  }
+
+  /// Défilement stable (`ScrollView`) : en-tête, cartes, puis les listes. Une `List` qui porterait tout l'écran
+  /// recrée ses cellules sorties de l'écran quand le texte grandit, et l'audit Dynamic Type les rejette. Seules les
+  /// lignes des listes restent dans une `List` (balayage natif « Supprimer »), sans défilement propre et à la hauteur de
+  /// son contenu : toutes ses cellules restent dans son cadre.
+  private var content: some View {
+    let now = Date.now
+    return ScrollView {
+      VStack(alignment: .leading, spacing: Space.s) {
+        HomeHeader(date: now)
+          .padding(.top, Space.xs)
+        if let menus = menusSnapshot {
+          let today = HomeSummary.dayString(now)
+          TonightCard(
+            dishes: HomeSummary.tonight(in: menus.snapshot, calendarId: menus.selected, day: today),
+            onCook: { cooking = $0 }, onMenus: { showsMenus = true }
+          )
+          .kitchenCard()
+          HomeSectionTitle(title: "Cette semaine") {
+            Button("Menus") { showsMenus = true }
+              .font(.subheadline.weight(.semibold))
+              .foregroundStyle(Kitchen.accent)
+              .frame(minHeight: TicketMetrics.touchMin)
+              .contentShape(Rectangle())
+              .accessibilityLabel("Ouvrir les menus")
+              .accessibilityIdentifier("homeMenus")
+          }
+          .padding(.top, Space.xs)
+          WeekStrip(days: HomeSummary.week(containing: now, snapshot: menus.snapshot, calendarId: menus.selected))
+            .kitchenCard()
+        }
+        if let current = HomeSummary.currentShopping(model.lists) {
+          HomeSectionTitle(title: "Courses en cours")
+            .padding(.top, Space.xs)
           Button {
-            onOpen(list.id)
+            onOpen(current.id)
           } label: {
-            row(list)
+            ShoppingCard(list: current).kitchenCard()
           }
           .buttonStyle(.plain)
-          .ticketRow()
-          .swipeActions(edge: .trailing, allowsFullSwipe: false) { actions(for: list) }
-          .contextMenu { actions(for: list) }
+          .accessibilityIdentifier("currentShopping")
         }
+        HomeSectionTitle(title: "Mes listes")
+          .padding(.top, Space.xs)
+        listsCard
       }
-      .listStyle(.plain)
+      .padding(.horizontal, Space.m)
+      .padding(.bottom, Space.m)
     }
+  }
+
+  /// Carte des listes : `List` simple, sans défilement, haute de tout son contenu.
+  private var listsCard: some View {
+    List {
+      invitationsEntry
+      if model.lists.isEmpty && invitations.isEmpty {
+        VStack(alignment: .leading, spacing: 4) {
+          Text("Aucune liste")
+            .font(Kitchen.Font.dishName)
+            .foregroundStyle(Kitchen.ink)
+          Text(emptyDescription)
+            .font(Kitchen.Font.meta)
+            .foregroundStyle(Kitchen.inkMuted)
+        }
+        .padding(.vertical, Space.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .kitchenRow()
+      }
+      ForEach(model.lists) { list in
+        Button {
+          onOpen(list.id)
+        } label: {
+          row(list)
+        }
+        .buttonStyle(.plain)
+        .kitchenRow()
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) { actions(for: list) }
+        .contextMenu { actions(for: list) }
+      }
+    }
+    .listStyle(.plain)
+    .scrollContentBackground(.hidden)
+    .contentMargins(.vertical, 0, for: .scrollContent)
+    .scrollDisabled(true)
+    .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentSize.height }) { _, height in
+      listsHeight = height
+    }
+    .frame(height: max(listsHeight, TicketMetrics.rowMin))
+    .background(Kitchen.card)
+    .clipShape(RoundedRectangle(cornerRadius: Kitchen.Radius.card, style: .continuous))
   }
 
   /// Compte anonyme : l'invitation attend une connexion avec l'adresse qui l'a reçue (§1.2).
@@ -215,30 +315,29 @@ struct ListsView: View {
     if let sharing, invitations.count == 1, let invitation = invitations.first {
       VStack(alignment: .leading, spacing: Space.xs) {
         Text("Invitations (1)")
-          .font(TicketFont.aisle)
-          .tracking(TicketFont.aisleTracking)
+          .font(Kitchen.Font.kicker)
           .textCase(.uppercase)
-          .foregroundStyle(Palette.inkMuted)
+          .foregroundStyle(Kitchen.inkMuted)
           .accessibilityAddTraits(.isHeader)
         InvitationCard(model: sharing.makeCard(for: invitation), onOpen: onOpen, showsSectionTitle: false)
           .id(invitation.id)
       }
       .padding(.vertical, Space.s)
-      .ticketRow()
+      .kitchenRow()
     } else if invitations.count > 1 {
       Button(action: onInvitations) {
         HStack {
           Label("Invitations (\(invitations.count))", systemImage: "envelope")
-            .font(TicketFont.item.weight(.bold))
-            .foregroundStyle(Palette.ink)
+            .font(Kitchen.Font.dishName)
+            .foregroundStyle(Kitchen.ink)
           Spacer()
-          Image(systemName: "chevron.right").foregroundStyle(Palette.inkMuted).accessibilityHidden(true)
+          Image(systemName: "chevron.right").foregroundStyle(Kitchen.inkMuted).accessibilityHidden(true)
         }
         .frame(minHeight: 56)
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .ticketRow()
+      .kitchenRow()
       .accessibilityIdentifier("invitationsEntry")
     }
   }
@@ -261,27 +360,23 @@ struct ListsView: View {
   }
 
   private func row(_ list: ListSummary) -> some View {
-    VStack(spacing: 0) {
-      HStack(spacing: Space.s) {
-        VStack(alignment: .leading, spacing: 2) {
-          Text(list.name).font(TicketFont.item.weight(.bold)).foregroundStyle(Palette.ink)
-          Text(list.subtitle).font(TicketFont.meta).foregroundStyle(Palette.inkMuted)
-          if let badge = list.badge {
-            HStack(spacing: Space.xs) {
-              SharingBadge(kind: badge)
-              if list.access.isShared { AvatarStack(labels: list.access.pillLabels, size: 22) }
-            }
-            .padding(.top, 4)
+    HStack(spacing: Space.s) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(list.name).font(Kitchen.Font.dishName).foregroundStyle(Kitchen.ink)
+        Text(list.subtitle).font(Kitchen.Font.meta).foregroundStyle(Kitchen.inkMuted)
+        if let badge = list.badge {
+          HStack(spacing: Space.xs) {
+            SharingBadge(kind: badge)
+            if list.access.isShared { AvatarStack(labels: list.access.pillLabels, size: 22) }
           }
+          .padding(.top, 4)
         }
-        Spacer()
-        Image(systemName: "chevron.right").foregroundStyle(Palette.inkMuted).accessibilityHidden(true)
       }
-      .padding(.vertical, Space.s)
-      .frame(minHeight: TicketMetrics.rowMin)
-      // Filet pointillé du ticket entre deux listes.
-      DottedRule()
+      Spacer()
+      Image(systemName: "chevron.right").foregroundStyle(Kitchen.inkMuted).accessibilityHidden(true)
     }
+    .padding(.vertical, Space.s)
+    .frame(minHeight: TicketMetrics.rowMin)
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
     // Liste partagée : libellé de la maquette ; sinon le libellé combiné, inchangé.
@@ -296,10 +391,22 @@ struct ListsView: View {
       Label("Nouvelle liste", systemImage: "plus")
         .frame(maxWidth: .infinity)
     }
-    .prominentButton()
+    .kitchenButton(.primary)
     // Bouton plein flottant, dans la zone du pouce : pas de barre derrière lui.
     .padding(.horizontal, Space.m)
     .padding(.bottom, Space.xs)
+  }
+
+  private func closeMenus() {
+    showsMenus = false
+    cooking = nil
+  }
+
+  /// Menus de l'accueil : relus à l'arrivée, à chaque synchronisation et au changement de compte. Pas pour un compte
+  /// anonyme, qui n'en a pas.
+  private func loadMenus() {
+    guard let menusModel, account?.kind != .anonymous else { return }
+    Task { await menusModel.load() }
   }
 
   private var errorIsPresented: Binding<Bool> {
