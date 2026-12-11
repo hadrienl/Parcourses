@@ -161,7 +161,7 @@ struct MenusView: View {
         Button("Créer") { Task { _ = await model.perform("calendar_create", ["name": name]) } }
         Button("Annuler", role: .cancel) {}
       }
-      .sheet(item: $detail) { MenuRecipeView(entry: $0) }
+      .sheet(item: $detail) { RecipeDetail(entry: $0, mode: .cooking, store: model.progressStore) }
       .sheet(isPresented: $sharing) { sharingSheet }
       .sheet(isPresented: $period) { periodSheet }
       .sheet(isPresented: $agents) { agentsSheet }
@@ -262,28 +262,6 @@ struct MenusView: View {
             }
           }
         }
-    }
-  }
-}
-
-private struct MenuRecipeView: View {
-  let entry: MenuEntry
-  @Environment(\.dismiss) private var dismiss
-  var body: some View {
-    NavigationStack {
-      List {
-        Text(entry.servings.map { "\($0.formatted()) parts" } ?? "Quantités pour une personne · parts à préciser")
-        Section("Ingrédients") {
-          ForEach(Array(entry.recipe.recipeIngredient.enumerated()), id: \.offset) { _, i in
-            LabeledContent(i.name, value: "\((i.value * (entry.servings ?? 1)).formatted()) \(i.unit)")
-          }
-        }
-        Section("Préparation") {
-          ForEach(Array(entry.recipe.recipeInstructions.enumerated()), id: \.offset) { index, step in
-            Text("\(index + 1). \(step.text)")
-          }
-        }
-      }.navigationTitle(entry.recipe.name).toolbar { Button("Fermer") { dismiss() } }
     }
   }
 }

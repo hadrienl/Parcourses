@@ -21,8 +21,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     "quickEntry", "shoppingEntry", "finish", "undo", "undoMessage", "allChecked", "suggestion", "addItem",
   ]
 
-  /// Boutons « OK » des feuilles, en `.confirmationAction` (exception 1 bis).
-  private static let sheetConfirmButtons: Set<String> = ["closeAbout", "closeAccount", "closeSupportAddress"]
+  /// Boutons « OK » des feuilles, en `.confirmationAction`, et « Fermer » de la recette (#184), en
+  /// `.cancellationAction`, même capsule de verre (exception 1 bis).
+  private static let sheetConfirmButtons: Set<String> = [
+    "closeAbout", "closeAccount", "closeSupportAddress", "closeRecipe",
+  ]
 
   /// Attribution OpenStreetMap, pied de page du choix du magasin : elle reste auditée.
   fileprivate static let pickerFooter = "osmAttribution"
@@ -372,7 +375,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   /// iOS 26.5 et 27.0 : le test dépasse son délai).
   @MainActor
   private func audit(
-    _ app: XCUIApplication, _ screen: String, modal: Bool = false, file: StaticString = #filePath, line: UInt = #line
+    _ app: XCUIApplication, _ screen: String, modal: Bool = false,
+    passes: [(name: String, types: XCUIAccessibilityAuditType)] = auditPasses, file: StaticString = #filePath,
+    line: UInt = #line
   ) {
     // Chauffe d'abord : son audit Dynamic Type remet la taille du texte en place, la pause qui suit laisse la mise en
     // page se stabiliser avant le relevé de l'écran.
@@ -388,7 +393,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // 2 quater : un constat (iOS 18 et 26). 2 sexies : un constat (iOS 27.2). 2 quinquies : sans quota, le nombre
     // varie d'une exécution à l'autre.
     var veiledTextQuota = state.alertIsShown ? Int.max : state.itemSheetIsShown || state.remainingSheetVeilsList ? 1 : 0
-    for (pass, types) in Self.auditPasses {
+    for (pass, types) in passes {
       // Une passe qui dépasse son délai est relancée une fois, après une pause, et seulement sur ce code : tout
       // autre échec, ou un second dépassement, fait échouer le test. Les résultats d'un essai expiré sont jetés.
       for attempt in 1...2 {
@@ -617,6 +622,61 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   func testAuditAccountDark() {
     auditAccount(arguments: [], suffix: "-sombre", dark: true)
+  }
+
+  /// Recette ouverte depuis l'écran Menus, en cuisine (#184) : cases, étape en cours, carte de fin. Feuille modale.
+  @MainActor
+  private func auditRecipe(arguments: [String], suffix: String, dark: Bool = false) {
+    let app = launch(
+      reset: true, launchArguments: arguments, dark: dark,
+      settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"])
+    let menus = app.buttons["menusCalendar"]
+    XCTAssertTrue(menus.waitForExistence(timeout: 15))
+    menus.tap()
+    let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
+    reveal(meal, in: app)
+    meal.tap()
+    let first = app.switches["recipe.ingredient.0"]
+    XCTAssertTrue(first.waitForExistence(timeout: 15))
+    first.tap()
+    let step = app.switches["recipe.step.0"]
+    reveal(step, in: app)
+    step.tap()
+    // Retour en haut de la feuille : sur iOS 18, une liste défilée laisse son contenu sous la barre de navigation
+    // translucide, et l'audit y mesure des pixels mélangés (« Fermer » et en-tête de section en « Contrast failed », AX5,
+    // run 48417395874). Audit complet ici.
+    let sheet = app.descendants(matching: .any)["recipeDetail"]
+    // Cherché dans la feuille seule : l'écran Menus dessous affiche aussi « 2 parts » (carte du repas), et la requête
+    // ambiguë n'était jamais « hittable » quand les animations sont coupées (#201) ; les gestes fermaient la feuille.
+    let top = sheet.staticTexts["2 parts"]
+    for _ in 0..<6 where sheet.exists && !(top.exists && top.isHittable) { sheet.swipeDown(velocity: .slow) }
+    // Un geste de trop vers le bas ferme la feuille : l'audit passerait alors sur l'écran Menus.
+    XCTAssertTrue(sheet.exists, "feuille de recette fermée avant l'audit")
+    audit(app, "recette\(suffix)", modal: true)
+    // En AX5, l'étape en cours est hors écran en haut de la feuille : second audit, limité au rognage et au Dynamic
+    // Type, sur cette étape (« Étape 2 » et « En cours », rognés sur iOS 18 avant leur passage en colonne). Le
+    // contraste, faussé sous la barre translucide quand la liste est défilée, n'y est pas mesuré.
+    let current = app.switches["recipe.step.1"]
+    reveal(current, in: app)
+    XCTAssertTrue(current.isHittable, "étape en cours hors écran")
+    audit(
+      app, "recette-etape-en-cours\(suffix)", modal: true,
+      passes: Self.auditPasses.filter { !$0.types.intersection([.dynamicType, .textClipped]).isEmpty })
+  }
+
+  @MainActor
+  func testAuditRecipe() {
+    auditRecipe(arguments: [], suffix: "")
+  }
+
+  @MainActor
+  func testAuditRecipeAX5() {
+    auditRecipe(arguments: Self.ax5, suffix: "-ax5")
+  }
+
+  @MainActor
+  func testAuditRecipeDark() {
+    auditRecipe(arguments: [], suffix: "-sombre", dark: true)
   }
 
   /// Purge qui échoue toujours (#129) : bandeau « Changement de compte inachevé » de l'écran Compte, puis alerte de la

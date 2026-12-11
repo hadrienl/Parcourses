@@ -96,8 +96,14 @@ Coches locales à l'appareil, par repas (`entryId`) et `revision`, sans serveur.
 
 | Sujet | iOS | Android |
 | --- | --- | --- |
-| Vecteurs et référence | ⏳ | ✅ |
-| Cases, étape en cours, Recommencer / Annuler, écran allumé | ⏳ | ✅ |
+| Vecteurs et référence | ✅ (`RecipeProgressTests`) | ✅ |
+| Cases, étape en cours, Recommencer / Annuler, écran allumé | ✅ | ✅ |
+| Très grand texte : résumé, en-têtes de section, case au-dessus du texte et « En cours » en colonne | ✅ (rognage constaté en AX5 sur iOS 18, écran de 414 pt) | ⏳ mêmes `Row`, risque de rognage à 200 % à vérifier |
+| Surlignage de l'étape en cours : carte à part, à coins arrondis, en retrait (maquette #185, `.step.cur`) | ✅ rayon 16 continu, 10 pt en dehors du contenu, dans la carte des étapes (avant : `listRowBackground` bord à bord, coins carrés hors de la carte) | ✅ `RoundedCornerShape(radius × 2)`, marge verticale 4 dp ; pas de carte autour des étapes, donc rien à dépasser |
+
+Écarts de nommage : le dépôt iOS lit les coches par `progress(for:)` (Android `progressFor`) et `prune(keeping:)` ; `currentStepIndex(stepCount:)` et `isFinished(stepCount:)` sont des fonctions sur iOS. Identifiants de test : iOS `recipe.ingredient.<i>`, `recipe.step.<i>`, `recipe.finished`, `recipe.reset`, `recipe.undo` (convention pointée des identifiants d'accessibilité iOS) ; Android `recipe_ingredient_<i>`, `recipe_step_<i>`, `recipe_finished`, `recipe_more`.
+
+Écarts iOS avec la maquette (#185) : étapes faites en gris secondaire, sans opacité à 50 % (le gris secondaire à demi-opacité échoue à l'audit de contraste) ; note de la carte de fin au vouvoiement ; pas de durée ni d'ingrédients dans l'étape en cours (#180 lot 3), pas de photo (#182).
 
 Écarts Android avec la maquette (#185) : note de la carte de fin « Les coches restent jusqu’à « Recommencer ». » (au lieu du tutoiement, l’app vouvoie) ; pas de durée ni d’ingrédients dans l’étape en cours tant que #180 lot 3 n’est pas livré ; pas de photo (#182).
 

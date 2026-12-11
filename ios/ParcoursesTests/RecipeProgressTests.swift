@@ -1,0 +1,221 @@
+import Foundation
+import Testing
+
+@testable import Parcourses
+
+private final class RecipeProgressBundleToken {}
+
+/// Fichier de `shared/test-vectors/recipe-progress/`, copié dans le bundle de test.
+nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertible {
+  let name: String
+  let data: Data
+  var testDescription: String { name }
+
+  static let all: [RecipeProgressVectorFile] = {
+    guard
+      let directory = Bundle(for: RecipeProgressBundleToken.self).url(
+        forResource: "recipe-progress", withExtension: nil),
+      let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+    else { return [] }
+    return files.filter { $0.pathExtension == "json" }
+      .sorted { $0.lastPathComponent < $1.lastPathComponent }
+      .compactMap { url in
+        (try? Data(contentsOf: url)).map { RecipeProgressVectorFile(name: url.lastPathComponent, data: $0) }
+      }
+  }()
+}
+
+/// Cases de recette (#184) : vecteurs communs avec Android, dépôt `RecipeProgressStore`, règle de l'écran allumé.
+@MainActor struct RecipeProgressTests {
+  private let defaults: UserDefaults
+  private let account = UUID()
+
+  init() throws {
+    let suite = "RecipeProgressTests.\(UUID())"
+    defaults = try #require(UserDefaults(suiteName: suite))
+    defaults.removePersistentDomain(forName: suite)
+  }
+
+  private func entry(
+    id: UUID = UUID(), revision: Int? = 1, ingredients: Int = 3, steps: Int = 3
+  ) -> MenuEntry {
+    MenuEntry(
+      id: id, calendarId: UUID(), date: "2026-12-09", position: 0, servings: 2,
+      recipe: MenuRecipe(
+        name: "Spaghetti bolognaise",
+        recipeIngredient: (0..<ingredients).map {
+          MenuIngredient(name: "Ingrédient \($0)", value: 100, unitCode: "GRM")
+        },
+        recipeInstructions: (0..<steps).map { MenuStep(text: "Étape \($0)") }),
+      ready: false, shoppingOutdated: false, revision: revision)
+  }
+
+  private func store() -> RecipeProgressStore { RecipeProgressStore(accountId: account, defaults: defaults) }
+
+  // MARK: - Vecteurs
+
+  /// Toutes les fonctions des vecteurs sont prises en charge : un fichier ajouté doit l'être des deux côtés.
+  @Test func everyFunctionOfTheVectorsIsKnown() throws {
+    let functions = try RecipeProgressVectorFile.all.map { file in
+      let object = try #require(try JSONSerialization.jsonObject(with: file.data) as? [String: Any])
+      #expect(object["format_version"] as? Int == 1, "\(file.name)")
+      return try #require(object["function"] as? String)
+    }
+    #expect(Set(functions) == ["recipeProgress", "pruneProgress"])
+  }
+
+  @Test(arguments: RecipeProgressVectorFile.all)
+  func vectorFileMatches(_ file: RecipeProgressVectorFile) throws {
+    let object = try #require(try JSONSerialization.jsonObject(with: file.data) as? [String: Any])
+    let cases = try #require(object["cases"] as? [[String: Any]])
+    #expect(!cases.isEmpty)
+    for testCase in cases {
+      let name = testCase["name"] as? String ?? "?"
+      let input = try #require(testCase["input"] as? [String: Any])
+      switch object["function"] as? String {
+      case "recipeProgress": try replayProgress(name, input, try #require(testCase["expected"] as? [String: Any]))
+      case "pruneProgress": try replayPrune(name, input, try #require(testCase["expected"] as? [String]))
+      default: Issue.record("fonction inconnue dans \(file.name)")
+      }
+    }
+  }
+
+  /// `recipeProgress` : actions rejouées par le dépôt, comme la feuille de recette. « Annuler » garde l'état d'avant
+  /// « Recommencer » tant que la feuille reste ouverte ; une réouverture (`open`) le perd.
+  private func replayProgress(_ name: String, _ input: [String: Any], _ expected: [String: Any]) throws {
+    let stepCount = try #require(input["stepCount"] as? Int)
+    let actions = try #require(input["actions"] as? [[String: Any]])
+    let id = UUID()
+    let store = RecipeProgressStore(accountId: UUID(), defaults: defaults)
+    var current = entry(id: id, revision: try #require(input["revision"] as? Int), ingredients: 10, steps: stepCount)
+    var progress = store.progress(for: current)
+    var undo: RecipeProgress?
+    for action in actions {
+      switch action["action"] as? String {
+      case "toggleIngredient": progress = store.toggleIngredient(try #require(action["index"] as? Int), in: current)
+      case "toggleStep": progress = store.toggleStep(try #require(action["index"] as? Int), in: current)
+      case "reset":
+        undo = store.reset(current)
+        progress = store.progress(for: current)
+      case "undoReset":
+        if let undo { store.restore(undo) }
+        undo = nil
+        progress = store.progress(for: current)
+      case "open":
+        undo = nil
+        current = entry(
+          id: id, revision: try #require(action["revision"] as? Int), ingredients: 10, steps: stepCount)
+        progress = store.progress(for: current)
+      default: Issue.record("action inconnue : \(action) (\(name))")
+      }
+    }
+    #expect(progress.revision == expected["revision"] as? Int, "\(name)")
+    #expect(progress.checkedIngredients == expected["checkedIngredients"] as? [Int], "\(name)")
+    #expect(progress.checkedSteps == expected["checkedSteps"] as? [Int], "\(name)")
+    #expect(progress.currentStepIndex(stepCount: stepCount) == expected["currentStepIndex"] as? Int, "\(name)")
+    #expect(progress.isFinished(stepCount: stepCount) == expected["isFinished"] as? Bool, "\(name)")
+  }
+
+  /// `pruneProgress` : repas désignés par des noms, un identifiant par nom ; ceux qui gardent leurs coches, triés.
+  private func replayPrune(_ name: String, _ input: [String: Any], _ expected: [String]) throws {
+    let stored = try #require(input["stored"] as? [String])
+    let keeping = try #require(input["keeping"] as? [String])
+    var ids: [String: UUID] = [:]
+    for meal in Set(stored + keeping) { ids[meal] = UUID() }
+    let store = RecipeProgressStore(accountId: UUID(), defaults: defaults)
+    let meals = Dictionary(uniqueKeysWithValues: ids.map { ($0.key, entry(id: $0.value)) })
+    for meal in stored { if let m = meals[meal] { store.toggleStep(0, in: m) } }
+    store.prune(keeping: Set(keeping.compactMap { ids[$0] }))
+    let left = meals.filter { !store.progress(for: $0.value).isEmpty }.keys.sorted()
+    #expect(left == expected, "\(name)")
+  }
+
+  // MARK: - Dépôt
+
+  @Test func checksSurviveANewStoreInstance() {
+    let meal = entry()
+    store().toggleIngredient(2, in: meal)
+    store().toggleStep(0, in: meal)
+    let reopened = store().progress(for: meal)
+    #expect(reopened.checkedIngredients == [2])
+    #expect(reopened.checkedSteps == [0])
+    #expect(reopened.currentStepIndex(stepCount: 3) == 1)
+  }
+
+  @Test func checksBelongToTheMealNotTheRecipe() {
+    let monday = entry()
+    let tuesday = entry()
+    store().toggleStep(0, in: monday)
+    #expect(store().progress(for: tuesday).isEmpty)
+  }
+
+  @Test func checksAreStoredPerAccountUnderTheMenusPrefix() throws {
+    store().toggleStep(0, in: entry())
+    let key = RecipeProgressStore.key(accountId: account)
+    #expect(key == "menus.progress.\(account)")
+    let data = try #require(defaults.data(forKey: key))
+    let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: [String: Any]])
+    let row = try #require(json.values.first)
+    #expect(Set(row.keys) == ["entryId", "revision", "checkedIngredients", "checkedSteps", "updatedAt"])
+    #expect(RecipeProgressStore(accountId: UUID(), defaults: defaults).progress(for: entry()).isEmpty)
+  }
+
+  @Test func modifiedRecipeClearsTheStoredChecks() {
+    let id = UUID()
+    store().toggleStep(1, in: entry(id: id, revision: 1))
+    #expect(store().progress(for: entry(id: id, revision: 2)).isEmpty)
+    // Effacées pour de bon : revenir à la revision 1 ne les ramène pas.
+    #expect(store().progress(for: entry(id: id, revision: 1)).isEmpty)
+  }
+
+  @Test func resetReturnsThePreviousStateForUndo() {
+    let meal = entry()
+    store().toggleIngredient(0, in: meal)
+    store().toggleStep(0, in: meal)
+    let previous = store().reset(meal)
+    #expect(store().progress(for: meal).isEmpty)
+    store().restore(previous)
+    #expect(store().progress(for: meal) == previous)
+  }
+
+  @Test func pruneKeepsOnlyMealsOfTheSnapshotWithoutTimeLimit() {
+    let old = Date.now.addingTimeInterval(-30 * 86_400)
+    let kept = entry()
+    let removed = entry()
+    let stale = RecipeProgressStore(accountId: account, defaults: defaults, now: { old })
+    stale.toggleStep(0, in: kept)
+    stale.toggleStep(0, in: removed)
+    store().prune(keeping: [kept.id])
+    #expect(store().progress(for: kept).checkedSteps == [0])
+    #expect(store().progress(for: removed).isEmpty)
+  }
+
+  @Test func uncheckingEverythingRemovesTheRow() {
+    let meal = entry()
+    store().toggleStep(0, in: meal)
+    store().toggleStep(0, in: meal)
+    #expect(defaults.data(forKey: RecipeProgressStore.key(accountId: account)) == nil)
+  }
+
+  // MARK: - Modèle et écran
+
+  @Test func entryDecodesRevisionAndToleratesOldCaches() throws {
+    let base = """
+      {"id":"00000000-0184-4000-8000-000000000001","calendar_id":"00000000-0184-4000-8000-000000000002",
+      "date":"2026-12-09","position":0,"servings":4,"ready":false,"shopping_outdated":false,
+      "recipe":{"name":"Soupe","recipeIngredient":[],"recipeInstructions":[]}
+      """
+    let fresh = try JSONDecoder().decode(MenuEntry.self, from: Data((base + #","revision":3}"#).utf8))
+    #expect(fresh.currentRevision == 3)
+    let cached = try JSONDecoder().decode(MenuEntry.self, from: Data((base + "}").utf8))
+    #expect(cached.revision == nil)
+    #expect(cached.currentRevision == 0)
+  }
+
+  @Test func screenStaysOnWhileCookingInForegroundUntilFinished() {
+    #expect(RecipeDetail.keepsScreenOn(mode: .cooking, isActive: true, isFinished: false))
+    #expect(!RecipeDetail.keepsScreenOn(mode: .cooking, isActive: false, isFinished: false))
+    #expect(!RecipeDetail.keepsScreenOn(mode: .cooking, isActive: true, isFinished: true))
+    #expect(!RecipeDetail.keepsScreenOn(mode: .shopping, isActive: true, isFinished: false))
+  }
+}

@@ -120,6 +120,10 @@ targets:
       - path: ../shared/test-vectors/attestation
         type: folder
         buildPhase: resources
+      # Vecteurs des cases de recette (#184), lus tous par RecipeProgressTests.
+      - path: ../shared/test-vectors/recipe-progress
+        type: folder
+        buildPhase: resources
       - path: ../supabase/migrations
         type: folder
         buildPhase: resources

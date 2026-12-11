@@ -15,7 +15,7 @@ extension View {
 
 #if DEBUG
   /// - `PARCOURSES_TEST_COLOR_SCHEME=dark` : mode sombre (`XCUIDevice.appearance` ne s'applique pas de façon
-  ///   fiable au simulateur).
+  ///   fiable au simulateur). `light` : mode clair, même sur un simulateur réglé en sombre.
   /// - `PARCOURSES_TEST_INCREASE_CONTRAST=1` : Contraste augmenté, posé sur les traits de la scène. Les couleurs
   ///   système passent à leur variante contrastée et SwiftUI lit `colorSchemeContrast == .increased`, feuilles et
   ///   plein écran compris. Un test UI ne peut pas changer le réglage du simulateur (`simctl ui` se lance depuis
@@ -26,12 +26,20 @@ extension View {
   private struct UITestOverrides: ViewModifier {
     let variables: [String: String]
 
+    private var colorScheme: ColorScheme? {
+      switch variables["PARCOURSES_TEST_COLOR_SCHEME"] {
+      case "dark": .dark
+      case "light": .light
+      default: nil
+      }
+    }
+
     func body(content: Content) -> some View {
       content
         .transaction { transaction in
           if UITestAnimations.areDisabled { transaction.disablesAnimations = true }
         }
-        .preferredColorScheme(variables["PARCOURSES_TEST_COLOR_SCHEME"] == "dark" ? .dark : nil)
+        .preferredColorScheme(colorScheme)
         .transformEnvironment(\._accessibilityReduceTransparency) { value in
           if variables["PARCOURSES_TEST_REDUCE_TRANSPARENCY"] != nil { value = true }
         }
