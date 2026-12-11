@@ -1,6 +1,7 @@
 // Photos standard du catalogue (#182) : vérifie que chaque entrée de shared/catalog/photos.fr.json a ses deux
 // fichiers WebP (style.master.path et style.app.path), au bon carré (style.master.size, style.app.size), et
-// qu'aucun fichier n'est orphelin. Les dimensions se lisent dans l'en-tête WebP, sans décoder l'image.
+// qu'aucun fichier n'est orphelin. Les photos sont détourées (fond transparent) : chaque fichier doit porter un canal
+// alpha. Dimensions et canal alpha se lisent dans l'en-tête WebP, sans décoder l'image.
 //
 // Usage : deno run --allow-read scripts/check-photos.ts
 
@@ -21,6 +22,14 @@ const errors: string[] = [];
 const keys = photos.map((p) => p.key);
 const dupes = keys.filter((k, i) => keys.indexOf(k) !== i);
 if (dupes.length) errors.push(`clés en double : ${dupes.join(", ")}`);
+
+// Vrai si le WebP porte un canal alpha : drapeau alpha de l'en-tête VP8X, ou bit alpha d'un VP8L.
+export function webpHasAlpha(b: Uint8Array): boolean {
+  const tag = String.fromCharCode(...b.subarray(12, 16));
+  if (tag === "VP8X") return (b[20] & 0x10) !== 0;
+  if (tag === "VP8L") return ((b[24] >> 4) & 1) === 1;
+  return false;
+}
 
 // Largeur et hauteur d'un WebP (VP8, VP8L ou VP8X), ou null si l'en-tête n'est pas reconnu.
 export function webpSize(b: Uint8Array): [number, number] | null {
@@ -67,6 +76,9 @@ for (
       continue;
     }
     const size = webpSize(bytes);
+    if (size && !webpHasAlpha(bytes)) {
+      errors.push(`${path} : pas de canal alpha (photo non détourée)`);
+    }
     if (!size) errors.push(`${path} : en-tête WebP illisible`);
     else if (size[0] !== v.size || size[1] !== v.size) {
       errors.push(
@@ -86,5 +98,5 @@ if (errors.length) {
   Deno.exit(1);
 }
 console.log(
-  `photos : ${keys.length} entrées, 2 fichiers WebP chacune, dimensions conformes`,
+  `photos : ${keys.length} entrées, 2 fichiers WebP chacune, dimensions et canal alpha conformes`,
 );

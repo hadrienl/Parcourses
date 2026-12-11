@@ -8,6 +8,14 @@ Génération terminée le 10 décembre 2026 vers 22 h 40 : les 6 images qui avai
 
 État : faite : 395
 
+## Détourage (11 décembre 2026)
+
+Variante A retenue : masque de premier plan de Vision (`VNGenerateForegroundInstanceMaskRequest`), sans ombre de contact. Script `scripts/cut-photos.swift` (couleurs d'origine gardées, seul l'alpha change), puis `cwebp -m 6 -metadata none -alpha_q 100 -alpha_filter best` en 512 px (q80) et 256 px (q75). Les PNG détourés pleine taille ne sont pas conservés : ils se refont à partir des PNG d'origine (branche locale `design/182-photos`), environ 0,3 s par image pour Vision.
+
+Contrôles : 395 fichiers par taille, dimensions exactes, canal alpha partout (`scripts/check-photos.ts`), quatre coins à alpha 0, aucun objet ne touche le bord. Poids : 5,0 Mo → 8,9 Mo (512 px : 3,8 → 6,6 Mo ; 256 px : 1,2 → 2,3 Mo).
+
+À regarder : `saucisson` (Vision trouve 2 instances : le saucisson et sa tranche) ; `apple` et `banana` (masque vide au premier passage, corrigé par une nouvelle tentative) ; part opaque basse pour `toothbrush`, `carrot`, `cornstarch` (formes fines) ; parties fines ou ombres denses vues à l'essai sur `rosemary`, `chives`, `dark-chocolate`, `plain-yogurt`.
+
 | Clé | Nom | État | Fichier (sous `design/`) |
 | --- | --- | --- | --- |
 | `apple` | Pommes | faite | 182-photos/apple.png |

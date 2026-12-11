@@ -8,6 +8,14 @@
     "generator": "Codex image_gen (codex exec)",
     "promptTemplate": "Génère une image avec ton outil de génération d'images : image carrée représentant {subject}. Style : rendu 3D doux façon pâte à modeler mate (clay render), formes arrondies et légèrement simplifiées, éclairage studio doux venant du haut à gauche, ombre de contact douce sous l'objet, couleurs naturelles chaleureuses légèrement saturées, fond uni ivoire #FFF7E8 qui remplit tout le cadre jusqu'aux bords, sans dégradé, sans décor ni accessoire, sujet unique centré occupant environ 70 % du cadre avec une marge régulière, vue de trois quarts légèrement plongeante (environ 30°). Aucun texte, aucune lettre, aucun chiffre, aucun logo, aucune marque ; emballages unis sans étiquette imprimée. Silhouette claire et contrastée, lisible en vignette de 44 points ; un produit blanc garde un contour net grâce à son ombre et à un léger modelé gris chaud. Réponds seulement avec le chemin du fichier généré.",
     "background": "#FFF7E8",
+    "$background": "Fond ivoire de génération seulement : les fichiers du catalogue sont détourés, fond transparent.",
+    "cutout": {
+      "decidedOn": "2026-12-11",
+      "method": "Vision VNGenerateForegroundInstanceMaskRequest (variante A : masque de premier plan, sans ombre de contact)",
+      "script": "scripts/cut-photos.swift",
+      "background": "transparent",
+      "webp": "cwebp -m 6 -metadata none -alpha_q 100 -alpha_filter best -q <quality> -resize <size> <size>"
+    },
     "source": {
       "format": "png",
       "size": "1254x1254 environ, carré"
