@@ -394,11 +394,13 @@ struct ListsView: View {
     .kitchenButton(.primary)
     // Bouton plein, dans la zone du pouce, sur un pied opaque couleur du fond jusqu'au bas de l'écran : le contenu
     // passe dessous, au lieu de reparaître estompé par le fondu de bord du défilement dans la bande sous le bouton
-    // (pastilles d'une liste partagée signalées au contraste par l'audit de l'accueil, iPhone 11).
+    // (pastilles d'une liste partagée signalées au contraste par l'audit de l'accueil, iPhone 11). Le pied laisse
+    // passer les appuis, comme la bande transparente d'avant : il n'est pas un élément d'accessibilité, et un appui
+    // qu'il capterait manquerait la ligne que XCUI ou le Contrôle vocal visent sous lui.
     .padding(.horizontal, Space.m)
     .padding(.top, Space.xs)
     .padding(.bottom, Space.xs)
-    .background(Kitchen.canvas.ignoresSafeArea(edges: .bottom))
+    .background(Kitchen.canvas.ignoresSafeArea(edges: .bottom).allowsHitTesting(false))
   }
 
   private func closeMenus() {

@@ -52,7 +52,7 @@ nonisolated final class ParcoursesUITests: ParcoursesUITestCase {
 
     app.terminate()
     app = launch(reset: false)
-    let list = app.staticTexts["Semaine"]
+    let list = myListsRow(app, "Semaine")
     XCTAssertTrue(list.waitForExistence(timeout: 15))
     list.tap()
     XCTAssertTrue(row(app, "laits demi-écrémé, 2", "non coché").waitForExistence(timeout: 15))
@@ -63,7 +63,7 @@ nonisolated final class ParcoursesUITests: ParcoursesUITestCase {
 
     // Retour à l'écran Listes, suppression de la liste, toujours supprimée après relance.
     app.navigationBars.buttons.firstMatch.tap()
-    let row = app.buttons.containing(.staticText, identifier: "Semaine").firstMatch
+    let row = myListsRow(app, "Semaine")
     XCTAssertTrue(row.waitForExistence(timeout: 15))
     capture(app, "5-mes-listes")
     row.swipeLeft()
@@ -72,6 +72,14 @@ nonisolated final class ParcoursesUITests: ParcoursesUITestCase {
     XCTAssertTrue(confirm.waitForExistence(timeout: 15))
     confirm.tap()
     XCTAssertTrue(app.staticTexts["Aucune liste"].waitForExistence(timeout: 15))
+  }
+
+  /// Ligne d'une liste dans « Mes listes ». Le nom d'une liste entamée figure aussi sur la carte « Courses en cours »,
+  /// placée avant : elle ouvre la même liste mais ne porte pas les actions de la ligne (glisser pour supprimer).
+  @MainActor
+  private func myListsRow(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+    app.buttons.matching(NSPredicate(format: "identifier != %@", "currentShopping"))
+      .containing(.staticText, identifier: name).firstMatch
   }
 
   /// Parcours du mode courses : coche, annulation, introuvable, ajout en route, fin et résumé.
@@ -505,7 +513,7 @@ nonisolated final class ParcoursesUITests: ParcoursesUITestCase {
     app.navigationBars.buttons.firstMatch.tap()
     // Écran de la liste parti : son titre (« Semaine », dans le ticket) ne répond plus à la recherche.
     XCTAssertTrue(app.descendants(matching: .any)["listTitle"].waitForNonExistence(timeout: 15))
-    let list = app.staticTexts["Semaine"]
+    let list = myListsRow(app, "Semaine")
     XCTAssertTrue(list.waitForExistence(timeout: 15))
     list.tap()
     XCTAssertTrue(entry.waitForExistence(timeout: 15))
