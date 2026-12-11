@@ -49,8 +49,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     /// Alerte de la déconnexion au-delà du seuil à l'écran (#129, audits « deconnexion-aide… ») : l'écran Compte reste
     /// visible sous son voile.
     let alertIsShown: Bool
-    /// Feuille « articles restants » à mi-hauteur à l'écran (audits « articles-restants… »), à la taille par défaut et
-    /// sur iOS 27 et plus (2 sexies).
+    /// Feuille « articles restants » ou feuille de recette du mode courses (#181) à mi-hauteur à l'écran (audits
+    /// « articles-restants… » et « recette-liste… »), à la taille par défaut et sur iOS 27 et plus (2 sexies).
     let remainingSheetVeilsList: Bool
     /// Haut du pied de page opaque du choix du magasin (attribution OpenStreetMap, `safeAreaInset`), sous lequel la
     /// liste défile. `nil` hors de cet écran : ailleurs, l'attribution est dans le contenu.
@@ -65,9 +65,12 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       itemSheetIsShown =
         modal && (name == "article" || name.hasPrefix("article-")) && app.buttons["saveItem"].exists
       launchedAtLargestSize = app.launchArguments.contains(ParcoursesAccessibilityUITests.ax5[1])
+      let mediumSheetIsShown =
+        (name.hasPrefix("articles-restants") && app.buttons["keepRemaining"].exists)
+        || (name.hasPrefix("recette-liste") && app.descendants(matching: .any)["recipeUse"].exists)
       remainingSheetVeilsList =
-        modal && name.hasPrefix("articles-restants") && !launchedAtLargestSize
-        && ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 && app.buttons["keepRemaining"].exists
+        modal && mediumSheetIsShown && !launchedAtLargestSize
+        && ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
       let keyboard = app.keyboards.firstMatch
       self.keyboard = keyboard.exists ? keyboard.frame : nil
       let bar = app.navigationBars.firstMatch
@@ -161,6 +164,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       //    Réduire la transparence ; l'audit passe en AX5, où la feuille couvre la liste, et sur iOS 18, 26 et 27.0.
       //    Même borne qu'en 2 quater (ce type, sans élément localisé, **un** constat par écran), plus la taille par
       //    défaut et iOS 27 et plus. La feuille elle-même reste auditée, et le mode courses l'est sans feuille.
+      //    Même constat, même borne, pour la feuille de recette du mode courses (#181, « recette-liste », `.medium`) :
+      //    un constat par écran en clair et en sombre en CI sur iOS 27.2 (run 48706916117), aucun sur iOS 27.0.
       if screen.remainingSheetVeilsList && issue.auditType == .elementDetection { return .veiledText }
       if screen.modal && issue.auditType == .textClipped && !screen.launchedAtLargestSize {
         return .known("2 texte rogné à chaud en modal")
@@ -360,7 +365,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
           screen.alertIsShown
           ? "2 quinquies texte voilé derrière une alerte"
           : screen.remainingSheetVeilsList
-            ? "2 sexies texte voilé derrière les articles restants"
+            ? "2 sexies texte voilé derrière une feuille à mi-hauteur"
             : "2 quater texte voilé derrière le panneau de l'article"
         exceptions.append("\(veil) — \(summary)")
         return true

@@ -39,8 +39,10 @@ struct RecipeUseCard: View {
     Section {
       // Libellé VoiceOver = texte affiché : un libellé plus long (nom de la recette, déjà titre de la barre) passe pour
       // du texte rogné à l'audit d'accessibilité.
+      // Gris de l'app plutôt que `.secondary` : à mi-hauteur, la feuille mise à l'échelle par le système passait sous
+      // le seuil de contraste en clair (audit sur iOS 27.2, petits corps de la carte).
       Text(RecipeFormat.sheetMeta(date: date, servings: servings))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Palette.inkMuted)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityAddTraits(.isHeader)
         .accessibilityFocused($titleFocused)
@@ -61,7 +63,7 @@ struct RecipeUseCard: View {
             layout {
               Text(other.name).foregroundStyle(Palette.accent).fixedSize(horizontal: false, vertical: true)
               if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
-              Text(other.quantity).foregroundStyle(.secondary).monospacedDigit()
+              Text(other.quantity).foregroundStyle(Palette.inkMuted).monospacedDigit()
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(.rect)
@@ -79,7 +81,7 @@ struct RecipeUseCard: View {
     VStack(alignment: .leading, spacing: 4) {
       Text("Pour cette recette")
         .font(.subheadline.weight(.semibold))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Palette.inkMuted)
       // Texte agrandi : la quantité et l'article passent sur deux lignes.
       let layout =
         typeSize.isAccessibilitySize
@@ -91,7 +93,7 @@ struct RecipeUseCard: View {
       }
       .fixedSize(horizontal: false, vertical: true)
       if let line = Self.lineText(itemQuantity: itemQuantity, others: sheet.others) {
-        Text(line).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(line).font(.footnote).foregroundStyle(Palette.inkMuted).fixedSize(horizontal: false, vertical: true)
       }
     }
     .padding(.vertical, 4)
