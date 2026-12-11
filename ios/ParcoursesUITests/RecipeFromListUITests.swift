@@ -189,25 +189,51 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     XCTAssertEqual(use.label, "Pour cette recette : 200 g de comté, sur 200 g dans la liste")
   }
 
-  /// Un appui long ne coche, ne décoche ni ne remet jamais un article, que le menu s'ouvre ou non : sur iOS 18, un
-  /// appui dont le menu ne s'ouvrait pas décochait le comté au relâcher (run 48715905138). Une ligne cochée sans
-  /// recette n'a pas de menu : l'appui long n'y fait rien (#181, décision 4).
+  /// Mode courses avec le lait coché (sans recette) et le panier déplié ; le basilic est introuvable si
+  /// `basilNotFound`.
   @MainActor
-  func testLongPressNeverChangesARow() {
+  func enterShoppingForLongPresses(basilNotFound: Bool) -> XCUIApplication {
     let app = enterShoppingWithRecipes(recipes: "served")
     tap(item(app, "Lait entier, 2"), until: app.buttons["undo"])
-    longPress("Basilic, 1", app, until: menuButton(app, "Pas trouvé"))
-    menuButton(app, "Pas trouvé").tap()
+    if basilNotFound {
+      longPress("Basilic, 1", app, until: menuButton(app, "Pas trouvé"))
+      menuButton(app, "Pas trouvé").tap()
+    }
     let basket = app.descendants(matching: .any)["basket"]
     reveal(basket, in: app, betweenBars: true)
     basket.tap()
-    let recipe = { (name: String) in self.menuButton(app, "Recette « \(name) »") }
+    return app
+  }
 
+  // Un appui long ne coche, ne décoche ni ne remet jamais un article, que le menu s'ouvre ou non : sur iOS 18, un appui
+  // dont le menu ne s'ouvrait pas décochait le comté au relâcher (run 48715905138). Un test par sorte de ligne, avec le
+  // même nombre d'appuis qu'avant : un appui coûte environ 17 s en CI, et les 55 appuis d'un seul test dépassaient le
+  // plafond de 15 min par test (run 48834154895, où les 50 premiers avaient tous ouvert le menu sans changer la ligne).
+
+  @MainActor
+  func testLongPressNeverChangesAToBuyRow() {
+    let app = enterShoppingForLongPresses(basilNotFound: false)
     repeatLongPress("à prendre", "Tomates, 6", "non coché", app, until: app.buttons["Quantité"], times: 10)
+  }
+
+  @MainActor
+  func testLongPressNeverChangesANotFoundRow() {
+    let app = enterShoppingForLongPresses(basilNotFound: true)
     repeatLongPress(
-      "introuvable", "Basilic, 1", "introuvable", app, until: recipe("Ratatouille"), times: 20)
+      "introuvable", "Basilic, 1", "introuvable", app, until: menuButton(app, "Recette « Ratatouille »"), times: 20)
+  }
+
+  @MainActor
+  func testLongPressNeverChangesACheckedRow() {
+    let app = enterShoppingForLongPresses(basilNotFound: false)
     repeatLongPress(
-      "coché", "Comté", "coché", app, until: recipe("Gratin dauphinois"), times: 20)
+      "coché", "Comté", "coché", app, until: menuButton(app, "Recette « Gratin dauphinois »"), times: 20)
+  }
+
+  /// Une ligne cochée sans recette n'a pas de menu : l'appui long n'y fait rien (#181, décision 4).
+  @MainActor
+  func testLongPressNeverChangesACheckedRowWithoutMenu() {
+    let app = enterShoppingForLongPresses(basilNotFound: false)
     repeatLongPress(
       "coché sans recette", "Lait entier", "coché", app,
       until: menuButton(app, "Recette"), times: 5, hasMenu: false)

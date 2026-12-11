@@ -27,7 +27,13 @@ targets:
   Parcourses:
     type: application
     platform: iOS
-    sources: [Parcourses, Shared]
+    sources:
+      - Parcourses
+      - Shared
+      # Photos standard de 256 px (#182), embarquées telles quelles : dossier « 256 » du bundle, sans copie dans ios/.
+      - path: ../shared/catalog/photos/256
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: Domain
       - package: SortEngine

@@ -60,7 +60,8 @@ public enum CategoryResourceError: Error, Sendable {
   case missingResource(String)
 }
 
-/// Accès aux fichiers de `shared/categories/` embarqués dans le paquet.
+/// Accès aux fichiers de `shared/categories/` et au catalogue des photos (`shared/catalog/photos.fr.json`), embarqués
+/// dans le paquet.
 public enum CategoryResources {
   private struct CategoriesFile: Decodable {
     let version: Int
@@ -76,6 +77,7 @@ public enum CategoryResources {
   }
   private static let cachedRules = Result<NormalizationRules, any Error> { try decode("normalization") }
   private static let cachedKeywords = Result<KeywordDictionary, any Error> { try decode("keywords.fr") }
+  private static let cachedPhotos = Result<StandardPhotoFile, any Error> { try decode("photos.fr") }
 
   /// Les 21 catégories, triées par `(rank, id)`. Lues une seule fois, puis servies depuis le cache.
   public static func categories() throws -> [ItemCategory] {
@@ -95,6 +97,11 @@ public enum CategoryResources {
   /// Dictionnaire de mots-clés français. Lu une seule fois, puis servi depuis le cache.
   public static func keywordDictionary() throws -> KeywordDictionary {
     try cachedKeywords.get()
+  }
+
+  /// Catalogue des photos standard (#182, `shared/catalog/photos.fr.json`). Lu une seule fois.
+  public static func standardPhotos() throws -> StandardPhotoFile {
+    try cachedPhotos.get()
   }
 
   private static func decode<T: Decodable>(_ name: String) throws -> T {

@@ -134,9 +134,42 @@ Android (#181, lot 4) : modèles et règles dans `feature/shopping/.../recipes/`
 - « Recettes indisponibles » n'apparaît qu'après l'échec du chargement (pas pendant la première lecture en ligne, qui dirait à tort « hors connexion ») ; `listFromBatch` ne lit que le cache des menus du compte courant. À reprendre sur iOS.
 - Reprise d'identifiants pendant les courses : plus de recette pour cette visite (les articles sont neufs côté serveur) ; le cache de l'ancienne liste est effacé pour tous les comptes. Une réponse arrivée après un changement de compte n'est pas écrite.
 
-iOS (#181, lot 3) : modèles et règles dans `ios/Parcourses/Features/Menus/ListRecipes.swift` (`ListRecipesDecisions.recipeMenu`, `rowMenu`, `recipeSheet`, mêmes noms que la référence, plus `RowStatus`, `RowMenu`, `RowMenuItem`, `RecipeSheet` comme Android) ; `ListRecipes.uses(forItem:)` pour `usesForItem`. Les trois fichiers de vecteurs sont rejoués par `ListRecipesTests`. Cache `ListRecipesStore` : réponse brute du serveur dans les préférences, clé `menus.list-recipes.<compte>.<liste>`, donc purgée avec le cache des menus par `LocalDataPurge` (déconnexion, suppression du compte) ; effacé par liste sur `42501`, quand la liste quitte l'appareil (`ListsModel.load`), et pour tous les comptes sur reprise d'identifiants (plus de recette pour la visite, comme Android). Le compte est lu une fois par rafraîchissement : une réponse arrivée après un changement de compte n'est pas écrite. Rafraîchi à l'ouverture de l'écran Liste et pendant la préparation du mode courses, en tâche de fond. « Recettes indisponibles » seulement après l'échec du rafraîchissement, comme Android. Menu : `contextMenu` natif des lignes du fil, du panier et des introuvables ; ces lignes sont des `TapOnlyButton` (`DesignSystem/TapOnlyButton.swift`) : un appui de plus de 0,5 s ne coche, ne décoche ni ne remet l'article, que le menu s'ouvre ou non (un `Button` agit au relâcher quand le menu ne s'ouvre pas, constaté en CI sur iOS 18 ; une ligne cochée sans recette n'a pas de menu), VoiceOver et clavier inchangés (`PressHoldTests`, `RecipeFromListUITests.testLongPressNeverChangesARow`) ; une action VoiceOver par recette (« Recette Ratatouille », « Recettes » au-delà de trois). Feuille `.sheet` sur `ShoppingView` : le `RecipeDetail` de #184 en mode `.shopping` (lecture seule), avec deux ajouts, `highlighted` (ingrédients en gras avec « ▸ ») et `header` (carte « Pour cette recette » de `RecipeUseCard`), détentes moyenne et grande (grande d'emblée en texte agrandi). Astuce TipKit `RecipeTip`. Écarts iOS :
+iOS (#181, lot 3) : modèles et règles dans `ios/Parcourses/Features/Menus/ListRecipes.swift` (`ListRecipesDecisions.recipeMenu`, `rowMenu`, `recipeSheet`, mêmes noms que la référence, plus `RowStatus`, `RowMenu`, `RowMenuItem`, `RecipeSheet` comme Android) ; `ListRecipes.uses(forItem:)` pour `usesForItem`. Les trois fichiers de vecteurs sont rejoués par `ListRecipesTests`. Cache `ListRecipesStore` : réponse brute du serveur dans les préférences, clé `menus.list-recipes.<compte>.<liste>`, donc purgée avec le cache des menus par `LocalDataPurge` (déconnexion, suppression du compte) ; effacé par liste sur `42501`, quand la liste quitte l'appareil (`ListsModel.load`), et pour tous les comptes sur reprise d'identifiants (plus de recette pour la visite, comme Android). Le compte est lu une fois par rafraîchissement : une réponse arrivée après un changement de compte n'est pas écrite. Rafraîchi à l'ouverture de l'écran Liste et pendant la préparation du mode courses, en tâche de fond. « Recettes indisponibles » seulement après l'échec du rafraîchissement, comme Android. Menu : `contextMenu` natif des lignes du fil, du panier et des introuvables ; ces lignes sont des `TapOnlyButton` (`DesignSystem/TapOnlyButton.swift`) : un appui de plus de 0,5 s ne coche, ne décoche ni ne remet l'article, que le menu s'ouvre ou non (un `Button` agit au relâcher quand le menu ne s'ouvre pas, constaté en CI sur iOS 18 ; une ligne cochée sans recette n'a pas de menu), VoiceOver et clavier inchangés (`PressHoldTests`, `RecipeFromListUITests.testLongPressNeverChanges…` : à prendre, introuvable, cochée, cochée sans menu) ; une action VoiceOver par recette (« Recette Ratatouille », « Recettes » au-delà de trois). Feuille `.sheet` sur `ShoppingView` : le `RecipeDetail` de #184 en mode `.shopping` (lecture seule), avec deux ajouts, `highlighted` (ingrédients en gras avec « ▸ ») et `header` (carte « Pour cette recette » de `RecipeUseCard`), détentes moyenne et grande (grande d'emblée en texte agrandi). Astuce TipKit `RecipeTip`. Écarts iOS :
 - « Aussi dans » : des lignes de liste (nom, quantité) plutôt que des puces, pour tenir en très grand texte sur 414 pt.
 - Lignes du panier (cochées) comprises : une ligne cochée ne reste dans le fil que 600 ms avant de rejoindre le panier.
 - Pas de fondu propre au mouvement réduit : la feuille suit l'animation du système.
 - Pas de photo (#182) ni d'étapes détaillées (#180) : l'ingrédient consulté n'est marqué que dans la liste des ingrédients.
 - `ListRecipe.recipe` est un `MenuRecipe` typé, lu avec indulgence (ingrédients et étapes absents : feuille vide plutôt que cache illisible).
+
+## #182 — Photos standard dans les listes (décembre 2026)
+
+Lot 1, iOS : les photos standard embarquées (`shared/catalog/photos/256/<clé>.webp`, 395 fichiers, 1,21 Mo) remplacent l'emplacement d'icône des articles. Pas de serveur, pas de `MenuImage` (photos d'agent, lots suivants).
+
+**Association libellé → photo** : référence `shared/reference/photos.ts` (`matchStandardPhoto(label)` → clé ou `null`, classe `StandardPhotoCatalog`), vecteurs `shared/test-vectors/photos/` (fonction `matchStandardPhoto`, entrée `{label}`, attendu clé ou `null`). Règles :
+- libellé passé par `normalize` ;
+- l'expression la plus longue du catalogue gagne, puis la plus à gauche ;
+- une forme d'achat (`matching.formModifiers`), lue sur `normalizeText` au pluriel ou au féminin près, écrite dans le libellé mais absente des expressions trouvées → `null` ;
+- une expression qui commence par un mot vide est ignorée (« Dés de jambon ») ;
+- à expression égale, la première photo du fichier l'emporte.
+
+Les 395 clés sont toutes atteintes (test des deux côtés).
+
+**Affichage** :
+- Composant `ProductPhoto(photoKey, aisleId, dimmed)` : vignette de 32 pt mise à l'échelle avec le texte, plafonnée à 44 pt, coins de 8. Elle est atténuée (opacité 0,5) quand l'article est coché.
+- En sombre, la vignette est tamisée à 90 % (`brightness -0.1`, jeton `kitchen.photo.dark` de #202).
+- Sans photo : icône du rayon (`cat.<id>`) en `inkMuted`, à 70 % de la vignette.
+- Décorative pour VoiceOver.
+- Chargeur `StandardPhotoLoader` : décodage ImageIO hors du fil principal, sous-échantillonné à la taille affichée, cache mémoire par clé et taille.
+- Emplacements : lignes d'article de l'écran Liste (écriture et lecture seule), mode courses (à prendre et panier) et ingrédients de la recette (`RecipeDetail`).
+
+| Sujet | iOS | Android |
+| --- | --- | --- |
+| Référence, vecteurs `photos/` | ✅ (`StandardPhotoVectorTests`, paquet Domain) | ⏳ |
+| Photos embarquées, décodage WebP, poids | ✅ référence de dossier `shared/catalog/photos/256` (dossier `256` du bundle), `StandardPhotoTests` | ⏳ |
+| Vignette dans les lignes de liste et du mode courses | ✅ (`ItemLine(aisleId:)`) | ⏳ |
+| Vignette des ingrédients de recette | ✅ | ⏳ |
+| Très grand texte | ✅ masquée dans les lignes du ticket aux tailles d'accessibilité (le libellé garde sa largeur) ; dans la recette, passe au-dessus du nom | ⏳ |
+
+Écarts iOS :
+- Le catalogue est copié dans le paquet Domain (`ios/scripts/sync-categories.sh`, vérifié en CI). Les WebP ne sont pas copiés.
+- Le rayon d'un ingrédient de recette, pour l'icône de repli, vient du classifieur (`StandardPhotos.aisle(for:)`).

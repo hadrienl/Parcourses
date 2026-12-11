@@ -343,8 +343,28 @@ struct ShoppingView: View {
           // L'état se lit sans couleur : case pleine avec coche, et texte barré.
           ItemLine(
             label: row.label, quantity: row.quantity, isChecked: row.isChecked, isNext: isNext,
-            authorMark: row.authorMark
-          )
+            authorMark: row.authorMark, aisleId: row.aisleId
+          ) { text in
+            // Élément posé sur le texte seul (`ItemLine`) : le double-toucher VoiceOver passe par son action.
+            text
+              .accessibilityElement(children: .combine)
+              .accessibilityLabel(row.accessibilityLabel)
+              .accessibilityValue(row.isChecked ? "coché" : "non coché")
+              .accessibilityHint(row.isChecked ? "Décoche l'article" : "Coche l'article")
+              .accessibilityAddTraits([.isButton, .isToggle])
+              .accessibilityAction { tapped(row) }
+              .accessibilityFocused($focusedRow, equals: row.id)
+              // Chaque action n'est proposée que là où elle a un sens.
+              .accessibilityActions {
+                if row.isChecked {
+                  Button("Décocher") { session.toggle(row) }
+                } else {
+                  Button("Pas trouvé") { session.markNotFound(row) }
+                  Button("Modifier la quantité") { edit(row) }
+                }
+                recipeActions(row, status: row.isChecked ? .checked : .toBuy)
+              }
+          }
           // Fond dans le bouton : l'aperçu soulevé du menu le garde. Surlignage de l'article ajouté dans le couloir
           // seul (D3), la gouttière reste papier.
           .background {
@@ -354,22 +374,8 @@ struct ShoppingView: View {
             }
           }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(row.accessibilityLabel)
-        .accessibilityValue(row.isChecked ? "coché" : "non coché")
-        .accessibilityHint(row.isChecked ? "Décoche l'article" : "Coche l'article")
-        .accessibilityAddTraits(.isToggle)
-        .accessibilityFocused($focusedRow, equals: row.id)
-        // Chaque action n'est proposée que là où elle a un sens.
-        .accessibilityActions {
-          if row.isChecked {
-            Button("Décocher") { session.toggle(row) }
-          } else {
-            Button("Pas trouvé") { session.markNotFound(row) }
-            Button("Modifier la quantité") { edit(row) }
-          }
-          recipeActions(row, status: row.isChecked ? .checked : .toBuy)
-        }
+        // Le bouton contient l'élément du texte au lieu d'en être un : son cadre engloberait la vignette.
+        .accessibilityElement(children: .contain)
         // Aperçu soulevé : le couloir seul (D4). Le système le place à 16 pt du bord d'écran et la carte cache la perle
         // de sa ligne le temps du menu ; le fil, lui, ne bouge pas sous le voile.
         .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: TicketMetrics.radius, style: .continuous))
@@ -569,26 +575,39 @@ struct ShoppingView: View {
   private func basketRow(_ row: ShoppingRow) -> some View {
     // Toucher seulement : un appui long dont le menu de recette ne s'ouvre pas ne décoche pas l'article.
     TapOnlyButton {
-      uncheckTrigger += 1
-      session.toggle(row)
+      uncheck(row)
     } label: {
-      ItemLine(label: row.label, quantity: row.quantity, isChecked: row.isChecked, authorMark: row.authorMark)
+      ItemLine(
+        label: row.label, quantity: row.quantity, isChecked: row.isChecked, authorMark: row.authorMark,
+        aisleId: row.aisleId
+      ) { text in
+        text
+          .accessibilityElement(children: .combine)
+          // « Lait entier, 2, dans le panier, par Léa » : l'article pris par un autre membre (#87).
+          .accessibilityLabel(
+            row.authorName.map { "\(row.accessibilityLabel), dans le panier, par \($0)" } ?? row.accessibilityLabel
+          )
+          .accessibilityValue(row.isChecked ? "coché" : "non coché")
+          .accessibilityHint(row.isChecked ? "Décoche l'article" : "Coche l'article")
+          .accessibilityAddTraits([.isButton, .isToggle])
+          .accessibilityAction { uncheck(row) }
+          .accessibilityFocused($focusedRow, equals: row.id)
+          .accessibilityActions {
+            if row.isChecked { Button("Décocher") { session.toggle(row) } }
+            recipeActions(row, status: .checked)
+          }
+      }
     }
     .ticketRow()
-    .accessibilityElement(children: .combine)
-    // « Lait entier, 2, dans le panier, par Léa » : l'article pris par un autre membre (#87).
-    .accessibilityLabel(
-      row.authorName.map { "\(row.accessibilityLabel), dans le panier, par \($0)" } ?? row.accessibilityLabel
-    )
-    .accessibilityValue(row.isChecked ? "coché" : "non coché")
-    .accessibilityHint(row.isChecked ? "Décoche l'article" : "Coche l'article")
-    .accessibilityAddTraits(.isToggle)
-    .accessibilityFocused($focusedRow, equals: row.id)
-    .accessibilityActions {
-      if row.isChecked { Button("Décocher") { session.toggle(row) } }
-      recipeActions(row, status: .checked)
-    }
+    // Le bouton contient l'élément du texte (`ItemLine`) au lieu d'en être un : son cadre engloberait la vignette.
+    .accessibilityElement(children: .contain)
     .contextMenu { rowMenuContent(row, status: .checked) }
+  }
+
+  /// Toucher un article du panier : il retourne dans le ticket.
+  private func uncheck(_ row: ShoppingRow) {
+    uncheckTrigger += 1
+    session.toggle(row)
   }
 
   private func notFoundRow(_ row: ShoppingRow) -> some View {
