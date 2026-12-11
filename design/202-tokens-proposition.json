@@ -1,0 +1,448 @@
+{
+  "$description": "Proposition (#202, non validée) : jetons de l'ambiance « cuisine » (accueil, menus, recettes, carnet). Noms communs iOS/Android. Ne remplace rien : le mode courses reste sur design/tokens-ticket-v2.json (ticketFile). Maquette : design/202-refonte-visuelle.html.",
+  "$status": "direction retenue (10 décembre 2026) : marche ; le reste est à valider",
+  "kitchen": {
+    "scope": "Écrans Aujourd'hui (accueil), Menus (semaine, jour, vide), Recette (détail, terminée), Recettes (carnet). Le mode courses, le choix du magasin et le partage gardent ticketFile.",
+    "color": {
+      "marche": {
+        "light": {
+          "canvas": "#FBF3E6",
+          "card": "#FFFDF8",
+          "ink": "#2A1F17",
+          "inkMuted": "#6B5849",
+          "accent": "#B93A12",
+          "onAccent": "#FFFFFF",
+          "herb": "#2F6B3A",
+          "onHerb": "#FFFFFF",
+          "accentContainer": "#FBDCCB",
+          "onAccentContainer": "#6E1F05",
+          "herbContainer": "#DCEBD3",
+          "onHerbContainer": "#1E4A27",
+          "saffronContainer": "#FCE6B4",
+          "onSaffronContainer": "#6A4300",
+          "outline": "#8F7B69",
+          "divider": "#EADFCF",
+          "band": "#F8E6CF",
+          "photoBackdrop": "#FDF4E6"
+        },
+        "dark": {
+          "canvas": "#1B1512",
+          "card": "#271F1A",
+          "ink": "#F7EDE2",
+          "inkMuted": "#C9B7A6",
+          "accent": "#FF9468",
+          "onAccent": "#3A1203",
+          "herb": "#93D3A0",
+          "onHerb": "#10301A",
+          "accentContainer": "#5A2814",
+          "onAccentContainer": "#FFDCCB",
+          "herbContainer": "#1F3B27",
+          "onHerbContainer": "#C5ECCB",
+          "saffronContainer": "#4A3612",
+          "onSaffronContainer": "#FCE2A8",
+          "outline": "#9C8A7A",
+          "divider": "#3A2F28",
+          "band": "#2A211B",
+          "photoBackdrop": "#E4DBCF"
+        },
+        "$contrast": "Clair / sombre. ink/canvas 14,59 / 15,63 ; ink/card 15,81 / 14,00 ; inkMuted/canvas 6,12 / 9,30 ; inkMuted/card 6,63 / 8,33 ; accent/canvas 5,19 / 8,33 ; accent/card 5,62 / 7,47 ; onAccent/accent 5,71 / 7,64 ; herb/card 6,29 / 9,30 ; onHerb/herb 6,39 / 8,27 ; onHerbContainer/herbContainer 8,17 / 9,48 ; onSaffronContainer/saffronContainer 7,09 / 9,07 ; onAccentContainer/accentContainer 8,70 / 9,35 ; ink sur les trois containers ≥ 9,94 ; inkMuted/band 5,52 / 8,11 ; onglet actif (accent sur accent à 12 % sur card) 4,71 / 5,96 ; outline/card 3,97 / 4,88 et outline/canvas 3,66 / 5,44 (≥ 3:1, WCAG 1.4.11). Photos : fond mesuré #FDF4E6 contre canvas clair 1,01:1 (se fond), contre card 1,07:1 ; inkMuted sur #FDF4E6 6,18:1 (légende d'en-tête) ; fond tamisé #E4DBCF contre canvas sombre 13,3:1 (brut 16,6:1).",
+        "$rules": "accent n'est jamais du texte sur accentContainer (4,41:1 en clair) : on y met onAccentContainer. Aucun texte sur une photo. photoBackdrop clair = fond réellement mesuré des photos #182 (moyenne des coins de 14 photos, ±2 par canal ; le prompt visait #FFF7E8). En sombre : voir kitchen.photo.dark."
+      },
+      "cahier": {
+        "light": {
+          "canvas": "#F6F0E4",
+          "card": "#FDFAF3",
+          "ink": "#1F1B16",
+          "inkMuted": "#5F574C",
+          "accent": "#9C3D22",
+          "onAccent": "#FFFFFF",
+          "herb": "#4F5F22",
+          "onHerb": "#FFFFFF",
+          "accentContainer": "#F1DDD2",
+          "onAccentContainer": "#5E2111",
+          "herbContainer": "#E3E6CF",
+          "onHerbContainer": "#323D12",
+          "saffronContainer": "#F2E4C4",
+          "onSaffronContainer": "#5A4210",
+          "outline": "#8A8172",
+          "divider": "#DCD2C0",
+          "band": "#EFE6D4",
+          "photoBackdrop": "#FFF7E8"
+        },
+        "dark": {
+          "canvas": "#15130F",
+          "card": "#201D18",
+          "ink": "#EFE7D9",
+          "inkMuted": "#B9AE9D",
+          "accent": "#EE9F80",
+          "onAccent": "#3A1407",
+          "herb": "#C1CF8A",
+          "onHerb": "#232A0B",
+          "accentContainer": "#46261A",
+          "onAccentContainer": "#F7D8CA",
+          "herbContainer": "#2C3218",
+          "onHerbContainer": "#DDE6B4",
+          "saffronContainer": "#3A3018",
+          "onSaffronContainer": "#EEDCAF",
+          "outline": "#8E8475",
+          "divider": "#34302A",
+          "band": "#1D1A15",
+          "photoBackdrop": "#EBE3D6"
+        },
+        "$contrast": "Tous les textes ≥ 5,96:1 (accent/canvas clair) ; outline ≥ 3,39:1. Détail dans la maquette, section Contrastes.",
+        "$status": "rejected (gardé pour mémoire, annexe de la maquette)"
+      },
+      "gourmand": {
+        "light": {
+          "canvas": "#FFF4EA",
+          "card": "#FFFFFF",
+          "ink": "#25141C",
+          "inkMuted": "#654E58",
+          "accent": "#6E2A6E",
+          "onAccent": "#FFFFFF",
+          "herb": "#2E6B4F",
+          "onHerb": "#FFFFFF",
+          "accentContainer": "#F0D9F0",
+          "onAccentContainer": "#4A144A",
+          "herbContainer": "#BFE3CC",
+          "onHerbContainer": "#123D29",
+          "saffronContainer": "#FFC94D",
+          "onSaffronContainer": "#3D2600",
+          "outline": "#8C7680",
+          "divider": "#F0DCD0",
+          "band": "#FFC94D",
+          "photoBackdrop": "#FFF7E8"
+        },
+        "dark": {
+          "canvas": "#170E13",
+          "card": "#24171E",
+          "ink": "#FBEFF4",
+          "inkMuted": "#CDB5C0",
+          "accent": "#E7A6E4",
+          "onAccent": "#3A0D3A",
+          "herb": "#8FD8B0",
+          "onHerb": "#0E3020",
+          "accentContainer": "#4C2350",
+          "onAccentContainer": "#F8D8F6",
+          "herbContainer": "#173A2A",
+          "onHerbContainer": "#BDEFD3",
+          "saffronContainer": "#5B4310",
+          "onSaffronContainer": "#FFE3A3",
+          "outline": "#9A8590",
+          "divider": "#3A2630",
+          "band": "#5B4310",
+          "photoBackdrop": "#EBE3D6"
+        },
+        "$contrast": "Tous les textes ≥ 5,82:1 ; ink/saffronContainer 11,47 / 8,32 ; outline ≥ 3,86:1.",
+        "$status": "rejected (gardé pour mémoire, annexe de la maquette)"
+      },
+      "status": {
+        "$note": "Rôle des couleurs, identique dans les trois directions. La couleur double toujours un libellé texte.",
+        "ready": "herbContainer / onHerbContainer · « Prêt à cuisiner »",
+        "toBuy": "saffronContainer / onSaffronContainer · « À acheter »",
+        "outdated": "accentContainer / onAccentContainer · « Modifié depuis les courses »",
+        "cooked": "inkMuted + coche, sans fond · « Cuisiné » (état local des coches, #184)",
+        "checked": "herb / onHerb (case cochée, étape faite, barre de progression)",
+        "currentStep": "accentContainer / onAccentContainer, numéro en accent / onAccent"
+      }
+    },
+    "illustration": {
+      "$note": "Un seul dessin par cas, en calques de 5 couleurs (fill1…fill5) et un trait (line). La direction fixe les couleurs et le contour.",
+      "cases": [
+        "home",
+        "emptyCalendar",
+        "freeEvening",
+        "recipeDone",
+        "noPhoto"
+      ],
+      "palette": {
+        "marche": {
+          "light": {
+            "fill1": "#E4572E",
+            "fill2": "#6BA368",
+            "fill3": "#F2B544",
+            "fill4": "#FFFDF8",
+            "fill5": "#C98B4A",
+            "line": "#7A4E2D"
+          },
+          "dark": {
+            "fill1": "#F27A50",
+            "fill2": "#7FC08A",
+            "fill3": "#E9AE45",
+            "fill4": "#3A2E27",
+            "fill5": "#B07A45",
+            "line": "#E8C9A8"
+          },
+          "stroke": 0
+        },
+        "cahier": {
+          "light": {
+            "fill1": "#F1DDD2",
+            "fill2": "#E3E6CF",
+            "fill3": "#F2E4C4",
+            "fill4": "#FDFAF3",
+            "fill5": "#EADCC8",
+            "line": "#1F1B16"
+          },
+          "dark": {
+            "fill1": "#46261A",
+            "fill2": "#2C3218",
+            "fill3": "#3A3018",
+            "fill4": "#201D18",
+            "fill5": "#3A3127",
+            "line": "#EFE7D9"
+          },
+          "stroke": 1.4
+        },
+        "gourmand": {
+          "light": {
+            "fill1": "#E8553A",
+            "fill2": "#3FAE7A",
+            "fill3": "#FFC94D",
+            "fill4": "#FFFFFF",
+            "fill5": "#C77B3C",
+            "line": "#25141C"
+          },
+          "dark": {
+            "fill1": "#E8553A",
+            "fill2": "#3FAE7A",
+            "fill3": "#F2B23B",
+            "fill4": "#2E1E27",
+            "fill5": "#B06E36",
+            "line": "#FBEFF4"
+          },
+          "stroke": 2.4
+        }
+      },
+      "source": "design/illustrations/<case>.svg (à extraire de la maquette une fois la direction choisie)",
+      "ios": "Assets.xcassets, SVG avec Preserve Vector Data, apparences Any/Dark ; Image(\"kitchen.<case>\") .accessibilityHidden(true)",
+      "android": "res/drawable/ill_kitchen_<case>.xml et res/drawable-night/ ; Image(painterResource(...), contentDescription = null)",
+      "a11y": "décoratives : le titre et le texte de l'écran portent tout le sens",
+      "size": {
+        "home": 104,
+        "emptyCalendar": 200,
+        "recipeDone": 220,
+        "freeEvening": 40,
+        "noPhoto": "70 % de la vignette"
+      },
+      "largeText": "masquée dans l'en-tête d'accueil à partir d'AX1 / 150 % ; conservée dans les états vides et la fin de recette"
+    },
+    "photo": {
+      "$note": "Photos de #182 : carré, fond ivoire uni mesuré #FDF4E6, sujet centré à ~70 %. Copies de maquette : design/202-assets/ (JPEG 256 px, 512 px pour les grands affichages).",
+      "ingredient": 32,
+      "ingredientLargeText": 44,
+      "weekStrip": 24,
+      "dishCard": 58,
+      "tonight": 96,
+      "recipeHeader": {
+        "light": "bandeau pleine largeur photoBackdrop (196 pt) ; la photo ou la composition s'y fond sans recadrage",
+        "dark": "bandeau band sombre ; photo posée en carreau arrondi 18, tamisée",
+        "caption": "« Ingrédients principaux · photo du plat à venir » sur le bandeau (jamais sur la photo) tant qu'il n'y a pas de photo de plat"
+      },
+      "dayCard": {
+        "bandHeight": 118,
+        "light": "bandeau photoBackdrop",
+        "dark": "carreau tamisé rayon 14 sur card"
+      },
+      "catalogCard": "demi-largeur, carré",
+      "shape": {
+        "marche": "radius.photo",
+        "cahier": "radius 3 + filet divider",
+        "gourmand": "cookie 9 lobes (MaterialShapes.Cookie9Sided ; Shape personnalisée iOS)",
+        "weekStrip": "cercle"
+      },
+      "dark": {
+        "thumbnails": "photo et carreau tamisés à 90 % (fond #E4DBCF), rayon photo ; SwiftUI .brightness(-0.1), Compose ColorFilter.colorMatrix(scale 0.9)",
+        "large": "carreau arrondi sur bandeau band sombre (en-tête de recette, carte du jour)",
+        "weekStrip": "pastille ronde tamisée",
+        "cutoutVariant": "non nécessaire"
+      },
+      "missing": "produit sans photo : icône de son rayon (design/icons/categories/<id>.svg) en inkMuted sur band, à la taille de la vignette ; libellé « <nom>, pas encore de photo »",
+      "ios": "@ScaledMetric(relativeTo: .body) pour ingredient et dishCard",
+      "android": "taille en dp multipliée par LocalDensity.fontScale, plafonnée à ingredientLargeText",
+      "upcomingItem": 34,
+      "stepIngredient": 26,
+      "dishComposite": {
+        "$note": "DishThumbnail : photo du plat si elle existe, sinon composition, sinon illustration noPhoto.",
+        "source": "ingrédients de la recette qui ont une photo, dans l'ordre de la recette, au plus 3 (2 si la recette n'en a que 2)",
+        "layout": {
+          "3": [
+            {
+              "x": -0.08,
+              "y": 0.16,
+              "size": 0.7,
+              "z": 3
+            },
+            {
+              "x": 0.5,
+              "y": -0.06,
+              "size": 0.56,
+              "z": 2
+            },
+            {
+              "x": 0.46,
+              "y": 0.52,
+              "size": 0.56,
+              "z": 1
+            }
+          ],
+          "2": [
+            {
+              "x": -0.06,
+              "y": 0.04,
+              "size": 0.72,
+              "z": 2
+            },
+            {
+              "x": 0.46,
+              "y": 0.44,
+              "size": 0.62,
+              "z": 1
+            }
+          ]
+        },
+        "mark": "marque « ingrédients » (trois ronds, 16 pt) en bas à gauche dès 44 pt ; masquée sur les pastilles rondes",
+        "a11y": "« Ingrédients principaux : <a>, <b>, <c> »",
+        "fallback": "aucun ingrédient photographié → illustration noPhoto sur band"
+      }
+    },
+    "radius": {
+      "marche": {
+        "card": 20,
+        "photo": 14,
+        "chip": 999,
+        "button": 999
+      },
+      "cahier": {
+        "card": 6,
+        "photo": 3,
+        "chip": 3,
+        "button": 8
+      },
+      "gourmand": {
+        "card": 28,
+        "photo": "cookie",
+        "chip": 999,
+        "button": 999
+      }
+    },
+    "type": {
+      "$note": "Tailles en pt/sp, toutes avec Dynamic Type et l'échelle Android jusqu'à 200 %.",
+      "greeting": {
+        "size": 13,
+        "weight": 600,
+        "color": "inkMuted",
+        "ios": ".subheadline.weight(.semibold)",
+        "compose": "labelLarge"
+      },
+      "dateTitle": {
+        "size": 30,
+        "weight": 800,
+        "ios": ".largeTitle.weight(.heavy), design .rounded (marche)",
+        "compose": "headlineLarge"
+      },
+      "dayNumber": {
+        "size": 56,
+        "weight": 800,
+        "tracking": -0.03,
+        "ios": "Font.system(size:56, weight:.heavy) relatif à .largeTitle",
+        "compose": "displayLarge"
+      },
+      "recipeTitle": {
+        "size": 26,
+        "weight": 800,
+        "ios": ".title.weight(.heavy)",
+        "compose": "headlineMedium",
+        "cahier": "design .serif / FontFamily.Serif, poids 600"
+      },
+      "dishName": {
+        "size": 17,
+        "weight": 700,
+        "ios": ".headline",
+        "compose": "titleMedium"
+      },
+      "kicker": {
+        "size": 12,
+        "weight": 800,
+        "case": "upper",
+        "tracking": 0.02,
+        "color": "accent",
+        "ios": ".caption.weight(.heavy)",
+        "compose": "labelMedium"
+      },
+      "meta": {
+        "size": 15,
+        "weight": 400,
+        "color": "inkMuted",
+        "ios": ".subheadline",
+        "compose": "bodyMedium"
+      },
+      "titleFamily": {
+        "marche": "SF Pro Rounded / Roboto Flex",
+        "cahier": "New York / Noto Serif",
+        "gourmand": "SF Pro / Roboto Flex, poids 900"
+      }
+    },
+    "size": {
+      "touchMin": {
+        "ios": 44,
+        "android": 48
+      },
+      "checkBox": 28,
+      "stepNumber": 32,
+      "rowMin": 56,
+      "weekDayMin": {
+        "width": 44,
+        "height": 72
+      },
+      "progressRing": 28
+    },
+    "navigation": {
+      "$note": "Proposition soumise à validation (question 2 de #202).",
+      "tabs": [
+        "today",
+        "menus",
+        "recipes",
+        "lists"
+      ],
+      "labels": {
+        "today": "Aujourd'hui",
+        "menus": "Menus",
+        "recipes": "Recettes",
+        "lists": "Listes"
+      },
+      "ios": "TabView ; Liquid Glass sur iOS 26, .regularMaterial sur iOS 18 ; libellés avec visionneuse de grand contenu",
+      "android": "NavigationBar M3, indicateur accentContainer / onAccentContainer",
+      "primaryAction": {
+        "menus": "Faire les courses (ios : bouton en verre teinté accent ; android : ExtendedFloatingActionButton)",
+        "recipe": "barre basse en verre / HorizontalFloatingToolbar : « Aux étapes », « Étape faite »"
+      }
+    },
+    "components": [
+      "TonightCard",
+      "WeekStrip",
+      "DishCard",
+      "DishThumbnail",
+      "DayHeader",
+      "FreeEvening",
+      "RecipeHeader",
+      "IngredientRow",
+      "StepRow",
+      "RecipeDoneView",
+      "RecipeCard",
+      "KitchenIllustration",
+      "ProductPhoto"
+    ],
+    "motion": {
+      "check": "reprend shared.motion.check de ticketFile",
+      "recipeDone": {
+        "ios": "spring(response:0.6, dampingFraction:0.7)",
+        "compose": "MotionScheme.expressive().defaultSpatialSpec()",
+        "ms": 700,
+        "reduced": "fondu 150 ms"
+      },
+      "loop": "aucune animation en boucle"
+    }
+  },
+  "$retained": "marche"
+}
