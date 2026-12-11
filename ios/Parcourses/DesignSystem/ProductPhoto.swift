@@ -102,7 +102,7 @@ enum PhotoMetrics {
 }
 
 /// Photo standard d'un produit, sinon l'icône de son rayon, à la même taille pour garder l'alignement. Décorative :
-/// le nom du produit est lu à côté. En sombre, la photo (fond ivoire cuit dans l'image) est tamisée à 90 %.
+/// le nom du produit est lu à côté. En sombre, la photo est tamisée (luminosité −0,1).
 struct ProductPhoto: View {
   let photoKey: String?
   let aisleId: String

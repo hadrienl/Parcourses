@@ -259,11 +259,15 @@ struct ListDetailView: View {
 
   /// `pressed` : appui en cours (#110). Seuls la case et le texte de l'article s'enfoncent (`ItemLine`) ; le fil, sa
   /// perle dans la gouttière (`ThreadRow`) et la marque d'auteur restent immobiles.
-  private func itemLine(_ row: ItemRow, readOnly: Bool, pressed: Bool = false) -> some View {
+  /// `element` : élément d'accessibilité de la ligne, posé sur son texte seul (`ItemLine`).
+  private func itemLine(
+    _ row: ItemRow, readOnly: Bool, pressed: Bool = false,
+    @ViewBuilder element: @escaping (ItemLineText) -> some View
+  ) -> some View {
     // L'état se lit sans couleur : case pleine avec coche, et texte barré.
     ItemLine(
       label: row.label, quantity: row.quantity, isChecked: row.isChecked, authorMark: row.authorMark,
-      readOnly: readOnly, pressed: pressed, aisleId: row.categoryId)
+      readOnly: readOnly, pressed: pressed, aisleId: row.categoryId, element: element)
   }
 
   /// Toucher coche, glisser supprime, maintenir ouvre le panneau de l'article (#110). Pendant l'appui, la case et le
@@ -293,22 +297,24 @@ struct ListDetailView: View {
           }
         }
       ) {
-        itemLine(row, readOnly: false, pressed: pressed)
-          .accessibilityElement(children: .combine)
-          .accessibilityLabel(row.accessibilityLabel)
-          .accessibilityValue(row.accessibilityState)
-          .accessibilityHint(row.isChecked ? "Décoche l'article" : "Coche l'article")
-          .accessibilityAddTraits([.isButton, .isToggle])
-          .accessibilityAction {
-            // Double-toucher VoiceOver : il coche, et referme la ligne ouverte s'il y en a une.
-            closeLane()
-            model.toggle(row)
-          }
-          .accessibilityActions {
-            if row.isChecked { Button("Décocher") { model.toggle(row) } }
-            Button("Modifier la quantité") { edit(row) }
-            Button("Supprimer") { self.delete(row) }
-          }
+        itemLine(row, readOnly: false, pressed: pressed) { text in
+          text
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(row.accessibilityLabel)
+            .accessibilityValue(row.accessibilityState)
+            .accessibilityHint(row.isChecked ? "Décoche l'article" : "Coche l'article")
+            .accessibilityAddTraits([.isButton, .isToggle])
+            .accessibilityAction {
+              // Double-toucher VoiceOver : il coche, et referme la ligne ouverte s'il y en a une.
+              closeLane()
+              model.toggle(row)
+            }
+            .accessibilityActions {
+              if row.isChecked { Button("Décocher") { model.toggle(row) } }
+              Button("Modifier la quantité") { edit(row) }
+              Button("Supprimer") { self.delete(row) }
+            }
+        }
       }
     }
     // Toute la ligne est touchable, gouttière comprise.
@@ -375,7 +381,12 @@ struct ListDetailView: View {
     ThreadRow(id: threadId) {
       Bead(state: .idle)
     } lane: {
-      itemLine(row, readOnly: true)
+      itemLine(row, readOnly: true) { text in
+        text
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(row.accessibilityLabel)
+          .accessibilityValue(row.isChecked ? "dans le panier" : "")
+      }
     }
     .contentShape(Rectangle())
     .onTapGesture {
@@ -384,9 +395,6 @@ struct ListDetailView: View {
       show("Lecture seule\u{00A0}: cette liste ne se modifie pas ici.")
     }
     .threadLineRow()
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(row.accessibilityLabel)
-    .accessibilityValue(row.isChecked ? "dans le panier" : "")
   }
 
   // MARK: - Partage (#87, lot 87.4)

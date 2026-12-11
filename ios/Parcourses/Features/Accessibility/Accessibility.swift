@@ -215,7 +215,11 @@ struct EmptyState: View {
 /// barré. Un libellé trop long se replie seul, la quantité restant alignée à droite sur sa dernière ligne, reliée par
 /// les points de conduite ; quand elle prendrait trop de place (quantité très longue, très grand texte), elle passe
 /// sous le libellé. La case porte le guide du marqueur du fil (`threadMarker()`).
-struct ItemLine: View {
+///
+/// `element` pose l'élément d'accessibilité de la ligne (libellé, état, actions) sur le texte seul (#182) : la case et
+/// la vignette, décoratives, restent hors de son cadre. L'audit de contraste mesure les pixels de tout le cadre de
+/// l'élément : une photo ou une icône de rayon y faisait échouer chaque ligne (« Contrast failed »).
+struct ItemLine<Element: View>: View {
   let label: String
   let quantity: String?
   let isChecked: Bool
@@ -231,13 +235,12 @@ struct ItemLine: View {
   /// Rayon de l'article : avec lui, une vignette (#182) suit la case, la photo standard du libellé ou l'icône du rayon.
   /// Sans lui, pas de vignette.
   var aisleId: String?
+  /// Élément d'accessibilité bâti sur le texte de la ligne.
+  @ViewBuilder var element: (ItemLineText) -> Element
   /// Appui transmis par le style du couloir (`LanePressStyle`, mode courses) : même enfoncement.
   @Environment(\.lanePressed) private var lanePressed
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var typeSize
-  /// Largeur de la dernière ligne du libellé (`Text.LayoutKey`) : les points de conduite d'un libellé replié partent
-  /// de la fin de son texte (#110).
-  @State private var lastLineWidth: CGFloat?
   @ScaledMetric(relativeTo: .body) private var box = TicketMetrics.checkBox
   /// Demi-hauteur des capitales du libellé : la case s'aligne sur le milieu de la première ligne.
   @ScaledMetric(relativeTo: .body) private var capHalf: CGFloat = 6
@@ -251,11 +254,7 @@ struct ItemLine: View {
       HStack(alignment: .firstTextBaseline, spacing: Space.s) {
         checkBox
         photo
-        LeaderLineLayout(spacing: Space.s, leaderMinWidth: Space.m, lastLineWidth: lastLineWidth) {
-          title
-          DottedRule()
-          quantityText
-        }
+        element(ItemLineText(label: label, quantity: quantity, isChecked: isChecked, isNext: isNext))
       }
       .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1, anchor: .leading)
       .opacity(isPressed ? 0.85 : 1)
@@ -299,6 +298,37 @@ struct ItemLine: View {
       let offset = isNext ? capHalfNext : capHalf
       ProductPhoto(photoKey: StandardPhotos.key(for: label), aisleId: aisleId, dimmed: isChecked)
         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + offset }
+    }
+  }
+}
+
+extension ItemLine where Element == ItemLineText {
+  /// Ligne sans élément d'accessibilité propre (aperçus, tests).
+  init(
+    label: String, quantity: String?, isChecked: Bool, isNext: Bool = false, authorMark: String? = nil,
+    readOnly: Bool = false, pressed: Bool = false, aisleId: String? = nil
+  ) {
+    self.init(
+      label: label, quantity: quantity, isChecked: isChecked, isNext: isNext, authorMark: authorMark,
+      readOnly: readOnly, pressed: pressed, aisleId: aisleId, element: { $0 })
+  }
+}
+
+/// Texte d'une ligne d'article : libellé, points de conduite et quantité.
+struct ItemLineText: View {
+  let label: String
+  let quantity: String?
+  let isChecked: Bool
+  let isNext: Bool
+  /// Largeur de la dernière ligne du libellé (`Text.LayoutKey`) : les points de conduite d'un libellé replié partent
+  /// de la fin de son texte (#110).
+  @State private var lastLineWidth: CGFloat?
+
+  var body: some View {
+    LeaderLineLayout(spacing: Space.s, leaderMinWidth: Space.m, lastLineWidth: lastLineWidth) {
+      title
+      DottedRule()
+      quantityText
     }
   }
 
