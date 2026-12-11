@@ -367,7 +367,7 @@ struct ListsView: View {
         if let badge = list.badge {
           HStack(spacing: Space.xs) {
             SharingBadge(kind: badge)
-            if list.access.isShared { AvatarStack(labels: list.access.pillLabels, size: 22) }
+            if list.access.isShared { AvatarStack(labels: list.access.pillLabels, size: 22, style: .kitchen) }
           }
           .padding(.top, 4)
         }
@@ -392,9 +392,13 @@ struct ListsView: View {
         .frame(maxWidth: .infinity)
     }
     .kitchenButton(.primary)
-    // Bouton plein flottant, dans la zone du pouce : pas de barre derrière lui.
+    // Bouton plein, dans la zone du pouce, sur un pied opaque couleur du fond jusqu'au bas de l'écran : le contenu
+    // passe dessous, au lieu de reparaître estompé par le fondu de bord du défilement dans la bande sous le bouton
+    // (pastilles d'une liste partagée signalées au contraste par l'audit de l'accueil, iPhone 11).
     .padding(.horizontal, Space.m)
+    .padding(.top, Space.xs)
     .padding(.bottom, Space.xs)
+    .background(Kitchen.canvas.ignoresSafeArea(edges: .bottom))
   }
 
   private func closeMenus() {
