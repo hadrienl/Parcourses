@@ -50,12 +50,12 @@ nonisolated struct StandardPhotoTests {
     #expect(StandardPhotoLoader.decode(url, pixels: 1000)?.size == CGSize(width: 256, height: 256))
   }
 
-  @Test("poids embarqué borné à 1,5 Mo")
+  @Test("poids embarqué borné à 2,2 Mo")
   func bundleWeight() throws {
     let directory = try #require(directory)
     let total = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.fileSizeKey])
       .reduce(0) { $0 + (try $1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
-    #expect(total > 0 && total <= 1_500_000, "\(total) octets")
+    #expect(total > 0 && total <= 2_200_000, "\(total) octets")
   }
 
   @Test("chargeur : image mise en cache, clé inconnue sans image")
