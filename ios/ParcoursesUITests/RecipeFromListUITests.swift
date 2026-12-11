@@ -28,22 +28,84 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
       .matching(NSPredicate(format: "label \(format) %@ AND value == %@", label, state)).firstMatch
   }
 
-  /// Appui long sur la ligne, puis l'entrée du menu attendue. `restore` : remet la ligne en place avant chaque essai,
-  /// quand un appui reçu comme un toucher a pu la changer d'état.
+  /// Ferme un menu contextuel ouvert (ou rien, s'il n'y en a pas) par un toucher en haut de l'écran.
+  @MainActor
+  func dismissMenu(_ app: XCUIApplication) {
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+    Thread.sleep(forTimeInterval: 1)
+  }
+
+  /// Issue d'un appui long.
+  enum PressOutcome { case menu, noMenu, changed }
+
+  /// Un appui long sur la ligne `label` (préfixe du libellé) dans l'état `state`. Menu ouvert avec l'entrée attendue :
+  /// `.menu`. Sinon, le menu éventuel est fermé, puis la ligne est retrouvée par son libellé seul, quel que soit son
+  /// état (le toucher qui ferme le menu peut faire défiler la liste), et son état est vérifié : l'appui ne doit pas
+  /// l'avoir changé.
+  @MainActor
+  @discardableResult
+  func pressOnce(
+    _ label: String, _ state: String, _ app: XCUIApplication, until entry: XCUIElement,
+    file: StaticString = #filePath, line: UInt = #line
+  ) -> PressOutcome {
+    let element = shoppingRow(app, "BEGINSWITH", label, state)
+    reveal(element, in: app, betweenBars: true, file: file, line: line)
+    element.press(forDuration: 1.2)
+    if entry.waitForExistence(timeout: 5) { return .menu }
+    dismissMenu(app)
+    let anyState = app.collectionViews["shoppingList"].descendants(matching: .any)
+      .matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+    reveal(anyState, in: app, file: file, line: line)
+    let value = anyState.value as? String
+    XCTAssertEqual(value, state, "l'appui long a changé l'état de la ligne « \(label) »", file: file, line: line)
+    return value == state ? .noMenu : .changed
+  }
+
+  /// Appui long sur la ligne, puis l'entrée du menu attendue. Un essai sans menu est repris, jusqu'à trois fois : en
+  /// CI sur iOS 18 (animations actives), l'appui synthétisé par XCUITest n'ouvre parfois pas le menu (run
+  /// 48715905138). Rien n'est réparé entre deux essais : `pressOnce` échoue si l'appui a changé l'état de la ligne.
   @MainActor
   func longPress(
-    _ element: XCUIElement, _ app: XCUIApplication, until entry: XCUIElement, restore: (() -> Void)? = nil
+    _ label: String, state: String = "non coché", _ app: XCUIApplication, until entry: XCUIElement,
+    file: StaticString = #filePath, line: UInt = #line
   ) {
     for _ in 0..<3 {
-      restore?()
-      reveal(element, in: app, betweenBars: true)
-      element.press(forDuration: 1.2)
-      if entry.waitForExistence(timeout: 5) { return }
-      // Menu sans l'entrée (appui reçu comme un toucher, menu en retard) : on le ferme et on recommence.
-      app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
-      Thread.sleep(forTimeInterval: 1)
+      switch pressOnce(label, state, app, until: entry, file: file, line: line) {
+      case .menu, .changed: return
+      case .noMenu: continue
+      }
     }
-    XCTFail("entrée de menu attendue : \(entry)")
+    XCTFail("entrée de menu attendue : \(entry)", file: file, line: line)
+  }
+
+  /// Appuis longs répétés sur une ligne : aucun ne doit changer son état, menu ouvert ou non. Le nombre de menus
+  /// ouverts est écrit dans le journal (`LONGPRESS[…]`), pour suivre la fréquence des appuis sans menu. `hasMenu` :
+  /// faux pour une ligne sans menu, où aucun appui ne doit l'ouvrir.
+  @MainActor
+  func repeatLongPress(
+    _ name: String, _ label: String, _ state: String, _ app: XCUIApplication, until entry: XCUIElement, times: Int,
+    hasMenu: Bool = true, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    var opened = 0
+    for attempt in 1...times {
+      switch pressOnce(label, state, app, until: entry, file: file, line: line) {
+      case .menu:
+        opened += 1
+        dismissMenu(app)
+        XCTAssertTrue(entry.waitForNonExistence(timeout: 5), "menu resté ouvert", file: file, line: line)
+      case .noMenu:
+        break
+      case .changed:
+        print("LONGPRESS[\(name)] état changé à l'appui \(attempt)/\(times), menu ouvert \(opened) fois avant")
+        return
+      }
+    }
+    print("LONGPRESS[\(name)] menu ouvert \(opened)/\(times), état inchangé")
+    if hasMenu {
+      XCTAssertGreaterThan(opened, 0, "aucun menu ouvert sur « \(name) »", file: file, line: line)
+    } else {
+      XCTAssertEqual(opened, 0, "menu ouvert sur « \(name) », sans menu attendu", file: file, line: line)
+    }
   }
 
   @MainActor
@@ -55,7 +117,7 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
 
     // Deux recettes : actions existantes d'abord, puis une entrée par recette, dans l'ordre du menu.
     let ratatouille = menuButton(app, "Recette « Ratatouille »")
-    longPress(item(app, "Tomates, 6"), app, until: ratatouille)
+    longPress("Tomates, 6", app, until: ratatouille)
     XCTAssertTrue(app.buttons["Pas trouvé"].exists)
     XCTAssertTrue(app.buttons["Quantité"].exists)
     XCTAssertTrue(menuButton(app, "Recette « Salade niçoise »").exists)
@@ -100,14 +162,12 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
   func testCheckedAndNotFoundRowsOfferTheirRecipesOnly() {
     let app = enterShoppingWithRecipes(recipes: "served")
     // Introuvable : la recette seule, sans « Pas trouvé » ni « Quantité ».
-    let basil = item(app, "Basilic, 1")
     let notFound = menuButton(app, "Pas trouvé")
-    longPress(basil, app, until: notFound)
+    longPress("Basilic, 1", app, until: notFound)
     XCTAssertTrue(menuButton(app, "Recette « Ratatouille »").exists)
     notFound.tap()
-    let missing = shoppingRow(app, "==", "Basilic, 1", "introuvable")
     let recipe = menuButton(app, "Recette « Ratatouille »")
-    longPress(missing, app, until: recipe)
+    longPress("Basilic, 1", state: "introuvable", app, until: recipe)
     XCTAssertFalse(app.buttons["Quantité"].exists)
     XCTAssertFalse(app.buttons["Pas trouvé"].exists)
     capture(app, "recette-liste-3-introuvable")
@@ -120,25 +180,8 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     let basket = app.descendants(matching: .any)["basket"]
     reveal(basket, in: app, betweenBars: true)
     basket.tap()
-    let comte = shoppingRow(app, "BEGINSWITH", "Comté", "coché")
     let gratin = menuButton(app, "Recette « Gratin dauphinois »")
-    // Appui reçu comme un toucher (constaté en CI sur iOS 18, run 48715905138) : le toucher décoche le comté, qui
-    // quitte le panier. On le recoche et on rouvre le panier avant l'essai suivant.
-    let restoreComte = {
-      guard !comte.exists else { return }
-      let unchecked = self.shoppingRow(app, "BEGINSWITH", "Comté", "non coché")
-      if unchecked.exists {
-        self.reveal(unchecked, in: app, betweenBars: true)
-        unchecked.tap()
-      }
-      if !comte.waitForExistence(timeout: 3) {
-        let toggle = app.buttons["basket"]
-        self.reveal(toggle, in: app, betweenBars: true)
-        toggle.tap()
-      }
-      XCTAssertTrue(comte.waitForExistence(timeout: 5), "comté coché attendu dans le panier")
-    }
-    longPress(comte, app, until: gratin, restore: restoreComte)
+    longPress("Comté", state: "coché", app, until: gratin)
     XCTAssertFalse(app.buttons["Quantité"].exists)
     gratin.tap()
     let use = recipeSheet(app).descendants(matching: .any)["recipeUse"]
@@ -146,11 +189,35 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     XCTAssertEqual(use.label, "Pour cette recette : 200 g de comté, sur 200 g dans la liste")
   }
 
+  /// Un appui long ne coche, ne décoche ni ne remet jamais un article, que le menu s'ouvre ou non : sur iOS 18, un
+  /// appui dont le menu ne s'ouvrait pas décochait le comté au relâcher (run 48715905138). Une ligne cochée sans
+  /// recette n'a pas de menu : l'appui long n'y fait rien (#181, décision 4).
+  @MainActor
+  func testLongPressNeverChangesARow() {
+    let app = enterShoppingWithRecipes(recipes: "served")
+    tap(item(app, "Lait entier, 2"), until: app.buttons["undo"])
+    longPress("Basilic, 1", app, until: menuButton(app, "Pas trouvé"))
+    menuButton(app, "Pas trouvé").tap()
+    let basket = app.descendants(matching: .any)["basket"]
+    reveal(basket, in: app, betweenBars: true)
+    basket.tap()
+    let recipe = { (name: String) in self.menuButton(app, "Recette « \(name) »") }
+
+    repeatLongPress("à prendre", "Tomates, 6", "non coché", app, until: app.buttons["Quantité"], times: 10)
+    repeatLongPress(
+      "introuvable", "Basilic, 1", "introuvable", app, until: recipe("Ratatouille"), times: 20)
+    repeatLongPress(
+      "coché", "Comté", "coché", app, until: recipe("Gratin dauphinois"), times: 20)
+    repeatLongPress(
+      "coché sans recette", "Lait entier", "coché", app,
+      until: menuButton(app, "Recette"), times: 5, hasMenu: false)
+  }
+
   @MainActor
   func testARowWithoutRecipeKeepsTodaysMenu() {
     let app = enterShoppingWithRecipes(recipes: "served")
     let quantity = app.buttons["Quantité"]
-    longPress(item(app, "Lait entier, 2"), app, until: quantity)
+    longPress("Lait entier, 2", app, until: quantity)
     XCTAssertFalse(menuButton(app, "Recette").exists)
     XCTAssertFalse(menuButton(app, "Recettes").exists)
   }
@@ -169,7 +236,7 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
       tap(app.buttons["Fermer"].firstMatch, until: app.buttons["menusCalendar"])
     }
     let unavailable = menuButton(app, "Recettes indisponibles")
-    longPress(item(app, "Tomates, 6"), app, until: unavailable)
+    longPress("Tomates, 6", app, until: unavailable)
     XCTAssertFalse(unavailable.isEnabled)
     capture(app, "recette-liste-4-hors-ligne")
   }

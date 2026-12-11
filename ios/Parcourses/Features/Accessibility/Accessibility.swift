@@ -228,7 +228,7 @@ struct ItemLine: View {
   /// Appui long en cours (#110) : seuls la case et le texte s'enfoncent, depuis leur bord gauche ; la marque d'auteur,
   /// comme le fil, reste immobile (même règle qu'Android).
   var pressed = false
-  /// Appui transmis par le style du couloir (`LanePressStyle`, mode courses) : même enfoncement.
+  /// Appui transmis par le bouton du couloir (`TapOnlyButton`, mode courses) : même enfoncement.
   @Environment(\.lanePressed) private var lanePressed
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   /// Largeur de la dernière ligne du libellé (`Text.LayoutKey`) : les points de conduite d'un libellé replié partent

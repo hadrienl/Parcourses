@@ -336,7 +336,8 @@ struct ShoppingView: View {
       Bead(state: bead)
     } lane: {
       RowLane(id: threadId, openId: $openLane, action: notFound) {
-        Button {
+        // Toucher seulement : un appui long dont le menu ne s'ouvre pas ne coche pas l'article.
+        TapOnlyButton(lanePressed: true) {
           tapped(row)
         } label: {
           // L'état se lit sans couleur : case pleine avec coche, et texte barré.
@@ -353,7 +354,6 @@ struct ShoppingView: View {
             }
           }
         }
-        .buttonStyle(LanePressStyle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(row.accessibilityLabel)
         .accessibilityValue(row.isChecked ? "coché" : "non coché")
@@ -567,13 +567,13 @@ struct ShoppingView: View {
 
   /// Article du panier : hors du fil, aligné sur les articles du ticket.
   private func basketRow(_ row: ShoppingRow) -> some View {
-    Button {
+    // Toucher seulement : un appui long dont le menu de recette ne s'ouvre pas ne décoche pas l'article.
+    TapOnlyButton {
       uncheckTrigger += 1
       session.toggle(row)
     } label: {
       ItemLine(label: row.label, quantity: row.quantity, isChecked: row.isChecked, authorMark: row.authorMark)
     }
-    .buttonStyle(.plain)
     .ticketRow()
     .accessibilityElement(children: .combine)
     // « Lait entier, 2, dans le panier, par Léa » : l'article pris par un autre membre (#87).
@@ -592,7 +592,8 @@ struct ShoppingView: View {
   }
 
   private func notFoundRow(_ row: ShoppingRow) -> some View {
-    Button {
+    // Toucher seulement : un appui long dont le menu de recette ne s'ouvre pas ne remet pas l'article.
+    TapOnlyButton {
       session.restore(row)
     } label: {
       ViewThatFits(in: .horizontal) {
@@ -610,7 +611,6 @@ struct ShoppingView: View {
       .foregroundStyle(Palette.inkMuted)
       .rowHeight()
     }
-    .buttonStyle(.plain)
     .accessibilityElement(children: .combine)
     .accessibilityLabel(row.accessibilityLabel)
     .accessibilityValue("introuvable")
