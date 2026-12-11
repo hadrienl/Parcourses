@@ -39,8 +39,7 @@ struct RecipeUseCard: View {
     Section {
       // Libellé VoiceOver = texte affiché : un libellé plus long (nom de la recette, déjà titre de la barre) passe pour
       // du texte rogné à l'audit d'accessibilité.
-      // Gris de l'app plutôt que `.secondary` : à mi-hauteur, la feuille mise à l'échelle par le système passait sous
-      // le seuil de contraste en clair (audit sur iOS 27.2, petits corps de la carte).
+      // Gris de l'app plutôt que `.secondary`, comme le reste du mode courses.
       Text(RecipeFormat.sheetMeta(date: date, servings: servings))
         .foregroundStyle(Palette.inkMuted)
         .fixedSize(horizontal: false, vertical: true)
@@ -93,7 +92,9 @@ struct RecipeUseCard: View {
       }
       .fixedSize(horizontal: false, vertical: true)
       if let line = Self.lineText(itemQuantity: itemQuantity, others: sheet.others) {
-        Text(line).font(.footnote).foregroundStyle(Palette.inkMuted).fixedSize(horizontal: false, vertical: true)
+        // Encre pleine : en gris (`.secondary` puis `inkMuted`), ce petit corps échouait au contraste dans la feuille à
+        // mi-hauteur mise à l'échelle par le système, en clair et en sombre (audit, iOS 27.2, iPhone 11).
+        Text(line).font(.footnote).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
       }
     }
     .padding(.vertical, 4)

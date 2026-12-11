@@ -28,11 +28,15 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
       .matching(NSPredicate(format: "label \(format) %@ AND value == %@", label, state)).firstMatch
   }
 
-  /// Appui long sur la ligne, puis l'entrée du menu attendue.
+  /// Appui long sur la ligne, puis l'entrée du menu attendue. `restore` : remet la ligne en place avant chaque essai,
+  /// quand un appui reçu comme un toucher a pu la changer d'état.
   @MainActor
-  func longPress(_ element: XCUIElement, _ app: XCUIApplication, until entry: XCUIElement) {
-    reveal(element, in: app, betweenBars: true)
+  func longPress(
+    _ element: XCUIElement, _ app: XCUIApplication, until entry: XCUIElement, restore: (() -> Void)? = nil
+  ) {
     for _ in 0..<3 {
+      restore?()
+      reveal(element, in: app, betweenBars: true)
       element.press(forDuration: 1.2)
       if entry.waitForExistence(timeout: 5) { return }
       // Menu sans l'entrée (appui reçu comme un toucher, menu en retard) : on le ferme et on recommence.
@@ -118,7 +122,23 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     basket.tap()
     let comte = shoppingRow(app, "BEGINSWITH", "Comté", "coché")
     let gratin = menuButton(app, "Recette « Gratin dauphinois »")
-    longPress(comte, app, until: gratin)
+    // Appui reçu comme un toucher (constaté en CI sur iOS 18, run 48715905138) : le toucher décoche le comté, qui
+    // quitte le panier. On le recoche et on rouvre le panier avant l'essai suivant.
+    let restoreComte = {
+      guard !comte.exists else { return }
+      let unchecked = self.shoppingRow(app, "BEGINSWITH", "Comté", "non coché")
+      if unchecked.exists {
+        self.reveal(unchecked, in: app, betweenBars: true)
+        unchecked.tap()
+      }
+      if !comte.waitForExistence(timeout: 3) {
+        let toggle = app.buttons["basket"]
+        self.reveal(toggle, in: app, betweenBars: true)
+        toggle.tap()
+      }
+      XCTAssertTrue(comte.waitForExistence(timeout: 5), "comté coché attendu dans le panier")
+    }
+    longPress(comte, app, until: gratin, restore: restoreComte)
     XCTAssertFalse(app.buttons["Quantité"].exists)
     gratin.tap()
     let use = recipeSheet(app).descendants(matching: .any)["recipeUse"]
