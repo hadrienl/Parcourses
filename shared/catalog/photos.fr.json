@@ -14,7 +14,7 @@
       "method": "Vision VNGenerateForegroundInstanceMaskRequest (variante A : masque de premier plan, sans ombre de contact)",
       "script": "scripts/cut-photos.swift",
       "background": "transparent",
-      "webp": "cwebp -m 6 -metadata none -alpha_q 100 -alpha_filter best -q <quality> -resize <size> <size>"
+      "webp": "cwebp -m 6 -metadata none -alpha_q <alphaQuality, 100 par défaut> -alpha_filter best -q <quality> -resize <size> <size>"
     },
     "source": {
       "format": "png",
@@ -30,6 +30,7 @@
       "format": "webp",
       "size": 256,
       "quality": 75,
+      "alphaQuality": 75,
       "display": "vignette 44 pt (list), 96 pt (recette)",
       "path": "shared/catalog/photos/256/{key}.webp"
     }

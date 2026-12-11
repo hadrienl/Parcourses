@@ -12,7 +12,7 @@ Génération terminée le 10 décembre 2026 vers 22 h 40 : les 6 images qui avai
 
 Variante A retenue : masque de premier plan de Vision (`VNGenerateForegroundInstanceMaskRequest`), sans ombre de contact. Script `scripts/cut-photos.swift` (couleurs d'origine gardées, seul l'alpha change), puis `cwebp -m 6 -metadata none -alpha_q 100 -alpha_filter best` en 512 px (q80) et 256 px (q75). Les PNG détourés pleine taille ne sont pas conservés : ils se refont à partir des PNG d'origine (branche locale `design/182-photos`), environ 0,3 s par image pour Vision.
 
-Contrôles : 395 fichiers par taille, dimensions exactes, canal alpha partout (`scripts/check-photos.ts`), quatre coins à alpha 0, aucun objet ne touche le bord. Poids : 5,0 Mo → 8,9 Mo (512 px : 3,8 → 6,6 Mo ; 256 px : 1,2 → 2,3 Mo).
+Contrôles : 395 fichiers par taille, dimensions exactes, canal alpha partout (`scripts/check-photos.ts`), quatre coins à alpha 0, aucun objet ne touche le bord. Poids : 512 px 3,8 → 6,6 Mo. Vignettes 256 px (embarquées par l'app iOS) avec alpha avec perte `-alpha_q 75` : 2,04 Mo (sans perte : 2,28 Mo ; écart d'alpha moyen 0,03/255, 0,86/255 sur les pixels de bord, max 4/255). Le plafond de 1,5 Mo n'est pas atteignable sans dégrader : alpha 60 donne 1,86 Mo (max 16/255), et même couleur q50 + alpha 75 donne 1,70 Mo.
 
 À regarder : `saucisson` (Vision trouve 2 instances : le saucisson et sa tranche) ; `apple` et `banana` (masque vide au premier passage, corrigé par une nouvelle tentative) ; part opaque basse pour `toothbrush`, `carrot`, `cornstarch` (formes fines) ; parties fines ou ombres denses vues à l'essai sur `rosemary`, `chives`, `dark-chocolate`, `plain-yogurt`.
 
