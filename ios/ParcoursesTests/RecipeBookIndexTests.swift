@@ -26,7 +26,7 @@ struct RecipeBookIndexTests {
     return calendar
   }
 
-  @Test func recipesAreGroupedByNameAndOpenOnTheNextDay() {
+  @Test func recipesAreGroupedByNameAndOpenOnTheLastPlannedDay() {
     let past = Self.entry("Curry de pois chiches", "2026-12-01")
     let tonight = Self.entry("curry de  POIS chiches", "2026-12-10", ready: true)
     let later = Self.entry("Curry de pois chiches", "2026-12-20")
@@ -35,8 +35,9 @@ struct RecipeBookIndexTests {
     let items = RecipeBookIndex.items(
       [later, gone, tonight, past, goneAgain], cooked: [goneAgain.id], today: "2026-12-10")
     #expect(items.map(\.entries.count) == [3, 2])
-    // Prévue : le prochain jour (aujourd'hui compris) ; plus prévue : le dernier jour.
-    #expect(items[0].entry.id == tonight.id)
+    // L’appui ouvre le dernier jour prévu, y compris si un jour plus proche existe.
+    #expect(items[0].entry.id == later.id)
+    #expect(items[0].next?.id == tonight.id)
     #expect(items[1].entry.id == goneAgain.id)
     #expect(items[1].next == nil)
     #expect(items[1].cooked)

@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Carnet de recettes (#202, lot 3, PR C) : les recettes des menus du calendrier choisi, réunies par nom. Recherche
 /// par recette ou par ingrédient, filtres « Cette semaine · n », « Prêtes », « Déjà cuisinées », « Toutes », grille de
-/// cartes (une seule colonne aux tailles d'accessibilité). Un appui ouvre la recette en cuisine sur son prochain jour
-/// prévu, sinon sur le dernier. Sans `NavigationStack` propre : poussée dans la feuille Menus (ou placée dans un
+/// cartes (une seule colonne aux tailles d'accessibilité). Un appui ouvre la recette en cuisine sur son dernier jour
+/// prévu. Sans `NavigationStack` propre : poussée dans la feuille Menus (ou placée dans un
 /// onglet), elle hérite de la pile de son hôte, qui présente la recette (`onOpen`).
 struct RecipeBook: View {
   let model: MenusModel
@@ -169,7 +169,7 @@ struct RecipeBook: View {
 }
 
 /// Carte d'une recette du carnet (`RecipeCard`) : vignette carrée, nom, durée et parts, pastille de jour, « Cuisiné ».
-/// Tailles d'accessibilité : sans vignette, le nom garde toute la largeur.
+/// Tailles d'accessibilité : vignette compacte, puis nom sur toute la largeur.
 struct RecipeCard: View {
   let item: RecipeBookItem
   let tag: RecipeBookTag?
@@ -177,7 +177,10 @@ struct RecipeCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      if !typeSize.isAccessibilitySize {
+      if typeSize.isAccessibilitySize {
+        DishThumbnail(recipe: item.entry.recipe, size: Kitchen.Metrics.dishCardMax)
+          .padding(.bottom, 4)
+      } else {
         Color.clear
           .aspectRatio(1, contentMode: .fit)
           .overlay {

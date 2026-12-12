@@ -29,8 +29,8 @@ nonisolated struct RecipeBookItem: Identifiable, Equatable, Sendable {
   /// Toutes les étapes cochées sur ce téléphone pour l'un des jours (`RecipeProgressStore.cookedEntryIds`).
   let cooked: Bool
 
-  /// Jour ouvert par un appui : le prochain prévu, sinon le dernier (ses coches sont celles de ce jour-là).
-  var entry: MenuEntry { next ?? entries[entries.count - 1] }
+  /// Jour ouvert par un appui : le dernier prévu, conformément à la conception du carnet.
+  var entry: MenuEntry { entries[entries.count - 1] }
 
   /// Mêmes jours, même prochain jour (et son état « prêt »), même nom affiché, même « cuisinée ».
   static func == (a: RecipeBookItem, b: RecipeBookItem) -> Bool {
@@ -141,6 +141,7 @@ enum RecipeBookIndex {
     if item.next?.ready == true { parts.append("prête à cuisiner") }
     // Historique, comme le filtre « Déjà cuisinées » : l'un des jours, pas forcément celui qui s'ouvre.
     if item.cooked { parts.append("déjà cuisinée") }
+    if let photos = DishPhotos.spoken(DishPhotos.photos(for: item.entry.recipe)) { parts.append(photos) }
     return parts.joined(separator: ", ")
   }
 

@@ -184,7 +184,8 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     let spaghetti = reopened.buttons["recipeCard.Spaghetti bolognaise"]
     let gratin = reopened.buttons["recipeCard.Gratin de courgettes"]
     XCTAssertTrue(spaghetti.waitForExistence(timeout: 10))
-    XCTAssertEqual(spaghetti.label, "Spaghetti bolognaise, 35 minutes, 2 parts, prévue ce soir")
+    XCTAssertTrue(spaghetti.label.hasPrefix("Spaghetti bolognaise, 35 minutes, 2 parts, prévue ce soir"))
+    XCTAssertTrue(spaghetti.label.contains("Ingrédients principaux :"))
     XCTAssertTrue(gratin.exists)
     capture(app, "carnet")
 
