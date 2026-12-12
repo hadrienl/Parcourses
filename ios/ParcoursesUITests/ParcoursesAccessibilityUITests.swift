@@ -728,13 +728,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let finished = app.descendants(matching: .any)["recipe.finished"]
     reveal(finished, in: app)
     XCTAssertTrue(finished.exists, "fin de recette absente")
-    // Liste défilée jusqu'à la fin de recette : comme pour l'étape en cours, rognage et Dynamic Type seulement. Le
+    // Liste défilée jusqu'à la fin de recette : toutes les catégories sauf le contraste. Le
     // contraste y mesure les en-têtes de section passés sous la barre de navigation opaque (« Étapes », « 3 sur 3 »,
     // run 48983678678, iOS 18.6 et 27.2). Les couleurs de la fin de recette (`ink`, `accent` et `inkMuted` sur
     // `canvas`, `onHerbContainer` sur `herbContainer`, boutons `onAccent` sur `accent` et `onAccentContainer` sur
     // `accentContainer`, plat suivant sur `card`) sont calculées par `KitchenContrastTests`, en clair, en sombre et
     // en Contraste augmenté.
-    let passes = Self.auditPasses.filter { !$0.types.intersection([.dynamicType, .textClipped]).isEmpty }
+    let passes = Self.auditPasses.map { (name: $0.name, types: $0.types.subtracting(.contrast)) }
     audit(app, "recette-terminee\(suffix)", modal: true, passes: passes)
     // Boutons sous la fin de recette, plus bas que l'écran en grand texte : second audit.
     let reset = app.buttons["recipe.finished.reset"]
