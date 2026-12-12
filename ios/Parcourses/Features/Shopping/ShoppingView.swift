@@ -5,6 +5,8 @@ import UIKit
 /// Mode courses, plein écran, habillé en ticket filé (B3, #6) : rayons dans l'ordre du trajet, fil du parcours qui
 /// avance d'une perle à chaque coche, dock en verre dans la zone du pouce.
 struct ShoppingView: View {
+  private let theme = ListSurfaceTheme.market
+
   @State var session: ShoppingSession
   let onClose: () -> Void
   @State private var showsRemaining = false
@@ -35,6 +37,10 @@ struct ShoppingView: View {
   private let recipeTip = RecipeTip()
 
   var body: some View {
+    surface.marketListSurface()
+  }
+
+  @ViewBuilder private var surface: some View {
     NavigationStack {
       if let summary = session.summary {
         ShoppingSummaryView(summary: summary, onClose: onClose)
@@ -73,7 +79,7 @@ struct ShoppingView: View {
         ticketHeader.closesOpenLane(closeLane).ticketRow()
         if session.hasRecipes {
           TipView(recipeTip, arrowEdge: nil)
-            .tipBackground(Palette.paperEdge)
+            .tipBackground(theme.paperEdge)
             .accessibilityIdentifier("recipeTip")
             .ticketRow()
         }
@@ -103,11 +109,11 @@ struct ShoppingView: View {
             }
           } label: {
             Text("Dans le panier (\(session.basket.count))")
-              .font(TicketFont.item)
-              .foregroundStyle(Palette.ink)
+              .font(theme.item)
+              .foregroundStyle(theme.ink)
               .rowHeight()
           }
-          .tint(Palette.accent)
+          .tint(theme.accent)
           .accessibilityIdentifier("basket")
           .ticketRow()
         }
@@ -169,16 +175,17 @@ struct ShoppingView: View {
         session.save(edit, for: target.id)
       }
     }
-    .sheet(isPresented: remainingIsPresented) {
-      RemainingItemsSheet(
-        count: session.remainingCount, canCancel: !session.expired,
-        onKeep: { session.finish(keepRemaining: true) }, onDrop: { session.finish(keepRemaining: false) },
-        onCancel: { showsRemaining = false }
-      )
-      .presentationDetents([.medium])
-      // Fond opaque : le verre de la feuille laisse transparaître la liste et dégrade le contraste.
-      .presentationBackground(Palette.paper)
-      .interactiveDismissDisabled(session.expired)
+    .sheet(isPresented: remainingPresentation(fullScreen: false)) {
+      remainingConfirmation
+        .presentationDetents([.medium])
+        .presentationBackground(theme.paper)
+    }
+    .fullScreenCover(isPresented: remainingPresentation(fullScreen: true)) {
+      // En texte d'accessibilité, le plein écran supprime la composition de la feuille avec le ticket réduit.
+      // Les trois actions restent dans la même zone défilante ; aucun état métier n'est recréé.
+      remainingConfirmation
+        .background(theme.paper.ignoresSafeArea())
+        .task { setScreenAlwaysOn(session.summary == nil) }
     }
     .alert("Erreur", isPresented: errorIsPresented) {
       Button("OK", role: .cancel) { session.errorMessage = nil }
@@ -188,8 +195,9 @@ struct ShoppingView: View {
     // Liste retirée pendant les courses : feuille non fermable, « Terminer » clôt la visite (#87 §1.5).
     .sheet(isPresented: accessLostIsPresented) {
       AccessLostSheet(end: session.accessEnd ?? .removed) { session.finish(keepRemaining: true) }
-        .presentationDetents([.medium])
-        .presentationBackground(Palette.paper)
+        // En grand texte, éviter la feuille à mi-hauteur et le ticket réduit visible derrière elle.
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium])
+        .presentationBackground(theme.paper)
         .interactiveDismissDisabled()
     }
   }
@@ -227,6 +235,21 @@ struct ShoppingView: View {
     ReorderAnnouncement.post(ReorderAnnouncement.message(next: next?.accessibilityLabel))
   }
 
+  private var remainingConfirmation: some View {
+    RemainingItemsSheet(
+      count: session.remainingCount, canCancel: !session.expired, largeText: dynamicTypeSize.isAccessibilitySize,
+      onKeep: { session.finish(keepRemaining: true) }, onDrop: { session.finish(keepRemaining: false) },
+      onCancel: { showsRemaining = false }
+    )
+    .interactiveDismissDisabled(session.expired)
+  }
+
+  private func remainingPresentation(fullScreen: Bool) -> Binding<Bool> {
+    Binding(
+      get: { remainingIsPresented.wrappedValue && dynamicTypeSize.isAccessibilitySize == fullScreen },
+      set: { remainingIsPresented.wrappedValue = $0 })
+  }
+
   private var remainingIsPresented: Binding<Bool> {
     Binding(
       get: { session.summary == nil && (showsRemaining || session.expired) },
@@ -242,16 +265,16 @@ struct ShoppingView: View {
     VStack(spacing: Space.xs) {
       VStack(spacing: 4) {
         Text(session.storeName ?? session.name)
-          .font(TicketFont.title)
-          .tracking(TicketFont.titleTracking)
-          .textCase(.uppercase)
-          .foregroundStyle(Palette.ink)
+          .font(theme.title)
+          .tracking(theme.titleTracking)
+          .textCase(nil)
+          .foregroundStyle(theme.ink)
           .accessibilityLabel(Text(session.storeName ?? session.name))
           .accessibilityAddTraits(.isHeader)
         if session.storeName != nil {
-          Text(session.name).font(TicketFont.meta).foregroundStyle(Palette.inkMuted)
+          Text(session.name).font(theme.meta).foregroundStyle(theme.inkMuted)
         }
-        Text(knowledgeText).font(TicketFont.meta).foregroundStyle(Palette.inkMuted)
+        Text(knowledgeText).font(theme.meta).foregroundStyle(theme.inkMuted)
       }
       .multilineTextAlignment(.center)
       .fixedSize(horizontal: false, vertical: true)
@@ -259,16 +282,16 @@ struct ShoppingView: View {
       DottedRule(dash: [5, 4], lineWidth: 2).padding(.vertical, 4)
       HStack(alignment: .lastTextBaseline) {
         Text("Reste")
-          .font(TicketFont.totalCaption)
-          .tracking(TicketFont.aisleTracking)
-          .textCase(.uppercase)
-          .foregroundStyle(Palette.inkMuted)
+          .font(theme.totalCaption)
+          .tracking(theme.aisleTracking)
+          .textCase(nil)
+          .foregroundStyle(theme.inkMuted)
         Spacer(minLength: Space.s)
         Text(Self.counter(remaining))
-          .font(TicketFont.total(size: totalSize))
-          .tracking(TicketFont.totalTracking)
+          .font(theme.total(size: totalSize))
+          .tracking(theme.totalTracking)
           .monospacedDigit()
-          .foregroundStyle(Palette.ink)
+          .foregroundStyle(theme.ink)
           .contentTransition(.numericText(countsDown: true))
           .animation(Motion.check(reduced: reduceMotion), value: remaining)
       }
@@ -313,8 +336,8 @@ struct ShoppingView: View {
       if learnedTags[section.id] != nil {
         // Décoratif : le réordonnancement est déjà annoncé à VoiceOver.
         Text("↑ appris")
-          .font(TicketFont.meta)
-          .foregroundStyle(Palette.accent)
+          .font(theme.meta)
+          .foregroundStyle(theme.accent)
           .accessibilityHidden(true)
       }
     }
@@ -330,7 +353,7 @@ struct ShoppingView: View {
       row.isChecked
       ? nil
       : LaneAction(
-        title: "Pas trouvé", systemImage: "questionmark.circle", tint: Palette.notFoundSwipe, allowsFullSwipe: true
+        title: "Pas trouvé", systemImage: "questionmark.circle", tint: theme.notFoundSwipe, allowsFullSwipe: true
       ) { session.markNotFound(row) }
     return ThreadRow(id: threadId, onGutterTap: { tapped(row) }) {
       Bead(state: bead)
@@ -369,7 +392,7 @@ struct ShoppingView: View {
           // seul (D3), la gouttière reste papier.
           .background {
             ZStack {
-              Palette.paper
+              theme.paper
               if session.highlightedItemId == row.id { highlight }
             }
           }
@@ -551,12 +574,15 @@ struct ShoppingView: View {
             itemLabel: row.label, itemQuantity: row.quantity
           ) { entryId in
             recipeTarget?.entryId = entryId
-          })
+          }
+          .marketListSurface())
       )
+      .environment(\.listSurfaceTheme, .ticket)
+      .tint(Palette.accent)
       // Une autre recette de la ligne : vue neuve, défilement en haut, focus sur son titre.
       .id(target.entryId)
       // Fond opaque, comme les autres feuilles du mode courses.
-      .presentationBackground(Palette.paper)
+      .presentationBackground(theme.paper)
     }
   }
 
@@ -568,7 +594,7 @@ struct ShoppingView: View {
 
   /// Article tout juste ajouté : repéré par un fond d'accent léger.
   private var highlight: Color {
-    Palette.accent.opacity(contrast == .increased ? 0.3 : 0.15)
+    theme.accent.opacity(contrast == .increased ? 0.3 : 0.15)
   }
 
   /// Article du panier : hors du fil, aligné sur les articles du ticket.
@@ -618,16 +644,16 @@ struct ShoppingView: View {
       ViewThatFits(in: .horizontal) {
         HStack(spacing: Space.s) {
           Image(systemName: "questionmark.circle")
-          Text(row.label).font(TicketFont.item).strikethrough()
+          Text(row.label).font(theme.item).strikethrough()
           Spacer()
-          Text("Remettre").font(TicketFont.quantity.weight(.bold)).foregroundStyle(Palette.accent)
+          Text("Remettre").font(theme.quantity.weight(.bold)).foregroundStyle(theme.accent)
         }
         VStack(alignment: .leading) {
-          Label(row.label, systemImage: "questionmark.circle").font(TicketFont.item)
-          Text("Remettre").font(TicketFont.quantity.weight(.bold)).foregroundStyle(Palette.accent)
+          Label(row.label, systemImage: "questionmark.circle").font(theme.item)
+          Text("Remettre").font(theme.quantity.weight(.bold)).foregroundStyle(theme.accent)
         }
       }
-      .foregroundStyle(Palette.inkMuted)
+      .foregroundStyle(theme.inkMuted)
       .rowHeight()
     }
     .accessibilityElement(children: .combine)
@@ -654,7 +680,7 @@ struct ShoppingView: View {
             undoButton
           }
         }
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(theme.ink)
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.xs / 2)
         .ticketBanner()
@@ -662,8 +688,8 @@ struct ShoppingView: View {
       }
       if session.isEverythingChecked {
         Text("Tout est coché !")
-          .font(TicketFont.item.weight(.bold))
-          .foregroundStyle(Palette.ink)
+          .font(theme.item.weight(.bold))
+          .foregroundStyle(theme.ink)
           .padding(.horizontal, Space.m)
           .frame(minHeight: 44)
           .ticketBanner()
@@ -695,11 +721,11 @@ struct ShoppingView: View {
       // mais l'audit de contraste d'iOS 26 le rejette en clair. La pastille garde une cible de 44 pt.
       Text("Annuler")
         .fontWeight(.bold)
-        .foregroundStyle(Palette.onAccent)
+        .foregroundStyle(theme.onAccent)
         .fixedSize()
         .padding(.horizontal, Space.s + 2)
         .frame(minHeight: 34)
-        .background(Palette.accent, in: Capsule())
+        .background(theme.accent, in: Capsule())
         .touchTarget()
     }
     .buttonStyle(.plain)
@@ -707,7 +733,7 @@ struct ShoppingView: View {
   }
 
   private var entryField: some View {
-    TextField(EntryPrompt.shortPlaceholder, text: $session.input, prompt: EntryPrompt.shortText)
+    TextField(EntryPrompt.shortPlaceholder, text: $session.input, prompt: EntryPrompt.shortText(theme: theme))
       .entryField(focus: $inputIsFocused)
       .submitLabel(.done)
       .accessibilityIdentifier("shoppingEntry")
@@ -745,6 +771,8 @@ struct ShoppingView: View {
 /// Accès retiré ou passé en lecture seule pendant les courses (maquette, écran 6) : le titre prend le focus,
 /// « Terminer » clôt la visite.
 private struct AccessLostSheet: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let end: ShoppingSession.AccessEnd
   let onFinish: () -> Void
   @AccessibilityFocusState private var titleFocused: Bool
@@ -760,11 +788,11 @@ private struct AccessLostSheet: View {
     VStack(alignment: .leading, spacing: Space.m) {
       Text(title)
         .font(.title2.weight(.bold))
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(theme.ink)
         .accessibilityAddTraits(.isHeader)
         .accessibilityFocused($titleFocused)
       Text("Les courses s'arrêtent ici. Vos coches comptent quand même pour le trajet du magasin.")
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(theme.ink)
         .fixedSize(horizontal: false, vertical: true)
       Button(action: onFinish) {
         Text("Terminer").frame(maxWidth: .infinity)
@@ -779,8 +807,13 @@ private struct AccessLostSheet: View {
 }
 
 private struct RemainingItemsSheet: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let count: Int
   let canCancel: Bool
+  /// Présentée en plein écran, en texte d'accessibilité : libellés sur plusieurs lignes et cibles en pleine largeur.
+  /// La feuille à mi-hauteur garde sa mise en page d'origine, que l'audit d'iOS 18 accepte.
+  let largeText: Bool
   let onKeep: () -> Void
   let onDrop: () -> Void
   let onCancel: () -> Void
@@ -789,25 +822,39 @@ private struct RemainingItemsSheet: View {
     ScrollView {
       VStack(spacing: 16) {
         Text(count == 1 ? "1 article non coché" : "\(count) articles non cochés")
-          .font(TicketFont.title)
-          .foregroundStyle(Palette.ink)
+          .font(theme.title)
+          .foregroundStyle(theme.ink)
+          .wrapsLines(largeText)
         Text("Les garder pour la prochaine fois ?")
-          .font(.system(.body, design: .monospaced))
-          .foregroundStyle(Palette.ink)
-        Button("Les garder", action: onKeep)
-          .prominentButton()
-          .accessibilityIdentifier("keepRemaining")
+          .font(.system(.body, design: theme.fontDesign))
+          .foregroundStyle(theme.ink)
+          .wrapsLines(largeText)
+        Button(action: onKeep) {
+          Text("Les garder").wrapsLines(largeText)
+        }
+        .prominentButton()
+        .accessibilityIdentifier("keepRemaining")
         Button(role: .destructive, action: onDrop) {
           // Rouge plus soutenu que le rouge système (≈ 3,6:1 sur blanc) : 5,4:1 en clair, 6:1 en sombre.
-          Text("Les retirer de la liste").foregroundStyle(Color("DestructiveText")).touchTarget()
+          Text("Les retirer de la liste")
+            .foregroundStyle(Color("DestructiveText"))
+            .fullWidthLabel(largeText)
+            .touchTarget()
         }
+        .plainButtonStyle(largeText)
         if canCancel {
           Button(action: onCancel) {
-            Text("Continuer mes courses").fontWeight(.semibold).foregroundStyle(Palette.accent).touchTarget()
+            Text("Continuer mes courses")
+              .fontWeight(.semibold)
+              .foregroundStyle(theme.accent)
+              .fullWidthLabel(largeText)
+              .touchTarget()
           }
+          .plainButtonStyle(largeText)
         }
       }
       .multilineTextAlignment(.center)
+      .frame(maxWidth: largeText ? .infinity : nil)
       .padding()
     }
     .scrollBounceBehavior(.basedOnSize)
@@ -815,8 +862,32 @@ private struct RemainingItemsSheet: View {
   }
 }
 
+extension View {
+  /// Texte d'accessibilité : le libellé passe à la ligne au lieu d'être rogné (audit « Text clipped » en AX5).
+  @ViewBuilder fileprivate func wrapsLines(_ active: Bool) -> some View {
+    if active { fixedSize(horizontal: false, vertical: true) } else { self }
+  }
+
+  /// Texte d'accessibilité : libellé sur plusieurs lignes, centré, et cible en pleine largeur.
+  @ViewBuilder fileprivate func fullWidthLabel(_ active: Bool) -> some View {
+    if active {
+      fixedSize(horizontal: false, vertical: true)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+    } else {
+      self
+    }
+  }
+
+  @ViewBuilder fileprivate func plainButtonStyle(_ active: Bool) -> some View {
+    if active { buttonStyle(.plain) } else { self }
+  }
+}
+
 /// Fin des courses : « 12 articles en 18 min » et la contribution.
 struct ShoppingSummaryView: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let summary: ShoppingSummary
   let onClose: () -> Void
   @State private var appeared = false
@@ -838,7 +909,7 @@ struct ShoppingSummaryView: View {
         .accessibilityIdentifier("closeSummary")
         .padding()
     }
-    .background(Palette.paper.ignoresSafeArea())
+    .background(theme.paper.ignoresSafeArea())
     .toolbar(.hidden, for: .navigationBar)
     .statusBarPaper()
     .sensoryFeedback(.success, trigger: appeared)
@@ -848,15 +919,15 @@ struct ShoppingSummaryView: View {
   private var summaryContent: some View {
     VStack(spacing: 16) {
       Text(summary.checkedCount <= 1 ? "\(summary.checkedCount) article" : "\(summary.checkedCount) articles")
-        .font(TicketFont.total(size: totalSize))
-        .foregroundStyle(Palette.ink)
-      Text("en \(summary.minutes) min").font(TicketFont.title).foregroundStyle(Palette.ink)
+        .font(theme.total(size: totalSize))
+        .foregroundStyle(theme.ink)
+      Text("en \(summary.minutes) min").font(theme.title).foregroundStyle(theme.ink)
       DottedRule(dash: [5, 4], lineWidth: 2).frame(maxWidth: 240).padding(.vertical, Space.xs)
       if let contribution {
         Text(contribution)
-          .font(.system(.body, design: .monospaced))
+          .font(.system(.body, design: theme.fontDesign))
           .multilineTextAlignment(.center)
-          .foregroundStyle(Palette.inkMuted)
+          .foregroundStyle(theme.inkMuted)
           .accessibilityIdentifier("contribution")
       }
       if summary.storeName != nil { OSMAttribution() }

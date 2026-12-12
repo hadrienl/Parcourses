@@ -8,6 +8,8 @@ import SwiftUI
 /// - Réduire la transparence ou Contraste augmenté : papier opaque et filet, sur toutes les versions. Le verre laisse
 ///   transparaître la liste qui défile dessous : le texte posé dessus n'y tient pas le contraste renforcé.
 private struct ParcoursesGlass<S: InsettableShape>: ViewModifier {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let shape: S
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @Environment(\.colorSchemeContrast) private var contrast
@@ -17,14 +19,14 @@ private struct ParcoursesGlass<S: InsettableShape>: ViewModifier {
       // Réduire la transparence : aplat du bord du papier, qui détache le dock du ticket. Contraste augmenté : papier,
       // sur lequel l'accent garde 7:1, et filet foncé.
       content
-        .background(contrast == .increased ? Palette.paper : Palette.paperEdge, in: shape)
-        .overlay { shape.strokeBorder(Palette.paperEdge, lineWidth: contrast == .increased ? 1 : 0.5) }
+        .background(contrast == .increased ? theme.paper : theme.paperEdge, in: shape)
+        .overlay { shape.strokeBorder(theme.outline, lineWidth: contrast == .increased ? 1 : 0.5) }
     } else if #available(iOS 26, *) {
       content.glassEffect(.regular, in: shape)
     } else {
       content
         .background(.regularMaterial, in: shape)
-        .overlay { shape.strokeBorder(Palette.paperEdge, lineWidth: 0.5) }
+        .overlay { shape.strokeBorder(theme.outline, lineWidth: 0.5) }
     }
   }
 }

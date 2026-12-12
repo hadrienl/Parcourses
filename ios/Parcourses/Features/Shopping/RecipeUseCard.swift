@@ -4,6 +4,8 @@ import SwiftUI
 /// jour au menu et parts, carte « Pour cette recette » (part de la recette dans la ligne, puis la ligne entière), et
 /// les autres recettes de la même ligne (« Aussi dans »), qui remplacent la recette affichée.
 struct RecipeUseCard: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let date: String
   let servings: Double?
   let sheet: RecipeSheet
@@ -41,7 +43,7 @@ struct RecipeUseCard: View {
       // du texte rogné à l'audit d'accessibilité.
       // Gris de l'app plutôt que `.secondary`, comme le reste du mode courses.
       Text(RecipeFormat.sheetMeta(date: date, servings: servings))
-        .foregroundStyle(Palette.inkMuted)
+        .foregroundStyle(theme.inkMuted)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityAddTraits(.isHeader)
         .accessibilityFocused($titleFocused)
@@ -60,9 +62,9 @@ struct RecipeUseCard: View {
               ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
               : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
             layout {
-              Text(other.name).foregroundStyle(Palette.accent).fixedSize(horizontal: false, vertical: true)
+              Text(other.name).foregroundStyle(theme.accent).fixedSize(horizontal: false, vertical: true)
               if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
-              Text(other.quantity).foregroundStyle(Palette.inkMuted).monospacedDigit()
+              Text(other.quantity).foregroundStyle(theme.inkMuted).monospacedDigit()
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(.rect)
@@ -80,7 +82,7 @@ struct RecipeUseCard: View {
     VStack(alignment: .leading, spacing: 4) {
       Text("Pour cette recette")
         .font(.subheadline.weight(.semibold))
-        .foregroundStyle(Palette.inkMuted)
+        .foregroundStyle(theme.inkMuted)
       // Texte agrandi : la quantité et l'article passent sur deux lignes.
       let layout =
         typeSize.isAccessibilitySize
@@ -94,7 +96,7 @@ struct RecipeUseCard: View {
       if let line = Self.lineText(itemQuantity: itemQuantity, others: sheet.others) {
         // Encre pleine : en gris (`.secondary` puis `inkMuted`), ce petit corps échouait au contraste dans la feuille à
         // mi-hauteur mise à l'échelle par le système, en clair et en sombre (audit, iOS 27.2, iPhone 11).
-        Text(line).font(.footnote).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
+        Text(line).font(.footnote).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
       }
     }
     .padding(.vertical, 4)

@@ -3,6 +3,8 @@ import SwiftUI
 /// Feuille « Partager la liste » (propriétaire) ou « Membres » (membre) : maquette `design/sharing-v1.html`, écrans 2
 /// et 3. Détente `.large`, fermeture par ✕.
 struct ShareListSheet: View {
+  private let theme = ListSurfaceTheme.market
+
   @State private var model: ShareListModel
   let center: SharingCenter
   @Environment(\.dismiss) private var dismiss
@@ -18,12 +20,16 @@ struct ShareListSheet: View {
   }
 
   var body: some View {
+    surface.marketListSurface()
+  }
+
+  @ViewBuilder private var surface: some View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: Space.m) {
           Text("«\u{00A0}\(model.listName)\u{00A0}»")
-            .font(TicketFont.meta)
-            .foregroundStyle(Palette.inkMuted)
+            .font(theme.meta)
+            .foregroundStyle(theme.inkMuted)
           content
         }
         .padding(Space.m)
@@ -101,7 +107,7 @@ struct ShareListSheet: View {
           model.state == .offline
             ? "Le partage demande une connexion." : "Le partage n'a pas pu s'ouvrir. Réessayez dans un instant."
         )
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(theme.ink)
         Button {
           Task { await model.load() }
         } label: {
@@ -128,16 +134,16 @@ struct ShareListSheet: View {
     if model.members.count <= 1 && model.invitations.isEmpty {
       Text("Pour l'instant, cette liste n'est qu'à vous.")
         .font(.callout)
-        .foregroundStyle(Palette.inkMuted)
+        .foregroundStyle(theme.inkMuted)
     }
   }
 
   @ViewBuilder private var inviteForm: some View {
     VStack(alignment: .leading, spacing: Space.xs) {
-      Text("Adresse e-mail").font(.subheadline).foregroundStyle(Palette.ink)
+      Text("Adresse e-mail").font(.subheadline).foregroundStyle(theme.ink)
       TextField(
         "Adresse e-mail", text: $model.email,
-        prompt: Text("prenom@exemple.fr").foregroundStyle(Palette.inkMuted)
+        prompt: Text("prenom@exemple.fr").foregroundStyle(theme.inkMuted)
       )
       .textContentType(.emailAddress)
       .keyboardType(.emailAddress)
@@ -146,32 +152,32 @@ struct ShareListSheet: View {
       .submitLabel(.send)
       .onSubmit { Task { await model.send() } }
       .focused($emailFocused)
-      .foregroundStyle(Palette.ink)
+      .foregroundStyle(theme.ink)
       .padding(.horizontal, Space.s)
       .frame(minHeight: 48)
-      .background(Palette.paper, in: RoundedRectangle(cornerRadius: TicketMetrics.radius, style: .continuous))
+      .background(theme.paper, in: RoundedRectangle(cornerRadius: TicketMetrics.radius, style: .continuous))
       .overlay {
         RoundedRectangle(cornerRadius: TicketMetrics.radius, style: .continuous)
-          .strokeBorder(model.fieldError == nil ? Palette.inkMuted : Palette.Sharing.destructive, lineWidth: 1)
+          .strokeBorder(model.fieldError == nil ? theme.inkMuted : theme.destructive, lineWidth: 1)
       }
       .accessibilityHint(model.fieldError ?? "")
       .accessibilityIdentifier("shareEmailField")
       if let error = model.fieldError {
         Label(error, systemImage: "exclamationmark.triangle")
           .font(.callout)
-          .foregroundStyle(Palette.Sharing.destructive)
+          .foregroundStyle(theme.destructive)
           .accessibilityIdentifier("shareError")
       }
     }
     RoleChooser(selection: $model.role)
     Text(SharingFormat.roleHelp(model.role))
       .font(.callout)
-      .foregroundStyle(Palette.inkMuted)
+      .foregroundStyle(theme.inkMuted)
     Button {
       Task { await model.send() }
     } label: {
       HStack(spacing: Space.xs) {
-        if model.isSending { ProgressView().tint(Palette.onAccent) }
+        if model.isSending { ProgressView().tint(theme.onAccent) }
         Text(model.isSending ? "Envoi…" : "Envoyer l'invitation")
       }
       .frame(maxWidth: .infinity)
@@ -181,7 +187,7 @@ struct ShareListSheet: View {
     .accessibilityIdentifier("sendInvitation")
     Label("La personne invitée verra votre prénom. Les adresses e-mail restent privées.", systemImage: "lock")
       .font(.footnote)
-      .foregroundStyle(Palette.inkMuted)
+      .foregroundStyle(theme.inkMuted)
   }
 
   private var mailFailureCard: some View {
@@ -189,7 +195,7 @@ struct ShareListSheet: View {
       Label {
         Text("L'invitation est prête, mais l'e-mail n'est pas parti.").bold()
       } icon: {
-        Image(systemName: "exclamationmark.triangle").foregroundStyle(Palette.Sharing.caution)
+        Image(systemName: "exclamationmark.triangle").foregroundStyle(theme.caution)
       }
       Text("Envoyez le lien vous-même\u{00A0}: il est valable 7\u{00A0}jours.")
       Button {
@@ -226,14 +232,14 @@ struct ShareListSheet: View {
     let row = HStack(spacing: Space.s) {
       MemberAvatar(label: member.initial, size: 36, ring: false)
       VStack(alignment: .leading, spacing: 2) {
-        Text(name).font(TicketFont.item.weight(.bold)).foregroundStyle(Palette.ink)
-        Text(SharingFormat.roleLabel(member.role)).font(.subheadline).foregroundStyle(Palette.inkMuted)
+        Text(name).font(theme.item.weight(.bold)).foregroundStyle(theme.ink)
+        Text(SharingFormat.roleLabel(member.role)).font(.subheadline).foregroundStyle(theme.inkMuted)
       }
       Spacer(minLength: Space.xs)
       if model.busy.contains(member.userId) {
         ProgressView()
       } else if manageable {
-        Image(systemName: "ellipsis").foregroundStyle(Palette.inkMuted).frame(width: 44, height: 44)
+        Image(systemName: "ellipsis").foregroundStyle(theme.inkMuted).frame(width: 44, height: 44)
           .accessibilityHidden(true)
       }
     }
@@ -275,12 +281,12 @@ struct ShareListSheet: View {
       systemImage: "info.circle"
     )
     .font(.footnote)
-    .foregroundStyle(Palette.inkMuted)
+    .foregroundStyle(theme.inkMuted)
     Button(role: .destructive) {
       confirmsLeave = true
     } label: {
       Label("Quitter la liste", systemImage: "rectangle.portrait.and.arrow.right")
-        .foregroundStyle(Palette.Sharing.destructive)
+        .foregroundStyle(theme.destructive)
         .frame(maxWidth: .infinity)
         .touchTarget()
     }
@@ -305,10 +311,10 @@ struct ShareListSheet: View {
     let expired = invitation.expired || invitation.expiresAt <= .now
     return HStack(spacing: Space.s) {
       VStack(alignment: .leading, spacing: 2) {
-        Text(invitation.email).font(.body).foregroundStyle(Palette.ink)
+        Text(invitation.email).font(.body).foregroundStyle(theme.ink)
         Text("\(SharingFormat.roleLabel(invitation.role)) · \(SharingFormat.pendingExpiry(invitation, now: .now))")
           .font(.subheadline)
-          .foregroundStyle(Palette.inkMuted)
+          .foregroundStyle(theme.inkMuted)
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(
@@ -335,7 +341,7 @@ struct ShareListSheet: View {
           Button("Annuler l'invitation", systemImage: "xmark.circle", role: .destructive) { revoking = invitation }
         } label: {
           Image(systemName: "ellipsis")
-            .foregroundStyle(Palette.ink)
+            .foregroundStyle(theme.ink)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
         }
@@ -348,10 +354,10 @@ struct ShareListSheet: View {
 
   private func sectionTitle(_ text: String) -> some View {
     Text(text)
-      .font(TicketFont.aisle)
-      .tracking(TicketFont.aisleTracking)
+      .font(theme.aisle)
+      .tracking(theme.aisleTracking)
       .textCase(.uppercase)
-      .foregroundStyle(Palette.inkMuted)
+      .foregroundStyle(theme.inkMuted)
       .padding(.top, Space.m)
       .padding(.bottom, Space.xs)
       .accessibilityAddTraits(.isHeader)
@@ -365,16 +371,18 @@ struct ShareListSheet: View {
 /// Choix de l'accès : deux segments de 44 pt, empilés aux tailles d'accessibilité, lus comme un groupe de boutons
 /// radio (« Accès, Peut modifier, sélectionné »).
 struct RoleChooser: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   @Binding var selection: ListRole
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.xs) {
       Text("Accès")
-        .font(TicketFont.aisle)
-        .tracking(TicketFont.aisleTracking)
+        .font(theme.aisle)
+        .tracking(theme.aisleTracking)
         .textCase(.uppercase)
-        .foregroundStyle(Palette.inkMuted)
+        .foregroundStyle(theme.inkMuted)
         .accessibilityHidden(true)
       let layout =
         typeSize >= .accessibility1 ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
@@ -383,7 +391,7 @@ struct RoleChooser: View {
         segment(.viewer)
       }
       .padding(4)
-      .background(Palette.paperEdge, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+      .background(theme.paperEdge, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
       .accessibilityElement(children: .contain)
       .accessibilityLabel("Accès")
     }
@@ -396,9 +404,9 @@ struct RoleChooser: View {
     } label: {
       Text(SharingFormat.roleLabel(role))
         .font(.body.weight(.semibold))
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(theme.ink)
         .frame(maxWidth: .infinity, minHeight: 44)
-        .background(selected ? Palette.paper : Color.clear, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(selected ? theme.paper : Color.clear, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

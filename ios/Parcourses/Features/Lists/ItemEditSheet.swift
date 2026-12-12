@@ -90,6 +90,8 @@ extension ListRepository {
 /// Panneau de l'article, à mi-hauteur : libellé modifiable, − / + sur le nombre, raccourcis g / kg / l, champ libre de
 /// quantité et « Effacer la quantité ». Rien n'est écrit avant « Enregistrer » ; fermer la feuille annule.
 struct ItemEditSheet: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let target: ItemEditTarget
   let onSave: (ItemEdit) -> Void
   @Environment(\.dismiss) private var dismiss
@@ -137,7 +139,7 @@ struct ItemEditSheet: View {
     }
     .presentationDetents([.medium, .large], selection: $detent)
     // Fond opaque : le verre de la feuille laisse transparaître la liste et dégrade le contraste.
-    .presentationBackground(Palette.paper)
+    .presentationBackground(theme.paper)
     .accessibilityIdentifier("itemSheet")
   }
 
@@ -147,7 +149,7 @@ struct ItemEditSheet: View {
       // Sur plusieurs lignes : un long libellé reste lisible en entier aux grandes tailles de texte.
       TextField("Libellé", text: $label, axis: .vertical)
         .lineLimit(1...4)
-        .sheetField()
+        .sheetField(theme: theme)
         .submitLabel(.done)
         .focused($labelFocused)
         .onChange(of: label) { old, value in
@@ -164,10 +166,10 @@ struct ItemEditSheet: View {
       sectionTitle("Quantité")
       HStack(spacing: Space.s) {
         stepButton(delta: -1, systemImage: "minus", label: "Diminuer la quantité", identifier: "quantityDecrement")
-        TextField("Quantité", text: $quantityText, prompt: Text("ex.\u{00A0}: 500 g").foregroundStyle(Palette.inkMuted))
+        TextField("Quantité", text: $quantityText, prompt: Text("ex.\u{00A0}: 500 g").foregroundStyle(theme.inkMuted))
           // Place réservée à la croix d'effacement, des deux côtés : le texte reste centré et ne passe pas dessous.
           .padding(.horizontal, quantity == nil ? 0 : 28)
-          .sheetField()
+          .sheetField(theme: theme)
           .multilineTextAlignment(.center)
           .submitLabel(.done)
           .onChange(of: quantityText) { old, value in
@@ -195,7 +197,7 @@ struct ItemEditSheet: View {
         Image(systemName: "xmark.circle.fill")
           .font(.body)
           .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-          .foregroundStyle(Palette.inkMuted)
+          .foregroundStyle(theme.inkMuted)
           .frame(width: 44, height: 44)
           .contentShape(Rectangle())
       }
@@ -207,10 +209,10 @@ struct ItemEditSheet: View {
 
   private func sectionTitle(_ title: String) -> some View {
     Text(title)
-      .font(TicketFont.aisle)
-      .tracking(TicketFont.aisleTracking)
+      .font(theme.aisle)
+      .tracking(theme.aisleTracking)
       .textCase(.uppercase)
-      .foregroundStyle(Palette.inkMuted)
+      .foregroundStyle(theme.inkMuted)
       .fixedSize(horizontal: false, vertical: true)
       // Lu tel quel (pas les capitales, épelées sinon), comme un en-tête.
       .accessibilityLabel(Text(title))
@@ -225,11 +227,11 @@ struct ItemEditSheet: View {
       Image(systemName: systemImage)
         .font(.title3.weight(.bold))
         .frame(minWidth: 44, minHeight: 44)
-        .background(Palette.paperEdge, in: Circle())
+        .background(theme.paperEdge, in: Circle())
         .contentShape(Circle())
     }
     .buttonStyle(.plain)
-    .foregroundStyle(next == nil ? Palette.inkMuted : Palette.ink)
+    .foregroundStyle(next == nil ? theme.inkMuted : theme.ink)
     .disabled(next == nil)
     .accessibilityLabel(label)
     .accessibilityIdentifier(identifier)
@@ -238,17 +240,18 @@ struct ItemEditSheet: View {
   private func unitChip(_ unit: QuantityUnit) -> some View {
     let next = ItemQuantity.setQuantityUnit(quantity, unit: unit)
     let selected = ItemQuantity.quantityUnit(quantity) == unit
+    let unselectedForeground = next == nil ? theme.inkMuted : theme.ink
     return Button {
       if let next { quantityText = next }
     } label: {
       Text(unit.rawValue)
-        .font(.system(.body, design: .monospaced).weight(.semibold))
-        .foregroundStyle(selected ? Palette.paper : (next == nil ? Palette.inkMuted : Palette.ink))
+        .font(.system(.body, design: theme.fontDesign).weight(.semibold))
+        .foregroundStyle(selected ? theme.paper : unselectedForeground)
         .padding(.horizontal, Space.m)
         .frame(minWidth: 56)
         .touchTarget()
-        .background(selected ? Palette.ink : Palette.paper, in: Capsule())
-        .overlay { Capsule().strokeBorder(Palette.ink.opacity(selected ? 0 : 0.4)) }
+        .background(selected ? theme.ink : theme.paper, in: Capsule())
+        .overlay { Capsule().strokeBorder(theme.ink.opacity(selected ? 0 : 0.4)) }
     }
     .buttonStyle(.plain)
     .disabled(next == nil)
@@ -274,16 +277,16 @@ struct ItemEditSheet: View {
 
 extension View {
   /// Champ du panneau de l'article : papier, filet, 44 pt au moins.
-  fileprivate func sheetField() -> some View {
+  fileprivate func sheetField(theme: ListSurfaceTheme) -> some View {
     let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
     return
       self
       .textFieldStyle(.plain)
-      .font(.system(.body, design: .monospaced))
-      .foregroundStyle(Palette.ink)
+      .font(.system(.body, design: theme.fontDesign))
+      .foregroundStyle(theme.ink)
       .padding(.horizontal, 12)
       .frame(minHeight: 44)
-      .background(Palette.paper, in: shape)
-      .overlay { shape.strokeBorder(Palette.paperEdge, lineWidth: 1) }
+      .background(theme.paper, in: shape)
+      .overlay { shape.strokeBorder(theme.outline, lineWidth: 1) }
   }
 }

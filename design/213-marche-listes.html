@@ -1,0 +1,110 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>#213 · Ticket Marché</title><style>
+:root{font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#2a1f17;background:#eee7dd}
+*{box-sizing:border-box}
+body{margin:0}
+header{padding:32px;max-width:1280px;margin:auto}
+h1{font-size:clamp(28px,4vw,48px);letter-spacing:-.04em;margin:0}
+p{max-width:78ch}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:22px;border:1px solid #8f7b69;padding:8px 16px;background:#fffdf8;color:#2a1f17}
+button:focus-visible,input:focus-visible{outline:3px solid #b93a12;outline-offset:3px}
+main{max-width:1400px;margin:auto;padding:0 24px 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:28px}
+.sample{min-width:0}
+.caption{font-size:14px;font-weight:650;margin:12px 0}
+.phone{--canvas:#fbf3e6;--surface:#fffdf8;--ink:#2a1f17;--muted:#6b5849;--action:#b93a12;--on-action:#fff;--progress:#2f6b3a;--on-progress:#fff;--outline:#8f7b69;--divider:#eadfcf;background:var(--canvas);color:var(--ink);border:1px solid var(--outline);border-radius:34px;padding:20px;min-height:690px;display:flex;flex-direction:column;overflow-wrap:anywhere;box-shadow:0 8px 24px #2a1f1712;font-size:1rem}
+.phone.dark{--canvas:#1b1512;--surface:#271f1a;--ink:#f7ede2;--muted:#c9b7a6;--action:#ff9468;--on-action:#3a1203;--progress:#93d3a0;--on-progress:#10301a;--outline:#9c8a7a;--divider:#3a2f28}
+.high .phone{--ink:#1a120c;--muted:#4f3f33;--action:#8f2a0a;--progress:#245530;--outline:#6b5849;--divider:#8f7b69}
+.high .phone.dark{--action:#ff9468;--progress:#93d3a0;--ink:#fff8f0;--muted:#dccdbf;--outline:#b3a190;--divider:#9c8a7a}
+.large .phone{font-size:2rem;min-height:960px}
+.phone.android{border-radius:24px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:.875em;min-height:44px;color:var(--action)}
+.phone h2{font-size:1.75em;line-height:1.15;letter-spacing:-.03em;margin:28px 0 8px;font-weight:850}
+.phone h3{font-size:.8em;margin:24px 0 10px;text-transform:uppercase;letter-spacing:.08em}
+.muted{color:var(--muted);font-size:.875em}
+.counter{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:12px 0;flex-wrap:wrap}
+.counter strong{font-size:3.25em;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.phone h2,.counter strong{font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.thread{border-left:3px solid var(--outline);margin:12px 0 12px 10px;padding-left:18px}
+.row{display:flex;gap:10px;align-items:center;min-height:64px;border-bottom:1px solid var(--divider);padding:10px 0;position:relative}
+.row:before{content:"";position:absolute;left:-26px;width:10px;height:10px;border:2px solid var(--outline);border-radius:50%;background:var(--canvas)}
+.row img{width:36px;height:36px;object-fit:contain;flex-shrink:0}
+.dark img{filter:brightness(.9)}
+.row .name{flex:1;min-width:0}
+.quantity{font-size:.875em;color:var(--muted)}
+.check{border:2px solid var(--outline);width:26px;height:26px;border-radius:5px;flex-shrink:0;display:grid;place-items:center}
+.checked .check{background:var(--progress);border-color:var(--progress);color:var(--on-progress)}
+.checked .name{text-decoration:line-through;color:var(--muted)}
+.dock{margin-top:auto;padding-top:24px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chip{border:1px solid var(--outline);border-radius:24px;padding:8px 12px;font-size:.8em;background:var(--surface)}
+.field{border:1px solid var(--outline);border-radius:14px;background:var(--surface);color:var(--muted);padding:14px;margin:12px 0;font-size:.875em;min-height:48px}
+.cta{border-radius:24px;background:var(--action);color:var(--on-action);padding:14px 18px;font-size:1em;font-weight:700;text-align:center;min-height:48px}
+.card{padding:18px;background:var(--surface);border:1px solid var(--divider);border-radius:20px;margin:12px 0}
+.card strong{display:block;font-size:1.125em}
+.badge{display:inline-block;font-size:.8em;color:var(--progress);font-weight:700;margin:6px 0}
+.note{border-left:3px solid var(--outline);padding-left:12px;margin:16px 0;font-size:.875em}
+.done{font-size:3em;color:var(--progress);margin:40px 0 0}
+.center{text-align:center}
+.space{flex:1;min-height:28px}
+.large .row{flex-wrap:wrap}
+.large .row .name{flex-basis:60%}
+.large .quantity{margin-left:36px}
+.large .row img{width:44px;height:44px}
+.ratios{max-width:1200px;margin:0 auto 32px;padding:24px;background:#fffdf8;border-radius:20px}
+table{border-collapse:collapse;width:100%}
+td,th{text-align:left;padding:8px;border-bottom:1px solid #8f7b69}
+footer{padding:24px;max-width:1280px;margin:auto}
+a{color:#8f2a0a}
+
+</style><header><p>PARCOURSES · CONCEPTION #213</p><h1>Le marché, jusque dans le panier.</h1><p>Une préparation chaleureuse, un ticket facile à lire en marchant. Proposition à valider avant implémentation. Les écrans ci-dessous sont des maquettes statiques ; seules les commandes de comparaison sont interactives.</p><div class="controls"><button id="swap">Inverser clair / sombre</button><label><input id="large" type="checkbox"> Texte à 200 %</label><label><input id="high" type="checkbox"> Contraste augmenté</label></div><p>iOS : contrôles système et dock en matériau (opaque si transparence réduite). Android : contrôles Material, cibles 48 dp. Le cadre illustre le contenu, sans reproduire les barres système.</p></header><main><section class="sample"><p class="caption">Préparation · iOS · clair</p><div class="phone "><div class="bar"><span>‹ Listes</span><span>Partager ♧ · Courses →</span></div><h2>Courses de la semaine</h2><div class="muted">Avec Léa · modifiée il y a 2 min</div><div class="counter"><span>ARTICLES</span><strong>06</strong></div><div class="thread"><h3>Fruits et légumes</h3><div class="row "><span class="check" aria-hidden="true"></span><img alt="" src="../shared/catalog/photos/leek.webp"><span class="name">Poireaux</span><span class="quantity">500 g</span></div><div class="row "><span class="check" aria-hidden="true"></span><img alt="" src="../shared/catalog/photos/apple.webp"><span class="name">Pommes</span><span class="quantity">6</span></div><h3>Produits laitiers</h3><div class="row "><span class="check" aria-hidden="true"></span><img alt="" src="../shared/catalog/photos/milk.webp"><span class="name">Lait demi-écrémé</span><span class="quantity">2 l</span></div></div><div class="dock"><div class="chips"><span class="chip">Tomates</span><span class="chip">Œufs</span></div><div class="field">2 laits demi-écrémé</div><div class="cta">+ Ajouter</div></div></div></section><section class="sample"><p class="caption">Préparation · Android · sombre</p><div class="phone dark android"><div class="bar"><span>‹ Listes</span><span>Partager ♧ · Courses →</span></div><h2>Courses de la semaine</h2><div class="muted">Avec Léa · modifiée il y a 2 min</div><div class="counter"><span>ARTICLES</span><strong>06</strong></div><div class="thread"><h3>Fruits et légumes</h3><div class="row "><span class="check" aria-hidden="true"></span><img alt="" src="../shared/catalog/photos/leek.webp"><span class="name">Poireaux</span><span class="quantity">500 g</span></div><div class="row "><span class="check" aria-hidden="true"></span><img alt="" src="../shared/catalog/photos/apple.webp"><span class="name">Pommes</span><span class="quantity">6</span></div><h3>Produits laitiers</h3><div class="row "><span class="check" aria-hidden="true"></span><img alt="" src="../shared/catalog/photos/milk.webp"><span class="name">Lait demi-écrémé</span><span class="quantity">2 l</span></div></div><div class="dock"><div class="chips"><span class="chip">Tomates</span><span class="chip">Œufs</span></div><div class="field">2 laits demi-écrémé</div><div class="cta">+ Ajouter</div></div></div></section><section class="sample"><p class="caption">Courses · iOS · clair</p><div class="phone "><div class="bar"><span>‹ Liste</span><span>Ajouter +</span></div><h2>Mon magasin</h2><div class="muted">Courses de la semaine<br>Parcours appris</div><div class="counter"><span>RESTE</span><strong>03</strong></div><div class="thread"><h3>Fruits et légumes</h3><div class="row "><span class="check" aria-hidden="true"></span><img alt="" src="../shared/catalog/photos/leek.webp"><span class="name">Poireaux</span><span class="quantity">500 g</span></div><div class="row "><span class="check" aria-hidden="true"></span><img alt="" src="../shared/catalog/photos/apple.webp"><span class="name">Pommes</span><span class="quantity">6</span></div></div><h3>Dans le panier · 2</h3><div class="row checked"><span class="check" aria-hidden="true">✓</span><img alt="" src="../shared/catalog/photos/milk.webp"><span class="name">Lait demi-écrémé</span><span class="quantity">2 l</span></div><h3>Introuvables · 1</h3><div class="muted">? Tomates · 400 g · Remettre</div><div class="dock"><div class="cta">Terminer les courses</div></div></div></section><section class="sample"><p class="caption">Courses · Android · sombre</p><div class="phone dark android"><div class="bar"><span>‹ Liste</span><span>Ajouter +</span></div><h2>Mon magasin</h2><div class="muted">Courses de la semaine<br>Parcours appris</div><div class="counter"><span>RESTE</span><strong>03</strong></div><div class="thread"><h3>Fruits et légumes</h3><div class="row "><span class="check" aria-hidden="true"></span><img alt="" src="../shared/catalog/photos/leek.webp"><span class="name">Poireaux</span><span class="quantity">500 g</span></div><div class="row "><span class="check" aria-hidden="true"></span><img alt="" src="../shared/catalog/photos/apple.webp"><span class="name">Pommes</span><span class="quantity">6</span></div></div><h3>Dans le panier · 2</h3><div class="row checked"><span class="check" aria-hidden="true">✓</span><img alt="" src="../shared/catalog/photos/milk.webp"><span class="name">Lait demi-écrémé</span><span class="quantity">2 l</span></div><h3>Introuvables · 1</h3><div class="muted">? Tomates · 400 g · Remettre</div><div class="dock"><div class="cta">Terminer les courses</div></div></div></section><section class="sample"><p class="caption">Quantité · iOS · clair</p><div class="phone "><div class="bar"><span>Annuler</span><span>Enregistrer</span></div><h2>Poireaux</h2><div class="muted">Modifier la quantité</div><div class="center"><img width="120" height="120" alt="" src="../shared/catalog/photos/leek.webp"></div><h3>Quantité</h3><div class="field">500 g</div><div class="chips"><span class="chip">−</span><span class="chip">g</span><span class="chip">kg</span><span class="chip">l</span><span class="chip">+</span></div><div class="note">L’appui long ouvre ce panneau sans cocher l’article.</div><div class="space"></div><div class="cta">Enregistrer</div></div></section><section class="sample"><p class="caption">Quantité · Android · sombre</p><div class="phone dark android"><div class="bar"><span>Annuler</span><span>Enregistrer</span></div><h2>Poireaux</h2><div class="muted">Modifier la quantité</div><div class="center"><img width="120" height="120" alt="" src="../shared/catalog/photos/leek.webp"></div><h3>Quantité</h3><div class="field">500 g</div><div class="chips"><span class="chip">−</span><span class="chip">g</span><span class="chip">kg</span><span class="chip">l</span><span class="chip">+</span></div><div class="note">L’appui long ouvre ce panneau sans cocher l’article.</div><div class="space"></div><div class="cta">Enregistrer</div></div></section><section class="sample"><p class="caption">Magasin · iOS · clair</p><div class="phone "><div class="bar"><span>‹ Liste</span><span>Magasin</span></div><h2>Où faites-vous vos courses ?</h2><div class="field">Rechercher un magasin</div><div class="card"><strong>Mon magasin</strong><span class="muted">Centre-ville · 650 m</span><br><span class="badge">✓ Déjà utilisé</span></div><div class="card"><strong>Le marché du quartier</strong><span class="muted">Avenue des Tilleuls · 1,2 km</span></div><div class="note">Hors ligne : les magasins déjà utilisés restent disponibles.</div><div class="space"></div><div class="cta">Choisir ce magasin</div><p class="muted">Données cartographiques © OpenStreetMap</p></div></section><section class="sample"><p class="caption">Magasin · Android · sombre</p><div class="phone dark android"><div class="bar"><span>‹ Liste</span><span>Magasin</span></div><h2>Où faites-vous vos courses ?</h2><div class="field">Rechercher un magasin</div><div class="card"><strong>Mon magasin</strong><span class="muted">Centre-ville · 650 m</span><br><span class="badge">✓ Déjà utilisé</span></div><div class="card"><strong>Le marché du quartier</strong><span class="muted">Avenue des Tilleuls · 1,2 km</span></div><div class="note">Hors ligne : les magasins déjà utilisés restent disponibles.</div><div class="space"></div><div class="cta">Choisir ce magasin</div><p class="muted">Données cartographiques © OpenStreetMap</p></div></section><section class="sample"><p class="caption">Partage · iOS · clair</p><div class="phone "><div class="bar"><span>Fermer</span><span>Partager</span></div><h2>Courses de la semaine</h2><p class="muted">Préparez la liste ensemble.</p><div class="card"><strong>Léa · Vous</strong><span class="muted">Propriétaire</span></div><div class="card"><strong>Camille</strong><span class="muted">Peut modifier</span></div><h3>Inviter une personne</h3><div class="field">Adresse e-mail</div><div class="cta">Inviter</div><div class="note">Une invitation donne accès à cette liste. Le rôle reste visible pour chaque membre.</div><div class="space"></div><span class="muted">Copier le lien d’invitation</span></div></section><section class="sample"><p class="caption">Partage · Android · sombre</p><div class="phone dark android"><div class="bar"><span>Fermer</span><span>Partager</span></div><h2>Courses de la semaine</h2><p class="muted">Préparez la liste ensemble.</p><div class="card"><strong>Léa · Vous</strong><span class="muted">Propriétaire</span></div><div class="card"><strong>Camille</strong><span class="muted">Peut modifier</span></div><h3>Inviter une personne</h3><div class="field">Adresse e-mail</div><div class="cta">Inviter</div><div class="note">Une invitation donne accès à cette liste. Le rôle reste visible pour chaque membre.</div><div class="space"></div><span class="muted">Copier le lien d’invitation</span></div></section><section class="sample"><p class="caption">Fin des courses · iOS · clair</p><div class="phone "><div class="bar"><span>‹ Mes listes</span><span>Courses terminées</span></div><div class="center"><div class="done" aria-hidden="true">✓</div><h2>Courses terminées</h2><p class="muted">Votre panier est prêt.</p><div class="counter"><span>ARTICLES</span><strong>08</strong></div><p>en 24 min</p></div><div class="note">1 article introuvable reste à reprendre dans la liste.</div><div class="space"></div><div class="cta">Retour à ma liste</div></div></section><section class="sample"><p class="caption">Fin des courses · Android · sombre</p><div class="phone dark android"><div class="bar"><span>‹ Mes listes</span><span>Courses terminées</span></div><div class="center"><div class="done" aria-hidden="true">✓</div><h2>Courses terminées</h2><p class="muted">Votre panier est prêt.</p><div class="counter"><span>ARTICLES</span><strong>08</strong></div><p>en 24 min</p></div><div class="note">1 article introuvable reste à reprendre dans la liste.</div><div class="space"></div><div class="cta">Retour à ma liste</div></div></section><section class="sample"><p class="caption">Liste vide · iOS · clair</p><div class="phone "><div class="bar"><span>‹ Listes</span><span>Partager ♧</span></div><h2>Ma nouvelle liste</h2><div class="space"></div><div class="center"><div class="done" aria-hidden="true">♧</div><h2>Liste vide</h2><p class="muted">Ajoutez un article, par exemple « 2 laits demi-écrémé ».</p></div><div class="space"></div><div class="field">Ajouter un article</div><div class="cta">+ Ajouter</div></div></section><section class="sample"><p class="caption">Liste vide · Android · sombre</p><div class="phone dark android"><div class="bar"><span>‹ Listes</span><span>Partager ♧</span></div><h2>Ma nouvelle liste</h2><div class="space"></div><div class="center"><div class="done" aria-hidden="true">♧</div><h2>Liste vide</h2><p class="muted">Ajoutez un article, par exemple « 2 laits demi-écrémé ».</p></div><div class="space"></div><div class="field">Ajouter un article</div><div class="cta">+ Ajouter</div></div></section><section class="sample"><p class="caption">Listes — contrat #212 · iOS · clair</p><div class="phone "><div class="bar"><span>Listes</span><span>Nouvelle liste +</span></div><h2>Vos prochains paniers</h2><div class="card"><strong>Courses de la semaine</strong><span class="muted">6 articles · avec Léa</span><br><span class="badge">Courses en cours · 3 à prendre</span></div><div class="card"><strong>Pour le week-end</strong><span class="muted">12 articles</span></div><div class="note">Destination fournie par #212. Navigation racine non dessinée ici.</div></div></section><section class="sample"><p class="caption">Listes — contrat #212 · Android · sombre</p><div class="phone dark android"><div class="bar"><span>Listes</span><span>Nouvelle liste +</span></div><h2>Vos prochains paniers</h2><div class="card"><strong>Courses de la semaine</strong><span class="muted">6 articles · avec Léa</span><br><span class="badge">Courses en cours · 3 à prendre</span></div><div class="card"><strong>Pour le week-end</strong><span class="muted">12 articles</span></div><div class="note">Destination fournie par #212. Navigation racine non dessinée ici.</div></div></section></main><section class="ratios"><h2>Contrastes calculés avec les jetons affichés</h2><table><thead><tr><th>Apparence</th><th>Paire</th><th>Ratio</th></tr></thead><tbody id="ratios"></tbody></table></section><footer>Photos alpha #209, embarquées dans le dépôt. Aucun appel réseau. Les noms et les quantités restent visibles ; les photos sont décoratives. <a href="../docs/design/213-marche-listes.md">Conception détaillée et contrat d’intégration</a></footer><script>
+const body = document.body;
+document.querySelector('#large').onchange = event => {
+  body.classList.toggle('large', event.target.checked);
+};
+document.querySelector('#high').onchange = event => {
+  body.classList.toggle('high', event.target.checked);
+  audit();
+};
+document.querySelector('#swap').onclick = () => {
+  document.querySelectorAll('.phone').forEach(phone => phone.classList.toggle('dark'));
+  audit();
+};
+function luminance(hex) {
+  if (hex.length === 3) {
+    hex = [...hex].map(value => value + value).join('');
+  }
+  const components = hex.match(/\w\w/g)
+    .map(value => Number.parseInt(value, 16) / 255)
+    .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+  return components[0] * .2126 + components[1] * .7152 + components[2] * .0722;
+}
+function rgbhex(value) {
+  if (value.startsWith('#')) {
+    return value.slice(1);
+  }
+  return value.match(/\d+/g).slice(0, 3)
+    .map(number => Number(number).toString(16).padStart(2, '0')).join('');
+}
+function contrastRows(phone) {
+  const css = getComputedStyle(phone);
+  const property = name => css.getPropertyValue('--' + name.replace('inkMuted', 'muted')).trim();
+  const pairs = [
+    ['ink', 'canvas', 4.5], ['inkMuted', 'surface', 4.5], ['action', 'canvas', 4.5],
+    ['on-action', 'action', 4.5], ['on-progress', 'progress', 4.5], ['outline', 'surface', 3]
+  ];
+  return pairs.map(([foreground, background, minimum]) => {
+    const first = luminance(rgbhex(property(foreground)));
+    const second = luminance(rgbhex(property(background)));
+    const ratio = (Math.max(first, second) + .05) / (Math.min(first, second) + .05);
+    const appearance = phone.classList.contains('dark') ? 'Sombre' : 'Clair';
+    const status = ratio >= minimum ? 'conforme' : 'À CORRIGER';
+    return `<tr><td>${appearance}</td><td>${foreground} / ${background}</td><td>${ratio.toFixed(2)}:1 · ${status}</td></tr>`;
+  });
+}
+function audit() {
+  const phones = [document.querySelector('.phone:not(.dark)'), document.querySelector('.phone.dark')];
+  document.querySelector('#ratios').innerHTML = phones.filter(Boolean).flatMap(contrastRows).join('');
+}
+audit();
+</script>
+</html>
