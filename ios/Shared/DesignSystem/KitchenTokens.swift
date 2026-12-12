@@ -58,9 +58,6 @@ enum Kitchen {
     static let dishCardMax: CGFloat = 88
     /// Bandeau photo d'une carte de la vue jour (`photo.dayCard.bandHeight`).
     static let dayBand: CGFloat = 118
-    /// Marque « ingrédients » d'une vignette composée (`photo.dishComposite.mark`), dès `markMinSize`.
-    static let mark: CGFloat = 16
-    static let markMinSize: CGFloat = 44
     /// Illustrations `freeEvening` et `emptyCalendar` (`illustration.size`).
     static let freeEvening: CGFloat = 40
     static let emptyCalendar: CGFloat = 200

@@ -38,22 +38,46 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
   private func row(_ app: XCUIApplication, _ id: String) -> XCUIElement {
     // Ligne entière, exposée comme un interrupteur (trait `isToggle`).
     let element = app.switches[id]
+    scrollBack(to: element, in: app)
     revealInSheet(element, in: app)
     return element
+  }
+
+  /// Ramène la liste vers le haut quand la ligne est au-dessus de la partie visible : `reveal` ne fait que descendre.
+  /// La fin de recette « Marché » (#202), haute, fait sortir les ingrédients et les premières étapes de la liste, qui
+  /// ne les garde pas hors de l'écran (run 48983678678, « Annuler » après « Recommencer »). S'arrête dès que la ligne
+  /// est sous la barre de navigation, ou que l'en-tête de la recette est entier : un geste de plus fermerait la feuille.
+  @MainActor
+  private func scrollBack(to element: XCUIElement, in app: XCUIApplication) {
+    let sheet = app.descendants(matching: .any)["recipeDetail"]
+    let header = sheet.descendants(matching: .any)["recipeHeader"]
+    let bar = app.navigationBars.firstMatch
+    for _ in 0..<8 where sheet.exists && bar.exists {
+      let barBottom = bar.frame.maxY
+      if element.exists && element.frame.minY >= barBottom { break }
+      if header.exists && header.frame.minY >= barBottom { break }
+      sheet.swipeDown(velocity: .slow)
+    }
   }
 
   /// Fait remonter l'élément jusqu'à ce qu'il soit entier dans la feuille de recette. `reveal` le juge « hittable »
   /// dès qu'il est dans la fenêtre, mais la feuille s'arrête avant le bas de l'écran : sur iOS 18 (écran de 896 pt,
   /// feuille jusqu'à 863 pt), « Recommencer » de la carte de fin restait à 862–906 pt et l'appui tombait hors de la
-  /// feuille (run 48417395874, tentative 3).
+  /// feuille (run 48417395874, tentative 3). En cuisine, la limite est le haut de la barre basse « Précédente » /
+  /// « Étape faite » (#202), qui reçoit les touches : sur iOS 18, une étape restée dessous n'était pas cochée par
+  /// l'appui (run 48983678678).
   @MainActor
   private func revealInSheet(_ element: XCUIElement, in app: XCUIApplication) {
     reveal(element, in: app)
     let sheet = app.descendants(matching: .any)["recipeDetail"]
-    for _ in 0..<6 where sheet.exists && element.frame.maxY > sheet.frame.maxY - 8 {
+    guard sheet.exists else { return XCTFail("feuille de recette absente") }
+    let bar = [app.buttons["recipe.previousStep"], app.buttons["recipe.stepDone"]].filter(\.exists)
+    let barTop = bar.map(\.frame.minY).min().map { $0 - Self.stepBarPadding }
+    let bottom = min(sheet.frame.maxY, barTop ?? .infinity)
+    for _ in 0..<6 where sheet.exists && element.frame.maxY > bottom - 8 {
       sheet.swipeUp(velocity: .slow)
     }
-    XCTAssertLessThanOrEqual(element.frame.maxY, sheet.frame.maxY, "élément sous le bas de la feuille")
+    XCTAssertLessThanOrEqual(element.frame.maxY, bottom, "élément sous la barre basse ou le bas de la feuille")
   }
 
   @MainActor
@@ -169,7 +193,10 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     back.tap()
     XCTAssertTrue(app.descendants(matching: .any)["recipeDetail"].waitForNonExistence(timeout: 10))
     openRecipeFromMenus(app)
-    XCTAssertTrue(app.descendants(matching: .any)["recipe.finished"].waitForExistence(timeout: 5))
+    // Rouverte en haut de la liste : la fin de recette, plus bas, n'est créée qu'une fois atteinte.
+    let finishedAgain = app.descendants(matching: .any)["recipe.finished"]
+    revealInSheet(finishedAgain, in: app)
+    XCTAssertTrue(finishedAgain.exists)
 
     // Plat suivant du calendrier : le gratin de demain, qui s'ouvre à la place.
     let upNext = app.buttons["recipe.upNext"]
