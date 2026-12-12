@@ -53,7 +53,7 @@ import fr.parcourses.core.designsystem.NoticeCard
 import fr.parcourses.core.designsystem.SharingBadge
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketType
+import fr.parcourses.core.designsystem.type
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -178,7 +178,7 @@ internal fun LastChangeLine(
     val spoken = stringResource(R.string.detail_last_change_a11y, name, ago.spoken)
     Text(
         stringResource(R.string.detail_last_change, name, ago.short),
-        style = TicketType.meta,
+        style = Ticket.type.meta,
         color = Ticket.colors.inkMuted,
         modifier =
             modifier

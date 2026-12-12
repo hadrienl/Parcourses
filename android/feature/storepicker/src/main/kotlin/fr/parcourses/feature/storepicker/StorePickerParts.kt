@@ -46,7 +46,7 @@ import fr.parcourses.core.designsystem.CapsText
 import fr.parcourses.core.designsystem.OsmAttribution
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketType
+import fr.parcourses.core.designsystem.type
 
 /** Titre et explication lus d'un bloc ; annoncés quand l'état change. */
 @Composable
@@ -203,7 +203,7 @@ internal fun SectionTitle(
 ) {
     CapsText(
         text,
-        style = TicketType.aisle,
+        style = Ticket.type.aisle,
         color = Ticket.colors.inkMuted,
         heading = true,
         modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
@@ -241,12 +241,12 @@ internal fun StoreRow(
                 ).padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(store.name, style = TicketType.item.copy(fontWeight = FontWeight.Bold), color = colors.ink)
-            store.address?.let { Text(it, style = TicketType.meta, color = colors.inkMuted) }
+            Text(store.name, style = Ticket.type.item.copy(fontWeight = FontWeight.Bold), color = colors.ink)
+            store.address?.let { Text(it, style = Ticket.type.meta, color = colors.inkMuted) }
         }
         store.distanceM?.let {
             Spacer(Modifier.width(12.dp))
-            Text(StoreDistance.text(it), style = TicketType.meta, color = colors.inkMuted)
+            Text(StoreDistance.text(it), style = Ticket.type.meta, color = colors.inkMuted)
         }
     }
 }

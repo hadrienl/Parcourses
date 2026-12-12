@@ -62,3 +62,9 @@ Room est la source de vérité : une écriture de liste ou d'article et son entr
 - Avec `-Pparcourses.env=local`, les variantes de mesure (jamais publiées) reprennent la configuration réseau du debug pour joindre le Supabase local en HTTP. La release garde HTTPS uniquement.
 - **Sécurité des données (Play)** : voir `docs/play-data-safety.md`.
 - **Signature, version et envoi sur Play** : clé d'envoi, `-Pparcourses.versionCode` / `-Pparcourses.versionName`, AAB et fastlane, voir `docs/release-android.md`.
+
+## Habillage des listes et courses (#213)
+
+`ListSurface` applique localement `ListSurfaceTheme.Market` au détail des listes, à Courses et à son bilan, au magasin, au partage et aux invitations. Les couleurs reprennent les valeurs Kitchen iOS, avec clair/sombre et contraste augmenté. `Ticket.type` résout les styles proportionnels dans ces surfaces ; `TicketType` et les couleurs historiques restent les défauts des autres écrans. Les hauteurs, gestes et modèles sont conservés.
+
+La recette fournie par l’app conserve le ticket, à l’exception de son panneau « Pour cette recette ». Notifications et navigation racine restent inchangées. Ce lot ne porte ni l’accueil/carnet Marché ni les photos standard #182/#209 : ces prérequis restent nécessaires à la parité complète. Contrôles de contraste dans `MarketListContrastTest` ; les audits de composants existants restent actifs.

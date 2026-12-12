@@ -61,11 +61,11 @@ import fr.parcourses.core.data.sharing.InvitationCardState
 import fr.parcourses.core.data.sharing.SharingDecisions
 import fr.parcourses.core.designsystem.AvatarSize
 import fr.parcourses.core.designsystem.CapsText
+import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.MemberAvatar
 import fr.parcourses.core.designsystem.NoticeCard
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketType
 import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.model.ListRole
 import fr.parcourses.core.network.dto.ReceivedInvitation
@@ -87,28 +87,30 @@ fun ReceivedInvitationsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val title = pluralStringResource(R.plurals.inv_entry, state.invitations.size, state.invitations.size)
-    Scaffold(
-        modifier = modifier,
-        containerColor = Ticket.colors.desk,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Ticket.colors.desk),
-                title = { Text(title, modifier = Modifier.semantics { heading() }) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.sharing_close))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(bottom = TicketDimens.spaceL),
-        ) {
-            items(state.invitations, key = { it.id.toString() }) { invitation ->
-                InvitationItem(invitation, state, onAccept, onDecline, label = stringResource(R.string.inv_sheet))
+    ListSurface {
+        val title = pluralStringResource(R.plurals.inv_entry, state.invitations.size, state.invitations.size)
+        Scaffold(
+            modifier = modifier,
+            containerColor = Ticket.colors.desk,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Ticket.colors.desk),
+                    title = { Text(title, modifier = Modifier.semantics { heading() }) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.sharing_close))
+                        }
+                    },
+                )
+            },
+        ) { padding ->
+            LazyColumn(
+                Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(bottom = TicketDimens.spaceL),
+            ) {
+                items(state.invitations, key = { it.id.toString() }) { invitation ->
+                    InvitationItem(invitation, state, onAccept, onDecline, label = stringResource(R.string.inv_sheet))
+                }
             }
         }
     }

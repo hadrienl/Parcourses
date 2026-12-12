@@ -28,7 +28,7 @@ import fr.parcourses.core.designsystem.ThreadLayout
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.TicketHeader
-import fr.parcourses.core.designsystem.TicketType
+import fr.parcourses.core.designsystem.type
 import kotlinx.coroutines.delay
 
 /**
@@ -87,7 +87,7 @@ internal fun AisleHeader(
 internal fun SectionTitle(title: String) {
     CapsText(
         title,
-        style = TicketType.aisle,
+        style = Ticket.type.aisle,
         color = Ticket.colors.inkMuted,
         heading = true,
         modifier =
@@ -113,7 +113,7 @@ internal fun BasketHeader(
         stringResource(if (expanded) R.string.shopping_basket_expanded else R.string.shopping_basket_collapsed)
     CapsText(
         title,
-        style = TicketType.aisle,
+        style = Ticket.type.aisle,
         color = Ticket.colors.inkMuted,
         modifier =
             Modifier

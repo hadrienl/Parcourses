@@ -93,8 +93,8 @@ import fr.parcourses.core.designsystem.MemberAvatar
 import fr.parcourses.core.designsystem.NoticeCard
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketType
 import fr.parcourses.core.designsystem.isLargeText
+import fr.parcourses.core.designsystem.type
 import fr.parcourses.core.model.ListRole
 import fr.parcourses.core.network.dto.ListParticipant
 import fr.parcourses.core.network.dto.PendingInvitation
@@ -155,7 +155,7 @@ internal fun PrivacyNote() {
 internal fun SectionTitle(text: String) {
     CapsText(
         text,
-        style = TicketType.aisle,
+        style = Ticket.type.aisle,
         color = Ticket.colors.inkMuted,
         modifier = Modifier.padding(top = TicketDimens.spaceS),
         heading = true,
@@ -245,7 +245,7 @@ internal fun MemberRow(
     ) {
         MemberAvatar(SharingDecisions.memberInitial(member.displayName), size = AvatarSize.member)
         Column(Modifier.weight(1f).padding(horizontal = TicketDimens.spaceS, vertical = TicketDimens.spaceXs)) {
-            Text(shown, style = TicketType.item.copy(fontWeight = FontWeight.Bold), color = colors.ink)
+            Text(shown, style = Ticket.type.item.copy(fontWeight = FontWeight.Bold), color = colors.ink)
             Text(roleText, style = MaterialTheme.typography.bodyMedium, color = colors.inkMuted)
         }
         when {

@@ -94,3 +94,37 @@ class TokensTest {
         const val AA_GRAPHICS = 3.0
     }
 }
+
+/** Contrastes des compositions Marché (#213), y compris fonds des champs et variantes système renforcées. */
+class MarketListContrastTest {
+    @Test
+    fun textAndControlsStayReadableInEveryAppearance() {
+        for (dark in listOf(false, true)) {
+            for (high in listOf(false, true)) {
+                val colors = marketListColors(dark, high)
+                val textMinimum = if (high) 7.0 else 4.5
+                for (background in listOf(colors.paper, colors.paperEdge)) {
+                    readable(colors.ink, background, textMinimum)
+                    readable(colors.inkMuted, background, textMinimum)
+                }
+                readable(colors.accent, colors.paper, textMinimum)
+                readable(colors.onAccent, colors.accent, 4.5)
+                readable(if (dark) Color(0xFF10301A) else Color.White, colors.thread, 4.5)
+                readable(colors.thread, colors.paper, 3.0)
+                readable(colors.caution, colors.cautionFill, 4.5)
+                if (high) readable(colors.threadIdleHighContrast, colors.paper, 3.0)
+            }
+        }
+    }
+
+    private fun readable(
+        foreground: Color,
+        background: Color,
+        minimum: Double,
+    ) {
+        val first = foreground.luminance().toDouble()
+        val second = background.luminance().toDouble()
+        val ratio = (maxOf(first, second) + 0.05) / (minOf(first, second) + 0.05)
+        assertTrue("Contraste $ratio inférieur à $minimum", ratio >= minimum)
+    }
+}

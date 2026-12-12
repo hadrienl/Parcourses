@@ -8,6 +8,9 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+
+internal val LocalTicketDarkTheme = staticCompositionLocalOf { false }
 
 /**
  * Palette Material tirée des tokens B3 : le papier fait les surfaces, l'encre le texte, l'accent les actions. Les
@@ -69,6 +72,7 @@ fun ParcoursesTheme(
     val colors = if (darkTheme) DarkTicketColors else LightTicketColors
     CompositionLocalProvider(
         LocalTicketColors provides colors,
+        LocalTicketDarkTheme provides darkTheme,
         LocalAccessibilityPreferences provides accessibility,
     ) {
         MaterialTheme(

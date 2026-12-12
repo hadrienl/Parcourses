@@ -211,7 +211,7 @@ private fun StepButton(
                 .sizeIn(minWidth = TicketDimens.touchMin, minHeight = TicketDimens.touchMin)
                 .semantics { contentDescription = description },
     ) {
-        Text(glyph, style = TicketType.itemNext, modifier = Modifier.clearAndSetSemantics { })
+        Text(glyph, style = Ticket.type.itemNext, modifier = Modifier.clearAndSetSemantics { })
     }
 }
 
@@ -228,7 +228,7 @@ private fun UnitShortcuts(state: TextFieldState) {
                 selected = selected == unit,
                 onClick = { result?.let(state::setTextAndPlaceCursorAtEnd) },
                 enabled = result != null,
-                label = { Text(unit.symbol, style = TicketType.item) },
+                label = { Text(unit.symbol, style = Ticket.type.item) },
                 colors =
                     FilterChipDefaults.filterChipColors(
                         containerColor = Ticket.colors.paper,

@@ -58,8 +58,8 @@ import fr.parcourses.core.designsystem.ThreadLayout
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketCheckBox
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketType
 import fr.parcourses.core.designsystem.lanePress
+import fr.parcourses.core.designsystem.type
 import fr.parcourses.feature.shopping.recipes.RecipeMenu
 import fr.parcourses.feature.shopping.recipes.RowMenu
 import fr.parcourses.feature.shopping.recipes.RowMenuItem
@@ -227,7 +227,7 @@ internal fun ItemRowContent(
                         ItemLine(
                             name = row.label,
                             quantity = row.quantity,
-                            style = if (look.isNext) TicketType.itemNext else TicketType.item,
+                            style = if (look.isNext) Ticket.type.itemNext else Ticket.type.item,
                             color = if (row.isChecked) colors.checked else colors.ink,
                             decoration = if (row.isChecked) TextDecoration.LineThrough else null,
                             modifier = Modifier.weight(1f).padding(start = TicketDimens.spaceS),
@@ -378,14 +378,14 @@ private fun NotFoundRowContent(
         // Introuvable : un « ? » à la place de la case, pour ne pas le dire par la seule couleur.
         Text(
             "?",
-            style = TicketType.item,
+            style = Ticket.type.item,
             color = colors.inkMuted,
             modifier = Modifier.padding(horizontal = 9.dp).clearAndSetSemantics { },
         )
         ItemLine(
             name = row.label,
             quantity = null,
-            style = TicketType.item,
+            style = Ticket.type.item,
             color = colors.inkMuted,
             modifier = Modifier.weight(1f).padding(start = TicketDimens.spaceS).clearAndSetSemantics { },
         )

@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.DashedRule
+import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.OsmAttribution
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
@@ -76,49 +77,55 @@ fun ShoppingSummaryScreen(
     modifier: Modifier = Modifier,
     announcesPane: Boolean = true,
 ) {
-    val pane = stringResource(R.string.shopping_summary_pane)
-    val contribution = contributionText(summary)
-    val colors = Ticket.colors
-    Scaffold(
-        modifier = if (announcesPane) modifier.semantics { paneTitle = pane } else modifier,
-        containerColor = colors.desk,
-        bottomBar = {
-            Button(
-                onClick = onClose,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 24.dp, vertical = 16.dp)
-                        .heightIn(min = TicketDimens.primaryAction)
-                        .testTag(TAG_CLOSE),
-            ) { Text(stringResource(R.string.shopping_summary_close), textAlign = TextAlign.Center) }
-        },
-    ) { padding ->
-        TicketSheet(Modifier.padding(padding)) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .heightIn(min = maxHeight)
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    SummaryHeadline(summary)
-                    DashedRule()
-                    contribution?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = colors.inkMuted,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.testTag(TAG_CONTRIBUTION),
-                        )
+    ListSurface {
+        val pane = stringResource(R.string.shopping_summary_pane)
+        val contribution = contributionText(summary)
+        val colors = Ticket.colors
+        Scaffold(
+            modifier = if (announcesPane) modifier.semantics { paneTitle = pane } else modifier,
+            containerColor = colors.desk,
+            bottomBar = {
+                Button(
+                    onClick = onClose,
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = colors.accent,
+                            contentColor = colors.onAccent,
+                        ),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 24.dp, vertical = 16.dp)
+                            .heightIn(min = TicketDimens.primaryAction)
+                            .testTag(TAG_CLOSE),
+                ) { Text(stringResource(R.string.shopping_summary_close), textAlign = TextAlign.Center) }
+            },
+        ) { padding ->
+            TicketSheet(Modifier.padding(padding)) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .heightIn(min = maxHeight)
+                            .padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        SummaryHeadline(summary)
+                        DashedRule()
+                        contribution?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.inkMuted,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.testTag(TAG_CONTRIBUTION),
+                            )
+                        }
+                        if (summary.storeName != null) OsmAttribution()
                     }
-                    if (summary.storeName != null) OsmAttribution()
                 }
             }
         }

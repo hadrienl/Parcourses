@@ -34,7 +34,7 @@ fun OsmAttribution(
     val uriHandler = LocalUriHandler.current
     Text(
         buildAnnotatedString { withLink(LinkAnnotation.Url(OSM_COPYRIGHT_URL)) { append(text) } },
-        style = TicketType.meta.copy(textDecoration = TextDecoration.Underline),
+        style = Ticket.type.meta.copy(textDecoration = TextDecoration.Underline),
         color = Ticket.colors.inkMuted,
         textAlign = textAlign,
         modifier =

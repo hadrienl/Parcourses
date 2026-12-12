@@ -39,8 +39,8 @@ import fr.parcourses.core.designsystem.AvatarSize
 import fr.parcourses.core.designsystem.MemberAvatar
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketType
 import fr.parcourses.core.designsystem.isLargeText
+import fr.parcourses.core.designsystem.type
 import fr.parcourses.core.model.ListRole
 import fr.parcourses.core.network.dto.ListParticipant
 import fr.parcourses.core.network.dto.PendingInvitation
@@ -200,7 +200,7 @@ private fun MemberSheet(
             ) {
                 MemberAvatar(SharingDecisions.memberInitial(member.displayName), size = AvatarSize.member)
                 Column(Modifier.padding(start = TicketDimens.spaceS)) {
-                    Text(name, style = TicketType.item.copy(fontWeight = FontWeight.Bold), color = Ticket.colors.ink)
+                    Text(name, style = Ticket.type.item.copy(fontWeight = FontWeight.Bold), color = Ticket.colors.ink)
                     member.joinedAt?.let {
                         Text(
                             stringResource(R.string.member_since, longDate(it)),

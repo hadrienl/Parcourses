@@ -128,24 +128,24 @@ fun TicketHeader(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        title?.let { Text(it.uppercase(), style = TicketType.title, color = colors.ink, textAlign = TextAlign.Center) }
-        meta.forEach { Text(it, style = TicketType.meta, color = colors.inkMuted, textAlign = TextAlign.Center) }
+        title?.let { Text(it.uppercase(), style = Ticket.type.title, color = colors.ink, textAlign = TextAlign.Center) }
+        meta.forEach { Text(it, style = Ticket.type.meta, color = colors.inkMuted, textAlign = TextAlign.Center) }
         if (title != null || meta.isNotEmpty()) DashedRule(Modifier.padding(top = TicketDimens.spaceXs, bottom = 4.dp))
         val count = total.coerceAtLeast(0).toString().padStart(2, '0')
         if (isLargeText()) {
             Column(Modifier.fillMaxWidth()) {
-                Text(count, style = TicketType.total, color = colors.ink)
-                Text(totalLabel.uppercase(), style = TicketType.aisle, color = colors.inkMuted)
+                Text(count, style = Ticket.type.total, color = colors.ink)
+                Text(totalLabel.uppercase(), style = Ticket.type.aisle, color = colors.inkMuted)
             }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 Text(
                     totalLabel.uppercase(),
-                    style = TicketType.aisle,
+                    style = Ticket.type.aisle,
                     color = colors.inkMuted,
                     modifier = Modifier.weight(1f).padding(bottom = TicketDimens.spaceXs),
                 )
-                Text(count, style = TicketType.total, color = colors.ink)
+                Text(count, style = Ticket.type.total, color = colors.ink)
             }
         }
     }

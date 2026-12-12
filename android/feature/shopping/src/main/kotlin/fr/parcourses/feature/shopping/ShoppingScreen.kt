@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import fr.parcourses.core.designsystem.Bead
+import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.LocalThreadTrack
 import fr.parcourses.core.designsystem.OsmAttribution
 import fr.parcourses.core.designsystem.ThreadPath
@@ -66,12 +67,14 @@ fun ShoppingScreen(
     modifier: Modifier = Modifier,
     announce: ((String) -> Unit)? = rememberAnnouncer(),
 ) {
-    val summary = state.summary
-    if (summary != null) {
-        // Repli le temps que la navigation affiche l'entrée du résumé : c'est elle qui s'annonce, pas ce repli.
-        ShoppingSummaryScreen(summary, actions.onClose, modifier, announcesPane = false)
-    } else {
-        ShoppingContent(state, input, actions, announce, modifier)
+    ListSurface {
+        val summary = state.summary
+        if (summary != null) {
+            // Repli le temps que la navigation affiche l'entrée du résumé : c'est elle qui s'annonce, pas ce repli.
+            ShoppingSummaryScreen(summary, actions.onClose, modifier, announcesPane = false)
+        } else {
+            ShoppingContent(state, input, actions, announce, modifier)
+        }
     }
 }
 
