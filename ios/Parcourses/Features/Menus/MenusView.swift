@@ -164,7 +164,10 @@ struct MenusView: View {
     }
     // Sur la pile entière : la recette s'ouvre aussi depuis la vue jour, poussée par-dessus la semaine.
     .sheet(item: $detail, onDismiss: refreshCooked) {
-      RecipeDetail(entry: $0, mode: .cooking, store: model.progressStore)
+      RecipeDetail(
+        entry: $0, mode: .cooking, store: model.progressStore,
+        upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(.now))
+      ) { detail = $0 }
     }
   }
 

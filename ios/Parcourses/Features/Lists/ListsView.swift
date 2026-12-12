@@ -81,7 +81,13 @@ struct ListsView: View {
         }
       }
       .sheet(item: $cooking) { entry in
-        RecipeDetail(entry: entry, mode: .cooking, store: menusModel?.progressStore)
+        RecipeDetail(
+          entry: entry, mode: .cooking, store: menusModel?.progressStore,
+          upNext: menusModel.flatMap {
+            MenuWeek.next(after: entry, in: $0.snapshot, today: HomeSummary.dayString(.now))
+          },
+          backTitle: "Retour à l'accueil"
+        ) { cooking = $0 }
       }
       .sheet(isPresented: $showsAbout) { AboutView() }
       .sheet(isPresented: $showsAccount) {
