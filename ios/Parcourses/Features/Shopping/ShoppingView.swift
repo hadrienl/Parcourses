@@ -175,17 +175,17 @@ struct ShoppingView: View {
         session.save(edit, for: target.id)
       }
     }
-    .sheet(isPresented: remainingIsPresented) {
-      RemainingItemsSheet(
-        count: session.remainingCount, canCancel: !session.expired,
-        onKeep: { session.finish(keepRemaining: true) }, onDrop: { session.finish(keepRemaining: false) },
-        onCancel: { showsRemaining = false }
-      )
-      // En grand texte, éviter la feuille à mi-hauteur et le ticket réduit visible derrière elle.
-      .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium])
-      // Fond opaque : le verre de la feuille laisse transparaître la liste et dégrade le contraste.
-      .presentationBackground(theme.paper)
-      .interactiveDismissDisabled(session.expired)
+    .sheet(isPresented: remainingPresentation(fullScreen: false)) {
+      remainingConfirmation
+        .presentationDetents([.medium])
+        .presentationBackground(theme.paper)
+    }
+    .fullScreenCover(isPresented: remainingPresentation(fullScreen: true)) {
+      // En texte d'accessibilité, le plein écran supprime la composition de la feuille avec le ticket réduit.
+      // Les trois actions restent dans la même zone défilante ; aucun état métier n'est recréé.
+      remainingConfirmation
+        .background(theme.paper.ignoresSafeArea())
+        .task { setScreenAlwaysOn(session.summary == nil) }
     }
     .alert("Erreur", isPresented: errorIsPresented) {
       Button("OK", role: .cancel) { session.errorMessage = nil }
@@ -233,6 +233,21 @@ struct ShoppingView: View {
     guard ReorderAnnouncement.didReorder(previous: old, current: new) else { return }
     let next = session.toBuy.first { !$0.isChecked }
     ReorderAnnouncement.post(ReorderAnnouncement.message(next: next?.accessibilityLabel))
+  }
+
+  private var remainingConfirmation: some View {
+    RemainingItemsSheet(
+      count: session.remainingCount, canCancel: !session.expired,
+      onKeep: { session.finish(keepRemaining: true) }, onDrop: { session.finish(keepRemaining: false) },
+      onCancel: { showsRemaining = false }
+    )
+    .interactiveDismissDisabled(session.expired)
+  }
+
+  private func remainingPresentation(fullScreen: Bool) -> Binding<Bool> {
+    Binding(
+      get: { remainingIsPresented.wrappedValue && dynamicTypeSize.isAccessibilitySize == fullScreen },
+      set: { remainingIsPresented.wrappedValue = $0 })
   }
 
   private var remainingIsPresented: Binding<Bool> {
@@ -806,23 +821,41 @@ private struct RemainingItemsSheet: View {
         Text(count == 1 ? "1 article non coché" : "\(count) articles non cochés")
           .font(theme.title)
           .foregroundStyle(theme.ink)
+          .fixedSize(horizontal: false, vertical: true)
         Text("Les garder pour la prochaine fois ?")
           .font(.system(.body, design: theme.fontDesign))
           .foregroundStyle(theme.ink)
-        Button("Les garder", action: onKeep)
-          .prominentButton()
-          .accessibilityIdentifier("keepRemaining")
+          .fixedSize(horizontal: false, vertical: true)
+        Button(action: onKeep) {
+          Text("Les garder").fixedSize(horizontal: false, vertical: true)
+        }
+        .prominentButton()
+        .accessibilityIdentifier("keepRemaining")
         Button(role: .destructive, action: onDrop) {
           // Rouge plus soutenu que le rouge système (≈ 3,6:1 sur blanc) : 5,4:1 en clair, 6:1 en sombre.
-          Text("Les retirer de la liste").foregroundStyle(Color("DestructiveText")).touchTarget()
+          Text("Les retirer de la liste")
+            .foregroundStyle(Color("DestructiveText"))
+            .fixedSize(horizontal: false, vertical: true)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .touchTarget()
         }
+        .buttonStyle(.plain)
         if canCancel {
           Button(action: onCancel) {
-            Text("Continuer mes courses").fontWeight(.semibold).foregroundStyle(theme.accent).touchTarget()
+            Text("Continuer mes courses")
+              .fontWeight(.semibold)
+              .foregroundStyle(theme.accent)
+              .fixedSize(horizontal: false, vertical: true)
+              .multilineTextAlignment(.center)
+              .frame(maxWidth: .infinity)
+              .touchTarget()
           }
+          .buttonStyle(.plain)
         }
       }
       .multilineTextAlignment(.center)
+      .frame(maxWidth: .infinity)
       .padding()
     }
     .scrollBounceBehavior(.basedOnSize)
