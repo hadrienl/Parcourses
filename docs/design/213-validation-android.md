@@ -15,7 +15,7 @@ Périmètre : sous-écrans de la PR #215, conception validée dans #213. Relectu
 
 ## Diagnostic des 39 échecs historiques
 
-Le journal `/tmp/parcourses-213-android-robo.log` compte 222 tests et 39 échecs, tous des `AssertionError` aux appels de capture/comparaison de `ItemEditScreenshotTest`, `ScreenshotTest`, `SharingScreenshotTest` et `ThreadGutterScreenshotTest`. Les emplacements correspondent à `captureRoboImage` / `captureScreenRoboImage`, y compris la comparaison du fil, et non à un plantage applicatif. Les 41 références changées sont déjà dans la PR.
+Le journal `/tmp/parcourses-213-android-robo.log` compte 222 tests et 39 échecs, tous des `AssertionError` aux appels de capture/comparaison de `ItemEditScreenshotTest`, `ScreenshotTest`, `SharingScreenshotTest` et `ThreadGutterScreenshotTest`. Les emplacements correspondent à `captureRoboImage` / `captureScreenRoboImage`, y compris la comparaison du fil, et non à un plantage applicatif. Les 42 références changées sont déjà dans la PR.
 
 La reprise a rencontré séparément un manque d’espace disque puis des résultats binaires Gradle corrompus (`Illegal Capacity`). Après retour de l’espace libre et suppression du seul dossier généré `app/build/test-results/testDebugUnitTest/binary`, enregistrement et vérification passent avec Java 21. Aucun test ni seuil de comparaison n’a été assoupli.
 
