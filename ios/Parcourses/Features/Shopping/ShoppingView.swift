@@ -181,7 +181,8 @@ struct ShoppingView: View {
         onKeep: { session.finish(keepRemaining: true) }, onDrop: { session.finish(keepRemaining: false) },
         onCancel: { showsRemaining = false }
       )
-      .presentationDetents([.medium])
+      // En grand texte, éviter la feuille à mi-hauteur et le ticket réduit visible derrière elle.
+      .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium])
       // Fond opaque : le verre de la feuille laisse transparaître la liste et dégrade le contraste.
       .presentationBackground(theme.paper)
       .interactiveDismissDisabled(session.expired)
@@ -194,7 +195,8 @@ struct ShoppingView: View {
     // Liste retirée pendant les courses : feuille non fermable, « Terminer » clôt la visite (#87 §1.5).
     .sheet(isPresented: accessLostIsPresented) {
       AccessLostSheet(end: session.accessEnd ?? .removed) { session.finish(keepRemaining: true) }
-        .presentationDetents([.medium])
+        // En grand texte, éviter la feuille à mi-hauteur et le ticket réduit visible derrière elle.
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium])
         .presentationBackground(theme.paper)
         .interactiveDismissDisabled()
     }
