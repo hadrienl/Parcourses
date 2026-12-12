@@ -742,12 +742,19 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let finished = app.descendants(matching: .any)["recipe.finished"]
     reveal(finished, in: app)
     XCTAssertTrue(finished.exists, "fin de recette absente")
-    audit(app, "recette-terminee\(suffix)", modal: true)
+    // Liste défilée jusqu'à la fin de recette : comme pour l'étape en cours, rognage et Dynamic Type seulement. Le
+    // contraste y mesure les en-têtes de section passés sous la barre de navigation opaque (« Étapes », « 3 sur 3 »,
+    // run 48983678678, iOS 18.6 et 27.2). Les couleurs de la fin de recette (`ink`, `accent` et `inkMuted` sur
+    // `canvas`, `onHerbContainer` sur `herbContainer`, boutons `onAccent` sur `accent` et `onAccentContainer` sur
+    // `accentContainer`, plat suivant sur `card`) sont calculées par `KitchenContrastTests`, en clair, en sombre et
+    // en Contraste augmenté.
+    let passes = Self.auditPasses.filter { !$0.types.intersection([.dynamicType, .textClipped]).isEmpty }
+    audit(app, "recette-terminee\(suffix)", modal: true, passes: passes)
     // Boutons sous la fin de recette, plus bas que l'écran en grand texte : second audit.
     let reset = app.buttons["recipe.finished.reset"]
     reveal(reset, in: app)
     XCTAssertTrue(reset.isHittable, "« Recommencer » hors écran")
-    audit(app, "recette-terminee-boutons\(suffix)", modal: true)
+    audit(app, "recette-terminee-boutons\(suffix)", modal: true, passes: passes)
   }
 
   @MainActor
@@ -824,6 +831,20 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // liste défilée est faussé, comme pour la recette en cuisine).
     let highlighted = sheet.descendants(matching: .any)["recipe.highlighted.1"]
     for _ in 0..<6 where !(highlighted.exists && highlighted.isHittable) { sheet.swipeUp(velocity: .slow) }
+    // Position fixe avant l'audit : le haut de l'ingrédient consulté juste sous la barre de navigation, par un glissé
+    // tenu (sans élan). Laissée aux glissés, une ligne chevauchait parfois le bas de la barre, en plus de celle coupée
+    // par le bas de l'écran : deux textes rognés non localisés, quand la règle 2 septies n'en admet qu'un (iOS 18.6,
+    // runs 48960987360 et 48983678678, ligne « … le reste : Salade niçoise » coupée en haut sur la capture).
+    let bar = app.navigationBars.firstMatch
+    if bar.exists, highlighted.exists {
+      let offset = highlighted.frame.minY - bar.frame.maxY
+      if offset > 4 {
+        let start = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+        start.press(
+          forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -offset)), withVelocity: .slow,
+          thenHoldForDuration: 0.5)
+      }
+    }
     XCTAssertTrue(highlighted.isHittable, "ingrédient consulté hors écran")
     audit(
       app, "recette-liste-ingredient\(suffix)", modal: true,

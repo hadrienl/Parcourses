@@ -98,10 +98,12 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     meal.tap()
     let recipe = app.descendants(matching: .any)["recipeDetail"]
     XCTAssertTrue(recipe.waitForExistence(timeout: 15))
-    for index in 0..<3 {
-      let step = recipe.switches["recipe.step.\(index)"]
-      reveal(step, in: app)
-      step.tap()
+    // Par la barre basse (#202) : une étape touchée dans la liste peut rester sous cette barre (iOS 18, run
+    // 48983678678).
+    let stepDone = app.buttons["recipe.stepDone"]
+    for _ in 0..<3 {
+      XCTAssertTrue(stepDone.waitForExistence(timeout: 5))
+      stepDone.tap()
     }
     XCTAssertTrue(recipe.descendants(matching: .any)["recipe.finished"].waitForExistence(timeout: 5))
     app.navigationBars["Spaghetti bolognaise"].buttons["Fermer"].tap()

@@ -35,7 +35,9 @@ struct RecipeHeader: View {
         }
         .font(.caption)
         .foregroundStyle(Kitchen.inkMuted)
-        .accessibilityHidden(true)
+        // Lue après l'annonce de la vignette : un texte affiché mais masqué à VoiceOver est signalé par l'audit
+        // (« Potentially inaccessible text », run 48983678678).
+        .accessibilityElement(children: .combine)
       }
     }
     .padding(Space.s)
@@ -194,10 +196,14 @@ struct RecipeDoneView: View {
 
   var body: some View {
     VStack(spacing: Space.s) {
+      // Seule l'illustration est animée : un texte en cours d'agrandissement ou de fondu est mesuré trop petit ou
+      // trop pâle par l'audit, qui recrée la cellule quand il change la taille du texte (run 48983678678).
       Image("kitchen.recipeDone")
         .resizable()
         .scaledToFit()
         .frame(maxWidth: Kitchen.Metrics.recipeDone)
+        .scaleEffect(shown || reduceMotion ? 1 : 0.6)
+        .opacity(shown ? 1 : 0)
         .accessibilityHidden(true)
       Text("Recette terminée")
         .font(Kitchen.Font.screenTitle)
@@ -231,8 +237,6 @@ struct RecipeDoneView: View {
     }
     .multilineTextAlignment(.center)
     .frame(maxWidth: .infinity)
-    .scaleEffect(shown || reduceMotion ? 1 : 0.9)
-    .opacity(shown ? 1 : 0)
     .onAppear {
       withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.6, dampingFraction: 0.7)) {
         shown = true
