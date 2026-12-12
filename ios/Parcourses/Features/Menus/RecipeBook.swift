@@ -43,6 +43,10 @@ struct RecipeBook: View {
             .font(Kitchen.Font.meta)
             .foregroundStyle(Kitchen.inkMuted)
         } else {
+          Text("Par recette ou ingrédient")
+            .font(Kitchen.Font.meta)
+            .foregroundStyle(Kitchen.inkMuted)
+            .fixedSize(horizontal: false, vertical: true)
           filters(current: current, weekCount: thisWeek.count)
         }
         if shown.isEmpty {
@@ -59,7 +63,7 @@ struct RecipeBook: View {
     .navigationBarTitleDisplayMode(.large)
     // Toujours visible : repliée sous la barre de navigation (iOS 18), la recherche se perdait au défilement.
     .searchable(
-      text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Chercher une recette, un ingrédient"
+      text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Chercher"
     )
     .accessibilityIdentifier("recipeBook")
   }
