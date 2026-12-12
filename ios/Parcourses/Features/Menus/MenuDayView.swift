@@ -205,6 +205,8 @@ struct MenusEmptyState: View {
     }
     .padding(.top, Space.l)
     .frame(maxWidth: .infinity)
+    // Conteneur : sans `.contain`, l'identifiant se recopierait sur chaque enfant et masquerait ceux des boutons.
+    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("menusEmpty")
   }
 }

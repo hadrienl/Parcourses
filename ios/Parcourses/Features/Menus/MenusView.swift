@@ -84,7 +84,13 @@ struct MenusView: View {
         MenuDayView(model: model, day: route.day, cooked: cooked) { detail = $0 }
       }
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
+        // Sans capsule de verre (iOS 26 et plus) : texte accent directement sur `canvas` (5,19:1 en clair, 8,33:1 en
+        // sombre). Avec la capsule, l'audit d'iOS 27 mesure la capsule contre le fond (1,04:1) et non le texte.
+        if #available(iOS 26, *) {
+          ToolbarItem(placement: .cancellationAction) { closeButton }.sharedBackgroundVisibility(.hidden)
+        } else {
+          ToolbarItem(placement: .cancellationAction) { closeButton }
+        }
         ToolbarItem(placement: .primaryAction) {
           Menu {
             Button("Nouveau calendrier", systemImage: "plus") { creating = true }
@@ -417,6 +423,13 @@ struct MenusView: View {
   }
 
   /// « Faire les courses » : bouton plein dans la zone du pouce, sur un pied opaque couleur du fond.
+  private var closeButton: some View {
+    Button("Fermer") { dismiss() }
+      .foregroundStyle(Kitchen.accent)
+      .frame(minWidth: TicketMetrics.rowMin, minHeight: TicketMetrics.rowMin)
+      .accessibilityIdentifier("closeMenus")
+  }
+
   private var shoppingButton: some View {
     Button {
       let today = Calendar.current.startOfDay(for: .now)
