@@ -1,8 +1,8 @@
 import SwiftUI
 
 // Jetons de l'ambiance « cuisine », direction A « Marché » (#202), tirés de `design/202-tokens-proposition.json`
-// (`kitchen.*`). Noms communs à iOS et Android. Le mode courses, l'écran Liste, le choix du magasin et le partage
-// gardent `Palette` (ticket filé).
+// (`kitchen.*`). Noms communs à iOS et Android. Depuis #213, listes, courses, magasin et partage réutilisent ces
+// valeurs via `ListSurfaceTheme.market` ; `Palette` reste le défaut des autres surfaces et de l’extension.
 
 /// Couleurs `kitchen.color.marche` : claires, sombres, et variantes Contraste augmenté (absentes de la proposition,
 /// ajoutées par le lot 2 avec la règle de `Palette` : texte secondaire et accent à 7:1 au moins, traits à 3:1).

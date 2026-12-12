@@ -176,3 +176,49 @@ struct PaletteContrastTests {
     return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
   }
 }
+
+/// Couleurs réellement composées dans les surfaces #213 : papier, cartes, champs, boutons et coches. Le thème
+/// historique reste le défaut de l'environnement, notamment dans l'extension et les écrans hors périmètre.
+struct MarketListContrastTests {
+  @Test func unrelatedSurfacesKeepTheTicketByDefault() {
+    #expect(EnvironmentValues().listSurfaceTheme == .ticket)
+  }
+
+  @Test(arguments: [UIUserInterfaceStyle.light, .dark], [UIAccessibilityContrast.normal, .high])
+  func marketControlsAndTextAreReadable(style: UIUserInterfaceStyle, contrast: UIAccessibilityContrast) {
+    let theme = ListSurfaceTheme.market
+    let traits = UITraitCollection(traitsFrom: [
+      UITraitCollection(userInterfaceStyle: style), UITraitCollection(accessibilityContrast: contrast),
+    ])
+    let textMinimum = contrast == .high ? 7.0 : 4.5
+    for background in [theme.paper, theme.surface, theme.paperEdge] {
+      #expect(Self.ratio(theme.ink, background, traits) >= textMinimum)
+      #expect(Self.ratio(theme.inkMuted, background, traits) >= textMinimum)
+    }
+    #expect(Self.ratio(theme.accent, theme.paper, traits) >= textMinimum)
+    #expect(Self.ratio(theme.onAccent, theme.accent, traits) >= 4.5)
+    #expect(Self.ratio(theme.onCheck, theme.checkFill, traits) >= 4.5)
+    #expect(Self.ratio(theme.checkFill, theme.paper, traits) >= 3)
+    #expect(Self.ratio(theme.outline, theme.surface, traits) >= 3)
+    #expect(Self.ratio(theme.caution, theme.cautionFill, traits) >= 4.5)
+    if contrast == .high { #expect(Self.ratio(theme.threadIdle, theme.paper, traits) >= 3) }
+  }
+
+  private static func ratio(_ foreground: Color, _ background: Color, _ traits: UITraitCollection) -> Double {
+    func luminance(_ color: Color) -> Double {
+      var red: CGFloat = 0
+      var green: CGFloat = 0
+      var blue: CGFloat = 0
+      var alpha: CGFloat = 0
+      UIColor(color).resolvedColor(with: traits).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+      func linear(_ value: CGFloat) -> Double {
+        let component = Double(value)
+        return component <= 0.04045 ? component / 12.92 : pow((component + 0.055) / 1.055, 2.4)
+      }
+      return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    }
+    let first = luminance(foreground)
+    let second = luminance(background)
+    return (max(first, second) + 0.05) / (min(first, second) + 0.05)
+  }
+}

@@ -6,22 +6,28 @@ enum EntryPrompt {
   /// Invite qui montre qu'une quantité se tape avec l'article (#110).
   static let placeholder = "Ajouter un article (ex.\u{00A0}: 2 lait)"
 
-  static var text: Text {
-    Text(placeholder).foregroundStyle(Palette.inkMuted)
+  static var text: Text { text(theme: .ticket) }
+
+  static func text(theme: ListSurfaceTheme) -> Text {
+    Text(placeholder).foregroundStyle(theme.inkMuted)
   }
 
   /// Invite courte du dock du mode courses : l'exemple ne tient pas à côté de « Terminer », le dock passerait sur deux
   /// rangées (Android affiche aussi « Ajouter un article » au repos dans ce dock).
   static let shortPlaceholder = "Ajouter un article"
 
-  static var shortText: Text {
-    Text(shortPlaceholder).foregroundStyle(Palette.inkMuted)
+  static var shortText: Text { shortText(theme: .ticket) }
+
+  static func shortText(theme: ListSurfaceTheme) -> Text {
+    Text(shortPlaceholder).foregroundStyle(theme.inkMuted)
   }
 }
 
 /// Champ de saisie : la case visible fait au moins 44 pt, et toute la case donne le focus, marges comprises.
 /// Fond de papier opaque : posé sur le verre du dock, le texte saisi garde son contraste quoi qu'il passe dessous.
 private struct EntryFieldStyle: ViewModifier {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let focus: FocusState<Bool>.Binding
   @Environment(\.colorSchemeContrast) private var contrast
 
@@ -29,13 +35,14 @@ private struct EntryFieldStyle: ViewModifier {
     let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
     content
       .textFieldStyle(.plain)
-      .foregroundStyle(Palette.ink)
+      .foregroundStyle(theme.ink)
+      .font(theme == .market ? .body : nil)
       .focused(focus)
       // Marge de 12 pt : un appui au début de la case place le curseur avant le texte (testEntryFieldKeepsEditingGestures).
       .padding(.horizontal, 12)
       .frame(minHeight: 44)
-      .background(Palette.paper, in: shape)
-      .overlay { shape.strokeBorder(Palette.paperEdge, lineWidth: contrast == .increased ? 1.5 : 1) }
+      .background(theme.paper, in: shape)
+      .overlay { shape.strokeBorder(theme.outline, lineWidth: contrast == .increased ? 1.5 : 1) }
       .contentShape(shape)
       .onTapGesture { focus.wrappedValue = true }
   }
@@ -58,6 +65,8 @@ enum ProminentButtonSize {
 
 /// Bouton plein : accent et texte `onAccent` (8:1 en clair, 7,6:1 en sombre), en capsule.
 private struct ProminentButtonStyle: ButtonStyle {
+  @Environment(\.listSurfaceTheme) private var theme
+
   var size = ProminentButtonSize.standalone
   /// Bouton à pictogramme seul : marges réduites.
   var compact = false
@@ -69,11 +78,11 @@ private struct ProminentButtonStyle: ButtonStyle {
     configuration.label
       .font(.body.weight(.bold))
       // Désactivé : texte secondaire sur le bord du papier ; l'encre en Contraste augmenté, où le fond fonce.
-      .foregroundStyle(isEnabled ? Palette.onAccent : (contrast == .increased ? Palette.ink : Palette.inkMuted))
+      .foregroundStyle(isEnabled ? theme.onAccent : (contrast == .increased ? theme.ink : theme.inkMuted))
       .padding(.horizontal, compact ? Space.xs / 2 : Space.l)
       .padding(.vertical, Space.xs / 2)
       .frame(minHeight: size.minHeight)
-      .background(isEnabled ? Palette.accent : Palette.paperEdge, in: shape)
+      .background(isEnabled ? theme.accent : theme.paperEdge, in: shape)
       .opacity(configuration.isPressed ? 0.8 : 1)
       .contentShape(shape)
   }
@@ -116,17 +125,8 @@ extension View {
   /// Écran sans barre de navigation (le ticket porte son titre) : sur iOS 18, le contenu défilerait sous la barre
   /// d'état, sans fond, l'heure par-dessus le texte. Une bande de papier la couvre. iOS 26 y pose son effet de bord
   /// de défilement.
-  @ViewBuilder func statusBarPaper() -> some View {
-    if #available(iOS 26, *) {
-      self
-    } else {
-      safeAreaInset(edge: .top, spacing: 0) {
-        Color.clear
-          .frame(height: 0)
-          .background(Palette.paper.ignoresSafeArea(edges: .top))
-          .accessibilityHidden(true)
-      }
-    }
+  func statusBarPaper() -> some View {
+    modifier(ListSurfaceDecoration(kind: .statusBar))
   }
 
   /// Dock flottant du bas : marges du bord de l'écran et verre de Parcourses.
@@ -141,17 +141,12 @@ extension View {
   /// (jeton `material.ios26`) ; sur le verre clair d'iOS 26, l'audit de contraste rejette le libellé à l'accent alors
   /// que la capture mesure 7,7:1.
   func ticketBanner() -> some View {
-    let shape = RoundedRectangle(cornerRadius: TicketMetrics.primaryAction / 2, style: .continuous)
-    // Ombre sur le fond seul : posée sur la vue entière, elle ombrerait aussi le texte (halo rejeté par l'audit).
-    return background {
-      shape.fill(Palette.paper).shadow(color: .black.opacity(0.12), radius: 8, y: 2)
-    }
-    .overlay { shape.strokeBorder(Palette.paperEdge, lineWidth: 1) }
+    modifier(ListSurfaceDecoration(kind: .banner))
   }
 
   /// Ligne d'une liste habillée en ticket : pas de séparateur, fond de papier.
   func ticketRow() -> some View {
-    ticketRow(background: Palette.paper)
+    modifier(ListSurfaceDecoration(kind: .row))
   }
 
   /// Ligne sur le fil (`ThreadRow`) : fond transparent, pour laisser voir le trait unique dessiné sous la liste
@@ -168,7 +163,7 @@ extension View {
 
   /// Fond d'écran du ticket, sous une liste ou une vue qui défile.
   func ticketBackground() -> some View {
-    scrollContentBackground(.hidden).background(Palette.paper)
+    modifier(ListSurfaceDecoration(kind: .background))
   }
 }
 
@@ -176,6 +171,8 @@ extension View {
 /// description en éléments distincts, jamais tronqués. `ContentUnavailableView` regroupe pictogramme et titre dans
 /// un seul nœud que l'audit de contraste rejette.
 struct EmptyState: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let title: String
   let systemImage: String
   let description: String
@@ -193,12 +190,12 @@ struct EmptyState: View {
             .padding(.bottom, 8)
             .accessibilityHidden(true)
           Text(title)
-            .font(TicketFont.title)
-            .foregroundStyle(Palette.ink)
+            .font(theme.title)
+            .foregroundStyle(theme.ink)
             .accessibilityAddTraits(.isHeader)
           Text(description)
-            .font(.system(.body, design: .monospaced))
-            .foregroundStyle(Palette.inkMuted)
+            .font(.system(.body, design: theme.fontDesign))
+            .foregroundStyle(theme.inkMuted)
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
@@ -220,6 +217,8 @@ struct EmptyState: View {
 /// la vignette, décoratives, restent hors de son cadre. L'audit de contraste mesure les pixels de tout le cadre de
 /// l'élément : une photo ou une icône de rayon y faisait échouer chaque ligne (« Contrast failed »).
 struct ItemLine<Element: View>: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let label: String
   let quantity: String?
   let isChecked: Bool
@@ -278,7 +277,7 @@ struct ItemLine<Element: View>: View {
     if readOnly {
       Image(systemName: "checkmark")
         .font(.body.weight(.bold))
-        .foregroundStyle(Palette.inkMuted)
+        .foregroundStyle(theme.inkMuted)
         .opacity(isChecked ? 1 : 0)
         .frame(width: min(box, 44), height: min(box, 44))
         .accessibilityHidden(true)
@@ -316,6 +315,8 @@ extension ItemLine where Element == ItemLineText {
 
 /// Texte d'une ligne d'article : libellé, points de conduite et quantité.
 struct ItemLineText: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let label: String
   let quantity: String?
   let isChecked: Bool
@@ -334,9 +335,9 @@ struct ItemLineText: View {
 
   private var title: some View {
     Text(label)
-      .font(isNext ? TicketFont.itemNext : TicketFont.item)
+      .font(isNext ? theme.itemNext : theme.item)
       .strikethrough(isChecked)
-      .foregroundStyle(isChecked ? Palette.checked : Palette.ink)
+      .foregroundStyle(isChecked ? theme.checked : theme.ink)
       .fixedSize(horizontal: false, vertical: true)
       // Le libellé passe avant les points de conduite, qui ne prennent que la place restante.
       .layoutPriority(1)
@@ -347,7 +348,7 @@ struct ItemLineText: View {
 
   @ViewBuilder private var quantityText: some View {
     if let quantity {
-      Text(quantity).font(TicketFont.quantity).foregroundStyle(Palette.inkMuted)
+      Text(quantity).font(theme.quantity).foregroundStyle(theme.inkMuted)
     }
   }
 }
@@ -488,6 +489,8 @@ struct LeaderLineLayout: Layout {
 
 /// Case carrée du ticket : vide, ou pleine d'encre avec une coche de papier.
 struct CheckBox: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let isChecked: Bool
   let size: CGFloat
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -495,12 +498,12 @@ struct CheckBox: View {
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: TicketMetrics.checkBoxRadius, style: .continuous)
     shape
-      .fill(isChecked ? Palette.ink : Color.clear)
-      .overlay { shape.strokeBorder(Palette.ink, lineWidth: 2) }
+      .fill(isChecked ? theme.checkFill : Color.clear)
+      .overlay { shape.strokeBorder(theme == .market ? theme.checkFill : theme.ink, lineWidth: 2) }
       .overlay {
         Image(systemName: "checkmark")
           .font(.system(size: size * 0.55, weight: .heavy))
-          .foregroundStyle(Palette.paper)
+          .foregroundStyle(theme.onCheck)
           .scaleEffect(isChecked || reduceMotion ? 1 : 0.4)
           .opacity(isChecked ? 1 : 0)
       }

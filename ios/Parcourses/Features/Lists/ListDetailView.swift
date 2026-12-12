@@ -16,6 +16,8 @@ private enum ListLine: Identifiable {
 
 /// Écran Liste : ticket groupé par rayon sur le fil (encore à parcourir), saisie rapide dans un dock en verre en bas.
 struct ListDetailView: View {
+  private let theme = ListSurfaceTheme.market
+
   @State private var model: ListDetailModel
   @FocusState private var inputIsFocused: Bool
   @ScaledMetric(relativeTo: .largeTitle) private var totalSize: CGFloat = 52
@@ -58,6 +60,10 @@ struct ListDetailView: View {
   }
 
   var body: some View {
+    surface.marketListSurface()
+  }
+
+  @ViewBuilder private var surface: some View {
     let lines = model.sections.flatMap { section in
       [ListLine.aisle(section)] + section.items.map(ListLine.item)
     }
@@ -78,7 +84,7 @@ struct ListDetailView: View {
         lastChangeLine.ticketRow()
         if model.access.capabilities.canEditItems {
           TipView(quantityTip, arrowEdge: nil)
-            .tipBackground(Palette.paperEdge)
+            .tipBackground(theme.paperEdge)
             .padding(.top, Space.xs)
             .accessibilityIdentifier("quantityTip")
             .ticketRow()
@@ -182,6 +188,8 @@ struct ListDetailView: View {
           if sharing?.isEmailAccount == true { openShare() }
         }
       }
+      .environment(\.listSurfaceTheme, .ticket)
+      .tint(Palette.accent)
     }
     .alert("Erreur", isPresented: errorIsPresented) {
       Button("OK", role: .cancel) { model.errorMessage = nil }
@@ -190,14 +198,14 @@ struct ListDetailView: View {
     }
   }
 
-  /// Nom de la liste en tête du ticket, en mono majuscules comme le magasin du mode courses ; passe sur plusieurs
+  /// Nom de la liste en titre arrondi Marché, comme le magasin du mode courses ; passe sur plusieurs
   /// lignes plutôt que d'être tronqué. Lu comme l'en-tête de l'écran, avec la casse saisie.
   private var titleLine: some View {
     Text(model.name)
-      .font(TicketFont.title)
-      .tracking(TicketFont.titleTracking)
-      .textCase(.uppercase)
-      .foregroundStyle(Palette.ink)
+      .font(theme.title)
+      .tracking(theme.titleTracking)
+      .textCase(nil)
+      .foregroundStyle(theme.ink)
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.top, Space.xs)
@@ -211,16 +219,16 @@ struct ListDetailView: View {
     let count = model.sections.reduce(0) { $0 + $1.items.count }
     return HStack(alignment: .lastTextBaseline) {
       Text("Articles")
-        .font(TicketFont.totalCaption)
-        .tracking(TicketFont.aisleTracking)
-        .textCase(.uppercase)
-        .foregroundStyle(Palette.inkMuted)
+        .font(theme.totalCaption)
+        .tracking(theme.aisleTracking)
+        .textCase(nil)
+        .foregroundStyle(theme.inkMuted)
       Spacer(minLength: Space.s)
       Text(ShoppingView.counter(count))
-        .font(TicketFont.total(size: totalSize))
-        .tracking(TicketFont.totalTracking)
+        .font(theme.total(size: totalSize))
+        .tracking(theme.totalTracking)
         .monospacedDigit()
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(theme.ink)
     }
     .padding(.top, Space.xs)
     .accessibilityElement(children: .ignore)
@@ -232,8 +240,8 @@ struct ListDetailView: View {
     if let change = model.lastChange {
       TimelineView(.periodic(from: .now, by: 30)) { context in
         Text(SharingFormat.modifiedBy(change.name, at: change.date, now: context.date))
-          .font(TicketFont.meta)
-          .foregroundStyle(Palette.inkMuted)
+          .font(theme.meta)
+          .foregroundStyle(theme.inkMuted)
           // Passe à la ligne aux grandes tailles au lieu d'être rognée.
           .fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -278,7 +286,7 @@ struct ListDetailView: View {
   private func editableRow(_ row: ItemRow, threadId: String) -> some View {
     let pressed = pressedRow == row.id
     let delete = LaneAction(
-      title: "Supprimer", systemImage: "trash", tint: Self.deleteTint.fill, foreground: Self.deleteTint.icon,
+      title: "Supprimer", systemImage: "trash", tint: deleteTint.fill, foreground: deleteTint.icon,
       allowsFullSwipe: false
     ) { self.delete(row) }
     return ThreadRow(id: threadId) {
@@ -334,11 +342,11 @@ struct ListDetailView: View {
 
   /// Teinte du glisser « Supprimer », celle du `.swipeActions` natif de Mes listes : l'accent de l'app sur iOS 26 (le
   /// pictogramme prend `onAccent`, le blanc ne tient que 2,3:1 sur l'accent sombre) ; le rouge sur iOS 18.
-  private static var deleteTint: (fill: Color, icon: Color) {
+  private var deleteTint: (fill: Color, icon: Color) {
     if #available(iOS 26, *) {
-      (Palette.accent, Palette.onAccent)
+      (theme.accent, theme.onAccent)
     } else {
-      (Palette.deleteSwipe, .white)
+      (theme.deleteSwipe, .white)
     }
   }
 
@@ -457,7 +465,7 @@ struct ListDetailView: View {
       Label {
         Text(accessMessage(change)).fixedSize(horizontal: false, vertical: true)
       } icon: {
-        Image(systemName: "exclamationmark.triangle").foregroundStyle(Palette.Sharing.caution)
+        Image(systemName: "exclamationmark.triangle").foregroundStyle(theme.caution)
       }
       HStack {
         Spacer()
@@ -478,10 +486,10 @@ struct ListDetailView: View {
   private var offlineBanner: some View {
     Label("Hors ligne. Vos modifications partiront au retour du réseau.", systemImage: "wifi.slash")
       .font(.callout)
-      .foregroundStyle(Palette.ink)
+      .foregroundStyle(theme.ink)
       .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
       .padding(.horizontal, Space.s)
-      .background(Palette.paperEdge, in: RoundedRectangle(cornerRadius: TicketMetrics.radius * 2, style: .continuous))
+      .background(theme.paperEdge, in: RoundedRectangle(cornerRadius: TicketMetrics.radius * 2, style: .continuous))
       .padding(.top, Space.xs)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Hors ligne. Vos modifications partiront au retour du réseau.")
@@ -492,7 +500,7 @@ struct ListDetailView: View {
   private var readOnlyNote: some View {
     Label(SharingFormat.askOwner(model.access.ownerName), systemImage: "lock")
       .font(.callout)
-      .foregroundStyle(Palette.ink)
+      .foregroundStyle(theme.ink)
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
       .padding(.horizontal, Space.m)
@@ -512,11 +520,11 @@ struct ListDetailView: View {
         .accessibilityHidden(true)
       Text(SharingFormat.removedTitle(model.name))
         .font(.title2.weight(.bold))
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(theme.ink)
         .multilineTextAlignment(.center)
         .accessibilityAddTraits(.isHeader)
       Text("Elle a été retirée de cet appareil.")
-        .foregroundStyle(Palette.inkMuted)
+        .foregroundStyle(theme.inkMuted)
         .multilineTextAlignment(.center)
       Button {
         // Déjà annoncée ici : Mes listes ne la répète pas.
@@ -532,7 +540,7 @@ struct ListDetailView: View {
     }
     .padding(Space.l)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Palette.paper)
+    .background(theme.paper)
   }
 
   private func show(_ message: String) {
@@ -551,12 +559,12 @@ struct ListDetailView: View {
                 donate(model.add(suggestion))
               } label: {
                 Text(suggestion.label)
-                  .font(.system(.body, design: .monospaced).weight(.medium))
-                  .foregroundStyle(Palette.ink)
+                  .font(.system(.body, design: theme.fontDesign).weight(.medium))
+                  .foregroundStyle(theme.ink)
                   .padding(.horizontal, Space.m)
                   .touchTarget()
-                  .background(Palette.paper, in: Capsule())
-                  .overlay { Capsule().strokeBorder(Palette.paperEdge) }
+                  .background(theme.paper, in: Capsule())
+                  .overlay { Capsule().strokeBorder(theme.outline) }
               }
               .buttonStyle(.plain)
               .accessibilityLabel("Ajouter \(suggestion.label)")
@@ -566,7 +574,7 @@ struct ListDetailView: View {
         }
       }
       HStack {
-        TextField(EntryPrompt.placeholder, text: $model.input, prompt: EntryPrompt.text)
+        TextField(EntryPrompt.placeholder, text: $model.input, prompt: EntryPrompt.text(theme: theme))
           .entryField(focus: $inputIsFocused)
           .submitLabel(.done)
           .accessibilityIdentifier("quickEntry")
