@@ -130,6 +130,56 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     waitForExpectations(timeout: 10)
   }
 
+  // MARK: - Direction « Marché » (#202, lot 3)
+
+  /// En-tête (durées lues en entier), barre « Étape faite » / « Précédente », fin de recette : « Retour au menu » ferme
+  /// la feuille, la recette rouverte reste terminée, et le plat suivant (« Demain soir ») ouvre sa recette.
+  @MainActor
+  func testStepBarFinishAndUpNext() {
+    let app = launch(menus: "fresh")
+    openRecipe(app)
+    let header = app.descendants(matching: .any)["recipeHeader"]
+    XCTAssertTrue(header.waitForExistence(timeout: 5))
+    XCTAssertTrue(header.staticTexts["Préparation 15 minutes"].exists)
+    XCTAssertTrue(header.staticTexts["Cuisson 20 minutes"].exists)
+
+    // « Étape faite » coche l'étape en cours ; « Précédente » décoche la dernière étape faite.
+    let done = app.buttons["recipe.stepDone"]
+    let previous = app.buttons["recipe.previousStep"]
+    XCTAssertTrue(done.exists)
+    XCTAssertFalse(previous.isEnabled, "« Précédente » active sans étape faite")
+    done.tap()
+    assertChecked(app, "recipe.step.0", "cochée")
+    XCTAssertTrue(row(app, "recipe.step.1").label.hasPrefix("Étape 2 sur 3, en cours."))
+    previous.tap()
+    assertChecked(app, "recipe.step.0", "non cochée")
+    XCTAssertTrue(row(app, "recipe.step.0").label.hasPrefix("Étape 1 sur 3, en cours."))
+
+    // Trois étapes : recette terminée, la barre s'efface.
+    for _ in 0..<3 { done.tap() }
+    let finished = app.descendants(matching: .any)["recipe.finished"]
+    XCTAssertTrue(finished.waitForExistence(timeout: 5))
+    XCTAssertTrue(finished.label.contains("Bon appétit"), finished.label)
+    XCTAssertFalse(app.buttons["recipe.stepDone"].exists)
+    capture(app, "recipe-marche-terminee")
+
+    // « Retour au menu » : la feuille se ferme ; rouverte, la recette est toujours terminée.
+    let back = app.buttons["recipe.backToMenu"]
+    revealInSheet(back, in: app)
+    back.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["recipeDetail"].waitForNonExistence(timeout: 10))
+    openRecipeFromMenus(app)
+    XCTAssertTrue(app.descendants(matching: .any)["recipe.finished"].waitForExistence(timeout: 5))
+
+    // Plat suivant du calendrier : le gratin de demain, qui s'ouvre à la place.
+    let upNext = app.buttons["recipe.upNext"]
+    revealInSheet(upNext, in: app)
+    XCTAssertEqual(upNext.label, "Demain soir : Gratin de courgettes")
+    upNext.tap()
+    XCTAssertTrue(app.navigationBars["Gratin de courgettes"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.switches["recipe.ingredient.0"].waitForExistence(timeout: 5))
+  }
+
   // MARK: - Surlignage de l'étape en cours
 
   /// L'étape en cours reste dans la carte des étapes : surlignage en retrait, à coins arrondis, ni bord à bord ni hors
@@ -150,19 +200,27 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
       for index in 0..<3 {
         let id = "recipe.step.\(index)"
         XCTAssertTrue(row(app, id).label.contains("en cours"), "\(variant.name) : \(id) pas en cours")
-        assertHighlightInsideCard(app, id, "recipe-etape-\(index + 1)-en-cours-\(variant.name)")
+        assertHighlightInsideCard(app, id, "recipe-etape-\(index + 1)-en-cours-\(variant.name)", dark: variant.dark)
         row(app, id).tap()
       }
       app.terminate()
     }
   }
 
+  /// Marge de la barre basse au-dessus de son premier bouton (`Space.xs`).
+  private static let stepBarPadding: CGFloat = 8
+
   /// Lit quelques pixels de la capture autour de la cellule de l'étape : sur les bords de la carte (milieu des côtés,
-  /// quatre coins), ni le filet ni le fond bleutés du surlignage ; près du bord gauche, le filet est bien là.
+  /// quatre coins), ni le filet `accent` ni le fond `accentContainer` du surlignage, mais la carte ou le fond de
+  /// l'écran ; près du bord gauche, le filet est bien là. Couleurs « Marché » (#202, lot 3) : le surlignage était
+  /// bleuté avant, et l'écart bleu/rouge servait de mesure ; il est maintenant tomate sur crème, d'où un classement
+  /// par couleur la plus proche.
   @MainActor
   private func assertHighlightInsideCard(
-    _ app: XCUIApplication, _ id: String, _ name: String, file: StaticString = #filePath, line: UInt = #line
+    _ app: XCUIApplication, _ id: String, _ name: String, dark: Bool, file: StaticString = #filePath,
+    line: UInt = #line
   ) {
+    let palette = MarchePalette(dark: dark)
     let cell = app.cells.containing(.switch, identifier: id).firstMatch
     XCTAssertTrue(cell.waitForExistence(timeout: 5), "cellule de \(id) introuvable", file: file, line: line)
     // Défilement de la liste vers l'étape en cours : animé. On attend que le cadre de la cellule ne bouge plus
@@ -184,9 +242,14 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
       return
     }
     let frame = cell.frame
-    // Zone visible de la liste : sous la barre de navigation de la feuille, dans la fenêtre.
+    // Zone visible de la liste : sous la barre de navigation de la feuille, au-dessus de la barre « Précédente » /
+    // « Étape faite » (#202) quand elle est là, dans la fenêtre.
     let top = app.navigationBars["Spaghetti bolognaise"].frame.maxY
-    let visible = { (point: CGPoint) in point.y > top + 1 && point.y < app.frame.maxY - 1 }
+    // Haut du plus haut des deux boutons (« Étape faite » est un peu plus haut que « Précédente »).
+    let buttons = [app.buttons["recipe.previousStep"], app.buttons["recipe.stepDone"]].filter(\.exists)
+    let barTop = buttons.map(\.frame.minY).min().map { $0 - Self.stepBarPadding } ?? app.frame.maxY
+    let bottom = min(app.frame.maxY, barTop)
+    let visible = { (point: CGPoint) in point.y > top + 1 && point.y < bottom - 1 }
     let edge: CGFloat = 1.5
     let probes: [(String, CGPoint)] = [
       ("bord gauche", CGPoint(x: frame.minX + edge, y: frame.midY)),
@@ -198,18 +261,61 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     ]
     for (label, point) in probes where visible(point) {
       let color = pixels[point]
-      XCTAssertLessThanOrEqual(
-        color.blueShift, 9, "\(name) : \(label) \(point) bleuté \(color), surlignage hors de la carte", file: file,
+      XCTAssertFalse(
+        palette.isHighlight(color), "\(name) : \(label) \(point) \(color) du surlignage, hors de la carte", file: file,
         line: line)
     }
-    // Filet du surlignage : nettement bleu quelque part entre le bord gauche de la carte et le texte. Ligne de mesure
-    // au milieu de la partie visible de la cellule, jamais sous la barre de navigation (translucide, teintée).
+    // Filet du surlignage : une bande fine `accent` (4 pt au plus) suivie du fond `accentContainer`, entre le bord
+    // gauche de la carte et le texte. Une bande fine, et non n'importe quel pixel `accent` : le numéro de l'étape en
+    // cours est un disque plein `accent` de 32 pt, qui ne doit pas tenir lieu de filet. Ligne de mesure au milieu de
+    // la partie visible de la cellule, jamais sous la barre de navigation.
     let visibleTop = max(frame.minY, top + 1)
-    let visibleBottom = min(frame.maxY, app.frame.maxY - 1)
+    let visibleBottom = min(frame.maxY, bottom - 1)
     XCTAssertLessThan(visibleTop, visibleBottom, "\(name) : cellule hors de la zone visible", file: file, line: line)
     let y = (visibleTop + visibleBottom) / 2
-    let stroke = stride(from: frame.minX, to: frame.minX + 40, by: 0.5).map { pixels[CGPoint(x: $0, y: y)].blueShift }
-    XCTAssertGreaterThan(stroke.max() ?? 0, 60, "\(name) : filet du surlignage introuvable", file: file, line: line)
+    let samples = stride(from: frame.minX, to: frame.minX + 40, by: 0.5).map { pixels[CGPoint(x: $0, y: y)] }
+    XCTAssertTrue(palette.hasThinStroke(samples), "\(name) : filet du surlignage introuvable", file: file, line: line)
+  }
+}
+
+/// Couleurs « Marché » de la recette en cuisine (`Kitchen`), en clair ou en sombre : carte, fond de l'écran, fond et
+/// filet du surlignage de l'étape en cours.
+private struct MarchePalette {
+  let card: Pixels.Color
+  let canvas: Pixels.Color
+  let accentContainer: Pixels.Color
+  let accent: Pixels.Color
+
+  init(dark: Bool) {
+    card = dark ? Pixels.Color(hex: 0x271F1A) : Pixels.Color(hex: 0xFFFDF8)
+    canvas = dark ? Pixels.Color(hex: 0x1B1512) : Pixels.Color(hex: 0xFBF3E6)
+    accentContainer = dark ? Pixels.Color(hex: 0x5A2814) : Pixels.Color(hex: 0xFBDCCB)
+    accent = dark ? Pixels.Color(hex: 0xFF9468) : Pixels.Color(hex: 0xB93A12)
+  }
+
+  /// Pixel plus proche du surlignage (fond ou filet) que de la carte et du fond de l'écran.
+  func isHighlight(_ color: Pixels.Color) -> Bool {
+    min(color.distance(to: accentContainer), color.distance(to: accent))
+      < min(color.distance(to: card), color.distance(to: canvas))
+  }
+
+  /// Échantillons pris tous les 0,5 pt : une suite de 8 au plus proches d'`accent` (la bande du filet, 1,5 pt plus
+  /// l'anticrénelage), puis, dans les 3 suivants, un échantillon proche d'`accentContainer`.
+  func hasThinStroke(_ samples: [Pixels.Color]) -> Bool {
+    let near = { (color: Pixels.Color, target: Pixels.Color) in color.distance(to: target) < 40 }
+    var index = 0
+    while index < samples.count {
+      guard near(samples[index], accent) else {
+        index += 1
+        continue
+      }
+      var end = index
+      while end < samples.count && near(samples[end], accent) { end += 1 }
+      let after = samples[end..<min(end + 3, samples.count)]
+      if end - index <= 8 && after.contains(where: { near($0, accentContainer) }) { return true }
+      index = end
+    }
+    return false
   }
 }
 
@@ -217,9 +323,23 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
 private struct Pixels {
   struct Color: CustomStringConvertible {
     let red: Int, green: Int, blue: Int
-    /// Écart du bleu sur le rouge : presque nul pour les gris des listes, net pour l'accent et son fond à 10 %.
-    var blueShift: Int { blue - red }
     var description: String { "rgb(\(red), \(green), \(blue))" }
+
+    init(red: Int, green: Int, blue: Int) {
+      self.red = red
+      self.green = green
+      self.blue = blue
+    }
+
+    init(hex: Int) {
+      self.init(red: hex >> 16 & 0xFF, green: hex >> 8 & 0xFF, blue: hex & 0xFF)
+    }
+
+    /// Distance euclidienne en RVB.
+    func distance(to other: Color) -> Double {
+      let (r, g, b) = (Double(red - other.red), Double(green - other.green), Double(blue - other.blue))
+      return (r * r + g * g + b * b).squareRoot()
+    }
   }
 
   private let data: [UInt8]

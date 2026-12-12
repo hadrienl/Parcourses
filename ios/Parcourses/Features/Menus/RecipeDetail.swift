@@ -8,8 +8,10 @@ enum RecipeDetailMode: Sendable {
   case shopping
 }
 
-/// Recette d'un repas du calendrier. En mode `cooking` : une case par ingrédient et par étape, étape en cours mise en
-/// avant, carte de fin, « Recommencer » avec « Annuler », écran maintenu allumé (maquette `design/184-recette-cases.html`).
+/// Recette d'un repas du calendrier. En mode `cooking`, direction « Marché » (#202, lot 3) : en-tête photo, durées et
+/// parts, une case par ingrédient et par étape, étape en cours mise en avant, barre « Précédente » / « Étape faite »,
+/// fin de recette qui récompense, « Recommencer » avec « Annuler », écran maintenu allumé (#184). En mode `shopping`,
+/// la liste système d'avant, sans case.
 struct RecipeDetail: View {
   let entry: MenuEntry
   let mode: RecipeDetailMode
@@ -19,6 +21,11 @@ struct RecipeDetail: View {
   var highlighted: Set<Int> = []
   /// Depuis la liste (#181) : carte « Pour cette recette », à la place de la ligne des parts.
   var header: AnyView?
+  /// Plat suivant du calendrier, proposé à la fin de la recette ; `onOpen` l'ouvre à la place de celle-ci.
+  var upNext: MenuEntry? = nil
+  /// Bouton principal de la fin de recette : « Retour au menu » depuis l'écran Menus, « Retour à l'accueil » sinon.
+  var backTitle = "Retour au menu"
+  var onOpen: ((MenuEntry) -> Void)? = nil
 
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scenePhase
@@ -34,7 +41,8 @@ struct RecipeDetail: View {
 
   init(
     entry: MenuEntry, mode: RecipeDetailMode, store: RecipeProgressStore?, highlighted: Set<Int> = [],
-    header: AnyView? = nil
+    header: AnyView? = nil, upNext: MenuEntry? = nil, backTitle: String = "Retour au menu",
+    onOpen: ((MenuEntry) -> Void)? = nil
   ) {
     self.entry = entry
     self.mode = mode
@@ -42,6 +50,9 @@ struct RecipeDetail: View {
     self.highlighted = highlighted
     self.header = header
     _detent = State(initialValue: mode == .cooking ? .large : .medium)
+    self.upNext = upNext
+    self.backTitle = backTitle
+    self.onOpen = onOpen
     _progress = State(
       initialValue: store?.progress(for: entry) ?? RecipeProgress(entryId: entry.id, revision: entry.currentRevision))
   }
@@ -65,8 +76,14 @@ struct RecipeDetail: View {
             header
           } else {
             Section {
-              Text(entry.servings.map { "\($0.formatted()) parts" } ?? "Quantités pour une personne · parts à préciser")
-              if cooking { summary }
+              if cooking {
+                RecipeHeader(entry: entry)
+                  .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.xs, trailing: 0))
+                  .listRowBackground(Color.clear)
+              } else {
+                Text(
+                  entry.servings.map { "\($0.formatted()) parts" } ?? "Quantités pour une personne · parts à préciser")
+              }
             }
           }
           Section {
@@ -75,8 +92,9 @@ struct RecipeDetail: View {
             }
           } header: {
             sectionHeader(
-              "Ingrédients", count: "\(progress.checkedIngredients.count) sur \(ingredients.count) sortis",
-              label: "Ingrédients, \(progress.checkedIngredients.count) sur \(ingredients.count) cochés")
+              "Ingrédients", count: "\(progress.checkedIngredients.count) sur \(ingredients.count)",
+              label: "Ingrédients, \(progress.checkedIngredients.count) sur \(ingredients.count) cochés",
+              done: progress.checkedIngredients.count, total: ingredients.count)
           }
           Section {
             ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
@@ -84,11 +102,13 @@ struct RecipeDetail: View {
             }
           } header: {
             sectionHeader(
-              cooking ? "Étapes" : "Préparation", count: "\(progress.checkedSteps.count) sur \(steps.count) faites",
-              label: "Étapes, \(progress.checkedSteps.count) sur \(steps.count) faites")
+              cooking ? "Étapes" : "Préparation", count: "\(progress.checkedSteps.count) sur \(steps.count)",
+              label: "Étapes, \(progress.checkedSteps.count) sur \(steps.count) faites",
+              done: progress.checkedSteps.count, total: steps.count)
           }
           if cooking && finished { finishedCard.id(Self.finishedId) }
         }
+        .modifier(KitchenListStyle(enabled: cooking))
         .accessibilityIdentifier("recipeDetail")
         .onChange(of: current) { old, new in
           // Après une coche, la nouvelle étape en cours (ou la carte de fin) remonte en vue ; saut direct en
@@ -124,13 +144,19 @@ struct RecipeDetail: View {
           }
         }
       }
-      .safeAreaInset(edge: .bottom) { if undo != nil { undoBanner } }
+      .safeAreaInset(edge: .bottom) {
+        VStack(spacing: 0) {
+          if undo != nil { undoBanner }
+          if cooking, !finished, !steps.isEmpty { stepBar }
+        }
+      }
       .task(id: undo) {
         guard undo != nil else { return }
         try? await Task.sleep(for: Self.undoDelay)
         if !Task.isCancelled { undo = nil }
       }
     }
+    .modifier(KitchenTint(enabled: cooking))
     // En magasin (#181) : mi-hauteur, le ticket reste visible au-dessus ; grand d'emblée en texte agrandi.
     .presentationDetents(cooking ? [.large] : [.medium, .large], selection: $detent)
     .onAppear {
@@ -147,41 +173,30 @@ struct RecipeDetail: View {
 
   // MARK: - En-tête
 
-  /// « Ingrédients 3/6 · barre · Étapes 2/6 ».
-  private var summary: some View {
-    // Texte agrandi : les deux compteurs et la barre passent en colonne. En ligne, chaque compteur n'avait plus que
-    // 85 à 113 pt de large et se coupait au milieu des mots (« Étapes 1/3 » sur trois lignes ; audit AX5 « Text
-    // clipped », iOS 18, écran de 414 pt, run 48475188295).
-    let layout =
-      typeSize.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))
-    return layout {
-      Text("Ingrédients \(progress.checkedIngredients.count)/\(ingredients.count)")
-      ProgressView(value: Double(progress.checkedSteps.count), total: Double(max(steps.count, 1)))
-        .accessibilityHidden(true)
-      Text("Étapes \(progress.checkedSteps.count)/\(steps.count)")
-    }
-    .font(.footnote)
-    .foregroundStyle(.secondary)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(
-      "Ingrédients, \(progress.checkedIngredients.count) sur \(ingredients.count) cochés. Étapes, \(progress.checkedSteps.count) sur \(steps.count) faites"
-    )
-  }
-
   @ViewBuilder
-  private func sectionHeader(_ title: String, count: String, label: String) -> some View {
+  private func sectionHeader(
+    _ title: String, count: String, label: String, done: Int = 0, total: Int = 0
+  ) -> some View {
     if cooking {
-      // Texte agrandi : le compte passe sous le titre, pour ne pas couper « INGRÉDIENTS » ou le compte.
+      // Texte agrandi : le compte passe sous le titre, pour ne pas couper le titre ou le compte.
       let layout =
         typeSize.isAccessibilitySize
         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-        : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        : AnyLayout(HStackLayout(alignment: .center, spacing: Space.xs))
       layout {
         Text(title)
+          .font(Kitchen.Font.sectionTitle)
+          .foregroundStyle(Kitchen.ink)
         if !typeSize.isAccessibilitySize { Spacer() }
-        Text(count).textCase(nil)
+        HStack(spacing: 6) {
+          ProgressRing(done: done, total: total)
+          Text(count)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Kitchen.inkMuted)
+        }
       }
+      .textCase(nil)
+      .padding(.top, Space.xs)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(label)
       .accessibilityAddTraits(.isHeader)
@@ -210,21 +225,25 @@ struct RecipeDetail: View {
         checkRow {
           // Texte agrandi : la vignette reste à côté de la case, au-dessus du nom, qui garde toute la largeur.
           HStack(spacing: 12) {
-            CheckMark(checked: checked)
+            KitchenCheck(checked: checked)
             ingredientPhoto(ingredient, dimmed: checked)
           }
           layout {
             Text(ingredient.name)
               .strikethrough(checked)
-              .foregroundStyle(checked ? .secondary : .primary)
+              .foregroundStyle(checked ? Kitchen.inkMuted : Kitchen.ink)
             if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
-            Text(quantity).foregroundStyle(.secondary).monospacedDigit()
+            Text(quantity)
+              .font(.body.weight(.semibold))
+              .foregroundStyle(checked ? Kitchen.inkMuted : Kitchen.ink)
+              .monospacedDigit()
           }
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(.rect)
       }
       .buttonStyle(.plain)
+      .kitchenListRow()
       .accessibilityLabel("\(ingredient.name), \(quantity)")
       .accessibilityValue(checked ? "coché" : "non coché")
       .accessibilityAddTraits(.isToggle)
@@ -276,33 +295,23 @@ struct RecipeDetail: View {
       let checked = progress.checkedSteps.contains(index)
       let isCurrent = current == index
       Button {
-        progress = store?.toggleStep(index, in: entry) ?? toggledLocally { $0.toggleStep(index) }
+        toggleStep(index)
       } label: {
         checkRow {
-          CheckMark(checked: checked)
-          // Étapes faites atténuées en gris secondaire, pas barrées : on relit parfois l'étape d'avant. Pas d'opacité à
-          // 50 % comme dans la maquette : le gris secondaire à demi-opacité échoue à l'audit de contraste.
+          StepNumber(number: index + 1, state: checked ? .done : isCurrent ? .current : .upcoming)
+          // Étapes faites en texte secondaire, pas barrées : on relit parfois l'étape d'avant. L'étape en cours, sur
+          // `accentContainer`, prend `onAccentContainer` (l'accent n'y fait que 4,4:1).
           VStack(alignment: .leading, spacing: 4) {
-            // Texte agrandi : le repère « En cours » passe sous « Étape n », sans couper les mots ni écraser la pastille
-            // (constaté en AX5 sur iOS 18, écran de 414 pt).
-            let header =
-              typeSize.isAccessibilitySize
-              ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
-            header {
-              Text("Étape \(index + 1)").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-              if isCurrent {
-                Text("En cours")
-                  .font(.caption.weight(.bold))
-                  .fixedSize()
-                  .padding(.horizontal, 8).padding(.vertical, 2)
-                  .foregroundStyle(Color.accentColor)
-                  .overlay(Capsule().stroke(Color.accentColor, lineWidth: 1))
-              }
+            if isCurrent {
+              Text("En cours")
+                .font(Kitchen.Font.kicker)
+                .textCase(.uppercase)
+                .tracking(0.3)
+                .foregroundStyle(Kitchen.onAccentContainer)
             }
             Text(step.text)
-              .font(isCurrent ? .body.weight(.medium) : .callout)
-              .foregroundStyle(checked ? .secondary : .primary)
+              .font(isCurrent ? .body.weight(.medium) : .body)
+              .foregroundStyle(checked ? Kitchen.inkMuted : isCurrent ? Kitchen.onAccentContainer : Kitchen.ink)
               .fixedSize(horizontal: false, vertical: true)
           }
         }
@@ -312,6 +321,7 @@ struct RecipeDetail: View {
         .contentShape(.rect)
       }
       .buttonStyle(.plain)
+      .kitchenListRow()
       .accessibilityLabel(
         "Étape \(index + 1) sur \(steps.count)\(isCurrent ? ", en cours" : ""). \(step.text)"
       )
@@ -331,31 +341,89 @@ struct RecipeDetail: View {
 
   private var currentBackground: some View {
     RoundedRectangle(cornerRadius: Self.currentRadius, style: .continuous)
-      .fill(Color.accentColor.opacity(0.10))
+      .fill(Kitchen.accentContainer)
       .overlay(
         RoundedRectangle(cornerRadius: Self.currentRadius, style: .continuous)
-          .strokeBorder(Color.accentColor, lineWidth: 1.5)
+          .strokeBorder(Kitchen.accent, lineWidth: 1.5)
       )
       .padding(.horizontal, -10)
       .accessibilityHidden(true)
   }
 
+  /// Fin de recette : bilan, plat suivant, « Retour au menu » (ou « Retour à l'accueil »), « Recommencer ».
   private var finishedCard: some View {
     Section {
-      VStack(alignment: .leading, spacing: 6) {
-        Label("Recette terminée", systemImage: "checkmark.seal.fill")
-          .font(.headline)
-          .foregroundStyle(.green)
-        Text("Bon appétit !")
-        Text("Les coches restent jusqu’à ce que vous recommenciez.")
-          .font(.footnote)
-          .foregroundStyle(.secondary)
-      }
+      RecipeDoneView(
+        ingredients: (progress.checkedIngredients.count, ingredients.count), steps: steps.count,
+        minutes: entry.recipe.totalMinutes
+      )
       .accessibilityElement(children: .combine)
       .accessibilityIdentifier("recipe.finished")
-      Button("Recommencer", systemImage: "arrow.counterclockwise", action: reset)
+      .kitchenListRow(background: .clear)
+      .listRowSeparator(.hidden)
+      VStack(spacing: Space.xs) {
+        if let upNext, let onOpen {
+          Button {
+            onOpen(upNext)
+          } label: {
+            UpNextCard(title: MenuWeek.upNextTitle(upNext, today: HomeSummary.dayString(.now)), entry: upNext)
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(
+            "\(MenuWeek.upNextTitle(upNext, today: HomeSummary.dayString(.now))) : \(upNext.recipe.name)"
+          )
+          .accessibilityHint("Ouvre cette recette")
+          .accessibilityIdentifier("recipe.upNext")
+        }
+        Button {
+          dismiss()
+        } label: {
+          Text(backTitle).frame(maxWidth: .infinity)
+        }
+        .kitchenButton(.primary)
+        .accessibilityIdentifier("recipe.backToMenu")
+        Button(action: reset) {
+          Text("Recommencer").frame(maxWidth: .infinity)
+        }
+        .kitchenButton(.tonal)
         .accessibilityIdentifier("recipe.finished.reset")
+      }
+      .kitchenListRow(background: .clear)
+      .listRowSeparator(.hidden)
     }
+  }
+
+  /// Barre basse en cuisine : « Précédente » décoche la dernière étape faite, « Étape faite » coche l'étape en cours.
+  private var stepBar: some View {
+    let last = progress.checkedSteps.max()
+    let layout =
+      typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(spacing: Space.xs)) : AnyLayout(HStackLayout(spacing: Space.xs))
+    return layout {
+      Button {
+        if let last { stepFromBar(last) }
+      } label: {
+        Text("Précédente").frame(maxWidth: .infinity)
+      }
+      .kitchenButton(.tonal)
+      .disabled(last == nil)
+      .accessibilityLabel("Étape précédente")
+      .accessibilityHint(last.map { "Décoche l'étape \($0 + 1)" } ?? "")
+      .accessibilityIdentifier("recipe.previousStep")
+      Button {
+        if let current { stepFromBar(current) }
+      } label: {
+        Text("Étape faite").frame(maxWidth: .infinity)
+      }
+      .kitchenButton(.primary)
+      .accessibilityHint(current.map { "Coche l'étape \($0 + 1)" } ?? "")
+      .accessibilityIdentifier("recipe.stepDone")
+    }
+    .padding(.horizontal, Space.m)
+    .padding(.vertical, Space.xs)
+    // Fond qui reçoit les touches : un appui entre les boutons ou sous eux ne coche pas une ligne cachée dessous.
+    .background(Kitchen.canvas.ignoresSafeArea(edges: .bottom))
+    .contentShape(.rect)
   }
 
   private var undoBanner: some View {
@@ -374,7 +442,8 @@ struct RecipeDetail: View {
     }
     .padding()
     .frame(minHeight: 44)
-    .background(.regularMaterial, in: .rect(cornerRadius: 14))
+    .background(Kitchen.card, in: .rect(cornerRadius: 14))
+    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Kitchen.divider, lineWidth: 1))
     .padding(.horizontal)
     .padding(.bottom, 8)
   }
@@ -387,6 +456,21 @@ struct RecipeDetail: View {
     guard !previous.isEmpty else { return }
     undo = previous
     AccessibilityNotification.Announcement("Coches effacées").post()
+  }
+
+  private func toggleStep(_ index: Int) {
+    progress = store?.toggleStep(index, in: entry) ?? toggledLocally { $0.toggleStep(index) }
+  }
+
+  /// Après « Étape faite » ou « Précédente » : VoiceOver annonce l'étape en cours (le focus reste sur le bouton), ou
+  /// la fin de la recette.
+  private func stepFromBar(_ index: Int) {
+    toggleStep(index)
+    let announcement =
+      finished
+      ? "Recette terminée. Bon appétit !"
+      : current.map { "Étape \($0 + 1) sur \(steps.count) en cours. \(steps[$0].text)" }
+    if let announcement { AccessibilityNotification.Announcement(announcement).post() }
   }
 
   private func toggledLocally(_ change: (inout RecipeProgress) -> Void) -> RecipeProgress {
@@ -404,16 +488,37 @@ struct RecipeDetail: View {
   private static let finishedId = "finished"
 }
 
-/// Case ronde, comme dans Rappels.
-private struct CheckMark: View {
-  let checked: Bool
-  @ScaledMetric(relativeTo: .body) private var size = 24
+/// Teinte « Marché » en cuisine seulement : en mode courses (#181), la teinte héritée reste celle d'avant.
+private struct KitchenTint: ViewModifier {
+  let enabled: Bool
 
-  var body: some View {
-    Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-      .resizable()
-      .frame(width: size, height: size)
-      .foregroundStyle(checked ? Color.accentColor : Color.secondary)
-      .accessibilityHidden(true)
+  func body(content: Content) -> some View {
+    if enabled { content.tint(Kitchen.accent) } else { content }
+  }
+}
+
+/// Liste de la recette en cuisine : fond `canvas`, cartes `card`, filets `divider`.
+private struct KitchenListStyle: ViewModifier {
+  let enabled: Bool
+
+  func body(content: Content) -> some View {
+    if enabled {
+      // Barre de navigation opaque, couleur du fond : la liste défilée ne se mélange pas au titre ni aux boutons.
+      content
+        .scrollContentBackground(.hidden)
+        .background(Kitchen.canvas)
+        .toolbarBackground(Kitchen.canvas, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+    } else {
+      content
+    }
+  }
+}
+
+extension View {
+  /// Ligne de la recette en cuisine, sur `card` (ou transparente) avec des filets `divider`.
+  fileprivate func kitchenListRow(background: Color = Kitchen.card) -> some View {
+    listRowBackground(background)
+      .listRowSeparatorTint(Kitchen.divider)
   }
 }

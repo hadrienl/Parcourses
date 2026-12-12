@@ -41,7 +41,7 @@ nonisolated struct MenuRecipe: Codable, Equatable {
 
   /// Durées lues sans exiger leur type : le serveur ne le vérifie pas, et une valeur qui n'est pas du texte (un
   /// nombre écrit par un agent) ne doit pas rendre tout l'instantané illisible. Elle est ignorée.
-  init(from decoder: Decoder) throws {
+  init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     name = try container.decode(String.self, forKey: .name)
     recipeIngredient = try container.decode([MenuIngredient].self, forKey: .recipeIngredient)

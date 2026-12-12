@@ -287,6 +287,25 @@ enum MenuWeek {
     return "\(names) · \(dishCount(days.reduce(0) { $0 + $1.entries.count }))"
   }
 
+  /// Plat suivant du même calendrier pour la fin de recette : après celui-ci dans l'ordre du calendrier (jour, puis
+  /// position), et pas avant aujourd'hui (une recette d'hier cuisinée en retard ne propose pas un plat passé).
+  static func next(after entry: MenuEntry, in snapshot: MenuSnapshot, today: String) -> MenuEntry? {
+    snapshot.entries
+      .filter {
+        $0.calendarId == entry.calendarId && ($0.date, $0.position) > (entry.date, entry.position) && $0.date >= today
+      }
+      .min { ($0.date, $0.position) < ($1.date, $1.position) }
+  }
+
+  /// Surtitre du plat suivant, par rapport à aujourd'hui, comme la carte « Ce soir » de l'accueil : « Ce soir »,
+  /// « Demain soir », sinon « Jeudi 11 ».
+  static func upNextTitle(_ next: MenuEntry, today: String, calendar base: Calendar = .current) -> String {
+    let calendar = calendar(base)
+    if next.date == today { return "Ce soir" }
+    if next.date == day(today, offset: 1, calendar: calendar) { return "Demain soir" }
+    return date(next.date, calendar: calendar).map { dayTitle($0, calendar: calendar) } ?? next.date
+  }
+
   /// Période d'une liste de courses préparée : « Du 8 au 14 décembre ».
   static func period(start: String, end: String, calendar base: Calendar = .current) -> String {
     let calendar = calendar(base)

@@ -186,4 +186,33 @@ struct MenuPresentationTests {
     changed.revision = 2
     #expect(store.cookedEntryIds([changed]).isEmpty)
   }
+
+  /// Plat suivant de la fin de recette : même calendrier, ordre du calendrier ; surtitre selon le jour.
+  @Test func nextDishFollowsTheCalendar() throws {
+    let calendar = UUID()
+    func entry(_ name: String, _ date: String, _ position: Int, calendarId: UUID = calendar) -> MenuEntry {
+      MenuEntry(
+        id: UUID(), calendarId: calendarId, date: date, position: position, servings: 2,
+        recipe: MenuRecipe(name: name, recipeIngredient: [], recipeInstructions: []), ready: false,
+        shoppingOutdated: false, revision: 1)
+    }
+    let tonight = entry("Soupe", "2026-12-10", 0)
+    let dessert = entry("Crème", "2026-12-10", 1)
+    let tomorrow = entry("Gratin", "2026-12-11", 0)
+    let later = entry("Tarte", "2026-12-14", 0)
+    let other = entry("Ailleurs", "2026-12-10", 2, calendarId: UUID())
+    let snapshot = MenuSnapshot(
+      calendars: [], entries: [later, tomorrow, other, dessert, tonight], batches: [], invitations: [])
+    #expect(MenuWeek.next(after: tonight, in: snapshot, today: "2026-12-10")?.recipe.name == "Crème")
+    #expect(MenuWeek.next(after: dessert, in: snapshot, today: "2026-12-10")?.recipe.name == "Gratin")
+    #expect(MenuWeek.next(after: later, in: snapshot, today: "2026-12-10") == nil)
+    // Recette d'hier cuisinée en retard : pas de plat déjà passé.
+    #expect(MenuWeek.next(after: tonight, in: snapshot, today: "2026-12-11")?.recipe.name == "Gratin")
+    var paris = Calendar(identifier: .gregorian)
+    paris.timeZone = try #require(TimeZone(identifier: "Europe/Paris"))
+    #expect(MenuWeek.upNextTitle(dessert, today: "2026-12-10", calendar: paris) == "Ce soir")
+    #expect(MenuWeek.upNextTitle(tomorrow, today: "2026-12-10", calendar: paris) == "Demain soir")
+    #expect(MenuWeek.upNextTitle(later, today: "2026-12-10", calendar: paris) == "Lundi 14")
+    #expect(MenuWeek.upNextTitle(tomorrow, today: "2026-12-11", calendar: paris) == "Ce soir")
+  }
 }

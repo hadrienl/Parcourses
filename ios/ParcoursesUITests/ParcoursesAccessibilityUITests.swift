@@ -664,10 +664,12 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
 
   /// Recette ouverte depuis l'écran Menus, en cuisine (#184) : cases, étape en cours, carte de fin. Feuille modale.
   @MainActor
-  private func auditRecipe(arguments: [String], suffix: String, dark: Bool = false) {
+  private func auditRecipe(
+    arguments: [String], suffix: String, dark: Bool = false, settings: [String: String] = [:]
+  ) {
     let app = launch(
       reset: true, launchArguments: arguments, dark: dark,
-      settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"])
+      settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"].merging(settings) { $1 })
     // Accueil « Marché » (#202) avec ses menus : en-tête, « Ce soir », semaine.
     XCTAssertTrue(app.descendants(matching: .any)["tonightDish"].waitForExistence(timeout: 15))
     audit(app, "accueil\(suffix)")
@@ -695,7 +697,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     XCTAssertTrue(sheet.exists, "feuille de recette fermée avant l'audit")
     audit(app, "recette\(suffix)", modal: true)
     // En AX5, l'étape en cours est hors écran en haut de la feuille : second audit, limité au rognage et au Dynamic
-    // Type, sur cette étape (« Étape 2 » et « En cours », rognés sur iOS 18 avant leur passage en colonne). Le
+    // Type, sur cette étape (numéro et « En cours » ; avant #202, « Étape 2 » et « En cours » rognés sur iOS 18). Le
     // contraste, faussé sous la barre translucide quand la liste est défilée, n'y est pas mesuré.
     let current = app.switches["recipe.step.1"]
     reveal(current, in: app)
@@ -703,6 +705,70 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     audit(
       app, "recette-etape-en-cours\(suffix)", modal: true,
       passes: Self.auditPasses.filter { !$0.types.intersection([.dynamicType, .textClipped]).isEmpty })
+  }
+
+  /// Fin de recette « Marché » (#202, lot 3) : illustration, bilan, plat suivant, « Retour au menu », « Recommencer ».
+  /// Feuille modale.
+  @MainActor
+  private func auditRecipeDone(
+    arguments: [String], suffix: String, dark: Bool = false, settings: [String: String] = [:]
+  ) {
+    let app = launch(
+      reset: true, launchArguments: arguments, dark: dark,
+      settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"].merging(settings) { $1 })
+    let menus = app.buttons["menusCalendar"]
+    XCTAssertTrue(menus.waitForExistence(timeout: 15))
+    menus.tap()
+    let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
+    reveal(meal, in: app)
+    meal.tap()
+    let done = app.buttons["recipe.stepDone"]
+    XCTAssertTrue(done.waitForExistence(timeout: 15))
+    for _ in 0..<3 { done.tap() }
+    let finished = app.descendants(matching: .any)["recipe.finished"]
+    reveal(finished, in: app)
+    XCTAssertTrue(finished.exists, "fin de recette absente")
+    audit(app, "recette-terminee\(suffix)", modal: true)
+    // Boutons sous la fin de recette, plus bas que l'écran en grand texte : second audit.
+    let reset = app.buttons["recipe.finished.reset"]
+    reveal(reset, in: app)
+    XCTAssertTrue(reset.isHittable, "« Recommencer » hors écran")
+    audit(app, "recette-terminee-boutons\(suffix)", modal: true)
+  }
+
+  @MainActor
+  func testAuditRecipeDone() {
+    auditRecipeDone(arguments: [], suffix: "")
+  }
+
+  @MainActor
+  func testAuditRecipeDoneAX5() {
+    auditRecipeDone(arguments: Self.ax5, suffix: "-ax5")
+  }
+
+  @MainActor
+  func testAuditRecipeDoneDark() {
+    auditRecipeDone(arguments: [], suffix: "-sombre", dark: true)
+  }
+
+  @MainActor
+  func testAuditRecipeDoneIncreasedContrast() {
+    auditRecipeDone(arguments: [], suffix: "-contraste", settings: Self.increaseContrast)
+  }
+
+  @MainActor
+  func testAuditRecipeDoneIncreasedContrastDark() {
+    auditRecipeDone(arguments: [], suffix: "-contraste-sombre", dark: true, settings: Self.increaseContrast)
+  }
+
+  @MainActor
+  func testAuditRecipeIncreasedContrast() {
+    auditRecipe(arguments: [], suffix: "-contraste", settings: Self.increaseContrast)
+  }
+
+  @MainActor
+  func testAuditRecipeIncreasedContrastDark() {
+    auditRecipe(arguments: [], suffix: "-contraste-sombre", dark: true, settings: Self.increaseContrast)
   }
 
   @MainActor
