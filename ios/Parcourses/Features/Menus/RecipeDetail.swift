@@ -357,7 +357,7 @@ struct RecipeDetail: View {
         ingredients: (progress.checkedIngredients.count, ingredients.count), steps: steps.count,
         minutes: entry.recipe.totalMinutes
       )
-      .accessibilityElement(children: .combine)
+      .accessibilityElement(children: .contain)
       .accessibilityIdentifier("recipe.finished")
       .kitchenListRow(background: .clear)
       .listRowSeparator(.hidden)

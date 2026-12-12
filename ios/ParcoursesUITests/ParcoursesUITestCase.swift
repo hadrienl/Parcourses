@@ -151,7 +151,8 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     let frame = element.frame
     let bar = app.navigationBars.firstMatch
     let top = bar.exists ? bar.frame.maxY : 0
-    let dock = ["shoppingEntry", "quickEntry", "undoMessage", "allChecked"].compactMap { id -> CGFloat? in
+    let dock = ["shoppingEntry", "quickEntry", "undoMessage", "allChecked", "menusShopping"].compactMap {
+      id -> CGFloat? in
       let item = app.descendants(matching: .any).matching(identifier: id).firstMatch
       return item.exists && item.isHittable ? item.frame.minY : nil
     }

@@ -29,15 +29,11 @@ struct RecipeHeader: View {
     VStack(spacing: Space.xs) {
       DishThumbnail(recipe: entry.recipe, size: Kitchen.Metrics.recipeHeader, announces: true)
       if !DishPhotos.photos(for: entry.recipe).isEmpty {
-        HStack(spacing: 4) {
-          Image(systemName: "circle.grid.2x2.fill").accessibilityHidden(true)
-          Text("Ingrédients principaux · photo du plat à venir")
-        }
-        .font(.caption)
-        .foregroundStyle(Kitchen.inkMuted)
-        // Lue après l'annonce de la vignette : un texte affiché mais masqué à VoiceOver est signalé par l'audit
-        // (« Potentially inaccessible text », run 48983678678).
-        .accessibilityElement(children: .combine)
+        Text("Ingrédients principaux · photo du plat à venir")
+          .font(.caption)
+          .foregroundStyle(Kitchen.inkMuted)
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityIdentifier("recipe.photoCaption")
       }
     }
     .padding(Space.s)
@@ -86,12 +82,15 @@ struct RecipeHeader: View {
       systemImage: "person.2", spoken: nil)
   }
 
-  /// Puce à contour : icône décorative, texte `ink` sur `card`.
+  /// Puce à contour : icône décorative, texte `ink` sur `card`. Un seul élément d'accessibilité, la capsule entière,
+  /// lu en toutes lettres (« Préparation 15 minutes ») : avec le texte seul pour élément, l'audit signalait la puce
+  /// comme un texte affiché hors de l'accessibilité (« Potentially inaccessible text », sur chaque audit « recette »,
+  /// iOS 18.6 et 27.2, runs 48983678678 et 49009128081 ; essai local : plus aucun constat sans les puces, ou avec
+  /// l'en-tête lu d'un bloc).
   private func chip(_ text: String, systemImage: String, spoken: String?) -> some View {
     HStack(spacing: 4) {
-      Image(systemName: systemImage).accessibilityHidden(true)
+      Image(systemName: systemImage)
       Text(text)
-        .accessibilityLabel(spoken ?? text)
         .fixedSize(horizontal: false, vertical: true)
     }
     .font(Kitchen.Font.chip)
@@ -100,6 +99,9 @@ struct RecipeHeader: View {
     .padding(.vertical, 6)
     .background(Kitchen.card, in: Capsule())
     .overlay(Capsule().strokeBorder(Kitchen.outline, lineWidth: 1))
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(spoken ?? text)
+    .accessibilityAddTraits(.isStaticText)
   }
 }
 
@@ -210,10 +212,12 @@ struct RecipeDoneView: View {
         .fixedSize(horizontal: false, vertical: true)
         .foregroundStyle(Kitchen.ink)
         .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("recipe.done.title")
       Text("Bon appétit !")
         .font(.headline)
         .fixedSize(horizontal: false, vertical: true)
         .foregroundStyle(Kitchen.accent)
+        .accessibilityIdentifier("recipe.done.greeting")
       let layout =
         typeSize.isAccessibilitySize
         ? AnyLayout(VStackLayout(spacing: Space.xs)) : AnyLayout(HStackLayout(alignment: .top, spacing: Space.xs))
@@ -236,6 +240,7 @@ struct RecipeDoneView: View {
         .foregroundStyle(Kitchen.inkMuted)
     }
     .multilineTextAlignment(.center)
+    .fixedSize(horizontal: false, vertical: true)
     .frame(maxWidth: .infinity)
     .onAppear {
       withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.6, dampingFraction: 0.7)) {

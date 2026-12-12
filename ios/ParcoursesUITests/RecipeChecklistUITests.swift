@@ -29,7 +29,7 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
   private func openRecipeFromMenus(_ app: XCUIApplication) {
     let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
     // En AX5, le repas est sous le pli de l'écran Menus.
-    reveal(meal, in: app)
+    reveal(meal, in: app, betweenBars: true)
     meal.tap()
     XCTAssertTrue(app.switches["recipe.ingredient.0"].waitForExistence(timeout: 10))
   }
@@ -123,7 +123,11 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     row(app, "recipe.step.2").tap()
     let finished = app.descendants(matching: .any)["recipe.finished"]
     XCTAssertTrue(finished.waitForExistence(timeout: 5))
-    XCTAssertTrue(finished.label.contains("Recette terminée"), finished.label)
+    // Fin de recette en conteneur (`.contain`) : titre, salutation et bilan sont des éléments distincts.
+    XCTAssertTrue(
+      finished.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Recette terminée"))
+        .firstMatch
+        .exists)
     XCTAssertFalse(row(app, "recipe.step.2").label.contains("en cours"))
     capture(app, "recipe-2-terminee")
 
@@ -164,8 +168,12 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     openRecipe(app)
     let header = app.descendants(matching: .any)["recipeHeader"]
     XCTAssertTrue(header.waitForExistence(timeout: 5))
-    XCTAssertTrue(header.staticTexts["Préparation 15 minutes"].exists)
-    XCTAssertTrue(header.staticTexts["Cuisson 20 minutes"].exists)
+    // Puces : un élément chacune, lu en toutes lettres.
+    let chip = { (label: String) in
+      header.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label))
+    }
+    XCTAssertTrue(chip("Préparation 15 minutes").firstMatch.exists)
+    XCTAssertTrue(chip("Cuisson 20 minutes").firstMatch.exists)
 
     // « Étape faite » coche l'étape en cours ; « Précédente » décoche la dernière étape faite.
     let done = app.buttons["recipe.stepDone"]
@@ -183,7 +191,11 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     for _ in 0..<3 { done.tap() }
     let finished = app.descendants(matching: .any)["recipe.finished"]
     XCTAssertTrue(finished.waitForExistence(timeout: 5))
-    XCTAssertTrue(finished.label.contains("Bon appétit"), finished.label)
+    // Fin de recette en conteneur (`.contain`) : titre, salutation et bilan sont des éléments distincts.
+    XCTAssertTrue(
+      finished.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Bon appétit"))
+        .firstMatch
+        .exists)
     XCTAssertFalse(app.buttons["recipe.stepDone"].exists)
     capture(app, "recipe-marche-terminee")
 
