@@ -19,6 +19,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   /// Éléments du dock (saisie, « Terminer », bannière « Annuler », suggestions) : ils restent audités.
   private static let dockIdentifiers: Set<String> = [
     "quickEntry", "shoppingEntry", "finish", "undo", "undoMessage", "allChecked", "suggestion", "addItem",
+    "recipe.previousStep", "recipe.stepDone",
   ]
 
   /// Boutons « OK » des feuilles, en `.confirmationAction`, et « Fermer » de la recette (#184), en
@@ -26,6 +27,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   private static let sheetConfirmButtons: Set<String> = [
     "closeAbout", "closeAccount", "closeSupportAddress", "closeRecipe",
   ]
+
+  /// Titre et salutation de la fin de recette (#202, règle 10).
+  private static let recipeDoneTexts: Set<String> = ["recipe.done.title", "recipe.done.greeting"]
 
   /// Attribution OpenStreetMap, pied de page du choix du magasin : elle reste auditée.
   fileprivate static let pickerFooter = "osmAttribution"
@@ -56,6 +60,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     /// Feuille de recette du mode courses (#181) agrandie et défilée jusqu'à l'ingrédient consulté, dans un parcours
     /// lancé en AX5, sur iOS 26 et moins (audits « recette-liste-ingredient-ax5 », 2 septies).
     let recipeSheetScrolledAtLargestSize: Bool
+    /// Lignes de la feuille de recette en cuisine (#202, audits « recette… » hors mode courses) coupées par le bas de
+    /// la barre de navigation (2 octies).
+    let recipeLinesCutByNavigationBar: Int
+    /// Fin de recette lancée en AX5, sur iOS 26 et moins (audits « recette-terminee…-ax5 », règle 10).
+    let recipeDoneAtLargestSizeBefore27: Bool
     /// Haut du pied de page opaque du choix du magasin (attribution OpenStreetMap, `safeAreaInset`), sous lequel la
     /// liste défile. `nil` hors de cet écran : ailleurs, l'attribution est dans le contenu.
     let pickerFooterTop: CGFloat?
@@ -94,6 +103,18 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       self.keyboard = keyboard.exists ? keyboard.frame : nil
       let bar = app.navigationBars.firstMatch
       navigationBar = bar.exists ? bar.frame : nil
+      let recipe = app.collectionViews["recipeDetail"]
+      if modal, name.hasPrefix("recette"), !name.hasPrefix("recette-liste"), recipe.exists, let barFrame = navigationBar
+      {
+        recipeLinesCutByNavigationBar =
+          recipe.cells.allElementsBoundByIndex.filter {
+            $0.frame.minY < barFrame.maxY && $0.frame.maxY > barFrame.maxY
+          }.count
+      } else {
+        recipeLinesCutByNavigationBar = 0
+      }
+      recipeDoneAtLargestSizeBefore27 =
+        modal && name.hasPrefix("recette-terminee") && launchedAtLargestSize && major < 27
       // Verre dessiné : ni Réduire la transparence ni Contraste augmenté, qui le remplacent par un fond opaque.
       let environment = app.launchEnvironment
       let glass =
@@ -215,6 +236,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       //    AX5, feuille de recette affichée), sur iOS 26 et moins, et à **un** constat par écran, décompté sur le quota
       //    des lignes coupées : un second texte rogné non localisé reste bloquant.
       if screen.recipeSheetScrolledAtLargestSize && issue.auditType == .textClipped { return .cutLine }
+      // 2 octies. Feuille de recette en cuisine (#202) : une ligne de la liste coupée par le bas de la barre de
+      //    navigation. L'audit lit le liseré de texte resté visible et le signale sans le localiser (« Potentially
+      //    inaccessible text »), au gré du défilement : sur iOS 18.6, une variante sur deux ou trois de la fin de
+      //    recette (« recette-terminee-boutons-sombre », runs 48983678678 et 49009128081), avec, sur la capture de
+      //    l'audit, la première étape à moitié sous la barre. Bornée à ce type, sans élément localisé, aux audits de
+      //    la recette en cuisine, et à **un** constat par ligne coupée, décompté sur le quota des lignes coupées.
+      if screen.recipeLinesCutByNavigationBar > 0 && issue.auditType == .elementDetection { return .cutLine }
       // 2 bis. Clavier ouvert : textes du clavier système (barre de suggestions, autre processus), qui ne suivent
       //    pas Dynamic Type, et pixels du clavier translucide pour le contraste (constaté sur iOS 18 : le nombre
       //    de problèmes suit le nombre de suggestions affichées).
@@ -309,6 +337,17 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       if issue.auditType == .textClipped && [.textField, .searchField].contains(element.elementType) {
         return .known("9 champ de texte")
       }
+      // 10. Fin de recette lancée en AX5, sur iOS 18 : « Recette terminée » et « Bon appétit ! » signalés « rognés »
+      //    (runs 48983678678 et 49009128081, iOS 18.6, mêmes cadres), alors que la capture de l'audit (artefact
+      //    `captures-ios-18`) les montre entiers, sur deux lignes et sur une, et que le même écran passe sur iOS 27.2.
+      //    Bornée à ces deux textes, par identifiant, au texte rogné, à iOS 26 et moins, et à un cadre entier à l'écran.
+      if issue.auditType == .textClipped && screen.recipeDoneAtLargestSizeBefore27
+        && recipeDoneTexts.contains(element.identifier) && frame.minY >= (screen.navigationBar?.maxY ?? 0)
+        && frame.maxY <= screen.bottom
+      {
+        return .known("10 fin de recette en AX5, iOS 18")
+
+      }
       return nil
     default:
       return nil
@@ -326,8 +365,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   /// zone n'est exclue.
   @MainActor
   fileprivate static func dockTop(_ app: XCUIApplication, glass: Bool) -> CGFloat? {
+    // Barre basse de la recette en cuisine (#202) : opaque, elle recouvre la liste comme le dock (constaté sur
+    // iOS 18.6 en AX5, où elle monte en colonne : lignes d'étapes à cheval en « Contrast failed », run 49009128081).
     let candidates =
-      ["quickEntry", "shoppingEntry", "undoMessage", "allChecked"].map {
+      ["quickEntry", "shoppingEntry", "undoMessage", "allChecked", "recipe.previousStep", "recipe.stepDone"].map {
         app.descendants(matching: .any).matching(identifier: $0).firstMatch
       } + [app.buttons.matching(identifier: "suggestion").firstMatch]
     let tops = candidates.compactMap { element -> CGFloat? in
@@ -343,7 +384,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   fileprivate static func linesCut(at top: CGFloat, in app: XCUIApplication) -> Int {
     let shoppingEntry = app.textFields["shoppingEntry"]
-    let id = shoppingEntry.exists && shoppingEntry.isHittable ? "shoppingList" : "itemList"
+    let stepDone = app.buttons["recipe.stepDone"]
+    let id =
+      stepDone.exists && stepDone.isHittable
+      ? "recipeDetail" : shoppingEntry.exists && shoppingEntry.isHittable ? "shoppingList" : "itemList"
     let list = app.collectionViews[id]
     guard list.exists else { return 0 }
     return list.cells.allElementsBoundByIndex.filter { $0.frame.minY < top && $0.frame.maxY > top }.count
@@ -433,7 +477,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         // Feuille de recette défilée en AX5 : le dock est recouvert, la ligne est coupée par le bas de l'écran.
         let rule =
           screen.recipeSheetScrolledAtLargestSize
-          ? "2 septies ligne coupée par le bas de l'écran" : "2 ter ligne coupée par le dock"
+          ? "2 septies ligne coupée par le bas de l'écran"
+          : issue.auditType == .elementDetection
+            ? "2 octies ligne de la recette coupée par la barre de navigation" : "2 ter ligne coupée par le dock"
         exceptions.append("\(rule) — \(summary)")
         return true
       case .veiledText where veiled > 0:
@@ -476,7 +522,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     var exceptions: [String] = []
     // Quota de l'écran, commun au contraste et au texte rogné, qui sont audités dans deux passes différentes.
     // 2 septies : une ligne de la feuille de recette coupée par le bas de l'écran, un constat.
-    var cutLineQuota = state.linesCutByDock * Self.issuesPerCutLine + (state.recipeSheetScrolledAtLargestSize ? 1 : 0)
+    // 2 octies : un constat par ligne de la recette coupée par la barre de navigation.
+    var cutLineQuota =
+      state.linesCutByDock * Self.issuesPerCutLine + (state.recipeSheetScrolledAtLargestSize ? 1 : 0)
+      + state.recipeLinesCutByNavigationBar
     // 2 quater : un constat (iOS 18 et 26). 2 sexies : un constat (iOS 27.2). 2 quinquies : sans quota, le nombre
     // varie d'une exécution à l'autre.
     var veiledTextQuota = state.alertIsShown ? Int.max : state.itemSheetIsShown || state.remainingSheetVeilsList ? 1 : 0
@@ -724,7 +773,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     audit(app, "accueil\(suffix)")
     openTab("Menus", in: app)
     let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
-    reveal(meal, in: app)
+    reveal(meal, in: app, betweenBars: true)
     meal.tap()
     let first = app.switches["recipe.ingredient.0"]
     XCTAssertTrue(first.waitForExistence(timeout: 15))
@@ -738,7 +787,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let sheet = app.descendants(matching: .any)["recipeDetail"]
     // Cherché dans la feuille seule : l'écran Menus dessous affiche aussi « 2 parts » (carte du repas), et la requête
     // ambiguë n'était jamais « hittable » quand les animations sont coupées (#201) ; les gestes fermaient la feuille.
-    let top = sheet.staticTexts["2 parts"]
+    let top = sheet.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "2 parts")).firstMatch
     for _ in 0..<6 where sheet.exists && !(top.exists && top.isHittable) { sheet.swipeDown(velocity: .slow) }
     // Jusqu'en haut : l'en-tête photo entier sous la barre de navigation. À moitié dessous, ses vignettes passent sous
     // le verre de la barre, et l'audit y voit du texte non exposé (« Potentially inaccessible text », sans élément,
@@ -773,7 +822,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"].merging(settings) { $1 })
     openTab("Menus", in: app)
     let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
-    reveal(meal, in: app)
+    reveal(meal, in: app, betweenBars: true)
     meal.tap()
     let done = app.buttons["recipe.stepDone"]
     XCTAssertTrue(done.waitForExistence(timeout: 15))
@@ -787,7 +836,15 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // `canvas`, `onHerbContainer` sur `herbContainer`, boutons `onAccent` sur `accent` et `onAccentContainer` sur
     // `accentContainer`, plat suivant sur `card`) sont calculées par `KitchenContrastTests`, en clair, en sombre et
     // en Contraste augmenté.
-    let passes = Self.auditPasses.map { (name: $0.name, types: $0.types.subtracting(.contrast)) }
+    //
+    // À la taille par défaut, sans le texte rogné non plus : la taille changée à chaud par l'audit n'atteint pas la
+    // feuille (« Dynamic Type font sizes are unsupported » sur chacun des textes de la fin de recette et du plat
+    // suivant, règles 2 et 3), et l'audit les mesure alors « rognés » (« Text clipped », localisés sur iOS 27.2,
+    // runs 48983678678 et 49009128081, et en local). Le rognage de cet écran est audité au rendu réel par
+    // `testAuditRecipeDoneAX5`, lancé à la plus grande taille, comme le prévoit la règle 2.
+    let removed: XCUIAccessibilityAuditType = arguments == Self.ax5 ? .contrast : [.contrast, .textClipped]
+    let passes = Self.auditPasses.map { (name: $0.name, types: $0.types.subtracting(removed)) }
+      .filter { !$0.types.isEmpty }
     audit(app, "recette-terminee\(suffix)", modal: true, passes: passes)
     // Boutons sous la fin de recette, plus bas que l'écran en grand texte : second audit.
     let reset = app.buttons["recipe.finished.reset"]
