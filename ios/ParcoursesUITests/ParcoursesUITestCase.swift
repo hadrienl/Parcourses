@@ -58,6 +58,9 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     field.tap()
   }
 
+  /// Identifiants des boutons de la barre d'onglets (#212) : le système leur donne le nom de leur symbole.
+  static let tabIdentifiers = ["house", "calendar", "book", "list.bullet"]
+
   /// Bouton d'un onglet de la racine (#212), par son libellé : « Aujourd'hui », « Menus », « Recettes », « Listes ».
   @MainActor
   func tabButton(_ name: String, in app: XCUIApplication) -> XCUIElement {
@@ -161,16 +164,20 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     XCTAssertTrue(reached, "élément introuvable après défilement", file: file, line: line)
   }
 
-  /// 0 : la ligne est entière entre la barre de navigation et le dock ; 1 : à faire monter ; -1 : à faire descendre.
+  /// 0 : la ligne est entière entre la barre de navigation et le dock (ou le pied « Faire les courses » des menus, ou
+  /// la barre d'onglets, #212) ; 1 : à faire monter ; -1 : à faire descendre.
   @MainActor
   private static func position(of element: XCUIElement, in app: XCUIApplication) -> Int {
     let frame = element.frame
     let bar = app.navigationBars.firstMatch
     let top = bar.exists ? bar.frame.maxY : 0
-    let dock = ["shoppingEntry", "quickEntry", "undoMessage", "allChecked"].compactMap { id -> CGFloat? in
+    var dock = ["shoppingEntry", "quickEntry", "undoMessage", "allChecked", "menusShopping"].compactMap {
+      id -> CGFloat? in
       let item = app.descendants(matching: .any).matching(identifier: id).firstMatch
       return item.exists && item.isHittable ? item.frame.minY : nil
     }
+    let tabBar = app.tabBars.firstMatch
+    if tabBar.exists && tabBar.isHittable { dock.append(tabBar.frame.minY) }
     let bottom = (dock.min() ?? app.frame.maxY) - 8
     if frame.minY < top { return -1 }
     if frame.maxY > bottom || !element.isHittable { return 1 }

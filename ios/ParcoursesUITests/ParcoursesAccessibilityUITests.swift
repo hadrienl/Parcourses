@@ -59,6 +59,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     /// Haut du pied de page opaque du choix du magasin (attribution OpenStreetMap, `safeAreaInset`), sous lequel la
     /// liste défile. `nil` hors de cet écran : ailleurs, l'attribution est dans le contenu.
     let pickerFooterTop: CGFloat?
+    /// Haut de la barre d'onglets au premier plan (#212), halo du verre compris. `nil` sans barre (mode courses,
+    /// feuille par-dessus) : rien n'est exclu.
+    let tabBarTop: CGFloat?
+    /// Cadres des boutons de la barre d'onglets : ils restent audités.
+    let tabButtons: [CGRect]
     /// Bas de l'écran.
     let bottom: CGFloat
 
@@ -99,6 +104,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       pickerFooterTop =
         app.navigationBars["Choisir le magasin"].exists && footer.exists ? footer.frame.minY : nil
       bottom = app.windows.firstMatch.frame.maxY
+      let tabBar = app.tabBars.firstMatch
+      let tabBarIsShown = tabBar.exists && tabBar.isHittable
+      tabBarTop = tabBarIsShown ? tabBar.frame.minY - (glass ? ParcoursesAccessibilityUITests.glassHalo : 0) : nil
+      tabButtons = tabBarIsShown ? tabBar.buttons.allElementsBoundByIndex.map(\.frame) : []
     }
   }
 
@@ -242,6 +251,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       if element.identifier != pickerFooter, let top = screen.pickerFooterTop, frame.maxY > top {
         return .known("6 bis sous le pied de page du choix du magasin")
       }
+      // 6 ter. Même cas sous la barre d'onglets (#212) : le contenu des onglets défile sous son verre, et l'audit mesure
+      //    des lettres floutées ou coupées (constaté sur iPhone 11 iOS 27.2 : ligne de liste et pastilles des membres
+      //    de l'accueil, carte du carnet en AX5, toutes sous la barre sur la capture). Les boutons de la barre restent
+      //    audités.
+      if let top = screen.tabBarTop, frame.maxY > top, !screen.tabButtons.contains(frame) {
+        return .known("6 ter sous la barre d'onglets")
+      }
       // 7. Éléments à cheval sur le bord de l'écran : lignes passées sous la barre de navigation en défilant, ou bas
       //    d'une feuille qui défile (« articles restants » en AX5 sur iPhone 11). L'audit mesure la partie visible,
       //    coupée par le bord ; l'élément se lit entier une fois amené à l'écran.
@@ -257,9 +273,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         return .known("8 feuille mise à l'échelle")
       }
       // 9. Champs de texte : l'audit signale le texte « rogné » des `UITextField` SwiftUI au repos, à la taille par
-      //    défaut comme en AX5 (`quickEntry`, `shoppingEntry`, `storeSearch`) ; les captures montrent le texte et
-      //    l'indication entiers.
-      if issue.auditType == .textClipped && element.elementType == .textField { return .known("9 champ de texte") }
+      //    défaut comme en AX5 (`quickEntry`, `shoppingEntry`, `storeSearch`), et celui du champ de recherche du carnet
+      //    (`UISearchBarTextField`, onglet Recettes, #212) ; les captures montrent le texte et l'indication entiers.
+      if issue.auditType == .textClipped && [.textField, .searchField].contains(element.elementType) {
+        return .known("9 champ de texte")
+      }
       return nil
     default:
       return nil
@@ -848,7 +866,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let today = week.descendants(matching: .any).matching(
       NSPredicate(format: "identifier BEGINSWITH 'menusDay.' AND label CONTAINS %@", "ce soir")
     ).firstMatch
-    reveal(today, in: app)
+    // Entre les barres : en AX5, un jour juste « hittable » passait sous « Faire les courses », qui recevait l'appui.
+    reveal(today, in: app, betweenBars: true)
     today.tap()
     XCTAssertTrue(app.descendants(matching: .any)["menuDayHeader"].waitForExistence(timeout: 15))
     audit(app, "menus-jour\(suffix)")

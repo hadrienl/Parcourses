@@ -11,7 +11,11 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
 
   @MainActor
   func menuButton(_ app: XCUIApplication, _ prefix: String) -> XCUIElement {
-    app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+    // Sans les boutons de la barre d'onglets (#212), restés dans la hiérarchie sous le mode courses : « Recettes »
+    // commence comme « Recette « … » ».
+    app.buttons.matching(
+      NSPredicate(format: "label BEGINSWITH %@ AND NOT (identifier IN %@)", prefix, Self.tabIdentifiers)
+    ).firstMatch
   }
 
   /// Feuille de recette. Les requêtes sur son contenu partent d'elle : animations coupées (CI sur iOS 27, #201),
