@@ -151,4 +151,50 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     app.buttons["menusConnectAgent"].tap()
     XCTAssertTrue(app.navigationBars["Agents autorisés"].waitForExistence(timeout: 15))
   }
+
+  /// Carnet de recettes (#202, lot 3, PR C) : depuis l'écran Menus puis depuis l'accueil ; filtre « Toutes »,
+  /// libellé lu d'une carte, recherche par ingrédient, appui qui ouvre la recette.
+  @MainActor
+  func testRecipeBook() {
+    var app = launchWithMenus()
+    let menus = app.buttons["menusCalendar"]
+    XCTAssertTrue(menus.waitForExistence(timeout: 15))
+    menus.tap()
+    let open = app.buttons["menusRecipes"]
+    XCTAssertTrue(open.waitForExistence(timeout: 15))
+    open.tap()
+    let book = app.descendants(matching: .any)["recipeBook"]
+    XCTAssertTrue(book.waitForExistence(timeout: 15))
+    XCTAssertTrue(book.buttons["recipeBookFilter.all"].waitForExistence(timeout: 10))
+
+    // Depuis l'accueil, après relance : « Carnet de recettes », sous la semaine.
+    app.terminate()
+    app = launchWithMenus()
+    let home = app.buttons["homeRecipes"]
+    reveal(home, in: app)
+    home.tap()
+    let reopened = app.descendants(matching: .any)["recipeBook"]
+    XCTAssertTrue(reopened.waitForExistence(timeout: 15))
+    let all = reopened.buttons["recipeBookFilter.all"]
+    reveal(all, in: app)
+    all.tap()
+    XCTAssertTrue(all.isSelected)
+    let spaghetti = reopened.buttons["recipeCard.Spaghetti bolognaise"]
+    let gratin = reopened.buttons["recipeCard.Gratin de courgettes"]
+    XCTAssertTrue(spaghetti.waitForExistence(timeout: 10))
+    XCTAssertEqual(spaghetti.label, "Spaghetti bolognaise, 35 minutes, 2 parts, prévue ce soir")
+    XCTAssertTrue(gratin.exists)
+    capture(app, "carnet")
+
+    // Recherche par ingrédient : « emmental » ne garde que le gratin.
+    let search = app.searchFields.firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: 10))
+    search.tap()
+    search.typeText("emmental")
+    XCTAssertTrue(spaghetti.waitForNonExistence(timeout: 10))
+    XCTAssertTrue(gratin.exists)
+    gratin.tap()
+    XCTAssertTrue(app.navigationBars["Gratin de courgettes"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.descendants(matching: .any)["recipeDetail"].exists)
+  }
 }

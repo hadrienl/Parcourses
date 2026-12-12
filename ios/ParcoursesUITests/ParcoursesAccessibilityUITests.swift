@@ -913,6 +913,52 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     auditMenusEmpty(arguments: [], suffix: "-sombre", dark: true)
   }
 
+  /// Carnet de recettes (#202, lot 3, PR C), ouvert depuis l'accueil : filtres, cartes, recherche. Feuille modale.
+  @MainActor
+  private func auditRecipeBook(
+    arguments: [String], suffix: String, dark: Bool = false, settings: [String: String] = [:]
+  ) {
+    let app = launch(
+      reset: true, launchArguments: arguments, dark: dark,
+      settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"].merging(settings) { $1 })
+    let open = app.buttons["homeRecipes"]
+    XCTAssertTrue(open.waitForExistence(timeout: 15))
+    reveal(open, in: app)
+    open.tap()
+    let book = app.descendants(matching: .any)["recipeBook"]
+    XCTAssertTrue(book.waitForExistence(timeout: 15))
+    let all = book.buttons["recipeBookFilter.all"]
+    reveal(all, in: app)
+    all.tap()
+    XCTAssertTrue(book.buttons["recipeCard.Spaghetti bolognaise"].waitForExistence(timeout: 15))
+    audit(app, "carnet\(suffix)", modal: true)
+  }
+
+  @MainActor
+  func testAuditRecipeBook() {
+    auditRecipeBook(arguments: [], suffix: "")
+  }
+
+  @MainActor
+  func testAuditRecipeBookAX5() {
+    auditRecipeBook(arguments: Self.ax5, suffix: "-ax5")
+  }
+
+  @MainActor
+  func testAuditRecipeBookDark() {
+    auditRecipeBook(arguments: [], suffix: "-sombre", dark: true)
+  }
+
+  @MainActor
+  func testAuditRecipeBookIncreasedContrast() {
+    auditRecipeBook(arguments: [], suffix: "-contraste", settings: Self.increaseContrast)
+  }
+
+  @MainActor
+  func testAuditRecipeBookIncreasedContrastDark() {
+    auditRecipeBook(arguments: [], suffix: "-contraste-sombre", dark: true, settings: Self.increaseContrast)
+  }
+
   /// Purge qui échoue toujours (#129) : bandeau « Changement de compte inachevé » de l'écran Compte, puis alerte de la
   /// déconnexion au-delà du seuil, avec son message d'aide et « Nous écrire ». Toutes les purges échouent.
   @MainActor

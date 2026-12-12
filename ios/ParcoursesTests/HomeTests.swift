@@ -134,7 +134,7 @@ struct KitchenContrastTests {
     ("ink/canvas", Kitchen.ink, Kitchen.canvas), ("ink/card", Kitchen.ink, Kitchen.card),
     ("inkMuted/canvas", Kitchen.inkMuted, Kitchen.canvas), ("inkMuted/card", Kitchen.inkMuted, Kitchen.card),
     ("inkMuted/band", Kitchen.inkMuted, Kitchen.band), ("ink/band", Kitchen.ink, Kitchen.band),
-    ("accent/canvas", Kitchen.accent, Kitchen.canvas),
+    ("accent/canvas", Kitchen.accent, Kitchen.canvas), ("canvas/ink", Kitchen.canvas, Kitchen.ink),
     ("accent/card", Kitchen.accent, Kitchen.card), ("onAccent/accent", Kitchen.onAccent, Kitchen.accent),
     ("herb/card", Kitchen.herb, Kitchen.card), ("onHerb/herb", Kitchen.onHerb, Kitchen.herb),
     ("onAccentContainer/accentContainer", Kitchen.onAccentContainer, Kitchen.accentContainer),
