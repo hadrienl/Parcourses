@@ -45,7 +45,8 @@ fun TicketCheckBox(
     checked: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val colors = Ticket.colors
+    val checkFill = Ticket.checkFill
+    val onCheck = Ticket.onCheck
     val fill by animateFloatAsState(
         if (checked) 1f else 0f,
         animationSpec = TicketMotion.check(Ticket.accessibility.reducedMotion),
@@ -54,9 +55,9 @@ fun TicketCheckBox(
     Canvas(modifier.size(TicketDimens.checkBox).clearAndSetSemantics { }) {
         val border = 2.dp.toPx()
         val corner = CornerRadius(4.dp.toPx())
-        drawRoundRect(colors.ink.copy(alpha = fill), cornerRadius = corner)
+        drawRoundRect(checkFill.copy(alpha = fill), cornerRadius = corner)
         drawRoundRect(
-            colors.ink,
+            checkFill,
             topLeft = Offset(border / 2, border / 2),
             size = size.copy(width = size.width - border, height = size.height - border),
             cornerRadius = corner,
@@ -71,7 +72,7 @@ fun TicketCheckBox(
                 }
             drawPath(
                 mark,
-                colors.paper.copy(alpha = fill),
+                onCheck.copy(alpha = fill),
                 style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
         }
@@ -122,7 +123,7 @@ fun ItemLine(
                     )
                 }
             }
-            if (quantity != null) Text(quantity, style = TicketType.quantity, color = colors.inkMuted)
+            if (quantity != null) Text(quantity, style = Ticket.type.quantity, color = colors.inkMuted)
         },
     ) { measurables, constraints ->
         measureItemLine(measurables, constraints, gap.roundToPx(), leader, nameLayout)

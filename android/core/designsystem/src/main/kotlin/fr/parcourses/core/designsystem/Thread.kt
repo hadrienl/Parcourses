@@ -253,7 +253,7 @@ fun AisleLine(
         ) {
             CapsText(
                 title,
-                style = TicketType.aisle,
+                style = Ticket.type.aisle,
                 color = Ticket.colors.inkMuted,
                 modifier = Modifier.weight(1f).padding(start = TicketDimens.spaceXs, top = 4.dp, bottom = 4.dp),
             )
@@ -267,7 +267,7 @@ fun AisleLine(
 fun LearnedTag(modifier: Modifier = Modifier) {
     Text(
         stringResource(R.string.ticket_learned_tag),
-        style = TicketType.aisle,
+        style = Ticket.type.aisle,
         color = Ticket.colors.accent,
         modifier = modifier.clearAndSetSemantics { },
     )

@@ -113,11 +113,11 @@ import fr.parcourses.core.designsystem.TicketCheckBox
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.TicketHeader
 import fr.parcourses.core.designsystem.TicketSheet
-import fr.parcourses.core.designsystem.TicketType
 import fr.parcourses.core.designsystem.dockFieldColors
 import fr.parcourses.core.designsystem.dockFieldTextStyle
 import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.designsystem.laneIndication
+import fr.parcourses.core.designsystem.type
 import fr.parcourses.core.model.ListRole
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -235,7 +235,7 @@ internal fun ReadOnlyItemRow(
                 ItemLine(
                     name = row.label,
                     quantity = row.quantity,
-                    style = TicketType.item,
+                    style = Ticket.type.item,
                     color = if (row.isChecked) colors.checked else colors.ink,
                     decoration = if (row.isChecked) TextDecoration.LineThrough else null,
                     modifier = Modifier.weight(1f).padding(start = TicketDimens.spaceS, top = 6.dp, bottom = 6.dp),

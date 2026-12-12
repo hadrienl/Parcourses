@@ -64,11 +64,11 @@ import fr.parcourses.core.data.sharing.InvitationCardState
 import fr.parcourses.core.data.sharing.SharingDecisions
 import fr.parcourses.core.designsystem.AvatarSize
 import fr.parcourses.core.designsystem.CapsText
+import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.MemberAvatar
 import fr.parcourses.core.designsystem.NoticeCard
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketType
 import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.model.ListRole
 import fr.parcourses.core.network.dto.ReceivedInvitation
@@ -95,26 +95,28 @@ fun InvitationLinkScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Scaffold(
-        modifier = modifier,
-        containerColor = Ticket.colors.paper,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Ticket.colors.paper),
-                title = { Text(stringResource(R.string.inv_sheet), modifier = Modifier.semantics { heading() }) },
-                navigationIcon = {
-                    IconButton(onClick = onClose, modifier = Modifier.testTag(TAG_INVITATION_CLOSE)) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.sharing_close))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).padding(TicketDimens.spaceM),
-            verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
-        ) {
-            InvitationLinkBody(state, onAccept, onRetry, onSwitchAccount, onClose)
+    ListSurface {
+        Scaffold(
+            modifier = modifier,
+            containerColor = Ticket.colors.paper,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Ticket.colors.paper),
+                    title = { Text(stringResource(R.string.inv_sheet), modifier = Modifier.semantics { heading() }) },
+                    navigationIcon = {
+                        IconButton(onClick = onClose, modifier = Modifier.testTag(TAG_INVITATION_CLOSE)) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.sharing_close))
+                        }
+                    },
+                )
+            },
+        ) { padding ->
+            Column(
+                Modifier.fillMaxSize().padding(padding).padding(TicketDimens.spaceM),
+                verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
+            ) {
+                InvitationLinkBody(state, onAccept, onRetry, onSwitchAccount, onClose)
+            }
         }
     }
 }

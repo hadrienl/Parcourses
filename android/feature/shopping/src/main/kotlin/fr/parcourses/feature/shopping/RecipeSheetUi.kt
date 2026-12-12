@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import fr.parcourses.core.designsystem.ListSurface
+import fr.parcourses.core.designsystem.ListSurfaceTheme
 import fr.parcourses.core.designsystem.NoticeCard
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
@@ -110,12 +112,22 @@ internal fun RecipeSheetHost(
         sheetState = sheetState,
         modifier = Modifier.testTag(TAG_RECIPE_SHEET),
     ) {
-        content(
-            open.recipe,
-            open.sheet.entry.ingredientIndexes,
-            { RecipeUseCard(open.sheet, open.row, onSelect = { actions.onOpenRecipe(target.itemId, it) }) },
-            actions.onCloseRecipe,
-        )
+        ListSurface(theme = ListSurfaceTheme.Ticket) {
+            content(
+                open.recipe,
+                open.sheet.entry.ingredientIndexes,
+                {
+                    ListSurface {
+                        RecipeUseCard(
+                            open.sheet,
+                            open.row,
+                            onSelect = { actions.onOpenRecipe(target.itemId, it) },
+                        )
+                    }
+                },
+                actions.onCloseRecipe,
+            )
+        }
     }
 }
 
