@@ -43,6 +43,10 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
   (`RecipeHeader`), cases `herb`, numéros d'étape, étape en cours sur `accentContainer`, barre « Précédente » /
   « Étape faite », fin de recette `RecipeDoneView` avec le plat suivant. Tests `RecipeChecklistUITests` et audits
   `testAuditRecipe…`, `testAuditRecipeDone…`. Le mode courses garde la liste système.
+- Carnet de recettes (lot 3, `RecipeBook.swift`, logique `RecipeBookIndex.swift`) : recettes des menus réunies par
+  nom, filtres, recherche, grille de `RecipeCard`. Poussé dans la feuille Menus (`MenusRoute.recipes`, bouton
+  « Recettes » de l'en-tête, « Carnet de recettes » de l'accueil). Tests `RecipeBookIndexTests`,
+  `MenusUITests.testRecipeBook` et audits `testAuditRecipeBook…`.
 - Illustrations `kitchen.emptyCalendar`, `freeEvening`, `recipeDone`, `noPhoto` : même principe, générées depuis la
   maquette `design/202-refonte-visuelle.html` (palette `kitchen.illustration.palette.marche`).
 

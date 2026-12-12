@@ -74,7 +74,7 @@ struct ListsView: View {
       .onReceive(NotificationCenter.default.publisher(for: .accountDeletionDidBegin)) { _ in closeMenus() }
       .sheet(item: $menusRoute) { route in
         if let menusModel {
-          MenusView(model: menusModel, day: route.day) { id in
+          MenusView(model: menusModel, route: route) { id in
             menusRoute = nil
             onOpen(id)
           }
@@ -250,6 +250,14 @@ struct ListsView: View {
             onDay: { menusRoute = .day($0) }
           )
           .kitchenCard()
+          // Carnet de recettes (#202, lot 3) : toutes les recettes des menus.
+          Button {
+            menusRoute = .recipes
+          } label: {
+            KitchenButtonLabel(title: "Carnet de recettes", systemImage: "book")
+          }
+          .kitchenButton(.tonal)
+          .accessibilityIdentifier("homeRecipes")
         }
         if let current = HomeSummary.currentShopping(model.lists) {
           HomeSectionTitle(title: "Courses en cours")
