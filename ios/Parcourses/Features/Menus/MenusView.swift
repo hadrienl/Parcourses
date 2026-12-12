@@ -130,7 +130,7 @@ struct MenusView: View {
     }
     // Sur la pile entière : la recette s'ouvre aussi depuis la vue jour, poussée par-dessus la semaine. La feuille
     // couvre la barre d'onglets : pendant la recette, pas d'onglets (#212).
-    .sheet(item: recipe(model, $navigation.menusRecipe), onDismiss: refreshCooked) {
+    .recipeSheet(model, $navigation.menusRecipe, onDismiss: refreshCooked) {
       RecipeDetail(
         entry: $0, mode: .cooking, store: model.progressStore,
         upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(.now))
@@ -515,15 +515,25 @@ struct MenusView: View {
   }
 }
 
-/// Recette en cuisine désignée par son identifiant (#212), résolue sur l'instantané courant : retirée des menus entre
-/// deux synchronisations, la feuille se ferme.
-@MainActor func recipe(_ model: MenusModel, _ id: Binding<UUID?>) -> Binding<MenuEntry?> {
-  Binding(
-    get: { id.wrappedValue.flatMap { id in model.snapshot.entries.first { $0.id == id } } },
-    set: { id.wrappedValue = $0?.id })
-}
-
 extension View {
+  /// Recette en cuisine désignée par son identifiant (#212), résolue sur l'instantané courant : retirée des menus entre
+  /// deux synchronisations, la feuille se ferme. Le plat suivant s'ouvre dans la même feuille, à la place : avec
+  /// `sheet(item:)`, changer d'objet ferme la feuille pour en présenter une autre, et sur iOS 27 elle restait fermée.
+  func recipeSheet<Content: View>(
+    _ model: MenusModel, _ id: Binding<UUID?>, onDismiss: @escaping () -> Void,
+    @ViewBuilder content: @escaping (MenuEntry) -> Content
+  ) -> some View {
+    let entry = { id.wrappedValue.flatMap { id in model.snapshot.entries.first { $0.id == id } } }
+    return sheet(
+      isPresented: Binding(get: { entry() != nil }, set: { if !$0 { id.wrappedValue = nil } }), onDismiss: onDismiss
+    ) {
+      if let entry = entry() {
+        // Vue neuve pour un autre plat : ses coches et son défilement repartent de zéro.
+        content(entry).id(entry.id)
+      }
+    }
+  }
+
   /// Recette ouverte retirée des menus (par un membre ou un agent) : on revient à l'écran d'où elle s'ouvrait, avec un
   /// message, sans rien garder de figé.
   func recipeGoneNotice(_ model: MenusModel, _ id: Binding<UUID?>) -> some View {

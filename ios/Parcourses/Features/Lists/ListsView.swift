@@ -52,7 +52,7 @@ struct ListsView: View {
       .background(Kitchen.canvas)
       .tint(Kitchen.accent)
       .navigationTitle(role == .today ? "Aujourd'hui" : "Mes listes")
-      .navigationBarTitleDisplayMode(role == .today ? .inline : .large)
+      .navigationBarTitleDisplayMode(titleDisplayMode)
       .toolbar {
         // Accueil : titre masqué en tête, l'en-tête du jour le remplace.
         if role == .today {
@@ -98,6 +98,15 @@ struct ListsView: View {
       } message: {
         Text(model.errorMessage ?? "")
       }
+  }
+
+  /// Grand titre pour l'onglet Listes, à partir d'iOS 26 seulement. Sur iOS 18, revenir d'une liste vers ce grand titre
+  /// bloquait l'app (plus d'une minute sans retour au repos, en CI sur iOS 18.6, run 48986128685) : le titre y reste en
+  /// ligne, comme avant les onglets.
+  private var titleDisplayMode: NavigationBarItem.TitleDisplayMode {
+    guard role == .lists else { return .inline }
+    if #available(iOS 26, *) { return .large }
+    return .inline
   }
 
   private var removalMessage: String? {
@@ -228,7 +237,8 @@ struct ListsView: View {
       .contentMargins(.vertical, 0, for: .scrollContent)
       .scrollDisabled(true)
       .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentSize.height }) { _, newHeight in
-        height.wrappedValue = newHeight
+        // Une hauteur oscillant d'une fraction de point ne doit pas relancer la mise en page sans fin.
+        if abs(newHeight - height.wrappedValue) >= 1 { height.wrappedValue = newHeight }
       }
       .frame(height: max(height.wrappedValue, TicketMetrics.rowMin))
       .background(Kitchen.card)

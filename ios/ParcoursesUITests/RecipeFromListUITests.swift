@@ -12,9 +12,10 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
   @MainActor
   func menuButton(_ app: XCUIApplication, _ prefix: String) -> XCUIElement {
     // Sans les boutons de la barre d'onglets (#212), restés dans la hiérarchie sous le mode courses : « Recettes »
-    // commence comme « Recette « … » ».
+    // commence comme « Recette « … » ». Aucune entrée du menu ne s'appelle exactement comme un onglet (« Recettes
+    // (n) », « Recettes indisponibles »).
     app.buttons.matching(
-      NSPredicate(format: "label BEGINSWITH %@ AND NOT (identifier IN %@)", prefix, Self.tabIdentifiers)
+      NSPredicate(format: "label BEGINSWITH %@ AND NOT (label IN %@)", prefix, Self.tabLabels)
     ).firstMatch
   }
 

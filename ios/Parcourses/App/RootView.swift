@@ -187,7 +187,7 @@ private struct RecipesTab: View {
       refreshCooked()
     }
     // La feuille couvre la barre d'onglets : pendant la recette, pas d'onglets.
-    .sheet(item: recipe(model, $navigation.bookRecipe), onDismiss: refreshCooked) {
+    .recipeSheet(model, $navigation.bookRecipe, onDismiss: refreshCooked) {
       RecipeDetail(
         entry: $0, mode: .cooking, store: model.progressStore,
         upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(.now)),

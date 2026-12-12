@@ -105,7 +105,10 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
       XCTAssertTrue(stepDone.waitForExistence(timeout: 5))
       stepDone.tap()
     }
-    XCTAssertTrue(recipe.descendants(matching: .any)["recipe.finished"].waitForExistence(timeout: 5))
+    // Carte de fin en bas d'une liste paresseuse : amenée à l'écran avant d'être cherchée (iOS 18, run 48986128685).
+    let finished = recipe.descendants(matching: .any)["recipe.finished"]
+    reveal(finished, in: app)
+    XCTAssertTrue(finished.exists)
     app.navigationBars["Spaghetti bolognaise"].buttons["Fermer"].tap()
     XCTAssertTrue(recipe.waitForNonExistence(timeout: 15))
     let cooked = week.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch

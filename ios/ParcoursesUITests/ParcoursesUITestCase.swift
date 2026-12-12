@@ -58,8 +58,9 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     field.tap()
   }
 
-  /// Identifiants des boutons de la barre d'onglets (#212) : le système leur donne le nom de leur symbole.
-  static let tabIdentifiers = ["house", "calendar", "book", "list.bullet"]
+  /// Libellés des boutons de la barre d'onglets (#212). Leurs identifiants varient selon la version d'iOS (nom du
+  /// symbole sur iOS 27) : les libellés, eux, sont stables.
+  static let tabLabels = ["Aujourd'hui", "Menus", "Recettes", "Listes"]
 
   /// Bouton d'un onglet de la racine (#212), par son libellé : « Aujourd'hui », « Menus », « Recettes », « Listes ».
   @MainActor
