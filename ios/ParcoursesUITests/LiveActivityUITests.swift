@@ -61,10 +61,9 @@ nonisolated final class LiveActivityUITests: ParcoursesUITestCase {
     let list = app.buttons.containing(.staticText, identifier: "Samedi").firstMatch
     XCTAssertTrue(list.waitForExistence(timeout: 5))
     list.swipeLeft()
+    // Sans confirmation : le balayage suffit (#213).
     app.buttons["Supprimer"].firstMatch.tap()
-    let confirm = app.buttons["Supprimer la liste"]
-    XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-    confirm.tap()
+    XCTAssertTrue(list.waitForNonExistence(timeout: 5))
   }
 
   /// Captures de la Live Activity (#52) : îlot compact, îlot étendu et carte de l'écran verrouillé (vue dans le
@@ -124,10 +123,9 @@ nonisolated final class LiveActivityUITests: ParcoursesUITestCase {
     let list = app.buttons.containing(.staticText, identifier: "Samedi").firstMatch
     XCTAssertTrue(list.waitForExistence(timeout: 5))
     list.swipeLeft()
+    // Sans confirmation : le balayage suffit (#213).
     app.buttons["Supprimer"].firstMatch.tap()
-    let confirm = app.buttons["Supprimer la liste"]
-    XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-    confirm.tap()
+    XCTAssertTrue(list.waitForNonExistence(timeout: 5))
   }
 
   @MainActor

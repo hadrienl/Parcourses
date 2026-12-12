@@ -47,6 +47,27 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.navigationBars["Mes menus"].waitForExistence(timeout: 15))
   }
 
+  /// #213 : sous la carte « Ce soir », « Supprimer » au balayage d'une ligne de « Mes listes » supprime la liste tout de
+  /// suite (la confirmation s'ouvrait en popover pointé sur « Ce soir »), qu'elle soit à moi seul ou partagée.
+  @MainActor
+  func testSwipeDeletesListWithoutConfirmation() {
+    let app = launchWithMenus()
+    XCTAssertTrue(app.descendants(matching: .any)["tonightDish"].waitForExistence(timeout: 15))
+    createList("Semaine", items: [], in: app)
+    app.navigationBars.buttons.firstMatch.tap()
+
+    for name in ["Semaine", "Courses de la semaine"] {
+      let list = myListsRow(app, name)
+      revealAboveCreateButton(list, in: app)
+      list.swipeLeft()
+      let delete = app.buttons["Supprimer"].firstMatch
+      XCTAssertTrue(delete.waitForExistence(timeout: 15))
+      delete.tap()
+      XCTAssertTrue(list.waitForNonExistence(timeout: 15), name)
+      XCTAssertFalse(app.buttons["Supprimer la liste"].exists, name)
+    }
+  }
+
   /// Sans compte ni menus (pas de serveur de partage) : ni « Ce soir » ni semaine ; une liste entamée devient
   /// « Courses en cours », avec ses prochains articles, et s'ouvre d'un appui.
   @MainActor
@@ -57,18 +78,7 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     XCTAssertFalse(app.descendants(matching: .any)["weekStrip"].exists)
     XCTAssertFalse(app.buttons["currentShopping"].exists)
 
-    app.buttons["Nouvelle liste"].tap()
-    let name = app.alerts.textFields.firstMatch
-    XCTAssertTrue(name.waitForExistence(timeout: 15))
-    type("Semaine", into: name, app)
-    let entry = app.textFields["quickEntry"]
-    tap(app.alerts.buttons["Créer"], until: entry)
-    XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 15))
-    for text in ["lait", "tomates", "pain"] {
-      focus(entry)
-      type(text + "\n", into: entry, app)
-    }
-    XCTAssertTrue(row(app, "pain", "non coché").waitForExistence(timeout: 15))
+    let entry = createList("Semaine", items: ["lait", "tomates", "pain"], in: app)
     row(app, "tomates", "non coché").tap()
     XCTAssertTrue(row(app, "tomates", "coché").waitForExistence(timeout: 15))
     app.navigationBars.buttons.firstMatch.tap()
@@ -80,5 +90,67 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     capture(app, "accueil-courses")
     current.tap()
     XCTAssertTrue(entry.waitForExistence(timeout: 15))
+  }
+
+  /// #213 : la carte « Courses en cours » se balaie comme une ligne de « Mes listes » ; « Supprimer » y supprime la
+  /// liste, sans confirmation.
+  @MainActor
+  func testCurrentShoppingSwipesToDelete() {
+    let app = launch(reset: true)
+    XCTAssertTrue(app.staticTexts["Aucune liste"].waitForExistence(timeout: 15))
+    createList("Semaine", items: ["lait", "pain"], in: app)
+    app.navigationBars.buttons.firstMatch.tap()
+
+    let current = app.buttons["currentShopping"]
+    XCTAssertTrue(current.waitForExistence(timeout: 15))
+    current.swipeLeft()
+    let delete = app.buttons["Supprimer"].firstMatch
+    XCTAssertTrue(delete.waitForExistence(timeout: 15))
+    capture(app, "accueil-courses-balayee")
+    delete.tap()
+    XCTAssertTrue(current.waitForNonExistence(timeout: 15))
+    XCTAssertTrue(app.staticTexts["Aucune liste"].waitForExistence(timeout: 15))
+    XCTAssertFalse(app.buttons["Supprimer la liste"].exists)
+  }
+
+  /// Crée une liste et ses articles, et reste sur la liste ouverte ; renvoie son champ de saisie.
+  @MainActor
+  @discardableResult
+  private func createList(_ listName: String, items: [String], in app: XCUIApplication) -> XCUIElement {
+    app.buttons["Nouvelle liste"].tap()
+    let name = app.alerts.textFields.firstMatch
+    XCTAssertTrue(name.waitForExistence(timeout: 15))
+    type(listName, into: name, app)
+    let entry = app.textFields["quickEntry"]
+    tap(app.alerts.buttons["Créer"], until: entry)
+    XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 15))
+    for text in items {
+      focus(entry)
+      type(text + "\n", into: entry, app)
+    }
+    if let last = items.last { XCTAssertTrue(row(app, last, "non coché").waitForExistence(timeout: 15)) }
+    return entry
+  }
+
+  /// Fait défiler jusqu'à l'élément, puis au-dessus du bouton « Nouvelle liste » : sous le pied de l'écran, que `reveal`
+  /// ignore, le balayage n'atteint pas la ligne (cartes des menus au-dessus de « Mes listes »).
+  @MainActor
+  private func revealAboveCreateButton(_ element: XCUIElement, in app: XCUIApplication) {
+    reveal(element, in: app)
+    let create = app.buttons["Nouvelle liste"]
+    var drags = 0
+    while drags < 6, element.frame.maxY > create.frame.minY - 8 {
+      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+      let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+      from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+      drags += 1
+    }
+  }
+
+  /// Ligne de « Mes listes », pas la carte des courses en cours qui porte le même nom.
+  @MainActor
+  private func myListsRow(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+    app.buttons.matching(NSPredicate(format: "identifier != %@", "currentShopping"))
+      .containing(.staticText, identifier: name).firstMatch
   }
 }

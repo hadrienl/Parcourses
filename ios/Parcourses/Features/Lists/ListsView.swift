@@ -10,7 +10,6 @@ struct ListsView: View {
 
   @State private var isCreating = false
   @State private var renaming: ListSummary?
-  @State private var deleting: ListSummary?
   @State private var nameInput = ""
   var menusModel: MenusModel?
   /// Feuille Menus ouverte, sur la semaine ou sur la vue d'un jour (#202, lot 3).
@@ -19,6 +18,8 @@ struct ListsView: View {
   @State private var cooking: MenuEntry?
   /// Hauteur du contenu de la carte des listes, qui ne défile pas d'elle-même.
   @State private var listsHeight: CGFloat = 0
+  /// Hauteur du contenu de la carte des courses en cours, une `List` d'une ligne elle aussi.
+  @State private var currentHeight: CGFloat = 0
   @State private var showsAbout = false
   @State private var showsAccount = false
   @State private var signIn: AccountLink?
@@ -132,16 +133,6 @@ struct ListsView: View {
         Button("Renommer") { model.rename(id: list.id, name: nameInput) }
           .disabled(!ListsModel.isValid(name: nameInput))
       }
-      .confirmationDialog(
-        deletionTitle, isPresented: isPresented($deleting), titleVisibility: .visible, presenting: deleting
-      ) { list in
-        Button("Supprimer la liste", role: .destructive) { model.delete(id: list.id) }
-      } message: { list in
-        // Liste partagée : les membres la perdent aussi (maquette, écran 3).
-        if list.access.isShared {
-          Text("\(ListAccess.sentence(list.access.others.map(\.name))) la perdront aussi. C'est définitif.")
-        }
-      }
       .alert("Erreur", isPresented: errorIsPresented) {
         Button("OK", role: .cancel) { model.errorMessage = nil }
       } message: {
@@ -192,11 +183,6 @@ struct ListsView: View {
     }
   }
 
-  private var deletionTitle: String {
-    guard let deleting, deleting.access.isShared else { return "Supprimer cette liste et ses articles ?" }
-    return "Supprimer «\u{00A0}\(deleting.name)\u{00A0}» ?"
-  }
-
   private var removalMessage: String? {
     guard let removed = sharing?.removedLists.first else { return nil }
     return "\(SharingFormat.removedTitle(removed.listName)). Elle a été retirée de cet appareil."
@@ -213,8 +199,8 @@ struct ListsView: View {
 
   /// Défilement stable (`ScrollView`) : en-tête, cartes, puis les listes. Une `List` qui porterait tout l'écran
   /// recrée ses cellules sorties de l'écran quand le texte grandit, et l'audit Dynamic Type les rejette. Seules les
-  /// lignes des listes restent dans une `List` (balayage natif « Supprimer »), sans défilement propre et à la hauteur de
-  /// son contenu : toutes ses cellules restent dans son cadre.
+  /// lignes des listes et la carte des courses en cours sont dans une `List` (balayage natif « Supprimer »), sans
+  /// défilement propre et à la hauteur de son contenu : toutes ses cellules restent dans son cadre.
   private var content: some View {
     let now = Date.now
     return ScrollView {
@@ -248,13 +234,7 @@ struct ListsView: View {
         if let current = HomeSummary.currentShopping(model.lists) {
           HomeSectionTitle(title: "Courses en cours")
             .padding(.top, Space.xs)
-          Button {
-            onOpen(current.id)
-          } label: {
-            ShoppingCard(list: current).kitchenCard()
-          }
-          .buttonStyle(.plain)
-          .accessibilityIdentifier("currentShopping")
+          currentShoppingCard(current)
         }
         HomeSectionTitle(title: "Mes listes")
           .padding(.top, Space.xs)
@@ -265,9 +245,27 @@ struct ListsView: View {
     }
   }
 
-  /// Carte des listes : `List` simple, sans défilement, haute de tout son contenu.
+  /// Courses en cours : une `List` d'une ligne, pour le même balayage et le même menu que les lignes de « Mes listes »
+  /// (#213). Le nom de la liste y figure aussi.
+  private func currentShoppingCard(_ current: ListSummary) -> some View {
+    cardList(height: $currentHeight) {
+      withActions(for: current) {
+        Button {
+          onOpen(current.id)
+        } label: {
+          ShoppingCard(list: current).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("currentShopping")
+        .kitchenRow()
+        .listRowSeparator(.hidden)
+      }
+    }
+  }
+
+  /// Carte des listes.
   private var listsCard: some View {
-    List {
+    cardList(height: $listsHeight) {
       invitationsEntry
       if model.lists.isEmpty && invitations.isEmpty {
         VStack(alignment: .leading, spacing: 4) {
@@ -283,27 +281,33 @@ struct ListsView: View {
         .kitchenRow()
       }
       ForEach(model.lists) { list in
-        Button {
-          onOpen(list.id)
-        } label: {
-          row(list)
+        withActions(for: list) {
+          Button {
+            onOpen(list.id)
+          } label: {
+            row(list)
+          }
+          .buttonStyle(.plain)
+          .kitchenRow()
         }
-        .buttonStyle(.plain)
-        .kitchenRow()
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) { actions(for: list) }
-        .contextMenu { actions(for: list) }
       }
     }
-    .listStyle(.plain)
-    .scrollContentBackground(.hidden)
-    .contentMargins(.vertical, 0, for: .scrollContent)
-    .scrollDisabled(true)
-    .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentSize.height }) { _, height in
-      listsHeight = height
-    }
-    .frame(height: max(listsHeight, TicketMetrics.rowMin))
-    .background(Kitchen.card)
-    .clipShape(RoundedRectangle(cornerRadius: Kitchen.Radius.card, style: .continuous))
+  }
+
+  /// Carte faite d'une `List` simple, sans défilement, haute de tout son contenu : le balayage natif « Supprimer » sans
+  /// `List` qui porterait tout l'écran (voir `content`).
+  private func cardList<Rows: View>(height: Binding<CGFloat>, @ViewBuilder rows: () -> Rows) -> some View {
+    List { rows() }
+      .listStyle(.plain)
+      .scrollContentBackground(.hidden)
+      .contentMargins(.vertical, 0, for: .scrollContent)
+      .scrollDisabled(true)
+      .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentSize.height }) { _, newHeight in
+        height.wrappedValue = newHeight
+      }
+      .frame(height: max(height.wrappedValue, TicketMetrics.rowMin))
+      .background(Kitchen.card)
+      .clipShape(RoundedRectangle(cornerRadius: Kitchen.Radius.card, style: .continuous))
   }
 
   /// Compte anonyme : l'invitation attend une connexion avec l'adresse qui l'a reçue (§1.2).
@@ -347,9 +351,11 @@ struct ListsView: View {
     }
   }
 
+  /// Actions d'une liste, au balayage et au menu. « Supprimer » supprime la liste tout de suite, sans confirmation :
+  /// le geste suffit (#213).
   @ViewBuilder private func actions(for list: ListSummary) -> some View {
     if list.access.capabilities.canDeleteList {
-      Button("Supprimer", systemImage: "trash", role: .destructive) { deleting = list }
+      Button("Supprimer", systemImage: "trash", role: .destructive) { model.delete(id: list.id) }
     }
     if list.access.capabilities.canRenameList {
       Button("Renommer", systemImage: "pencil") {
@@ -362,6 +368,13 @@ struct ListsView: View {
         members = sharing.makeShareModel(listId: list.id, listName: list.name)
       }
     }
+  }
+
+  /// Ligne d'une liste, ou carte des courses en cours : mêmes actions au balayage et au menu.
+  private func withActions(for list: ListSummary, @ViewBuilder content: () -> some View) -> some View {
+    content()
+      .swipeActions(edge: .trailing, allowsFullSwipe: false) { actions(for: list) }
+      .contextMenu { actions(for: list) }
   }
 
   private func row(_ list: ListSummary) -> some View {

@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -130,10 +129,6 @@ private sealed interface ListDialog {
         val list: ListSummary,
     ) : ListDialog
 
-    data class Delete(
-        val list: ListSummary,
-    ) : ListDialog
-
     /** « Quitter la liste » d'un membre (#87). */
     data class Leave(
         val list: ListSummary,
@@ -145,7 +140,6 @@ private sealed interface ListDialog {
             when (this) {
                 Create -> null
                 is Rename -> list.id
-                is Delete -> list.id
                 is Leave -> list.id
             }
 }
@@ -157,7 +151,6 @@ private val ListDialogSaver =
                 null -> emptyList()
                 ListDialog.Create -> listOf("create")
                 is ListDialog.Rename -> listOf("rename") + dialog.list.toSaved()
-                is ListDialog.Delete -> listOf("delete") + dialog.list.toSaved()
                 is ListDialog.Leave -> listOf("leave") + dialog.list.toSaved()
             }
         },
@@ -165,7 +158,6 @@ private val ListDialogSaver =
             when (saved.firstOrNull()) {
                 "create" -> ListDialog.Create
                 "rename" -> ListDialog.Rename(saved.toList())
-                "delete" -> ListDialog.Delete(saved.toList())
                 "leave" -> ListDialog.Leave(saved.toList())
                 else -> null
             }
@@ -242,6 +234,7 @@ fun ListsScreen(
                     state,
                     onOpen,
                     onDialog = { dialog = it },
+                    onDelete = onDelete,
                     top = { InvitationsEntry(invitations) },
                     canSignIn = account.canSignIn,
                 )
@@ -263,7 +256,6 @@ fun ListsScreen(
         onClose = { dialog = null },
         onCreate = onCreate,
         onRename = onRename,
-        onDelete = onDelete,
         onLeave = onLeave,
     )
     state.errorDetail?.let { ErrorDialog(it, onDismissError) }
@@ -302,7 +294,6 @@ private fun ListDialogs(
     onClose: () -> Unit,
     onCreate: (String) -> Unit,
     onRename: (id: String, name: String) -> Unit,
-    onDelete: (String) -> Unit,
     onLeave: (String) -> Unit,
 ) {
     when (val current = dialog) {
@@ -332,31 +323,6 @@ private fun ListDialogs(
             )
         }
 
-        is ListDialog.Delete -> {
-            if (current.list.isShared) {
-                SharedDeleteDialog(current.list, onClose, onDelete)
-                return
-            }
-            AlertDialog(
-                onDismissRequest = { onClose() },
-                title = { Text(stringResource(R.string.lists_delete_confirm)) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            onClose()
-                            onDelete(current.list.id)
-                        },
-                        modifier = Modifier.testTag(TAG_CONFIRM_DELETE),
-                    ) { Text(stringResource(R.string.lists_delete_action)) }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = { onClose() },
-                    ) { Text(stringResource(R.string.common_cancel)) }
-                },
-            )
-        }
-
         is ListDialog.Leave -> {
             LeaveListDialog(current.list, onClose, onLeave)
         }
@@ -372,6 +338,7 @@ private fun ListsBody(
     state: ListsUiState,
     onOpen: (String) -> Unit,
     onDialog: (ListDialog) -> Unit,
+    onDelete: (String) -> Unit,
     top: @Composable () -> Unit = {},
     canSignIn: Boolean = false,
 ) {
@@ -395,7 +362,8 @@ private fun ListsBody(
                 lists = state.lists,
                 onOpen = onOpen,
                 onRename = { onDialog(ListDialog.Rename(it)) },
-                onDelete = { onDialog(ListDialog.Delete(it)) },
+                // « Supprimer » du menu supprime tout de suite, sans confirmation (#213), comme le balayage sur iOS.
+                onDelete = { onDelete(it.id) },
                 onLeave = { onDialog(ListDialog.Leave(it)) },
                 top = top,
             )
@@ -525,5 +493,4 @@ internal const val TAG_ABOUT_BADGE = "about-badge"
 internal const val TAG_LISTS = "lists"
 internal const val TAG_NAME_FIELD = "nameField"
 internal const val TAG_CONFIRM_NAME = "confirmName"
-internal const val TAG_CONFIRM_DELETE = "confirmDelete"
 internal const val TAG_LEAVE_LIST = "leaveList"
