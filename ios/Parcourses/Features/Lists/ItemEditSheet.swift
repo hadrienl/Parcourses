@@ -240,12 +240,13 @@ struct ItemEditSheet: View {
   private func unitChip(_ unit: QuantityUnit) -> some View {
     let next = ItemQuantity.setQuantityUnit(quantity, unit: unit)
     let selected = ItemQuantity.quantityUnit(quantity) == unit
+    let unselectedForeground = next == nil ? theme.inkMuted : theme.ink
     return Button {
       if let next { quantityText = next }
     } label: {
       Text(unit.rawValue)
         .font(.system(.body, design: theme.fontDesign).weight(.semibold))
-        .foregroundStyle(selected ? theme.paper : (next == nil ? theme.inkMuted : theme.ink))
+        .foregroundStyle(selected ? theme.paper : unselectedForeground)
         .padding(.horizontal, Space.m)
         .frame(minWidth: 56)
         .touchTarget()

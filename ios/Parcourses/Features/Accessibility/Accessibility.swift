@@ -75,10 +75,11 @@ private struct ProminentButtonStyle: ButtonStyle {
 
   func makeBody(configuration: Configuration) -> some View {
     let shape = RoundedRectangle(cornerRadius: size.minHeight / 2, style: .continuous)
+    let disabledForeground = contrast == .increased ? theme.ink : theme.inkMuted
     configuration.label
       .font(.body.weight(.bold))
       // Désactivé : texte secondaire sur le bord du papier ; l'encre en Contraste augmenté, où le fond fonce.
-      .foregroundStyle(isEnabled ? theme.onAccent : (contrast == .increased ? theme.ink : theme.inkMuted))
+      .foregroundStyle(isEnabled ? theme.onAccent : disabledForeground)
       .padding(.horizontal, compact ? Space.xs / 2 : Space.l)
       .padding(.vertical, Space.xs / 2)
       .frame(minHeight: size.minHeight)
