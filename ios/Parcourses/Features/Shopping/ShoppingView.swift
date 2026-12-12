@@ -10,6 +10,10 @@ struct ShoppingView: View {
   @State var session: ShoppingSession
   let onClose: () -> Void
   @State private var showsRemaining = false
+  /// Style figé à l'ouverture de la confirmation : un changement de taille de texte pendant qu'elle est affichée
+  /// (l'audit Dynamic Type le fait) ne la fait pas passer de la feuille au plein écran, ce qui la fermerait et la
+  /// rouvrirait ; sous iOS 18, la feuille rouverte ne répondait plus.
+  @State private var remainingFullScreenAtOpening: Bool?
   @State private var basketIsExpanded = false
   @State private var checkTrigger = 0
   @State private var uncheckTrigger = 0
@@ -175,6 +179,9 @@ struct ShoppingView: View {
         session.save(edit, for: target.id)
       }
     }
+    .onChange(of: remainingIsPresented.wrappedValue, initial: true) { _, presented in
+      remainingFullScreenAtOpening = presented ? remainingFullScreen : nil
+    }
     .sheet(isPresented: remainingPresentation(fullScreen: false)) {
       remainingConfirmation
         .presentationDetents([.medium])
@@ -237,7 +244,7 @@ struct ShoppingView: View {
 
   private var remainingConfirmation: some View {
     RemainingItemsSheet(
-      count: session.remainingCount, canCancel: !session.expired, largeText: dynamicTypeSize.isAccessibilitySize,
+      count: session.remainingCount, canCancel: !session.expired, largeText: remainingFullScreen,
       onKeep: { session.finish(keepRemaining: true) }, onDrop: { session.finish(keepRemaining: false) },
       onCancel: { showsRemaining = false }
     )
@@ -246,8 +253,13 @@ struct ShoppingView: View {
 
   private func remainingPresentation(fullScreen: Bool) -> Binding<Bool> {
     Binding(
-      get: { remainingIsPresented.wrappedValue && dynamicTypeSize.isAccessibilitySize == fullScreen },
+      get: { remainingIsPresented.wrappedValue && remainingFullScreen == fullScreen },
       set: { remainingIsPresented.wrappedValue = $0 })
+  }
+
+  /// Plein écran en texte d'accessibilité, selon la taille au moment de l'ouverture.
+  private var remainingFullScreen: Bool {
+    remainingFullScreenAtOpening ?? dynamicTypeSize.isAccessibilitySize
   }
 
   private var remainingIsPresented: Binding<Bool> {
