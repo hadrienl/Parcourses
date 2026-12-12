@@ -151,6 +151,15 @@ struct KitchenContrastTests {
     }
   }
 
+  /// Légende de l'en-tête de recette (#202, lot 3) : sur `photoBackdrop` en clair, sur `band` en sombre.
+  @Test(arguments: 0..<4) func recipeHeaderCaptionIsReadable(appearance: Int) {
+    let traits = Self.traits(appearance)
+    let minimum = Self.appearances[appearance].1 == .high ? 7.0 : 4.5
+    let background = traits.userInterfaceStyle == .dark ? Kitchen.band : Kitchen.photoBackdrop
+    let ratio = Self.contrast(Self.resolve(Kitchen.inkMuted, traits), Self.resolve(background, traits))
+    #expect(ratio >= minimum, "inkMuted sous la vignette : \(ratio)")
+  }
+
   /// Contours : flèches de semaine et « Soirée libre » (canvas), cartes (card), jour d'aujourd'hui vide de la bande
   /// de la semaine (pointillé `onAccent` sur `accent`, #202 lot 3).
   @Test(arguments: 0..<4) func outlinesAreVisible(appearance: Int) {
