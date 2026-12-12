@@ -46,6 +46,28 @@ private val MarketTypography =
         quantity = TicketType.quantity.copy(fontFamily = FontFamily.SansSerif),
     )
 
+/**
+ * Typographie Material de Marché : graisses du ticket conservées (titres et totaux forts, comme `.heavy` sur iOS),
+ * police proportionnelle du système à la place du mono.
+ */
+private val MarketMaterialTypography: Typography =
+    ParcoursesTypography.run {
+        copy(
+            displayLarge = displayLarge.copy(fontFamily = FontFamily.SansSerif),
+            displayMedium = displayMedium.copy(fontFamily = FontFamily.SansSerif),
+            displaySmall = displaySmall.copy(fontFamily = FontFamily.SansSerif),
+            headlineLarge = headlineLarge.copy(fontFamily = FontFamily.SansSerif),
+            headlineMedium = headlineMedium.copy(fontFamily = FontFamily.SansSerif),
+            headlineSmall = headlineSmall.copy(fontFamily = FontFamily.SansSerif),
+            titleLarge = titleLarge.copy(fontFamily = FontFamily.SansSerif),
+            titleMedium = titleMedium.copy(fontFamily = FontFamily.SansSerif),
+            titleSmall = titleSmall.copy(fontFamily = FontFamily.SansSerif),
+            bodyLarge = bodyLarge.copy(fontFamily = FontFamily.SansSerif),
+            bodyMedium = bodyMedium.copy(fontFamily = FontFamily.SansSerif),
+            bodySmall = bodySmall.copy(fontFamily = FontFamily.SansSerif),
+        )
+    }
+
 val Ticket.type: ListSurfaceTypography
     @Composable @ReadOnlyComposable
     get() = LocalListSurfaceTypography.current
@@ -131,7 +153,7 @@ fun ListSurface(
     ) {
         MaterialTheme(
             colorScheme = colors.toColorScheme(darkTheme),
-            typography = if (market) Typography() else ParcoursesTypography,
+            typography = if (market) MarketMaterialTypography else ParcoursesTypography,
             content = content,
         )
     }
