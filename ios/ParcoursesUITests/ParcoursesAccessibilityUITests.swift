@@ -760,8 +760,14 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let sheet = app.descendants(matching: .any)["recipeDetail"]
     // Cherché dans la feuille seule : l'écran Menus dessous affiche aussi « 2 parts » (carte du repas), et la requête
     // ambiguë n'était jamais « hittable » quand les animations sont coupées (#201) ; les gestes fermaient la feuille.
+    // Puce « 2 parts » (un seul élément) : son cadre, pas `isHittable`, que XCUI ne sait pas calculer pour elle en AX5
+    // (« Failed to determine hittability »).
     let top = sheet.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "2 parts")).firstMatch
-    for _ in 0..<6 where sheet.exists && !(top.exists && top.isHittable) { sheet.swipeDown(velocity: .slow) }
+    let bar = app.navigationBars.firstMatch
+    let shown = {
+      top.exists && top.frame.minY >= bar.frame.maxY && top.frame.maxY <= app.windows.firstMatch.frame.maxY
+    }
+    for _ in 0..<6 where sheet.exists && !shown() { sheet.swipeDown(velocity: .slow) }
     // Un geste de trop vers le bas ferme la feuille : l'audit passerait alors sur l'écran Menus.
     XCTAssertTrue(sheet.exists, "feuille de recette fermée avant l'audit")
     audit(app, "recette\(suffix)", modal: true)
