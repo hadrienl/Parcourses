@@ -1,9 +1,19 @@
 import SwiftUI
 
-/// Accueil (#202, lot 2, direction « Marché ») : en-tête du jour, plat du soir et semaine (menus d'un compte e-mail),
-/// courses en cours, puis les listes : état vide, création, renommage, suppression. Racine de la pile, inchangée.
+/// Rôle de l'écran des listes dans la racine à onglets (#212).
+enum ListsRole {
+  /// Onglet Aujourd'hui : en-tête du jour, menus, courses en cours, puis les listes.
+  case today
+  /// Onglet Listes : le répertoire complet.
+  case lists
+}
+
+/// Racine des onglets Aujourd'hui et Listes (#212), direction « Marché » (#202). Aujourd'hui : en-tête du jour, plat du
+/// soir et semaine (menus d'un compte e-mail), courses en cours, puis les listes. Listes : les invitations et toutes les
+/// listes. Dans les deux : état vide, création, renommage, suppression, partage.
 struct ListsView: View {
   @State private var model: ListsModel
+  let role: ListsRole
   let onOpen: (UUID) -> Void
   /// « Invitations (n) » : écran des invitations reçues.
   let onInvitations: () -> Void
@@ -12,30 +22,26 @@ struct ListsView: View {
   @State private var renaming: ListSummary?
   @State private var nameInput = ""
   var menusModel: MenusModel?
-  /// Feuille Menus ouverte, sur la semaine ou sur la vue d'un jour (#202, lot 3).
-  @State private var menusRoute: MenusRoute?
-  /// Plat du soir ouvert depuis la carte « Ce soir », en cuisine.
-  @State private var cooking: MenuEntry?
   /// Hauteur du contenu de la carte des listes, qui ne défile pas d'elle-même.
   @State private var listsHeight: CGFloat = 0
   /// Hauteur du contenu de la carte des courses en cours, une `List` d'une ligne elle aussi.
   @State private var currentHeight: CGFloat = 0
-  @State private var showsAbout = false
-  @State private var showsAccount = false
-  @State private var signIn: AccountLink?
-  /// Absent sans serveur : aucune entrée de connexion.
+  /// Absent sans serveur.
   @Environment(AccountSession.self) private var account: AccountSession?
+  /// Menus, jours et recettes de l'accueil s'ouvrent dans l'onglet Menus. Absente dans les aperçus.
+  @Environment(AppNavigation.self) private var navigation: AppNavigation?
   @Environment(SharingCenter.self) private var sharing: SharingCenter?
   /// Feuille « Membres » d'une liste partagée avec moi, ouverte par « Quitter la liste ».
   @State private var members: ShareListModel?
 
   init(
-    model: ListsModel, onOpen: @escaping (UUID) -> Void,
+    model: ListsModel, role: ListsRole = .lists, onOpen: @escaping (UUID) -> Void,
     onInvitations: @escaping () -> Void = {
       // Sans écran d'invitations : aperçus et tests.
     }
   ) {
     _model = State(initialValue: model)
+    self.role = role
     self.onOpen = onOpen
     self.onInvitations = onInvitations
   }
@@ -45,69 +51,17 @@ struct ListsView: View {
       .scrollContentBackground(.hidden)
       .background(Kitchen.canvas)
       .tint(Kitchen.accent)
-      // Titre gardé pour la pile (retour depuis une liste), masqué en tête : l'en-tête du jour le remplace.
-      .navigationTitle("Mes listes")
-      .navigationBarTitleDisplayMode(.inline)
+      .navigationTitle(role == .today ? "Aujourd'hui" : "Mes listes")
+      .navigationBarTitleDisplayMode(role == .today ? .inline : .large)
       .toolbar {
-        ToolbarItem(placement: .principal) {
-          Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
-        }
-        // Bouton compte, visible dans tous les états (#108).
-        if let account, account.isAvailable {
-          ToolbarItem(placement: .topBarLeading) { accountButton(account) }
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-          if menusModel != nil {
-            Button("Menus", systemImage: "calendar") { menusRoute = .week }
-              .accessibilityIdentifier("menusCalendar")
-          }
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-          Button("À propos", systemImage: "info.circle") { showsAbout = true }
-            .accessibilityIdentifier("about")
-        }
-      }
-      .onChange(of: account?.kind) { _, _ in
-        closeMenus()
-        loadMenus()
-      }
-      .onChange(of: account?.isSigningOut) { _, active in if active == true { closeMenus() } }
-      .onReceive(NotificationCenter.default.publisher(for: .accountDeletionDidBegin)) { _ in closeMenus() }
-      .sheet(item: $menusRoute) { route in
-        if let menusModel {
-          MenusView(model: menusModel, route: route) { id in
-            menusRoute = nil
-            onOpen(id)
+        // Accueil : titre masqué en tête, l'en-tête du jour le remplace.
+        if role == .today {
+          ToolbarItem(placement: .principal) {
+            Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
           }
         }
       }
-      .sheet(item: $cooking) { entry in
-        RecipeDetail(
-          entry: entry, mode: .cooking, store: menusModel?.progressStore,
-          upNext: menusModel.flatMap {
-            MenuWeek.next(after: entry, in: $0.snapshot, today: HomeSummary.dayString(.now))
-          },
-          backTitle: "Retour à l'accueil"
-        ) { cooking = $0 }
-      }
-      .sheet(isPresented: $showsAbout) { AboutView() }
-      .sheet(isPresented: $showsAccount) {
-        if let account { AccountView(account: account) }
-      }
-      // Déconnexion interrompue au lancement, ou feuille fermée : l'alerte et le voile viennent ici. Une feuille
-      // ouverte (Compte, À propos) les porte elle-même.
-      .signOutFailurePresentation(account, isHidden: showsAccount || showsAbout)
-      .overlay {
-        if account?.isSigningOut == true, !showsAccount, !showsAbout { SignOutVeil() }
-      }
-      .sheet(item: $signIn) { link in
-        AccountSignInView(link: link) { Task { await account?.linkDidFinish() } }
-      }
-      .safeAreaInset(edge: .top) {
-        if let account, account.needsSignIn, !account.isSignOutPending {
-          SessionLostBanner(account: account) { signIn = account.makeLink() }
-        }
-      }
+      .onChange(of: account?.kind) { _, _ in loadMenus() }
       .safeAreaInset(edge: .bottom) { createButton }
       .opaqueBottomBar()
       // Relancé à chaque retour sur l'écran, pour des compteurs à jour.
@@ -146,49 +100,6 @@ struct ListsView: View {
       }
   }
 
-  /// Anonyme : « Se connecter » ouvre la liaison ou la connexion (#87, écran 4). Compte e-mail : la pastille de
-  /// l'initiale ouvre l'écran Compte. Tant qu'une déconnexion attend sa purge, le bouton reste visible mais inactif :
-  /// seul « Réessayer » est proposé.
-  @ViewBuilder private func accountButton(_ account: AccountSession) -> some View {
-    switch AccountEntry.of(kind: account.kind, displayName: account.displayName) {
-    case .signIn:
-      Button {
-        signIn = account.makeLink()
-      } label: {
-        Label("Se connecter", systemImage: "person.crop.circle").labelStyle(.titleAndIcon)
-      }
-      .disabled(account.isSignOutPending)
-      .accessibilityIdentifier("signIn")
-    case .account(let initial):
-      let label = AccountEntry.accountLabel(displayName: account.displayName, needsSignIn: account.needsSignIn)
-      Button {
-        showsAccount = true
-      } label: {
-        // Même pastille que celles des membres (maquette, « Avatars »), dessinée : la barre ne suit pas Dynamic Type.
-        Group {
-          if let initial {
-            BarAvatarStack(labels: [initial])
-          } else {
-            Image(systemName: "person.crop.circle.fill").font(.title2).foregroundStyle(Palette.accent)
-          }
-        }
-        .frame(minWidth: 44, minHeight: 44)
-        .contentShape(Rectangle())
-        // Style simple : l'état inactif ne se voit pas de lui-même.
-        .opacity(account.isSignOutPending ? 0.38 : 1)
-      }
-      .buttonStyle(.plain)
-      .disabled(account.isSignOutPending)
-      .accessibilityLabel(label)
-      .accessibilityHint("Ouvre votre compte")
-      // Visionneuse de grand contenu (appui long), comme les boutons système de la barre.
-      .accessibilityShowsLargeContentViewer {
-        Label(label, systemImage: "person.crop.circle")
-      }
-      .accessibilityIdentifier("account")
-    }
-  }
-
   private var removalMessage: String? {
     guard let removed = sharing?.removedLists.first else { return nil }
     return "\(SharingFormat.removedTitle(removed.listName)). Elle a été retirée de cet appareil."
@@ -208,51 +119,12 @@ struct ListsView: View {
   /// lignes des listes et la carte des courses en cours sont dans une `List` (balayage natif « Supprimer »), sans
   /// défilement propre et à la hauteur de son contenu : toutes ses cellules restent dans son cadre.
   private var content: some View {
-    let now = Date.now
-    return ScrollView {
+    ScrollView {
       VStack(alignment: .leading, spacing: Space.s) {
-        HomeHeader(date: now)
-          .padding(.top, Space.xs)
-        if let menus = menusSnapshot {
-          let today = HomeSummary.dayString(now)
-          TonightCard(
-            dishes: HomeSummary.tonight(in: menus.snapshot, calendarId: menus.selected, day: today),
-            onCook: { cooking = $0 }, onMenus: { menusRoute = .week },
-            onTomorrow: { menusRoute = .day(HomeSummary.tomorrow(after: now)) }
-          )
-          .kitchenCard()
-          HomeSectionTitle(title: "Cette semaine") {
-            Button("Menus") { menusRoute = .week }
-              .font(.subheadline.weight(.semibold))
-              .foregroundStyle(Kitchen.accent)
-              .frame(minHeight: TicketMetrics.touchMin)
-              .contentShape(Rectangle())
-              .accessibilityLabel("Ouvrir les menus")
-              .accessibilityIdentifier("homeMenus")
-          }
-          .padding(.top, Space.xs)
-          WeekStrip(
-            days: HomeSummary.week(containing: now, snapshot: menus.snapshot, calendarId: menus.selected),
-            onDay: { menusRoute = .day($0) }
-          )
-          .kitchenCard()
-          // Carnet de recettes (#202, lot 3) : toutes les recettes des menus.
-          Button {
-            menusRoute = .recipes
-          } label: {
-            KitchenButtonLabel(title: "Carnet de recettes", systemImage: "book")
-          }
-          .kitchenButton(.tonal)
-          .accessibilityIdentifier("homeRecipes")
+        switch role {
+        case .today: today
+        case .lists: listsCard.padding(.top, Space.xs)
         }
-        if let current = HomeSummary.currentShopping(model.lists) {
-          HomeSectionTitle(title: "Courses en cours")
-            .padding(.top, Space.xs)
-          currentShoppingCard(current)
-        }
-        HomeSectionTitle(title: "Mes listes")
-          .padding(.top, Space.xs)
-        listsCard
       }
       .padding(.horizontal, Space.m)
       .padding(.bottom, Space.m)
@@ -277,7 +149,46 @@ struct ListsView: View {
     }
   }
 
-  /// Carte des listes.
+  /// Accueil : jour, menus (ouverts dans l'onglet Menus), courses en cours, puis les listes.
+  @ViewBuilder private var today: some View {
+    let now = Date.now
+    HomeHeader(date: now)
+      .padding(.top, Space.xs)
+    if let menus = menusSnapshot {
+      let today = HomeSummary.dayString(now)
+      TonightCard(
+        dishes: HomeSummary.tonight(in: menus.snapshot, calendarId: menus.selected, day: today),
+        onCook: { navigation?.cook($0) }, onMenus: { navigation?.openWeek() },
+        onTomorrow: { navigation?.openDay(HomeSummary.tomorrow(after: now)) }
+      )
+      .kitchenCard()
+      HomeSectionTitle(title: "Cette semaine") {
+        Button("Menus") { navigation?.openWeek() }
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(Kitchen.accent)
+          .frame(minHeight: TicketMetrics.touchMin)
+          .contentShape(Rectangle())
+          .accessibilityLabel("Ouvrir les menus")
+          .accessibilityIdentifier("homeMenus")
+      }
+      .padding(.top, Space.xs)
+      WeekStrip(
+        days: HomeSummary.week(containing: now, snapshot: menus.snapshot, calendarId: menus.selected),
+        onDay: { navigation?.openDay($0) }
+      )
+      .kitchenCard()
+    }
+    if let current = HomeSummary.currentShopping(model.lists) {
+      HomeSectionTitle(title: "Courses en cours")
+        .padding(.top, Space.xs)
+      currentShoppingCard(current)
+    }
+    HomeSectionTitle(title: "Mes listes")
+      .padding(.top, Space.xs)
+    listsCard
+  }
+
+  /// Carte des listes : `List` simple, sans défilement, haute de tout son contenu.
   private var listsCard: some View {
     cardList(height: $listsHeight) {
       invitationsEntry
@@ -435,15 +346,10 @@ struct ListsView: View {
     .background(Kitchen.canvas.ignoresSafeArea(edges: .bottom).allowsHitTesting(false))
   }
 
-  private func closeMenus() {
-    menusRoute = nil
-    cooking = nil
-  }
-
   /// Menus de l'accueil : relus à l'arrivée, à chaque synchronisation et au changement de compte. Pas pour un compte
-  /// anonyme, qui n'en a pas.
+  /// anonyme, qui n'en a pas, ni pour l'onglet Listes, qui ne les montre pas.
   private func loadMenus() {
-    guard let menusModel, account?.kind != .anonymous else { return }
+    guard role == .today, let menusModel, account?.kind != .anonymous else { return }
     Task { await menusModel.load() }
   }
 

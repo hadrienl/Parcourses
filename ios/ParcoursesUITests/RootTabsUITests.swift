@@ -1,0 +1,111 @@
+import XCTest
+
+/// Racine à quatre onglets (#212) : chaque onglet garde sa place, une liste ouverte depuis l'accueil passe sur Listes,
+/// la barre d'onglets s'efface sous le clavier et en mode courses. Menus en mémoire de `UITestSharingGateway`
+/// (`PARCOURSES_TEST_MENUS` : « Spaghetti bolognaise » aujourd'hui, « Gratin de courgettes » demain).
+nonisolated final class RootTabsUITests: ParcoursesUITestCase {
+  /// Un jour ouvert dans Menus et une recherche dans Recettes sont retrouvés après un passage par Listes ; toucher
+  /// l'onglet déjà choisi le ramène à sa racine, comme partout sous iOS.
+  @MainActor
+  func testTabsKeepTheirPlace() {
+    let app = launch(reset: true, settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"])
+    for name in ["Aujourd'hui", "Menus", "Recettes", "Listes"] {
+      XCTAssertTrue(tabButton(name, in: app).waitForExistence(timeout: 15), name)
+    }
+    XCTAssertTrue(tabButton("Aujourd'hui", in: app).isSelected)
+    capture(app, "onglets-accueil")
+
+    // Menus : la vue du jour d'aujourd'hui.
+    openTab("Menus", in: app)
+    let week = app.descendants(matching: .any)["menusWeek"]
+    XCTAssertTrue(week.waitForExistence(timeout: 15))
+    let title = week.descendants(matching: .any).matching(
+      NSPredicate(format: "identifier BEGINSWITH 'menusDay.' AND label CONTAINS %@", "ce soir")
+    ).firstMatch
+    reveal(title, in: app)
+    title.tap()
+    let header = app.descendants(matching: .any)["menuDayHeader"]
+    XCTAssertTrue(header.waitForExistence(timeout: 15))
+
+    // Recettes : une recherche par ingrédient, validée (le clavier se ferme et rend la barre).
+    openTab("Recettes", in: app)
+    let book = app.descendants(matching: .any)["recipeBook"]
+    XCTAssertTrue(book.waitForExistence(timeout: 15))
+    let search = app.searchFields.firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: 15))
+    search.tap()
+    type("emmental\n", into: search, app)
+    XCTAssertTrue(book.buttons["recipeCard.Gratin de courgettes"].waitForExistence(timeout: 10))
+    XCTAssertTrue(book.buttons["recipeCard.Spaghetti bolognaise"].waitForNonExistence(timeout: 10))
+    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+
+    // Listes, puis retour : le jour et la recherche sont restés.
+    openTab("Listes", in: app)
+    XCTAssertTrue(app.navigationBars["Mes listes"].waitForExistence(timeout: 15))
+    openTab("Menus", in: app)
+    XCTAssertTrue(header.waitForExistence(timeout: 15))
+    openTab("Recettes", in: app)
+    XCTAssertTrue(book.buttons["recipeCard.Gratin de courgettes"].waitForExistence(timeout: 10))
+    XCTAssertFalse(book.buttons["recipeCard.Spaghetti bolognaise"].exists)
+
+    // Onglet déjà choisi touché une seconde fois : Menus revient à la semaine.
+    openTab("Menus", in: app)
+    XCTAssertTrue(header.exists)
+    tabButton("Menus", in: app).tap()
+    XCTAssertTrue(header.waitForNonExistence(timeout: 10))
+    XCTAssertTrue(week.waitForExistence(timeout: 10))
+  }
+
+  /// Liste créée depuis l'accueil : elle s'ouvre dans l'onglet Listes. Sous le clavier, la barre d'onglets est hors
+  /// d'atteinte et le champ de saisie reste au-dessus ; clavier fermé (Retour au répertoire), elle revient.
+  @MainActor
+  func testListOpensInListsTabAndKeyboardCoversTabBar() {
+    let app = launch(reset: true)
+    XCTAssertTrue(app.staticTexts["Aucune liste"].waitForExistence(timeout: 15))
+    XCTAssertTrue(tabButton("Listes", in: app).isHittable)
+
+    app.buttons["Nouvelle liste"].tap()
+    let name = app.alerts.textFields.firstMatch
+    XCTAssertTrue(name.waitForExistence(timeout: 15))
+    type("Semaine", into: name, app)
+    let entry = app.textFields["quickEntry"]
+    tap(app.alerts.buttons["Créer"], until: entry)
+    XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 15))
+    XCTAssertTrue(tabButton("Listes", in: app).isSelected)
+
+    focus(entry)
+    let keyboard = app.keyboards.firstMatch
+    XCTAssertTrue(keyboard.waitForExistence(timeout: 15))
+    type("lait\n", into: entry, app)
+    XCTAssertTrue(row(app, "lait", "non coché").waitForExistence(timeout: 15))
+    XCTAssertTrue(keyboard.exists)
+    XCTAssertFalse(tabButton("Listes", in: app).isHittable, "barre d'onglets atteignable sous le clavier")
+    XCTAssertTrue(entry.isHittable)
+    XCTAssertLessThanOrEqual(entry.frame.maxY, keyboard.frame.minY)
+    capture(app, "onglets-clavier")
+
+    // Retour : le répertoire des listes, dans le même onglet ; le clavier se ferme et la barre revient.
+    app.navigationBars.buttons.firstMatch.tap()
+    XCTAssertTrue(app.navigationBars["Mes listes"].waitForExistence(timeout: 15))
+    XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10))
+    XCTAssertTrue(tabButton("Listes", in: app).isSelected)
+    XCTAssertTrue(tabButton("Listes", in: app).isHittable)
+  }
+
+  /// Mode courses en plein écran, sans barre d'onglets ; la fin des courses ramène à la liste, dans l'onglet Listes.
+  @MainActor
+  func testShoppingIsFullScreenWithoutTabBar() {
+    let app = enterShopping(confidenceQ: nil, items: ["lait", "pain"])
+    XCTAssertFalse(tabButton("Listes", in: app).isHittable, "barre d'onglets atteignable en mode courses")
+    capture(app, "onglets-mode-courses")
+
+    app.buttons["finish"].tap()
+    XCTAssertTrue(app.buttons["keepRemaining"].waitForExistence(timeout: 15))
+    app.buttons["keepRemaining"].tap()
+    XCTAssertTrue(app.buttons["closeSummary"].waitForExistence(timeout: 15))
+    app.buttons["closeSummary"].tap()
+    // De retour sur la liste, le champ de saisie reprend le focus : le clavier couvre la barre.
+    XCTAssertTrue(row(app, "lait", "non coché").waitForExistence(timeout: 15))
+    XCTAssertTrue(tabButton("Listes", in: app).isSelected)
+  }
+}

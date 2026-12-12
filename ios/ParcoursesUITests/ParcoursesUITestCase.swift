@@ -58,6 +58,22 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     field.tap()
   }
 
+  /// Bouton d'un onglet de la racine (#212), par son libellé : « Aujourd'hui », « Menus », « Recettes », « Listes ».
+  @MainActor
+  func tabButton(_ name: String, in app: XCUIApplication) -> XCUIElement {
+    app.tabBars.buttons[name].firstMatch
+  }
+
+  /// Sélectionne un onglet de la racine (#212) et attend qu'il le soit.
+  @MainActor
+  func openTab(_ name: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    let tab = tabButton(name, in: app)
+    XCTAssertTrue(tab.waitForExistence(timeout: 15), "onglet « \(name) »", file: file, line: line)
+    tab.tap()
+    expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: tab)
+    waitForExpectations(timeout: 10)
+  }
+
   /// Appuie sur `element` une fois actif, et attend `effect`, au plus `timeout` secondes en tout (#116).
   ///
   /// Trois échecs de la CI iOS 18 montrent un appui sans effet, synthétisé au centre de l'élément, l'app au repos

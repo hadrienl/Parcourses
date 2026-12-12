@@ -673,9 +673,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // Accueil « Marché » (#202) avec ses menus : en-tête, « Ce soir », semaine.
     XCTAssertTrue(app.descendants(matching: .any)["tonightDish"].waitForExistence(timeout: 15))
     audit(app, "accueil\(suffix)")
-    let menus = app.buttons["menusCalendar"]
-    XCTAssertTrue(menus.waitForExistence(timeout: 15))
-    menus.tap()
+    openTab("Menus", in: app)
     let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
     reveal(meal, in: app)
     meal.tap()
@@ -716,9 +714,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let app = launch(
       reset: true, launchArguments: arguments, dark: dark,
       settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"].merging(settings) { $1 })
-    let menus = app.buttons["menusCalendar"]
-    XCTAssertTrue(menus.waitForExistence(timeout: 15))
-    menus.tap()
+    openTab("Menus", in: app)
     let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
     reveal(meal, in: app)
     meal.tap()
@@ -832,7 +828,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   }
 
   /// Écran Menus « Marché » (#202, lot 3) : semaine (cartes de plat, soirée libre), puis vue du jour d'aujourd'hui.
-  /// Feuille modale.
+  /// Onglet Menus (#212).
   @MainActor
   private func auditMenus(
     arguments: [String], suffix: String, dark: Bool = false, settings: [String: String] = [:]
@@ -842,22 +838,20 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       settings: settings.merging(["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"]) { _, new in
         new
       })
-    let menus = app.buttons["menusCalendar"]
-    XCTAssertTrue(menus.waitForExistence(timeout: 15))
-    menus.tap()
+    openTab("Menus", in: app)
     let week = app.descendants(matching: .any)["menusWeek"]
     XCTAssertTrue(week.waitForExistence(timeout: 15))
     XCTAssertTrue(
       week.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
         .waitForExistence(timeout: 15))
-    audit(app, "menus\(suffix)", modal: true)
+    audit(app, "menus\(suffix)")
     let today = week.descendants(matching: .any).matching(
       NSPredicate(format: "identifier BEGINSWITH 'menusDay.' AND label CONTAINS %@", "ce soir")
     ).firstMatch
     reveal(today, in: app)
     today.tap()
     XCTAssertTrue(app.descendants(matching: .any)["menuDayHeader"].waitForExistence(timeout: 15))
-    audit(app, "menus-jour\(suffix)", modal: true)
+    audit(app, "menus-jour\(suffix)")
   }
 
   @MainActor
@@ -885,17 +879,15 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     auditMenus(arguments: [], suffix: "-contraste-sombre", dark: true, settings: Self.increaseContrast)
   }
 
-  /// Écran Menus sans calendrier (#202, lot 3) : illustration, promesse, deux boutons, trois étapes. Feuille modale.
+  /// Écran Menus sans calendrier (#202, lot 3) : illustration, promesse, deux boutons, trois étapes. Onglet (#212).
   @MainActor
   private func auditMenusEmpty(arguments: [String], suffix: String, dark: Bool = false) {
     let app = launch(
       reset: true, launchArguments: arguments, dark: dark,
       settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "empty"])
-    let menus = app.buttons["menusCalendar"]
-    XCTAssertTrue(menus.waitForExistence(timeout: 15))
-    menus.tap()
+    openTab("Menus", in: app)
     XCTAssertTrue(app.staticTexts["Votre semaine en un coup d'œil"].waitForExistence(timeout: 15))
-    audit(app, "menus-vide\(suffix)", modal: true)
+    audit(app, "menus-vide\(suffix)")
   }
 
   @MainActor
@@ -913,7 +905,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     auditMenusEmpty(arguments: [], suffix: "-sombre", dark: true)
   }
 
-  /// Carnet de recettes (#202, lot 3, PR C), ouvert depuis l'accueil : filtres, cartes, recherche. Feuille modale.
+  /// Carnet de recettes (#202, lot 3, PR C), onglet Recettes (#212) : filtres, cartes, recherche.
   @MainActor
   private func auditRecipeBook(
     arguments: [String], suffix: String, dark: Bool = false, settings: [String: String] = [:]
@@ -921,17 +913,14 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let app = launch(
       reset: true, launchArguments: arguments, dark: dark,
       settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"].merging(settings) { $1 })
-    let open = app.buttons["homeRecipes"]
-    XCTAssertTrue(open.waitForExistence(timeout: 15))
-    reveal(open, in: app)
-    open.tap()
+    openTab("Recettes", in: app)
     let book = app.descendants(matching: .any)["recipeBook"]
     XCTAssertTrue(book.waitForExistence(timeout: 15))
     let all = book.buttons["recipeBookFilter.all"]
     reveal(all, in: app)
     all.tap()
     XCTAssertTrue(book.buttons["recipeCard.Spaghetti bolognaise"].waitForExistence(timeout: 15))
-    audit(app, "carnet\(suffix)", modal: true)
+    audit(app, "carnet\(suffix)")
   }
 
   @MainActor

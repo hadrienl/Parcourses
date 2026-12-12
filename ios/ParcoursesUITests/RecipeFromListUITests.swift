@@ -252,14 +252,12 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
   @MainActor
   func testOfflineWithoutCacheSaysRecipesAreUnavailable() {
     let app = enterShoppingWithRecipes(recipes: "offline", menus: "fresh") { app in
-      // Écran Menus ouvert une fois : son cache rattache la liste à un lot.
-      let menus = app.buttons["menusCalendar"]
-      XCTAssertTrue(menus.waitForExistence(timeout: 15))
-      menus.tap()
+      // Onglet Menus ouvert une fois : son cache rattache la liste à un lot.
+      self.openTab("Menus", in: app)
       XCTAssertTrue(
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
           .waitForExistence(timeout: 15))
-      tap(app.buttons["Fermer"].firstMatch, until: app.buttons["menusCalendar"])
+      self.openTab("Aujourd'hui", in: app)
     }
     let unavailable = menuButton(app, "Recettes indisponibles")
     longPress("Tomates, 6", app, until: unavailable)

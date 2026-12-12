@@ -1,0 +1,214 @@
+import SwiftUI
+
+/// Racine (#212) : quatre onglets, Aujourd'hui · Menus · Recettes · Listes, chacun avec sa propre pile. Le choix du
+/// magasin, le mode courses, la carte d'un lien d'invitation, le compte et À propos sont présentés ici, une seule fois,
+/// au-dessus des onglets. Le mode courses est un plein écran : la barre d'onglets n'y paraît pas.
+struct RootView: View {
+  let environment: AppEnvironment
+  @Environment(SharingCenter.self) private var sharing: SharingCenter?
+  @Environment(AccountSession.self) private var account: AccountSession?
+  @State private var navigation = AppNavigation()
+  @State private var chrome = RootChrome()
+  /// Un seul modèle Menus pour l'accueil, Menus et le carnet : même calendrier choisi, mêmes données.
+  @State private var menus: MenusModel
+  /// Liste pour laquelle on choisit le magasin.
+  @State private var pickingFor: PickerRequest?
+  /// Choix fait, en attente de la fermeture de la sheet : deux présentations ne se chevauchent pas.
+  @State private var pendingStart: PendingStart?
+  @State private var session: ShoppingSession?
+  @State private var didResume = false
+  /// Préparation en cours (jusqu'à 3 s) : bloque tout second départ, source de visites en double.
+  @State private var isStarting = false
+
+  init(environment: AppEnvironment) {
+    self.environment = environment
+    _menus = State(initialValue: environment.makeMenusModel())
+  }
+
+  var body: some View {
+    TabView(selection: $navigation.tab) {
+      Tab("Aujourd'hui", systemImage: "house", value: AppTab.today) { todayTab }
+      Tab("Menus", systemImage: "calendar", value: AppTab.menus) {
+        MenusView(model: menus, navigation: navigation)
+      }
+      Tab("Recettes", systemImage: "book", value: AppTab.recipes) {
+        RecipesTab(model: menus, navigation: navigation)
+      }
+      Tab("Listes", systemImage: "list.bullet", value: AppTab.lists) { listsTab }
+        .badge(sharing?.invitations.count ?? 0)
+    }
+    // Onglet choisi à l'accent « Marché » ; les écrans « ticket » (liste, invitations) reprennent le leur.
+    .tint(Kitchen.accent)
+    .environment(navigation)
+    .environment(chrome)
+    .overlay {
+      if isStarting {
+        ZStack {
+          Color.black.opacity(0.2).ignoresSafeArea()
+          ProgressView("Préparation de vos courses…")
+            .padding()
+            .parcoursesGlass(in: RoundedRectangle(cornerRadius: TicketMetrics.radius * 2, style: .continuous))
+        }
+        .accessibilityIdentifier("shoppingPreparation")
+      }
+    }
+    .accountPresentations(account, chrome: chrome)
+    .sheet(item: $pickingFor, onDismiss: beginPendingShopping) { request in
+      StorePickerView(
+        model: environment.makeStorePickerModel { outcome in
+          // Pas `request.listId` : la liste a pu changer d'identifiant pendant le choix.
+          pendingStart = PendingStart(listId: pickingFor?.listId ?? request.listId, outcome: outcome)
+          pickingFor = nil
+        })
+    }
+    // Lien d'invitation ouvert dans l'app : la carte, en feuille. Acceptée, la liste s'ouvre dans l'onglet Listes.
+    .sheet(item: Binding(get: { sharing?.openedLink }, set: { sharing?.openedLink = $0 })) { opened in
+      if let sharing {
+        InvitationLinkSheet(model: sharing.makeCard(token: opened.token), center: sharing) { listId in
+          navigation.openList(listId)
+        }
+      }
+    }
+    // Compte relu (connexion, déconnexion) : canal temps réel et invitations suivent.
+    .onChange(of: account?.kind) {
+      navigation.closeMenusRoutes()
+      Task { await sharing?.foreground() }
+    }
+    .onChange(of: account?.needsSignIn) { Task { await sharing?.foreground() } }
+    .onChange(of: account?.isSigningOut) { _, active in
+      if active == true { navigation.closeAccountRoutes() }
+    }
+    .fullScreenCover(item: $session) { session in
+      ShoppingView(session: session) {
+        self.session = nil
+        // Fin des courses : la liste, dans l'onglet Listes (une visite reprise au lancement partait de l'accueil).
+        navigation.openList(session.listId)
+        // Les écrans déjà ouverts relisent coches, ajouts et retraits.
+        NotificationCenter.default.post(name: .syncDidChangeData, object: nil)
+      }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .accountDeletionDidBegin)) { _ in
+      // Suppression du compte : le mode courses se ferme sans « Terminer », donc sans clore la visite.
+      session = nil
+      pickingFor = nil
+      pendingStart = nil
+      navigation.closeAccountRoutes()
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .syncDidRekeyData)) { notification in
+      guard let remap = IdentifierRemap(notification: notification) else { return }
+      navigation.remap(remap)
+      pickingFor?.listId = remap[pickingFor?.listId ?? UUID()]
+      pendingStart?.listId = remap[pendingStart?.listId ?? UUID()]
+    }
+    .task {
+      guard !didResume else { return }
+      didResume = true
+      isStarting = true
+      session = await environment.resumeShopping()
+      environment.endOrphanActivities(keeping: session?.visitId)
+      isStarting = false
+    }
+  }
+
+  /// Aujourd'hui : en-tête du jour, menus, courses en cours et listes. Ouvrir une liste passe sur l'onglet Listes.
+  private var todayTab: some View {
+    NavigationStack {
+      ListsView(
+        model: environment.makeListsModel(), role: .today, onOpen: { navigation.openList($0) },
+        onInvitations: { navigation.openInvitations() }
+      )
+      .menus(menus)
+      .rootChrome()
+    }
+  }
+
+  /// Listes : le répertoire, puis le détail d'une liste ou les invitations reçues.
+  private var listsTab: some View {
+    NavigationStack(path: $navigation.lists) {
+      ListsView(
+        model: environment.makeListsModel(), role: .lists, onOpen: { navigation.openList($0) },
+        onInvitations: { navigation.openInvitations() }
+      )
+      .rootChrome()
+      .navigationDestination(for: Route.self) { route in
+        switch route {
+        case .invitations:
+          if let sharing {
+            ReceivedInvitationsScreen(center: sharing) { listId in navigation.openList(listId) }
+          }
+        case .list(let id):
+          // L'identifiant vient du modèle, qui suit la liste : celui de la route a pu changer.
+          ListDetailView(model: environment.makeListDetailModel(listId: id)) { listId in
+            guard !isStarting, session == nil, pendingStart == nil else { return }
+            pickingFor = PickerRequest(listId: listId)
+          }
+        }
+      }
+    }
+    // Écrans « ticket » : l'accent du ticket, comme avant les onglets.
+    .tint(Palette.accent)
+  }
+
+  private func beginPendingShopping() {
+    guard let start = pendingStart else { return }
+    pendingStart = nil
+    // Passée en lecture seule (ou retirée) pendant le choix du magasin : pas de courses, l'écran Liste le montre déjà.
+    guard environment.canShop(listId: start.listId) else { return }
+    isStarting = true
+    var storeId: UUID?
+    if case .store(let id) = start.outcome { storeId = id }
+    // Créée avant toute suspension : dès cet instant, la session suit un changement d'identifiant.
+    let prepared = environment.makeSession(listId: start.listId, storeId: storeId)
+    Task {
+      await prepared.start()
+      session = prepared
+      isStarting = false
+    }
+  }
+}
+
+/// Onglet Recettes : le carnet, et la recette en cuisine par-dessus, sans changer d'onglet.
+private struct RecipesTab: View {
+  let model: MenusModel
+  @Bindable var navigation: AppNavigation
+  /// Plats dont toutes les étapes sont cochées sur ce téléphone (« Cuisiné »).
+  @State private var cooked: Set<UUID> = []
+
+  var body: some View {
+    NavigationStack {
+      RecipeBook(model: model, cooked: cooked) { navigation.bookRecipe = $0.id }
+        .rootChrome()
+    }
+    .tint(Kitchen.accent)
+    .task { await model.load() }
+    .onReceive(NotificationCenter.default.publisher(for: .syncDidChangeData)) { _ in Task { await model.load() } }
+    // Révision comprise : une recette modifiée par l'agent perd ses coches, donc « Cuisiné ».
+    .onChange(of: model.snapshot.entries.map { "\($0.id)#\($0.currentRevision)" }, initial: true) { _, _ in
+      refreshCooked()
+    }
+    // La feuille couvre la barre d'onglets : pendant la recette, pas d'onglets.
+    .sheet(item: recipe(model, $navigation.bookRecipe), onDismiss: refreshCooked) {
+      RecipeDetail(
+        entry: $0, mode: .cooking, store: model.progressStore,
+        upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(.now)),
+        backTitle: "Retour au carnet"
+      ) { navigation.bookRecipe = $0.id }
+    }
+    .recipeGoneNotice(model, $navigation.bookRecipe)
+  }
+
+  private func refreshCooked() {
+    cooked = model.progressStore?.cookedEntryIds(model.snapshot.entries) ?? []
+  }
+}
+
+private struct PickerRequest: Identifiable {
+  /// Distinct de `listId` : un changement d'identifiant de la liste ne doit pas rouvrir la sheet.
+  let id = UUID()
+  var listId: UUID
+}
+
+private struct PendingStart {
+  var listId: UUID
+  let outcome: StorePickerOutcome
+}

@@ -19,9 +19,7 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
   /// Ouvre la recette du jour depuis l'écran Menus.
   @MainActor
   private func openRecipe(_ app: XCUIApplication) {
-    let menus = app.buttons["menusCalendar"]
-    XCTAssertTrue(menus.waitForExistence(timeout: 15))
-    menus.tap()
+    openTab("Menus", in: app)
     openRecipeFromMenus(app)
   }
 
