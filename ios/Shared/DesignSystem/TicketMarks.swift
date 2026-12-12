@@ -13,15 +13,17 @@ enum BeadState: Equatable {
 
 /// Perle d'un article sur le fil.
 struct Bead: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let state: BeadState
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     let size = state == .next ? TicketMetrics.beadNext : TicketMetrics.bead
     Circle()
-      .fill(state == .done ? Palette.thread : Palette.paper)
+      .fill(state == .done ? theme.thread : theme.paper)
       .overlay {
-        Circle().strokeBorder(state == .idle ? Palette.threadIdle : Palette.thread, lineWidth: TicketMetrics.beadRing)
+        Circle().strokeBorder(state == .idle ? theme.threadIdle : theme.thread, lineWidth: TicketMetrics.beadRing)
       }
       .frame(width: size, height: size)
       .animation(Motion.check(reduced: reduceMotion), value: state)
@@ -30,13 +32,15 @@ struct Bead: View {
 
 /// Nœud d'un rayon sur le fil : icône au trait dans un anneau, à la couleur du rayon.
 struct AisleNode: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let aisleId: String
   @Environment(\.colorSchemeContrast) private var contrast
 
   var body: some View {
     let color = AisleStyle.color(aisleId)
     Circle()
-      .fill(Palette.paper)
+      .fill(theme.paper)
       .overlay {
         Circle().strokeBorder(color, lineWidth: contrast == .increased ? 2 : TicketMetrics.aisleNodeRing)
       }

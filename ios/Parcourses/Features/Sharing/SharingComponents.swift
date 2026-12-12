@@ -3,6 +3,9 @@ import SwiftUI
 /// Avatar d'un membre : initiale en chasse fixe sur le bord du papier, cercle (jeton `sharing.avatar`). Décoratif : le
 /// prénom passe dans le libellé du bouton ou de la ligne.
 struct MemberAvatar: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
+  private var resolvedStyle: AvatarStyle { theme == .market ? .kitchen : style }
   let label: String
   var size: CGFloat = 28
   /// Anneau couleur papier qui sépare les pastilles empilées.
@@ -20,15 +23,15 @@ struct MemberAvatar: View {
     Text(label)
       .font(
         scalesWithText
-          ? .system(.subheadline, design: .monospaced).weight(.bold)
-          : .system(size: size * 0.43, weight: .bold, design: .monospaced)
+          ? .system(.subheadline, design: theme.fontDesign).weight(.bold)
+          : .system(size: size * 0.43, weight: .bold, design: theme.fontDesign)
       )
-      .foregroundStyle(style.text)
+      .foregroundStyle(resolvedStyle.text)
       .lineLimit(1)
       .minimumScaleFactor(scalesWithText ? 1 : 0.6)
       .frame(width: side, height: side)
-      .background(style.fill, in: Circle())
-      .overlay { if ring { Circle().strokeBorder(style.ring, lineWidth: 2) } }
+      .background(resolvedStyle.fill, in: Circle())
+      .overlay { if ring { Circle().strokeBorder(resolvedStyle.ring, lineWidth: 2) } }
       .accessibilityHidden(true)
   }
 }
@@ -70,6 +73,8 @@ struct AvatarStack: View {
 /// sait pas situer sur iOS 18. Décoratives : le bouton porte le libellé lu (« Membres : Léa, Tom et vous… ») et
 /// montre la visionneuse de grand contenu (appui long), comme les boutons système de la barre.
 struct BarAvatarStack: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let labels: [String]
   var size: CGFloat = 28
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -85,11 +90,11 @@ struct BarAvatarStack: View {
     Canvas { context, _ in
       for (index, label) in shown.enumerated() {
         let circle = CGRect(x: CGFloat(index) * step, y: 0, width: size, height: size)
-        context.fill(Path(ellipseIn: circle), with: .color(Palette.paperEdge))
-        context.stroke(Path(ellipseIn: circle.insetBy(dx: 1, dy: 1)), with: .color(Palette.paper), lineWidth: 2)
+        context.fill(Path(ellipseIn: circle), with: .color(theme.paperEdge))
+        context.stroke(Path(ellipseIn: circle.insetBy(dx: 1, dy: 1)), with: .color(theme.paper), lineWidth: 2)
         let text = context.resolve(
-          Text(label).font(.system(size: size * 0.43, weight: .bold, design: .monospaced))
-            .foregroundStyle(Palette.ink))
+          Text(label).font(.system(size: size * 0.43, weight: .bold, design: theme.fontDesign))
+            .foregroundStyle(theme.ink))
         context.draw(text, at: CGPoint(x: circle.midX, y: circle.midY))
       }
     }
@@ -102,22 +107,26 @@ struct BarAvatarStack: View {
 /// Dynamic Type : style de texte `caption2` pour l'initiale, cercle à l'échelle du même style. Décorative : le prénom
 /// est dans le libellé lu de la ligne.
 struct AuthorMark: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let initial: String
   @ScaledMetric(relativeTo: .caption2) private var side: CGFloat = 20
 
   var body: some View {
     Text(initial)
-      .font(.system(.caption2, design: .monospaced).weight(.bold))
-      .foregroundStyle(Palette.inkMuted)
+      .font(.system(.caption2, design: theme.fontDesign).weight(.bold))
+      .foregroundStyle(theme.inkMuted)
       .lineLimit(1)
       .frame(width: side, height: side)
-      .overlay { Circle().strokeBorder(Palette.inkMuted, lineWidth: 1) }
+      .overlay { Circle().strokeBorder(theme.inkMuted, lineWidth: 1) }
       .accessibilityHidden(true)
   }
 }
 
 /// Badge « PARTAGÉE » ou « LECTURE SEULE » (jeton `sharing.badge`).
 struct SharingBadge: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   enum Kind {
     case shared
     case readOnly
@@ -128,19 +137,21 @@ struct SharingBadge: View {
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
     Label(kind == .shared ? "Partagée" : "Lecture seule", systemImage: kind == .shared ? "person.2" : "eye")
-      .font(.system(.caption2, design: .monospaced).weight(.bold))
+      .font(.system(.caption2, design: theme.fontDesign).weight(.bold))
       .textCase(.uppercase)
       .tracking(0.8)
-      .foregroundStyle(kind == .shared ? Palette.accent : Palette.ink)
+      .foregroundStyle(kind == .shared ? theme.accent : theme.ink)
       .padding(.horizontal, 6)
       .padding(.vertical, 4)
-      .background(kind == .shared ? Color.clear : Palette.paperEdge, in: shape)
-      .overlay { if kind == .shared { shape.strokeBorder(Palette.accent, lineWidth: 1) } }
+      .background(kind == .shared ? Color.clear : theme.paperEdge, in: shape)
+      .overlay { if kind == .shared { shape.strokeBorder(theme.accent, lineWidth: 1) } }
   }
 }
 
 /// Encart d'avertissement (e-mail non parti, autre adresse, accès abaissé) : fond `cautionFill`, filet `caution`.
 struct CautionCard<Content: View>: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   @ViewBuilder let content: Content
 
   var body: some View {
@@ -148,22 +159,24 @@ struct CautionCard<Content: View>: View {
     VStack(alignment: .leading, spacing: Space.xs) {
       content
     }
-    .foregroundStyle(Palette.ink)
+    .foregroundStyle(theme.ink)
     .padding(Space.m)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Palette.Sharing.cautionFill, in: shape)
-    .overlay { shape.strokeBorder(Palette.Sharing.caution, lineWidth: 1) }
+    .background(theme.cautionFill, in: shape)
+    .overlay { shape.strokeBorder(theme.caution, lineWidth: 1) }
   }
 }
 
 /// Message bref, en papier au-dessus du bas de l'écran ; disparaît seul et s'annonce à VoiceOver.
 struct SharingToast: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let message: String
 
   var body: some View {
     Text(message)
       .font(.callout)
-      .foregroundStyle(Palette.ink)
+      .foregroundStyle(theme.ink)
       .multilineTextAlignment(.center)
       .fixedSize(horizontal: false, vertical: true)
       .padding(.horizontal, Space.m)

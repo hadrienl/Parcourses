@@ -178,6 +178,8 @@ final class ThreadTrackModel {
 /// Le trait : une ligne verticale à abscisse fixe, parcourue (accent) jusqu'à la perle suivante, puis à parcourir.
 /// Décoratif pour VoiceOver.
 private struct ThreadTrack: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let model: ThreadTrackModel
   let path: ThreadPath
   @Environment(\.colorSchemeContrast) private var contrast
@@ -188,8 +190,8 @@ private struct ThreadTrack: View {
     // soit le sens d'écriture (sinon SwiftUI retournerait la forme une seconde fois).
     ZStack {
       if let x = model.trackX, let segments = model.segments(for: path) {
-        TrackSegment(from: segments.top, to: segments.junction, x: x, width: width).fill(Palette.thread)
-        TrackSegment(from: segments.junction, to: segments.bottom, x: x, width: width).fill(Palette.threadIdle)
+        TrackSegment(from: segments.top, to: segments.junction, x: x, width: width).fill(theme.thread)
+        TrackSegment(from: segments.junction, to: segments.bottom, x: x, width: width).fill(theme.threadIdle)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -288,16 +290,18 @@ struct ThreadRow<Marker: View, Lane: View>: View {
 /// Titre d'un rayon : capitales espacées en couleur secondaire, la couleur du rayon restant sur le nœud.
 /// VoiceOver lit le libellé tel quel (pas les capitales, épelées sinon).
 struct AisleTitle: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let title: String
   /// Lecture VoiceOver, si elle diffère du titre (nombre d'articles).
   var accessibilityLabel: String?
 
   var body: some View {
     Text(title)
-      .font(TicketFont.aisle)
-      .tracking(TicketFont.aisleTracking)
+      .font(theme.aisle)
+      .tracking(theme.aisleTracking)
       .textCase(.uppercase)
-      .foregroundStyle(Palette.inkMuted)
+      .foregroundStyle(theme.inkMuted)
       .fixedSize(horizontal: false, vertical: true)
       .accessibilityLabel(Text(accessibilityLabel ?? title))
   }
@@ -305,6 +309,8 @@ struct AisleTitle: View {
 
 /// Filet pointillé du ticket (sous l'en-tête, points de conduite entre l'article et sa quantité).
 struct DottedRule: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   var dash: [CGFloat] = [1, 3]
   var lineWidth: CGFloat = 1
 
@@ -316,7 +322,7 @@ struct DottedRule: View {
         path.move(to: CGPoint(x: 0, y: lineWidth / 2))
         path.addLine(to: CGPoint(x: proxy.size.width, y: lineWidth / 2))
       }
-      .stroke(Palette.inkMuted, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, dash: dash))
+      .stroke(theme.inkMuted, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, dash: dash))
     }
     .frame(height: lineWidth)
     .accessibilityHidden(true)

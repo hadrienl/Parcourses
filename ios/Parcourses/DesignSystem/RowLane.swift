@@ -45,6 +45,8 @@ struct LaneAction {
 /// l'élément d'accessibilité du contenu : `app.buttons["Supprimer"]` le trouve, une seule fois. Le glisser n'est
 /// jamais la seule voie : la ligne propose la même action à VoiceOver.
 struct RowLane<Content: View>: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   /// Identifiant de la ligne, comparé à `openId`.
   let id: String
   /// Ligne ouverte de la liste : une seule à la fois.
@@ -72,11 +74,11 @@ struct RowLane<Content: View>: View {
 
   var body: some View {
     content
-      .background(Palette.paper)
+      .background(theme.paper)
       // Une seule source animée : le décalage. Le contenu et le bouton en dérivent à chaque image (`LaneSlide`).
       .modifier(
         LaneSlide(
-          offset: currentOffset, action: action, actionWidth: actionWidth,
+          offset: currentOffset, action: action, actionWidth: actionWidth, labelColor: theme.inkMuted,
           fullSwipeWidth: action?.allowsFullSwipe == true && laneWidth > 0
             ? laneWidth * LaneMotion.fullSwipeShare : nil
         ) {
@@ -194,6 +196,7 @@ nonisolated private struct LaneSlide: ViewModifier, Animatable {
   var offset: CGFloat
   let action: LaneAction?
   let actionWidth: CGFloat
+  let labelColor: Color
   /// Seuil du glisser complet, s'il est permis : au-delà, la capsule s'étire, pictogramme contre le contenu.
   let fullSwipeWidth: CGFloat?
   let perform: () -> Void
@@ -273,7 +276,7 @@ nonisolated private struct LaneSlide: ViewModifier, Animatable {
         }
       Text(action.title)
         .font(.footnote)
-        .foregroundStyle(Palette.inkMuted)
+        .foregroundStyle(labelColor)
         .lineLimit(1)
         .minimumScaleFactor(0.5)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)

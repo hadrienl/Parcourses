@@ -3,6 +3,8 @@ import SwiftUI
 /// Carte d'une invitation reçue (maquette, écran 5) : « Hadrien vous invite à « Courses de la semaine » », accès et
 /// échéance, puis Refuser / Accepter. Lue comme un seul élément, suivi des deux boutons.
 struct InvitationCard: View {
+  private let theme = ListSurfaceTheme.market
+
   @State var model: InvitationCardModel
   /// Liste acceptée et descendue : à ouvrir.
   let onOpen: (UUID) -> Void
@@ -18,22 +20,26 @@ struct InvitationCard: View {
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
+    surface.marketListSurface()
+  }
+
+  @ViewBuilder private var surface: some View {
     let shape = RoundedRectangle(cornerRadius: TicketMetrics.radius * 2, style: .continuous)
     VStack(alignment: .leading, spacing: Space.s) {
       if showsSectionTitle {
         Text("Invitation")
-          .font(TicketFont.aisle)
-          .tracking(TicketFont.aisleTracking)
+          .font(theme.aisle)
+          .tracking(theme.aisleTracking)
           .textCase(.uppercase)
-          .foregroundStyle(Palette.inkMuted)
+          .foregroundStyle(theme.inkMuted)
           .accessibilityHidden(true)
       }
       content
     }
     .padding(Space.m)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Palette.paper, in: shape)
-    .overlay { shape.strokeBorder(Palette.accent, lineWidth: 1.5) }
+    .background(theme.paper, in: shape)
+    .overlay { shape.strokeBorder(theme.accent, lineWidth: 1.5) }
     .task { if model.phase == .loading { await model.load() } }
     .alert("Refuser l'invitation ?", isPresented: $confirmsDecline) {
       Button("Annuler", role: .cancel) { confirmsDecline = false }
@@ -52,7 +58,7 @@ struct InvitationCard: View {
     case .accepting:
       HStack(spacing: Space.s) {
         ProgressView()
-        Text("Ouverture de la liste…").foregroundStyle(Palette.ink)
+        Text("Ouverture de la liste…").foregroundStyle(theme.ink)
       }
       .frame(minHeight: 50)
       .onAppear { AccessibilityNotification.Announcement("Ouverture de la liste…").post() }
@@ -77,7 +83,7 @@ struct InvitationCard: View {
         Label {
           Text("Cette invitation était pour une autre adresse").bold().accessibilityAddTraits(.isHeader)
         } icon: {
-          Image(systemName: "exclamationmark.triangle").foregroundStyle(Palette.Sharing.caution)
+          Image(systemName: "exclamationmark.triangle").foregroundStyle(theme.caution)
         }
         Text(model.otherAddressBody)
       }
@@ -97,12 +103,12 @@ struct InvitationCard: View {
       MemberAvatar(label: model.inviterInitial, size: 36, ring: false, scalesWithText: true)
       VStack(alignment: .leading, spacing: Space.xs) {
         Text(model.title)
-          .font(TicketFont.item.weight(.bold))
-          .foregroundStyle(Palette.ink)
+          .font(theme.item.weight(.bold))
+          .foregroundStyle(theme.ink)
           .fixedSize(horizontal: false, vertical: true)
         Text(model.meta(abbreviated: typeSize < .accessibility1))
-          .font(TicketFont.meta)
-          .foregroundStyle(Palette.inkMuted)
+          .font(theme.meta)
+          .foregroundStyle(theme.inkMuted)
       }
     }
     .accessibilityElement(children: .ignore)
@@ -113,7 +119,7 @@ struct InvitationCard: View {
   @ViewBuilder private var messageView: some View {
     if let message = model.message {
       Text(message)
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(theme.ink)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("invitationMessage")
     }
@@ -134,8 +140,8 @@ struct InvitationCard: View {
         }
         .buttonStyle(.plain)
         .font(.body.weight(.bold))
-        .foregroundStyle(Palette.ink)
-        .background(Palette.paperEdge, in: Capsule())
+        .foregroundStyle(theme.ink)
+        .background(theme.paperEdge, in: Capsule())
         .accessibilityIdentifier("declineInvitation")
       }
       if typeSize < .accessibility1 { acceptButton(acceptLabel) }
@@ -176,6 +182,10 @@ struct InvitationLinkSheet: View {
   @State private var signIn: AccountLink?
 
   var body: some View {
+    surface.marketListSurface()
+  }
+
+  @ViewBuilder private var surface: some View {
     NavigationStack {
       ScrollView {
         InvitationCard(
@@ -205,6 +215,8 @@ struct InvitationLinkSheet: View {
             await model.load()
           }
         }
+        .environment(\.listSurfaceTheme, .ticket)
+        .tint(Palette.accent)
       }
     }
     .presentationDetents([.medium, .large])
@@ -213,10 +225,16 @@ struct InvitationLinkSheet: View {
 
 /// Écran « Invitations (n) » : toutes les invitations reçues, quand il y en a plusieurs.
 struct ReceivedInvitationsScreen: View {
+  private let theme = ListSurfaceTheme.market
+
   let center: SharingCenter
   let onOpen: (UUID) -> Void
 
   var body: some View {
+    surface.marketListSurface()
+  }
+
+  @ViewBuilder private var surface: some View {
     ScrollView {
       VStack(spacing: Space.m) {
         ForEach(center.invitations) { invitation in
@@ -226,8 +244,8 @@ struct ReceivedInvitationsScreen: View {
         if center.invitations.isEmpty {
           let none = SharingFormat.noInvitation(email: center.dependencies.accountEmail())
           VStack(alignment: .leading, spacing: Space.xs) {
-            Text(none.title).font(.body.weight(.bold)).foregroundStyle(Palette.ink)
-            Text(none.body).foregroundStyle(Palette.inkMuted)
+            Text(none.title).font(.body.weight(.bold)).foregroundStyle(theme.ink)
+            Text(none.body).foregroundStyle(theme.inkMuted)
           }
           .fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: .infinity, alignment: .leading)

@@ -104,6 +104,8 @@ enum PhotoMetrics {
 /// Photo standard d'un produit, sinon l'icône de son rayon, à la même taille pour garder l'alignement. Décorative :
 /// le nom du produit est lu à côté. En sombre, la photo est tamisée (luminosité −0,1).
 struct ProductPhoto: View {
+  @Environment(\.listSurfaceTheme) private var theme
+
   let photoKey: String?
   let aisleId: String
   /// Article coché : photo atténuée, comme le libellé.
@@ -150,7 +152,7 @@ struct ProductPhoto: View {
         .renderingMode(.template)
         .scaledToFit()
         .frame(width: side * PhotoMetrics.missingIconShare, height: side * PhotoMetrics.missingIconShare)
-        .foregroundStyle(Palette.inkMuted)
+        .foregroundStyle(theme.inkMuted)
     }
   }
 

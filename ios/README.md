@@ -29,8 +29,10 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
 
 - Jetons de l'ambiance cuisine dans `Shared/DesignSystem/KitchenTokens.swift` (`Kitchen`), tirés de
   `design/202-tokens-proposition.json` (`kitchen.*`), avec des variantes Contraste augmenté propres à l'app ; contrastes
-  vérifiés par `KitchenContrastTests`. `Palette` (ticket) reste celle du mode courses, de l'écran Liste, du choix du
-  magasin et du partage.
+  vérifiés par `KitchenContrastTests`. Depuis #213, `ListSurfaceTheme.market` les applique aussi au détail des listes,
+  au mode courses, au choix du magasin et au partage. Le thème est limité à ces surfaces : `Palette` et `TicketFont`
+  restent inchangés pour le compte, les recettes et l’extension (Live Activity/widgets). Les composants partagés
+  gardent `.ticket` par défaut. `MarketListContrastTests` vérifie les associations réellement utilisées.
 - Accueil (`Features/Home/`) : écran racine « Mes listes » réhabillé (en-tête du jour, « Ce soir », semaine, courses en
   cours, listes), navigation inchangée. Logique dans `HomeSummary`, tests `HomeSummaryTests` et `HomeUITests`.
 - Illustration `kitchen.home` : `design/illustrations/kitchen-home-{light,dark}.svg`, copiées dans
