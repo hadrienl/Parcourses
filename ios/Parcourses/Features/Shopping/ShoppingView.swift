@@ -10,6 +10,10 @@ struct ShoppingView: View {
   @State var session: ShoppingSession
   let onClose: () -> Void
   @State private var showsRemaining = false
+  /// Style figé à l'ouverture de la confirmation : un changement de taille de texte pendant qu'elle est affichée
+  /// (l'audit Dynamic Type le fait) ne la fait pas passer de la feuille au plein écran, ce qui la fermerait et la
+  /// rouvrirait ; sous iOS 18, la feuille rouverte ne répondait plus.
+  @State private var remainingFullScreenAtOpening: Bool?
   @State private var basketIsExpanded = false
   @State private var checkTrigger = 0
   @State private var uncheckTrigger = 0
@@ -49,7 +53,9 @@ struct ShoppingView: View {
       }
     }
     .onAppear { setScreenAlwaysOn(session.summary == nil) }
-    .onDisappear { setScreenAlwaysOn(false) }
+    // La confirmation plein écran (texte d'accessibilité) masque l'écran sans finir les courses : son
+    // `onDisappear` arrive après le `.task` de la confirmation et rendormirait l'écran pendant le choix.
+    .onDisappear { if !remainingPresentation(fullScreen: true).wrappedValue { setScreenAlwaysOn(false) } }
     .onChange(of: scenePhase) { _, phase in
       setScreenAlwaysOn(phase == .active && session.summary == nil)
       if phase == .active { session.foregrounded() }
@@ -175,16 +181,20 @@ struct ShoppingView: View {
         session.save(edit, for: target.id)
       }
     }
-    .sheet(isPresented: remainingIsPresented) {
-      RemainingItemsSheet(
-        count: session.remainingCount, canCancel: !session.expired,
-        onKeep: { session.finish(keepRemaining: true) }, onDrop: { session.finish(keepRemaining: false) },
-        onCancel: { showsRemaining = false }
-      )
-      .presentationDetents([.medium])
-      // Fond opaque : le verre de la feuille laisse transparaître la liste et dégrade le contraste.
-      .presentationBackground(theme.paper)
-      .interactiveDismissDisabled(session.expired)
+    .onChange(of: remainingIsPresented.wrappedValue, initial: true) { _, presented in
+      remainingFullScreenAtOpening = presented ? remainingFullScreen : nil
+    }
+    .sheet(isPresented: remainingPresentation(fullScreen: false)) {
+      remainingConfirmation
+        .presentationDetents([.medium])
+        .presentationBackground(theme.paper)
+    }
+    .fullScreenCover(isPresented: remainingPresentation(fullScreen: true)) {
+      // En texte d'accessibilité, le plein écran supprime la composition de la feuille avec le ticket réduit.
+      // Les trois actions restent dans la même zone défilante ; aucun état métier n'est recréé.
+      remainingConfirmation
+        .background(theme.paper.ignoresSafeArea())
+        .task { setScreenAlwaysOn(session.summary == nil) }
     }
     .alert("Erreur", isPresented: errorIsPresented) {
       Button("OK", role: .cancel) { session.errorMessage = nil }
@@ -194,7 +204,8 @@ struct ShoppingView: View {
     // Liste retirée pendant les courses : feuille non fermable, « Terminer » clôt la visite (#87 §1.5).
     .sheet(isPresented: accessLostIsPresented) {
       AccessLostSheet(end: session.accessEnd ?? .removed) { session.finish(keepRemaining: true) }
-        .presentationDetents([.medium])
+        // En grand texte, éviter la feuille à mi-hauteur et le ticket réduit visible derrière elle.
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium])
         .presentationBackground(theme.paper)
         .interactiveDismissDisabled()
     }
@@ -231,6 +242,26 @@ struct ShoppingView: View {
     guard ReorderAnnouncement.didReorder(previous: old, current: new) else { return }
     let next = session.toBuy.first { !$0.isChecked }
     ReorderAnnouncement.post(ReorderAnnouncement.message(next: next?.accessibilityLabel))
+  }
+
+  private var remainingConfirmation: some View {
+    RemainingItemsSheet(
+      count: session.remainingCount, canCancel: !session.expired, largeText: remainingFullScreen,
+      onKeep: { session.finish(keepRemaining: true) }, onDrop: { session.finish(keepRemaining: false) },
+      onCancel: { showsRemaining = false }
+    )
+    .interactiveDismissDisabled(session.expired)
+  }
+
+  private func remainingPresentation(fullScreen: Bool) -> Binding<Bool> {
+    Binding(
+      get: { remainingIsPresented.wrappedValue && remainingFullScreen == fullScreen },
+      set: { remainingIsPresented.wrappedValue = $0 })
+  }
+
+  /// Plein écran en texte d'accessibilité, selon la taille au moment de l'ouverture.
+  private var remainingFullScreen: Bool {
+    remainingFullScreenAtOpening ?? dynamicTypeSize.isAccessibilitySize
   }
 
   private var remainingIsPresented: Binding<Bool> {
@@ -794,6 +825,9 @@ private struct RemainingItemsSheet: View {
 
   let count: Int
   let canCancel: Bool
+  /// Présentée en plein écran, en texte d'accessibilité : libellés sur plusieurs lignes et cibles en pleine largeur.
+  /// La feuille à mi-hauteur garde sa mise en page d'origine, que l'audit d'iOS 18 accepte.
+  let largeText: Bool
   let onKeep: () -> Void
   let onDrop: () -> Void
   let onCancel: () -> Void
@@ -804,27 +838,63 @@ private struct RemainingItemsSheet: View {
         Text(count == 1 ? "1 article non coché" : "\(count) articles non cochés")
           .font(theme.title)
           .foregroundStyle(theme.ink)
+          .wrapsLines(largeText)
         Text("Les garder pour la prochaine fois ?")
           .font(.system(.body, design: theme.fontDesign))
           .foregroundStyle(theme.ink)
-        Button("Les garder", action: onKeep)
-          .prominentButton()
-          .accessibilityIdentifier("keepRemaining")
+          .wrapsLines(largeText)
+        Button(action: onKeep) {
+          Text("Les garder").wrapsLines(largeText)
+        }
+        .prominentButton()
+        .accessibilityIdentifier("keepRemaining")
         Button(role: .destructive, action: onDrop) {
           // Rouge plus soutenu que le rouge système (≈ 3,6:1 sur blanc) : 5,4:1 en clair, 6:1 en sombre.
-          Text("Les retirer de la liste").foregroundStyle(Color("DestructiveText")).touchTarget()
+          Text("Les retirer de la liste")
+            .foregroundStyle(Color("DestructiveText"))
+            .fullWidthLabel(largeText)
+            .touchTarget()
         }
+        .plainButtonStyle(largeText)
         if canCancel {
           Button(action: onCancel) {
-            Text("Continuer mes courses").fontWeight(.semibold).foregroundStyle(theme.accent).touchTarget()
+            Text("Continuer mes courses")
+              .fontWeight(.semibold)
+              .foregroundStyle(theme.accent)
+              .fullWidthLabel(largeText)
+              .touchTarget()
           }
+          .plainButtonStyle(largeText)
         }
       }
       .multilineTextAlignment(.center)
+      .frame(maxWidth: largeText ? .infinity : nil)
       .padding()
     }
     .scrollBounceBehavior(.basedOnSize)
     .ticketBackground()
+  }
+}
+
+extension View {
+  /// Texte d'accessibilité : le libellé passe à la ligne au lieu d'être rogné (audit « Text clipped » en AX5).
+  @ViewBuilder fileprivate func wrapsLines(_ active: Bool) -> some View {
+    if active { fixedSize(horizontal: false, vertical: true) } else { self }
+  }
+
+  /// Texte d'accessibilité : libellé sur plusieurs lignes, centré, et cible en pleine largeur.
+  @ViewBuilder fileprivate func fullWidthLabel(_ active: Bool) -> some View {
+    if active {
+      fixedSize(horizontal: false, vertical: true)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+    } else {
+      self
+    }
+  }
+
+  @ViewBuilder fileprivate func plainButtonStyle(_ active: Bool) -> some View {
+    if active { buttonStyle(.plain) } else { self }
   }
 }
 

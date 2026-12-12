@@ -95,6 +95,7 @@ struct ItemEditSheet: View {
   let target: ItemEditTarget
   let onSave: (ItemEdit) -> Void
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.colorSchemeContrast) private var contrast
   @State private var label: String
   @State private var quantityText: String
   /// Mi-hauteur, sauf aux tailles de texte d'accessibilité : le panneau s'ouvre alors en grand.
@@ -228,6 +229,8 @@ struct ItemEditSheet: View {
         .font(.title3.weight(.bold))
         .frame(minWidth: 44, minHeight: 44)
         .background(theme.paperEdge, in: Circle())
+        // Contraste renforcé : contour de la cible, le fond Marché restant proche du papier.
+        .overlay { if contrast == .increased { Circle().strokeBorder(theme.outline, lineWidth: 1.5) } }
         .contentShape(Circle())
     }
     .buttonStyle(.plain)

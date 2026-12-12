@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" width="180" height="120">
+<!-- kitchen.illustration.recipeDone, direction Marché, light (#202) -->
+<path fill="none" stroke="#7A4E2D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M70 34 c-6 -8 6 -12 0 -20 M90 30 c-6 -8 6 -12 0 -20 M110 34 c-6 -8 6 -12 0 -20"/>
+<ellipse fill="#FFFDF8" cx="90" cy="88" rx="62" ry="18"/>
+<ellipse fill="#F2B544" cx="90" cy="84" rx="44" ry="11"/>
+<path fill="#E4572E" d="M60 82 Q62 54 90 52 Q118 54 120 82 Q90 90 60 82Z"/>
+<ellipse fill="#6BA368" cx="84" cy="56" rx="9" ry="4.5" transform="rotate(-25 84 56)"/>
+<ellipse fill="#6BA368" cx="98" cy="58" rx="7" ry="3.5" transform="rotate(30 98 58)"/>
+<path fill="none" stroke="#7A4E2D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 64 v40 M10 64 v12 q4 6 8 0 v-12 M166 64 v40 M166 64 q8 8 0 22"/>
+<path fill="#F2B544" d="M34 24 l3 7 l7 1 l-5 5 l1 7 l-6 -3 l-6 3 l1 -7 l-5 -5 l7 -1z"/>
+<circle fill="#E4572E" cx="150" cy="28" r="4"/><rect fill="#6BA368" x="140" y="44" width="7" height="7" rx="2" transform="rotate(20 143 47)"/>
+<circle fill="#6BA368" cx="40" cy="52" r="3"/><rect fill="#E4572E" x="22" y="40" width="6" height="6" rx="2" transform="rotate(-15 25 43)"/>
+</svg>

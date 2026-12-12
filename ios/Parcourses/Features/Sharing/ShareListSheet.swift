@@ -375,6 +375,7 @@ struct RoleChooser: View {
 
   @Binding var selection: ListRole
   @Environment(\.dynamicTypeSize) private var typeSize
+  @Environment(\.colorSchemeContrast) private var contrast
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.xs) {
@@ -407,6 +408,13 @@ struct RoleChooser: View {
         .foregroundStyle(theme.ink)
         .frame(maxWidth: .infinity, minHeight: 44)
         .background(selected ? theme.paper : Color.clear, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        // Contraste renforcé : papier et rail Marché restent proches (texte à 7:1 sur les deux), le contour
+        // marque le segment choisi.
+        .overlay {
+          if selected && contrast == .increased {
+            RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(theme.outline, lineWidth: 2)
+          }
+        }
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

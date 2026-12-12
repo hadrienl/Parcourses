@@ -13,7 +13,8 @@ struct ListsView: View {
   @State private var deleting: ListSummary?
   @State private var nameInput = ""
   var menusModel: MenusModel?
-  @State private var showsMenus = false
+  /// Feuille Menus ouverte, sur la semaine ou sur la vue d'un jour (#202, lot 3).
+  @State private var menusRoute: MenusRoute?
   /// Plat du soir ouvert depuis la carte « Ce soir », en cuisine.
   @State private var cooking: MenuEntry?
   /// Hauteur du contenu de la carte des listes, qui ne défile pas d'elle-même.
@@ -56,7 +57,7 @@ struct ListsView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
           if menusModel != nil {
-            Button("Menus", systemImage: "calendar") { showsMenus = true }
+            Button("Menus", systemImage: "calendar") { menusRoute = .week }
               .accessibilityIdentifier("menusCalendar")
           }
         }
@@ -71,10 +72,10 @@ struct ListsView: View {
       }
       .onChange(of: account?.isSigningOut) { _, active in if active == true { closeMenus() } }
       .onReceive(NotificationCenter.default.publisher(for: .accountDeletionDidBegin)) { _ in closeMenus() }
-      .sheet(isPresented: $showsMenus) {
+      .sheet(item: $menusRoute) { route in
         if let menusModel {
-          MenusView(model: menusModel) { id in
-            showsMenus = false
+          MenusView(model: menusModel, day: route.day) { id in
+            menusRoute = nil
             onOpen(id)
           }
         }
@@ -224,11 +225,12 @@ struct ListsView: View {
           let today = HomeSummary.dayString(now)
           TonightCard(
             dishes: HomeSummary.tonight(in: menus.snapshot, calendarId: menus.selected, day: today),
-            onCook: { cooking = $0 }, onMenus: { showsMenus = true }
+            onCook: { cooking = $0 }, onMenus: { menusRoute = .week },
+            onTomorrow: { menusRoute = .day(HomeSummary.tomorrow(after: now)) }
           )
           .kitchenCard()
           HomeSectionTitle(title: "Cette semaine") {
-            Button("Menus") { showsMenus = true }
+            Button("Menus") { menusRoute = .week }
               .font(.subheadline.weight(.semibold))
               .foregroundStyle(Kitchen.accent)
               .frame(minHeight: TicketMetrics.touchMin)
@@ -237,8 +239,11 @@ struct ListsView: View {
               .accessibilityIdentifier("homeMenus")
           }
           .padding(.top, Space.xs)
-          WeekStrip(days: HomeSummary.week(containing: now, snapshot: menus.snapshot, calendarId: menus.selected))
-            .kitchenCard()
+          WeekStrip(
+            days: HomeSummary.week(containing: now, snapshot: menus.snapshot, calendarId: menus.selected),
+            onDay: { menusRoute = .day($0) }
+          )
+          .kitchenCard()
         }
         if let current = HomeSummary.currentShopping(model.lists) {
           HomeSectionTitle(title: "Courses en cours")
@@ -404,7 +409,7 @@ struct ListsView: View {
   }
 
   private func closeMenus() {
-    showsMenus = false
+    menusRoute = nil
     cooking = nil
   }
 

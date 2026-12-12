@@ -63,7 +63,7 @@
           defaults.removeObject(forKey: key)
         }
       }
-      if ProcessInfo.processInfo.environment[menusVariable] == "fresh" {
+      if ["fresh", "empty"].contains(ProcessInfo.processInfo.environment[menusVariable]) {
         let defaults = UserDefaults.standard
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.") {
           defaults.removeObject(forKey: key)
@@ -150,26 +150,36 @@
 
     // MARK: - Menus (#184)
 
-    /// `PARCOURSES_TEST_MENUS` : un calendrier avec une recette de 3 ingrédients et 3 étapes, servie aujourd'hui.
-    /// `fresh` efface d'abord les menus et les coches gardés sur l'appareil ; `keep` les garde (relance).
+    /// `PARCOURSES_TEST_MENUS` : un calendrier avec « Spaghetti bolognaise » (3 ingrédients, 3 étapes, 35 min) servi
+    /// aujourd'hui, et « Gratin de courgettes » (prêt, 20 + 30 min) demain (#202, lot 3). `fresh` efface d'abord les
+    /// menus et les coches gardés sur l'appareil ; `keep` les garde (relance) ; `empty` : aucun calendrier.
     static let menusVariable = "PARCOURSES_TEST_MENUS"
     static let menusCalendarId = UUID(uuidString: "66666666-6666-4666-8666-666666666666") ?? UUID()
     static let menusEntryId = UUID(uuidString: "77777777-7777-4777-8777-777777777777") ?? UUID()
+    static let menusTomorrowEntryId = UUID(uuidString: "77777777-7777-4777-8777-777777777778") ?? UUID()
 
     func menusRequest(action: String, arguments: Data) async throws -> Data {
-      guard ProcessInfo.processInfo.environment[Self.menusVariable] != nil, action == "snapshot" else {
+      let variant = ProcessInfo.processInfo.environment[Self.menusVariable]
+      guard variant != nil, action == "snapshot" else {
         throw RemoteError.unexpected
       }
+      guard variant != "empty" else {
+        return try JSONSerialization.data(withJSONObject: [
+          "calendars": [], "entries": [], "batches": [], "invitations": [],
+        ])
+      }
+      let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
+      let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
       let snapshot: [String: Any] = [
         "calendars": [["id": Self.menusCalendarId.uuidString, "name": "Menus du foyer", "role": "owner"]],
         "entries": [
           [
             "id": Self.menusEntryId.uuidString, "calendar_id": Self.menusCalendarId.uuidString,
-            "date": Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day()), "position": 0,
+            "date": Date.now.formatted(day), "position": 0,
             "servings": 2, "ready": false,
             "shopping_outdated": false, "revision": 1,
             "recipe": [
-              "name": "Spaghetti bolognaise",
+              "name": "Spaghetti bolognaise", "prepTime": "PT15M", "cookTime": "PT20M",
               "recipeIngredient": [
                 ["name": "Bœuf haché", "value": 250, "unitCode": "GRM"],
                 ["name": "Tomates concassées", "value": 400, "unitCode": "GRM"],
@@ -181,7 +191,26 @@
                 ["text": "Cuire les spaghetti et servir."],
               ],
             ],
-          ]
+          ],
+          [
+            "id": Self.menusTomorrowEntryId.uuidString, "calendar_id": Self.menusCalendarId.uuidString,
+            "date": tomorrow.formatted(day), "position": 0,
+            "servings": 4, "ready": true,
+            "shopping_outdated": false, "revision": 1,
+            "recipe": [
+              "name": "Gratin de courgettes", "prepTime": "PT20M", "cookTime": "PT30M",
+              "recipeIngredient": [
+                ["name": "Courgettes", "value": 250, "unitCode": "GRM"],
+                ["name": "Emmental râpé", "value": 30, "unitCode": "GRM"],
+                ["name": "Œufs", "value": 1, "unitCode": "C62"],
+              ],
+              "recipeInstructions": [
+                ["text": "Couper les courgettes en rondelles."],
+                ["text": "Battre les œufs, ajouter l'emmental."],
+                ["text": "Enfourner 30 minutes à 180 °C."],
+              ],
+            ],
+          ],
         ],
         // Liste « Courses de la semaine » rattachée à un lot quand ses recettes sont servies (#181).
         "batches": ProcessInfo.processInfo.environment[Self.listRecipesVariable] == nil
