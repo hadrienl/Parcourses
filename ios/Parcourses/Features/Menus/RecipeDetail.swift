@@ -15,6 +15,10 @@ struct RecipeDetail: View {
   let mode: RecipeDetailMode
   /// `nil` : coches gardées en mémoire le temps de la feuille seulement.
   let store: RecipeProgressStore?
+  /// Depuis la liste (#181) : ingrédients consultés, en gras avec « ▸ ».
+  var highlighted: Set<Int> = []
+  /// Depuis la liste (#181) : carte « Pour cette recette », à la place de la ligne des parts.
+  var header: AnyView?
 
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scenePhase
@@ -23,14 +27,21 @@ struct RecipeDetail: View {
   @State private var progress: RecipeProgress
   /// État d'avant « Recommencer », tant que le bandeau « Annuler » est affiché.
   @State private var undo: RecipeProgress?
+  @State private var detent = PresentationDetent.large
 
   /// Durée du bandeau « Coches effacées · Annuler ».
   static let undoDelay: Duration = .seconds(5)
 
-  init(entry: MenuEntry, mode: RecipeDetailMode, store: RecipeProgressStore?) {
+  init(
+    entry: MenuEntry, mode: RecipeDetailMode, store: RecipeProgressStore?, highlighted: Set<Int> = [],
+    header: AnyView? = nil
+  ) {
     self.entry = entry
     self.mode = mode
     self.store = store
+    self.highlighted = highlighted
+    self.header = header
+    _detent = State(initialValue: mode == .cooking ? .large : .medium)
     _progress = State(
       initialValue: store?.progress(for: entry) ?? RecipeProgress(entryId: entry.id, revision: entry.currentRevision))
   }
@@ -50,9 +61,13 @@ struct RecipeDetail: View {
     NavigationStack {
       ScrollViewReader { proxy in
         List {
-          Section {
-            Text(entry.servings.map { "\($0.formatted()) parts" } ?? "Quantités pour une personne · parts à préciser")
-            if cooking { summary }
+          if let header {
+            header
+          } else {
+            Section {
+              Text(entry.servings.map { "\($0.formatted()) parts" } ?? "Quantités pour une personne · parts à préciser")
+              if cooking { summary }
+            }
           }
           Section {
             ForEach(Array(ingredients.enumerated()), id: \.offset) { index, ingredient in
@@ -116,8 +131,12 @@ struct RecipeDetail: View {
         if !Task.isCancelled { undo = nil }
       }
     }
-    .presentationDetents([.large])
-    .onAppear { applyScreenAlwaysOn() }
+    // En magasin (#181) : mi-hauteur, le ticket reste visible au-dessus ; grand d'emblée en texte agrandi.
+    .presentationDetents(cooking ? [.large] : [.medium, .large], selection: $detent)
+    .onAppear {
+      if !cooking && typeSize.isAccessibilitySize { detent = .large }
+      applyScreenAlwaysOn()
+    }
     .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     .onChange(of: scenePhase) { _, _ in applyScreenAlwaysOn() }
     .onChange(of: finished) { _, done in
@@ -210,6 +229,15 @@ struct RecipeDetail: View {
       .accessibilityValue(checked ? "coché" : "non coché")
       .accessibilityAddTraits(.isToggle)
       .accessibilityIdentifier("recipe.ingredient.\(index)")
+    } else if highlighted.contains(index) {
+      LabeledContent {
+        Text(quantity).fontWeight(.bold)
+      } label: {
+        Text("▸ \(ingredient.name)").fontWeight(.bold)
+      }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("\(ingredient.name), \(quantity), ingrédient consulté")
+      .accessibilityIdentifier("recipe.highlighted.\(index)")
     } else {
       LabeledContent {
         Text(quantity)

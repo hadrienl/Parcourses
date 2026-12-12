@@ -21,7 +21,7 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
   transparence. Réservé aux contrôles flottants (dock, bannière « Annuler ») ; le ticket reste opaque.
 - Fil du parcours (#115, `docs/design/115-fil-immobile.md`, option A′) : trait unique sous la liste
   (`.threadTrack(model, path:)`, `ThreadTrackModel`, `threadTrackSegments`), gouttière fixe (`ThreadGutter`, perle ou
-  nœud aligné sur `.threadMarker`) et couloir mobile (`RowLane`, glisser maison, `LanePressStyle`) réunis par
+  nœud aligné sur `.threadMarker`) et couloir mobile (`RowLane`, glisser maison, `TapOnlyButton`) réunis par
   `ThreadRow` ; `AisleLine`, `ItemLine`. Les lignes à fil prennent `threadLineRow()` (fond transparent). Les listes à
   fil changent d'ordre sans animation : seuls la case et la perle s'animent, sur place.
 

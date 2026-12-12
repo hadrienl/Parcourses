@@ -33,6 +33,8 @@ final class AppEnvironment {
   private let echoes: RecentItemWrites
   /// « Quitter la liste » : l'écran Liste revient à Mes listes sans annoncer un retrait.
   private let departures = ListDepartures()
+  /// Recettes des articles des listes (#181), gardées pour le mode courses hors connexion.
+  private(set) lazy var listRecipes = ListRecipesStore(gateway: gateway, accountId: accountId)
   /// « Cocher le suivant » de la Live Activity, branché sur `CheckNextItemRouter` au lancement.
   private(set) lazy var activityActions = ShoppingActivityActions(
     lists: lists, visits: visits, stores: stores, categories: categories, analyzer: entryAnalyzer,
@@ -204,13 +206,13 @@ final class AppEnvironment {
   #endif
 
   func makeListsModel() -> ListsModel {
-    ListsModel(lists: lists, accountId: accountId)
+    ListsModel(lists: lists, accountId: accountId, recipes: listRecipes)
   }
 
   func makeListDetailModel(listId: UUID) -> ListDetailModel {
     ListDetailModel(
       listId: listId, lists: lists, products: products, categories: categories, analyzer: entryAnalyzer,
-      accountId: accountId, departures: departures)
+      accountId: accountId, departures: departures, recipes: listRecipes)
   }
 
   /// Partage (#87, lot 87.4) : invitations, liens, feuille « Partager », signaux temps réel.
@@ -299,7 +301,7 @@ final class AppEnvironment {
     let session = ShoppingSession(
       listId: listId, storeId: storeId, lists: lists, visits: visits, stores: stores, categories: categories,
       analyzer: entryAnalyzer, cache: GraphSnapshotCache(graphs: graphs, gateway: gateway), undoDelay: undoDelay,
-      activity: shoppingActivity, accountId: accountId)
+      activity: shoppingActivity, accountId: accountId, recipes: listRecipes)
     currentSession = session
     return session
   }

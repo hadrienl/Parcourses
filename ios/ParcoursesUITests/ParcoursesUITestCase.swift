@@ -244,4 +244,33 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     XCTAssertTrue(app.buttons["finish"].waitForExistence(timeout: 15))
     return app
   }
+
+  /// Recettes d'un article (#181) : lance l'app et entre en mode courses sur « Courses de la semaine », magasin proposé par la position imposée.
+  /// `beforeShopping` : à faire depuis Mes listes, avant d'ouvrir la liste.
+  @MainActor
+  func enterShoppingWithRecipes(
+    recipes: String, menus: String? = nil, arguments: [String] = [], dark: Bool = false,
+    beforeShopping: (XCUIApplication) -> Void = { _ in }
+  ) -> XCUIApplication {
+    let app = XCUIApplication()
+    app.launchEnvironment["PARCOURSES_TEST_SHARING"] = "demo"
+    app.launchEnvironment["PARCOURSES_TEST_LIST_RECIPES"] = recipes
+    if let menus { app.launchEnvironment["PARCOURSES_TEST_MENUS"] = menus }
+    app.launchEnvironment["PARCOURSES_TEST_LOCATION"] = "43.6455,0.5853"
+    app.launchEnvironment["PARCOURSES_TEST_STORE"] = "uitests-list-recipes"
+    app.launchEnvironment["PARCOURSES_TEST_STORE_RESET"] = "1"
+    app.launchEnvironment["PARCOURSES_TEST_UNDO_SECONDS"] = "60"
+    if dark { app.launchEnvironment["PARCOURSES_TEST_COLOR_SCHEME"] = "dark" }
+    app.launchArguments += arguments
+    app.launch()
+    beforeShopping(app)
+    let list = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Courses de la semaine")).firstMatch
+    reveal(list, in: app)
+    tap(list, until: app.descendants(matching: .any)["itemList"])
+    reveal(app.buttons["startShopping"], in: app)
+    tap(app.buttons["startShopping"], until: app.buttons["confirmProposal"])
+    tap(app.buttons["confirmProposal"], until: app.buttons["finish"])
+    return app
+  }
+
 }

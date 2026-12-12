@@ -237,7 +237,7 @@ struct ItemLine<Element: View>: View {
   var aisleId: String?
   /// Élément d'accessibilité bâti sur le texte de la ligne.
   @ViewBuilder var element: (ItemLineText) -> Element
-  /// Appui transmis par le style du couloir (`LanePressStyle`, mode courses) : même enfoncement.
+  /// Appui transmis par le bouton du couloir (`TapOnlyButton`, mode courses) : même enfoncement.
   @Environment(\.lanePressed) private var lanePressed
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var typeSize

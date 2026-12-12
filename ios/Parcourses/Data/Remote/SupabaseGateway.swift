@@ -156,6 +156,19 @@ actor SupabaseGateway: RemoteGateway {
     ).execute().data
   }
 
+  func listRecipes(listId: UUID) async throws -> Data {
+    try await mapped {
+      _ = try await self.existingSessionUser()
+      return try await self.rest.rpc(
+        "menus_execute",
+        params: [
+          "p_action": AnyJSON.string("list_recipes"),
+          "p_args": AnyJSON.object(["list_id": AnyJSON.string(listId.uuidString.lowercased())]),
+        ]
+      ).execute().data
+    }
+  }
+
   func deleteAccount() async throws {
     do {
       // Le compte de la session, même s'il diffère du dernier connu : c'est celui que la personne utilise.

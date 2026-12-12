@@ -75,12 +75,15 @@ final class ListDetailModel {
   private let accountId: () -> UUID?
   /// Listes quittées volontairement ici (« Quitter la liste »).
   private let departures: ListDepartures?
+  /// Recettes des articles (#181) : relues à chaque ouverture, pour le mode courses hors connexion.
+  private let recipes: ListRecipesStore?
 
   init(
     listId: UUID, lists: any ListRepository, products: any ProductRepository, categories: any CategoryRepository,
     analyzer: EntryAnalyzer, now: @escaping () -> Date = { .now }, accountId: @escaping () -> UUID? = { nil },
-    departures: ListDepartures? = nil
+    departures: ListDepartures? = nil, recipes: ListRecipesStore? = nil
   ) {
+    self.recipes = recipes
     self.accountId = accountId
     self.departures = departures
     self.listId = listId
@@ -100,6 +103,12 @@ final class ListDetailModel {
   /// Propositions pour la saisie en cours, quantité ignorée (« 2 lai » cherche « lai »).
   var suggestions: [ItemSuggestion] {
     index.suggestions(forms: analyzer.searchForms(analyzer.analyze(input).label), excluding: pendingNames)
+  }
+
+  /// Recettes de la liste (#181), gardées sur l'appareil. Rien n'attend leur issue.
+  func refreshRecipes() async {
+    guard let recipes, !isMissing else { return }
+    await recipes.refresh(listId: listId)
   }
 
   /// Lecture complète, appelée par la vue : l'initialisation ne fait aucune E/S.

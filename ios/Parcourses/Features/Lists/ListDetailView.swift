@@ -147,6 +147,7 @@ struct ListDetailView: View {
     .task {
       model.load()
       inputIsFocused = model.isEmpty && !model.isMissing && model.access.capabilities.canEditItems
+      await model.refreshRecipes()
     }
     // Moteur haptique de l'appui long : arrêté hors de l'écran, redémarré au prochain toucher.
     .onDisappear { editHaptic.stop() }

@@ -49,9 +49,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     /// Alerte de la déconnexion au-delà du seuil à l'écran (#129, audits « deconnexion-aide… ») : l'écran Compte reste
     /// visible sous son voile.
     let alertIsShown: Bool
-    /// Feuille « articles restants » à mi-hauteur à l'écran (audits « articles-restants… »), à la taille par défaut et
-    /// sur iOS 27 et plus (2 sexies).
+    /// Feuille « articles restants » ou feuille de recette du mode courses (#181) à mi-hauteur à l'écran (audits
+    /// « articles-restants… » et « recette-liste… »), à la taille par défaut, sur iOS 27 et plus, et aussi sur iOS 18
+    /// pour la feuille de recette (2 sexies).
     let remainingSheetVeilsList: Bool
+    /// Feuille de recette du mode courses (#181) agrandie et défilée jusqu'à l'ingrédient consulté, dans un parcours
+    /// lancé en AX5, sur iOS 26 et moins (audits « recette-liste-ingredient-ax5 », 2 septies).
+    let recipeSheetScrolledAtLargestSize: Bool
     /// Haut du pied de page opaque du choix du magasin (attribution OpenStreetMap, `safeAreaInset`), sous lequel la
     /// liste défile. `nil` hors de cet écran : ailleurs, l'attribution est dans le contenu.
     let pickerFooterTop: CGFloat?
@@ -65,9 +69,16 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       itemSheetIsShown =
         modal && (name == "article" || name.hasPrefix("article-")) && app.buttons["saveItem"].exists
       launchedAtLargestSize = app.launchArguments.contains(ParcoursesAccessibilityUITests.ax5[1])
+      let mediumSheetIsShown =
+        (name.hasPrefix("articles-restants") && app.buttons["keepRemaining"].exists)
+        || (name.hasPrefix("recette-liste") && app.descendants(matching: .any)["recipeUse"].exists)
+      let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
       remainingSheetVeilsList =
-        modal && name.hasPrefix("articles-restants") && !launchedAtLargestSize
-        && ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 && app.buttons["keepRemaining"].exists
+        modal && mediumSheetIsShown && !launchedAtLargestSize
+        && (major >= 27 || (major == 18 && name.hasPrefix("recette-liste")))
+      recipeSheetScrolledAtLargestSize =
+        modal && name.hasPrefix("recette-liste-ingredient") && launchedAtLargestSize && major < 27
+        && app.descendants(matching: .any)["recipeDetail"].exists
       let keyboard = app.keyboards.firstMatch
       self.keyboard = keyboard.exists ? keyboard.frame : nil
       let bar = app.navigationBars.firstMatch
@@ -80,7 +91,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       let top = ParcoursesAccessibilityUITests.dockTop(app, glass: glass)
       dockTop = top
       linesCutByDock = top.map { ParcoursesAccessibilityUITests.linesCut(at: $0, in: app) } ?? 0
-      sheetIsShown = app.buttons["keepRemaining"].exists
+      // Feuille de recette du mode courses (#181) à mi-hauteur, à la taille par défaut : même mise à l'échelle (règle 8).
+      sheetIsShown =
+        app.buttons["keepRemaining"].exists
+        || (!launchedAtLargestSize && app.descendants(matching: .any)["recipeUse"].exists)
       let footer = app.descendants(matching: .any)[ParcoursesAccessibilityUITests.pickerFooter]
       pickerFooterTop =
         app.navigationBars["Choisir le magasin"].exists && footer.exists ? footer.frame.minY : nil
@@ -158,10 +172,28 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       //    Réduire la transparence ; l'audit passe en AX5, où la feuille couvre la liste, et sur iOS 18, 26 et 27.0.
       //    Même borne qu'en 2 quater (ce type, sans élément localisé, **un** constat par écran), plus la taille par
       //    défaut et iOS 27 et plus. La feuille elle-même reste auditée, et le mode courses l'est sans feuille.
+      //    Même constat, même borne, pour la feuille de recette du mode courses (#181, « recette-liste », `.medium`) :
+      //    un constat par écran en clair et en sombre en CI sur iOS 27.2 (run 48706916117), aucun sur iOS 27.0. Pour
+      //    cette feuille seulement, la règle vaut aussi sur iOS 18 : un constat par écran, en clair et en sombre, en
+      //    CI sur iOS 18.6 (runs 48715905138, 48793750907 et 48834154895, `testAuditRecipeFromList` et
+      //    `testAuditRecipeFromListDark`). La feuille « articles restants » passe l'audit sur iOS 18 : elle n'y est pas
+      //    couverte.
       if screen.remainingSheetVeilsList && issue.auditType == .elementDetection { return .veiledText }
       if screen.modal && issue.auditType == .textClipped && !screen.launchedAtLargestSize {
         return .known("2 texte rogné à chaud en modal")
       }
+      // 2 septies. Feuille de recette du mode courses (#181) en AX5, agrandie et défilée jusqu'à l'ingrédient consulté,
+      //    sur iOS 18 : un « Text clipped » sans élément localisé (run 48834154895, iOS 18.6, iPhone de 414 × 896 pt,
+      //    `testAuditRecipeFromListAX5`, et déjà sur les runs 48715905138 et 48793750907). C'est la règle 7 (élément à
+      //    cheval sur le bord de l'écran) que l'audit d'iOS 18 ne peut pas appliquer, faute de localiser l'élément.
+      //    Preuve, capture de l'audit et vidéo du test (artefact `captures-ios-18`), lues image par image de 62 à
+      //    75,5 s : aucun texte n'est rogné dans la feuille, ni « … » ni ligne au-delà de 362 pt de large, à la taille
+      //    de l'écran comme pendant les changements de taille de l'audit ; seule une ligne d'ingrédient est coupée par
+      //    le bas de l'écran (pixels de texte de 890 à 895 pt, écran de 896 pt). Le même écran ne signale aucun texte
+      //    rogné sur iOS 27.2. Bornée à ce type, sans élément localisé, à ces audits (« recette-liste-ingredient » en
+      //    AX5, feuille de recette affichée), sur iOS 26 et moins, et à **un** constat par écran, décompté sur le quota
+      //    des lignes coupées : un second texte rogné non localisé reste bloquant.
+      if screen.recipeSheetScrolledAtLargestSize && issue.auditType == .textClipped { return .cutLine }
       // 2 bis. Clavier ouvert : textes du clavier système (barre de suggestions, autre processus), qui ne suivent
       //    pas Dynamic Type, et pixels du clavier translucide pour le contraste (constaté sur iOS 18 : le nombre
       //    de problèmes suit le nombre de suggestions affichées).
@@ -215,7 +247,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       //    coupée par le bord ; l'élément se lit entier une fois amené à l'écran.
       if frame.minY < 0 { return .known("7 hors de l'écran en haut") }
       if frame.maxY > screen.bottom { return .known("7 hors de l'écran en bas") }
-      // 8. Feuille « articles restants » à détente `.medium` : le système la met à l'échelle, les cadres
+      // 8. Feuille « articles restants » et feuille de recette du mode courses (#181, constaté sur iOS 27.0 : cadres à
+      //    x = 38,69 ou 27,18), à détente `.medium` : le système la met à l'échelle, les cadres
       //    fractionnaires faussent la mesure du texte rogné. Les captures montrent un texte entier. Le contraste
       //    de la feuille reste audité.
       if issue.auditType == .textClipped && screen.sheetIsShown
@@ -348,7 +381,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         return true
       case .cutLine where quota > 0:
         quota -= 1
-        exceptions.append("2 ter ligne coupée par le dock — \(summary)")
+        // Feuille de recette défilée en AX5 : le dock est recouvert, la ligne est coupée par le bas de l'écran.
+        let rule =
+          screen.recipeSheetScrolledAtLargestSize
+          ? "2 septies ligne coupée par le bas de l'écran" : "2 ter ligne coupée par le dock"
+        exceptions.append("\(rule) — \(summary)")
         return true
       case .veiledText where veiled > 0:
         veiled -= 1
@@ -356,7 +393,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
           screen.alertIsShown
           ? "2 quinquies texte voilé derrière une alerte"
           : screen.remainingSheetVeilsList
-            ? "2 sexies texte voilé derrière les articles restants"
+            ? "2 sexies texte voilé derrière une feuille à mi-hauteur"
             : "2 quater texte voilé derrière le panneau de l'article"
         exceptions.append("\(veil) — \(summary)")
         return true
@@ -389,7 +426,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     var problems: [String] = []
     var exceptions: [String] = []
     // Quota de l'écran, commun au contraste et au texte rogné, qui sont audités dans deux passes différentes.
-    var cutLineQuota = state.linesCutByDock * Self.issuesPerCutLine
+    // 2 septies : une ligne de la feuille de recette coupée par le bas de l'écran, un constat.
+    var cutLineQuota = state.linesCutByDock * Self.issuesPerCutLine + (state.recipeSheetScrolledAtLargestSize ? 1 : 0)
     // 2 quater : un constat (iOS 18 et 26). 2 sexies : un constat (iOS 27.2). 2 quinquies : sans quota, le nombre
     // varie d'une exécution à l'autre.
     var veiledTextQuota = state.alertIsShown ? Int.max : state.itemSheetIsShown || state.remainingSheetVeilsList ? 1 : 0
@@ -680,6 +718,51 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   func testAuditRecipeDark() {
     auditRecipe(arguments: [], suffix: "-sombre", dark: true)
+  }
+
+  /// Recette ouverte depuis le mode courses (#181) : feuille à mi-hauteur sur le ticket (grande en AX5), carte « Pour
+  /// cette recette », « Aussi dans », puis l'ingrédient consulté, feuille agrandie.
+  @MainActor
+  private func auditRecipeFromList(arguments: [String], suffix: String, dark: Bool = false) {
+    let app = enterShoppingWithRecipes(recipes: "served", arguments: arguments, dark: dark)
+    let tomatoes = row(app, "Tomates, 6", "non coché", in: "shoppingList")
+    reveal(tomatoes, in: app, betweenBars: true)
+    let ratatouille = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Recette « Ratatouille »"))
+      .firstMatch
+    for _ in 0..<3 where !ratatouille.exists {
+      tomatoes.press(forDuration: 1.2)
+      if ratatouille.waitForExistence(timeout: 5) { break }
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+    }
+    XCTAssertTrue(ratatouille.exists, "menu de recette absent")
+    ratatouille.tap()
+    // Requêtes depuis la feuille : animations coupées (#201), l'écran recouvert reste dans la hiérarchie.
+    let sheet = app.descendants(matching: .any)["recipeDetail"]
+    XCTAssertTrue(sheet.descendants(matching: .any)["recipeUse"].waitForExistence(timeout: 15))
+    audit(app, "recette-liste\(suffix)", modal: true)
+    // Ingrédient consulté, feuille agrandie : rognage et Dynamic Type (le contraste sous la barre translucide d'une
+    // liste défilée est faussé, comme pour la recette en cuisine).
+    let highlighted = sheet.descendants(matching: .any)["recipe.highlighted.1"]
+    for _ in 0..<6 where !(highlighted.exists && highlighted.isHittable) { sheet.swipeUp(velocity: .slow) }
+    XCTAssertTrue(highlighted.isHittable, "ingrédient consulté hors écran")
+    audit(
+      app, "recette-liste-ingredient\(suffix)", modal: true,
+      passes: Self.auditPasses.filter { !$0.types.intersection([.dynamicType, .textClipped]).isEmpty })
+  }
+
+  @MainActor
+  func testAuditRecipeFromList() {
+    auditRecipeFromList(arguments: [], suffix: "")
+  }
+
+  @MainActor
+  func testAuditRecipeFromListAX5() {
+    auditRecipeFromList(arguments: Self.ax5, suffix: "-ax5")
+  }
+
+  @MainActor
+  func testAuditRecipeFromListDark() {
+    auditRecipeFromList(arguments: [], suffix: "-sombre", dark: true)
   }
 
   /// Purge qui échoue toujours (#129) : bandeau « Changement de compte inachevé » de l'écran Compte, puis alerte de la

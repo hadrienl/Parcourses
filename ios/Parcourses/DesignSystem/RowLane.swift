@@ -314,16 +314,10 @@ extension View {
 }
 
 extension EnvironmentValues {
-  /// Couloir enfoncé par `LanePressStyle` : `ItemLine` enfonce sa case et son texte.
+  /// Couloir enfoncé, transmis par le bouton de la ligne du fil (`TapOnlyButton(lanePressed: true)`) : `ItemLine`
+  /// enfonce sa case et son texte (0,97, depuis le bord de début). La gouttière et le fil, hors du bouton, ne bougent
+  /// pas.
   @Entry var lanePressed = false
-}
-
-/// Style du couloir du mode courses : n'atténue rien, et transmet l'appui à `ItemLine`, qui enfonce la case et le texte
-/// (0,97, depuis le bord de début). La gouttière et le fil, hors du bouton, ne bougent pas.
-struct LanePressStyle: ButtonStyle {
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label.environment(\.lanePressed, configuration.isPressed)
-  }
 }
 
 /// État du couloir partagé avec le délégué du pan, lu au moment où UIKit le consulte.
