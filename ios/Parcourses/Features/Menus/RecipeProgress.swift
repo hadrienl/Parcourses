@@ -100,6 +100,17 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
     save(all)
   }
 
+  /// Plats « cuisinés » sur ce téléphone (#202, question 5) : toutes les étapes cochées, pour la `revision` en cours.
+  /// Lecture seule : les coches d'une autre revision ne comptent pas, sans être effacées ici.
+  func cookedEntryIds(_ entries: [MenuEntry]) -> Set<UUID> {
+    let all = load()
+    return Set(
+      entries.filter { entry in
+        guard let saved = all[entry.id], saved.revision == entry.currentRevision else { return false }
+        return saved.isFinished(stepCount: entry.recipe.recipeInstructions.count)
+      }.map(\.id))
+  }
+
   /// Oublie les coches des repas absents du dernier instantané des menus (plat retiré du calendrier). Pas de limite de
   /// durée : les coches restent jusqu'à « Recommencer » (#184, décision du 9 décembre 2026).
   func prune(keeping entryIds: Set<UUID>) {
