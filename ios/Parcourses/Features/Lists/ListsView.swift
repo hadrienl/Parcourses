@@ -411,6 +411,7 @@ struct ListsView: View {
         .frame(maxWidth: .infinity)
     }
     .kitchenButton(.primary)
+    .accessibilityIdentifier("newList")
     // Bouton plein, dans la zone du pouce, sur un pied opaque couleur du fond jusqu'au bas de l'écran : le contenu
     // passe dessous, au lieu de reparaître estompé par le fondu de bord du défilement dans la bande sous le bouton
     // (pastilles d'une liste partagée signalées au contraste par l'audit de l'accueil, iPhone 11). Le pied laisse

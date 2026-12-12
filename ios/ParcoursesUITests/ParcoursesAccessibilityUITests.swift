@@ -19,7 +19,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   /// Éléments du dock (saisie, « Terminer », bannière « Annuler », suggestions) : ils restent audités.
   private static let dockIdentifiers: Set<String> = [
     "quickEntry", "shoppingEntry", "finish", "undo", "undoMessage", "allChecked", "suggestion", "addItem",
-    "recipe.previousStep", "recipe.stepDone",
+    "recipe.previousStep", "recipe.stepDone", "newList",
   ]
 
   /// Boutons « OK » des feuilles, en `.confirmationAction`, et « Fermer » de la recette (#184), en
@@ -317,8 +317,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   fileprivate static func dockTop(_ app: XCUIApplication, glass: Bool) -> CGFloat? {
     // Barre basse de la recette en cuisine (#202) : opaque, elle recouvre la liste comme le dock (constaté sur
     // iOS 18.6 en AX5, où elle monte en colonne : lignes d'étapes à cheval en « Contrast failed », run 49009128081).
+    // Même chose pour le pied opaque de « Nouvelle liste » à l'accueil : avec le lien du carnet, la carte des courses
+    // descend dessous, et son « 5 articles restants » caché échouait au contraste en sombre (iOS 18.6, run 49009834532).
     let candidates =
-      ["quickEntry", "shoppingEntry", "undoMessage", "allChecked", "recipe.previousStep", "recipe.stepDone"].map {
+      [
+        "quickEntry", "shoppingEntry", "undoMessage", "allChecked", "recipe.previousStep", "recipe.stepDone",
+        "newList",
+      ].map {
         app.descendants(matching: .any).matching(identifier: $0).firstMatch
       } + [app.buttons.matching(identifier: "suggestion").firstMatch]
     let tops = candidates.compactMap { element -> CGFloat? in
@@ -937,7 +942,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let today = week.descendants(matching: .any).matching(
       NSPredicate(format: "identifier BEGINSWITH 'menusDay.' AND label CONTAINS %@", "ce soir")
     ).firstMatch
-    reveal(today, in: app)
+    // Entre les barres : en AX5, un jour « hittable » sous la carte des courses en bas de la feuille recevait l'appui
+    // sur la carte, et la vue du jour ne s'ouvrait pas (runs 49009834532, iOS 18.6 et 27.2).
+    reveal(today, in: app, betweenBars: true)
     today.tap()
     XCTAssertTrue(app.descendants(matching: .any)["menuDayHeader"].waitForExistence(timeout: 15))
     audit(app, "menus-jour\(suffix)", modal: true)
