@@ -53,7 +53,9 @@ struct ShoppingView: View {
       }
     }
     .onAppear { setScreenAlwaysOn(session.summary == nil) }
-    .onDisappear { setScreenAlwaysOn(false) }
+    // La confirmation plein écran (texte d'accessibilité) masque l'écran sans finir les courses : son
+    // `onDisappear` arrive après le `.task` de la confirmation et rendormirait l'écran pendant le choix.
+    .onDisappear { if !remainingPresentation(fullScreen: true).wrappedValue { setScreenAlwaysOn(false) } }
     .onChange(of: scenePhase) { _, phase in
       setScreenAlwaysOn(phase == .active && session.summary == nil)
       if phase == .active { session.foregrounded() }

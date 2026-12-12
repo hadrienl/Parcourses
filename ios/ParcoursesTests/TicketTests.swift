@@ -200,6 +200,11 @@ struct MarketListContrastTests {
     #expect(Self.ratio(theme.onCheck, theme.checkFill, traits) >= 4.5)
     #expect(Self.ratio(theme.checkFill, theme.paper, traits) >= 3)
     #expect(Self.ratio(theme.outline, theme.surface, traits) >= 3)
+    // Contraste renforcé : le contour marque le segment d'accès choisi et les boutons − / + sur le rail.
+    if contrast == .high {
+      #expect(Self.ratio(theme.outline, theme.paper, traits) >= 3)
+      #expect(Self.ratio(theme.outline, theme.paperEdge, traits) >= 3)
+    }
     #expect(Self.ratio(theme.caution, theme.cautionFill, traits) >= 4.5)
     if contrast == .high { #expect(Self.ratio(theme.threadIdle, theme.paper, traits) >= 3) }
   }
