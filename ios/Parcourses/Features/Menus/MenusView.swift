@@ -12,11 +12,14 @@ extension ListsView {
 enum MenusRoute: Identifiable, Hashable {
   case week
   case day(String)
+  /// Carnet de recettes (#202, lot 3, PR C), poussé par-dessus la semaine.
+  case recipes
 
   var id: String {
     switch self {
     case .week: "week"
     case .day(let day): "day.\(day)"
+    case .recipes: "recipes"
     }
   }
 
@@ -31,6 +34,9 @@ struct MenuDayRoute: Hashable {
   let day: String
 }
 
+/// Carnet de recettes, poussé dans la feuille Menus.
+struct RecipeBookRoute: Hashable {}
+
 /// Écran Menus, direction « Marché » (#202, lot 3) : semaine du lundi au dimanche, cartes de plat, soirée libre,
 /// jours passés repliés, vue jour, état vide illustré. Feuille ouverte depuis l'accueil, comme avant.
 struct MenusView: View {
@@ -42,7 +48,7 @@ struct MenusView: View {
   @Environment(\.dynamicTypeSize) private var typeSize
   /// Lundi de la semaine affichée.
   @State private var weekStart: Date
-  @State private var path: [MenuDayRoute]
+  @State private var path: NavigationPath
   /// Jours passés de la semaine en cours, repliés par défaut.
   @State private var showsPast = false
   /// Plats dont toutes les étapes sont cochées sur ce téléphone (« Cuisiné »).
@@ -61,12 +67,18 @@ struct MenusView: View {
   @State private var grants: [[String: String]] = []
   @State private var members: [[String: String]] = []
 
-  /// `day` : jour à ouvrir d'emblée (vue jour), sinon la semaine en cours.
-  init(model: MenusModel, day: String? = nil, openList: @escaping (UUID) -> Void) {
+  /// `route` : écran ouvert d'emblée, poussé par-dessus la semaine (vue jour, carnet), sinon la semaine en cours.
+  init(model: MenusModel, route: MenusRoute = .week, openList: @escaping (UUID) -> Void) {
     _model = State(initialValue: model)
     self.openList = openList
-    _weekStart = State(initialValue: MenuWeek.start(of: day.flatMap { MenuWeek.date($0) } ?? .now))
-    _path = State(initialValue: day.map { [MenuDayRoute(day: $0)] } ?? [])
+    _weekStart = State(initialValue: MenuWeek.start(of: route.day.flatMap { MenuWeek.date($0) } ?? .now))
+    var path = NavigationPath()
+    switch route {
+    case .week: break
+    case .day(let day): path.append(MenuDayRoute(day: day))
+    case .recipes: path.append(RecipeBookRoute())
+    }
+    _path = State(initialValue: path)
   }
 
   var body: some View {
@@ -82,6 +94,9 @@ struct MenusView: View {
       .navigationBarTitleDisplayMode(.inline)
       .navigationDestination(for: MenuDayRoute.self) { route in
         MenuDayView(model: model, day: route.day, cooked: cooked) { detail = $0 }
+      }
+      .navigationDestination(for: RecipeBookRoute.self) { _ in
+        RecipeBook(model: model, cooked: cooked) { detail = $0 }
       }
       .toolbar {
         // Sans capsule de verre (iOS 26 et plus) : texte accent directement sur `canvas` (5,19:1 en clair, 8,33:1 en
@@ -202,8 +217,36 @@ struct MenusView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  /// Nom du calendrier (menu pour en changer) et titre de la semaine.
+  /// Calendrier et titre de la semaine ; « Recettes » ouvre le carnet, à droite (en dessous dès xxLarge).
   private var header: some View {
+    let layout =
+      typeSize >= .xxLarge
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+      : AnyLayout(HStackLayout(alignment: .top, spacing: Space.xs))
+    return layout {
+      headerTitles
+      if typeSize < .xxLarge { Spacer(minLength: 0) }
+      Button {
+        // Un seul carnet : deux appuis rapides n'en empilent pas deux.
+        if path.isEmpty { path.append(RecipeBookRoute()) }
+      } label: {
+        Label("Recettes", systemImage: "book")
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(Kitchen.ink)
+          .padding(.horizontal, 14)
+          .frame(minHeight: TicketMetrics.touchMin)
+          .background(Kitchen.card, in: Capsule())
+          .overlay(Capsule().strokeBorder(Kitchen.outline, lineWidth: 1))
+          .contentShape(Capsule())
+      }
+      .buttonStyle(.plain)
+      .accessibilityHint("Ouvre le carnet de recettes")
+      .accessibilityIdentifier("menusRecipes")
+      .padding(.top, Space.xs)
+    }
+  }
+
+  private var headerTitles: some View {
     VStack(alignment: .leading, spacing: 0) {
       Menu {
         Picker("Calendrier", selection: $model.selected) {
