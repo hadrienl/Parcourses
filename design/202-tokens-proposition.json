@@ -301,7 +301,6 @@
             }
           ]
         },
-        "mark": "marque « ingrédients » (trois ronds, 16 pt) en bas à gauche dès 44 pt ; masquée sur les pastilles rondes",
         "a11y": "« Ingrédients principaux : <a>, <b>, <c> »",
         "fallback": "aucun ingrédient photographié → illustration noPhoto sur band"
       }

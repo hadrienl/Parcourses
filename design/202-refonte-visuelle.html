@@ -134,9 +134,6 @@ details.annex>summary{font-size:22px;font-weight:700;cursor:pointer;min-height:4
 .ph.mix>img:nth-child(3){right:-2%;bottom:-8%;width:56%;z-index:1}
 .ph.mix.n2>img:nth-child(1){left:-6%;top:4%;width:72%}
 .ph.mix.n2>img:nth-child(2){right:-8%;top:auto;bottom:-6%;width:62%}
-.ph.mix .mixmark{position:absolute;left:4px;bottom:4px;z-index:4;width:16px;height:16px;border-radius:50%;background:rgba(255,253,248,.92);color:#6B5849;display:flex;align-items:center;justify-content:center}
-.ph.mix .mixmark svg{width:11px;height:11px}
-.ph.round.mix .mixmark{display:none}
 /* Produit sans photo : icône du rayon sur fond band, même taille que la vignette */
 .ph.nophoto{background:var(--band) !important;color:var(--inkMuted);display:flex;align-items:center;justify-content:center}
 .ph.nophoto svg{width:58%;height:58%}
@@ -432,7 +429,7 @@ details.annex>summary{font-size:22px;font-weight:700;cursor:pointer;min-height:4
     <ul>
       <li><b>Ingrédients d'une recette</b> : une vignette de 32 pt devant chaque ligne (44 pt en grande taille de texte), et de 26 pt sous l'étape en cours.</li>
       <li><b>Courses en cours</b> (accueil) : les prochains articles à prendre.</li>
-      <li><b>Plats</b> : il n'existe pas encore de photo de plat. La vignette d'un plat est donc <b>composée de ses ingrédients principaux</b>, au plus trois, ceux qui ont une photo, dans l'ordre de la recette. Une petite marque « ingrédients » dans le coin le signale, et l'en-tête de recette l'écrit en clair. Le lecteur d'écran l'annonce : « Ingrédients principaux : … ».</li>
+      <li><b>Plats</b> : il n'existe pas encore de photo de plat. La vignette d'un plat est donc <b>composée de ses ingrédients principaux</b>, au plus trois, ceux qui ont une photo, dans l'ordre de la recette. L'en-tête de recette l'écrit en clair. Le lecteur d'écran l'annonce : « Ingrédients principaux : … ».</li>
       <li><b>Produit sans photo</b> : l'icône de son rayon (<code>design/icons/categories/</code>) sur fond <code>band</code>, à la même taille que la vignette, pour garder l'alignement. Exemple : le lait de coco, pas encore généré.</li>
       <li><b>Recette sans aucun ingrédient photographié</b> : l'illustration « cloche » (carnet, « Velouté de potiron au lait de coco »).</li>
     </ul></div></div>
@@ -511,13 +508,12 @@ details.annex>summary{font-size:22px;font-weight:700;cursor:pointer;min-height:4
 // ===== Photos #182 (copies allégées, 202-assets/) =====
 const NAMES={'canned-chickpea':'Pois chiches','yellow-onion':'Oignon','garlic':'Ail','canned-crushed-tomato':'Tomates concassées','spinach':'Épinards','curry-powder':'Curry en poudre','thai-rice':'Riz thaï','zucchini':'Courgettes','grated-emmental':'Emmental râpé','egg':'Œufs','apple':'Pommes','cinnamon':'Cannelle','leek':'Poireaux','shortcrust-pastry':'Pâte brisée','smoked-diced-bacon':'Lardons fumés','chicken-thigh':'Cuisses de poulet','waxy-potato':'Pommes de terre à chair ferme','rosemary':'Romarin','dry-pasta':'Pâtes','tomato':'Tomates','basil':'Basilic','potato':'Pommes de terre'};
 const img=(k,big)=>`<img src="202-assets/${k}${big?'-512':''}.jpg" alt="" loading="lazy" decoding="async">`;
-const MIXMARK='<span class="mixmark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="8" cy="9" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="12" cy="16" r="4"/></svg></span>';
 // Photo d'un produit, ou icône de son rayon si la photo n'existe pas (encore)
 const CAT={'world-food':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.5 2.3 3.5 5.2 3.5 8.5s-1 6.2-3.5 8.5c-2.5-2.3-3.5-5.2-3.5-8.5s1-6.2 3.5-8.5Z"/></svg>'};
 const photo=(k,cls='')=>`<span class="ph ${cls}" role="img" aria-label="${NAMES[k]}">${img(k)}</span>`;
 const nophoto=(cat,label)=>`<span class="ph nophoto" role="img" aria-label="${label}, pas encore de photo">${CAT[cat]}</span>`;
 // Vignette composée d'un plat : ingrédients principaux, au plus 3
-const dish=(keys,cls='')=>`<span class="ph mix ${keys.length===2?'n2':''} ${cls}" role="img" aria-label="Ingrédients principaux : ${keys.map(k=>NAMES[k].toLowerCase()).join(', ')}">${keys.map(k=>img(k)).join('')}${MIXMARK}</span>`;
+const dish=(keys,cls='')=>`<span class="ph mix ${keys.length===2?'n2':''} ${cls}" role="img" aria-label="Ingrédients principaux : ${keys.map(k=>NAMES[k].toLowerCase()).join(', ')}">${keys.map(k=>img(k)).join('')}</span>`;
 const D={
   veloute:['leek','potato','yellow-onion'], pates:['dry-pasta','tomato','basil'], curry:['canned-chickpea','spinach','thai-rice'],
   gratin:['zucchini','grated-emmental','egg'], compote:['apple','cinnamon'], quiche:['leek','shortcrust-pastry','smoked-diced-bacon'],
