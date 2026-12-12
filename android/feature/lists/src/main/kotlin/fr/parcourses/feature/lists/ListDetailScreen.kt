@@ -87,6 +87,7 @@ import fr.parcourses.core.designsystem.Bead
 import fr.parcourses.core.designsystem.DockPill
 import fr.parcourses.core.designsystem.ItemEditSheet
 import fr.parcourses.core.designsystem.ItemLine
+import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.LocalThreadTrack
 import fr.parcourses.core.designsystem.RowLane
 import fr.parcourses.core.designsystem.ThreadBead
@@ -99,7 +100,6 @@ import fr.parcourses.core.designsystem.TicketCheckBox
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.TicketHeader
 import fr.parcourses.core.designsystem.TicketSheet
-import fr.parcourses.core.designsystem.TicketType
 import fr.parcourses.core.designsystem.dockFieldColors
 import fr.parcourses.core.designsystem.dockFieldTextStyle
 import fr.parcourses.core.designsystem.isLargeText
@@ -107,6 +107,7 @@ import fr.parcourses.core.designsystem.laneIndication
 import fr.parcourses.core.designsystem.pressScale
 import fr.parcourses.core.designsystem.rememberThreadTrackState
 import fr.parcourses.core.designsystem.threadTrack
+import fr.parcourses.core.designsystem.type
 import kotlinx.coroutines.launch
 import fr.parcourses.core.designsystem.R as DesignR
 
@@ -178,45 +179,50 @@ fun ListDetailScreen(
     onAcknowledge: (AccessChange) -> Unit = {},
     itemEditing: ItemEditing = ItemEditing(),
 ) {
-    val colors = Ticket.colors
-    val sharing = state.sharing
-    val capabilities = sharing.capabilities
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    // « Lecture seule : cette liste ne se modifie pas ici. » une seule fois par ouverture.
-    var readOnlyHinted by rememberSaveable { mutableStateOf(false) }
-    val readOnlyText = stringResource(R.string.ro_tap)
-    val onReadOnlyTap = {
-        if (!readOnlyHinted) {
-            readOnlyHinted = true
-            scope.launch { snackbar.showSnackbar(readOnlyText) }
+    ListSurface {
+        val colors = Ticket.colors
+        val sharing = state.sharing
+        val capabilities = sharing.capabilities
+        val snackbar = remember { SnackbarHostState() }
+        val scope = rememberCoroutineScope()
+        // « Lecture seule : cette liste ne se modifie pas ici. » une seule fois par ouverture.
+        var readOnlyHinted by rememberSaveable { mutableStateOf(false) }
+        val readOnlyText = stringResource(R.string.ro_tap)
+        val onReadOnlyTap = {
+            if (!readOnlyHinted) {
+                readOnlyHinted = true
+                scope.launch { snackbar.showSnackbar(readOnlyText) }
+            }
         }
-    }
-    val upgrade = sharing.notice as? AccessChange.Upgraded
-    val upgradeText = upgrade?.let { stringResource(R.string.ro_upgrade, ownerName(it.ownerName)) }
-    LaunchedEffect(upgrade) {
-        if (upgrade != null && upgradeText != null) {
-            onAcknowledge(upgrade)
-            snackbar.showSnackbar(upgradeText)
+        val upgrade = sharing.notice as? AccessChange.Upgraded
+        val upgradeText = upgrade?.let { stringResource(R.string.ro_upgrade, ownerName(it.ownerName)) }
+        LaunchedEffect(upgrade) {
+            if (upgrade != null && upgradeText != null) {
+                onAcknowledge(upgrade)
+                snackbar.showSnackbar(upgradeText)
+            }
         }
-    }
-    val removed = (sharing.notice as? AccessChange.Removed)?.takeIf { state.isMissing }
-    Scaffold(
-        modifier = modifier,
-        containerColor = colors.desk,
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            DetailTopBar(state, onBack, onShare.takeIf { !state.isMissing })
-        },
-        bottomBar = { DetailBottomBar(state, input, onSubmit, onSuggestion, onStartShopping) },
-    ) { padding ->
-        TicketSheet(Modifier.padding(padding)) {
-            val actions = ItemActions(!capabilities.canEditItems, onToggle, onDelete, onReadOnlyTap, itemEditing.onEdit)
-            DetailContent(state, removed, actions, onAcknowledge, onBack, itemEditing.onDismissTip)
+        val removed = (sharing.notice as? AccessChange.Removed)?.takeIf { state.isMissing }
+        Scaffold(
+            modifier = modifier,
+            containerColor = colors.desk,
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                DetailTopBar(state, onBack, onShare.takeIf { !state.isMissing })
+            },
+            bottomBar = { DetailBottomBar(state, input, onSubmit, onSuggestion, onStartShopping) },
+        ) { padding ->
+            TicketSheet(Modifier.padding(padding)) {
+                val actions =
+                    ItemActions(!capabilities.canEditItems, onToggle, onDelete, onReadOnlyTap, itemEditing.onEdit)
+                DetailContent(state, removed, actions, onAcknowledge, onBack, itemEditing.onDismissTip)
+            }
         }
+        state.editing?.let { target ->
+            ItemEditSheet(target, onSave = itemEditing.onSave, onDismiss = itemEditing.onClose)
+        }
+        state.errorDetail?.let { ErrorDialog(it, onDismissError) }
     }
-    state.editing?.let { target -> ItemEditSheet(target, onSave = itemEditing.onSave, onDismiss = itemEditing.onClose) }
-    state.errorDetail?.let { ErrorDialog(it, onDismissError) }
 }
 
 /** Bas de l'écran : la saisie et « Courses », ou la note d'un lecteur ; rien pour une liste disparue. */
@@ -481,7 +487,7 @@ private fun ItemRowView(
                     ItemLine(
                         name = row.label,
                         quantity = row.quantity,
-                        style = TicketType.item,
+                        style = Ticket.type.item,
                         color = if (row.isChecked) colors.checked else colors.ink,
                         decoration = if (row.isChecked) TextDecoration.LineThrough else null,
                         modifier =

@@ -61,12 +61,13 @@ import fr.parcourses.core.data.sharing.InvitationCardState
 import fr.parcourses.core.data.sharing.SharingDecisions
 import fr.parcourses.core.designsystem.AvatarSize
 import fr.parcourses.core.designsystem.CapsText
+import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.MemberAvatar
 import fr.parcourses.core.designsystem.NoticeCard
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketType
 import fr.parcourses.core.designsystem.isLargeText
+import fr.parcourses.core.designsystem.type
 import fr.parcourses.core.model.ListRole
 import fr.parcourses.core.network.dto.ReceivedInvitation
 import java.time.ZoneId
@@ -104,59 +105,61 @@ fun InvitationCard(
     acceptLabel: String = stringResource(R.string.inv_accept),
     footer: (@Composable () -> Unit)? = null,
 ) {
-    val colors = Ticket.colors
-    val large = isLargeText()
-    val inviter = content.inviterName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.inv_someone)
-    val headline =
-        content.listName?.let { stringResource(R.string.inv_card, inviter, it) }
-            ?: stringResource(R.string.inv_card_other, inviter)
-    val role = content.role?.let { roleLabel(it) }
-    val meta =
-        if (role != null && content.expiresAt != null) {
-            stringResource(R.string.inv_meta, role, expiryDate(content.expiresAt, large))
-        } else {
-            role.orEmpty()
-        }
-    val spoken =
-        if (role != null && content.expiresAt != null) {
-            stringResource(R.string.inv_card_a11y, headline, role, expiryDate(content.expiresAt, long = true))
-        } else {
-            headline
-        }
-    Column(
-        modifier
-            .fillMaxWidth()
-            .border(1.5.dp, colors.accent, RoundedCornerShape(TicketDimens.radius + 6.dp))
-            .padding(TicketDimens.spaceM)
-            .testTag(TAG_INVITATION_CARD),
-        verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
-    ) {
-        Column(Modifier.clearAndSetSemantics { contentDescription = spoken }) {
-            CapsText(label, style = TicketType.aisle, color = colors.inkMuted)
-            Row(Modifier.padding(top = TicketDimens.spaceXs), verticalAlignment = Alignment.Top) {
-                MemberAvatar(SharingDecisions.memberInitial(content.inviterName), size = AvatarSize.member)
-                Column(Modifier.padding(start = TicketDimens.spaceS)) {
-                    Text(headline, style = TicketType.item.copy(fontWeight = FontWeight.Bold), color = colors.ink)
-                    if (meta.isNotEmpty()) Text(meta, style = TicketType.meta, color = colors.inkMuted)
+    ListSurface {
+        val colors = Ticket.colors
+        val large = isLargeText()
+        val inviter = content.inviterName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.inv_someone)
+        val headline =
+            content.listName?.let { stringResource(R.string.inv_card, inviter, it) }
+                ?: stringResource(R.string.inv_card_other, inviter)
+        val role = content.role?.let { roleLabel(it) }
+        val meta =
+            if (role != null && content.expiresAt != null) {
+                stringResource(R.string.inv_meta, role, expiryDate(content.expiresAt, large))
+            } else {
+                role.orEmpty()
+            }
+        val spoken =
+            if (role != null && content.expiresAt != null) {
+                stringResource(R.string.inv_card_a11y, headline, role, expiryDate(content.expiresAt, long = true))
+            } else {
+                headline
+            }
+        Column(
+            modifier
+                .fillMaxWidth()
+                .border(1.5.dp, colors.accent, RoundedCornerShape(TicketDimens.radius + 6.dp))
+                .padding(TicketDimens.spaceM)
+                .testTag(TAG_INVITATION_CARD),
+            verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
+        ) {
+            Column(Modifier.clearAndSetSemantics { contentDescription = spoken }) {
+                CapsText(label, style = Ticket.type.aisle, color = colors.inkMuted)
+                Row(Modifier.padding(top = TicketDimens.spaceXs), verticalAlignment = Alignment.Top) {
+                    MemberAvatar(SharingDecisions.memberInitial(content.inviterName), size = AvatarSize.member)
+                    Column(Modifier.padding(start = TicketDimens.spaceS)) {
+                        Text(headline, style = Ticket.type.item.copy(fontWeight = FontWeight.Bold), color = colors.ink)
+                        if (meta.isNotEmpty()) Text(meta, style = Ticket.type.meta, color = colors.inkMuted)
+                    }
                 }
             }
-        }
-        footer?.invoke()
-        if (accepting) {
-            Button(
-                onClick = {},
-                enabled = false,
-                modifier = Modifier.fillMaxWidth().heightIn(min = TicketDimens.primaryAction),
-            ) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.size(TicketDimens.spaceXs))
-                Text(
-                    stringResource(R.string.inv_accepting),
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
+            footer?.invoke()
+            if (accepting) {
+                Button(
+                    onClick = {},
+                    enabled = false,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = TicketDimens.primaryAction),
+                ) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.size(TicketDimens.spaceXs))
+                    Text(
+                        stringResource(R.string.inv_accepting),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            } else {
+                InvitationButtons(acceptLabel, onAccept, onDecline, stacked = large)
             }
-        } else {
-            InvitationButtons(acceptLabel, onAccept, onDecline, stacked = large)
         }
     }
 }
@@ -318,7 +321,7 @@ private fun InvitationsRow(
     ) {
         Icon(Icons.Default.Email, contentDescription = null, tint = colors.ink)
         Column(Modifier.weight(1f).padding(horizontal = TicketDimens.spaceS, vertical = TicketDimens.spaceXs)) {
-            Text(title, style = TicketType.item.copy(fontWeight = FontWeight.Bold), color = colors.ink)
+            Text(title, style = Ticket.type.item.copy(fontWeight = FontWeight.Bold), color = colors.ink)
             Text(names, style = MaterialTheme.typography.bodyMedium, color = colors.inkMuted)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.inkMuted)

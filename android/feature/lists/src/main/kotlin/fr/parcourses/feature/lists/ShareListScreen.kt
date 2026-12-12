@@ -93,12 +93,13 @@ import fr.parcourses.core.data.sharing.InviteErrorKind
 import fr.parcourses.core.data.sharing.SharingDecisions
 import fr.parcourses.core.designsystem.AvatarSize
 import fr.parcourses.core.designsystem.CapsText
+import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.MemberAvatar
 import fr.parcourses.core.designsystem.NoticeCard
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketType
 import fr.parcourses.core.designsystem.isLargeText
+import fr.parcourses.core.designsystem.type
 import fr.parcourses.core.model.ListRole
 import fr.parcourses.core.network.dto.ListParticipant
 import fr.parcourses.core.network.dto.PendingInvitation
@@ -187,54 +188,56 @@ fun ShareListScreen(
     actions: ShareListActions,
     modifier: Modifier = Modifier,
 ) {
-    val colors = Ticket.colors
-    val snackbar = remember { SnackbarHostState() }
-    val messageText = state.message?.let { shareMessageText(it) }
-    LaunchedEffect(state.message) {
-        if (messageText != null) {
-            snackbar.showSnackbar(messageText)
-            actions.onMessageShown()
-        }
-    }
-    var sheet by remember { mutableStateOf<ShareSheet?>(null) }
-    val owner = state.showsOwnerSheet
-    Scaffold(
-        modifier = modifier,
-        containerColor = colors.paper,
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.paper),
-                title = {
-                    Text(
-                        stringResource(if (owner) R.string.share_title else R.string.members_title),
-                        style = TicketType.title,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = actions.onClose, modifier = Modifier.testTag(TAG_SHARE_CLOSE)) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.sharing_close))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        when (state.load) {
-            ShareLoad.Offline -> {
-                ShareStatePage(stringResource(R.string.share_offline), offline = true, actions.onRetry, padding)
-            }
-
-            ShareLoad.Failed -> {
-                ShareStatePage(stringResource(R.string.share_error), offline = false, actions.onRetry, padding)
-            }
-
-            else -> {
-                ShareContent(state, email, actions, owner, padding) { sheet = it }
+    ListSurface {
+        val colors = Ticket.colors
+        val snackbar = remember { SnackbarHostState() }
+        val messageText = state.message?.let { shareMessageText(it) }
+        LaunchedEffect(state.message) {
+            if (messageText != null) {
+                snackbar.showSnackbar(messageText)
+                actions.onMessageShown()
             }
         }
+        var sheet by remember { mutableStateOf<ShareSheet?>(null) }
+        val owner = state.showsOwnerSheet
+        Scaffold(
+            modifier = modifier,
+            containerColor = colors.paper,
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.paper),
+                    title = {
+                        Text(
+                            stringResource(if (owner) R.string.share_title else R.string.members_title),
+                            style = Ticket.type.title,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = actions.onClose, modifier = Modifier.testTag(TAG_SHARE_CLOSE)) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.sharing_close))
+                        }
+                    },
+                )
+            },
+        ) { padding ->
+            when (state.load) {
+                ShareLoad.Offline -> {
+                    ShareStatePage(stringResource(R.string.share_offline), offline = true, actions.onRetry, padding)
+                }
+
+                ShareLoad.Failed -> {
+                    ShareStatePage(stringResource(R.string.share_error), offline = false, actions.onRetry, padding)
+                }
+
+                else -> {
+                    ShareContent(state, email, actions, owner, padding) { sheet = it }
+                }
+            }
+        }
+        ShareSheets(state, sheet, actions) { sheet = it }
     }
-    ShareSheets(state, sheet, actions) { sheet = it }
 }
 
 /** Membres, puis invitations en attente (propriétaire seulement), chacun suivi d'un séparateur. */
@@ -290,7 +293,7 @@ private fun ShareContent(
         item(key = "name") {
             Text(
                 stringResource(R.string.share_list_name, state.listName),
-                style = TicketType.meta,
+                style = Ticket.type.meta,
                 color = Ticket.colors.inkMuted,
             )
         }
@@ -359,7 +362,7 @@ private fun InviteForm(
                     .semantics { if (errorText != null) error(errorText) }
                     .testTag(TAG_SHARE_EMAIL),
         )
-        CapsText(stringResource(R.string.share_role), style = TicketType.aisle, color = colors.inkMuted)
+        CapsText(stringResource(R.string.share_role), style = Ticket.type.aisle, color = colors.inkMuted)
         RoleSelector(state.role, enabled = !state.isSending, onRole = actions.onRole)
         Text(
             stringResource(if (state.role == ListRole.Viewer) R.string.role_viewer_help else R.string.role_editor_help),

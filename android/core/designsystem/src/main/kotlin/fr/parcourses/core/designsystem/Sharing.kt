@@ -51,7 +51,7 @@ fun MemberAvatar(
             label,
             style =
                 TextStyle(
-                    fontFamily = MonoFamily,
+                    fontFamily = Ticket.type.meta.fontFamily,
                     fontWeight = FontWeight.Bold,
                     // Taille fixe : l'avatar est décoratif et garde sa forme, le libellé lu suit la police du système.
                     fontSize = (size.value * AVATAR_TEXT_RATIO).sp,
@@ -125,7 +125,7 @@ fun SharingBadge(
         }
     Text(
         text.uppercase(),
-        style = TicketType.meta.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
+        style = Ticket.type.meta.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
         color = if (readOnly) colors.ink else colors.accent,
         modifier = base.padding(horizontal = 6.dp, vertical = 2.dp),
     )

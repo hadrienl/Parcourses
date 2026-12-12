@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.TicketSheet
@@ -76,36 +77,38 @@ fun StorePickerScreen(
     actions: StorePickerActions,
     modifier: Modifier = Modifier,
 ) {
-    val colors = Ticket.colors
-    Scaffold(
-        modifier = modifier,
-        containerColor = colors.desk,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.desk),
-                title = { Text(stringResource(R.string.picker_title)) },
-                navigationIcon = {
-                    IconButton(onClick = actions.onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.picker_back),
-                        )
-                    }
-                },
-            )
-        },
-        bottomBar = { Attribution() },
-    ) { padding ->
-        TicketSheet(Modifier.padding(padding)) {
-            LazyColumn(
-                contentPadding = PaddingValues(top = TicketDimens.spaceXs, bottom = TicketDimens.spaceL),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                phaseContent(state, query, actions)
+    ListSurface {
+        val colors = Ticket.colors
+        Scaffold(
+            modifier = modifier,
+            containerColor = colors.desk,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.desk),
+                    title = { Text(stringResource(R.string.picker_title)) },
+                    navigationIcon = {
+                        IconButton(onClick = actions.onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.picker_back),
+                            )
+                        }
+                    },
+                )
+            },
+            bottomBar = { Attribution() },
+        ) { padding ->
+            TicketSheet(Modifier.padding(padding)) {
+                LazyColumn(
+                    contentPadding = PaddingValues(top = TicketDimens.spaceXs, bottom = TicketDimens.spaceL),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    phaseContent(state, query, actions)
+                }
             }
         }
+        if (state.selectionFailed) SelectionFailedDialog(actions)
     }
-    if (state.selectionFailed) SelectionFailedDialog(actions)
 }
 
 private fun LazyListScope.phaseContent(

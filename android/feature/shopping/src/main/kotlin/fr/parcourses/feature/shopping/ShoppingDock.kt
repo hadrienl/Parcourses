@@ -50,10 +50,10 @@ import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.DockPill
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketType
 import fr.parcourses.core.designsystem.dockFieldColors
 import fr.parcourses.core.designsystem.dockFieldTextStyle
 import fr.parcourses.core.designsystem.isLargeText
+import fr.parcourses.core.designsystem.type
 
 /**
  * Bas de l'écran, à portée du pouce (#6, B3 Android) : la barre « Annuler » au-dessus, puis la barre flottante de
@@ -81,7 +81,7 @@ internal fun Dock(
         if (state.isEverythingChecked) {
             Text(
                 stringResource(R.string.shopping_all_checked),
-                style = TicketType.title.copy(fontSize = MaterialTheme.typography.titleMedium.fontSize),
+                style = Ticket.type.title.copy(fontSize = MaterialTheme.typography.titleMedium.fontSize),
                 color = Ticket.colors.ink,
             )
         }
