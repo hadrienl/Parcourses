@@ -133,7 +133,8 @@ struct KitchenContrastTests {
   private static let textPairs: [(String, Color, Color)] = [
     ("ink/canvas", Kitchen.ink, Kitchen.canvas), ("ink/card", Kitchen.ink, Kitchen.card),
     ("inkMuted/canvas", Kitchen.inkMuted, Kitchen.canvas), ("inkMuted/card", Kitchen.inkMuted, Kitchen.card),
-    ("inkMuted/band", Kitchen.inkMuted, Kitchen.band), ("accent/canvas", Kitchen.accent, Kitchen.canvas),
+    ("inkMuted/band", Kitchen.inkMuted, Kitchen.band), ("ink/band", Kitchen.ink, Kitchen.band),
+    ("accent/canvas", Kitchen.accent, Kitchen.canvas),
     ("accent/card", Kitchen.accent, Kitchen.card), ("onAccent/accent", Kitchen.onAccent, Kitchen.accent),
     ("herb/card", Kitchen.herb, Kitchen.card), ("onHerb/herb", Kitchen.onHerb, Kitchen.herb),
     ("onAccentContainer/accentContainer", Kitchen.onAccentContainer, Kitchen.accentContainer),
@@ -150,8 +151,12 @@ struct KitchenContrastTests {
     }
   }
 
+  /// Contours : flèches de semaine et « Soirée libre » (canvas), cartes (card), jour d'aujourd'hui vide de la bande
+  /// de la semaine (pointillé `onAccent` sur `accent`, #202 lot 3).
   @Test(arguments: 0..<4) func outlinesAreVisible(appearance: Int) {
     let traits = Self.traits(appearance)
+    let today = Self.contrast(Self.resolve(Kitchen.onAccent, traits), Self.resolve(Kitchen.accent, traits))
+    #expect(today >= 3, "onAccent/accent : \(today)")
     for background in [Kitchen.canvas, Kitchen.card] {
       let ratio = Self.contrast(Self.resolve(Kitchen.outline, traits), Self.resolve(background, traits))
       #expect(ratio >= 3, "outline : \(ratio)")

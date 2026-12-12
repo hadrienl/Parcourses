@@ -13,6 +13,8 @@ struct WeekDay: Identifiable, Equatable {
   let isPast: Bool
   /// Noms des plats du jour, dans l'ordre du calendrier.
   let dishes: [String]
+  /// Recette du premier plat, pour la pastille du jour (vignette composée, #202 lot 3).
+  var firstRecipe: MenuRecipe? = nil
 }
 
 /// Contenu de l'accueil (#202, lot 2), calculé à partir des données déjà présentes dans l'app : menus reçus du
@@ -58,10 +60,11 @@ enum HomeSummary {
     return (0..<7).compactMap { offset in
       guard let day = calendar.date(byAdding: .day, value: offset, to: start) else { return nil }
       let id = dayString(day, calendar: calendar)
+      let entries = tonight(in: snapshot, calendarId: calendarId, day: id)
       return WeekDay(
         id: id, letter: day.formatted(letterStyle).uppercased(), fullName: day.formatted(nameStyle),
         number: calendar.component(.day, from: day), isToday: day == today, isPast: day < today,
-        dishes: tonight(in: snapshot, calendarId: calendarId, day: id).map(\.recipe.name))
+        dishes: entries.map(\.recipe.name), firstRecipe: entries.first?.recipe)
     }
   }
 
@@ -77,9 +80,17 @@ enum HomeSummary {
     }
   }
 
+  /// Demain, au format des menus.
+  static func tomorrow(after date: Date, calendar: Calendar = .current) -> String {
+    dayString(calendar.date(byAdding: .day, value: 1, to: date) ?? date, calendar: calendar)
+  }
+
   /// Jour au format des menus, dans le fuseau du calendrier donné.
+  /// Date ISO, comptée en grégorien même si l'appareil utilise un autre calendrier (japonais, bouddhiste…).
   static func dayString(_ date: Date, calendar: Calendar = .current) -> String {
-    let parts = calendar.dateComponents([.year, .month, .day], from: date)
+    var gregorian = Calendar(identifier: .gregorian)
+    gregorian.timeZone = calendar.timeZone
+    let parts = gregorian.dateComponents([.year, .month, .day], from: date)
     return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
   }
 }
