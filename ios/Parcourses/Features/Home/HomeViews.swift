@@ -361,12 +361,11 @@ struct KitchenButtonLabel: View {
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
-    Group {
-      if typeSize.isAccessibilitySize {
-        Text(title)
-      } else {
-        Label(title, systemImage: systemImage)
-      }
+    // Une seule vue, dont seule l'icône disparaît : l'audit Dynamic Type rejette les vues remplacées à chaud.
+    Label {
+      Text(title)
+    } icon: {
+      if !typeSize.isAccessibilitySize { Image(systemName: systemImage) }
     }
     .frame(maxWidth: .infinity)
   }

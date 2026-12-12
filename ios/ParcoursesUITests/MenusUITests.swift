@@ -44,12 +44,10 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
 
     // Jour précédent : aujourd'hui, avec le plat du soir.
     app.buttons["menuDayPrevious"].tap()
-    XCTAssertTrue(
-      header.label.contains("aujourd'hui")
-        || day.descendants(matching: .any)["menuDayHeader"].label.contains(
-          "aujourd'hui")
-    )
-    let cook = day.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'dayCook.'")).firstMatch
+    // Attendre que l'en-tête ait suivi, puis viser le plat d'aujourd'hui par son identifiant.
+    expectation(for: NSPredicate(format: "label CONTAINS %@", "aujourd'hui"), evaluatedWith: header)
+    waitForExpectations(timeout: 10)
+    let cook = day.buttons["dayCook.77777777-7777-4777-8777-777777777777"]
     reveal(cook, in: app)
     cook.tap()
     let recipe = app.descendants(matching: .any)["recipeDetail"]
@@ -121,6 +119,22 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     reveal(title, in: app)
     title.tap()
     XCTAssertTrue(app.descendants(matching: .any)["menuDayHeader"].waitForExistence(timeout: 15))
+
+    // Menus fermés, puis jour ouvert depuis la bande de l'accueil : la vue jour, première de la pile, montre
+    // « Cuisiné » elle aussi.
+    let dayView = app.descendants(matching: .any)["menuDay"]
+    dayView.swipeDown(velocity: .fast)
+    XCTAssertTrue(dayView.waitForNonExistence(timeout: 15))
+    let today = app.descendants(matching: .any).matching(
+      NSPredicate(format: "identifier BEGINSWITH 'weekDay.' AND label CONTAINS %@", "aujourd'hui")
+    ).firstMatch
+    XCTAssertTrue(today.waitForExistence(timeout: 15))
+    today.tap()
+    let dish = app.descendants(matching: .any).matching(
+      NSPredicate(format: "identifier BEGINSWITH 'dayDish.' AND label BEGINSWITH %@", "Spaghetti bolognaise")
+    ).firstMatch
+    XCTAssertTrue(dish.waitForExistence(timeout: 15))
+    XCTAssertTrue(dish.label.hasSuffix(", cuisiné"), dish.label)
   }
 
   /// Sans calendrier : état vide illustré ; « Connecter mon agent » ouvre les agents autorisés.

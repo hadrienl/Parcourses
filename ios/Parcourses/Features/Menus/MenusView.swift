@@ -122,15 +122,6 @@ struct MenusView: View {
         model.error = nil
         await model.load()
       }
-      .onReceive(NotificationCenter.default.publisher(for: .syncDidChangeData)) { _ in Task { await model.load() } }
-      .task(id: scenePhase) {
-        guard scenePhase == .active else { return }
-        while !Task.isCancelled {
-          await model.load()
-          try? await Task.sleep(for: .seconds(3))
-        }
-      }
-      .onChange(of: model.snapshot.entries.map(\.id), initial: true) { _, _ in refreshCooked() }
       .alert("Nouveau calendrier", isPresented: $creating) {
         TextField("Nom", text: $name)
         Button("Créer") { Task { _ = await model.perform("calendar_create", ["name": name]) } }
@@ -157,6 +148,20 @@ struct MenusView: View {
       }
     }
     .tint(Kitchen.accent)
+    // Sur la pile entière, et non sur la semaine : ouverte d'emblée sur une vue jour (depuis l'accueil), la semaine
+    // n'apparaît qu'au retour, et ses modificateurs ne se déclencheraient pas avant.
+    .onReceive(NotificationCenter.default.publisher(for: .syncDidChangeData)) { _ in Task { await model.load() } }
+    .task(id: scenePhase) {
+      guard scenePhase == .active else { return }
+      while !Task.isCancelled {
+        await model.load()
+        try? await Task.sleep(for: .seconds(3))
+      }
+    }
+    // Révision comprise : une recette modifiée par l'agent perd ses coches, donc « Cuisiné ».
+    .onChange(of: model.snapshot.entries.map { "\($0.id)#\($0.currentRevision)" }, initial: true) { _, _ in
+      refreshCooked()
+    }
     // Sur la pile entière : la recette s'ouvre aussi depuis la vue jour, poussée par-dessus la semaine.
     .sheet(item: $detail, onDismiss: refreshCooked) {
       RecipeDetail(entry: $0, mode: .cooking, store: model.progressStore)
@@ -422,7 +427,7 @@ struct MenusView: View {
     return layout { content() }
   }
 
-  /// « Faire les courses » : bouton plein dans la zone du pouce, sur un pied opaque couleur du fond.
+  /// « Fermer » de la feuille, en texte accent.
   private var closeButton: some View {
     Button("Fermer") { dismiss() }
       .foregroundStyle(Kitchen.accent)
@@ -430,6 +435,7 @@ struct MenusView: View {
       .accessibilityIdentifier("closeMenus")
   }
 
+  /// « Faire les courses » : bouton plein dans la zone du pouce, sur un pied opaque couleur du fond.
   private var shoppingButton: some View {
     Button {
       let today = Calendar.current.startOfDay(for: .now)
@@ -444,7 +450,8 @@ struct MenusView: View {
     .accessibilityIdentifier("menusShopping")
     .padding(.horizontal, Space.m)
     .padding(.vertical, Space.xs)
-    .background(Kitchen.canvas.ignoresSafeArea(edges: .bottom).allowsHitTesting(false))
+    // Fond qui reçoit les touches : un appui à côté du bouton ne doit pas ouvrir la carte cachée sous le pied.
+    .background(Kitchen.canvas.ignoresSafeArea(edges: .bottom))
   }
 
   // MARK: - Actions

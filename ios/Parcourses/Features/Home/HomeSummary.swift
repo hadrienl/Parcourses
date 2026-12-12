@@ -86,8 +86,11 @@ enum HomeSummary {
   }
 
   /// Jour au format des menus, dans le fuseau du calendrier donné.
+  /// Date ISO, comptée en grégorien même si l'appareil utilise un autre calendrier (japonais, bouddhiste…).
   static func dayString(_ date: Date, calendar: Calendar = .current) -> String {
-    let parts = calendar.dateComponents([.year, .month, .day], from: date)
+    var gregorian = Calendar(identifier: .gregorian)
+    gregorian.timeZone = calendar.timeZone
+    let parts = gregorian.dateComponents([.year, .month, .day], from: date)
     return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
   }
 }

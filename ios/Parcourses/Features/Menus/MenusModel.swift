@@ -27,6 +27,28 @@ nonisolated struct MenuRecipe: Codable, Equatable {
   /// Durées ISO 8601 du contrat (`PT20M`), facultatives (#202, lot 3) : voir `RecipeDuration`.
   var prepTime: String? = nil
   var cookTime: String? = nil
+
+  init(
+    name: String, recipeIngredient: [MenuIngredient], recipeInstructions: [MenuStep], prepTime: String? = nil,
+    cookTime: String? = nil
+  ) {
+    self.name = name
+    self.recipeIngredient = recipeIngredient
+    self.recipeInstructions = recipeInstructions
+    self.prepTime = prepTime
+    self.cookTime = cookTime
+  }
+
+  /// Durées lues sans exiger leur type : le serveur ne le vérifie pas, et une valeur qui n'est pas du texte (un
+  /// nombre écrit par un agent) ne doit pas rendre tout l'instantané illisible. Elle est ignorée.
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    name = try container.decode(String.self, forKey: .name)
+    recipeIngredient = try container.decode([MenuIngredient].self, forKey: .recipeIngredient)
+    recipeInstructions = try container.decode([MenuStep].self, forKey: .recipeInstructions)
+    prepTime = try? container.decodeIfPresent(String.self, forKey: .prepTime)
+    cookTime = try? container.decodeIfPresent(String.self, forKey: .cookTime)
+  }
 }
 nonisolated struct MenuEntry: Codable, Identifiable {
   let id: UUID

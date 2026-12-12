@@ -180,8 +180,10 @@ struct MenusEmptyState: View {
         .kitchenButton(.tonal)
         .accessibilityIdentifier("menusConnectAgent")
       }
+      // En colonne dès xxLarge : trois cartes côte à côte n'ont qu'environ 90 pt de texte, et « calendrier, » s'y
+      // coupe en plein mot.
       let layout =
-        typeSize.isAccessibilitySize
+        typeSize >= .xxLarge
         ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
         : AnyLayout(HStackLayout(alignment: .top, spacing: Space.xs))
       layout {

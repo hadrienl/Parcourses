@@ -27,9 +27,13 @@ nonisolated enum RecipeDuration {
       number = ""
       units += 1
     }
-    guard units > 0, number.isEmpty, seconds > 0, seconds.isFinite else { return nil }
+    // Plafond de 100 h : au-delà, valeur aberrante (et conversion en `Int` impossible pour les plus grandes).
+    guard units > 0, number.isEmpty, seconds > 0, seconds <= RecipeDuration.maxSeconds else { return nil }
     return Int((seconds / 60).rounded(.up))
   }
+
+  /// Durée la plus longue retenue : 100 heures.
+  static let maxSeconds: Double = 100 * 3600
 
   /// « 35 min », « 1 h », « 1 h 05 ».
   static func text(_ minutes: Int) -> String {
@@ -147,8 +151,10 @@ struct MenuDay: Identifiable, Equatable {
 /// Semaines de l'écran Menus, du lundi au dimanche (comme la bande de l'accueil), et textes des jours.
 enum MenuWeek {
   /// Calendrier français, semaine du lundi, dans le fuseau donné.
+  /// Toujours grégorien, quel que soit le calendrier de l'appareil : les jours des menus sont des dates ISO.
   static func calendar(_ base: Calendar = .current) -> Calendar {
-    var calendar = base
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = base.timeZone
     calendar.locale = HomeSummary.locale
     calendar.firstWeekday = 2
     return calendar

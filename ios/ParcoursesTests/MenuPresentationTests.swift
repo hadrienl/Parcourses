@@ -45,7 +45,9 @@ struct MenuPresentationTests {
   }
 
   @Test func unreadableOrEmptyDurationsAreIgnored() {
-    for value in [nil, "", "PT", "P1D", "PT0M", "PT5", "PTM", "20 min", "PT1X", "PT1..5M"] {
+    for value in [
+      nil, "", "PT", "P1D", "PT0M", "PT5", "PTM", "20 min", "PT1X", "PT1..5M", "PT101H", "PT99999999999999999999H",
+    ] {
       #expect(RecipeDuration.minutes(value) == nil, "\(value ?? "nil")")
     }
   }

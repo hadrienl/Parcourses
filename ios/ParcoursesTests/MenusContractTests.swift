@@ -40,6 +40,25 @@ struct MenusContractTests {
     #expect(recipe.totalMinutes == 80)
   }
 
+  /// Durée qui n'est pas du texte (nombre, objet) : ignorée, sans rendre l'instantané illisible.
+  @Test func durationsOfAnotherTypeAreIgnored() throws {
+    let data = Data(
+      """
+      {"calendars":[],"batches":[],"invitations":[],"entries":[{
+      "id":"00000000-0158-4000-8000-000000000001",
+      "calendar_id":"00000000-0158-4000-8000-000000000002",
+      "date":"2027-01-04","position":0,"servings":2,"ready":true,"shopping_outdated":false,"revision":3,
+      "recipe":{"name":"Gratin","prepTime":20,"cookTime":{},
+      "recipeIngredient":[{"name":"Courgettes","value":250,"unitCode":"GRM"}],
+      "recipeInstructions":[{"text":"Enfourner."}]}}]}
+      """.utf8)
+    let recipe = try #require(try JSONDecoder().decode(MenuSnapshot.self, from: data).entries.first?.recipe)
+    #expect(recipe.name == "Gratin")
+    #expect(recipe.prepTime == nil)
+    #expect(recipe.cookTime == nil)
+    #expect(recipe.totalMinutes == nil)
+  }
+
   @MainActor @Test func civilDateRoundTrip() {
     #expect(MenusModel.day(MenusModel.date("2027-01-04")) == "2027-01-04")
   }
