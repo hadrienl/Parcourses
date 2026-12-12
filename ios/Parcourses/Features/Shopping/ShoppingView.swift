@@ -237,7 +237,7 @@ struct ShoppingView: View {
 
   private var remainingConfirmation: some View {
     RemainingItemsSheet(
-      count: session.remainingCount, canCancel: !session.expired,
+      count: session.remainingCount, canCancel: !session.expired, largeText: dynamicTypeSize.isAccessibilitySize,
       onKeep: { session.finish(keepRemaining: true) }, onDrop: { session.finish(keepRemaining: false) },
       onCancel: { showsRemaining = false }
     )
@@ -811,6 +811,9 @@ private struct RemainingItemsSheet: View {
 
   let count: Int
   let canCancel: Bool
+  /// Présentée en plein écran, en texte d'accessibilité : libellés sur plusieurs lignes et cibles en pleine largeur.
+  /// La feuille à mi-hauteur garde sa mise en page d'origine, que l'audit d'iOS 18 accepte.
+  let largeText: Bool
   let onKeep: () -> Void
   let onDrop: () -> Void
   let onCancel: () -> Void
@@ -821,13 +824,13 @@ private struct RemainingItemsSheet: View {
         Text(count == 1 ? "1 article non coché" : "\(count) articles non cochés")
           .font(theme.title)
           .foregroundStyle(theme.ink)
-          .fixedSize(horizontal: false, vertical: true)
+          .wrapsLines(largeText)
         Text("Les garder pour la prochaine fois ?")
           .font(.system(.body, design: theme.fontDesign))
           .foregroundStyle(theme.ink)
-          .fixedSize(horizontal: false, vertical: true)
+          .wrapsLines(largeText)
         Button(action: onKeep) {
-          Text("Les garder").fixedSize(horizontal: false, vertical: true)
+          Text("Les garder").wrapsLines(largeText)
         }
         .prominentButton()
         .accessibilityIdentifier("keepRemaining")
@@ -835,31 +838,49 @@ private struct RemainingItemsSheet: View {
           // Rouge plus soutenu que le rouge système (≈ 3,6:1 sur blanc) : 5,4:1 en clair, 6:1 en sombre.
           Text("Les retirer de la liste")
             .foregroundStyle(Color("DestructiveText"))
-            .fixedSize(horizontal: false, vertical: true)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
+            .fullWidthLabel(largeText)
             .touchTarget()
         }
-        .buttonStyle(.plain)
+        .plainButtonStyle(largeText)
         if canCancel {
           Button(action: onCancel) {
             Text("Continuer mes courses")
               .fontWeight(.semibold)
               .foregroundStyle(theme.accent)
-              .fixedSize(horizontal: false, vertical: true)
-              .multilineTextAlignment(.center)
-              .frame(maxWidth: .infinity)
+              .fullWidthLabel(largeText)
               .touchTarget()
           }
-          .buttonStyle(.plain)
+          .plainButtonStyle(largeText)
         }
       }
       .multilineTextAlignment(.center)
-      .frame(maxWidth: .infinity)
+      .frame(maxWidth: largeText ? .infinity : nil)
       .padding()
     }
     .scrollBounceBehavior(.basedOnSize)
     .ticketBackground()
+  }
+}
+
+extension View {
+  /// Texte d'accessibilité : le libellé passe à la ligne au lieu d'être rogné (audit « Text clipped » en AX5).
+  @ViewBuilder fileprivate func wrapsLines(_ active: Bool) -> some View {
+    if active { fixedSize(horizontal: false, vertical: true) } else { self }
+  }
+
+  /// Texte d'accessibilité : libellé sur plusieurs lignes, centré, et cible en pleine largeur.
+  @ViewBuilder fileprivate func fullWidthLabel(_ active: Bool) -> some View {
+    if active {
+      fixedSize(horizontal: false, vertical: true)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+    } else {
+      self
+    }
+  }
+
+  @ViewBuilder fileprivate func plainButtonStyle(_ active: Bool) -> some View {
+    if active { buttonStyle(.plain) } else { self }
   }
 }
 
