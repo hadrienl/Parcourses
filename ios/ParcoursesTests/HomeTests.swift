@@ -146,7 +146,7 @@ struct KitchenContrastTests {
     ("ink/canvas", Kitchen.ink, Kitchen.canvas), ("ink/card", Kitchen.ink, Kitchen.card),
     ("inkMuted/canvas", Kitchen.inkMuted, Kitchen.canvas), ("inkMuted/card", Kitchen.inkMuted, Kitchen.card),
     ("inkMuted/band", Kitchen.inkMuted, Kitchen.band), ("ink/band", Kitchen.ink, Kitchen.band),
-    ("accent/canvas", Kitchen.accent, Kitchen.canvas),
+    ("accent/canvas", Kitchen.accent, Kitchen.canvas), ("canvas/ink", Kitchen.canvas, Kitchen.ink),
     ("accent/card", Kitchen.accent, Kitchen.card), ("onAccent/accent", Kitchen.onAccent, Kitchen.accent),
     ("herb/card", Kitchen.herb, Kitchen.card), ("onHerb/herb", Kitchen.onHerb, Kitchen.herb),
     ("onAccentContainer/accentContainer", Kitchen.onAccentContainer, Kitchen.accentContainer),
@@ -161,6 +161,15 @@ struct KitchenContrastTests {
       let ratio = Self.contrast(Self.resolve(text, traits), Self.resolve(background, traits))
       #expect(ratio >= minimum, "\(name) : \(ratio)")
     }
+  }
+
+  /// Légende de l'en-tête de recette (#202, lot 3) : sur `photoBackdrop` en clair, sur `band` en sombre.
+  @Test(arguments: 0..<4) func recipeHeaderCaptionIsReadable(appearance: Int) {
+    let traits = Self.traits(appearance)
+    let minimum = Self.appearances[appearance].1 == .high ? 7.0 : 4.5
+    let background = traits.userInterfaceStyle == .dark ? Kitchen.band : Kitchen.photoBackdrop
+    let ratio = Self.contrast(Self.resolve(Kitchen.inkMuted, traits), Self.resolve(background, traits))
+    #expect(ratio >= minimum, "inkMuted sous la vignette : \(ratio)")
   }
 
   /// Contours : flèches de semaine et « Soirée libre » (canvas), cartes (card), jour d'aujourd'hui vide de la bande

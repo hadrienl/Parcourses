@@ -2,19 +2,21 @@ import XCTest
 
 /// Accueil « Marché » (#202, lot 2), sur les menus en mémoire de `UITestSharingGateway` (`PARCOURSES_TEST_MENUS` :
 /// « Spaghetti bolognaise » servi aujourd'hui) : en-tête du jour, carte « Ce soir », semaine, courses en cours.
-/// Les requêtes sont bornées à leur conteneur : l'accueil reste dans la hiérarchie derrière les feuilles (#201).
+/// Les requêtes sont bornées à leur conteneur : l'accueil reste dans la hiérarchie derrière les feuilles (#201) et les
+/// autres onglets (#212).
 nonisolated final class HomeUITests: ParcoursesUITestCase {
   @MainActor
   private func launchWithMenus() -> XCUIApplication {
     launch(reset: true, settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"])
   }
 
-  /// En-tête, plat du soir et semaine ; « Cuisiner » ouvre la recette en cuisine, « Menus » la feuille des menus. Le
-  /// titre de la pile reste « Mes listes ».
+  /// En-tête, plat du soir et semaine ; « Cuisiner » ouvre, dans l'onglet Menus, le jour puis la recette en cuisine
+  /// par-dessus (#212) : fermer la recette ramène au jour, Retour à la semaine. « Menus » ouvre la semaine.
   @MainActor
   func testTonightAndWeekFromMenus() {
     let app = launchWithMenus()
-    XCTAssertTrue(app.navigationBars["Mes listes"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.navigationBars["Aujourd'hui"].waitForExistence(timeout: 15))
+    XCTAssertTrue(tabButton("Aujourd'hui", in: app).isSelected)
     XCTAssertTrue(app.staticTexts["homeDate"].waitForExistence(timeout: 15))
 
     let dish = app.descendants(matching: .any)["tonightDish"]
@@ -38,9 +40,18 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     let recipe = app.descendants(matching: .any)["recipeDetail"]
     XCTAssertTrue(recipe.waitForExistence(timeout: 15))
     XCTAssertTrue(recipe.switches["recipe.ingredient.0"].waitForExistence(timeout: 15))
+    // Pendant la recette, la feuille couvre la barre d'onglets.
+    XCTAssertFalse(tabButton("Menus", in: app).isHittable)
     recipe.swipeDown(velocity: .fast)
     XCTAssertTrue(recipe.waitForNonExistence(timeout: 15))
+    XCTAssertTrue(tabButton("Menus", in: app).isSelected)
+    let day = app.descendants(matching: .any)["menuDayHeader"]
+    XCTAssertTrue(day.waitForExistence(timeout: 15))
+    XCTAssertTrue(day.label.contains("aujourd'hui"), day.label)
+    app.navigationBars.buttons.firstMatch.tap()
+    XCTAssertTrue(app.navigationBars["Mes menus"].waitForExistence(timeout: 15))
 
+    openTab("Aujourd'hui", in: app)
     let menus = app.buttons["homeMenus"]
     reveal(menus, in: app)
     menus.tap()
@@ -54,7 +65,7 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     let app = launchWithMenus()
     XCTAssertTrue(app.descendants(matching: .any)["tonightDish"].waitForExistence(timeout: 15))
     createList("Semaine", items: [], in: app)
-    app.navigationBars.buttons.firstMatch.tap()
+    returnToToday(app)
 
     for name in ["Semaine", "Courses de la semaine"] {
       let list = myListsRow(app, name)
@@ -81,7 +92,7 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     let entry = createList("Semaine", items: ["lait", "tomates", "pain"], in: app)
     row(app, "tomates", "non coché").tap()
     XCTAssertTrue(row(app, "tomates", "coché").waitForExistence(timeout: 15))
-    app.navigationBars.buttons.firstMatch.tap()
+    returnToToday(app)
 
     let current = app.buttons["currentShopping"]
     XCTAssertTrue(current.waitForExistence(timeout: 15))
@@ -99,7 +110,7 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     let app = launch(reset: true)
     XCTAssertTrue(app.staticTexts["Aucune liste"].waitForExistence(timeout: 15))
     createList("Semaine", items: ["lait", "pain"], in: app)
-    app.navigationBars.buttons.firstMatch.tap()
+    returnToToday(app)
 
     let current = app.buttons["currentShopping"]
     XCTAssertTrue(current.waitForExistence(timeout: 15))
@@ -111,6 +122,16 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     XCTAssertTrue(current.waitForNonExistence(timeout: 15))
     XCTAssertTrue(app.staticTexts["Aucune liste"].waitForExistence(timeout: 15))
     XCTAssertFalse(app.buttons["Supprimer la liste"].exists)
+  }
+
+  /// Une liste créée depuis l'accueil s'ouvre dans Listes : retour au répertoire, puis à l'accueil.
+  @MainActor
+  private func returnToToday(_ app: XCUIApplication) {
+    XCTAssertTrue(tabButton("Listes", in: app).isSelected)
+    app.navigationBars.buttons["Mes listes"].tap()
+    XCTAssertTrue(app.navigationBars["Mes listes"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 15))
+    openTab("Aujourd'hui", in: app)
   }
 
   /// Crée une liste et ses articles, et reste sur la liste ouverte ; renvoie son champ de saisie.

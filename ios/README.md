@@ -25,6 +25,19 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
   `ThreadRow` ; `AisleLine`, `ItemLine`. Les lignes à fil prennent `threadLineRow()` (fond transparent). Les listes à
   fil changent d'ordre sans animation : seuls la case et la perle s'animent, sur place.
 
+## Navigation basse (#212)
+
+- Racine `RootView` (`App/RootView.swift`) : `TabView` à quatre onglets `AppTab` (Aujourd'hui · Menus · Recettes ·
+  Listes), une pile par onglet. `AppNavigation` (`App/AppNavigation.swift`) porte l'onglet choisi, les piles (en
+  identifiants) et les renvois de l'accueil : `openList`, `openInvitations`, `openWeek`, `openDay`, `cook`. Un seul
+  `MenusModel` pour l'accueil, Menus et le carnet.
+- Choix du magasin, mode courses (plein écran, sans barre d'onglets), carte d'un lien d'invitation, Compte et À propos
+  sont présentés une fois, par la racine. Boutons Compte et À propos en tête de chaque onglet : `rootChrome()`
+  (`App/RootChrome.swift`).
+- La recette en cuisine reste une feuille, qui couvre la barre d'onglets ; le clavier la couvre aussi.
+- Conception `docs/design/212-bottom-navigation.md`, maquette `design/212-navigation-basse.html`. Tests
+  `AppNavigationTests`, `RootTabsUITests` ; aide `openTab(_:in:)` de `ParcoursesUITestCase`.
+
 ## Thème « Marché » (#202, lot 2)
 
 - Jetons de l'ambiance cuisine dans `Shared/DesignSystem/KitchenTokens.swift` (`Kitchen`), tirés de
@@ -33,14 +46,21 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
   au mode courses, au choix du magasin et au partage. Le thème est limité à ces surfaces : `Palette` et `TicketFont`
   restent inchangés pour le compte, les recettes et l’extension (Live Activity/widgets). Les composants partagés
   gardent `.ticket` par défaut. `MarketListContrastTests` vérifie les associations réellement utilisées.
-- Accueil (`Features/Home/`) : écran racine « Mes listes » réhabillé (en-tête du jour, « Ce soir », semaine, courses en
-  cours, listes), navigation inchangée. Logique dans `HomeSummary`, tests `HomeSummaryTests` et `HomeUITests`.
+- Accueil (`Features/Home/`) : onglet Aujourd'hui (en-tête du jour, « Ce soir », semaine, courses en cours, listes).
+  Logique dans `HomeSummary`, tests `HomeSummaryTests` et `HomeUITests`.
 - Illustration `kitchen.home` : `design/illustrations/kitchen-home-{light,dark}.svg`, copiées dans
   `Parcourses/Assets.xcassets/kitchen.home.imageset`.
 - Écran Menus et vue jour (lot 3, `Features/Menus/`) : semaine du lundi au dimanche, cartes de plat (`DishCard`,
   vignette composée `DishThumbnail`), « Soirée libre », vue jour `MenuDayView`, état vide illustré. Logique pure dans
   `MenuPresentation.swift` (`RecipeDuration`, `DishMeta`, `DishPhotos`, `MenuWeek`), tests `MenuPresentationTests`,
   `MenusUITests` et audits `testAuditMenus…`. Menus de test : `PARCOURSES_TEST_MENUS` (`fresh`, `keep`, `empty`).
+- Recette en cuisine « Marché » (lot 3, `RecipeDetail` et `RecipeComponents.swift`) : en-tête photo et durées
+  (`RecipeHeader`), cases `herb`, numéros d'étape, étape en cours sur `accentContainer`, barre « Précédente » /
+  « Étape faite », fin de recette `RecipeDoneView` avec le plat suivant. Tests `RecipeChecklistUITests` et audits
+  `testAuditRecipe…`, `testAuditRecipeDone…`. Le mode courses garde la liste système.
+- Carnet de recettes (lot 3, `RecipeBook.swift`, logique `RecipeBookIndex.swift`) : recettes des menus réunies par
+  nom, filtres, recherche, grille de `RecipeCard`. Onglet Recettes (#212). Tests `RecipeBookIndexTests`,
+  `MenusUITests.testRecipeBook` et audits `testAuditRecipeBook…`.
 - Illustrations `kitchen.emptyCalendar`, `freeEvening`, `recipeDone`, `noPhoto` : même principe, générées depuis la
   maquette `design/202-refonte-visuelle.html` (palette `kitchen.illustration.palette.marche`).
 
@@ -111,7 +131,7 @@ alors avec une bêta.
   `SyncDecisionVectorTests` contre tous les fichiers de `shared/test-vectors/sync/` (copiés dans le bundle de test).
 - Comptes : `AccountLink` (adresse, code à 6 chiffres, reprise vers un compte existant), `AccountSession` (état pour les
   écrans, déconnexion, « Continuer sans compte »), drapeau `account.kind`. Écrans dans `Features/Account/`.
-- Bouton compte de Mes listes (#108) : `AccountEntry` (« Se connecter » en anonyme, pastille de l'initiale sinon), qui
+- Bouton compte, en tête de chaque onglet (#108, #212) : `AccountEntry` (« Se connecter » en anonyme, pastille de l'initiale sinon), qui
   ouvre l'écran Compte (`AccountView` : adresse, prénom, Se déconnecter, Vos données). Tests et captures `compte-…` :
   `AccountScreenUITests`.
 - Intégration : `scripts/integration-test.sh` lit les codes dans Mailpit (`MAILPIT_URL` de `supabase status`, par

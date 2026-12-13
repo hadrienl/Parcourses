@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parcourses · navigation basse (#212)</title>
+<!--
+  Maquette de conception, issue #212 : navigation racine à quatre onglets, style « Marché » (#202, maquette #203).
+  Fichier autonome, sans ressource réseau. Photos de #182 en chemin relatif (shared/catalog/photos/256).
+  Base de styles reprise de design/202-refonte-visuelle.html (commit a9ed276b). Pas de code applicatif.
+  Échelle des téléphones : 0,77 (un écran de 393 pt fait 300 px).
+-->
+<style>
+/* ===== Page ===== */
+:root{--bg:#EEE9E1;--fg:#1E1A16;--muted:#5C554C;--card:#FFFFFF;--line:#D8D0C4;--hl:#B93A12}
+:root[data-page="dark"]{--bg:#100E0C;--fg:#EFE8DE;--muted:#B4AA9C;--card:#1C1916;--line:#36302A;--hl:#FF9468}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:1400px;margin:0 auto;padding:20px 20px 96px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:8px 0 6px;letter-spacing:-.02em}
+h2{font-size:26px;margin:52px 0 4px;letter-spacing:-.01em}
+.lead{font-size:18px;color:var(--muted);max-width:820px;margin:0 0 8px}
+.sub2{color:var(--muted);margin:0 0 6px;max-width:820px}
+.toolbar{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+.toolbar span{color:var(--muted);font-size:14px;margin:0 2px 0 8px}
+.toolbar button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;font-size:15px;cursor:pointer}
+.toolbar button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.row{display:flex;gap:14px;overflow-x:auto;padding:10px 4px 18px;align-items:flex-start}
+figure{margin:0;flex:none}
+figcaption{font-size:14px;color:var(--muted);margin-top:10px;max-width:320px}
+figcaption b{color:var(--fg)}
+.arrow{flex:none;align-self:center;display:flex;flex-direction:column;align-items:center;gap:4px;width:84px;text-align:center;font-size:13px;font-weight:600;color:var(--hl);margin-top:-60px}
+.arrow svg{width:40px;height:24px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.tag.ok{border-color:var(--hl);color:var(--hl)}
+.badge{position:absolute;z-index:30;left:50%;transform:translateX(-50%);top:46px;white-space:nowrap;font:800 11px/1 -apple-system,system-ui,sans-serif;padding:6px 10px;border-radius:999px;background:#F2B544;color:#3A2500;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+/* Doigt : où l'on touche */
+.tap{position:relative}
+.tap::after{content:"";position:absolute;z-index:40;width:34px;height:34px;border-radius:50%;right:10px;top:50%;margin-top:-17px;background:rgba(242,181,68,.55);box-shadow:0 0 0 3px #F2B544;pointer-events:none}
+.tap.l::after{right:auto;left:50%;margin-left:-17px}
+
+/* Piles par onglet */
+.stacks{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:12px;margin-top:14px;max-width:980px}
+.stack{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
+.stack h4{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:6px}
+.stack h4 svg{width:18px;height:18px;color:var(--hl)}
+.lvl{font-size:13.5px;padding:7px 10px;border-radius:10px;background:color-mix(in srgb,var(--fg) 6%,transparent);margin-top:6px}
+.lvl.top{background:color-mix(in srgb,var(--hl) 14%,transparent);font-weight:700}
+.lvl small{display:block;color:var(--muted);font-weight:400}
+.over{max-width:980px;margin-top:12px;padding:10px 14px;border-radius:14px;border:2px dashed var(--hl);font-size:14px}
+
+/* À valider */
+.check{max-width:820px;margin:12px 0 0;padding:0;list-style:none}
+.check li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:8px;font-size:16px}
+.check li b.n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--hl);color:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-size:14px}
+.question{max-width:820px;margin-top:14px;padding:16px;border:2px solid var(--hl);border-radius:16px;background:var(--card)}
+</style>
+<style>
+/* ===== Téléphone ===== */
+.phone{width:320px;height:660px;border-radius:48px;padding:10px;background:#0b0b0b;position:relative;box-shadow:0 12px 32px rgba(0,0,0,.2)}
+.phone.android{border-radius:36px}
+.screen{width:100%;height:100%;border-radius:38px;overflow:hidden;position:relative;background:var(--canvas);color:var(--ink);
+  font-family:var(--font);font-size:13px;line-height:1.35;-webkit-font-smoothing:antialiased}
+.android .screen{border-radius:28px}
+.screen *{box-sizing:border-box}
+.sbar{height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font:600 12px -apple-system,system-ui,sans-serif;color:var(--ink);position:relative;z-index:3}
+.sbar .island{width:92px;height:26px;background:#000;border-radius:14px}
+.android .sbar .island{width:11px;height:11px;border-radius:50%}
+.scroll{position:absolute;inset:40px 0 0 0;overflow:hidden;padding:0 14px 120px}
+.fade{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(transparent,var(--canvas) 60%);pointer-events:none;z-index:2}
+
+/* ===== Directions × thèmes (valeurs = jetons de 202-tokens-proposition.json) ===== */
+.d-marche{--font:-apple-system,"SF Pro Text",system-ui,Roboto,sans-serif;--titleFont:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,Roboto,sans-serif;--titleW:800;--r:20px;--rs:14px;--btnR:999px}
+.d-marche.light{--canvas:#FBF3E6;--card:#FFFDF8;--ink:#2A1F17;--inkMuted:#6B5849;--accent:#B93A12;--onAccent:#FFFFFF;--herb:#2F6B3A;--onHerb:#FFFFFF;
+  --accentC:#FBDCCB;--onAccentC:#6E1F05;--herbC:#DCEBD3;--onHerbC:#1E4A27;--saffronC:#FCE6B4;--onSaffronC:#6A4300;--outline:#8F7B69;--line:#EADFCF;--shadow:0 1px 2px rgba(80,45,15,.08),0 4px 14px rgba(80,45,15,.06);
+  --il1:#E4572E;--il2:#6BA368;--il3:#F2B544;--il4:#FFFDF8;--il5:#C98B4A;--ilLine:#7A4E2D;--ilS:transparent;--ilSw:0;--band:#F8E6CF}
+.d-marche.dark{--canvas:#1B1512;--card:#271F1A;--ink:#F7EDE2;--inkMuted:#C9B7A6;--accent:#FF9468;--onAccent:#3A1203;--herb:#93D3A0;--onHerb:#10301A;
+  --accentC:#5A2814;--onAccentC:#FFDCCB;--herbC:#1F3B27;--onHerbC:#C5ECCB;--saffronC:#4A3612;--onSaffronC:#FCE2A8;--outline:#9C8A7A;--line:#3A2F28;--shadow:none;
+  --il1:#F27A50;--il2:#7FC08A;--il3:#E9AE45;--il4:#3A2E27;--il5:#B07A45;--ilLine:#E8C9A8;--ilS:transparent;--ilSw:0;--band:#2A211B}
+
+/* ===== Illustrations : un seul dessin, trois traitements ===== */
+.il .f1{fill:var(--il1)}.il .f2{fill:var(--il2)}.il .f3{fill:var(--il3)}.il .f4{fill:var(--il4)}.il .f5{fill:var(--il5)}
+.il .f1,.il .f2,.il .f3,.il .f4,.il .f5{stroke:var(--ilS);stroke-width:var(--ilSw);stroke-linejoin:round;stroke-linecap:round}
+.il .ln{fill:none;stroke:var(--ilLine);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.d-cahier .il .ln{stroke-width:1.4}
+.d-gourmand .il .ln{stroke-width:2.6}
+.il .dot{fill:var(--ilLine)}
+
+/* ===== Photos #182 =====
+   Fond mesuré des photos : #FDF4E6 (moyenne des coins de 14 photos). En clair, le carreau prend
+   exactement ce fond. En sombre, la photo et son carreau sont tamisés à 90 % (#E4DBCF). */
+.ph{display:block;overflow:hidden;background:#FDF4E6;flex:none;position:relative}
+.ph>img{display:block;width:100%;height:100%;object-fit:cover}
+.dark .ph{background:#E4DBCF}
+.dark .ph img{filter:brightness(.9)}
+.d-marche .ph{border-radius:var(--rs)}
+.d-cahier .ph{border-radius:3px;box-shadow:0 0 0 1px var(--line)}
+.d-gourmand .ph{clip-path:var(--cookie)}
+.d-gourmand .ph.wide{clip-path:none;border-radius:var(--r)}
+.ph.round{border-radius:50% !important;clip-path:none !important}
+/* Vignette composée : ingrédients principaux d'une recette sans photo de plat.
+   Les carrés ont le même fond ivoire, ils se fondent l'un dans l'autre. */
+.ph.mix>img{position:absolute;width:auto;height:auto}
+.ph.mix>img:nth-child(1){left:-8%;top:16%;width:70%;z-index:3}
+.ph.mix>img:nth-child(2){right:-6%;top:-6%;width:56%;z-index:2}
+.ph.mix>img:nth-child(3){right:-2%;bottom:-8%;width:56%;z-index:1}
+.ph.mix.n2>img:nth-child(1){left:-6%;top:4%;width:72%}
+.ph.mix.n2>img:nth-child(2){right:-8%;top:auto;bottom:-6%;width:62%}
+.ph.mix .mixmark{position:absolute;left:4px;bottom:4px;z-index:4;width:16px;height:16px;border-radius:50%;background:rgba(255,253,248,.92);color:#6B5849;display:flex;align-items:center;justify-content:center}
+.ph.mix .mixmark svg{width:11px;height:11px}
+.ph.round.mix .mixmark{display:none}
+/* Produit sans photo : icône du rayon sur fond band, même taille que la vignette */
+.ph.nophoto{background:var(--band) !important;color:var(--inkMuted);display:flex;align-items:center;justify-content:center}
+.ph.nophoto svg{width:58%;height:58%}
+
+/* ===== Composants communs ===== */
+.t-title{font-family:var(--titleFont);font-weight:var(--titleW);letter-spacing:-.015em;line-height:1.12;margin:0}
+.d-cahier .t-title{letter-spacing:0}
+.eyebrow{font-size:.85em;color:var(--inkMuted);font-weight:600}
+.meta{color:var(--inkMuted);font-size:.9em}
+.sec{font-family:var(--titleFont);font-weight:var(--titleW);font-size:1.12em;margin:16px 2px 8px;display:flex;justify-content:space-between;align-items:baseline}
+.sec a{font-family:var(--font);font-weight:600;font-size:.8em;color:var(--accent);text-decoration:none}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow)}
+.d-cahier .card{border:1px solid var(--line)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;min-width:34px;padding:0 16px;border-radius:var(--btnR);font-weight:700;font-size:1em;border:0;font-family:var(--font)}
+.btn.primary{background:var(--accent);color:var(--onAccent)}
+.btn.tonal{background:var(--accentC);color:var(--onAccentC)}
+.d-cahier .btn.tonal{background:transparent;color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.btn.block{width:100%}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:.8em;font-weight:700;padding:3px 9px;border-radius:999px;line-height:1.3}
+.d-cahier .chip{border-radius:3px;font-weight:600}
+.chip.ok{background:var(--herbC);color:var(--onHerbC)}
+.chip.buy{background:var(--saffronC);color:var(--onSaffronC)}
+.chip.mod{background:var(--accentC);color:var(--onAccentC)}
+.chip.done{background:transparent;color:var(--inkMuted);padding-left:0}
+.ibtn{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--card);color:var(--ink);flex:none;box-shadow:var(--shadow)}
+.d-cahier .ibtn{box-shadow:inset 0 0 0 1px var(--line)}
+.ibtn svg{width:16px;height:16px}
+.glass{background:color-mix(in srgb,var(--card) 72%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 14%,transparent),0 6px 20px rgba(0,0,0,.12)}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--herbC);color:var(--onHerbC);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none}
+.avatars{display:inline-flex}.avatars .avatar{width:24px;height:24px;font-size:11px;box-shadow:0 0 0 2px var(--canvas)}.avatars .avatar+.avatar{margin-left:-7px;background:var(--saffronC);color:var(--onSaffronC)}
+
+/* Barre d'onglets : iOS 26 en verre flottant, Android NavigationBar */
+.tabbar{position:absolute;left:14px;right:14px;bottom:12px;height:56px;border-radius:30px;display:flex;justify-content:space-around;align-items:center;z-index:5;padding:0 6px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:600;color:var(--inkMuted);min-width:56px;min-height:44px;justify-content:center;border-radius:22px}
+.tab svg{width:20px;height:20px}
+.tab.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.android .tabbar{left:0;right:0;bottom:0;height:70px;border-radius:0;background:var(--card);box-shadow:0 -1px 0 var(--line);-webkit-backdrop-filter:none;backdrop-filter:none;padding-bottom:10px}
+.android .tab{background:none;font-size:10.5px}
+.android .tab svg{width:44px;height:24px;padding:2px 12px;border-radius:12px;box-sizing:content-box}
+.android .tab.on svg{background:var(--accentC);color:var(--onAccentC)}
+.android .tab.on{color:var(--ink);background:none}
+
+/* ===== Accueil ===== */
+.hhead{position:relative;padding:6px 2px 10px;display:flex;align-items:flex-start;gap:8px}
+.hhead .hello{flex:1;position:relative;z-index:1}
+.hhead .t-title{font-size:1.75em}
+.hhead .hill{position:absolute;right:30px;top:-6px;width:104px}
+.d-cahier .hhead .hill{right:34px;top:-2px;width:84px}
+.d-gourmand .hhead{background:var(--band);margin:0 -14px;padding:10px 16px 18px;border-radius:0 0 34px 34px}
+.d-gourmand.light .hhead .eyebrow{color:#5A3B00}
+.d-gourmand.dark .hhead .eyebrow{color:#FFE3A3}
+.d-gourmand .hhead .hill{right:38px;top:2px;width:88px}
+.d-marche .hhead{background:linear-gradient(var(--band),transparent);margin:0 -14px;padding:8px 16px 14px}
+.tonight{padding:12px;margin-top:4px}
+.tonight .top{display:flex;gap:12px;align-items:center}
+.tonight .ph{width:96px;height:96px}
+.tonight .kicker{font-size:.8em;font-weight:800;color:var(--accent);letter-spacing:.02em}
+.tonight .t-title{font-size:1.3em;margin:2px 0 4px}
+.tonight .actions{display:flex;gap:8px;margin-top:10px}
+.tonight .actions .btn.primary{flex:1}
+.d-gourmand .tonight{background:var(--accentC);color:var(--onAccentC)}
+.d-gourmand .tonight .meta,.d-gourmand .tonight .kicker{color:var(--onAccentC)}
+.d-cahier .tonight{border:0;border-top:2px solid var(--ink);border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:12px 2px}
+.weekstrip{display:flex;gap:4px;justify-content:space-between}
+.wd{flex:1;min-width:34px;min-height:58px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;padding:5px 0;font-size:.82em;color:var(--inkMuted)}
+.wd b{font-size:1.15em;color:var(--ink)}
+.wd .ph{width:24px;height:24px}
+.wd .nothing{width:24px;height:24px;border-radius:50%;border:1.5px dashed var(--outline)}
+.wd.today{background:var(--accent);color:var(--onAccent)}
+.wd.today b{color:var(--onAccent)}
+.wd.past{opacity:.75}
+.d-cahier .wd{border-radius:3px}.d-cahier .wd.today{background:transparent;color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}.d-cahier .wd.today b{color:var(--accent)}
+.d-gourmand .wd{border-radius:20px;background:var(--card)}
+.shop{padding:12px;margin-top:12px}
+.shop .head{display:flex;gap:10px;align-items:center}
+.shop .grow{flex:1;min-width:0}
+.shop .next{display:flex;gap:6px;margin-top:10px;align-items:center}
+.shop .next .ph{width:34px;height:34px}
+.shop .next .more{font-size:.85em;font-weight:700;color:var(--inkMuted);margin-left:2px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--herb);border-radius:4px}
+.d-gourmand .shop{background:var(--herbC);color:var(--onHerbC)}.d-gourmand .shop .meta,.d-gourmand .shop .more{color:var(--onHerbC)}.d-gourmand .shop .bar{background:color-mix(in srgb,var(--onHerbC) 20%,transparent)}
+.lrow{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px}
+.lrow+.lrow{border-top:1px solid var(--line)}
+.lrow .grow{flex:1}
+.lists{margin-top:4px;overflow:hidden}
+
+/* ===== Menus : semaine ===== */
+.mtop{display:flex;align-items:center;gap:8px;padding:4px 0 8px}
+.mtop .t-title{font-size:1.55em;flex:1}
+.mtop .cal{font-size:.85em;color:var(--inkMuted);font-weight:600;display:block;font-family:var(--font)}
+.weeknav{display:flex;align-items:center;justify-content:space-between;margin:2px 0 8px;font-weight:700}
+.pastdays{display:flex;align-items:center;gap:6px;color:var(--inkMuted);font-size:.88em;padding:6px 2px;min-height:34px}
+.day{margin-top:10px}
+.dayh{display:flex;align-items:baseline;gap:6px;margin:0 2px 6px}
+.dayh .t-title{font-size:1.08em}
+.dayh .rel{font-size:.8em;font-weight:800;color:var(--accent)}
+.dish{display:flex;align-items:center;gap:10px;padding:8px;min-height:72px}
+.dish+.dish{margin-top:8px}
+.dish .ph{width:58px;height:58px}
+.dish .grow{flex:1;min-width:0}
+.dish .name{font-weight:700;font-size:1.02em;line-height:1.2}
+.dish .meta{margin:2px 0 4px}
+.d-cahier .dish{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 2px}
+.d-cahier .dish .name{font-family:var(--titleFont);font-weight:600;font-size:1.08em}
+.d-gourmand .day.c1 .dish{background:var(--herbC)}.d-gourmand .day.c2 .dish{background:var(--saffronC)}.d-gourmand .day.c3 .dish{background:var(--accentC)}
+.d-gourmand .day.c1 .dish .meta{color:var(--onHerbC)}.d-gourmand .day.c2 .dish .meta{color:var(--onSaffronC)}.d-gourmand .day.c3 .dish .meta{color:var(--onAccentC)}
+.free{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border-radius:var(--r);border:1.5px dashed var(--outline);color:var(--inkMuted)}
+.free svg{width:40px;height:28px;flex:none}
+.fab{position:absolute;left:50%;transform:translateX(-50%);bottom:78px;z-index:6;min-height:40px;padding:0 18px;box-shadow:0 6px 18px rgba(0,0,0,.18);white-space:nowrap}
+.android .fab{bottom:84px;border-radius:16px}
+.d-cahier .fab{box-shadow:none}
+
+/* ===== Menus : jour ===== */
+.dayhero{margin:0 -14px;padding:4px 16px 14px;position:relative;background:var(--band)}
+.d-cahier .dayhero{background:transparent;border-bottom:1px solid var(--line)}
+.dayhero .num{font-family:var(--titleFont);font-weight:var(--titleW);font-size:3.4em;line-height:.95;letter-spacing:-.03em}
+.dayhero .t-title{font-size:1.25em}
+.dayhero .hill{position:absolute;right:16px;bottom:10px;width:96px}
+.bigdish{margin-top:12px;overflow:hidden}
+.bigdish .band{height:118px;background:#FDF4E6;display:flex;justify-content:center;align-items:center}
+.dark .bigdish .band{background:var(--card);border-bottom:1px solid var(--line)}
+.bigdish .band .ph{width:150px;height:110px;border-radius:0;background:transparent}
+.dark .bigdish .band .ph{border-radius:14px;background:#E4DBCF;height:104px}
+.bigdish .body{padding:10px 12px 12px}
+.bigdish .t-title{font-size:1.2em;margin-bottom:2px}
+.bigdish .actions{display:flex;gap:8px;margin-top:10px}
+.info{display:flex;gap:10px;align-items:center;padding:10px 12px;margin-top:12px;font-size:.92em}
+
+/* ===== État vide ===== */
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 8px 0}
+.empty .hero{width:200px;margin:4px 0 6px}
+.empty .t-title{font-size:1.5em;margin:4px 0 6px}
+.empty p{margin:0 0 14px;color:var(--inkMuted);max-width:24em}
+.empty .btn{width:100%;margin-top:8px}
+.steps3{display:flex;gap:6px;margin:16px 0 0;width:100%}
+.steps3 div{flex:1;font-size:.8em;color:var(--inkMuted);padding:8px 6px;border-radius:14px;background:var(--card);text-align:left}
+.steps3 b{display:block;font-family:var(--titleFont);font-size:1.4em;color:var(--accent);line-height:1}
+.d-cahier .steps3 div{background:transparent;border-top:1px solid var(--ink);border-radius:0}
+
+/* ===== Recette ===== */
+.rhero{position:relative;margin:-40px -14px 0;height:206px;background:#FDF4E6;display:flex;align-items:flex-end;justify-content:center;padding-bottom:22px}
+.rhero .ph{width:190px;height:136px;border-radius:0 !important;clip-path:none !important;box-shadow:none !important;background:transparent}
+.dark .rhero{background:var(--band)}
+.dark .rhero .ph{background:#E4DBCF;border-radius:18px !important}
+.rhero .navb{position:absolute;top:46px;left:14px;right:14px;display:flex;justify-content:space-between}
+.rhero .navb .ibtn{background:rgba(255,253,248,.86);color:#2A1F17;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.rhero .cap{position:absolute;left:14px;bottom:4px;font-size:.72em;font-weight:600;color:#6B5849;display:flex;align-items:center;gap:4px}
+.dark .rhero .cap{color:var(--inkMuted)}
+.rhero .cap svg{width:11px;height:11px}
+.d-gourmand .rhero{border-radius:0 0 40px 40px}
+.rtitle{font-size:1.55em;margin:12px 0 6px}
+.rmeta{display:flex;flex-wrap:wrap;gap:6px}
+.rmeta span{display:inline-flex;align-items:center;gap:4px;font-size:.84em;font-weight:600;padding:5px 9px;border-radius:999px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.rmeta svg{width:13px;height:13px}
+.d-cahier .rmeta span{border-radius:3px;background:transparent}
+.rsec{display:flex;align-items:center;justify-content:space-between;margin:16px 2px 6px}
+.rsec .t-title{font-size:1.15em}
+.prog{display:inline-flex;align-items:center;gap:6px;font-size:.85em;font-weight:700;color:var(--inkMuted)}
+.ring{width:22px;height:22px}
+.ing{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:44px;padding:5px 4px}
+.ing+.ing{border-top:1px solid var(--line)}
+.cb{width:22px;height:22px;border-radius:7px;box-shadow:inset 0 0 0 2px var(--outline);flex:none;display:inline-flex;align-items:center;justify-content:center}
+.cb.on{background:var(--herb);box-shadow:none;color:var(--onHerb)}
+.cb svg{width:14px;height:14px}
+.d-cahier .cb{border-radius:3px;box-shadow:inset 0 0 0 1.5px var(--ink)}.d-cahier .cb.on{box-shadow:none}
+.d-gourmand .cb{border-radius:50%}.d-gourmand .cb.on{clip-path:var(--cookie);border-radius:0;width:24px;height:24px}
+.ing .ph{width:32px;height:32px}
+.ing .nm{flex:1 1 8em;min-width:0}
+.ing .nm small{display:block;color:var(--inkMuted);font-size:.8em}
+.ing .q{color:var(--inkMuted);font-variant-numeric:tabular-nums;font-weight:600}
+.ing.on .nm>span{text-decoration:line-through;color:var(--inkMuted)}
+.ing.on .ph{opacity:.55}
+.inglist{padding:2px 8px}
+.d-cahier .inglist{padding:0;background:transparent;border:0}
+.step{display:flex;gap:10px;padding:10px 8px;min-height:44px;align-items:flex-start}
+.step .n{width:26px;height:26px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:.9em;box-shadow:inset 0 0 0 2px var(--outline);color:var(--ink)}
+.step.done .n{background:var(--herb);color:var(--onHerb);box-shadow:none}
+.step.done .tx{color:var(--inkMuted);text-decoration:line-through;text-decoration-thickness:1px}
+.step.cur{background:var(--accentC);color:var(--onAccentC);border-radius:var(--rs)}
+.step.cur .n{background:var(--accent);color:var(--onAccent);box-shadow:none}
+.step.cur .lbl{display:block;font-size:.78em;font-weight:800;margin-bottom:2px}
+.step .uses{display:flex;gap:4px;margin-top:6px}
+.step .uses .ph{width:26px;height:26px}
+.d-cahier .step.cur{background:transparent;color:var(--ink);box-shadow:inset 3px 0 0 var(--accent);border-radius:0}
+.d-cahier .step.cur .lbl{color:var(--accent)}
+.d-cahier .step .n{font-family:var(--titleFont);border-radius:2px}
+.bottombar{position:absolute;left:14px;right:14px;bottom:16px;z-index:6;display:flex;gap:8px;padding:6px;border-radius:30px}
+.bottombar .btn{flex:1}
+.android .bottombar{border-radius:20px}
+.d-cahier .bottombar{border-radius:10px}
+
+/* Recette terminée */
+.done{display:flex;flex-direction:column;align-items:center;text-align:center;padding:4px 6px}
+.done .hero{width:220px;margin:0 0 2px}
+.done .t-title{font-size:1.7em;margin:0 0 4px}
+.done .sub{font-family:var(--titleFont);font-size:1.15em;color:var(--accent);font-weight:700;margin:0 0 10px}
+.d-cahier .done .sub{font-style:italic;font-weight:500}
+.done .recap{display:flex;gap:8px;width:100%;margin:6px 0 10px}
+.done .recap div{flex:1;padding:10px 6px;border-radius:var(--rs);background:var(--herbC);color:var(--onHerbC);font-size:.85em;font-weight:600}
+.done .recap b{display:block;font-size:1.5em;font-family:var(--titleFont)}
+.done .note2{font-size:.85em;color:var(--inkMuted);margin:2px 0 12px}
+.done .btn{width:100%;margin-top:8px}
+.done .mini{display:flex;align-items:center;gap:10px;width:100%;padding:10px;text-align:left;margin-top:4px}
+.done .mini .ph{width:44px;height:44px}
+
+/* Carnet */
+.search{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 12px;border-radius:999px;background:var(--card);color:var(--inkMuted);box-shadow:inset 0 0 0 1px var(--line);margin:4px 0 10px}
+.d-cahier .search{border-radius:4px}
+.search svg{width:15px;height:15px}
+.chips{display:flex;gap:6px;overflow:hidden;margin-bottom:12px}
+.fchip{flex:none;min-height:34px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;font-weight:600;font-size:.88em;box-shadow:inset 0 0 0 1px var(--outline);color:var(--ink)}
+.fchip.on{background:var(--ink);color:var(--canvas);box-shadow:none}
+.d-cahier .fchip{border-radius:3px}
+.d-gourmand .fchip.on{background:var(--accent);color:var(--onAccent)}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rc{padding:8px 8px 10px;display:flex;flex-direction:column;gap:2px}
+.rc .ph{width:100%;aspect-ratio:1;height:auto;margin-bottom:6px}
+.rc .name{font-weight:700;line-height:1.2}
+.d-cahier .rc{background:transparent;border:0;padding:0}
+.d-cahier .rc .name{font-family:var(--titleFont);font-weight:600;font-size:1.05em}
+.rc .tagd{align-self:flex-start;margin-top:4px}
+.noimg{width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:var(--band);border-radius:var(--rs);margin-bottom:6px}
+.noimg svg{width:70%}
+.d-gourmand .noimg{clip-path:var(--cookie);border-radius:0;background:var(--saffronC)}
+
+/* ===== Ajouts #212 ===== */
+/* La barre d'onglets est un composant racine : toujours en jetons Marché, même au-dessus d'un écran « ticket » */
+.tab{cursor:default}
+.tabbar{font-family:-apple-system,system-ui,Roboto,sans-serif}
+/* Onglets en barre haute (titre + compte) */
+.roottop{display:flex;align-items:center;gap:8px;padding:6px 0 8px}
+.roottop .t-title{font-size:1.75em;flex:1}
+.backrow{display:flex;align-items:center;gap:2px;min-height:34px;color:var(--accent);font-weight:600;margin:0 -4px}
+.backrow svg{width:18px;height:18px}
+
+/* Listes (racine) */
+.invite{padding:12px;margin-top:4px;background:var(--saffronC);color:var(--onSaffronC)}
+.invite .row2{display:flex;gap:8px;margin-top:10px}
+.invite .btn{flex:1}
+.invite .btn.ghost{background:transparent;color:var(--onSaffronC);box-shadow:inset 0 0 0 1.5px currentColor}
+.lrow .bar{width:120px}
+.lrow .fwd{color:var(--inkMuted);display:inline-flex}
+.lrow .fwd svg{width:16px;height:16px}
+.newlist{margin-top:14px}
+
+/* ===== Écrans « ticket » : détail de liste et mode courses (jetons Palette existants, restylés par #213) ===== */
+.tk{--font:"SF Mono",ui-monospace,Menlo,"Roboto Mono",monospace;font-family:var(--font)}
+.tk.light{--canvas:#FBF7F0;--paper:#FBF7F0;--edge:#EAE2D3;--ink:#1A1C22;--inkMuted:#545866;--tkAccent:#2340C8;--tkOn:#FFFFFF;--idle:#D5CEC0;--fresh:#1F7A44;--dairy:#2A6FB0;--grocery:#A3520A;--card:#FFFFFF}
+.tk.dark{--canvas:#12141A;--paper:#12141A;--edge:#232631;--ink:#ECEEF4;--inkMuted:#A6ABBA;--tkAccent:#8FA6FF;--tkOn:#0B1550;--idle:#353A48;--fresh:#6FD39A;--dairy:#86BEF2;--grocery:#F2B06A;--card:#1C1E26}
+.tk .backrow{color:var(--tkAccent);font-family:-apple-system,system-ui,sans-serif}
+.tk .head{padding:2px 2px 8px;border-bottom:1.5px dashed var(--edge)}
+.tk .store{font-weight:800;font-size:1.25em;letter-spacing:-.01em;text-transform:uppercase}
+.tk .meta{color:var(--inkMuted);font-size:.85em}
+.tk .total{display:flex;justify-content:space-between;align-items:baseline;padding:8px 2px;border-bottom:1.5px dashed var(--edge)}
+.tk .total span{font-weight:700;color:var(--inkMuted);text-transform:uppercase;font-size:.85em}
+.tk .total b{font-size:2.6em;line-height:1;letter-spacing:-.04em}
+.tk .thread{height:6px;border-radius:3px;background:var(--idle);margin:10px 2px 4px;overflow:hidden}
+.tk .thread i{display:block;height:100%;background:var(--tkAccent)}
+.tk .aisle{display:flex;align-items:center;gap:8px;margin:12px 2px 4px;font-weight:800;font-size:.85em;text-transform:uppercase;color:var(--c)}
+.tk .aisle .node{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 2.5px var(--c);background:var(--paper)}
+.tk .item{display:flex;align-items:center;gap:10px;min-height:38px;padding:4px 2px 4px 30px;border-bottom:1px solid var(--edge)}
+.tk .item .box{width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 2px var(--inkMuted);flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--tkOn)}
+.tk .item.got .box{background:var(--tkAccent);box-shadow:none}
+.tk .item .box svg{width:13px;height:13px}
+.tk .item .name{flex:1}
+.tk .item.got .name{text-decoration:line-through;color:var(--inkMuted)}
+.tk .item .qty{color:var(--inkMuted);font-size:.9em}
+.tk .scroll{padding-bottom:160px}
+/* Barre d'action de la liste : au-dessus de la barre d'onglets, ou du clavier */
+.addbar{position:absolute;left:14px;right:14px;bottom:78px;z-index:6;display:flex;gap:8px;align-items:center;padding:6px 6px 6px 14px;border-radius:30px;font-family:-apple-system,system-ui,sans-serif}
+.addbar .grow{flex:1;color:var(--inkMuted);font-weight:600}
+.addbar .grow.typing{color:var(--ink)}
+.addbar .grow.typing::after{content:"";display:inline-block;width:2px;height:15px;background:var(--tkAccent);vertical-align:-2px;margin-left:1px}
+.addbar .cta{min-height:36px;padding:0 16px;border-radius:999px;background:var(--tkAccent);color:var(--tkOn);font-weight:800;display:inline-flex;align-items:center;gap:6px}
+.addbar .cta svg{width:15px;height:15px}
+.android .addbar{bottom:82px;border-radius:20px}
+.shopbar{bottom:16px}
+.android .shopbar{bottom:20px}
+.addbar.onkb{bottom:236px}
+.sugg{position:absolute;left:14px;right:14px;bottom:286px;z-index:6;display:flex;gap:6px;overflow:hidden;font-family:-apple-system,system-ui,sans-serif}
+.sugg span{flex:none;min-height:32px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;background:var(--card);box-shadow:0 0 0 1px var(--edge),0 2px 8px rgba(0,0,0,.12);font-weight:600;font-size:.9em}
+/* Clavier */
+.kb{position:absolute;left:0;right:0;bottom:0;height:228px;z-index:7;padding:8px 3px 30px;display:flex;flex-direction:column;gap:9px;font:500 15px -apple-system,system-ui,sans-serif}
+.light .kb{background:#D3D5DB;color:#111}
+.dark .kb{background:#2C2C2F;color:#F2F2F2}
+.kb .kr{display:flex;gap:5px;justify-content:center;flex:1}
+.kb .k{flex:1;max-width:27px;border-radius:6px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.light .kb .k{background:#FFF}.dark .kb .k{background:#5B5B5F}
+.kb .k.w{max-width:44px;flex:1.5}.kb .k.sp{max-width:none;flex:6}.kb .k.go{max-width:none;flex:2.2;font-size:13px;font-weight:700}
+.light .kb .k.mod{background:#ABB0BA}.dark .kb .k.mod{background:#3A3A3D}
+.android .kb{border-radius:0 0 28px 28px}
+/* Fermer le mode courses */
+.tk .closer{display:flex;justify-content:space-between;align-items:center;margin:0 -4px 4px;font-family:-apple-system,system-ui,sans-serif}
+.tk .closer .ibtn{background:var(--edge);color:var(--ink);box-shadow:none}
+.tk .closer .live{font-size:.8em;font-weight:800;color:var(--tkAccent)}
+/* Recette dans la pile Menus : actions au-dessus des onglets */
+.bottombar.above{bottom:78px}
+.android .bottombar.above{bottom:82px}
+.rhero .navb .pill{display:inline-flex;align-items:center;gap:2px;height:34px;padding:0 12px 0 6px;border-radius:999px;background:rgba(255,253,248,.86);color:#2A1F17;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.rhero .navb .pill svg{width:16px;height:16px}
+</style>
+</head>
+<body>
+<main>
+  <p><span class="tag ok">Issue #212</span> <span class="tag">Style « Marché » de #203 · maquette, pas de code</span></p>
+  <h1>Une barre d'onglets en bas</h1>
+  <p class="lead">Quatre onglets toujours là : <b>Aujourd'hui · Menus · Recettes · Listes</b>. Chacun garde sa place quand on passe de l'un à l'autre. La barre s'efface dans deux cas seulement : en magasin, et quand le clavier est ouvert.</p>
+
+  <div class="toolbar" role="toolbar" aria-label="Affichage">
+    <span>Téléphone</span>
+    <button data-plat="ios" aria-pressed="true">iPhone</button>
+    <button data-plat="android" aria-pressed="false">Android</button>
+    <span>Thème</span>
+    <button data-theme="light" aria-pressed="true">Clair</button>
+    <button data-theme="dark" aria-pressed="false">Sombre</button>
+    <button id="pagetheme" aria-pressed="false">Page sombre</button>
+  </div>
+
+  <h2>1. Les quatre onglets</h2>
+  <p class="sub2">Le compte est dans la pastille ronde, en haut de chaque onglet.</p>
+  <div class="row" id="r-tabs"></div>
+
+  <h2>2. Des menus au magasin</h2>
+  <p class="sub2">On touche une liste depuis l'accueil : l'app passe sur l'onglet Listes. En magasin, tout l'écran sert aux courses.</p>
+  <div class="row" id="r-shop"></div>
+
+  <h2>3. Le clavier cache la barre</h2>
+  <p class="sub2">Pendant la saisie, la barre d'onglets s'efface. Le champ et ses suggestions restent juste au-dessus du clavier. La barre revient quand le clavier se ferme.</p>
+  <div class="row" id="r-kb"></div>
+
+  <h2>4. Cuisiner depuis l'accueil</h2>
+  <p class="sub2">« Cuisiner » passe sur l'onglet Menus et ouvre le jour, puis la recette. Le bouton retour remonte : recette, jour, semaine.</p>
+  <div class="row" id="r-cook"></div>
+
+  <h2>5. Chaque onglet garde sa place</h2>
+  <p class="sub2">Exemple : on était dans une recette de Menus et dans une liste. On peut aller chercher une recette dans le carnet, puis revenir : chaque onglet est resté où on l'avait laissé.</p>
+  <div class="stacks" id="stacks"></div>
+  <div class="over"><b>Mode courses</b> : plein écran, posé au-dessus des quatre onglets. Quand on le quitte, on retrouve la liste dans l'onglet Listes.</div>
+
+  <h2 id="valider">À valider</h2>
+  <ol class="check">
+    <li><b class="n">1</b><span>Quatre onglets, et chacun garde sa place (écran ouvert, semaine, recherche).</span></li>
+    <li><b class="n">2</b><span>Mode courses en plein écran, sans barre d'onglets.</span></li>
+    <li><b class="n">3</b><span>Barre masquée tant que le clavier est ouvert.</span></li>
+    <li><b class="n">4</b><span>Une liste touchée depuis l'accueil ouvre l'onglet Listes, et « Cuisiner » ouvre l'onglet Menus.</span></li>
+  </ol>
+  <div class="question"><b>Un seul choix à faire : la barre pendant une recette.</b><br>La conception prévoit de la garder, sous les boutons « Parts » et « Aux étapes » (avant-dernier écran de la partie 4). Ma recommandation est de la <b>masquer pendant la recette</b>, comme en magasin : on gagne de la place pour les étapes, et on ne change pas d'onglet par erreur avec les mains mouillées.</div>
+</main>
+
+<script>
+
+// ===== Photos #182 (WebP 256 px, fond transparent), chemins relatifs au dépôt =====
+const NAMES={'canned-chickpea':'Pois chiches','yellow-onion':'Oignon','garlic':'Ail','canned-crushed-tomato':'Tomates concassées','spinach':'Épinards','curry-powder':'Curry en poudre','thai-rice':'Riz thaï','zucchini':'Courgettes','grated-emmental':'Emmental râpé','egg':'Œufs','apple':'Pommes','cinnamon':'Cannelle','leek':'Poireaux','shortcrust-pastry':'Pâte brisée','smoked-diced-bacon':'Lardons fumés','chicken-thigh':'Cuisses de poulet','waxy-potato':'Pommes de terre à chair ferme','rosemary':'Romarin','dry-pasta':'Pâtes','tomato':'Tomates','basil':'Basilic','potato':'Pommes de terre'};
+const img=k=>`<img src="../shared/catalog/photos/256/${k}.webp" alt="" loading="lazy" decoding="async">`;
+const MIXMARK='<span class="mixmark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="8" cy="9" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="12" cy="16" r="4"/></svg></span>';
+const CAT={'world-food':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.5 2.3 3.5 5.2 3.5 8.5s-1 6.2-3.5 8.5c-2.5-2.3-3.5-5.2-3.5-8.5s1-6.2 3.5-8.5Z"/></svg>'};
+const photo=(k,cls='')=>`<span class="ph ${cls}" role="img" aria-label="${NAMES[k]}">${img(k)}</span>`;
+const nophoto=(cat,label)=>`<span class="ph nophoto" role="img" aria-label="${label}, pas encore de photo">${CAT[cat]}</span>`;
+const dish=(keys,cls='')=>`<span class="ph mix ${keys.length===2?'n2':''} ${cls}" role="img" aria-label="Ingrédients principaux : ${keys.map(k=>NAMES[k].toLowerCase()).join(', ')}">${keys.map(k=>img(k)).join('')}${MIXMARK}</span>`;
+const D={
+  veloute:['leek','potato','yellow-onion'], pates:['dry-pasta','tomato','basil'], curry:['canned-chickpea','spinach','thai-rice'],
+  gratin:['zucchini','grated-emmental','egg'], compote:['apple','cinnamon'], quiche:['leek','shortcrust-pastry','smoked-diced-bacon'],
+  poulet:['chicken-thigh','waxy-potato','rosemary']};
+const ILL={
+  home:`<svg class="il" viewBox="0 0 120 90" aria-hidden="true">
+    <path class="ln" d="M32 50 C32 16 88 16 88 50"/>
+    <rect class="f2" x="74" y="14" width="9" height="40" rx="4" transform="rotate(18 78 34)"/>
+    <path class="f2" d="M86 14 q10 -6 14 2 q-8 2 -12 8z"/>
+    <ellipse class="f3" cx="44" cy="40" rx="20" ry="7" transform="rotate(-28 44 40)"/>
+    <circle class="f1" cx="60" cy="44" r="11"/><path class="f2" d="M56 34 l4 3 l4 -3 l-1 4 l-3 1z"/>
+    <circle class="f1" cx="76" cy="47" r="8"/>
+    <path class="f5" d="M18 48 H102 L94 84 H26 Z"/>
+    <path class="ln" d="M24 60 H96 M27 72 H93"/>
+    <path class="f2" d="M100 70 q10 -10 16 -4 q-6 8 -16 4z"/>
+  </svg>`,
+  emptyCalendar:`<svg class="il" viewBox="0 0 170 120" aria-hidden="true">
+    <rect class="f4" x="92" y="12" width="64" height="70" rx="8"/>
+    <rect class="f1" x="92" y="12" width="64" height="16" rx="8"/><rect class="f1" x="92" y="20" width="64" height="8"/>
+    <g class="dot"><circle cx="104" cy="40" r="2.4"/><circle cx="116" cy="40" r="2.4"/><circle cx="128" cy="40" r="2.4"/><circle cx="140" cy="40" r="2.4"/><circle cx="104" cy="52" r="2.4"/><circle cx="116" cy="52" r="2.4"/><circle cx="128" cy="52" r="2.4"/><circle cx="104" cy="64" r="2.4"/></g>
+    <circle class="f2" cx="140" cy="64" r="7"/>
+    <path class="ln" d="M52 40 c-6 -8 6 -12 0 -20 M68 38 c-6 -8 6 -12 0 -20 M84 40 c-6 -8 6 -10 0 -16"/>
+    <path class="f1" d="M26 58 H112 V86 Q112 104 94 104 H44 Q26 104 26 86 Z"/>
+    <rect class="f5" x="16" y="62" width="14" height="8" rx="4"/><rect class="f5" x="108" y="62" width="14" height="8" rx="4"/>
+    <ellipse class="f4" cx="69" cy="56" rx="48" ry="8"/>
+    <rect class="f5" x="62" y="44" width="14" height="8" rx="4"/>
+    <path class="f3" d="M128 96 l26 -10 q6 2 2 8 z"/><path class="f2" d="M152 86 q6 -8 12 -4 q-4 6 -10 6z"/>
+    <ellipse class="f2" cx="16" cy="100" rx="10" ry="5" transform="rotate(-30 16 100)"/>
+  </svg>`,
+  recipeDone:`<svg class="il" viewBox="0 0 180 120" aria-hidden="true">
+    <path class="ln" d="M70 34 c-6 -8 6 -12 0 -20 M90 30 c-6 -8 6 -12 0 -20 M110 34 c-6 -8 6 -12 0 -20"/>
+    <ellipse class="f4" cx="90" cy="88" rx="62" ry="18"/>
+    <ellipse class="f3" cx="90" cy="84" rx="44" ry="11"/>
+    <path class="f1" d="M60 82 Q62 54 90 52 Q118 54 120 82 Q90 90 60 82Z"/>
+    <ellipse class="f2" cx="84" cy="56" rx="9" ry="4.5" transform="rotate(-25 84 56)"/>
+    <ellipse class="f2" cx="98" cy="58" rx="7" ry="3.5" transform="rotate(30 98 58)"/>
+    <path class="ln" d="M14 64 v40 M10 64 v12 q4 6 8 0 v-12 M166 64 v40 M166 64 q8 8 0 22"/>
+    <path class="f3" d="M34 24 l3 7 l7 1 l-5 5 l1 7 l-6 -3 l-6 3 l1 -7 l-5 -5 l7 -1z"/>
+    <circle class="f1" cx="150" cy="28" r="4"/><rect class="f2" x="140" y="44" width="7" height="7" rx="2" transform="rotate(20 143 47)"/>
+    <circle class="f2" cx="40" cy="52" r="3"/><rect class="f1" x="22" y="40" width="6" height="6" rx="2" transform="rotate(-15 25 43)"/>
+  </svg>`,
+  freeEvening:`<svg class="il" viewBox="0 0 48 32" aria-hidden="true">
+    <path class="f3" d="M20 4 a12 12 0 1 0 12 18 a10 10 0 1 1 -12 -18z"/>
+    <path class="f1" d="M38 6 l1.5 3 l3 .5 l-2.2 2 l.6 3 l-2.9 -1.6 l-2.9 1.6 l.6 -3 l-2.2 -2 l3 -.5z"/>
+    <circle class="dot" cx="42" cy="24" r="1.6"/>
+  </svg>`,
+  noPhoto:`<svg class="il" viewBox="0 0 120 90" aria-hidden="true">
+    <path class="f3" d="M22 66 Q22 30 60 28 Q98 30 98 66 Z"/>
+    <circle class="f5" cx="60" cy="24" r="5"/>
+    <path class="ln" d="M36 52 q6 -14 18 -16"/>
+    <rect class="f4" x="12" y="66" width="96" height="8" rx="4"/>
+  </svg>`,
+};
+
+// Icônes de trait (onglets, métadonnées)
+const IC={
+  today:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>',
+  menus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  recipes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>',
+  lists:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  people:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg>',
+  fire:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  fwd:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+  more:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  cart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg>',
+  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+  mix:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="8" cy="9" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="12" cy="16" r="4"/></svg>',
+};
+
+const sbar=()=>`<div class="sbar"><span>18:42</span><span class="island"></span><span>●●● ▮</span></div>`;
+const ringSvg=(n,t)=>{const r=9,c=2*Math.PI*r,v=c*n/t;return `<svg class="ring" viewBox="0 0 22 22"><circle cx="11" cy="11" r="${r}" fill="none" stroke="var(--line)" stroke-width="3"/><circle cx="11" cy="11" r="${r}" fill="none" stroke="var(--herb)" stroke-width="3" stroke-dasharray="${v} ${c}" transform="rotate(-90 11 11)" stroke-linecap="round"/></svg>`};
+const small=(svg,s)=>svg.replace('<svg',`<svg width="${s}" height="${s}"`);
+
+IC.plus='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+
+// Barre d'onglets : composant racine, toujours en jetons Marché (même au-dessus d'un écran « ticket »)
+const TABS=[['today',"Aujourd'hui"],['menus','Menus'],['recipes','Recettes'],['lists','Listes']];
+const tabbar=(on,t)=>`<nav class="tabbar glass d-marche ${t}" aria-label="Onglets">${TABS.map(([k,l])=>`<span class="tab ${k===on?'on':''}" ${k===on?'aria-current="page"':''}>${IC[k]}<span>${l}</span></span>`).join('')}</nav>`;
+const avatar='<span class="avatar" aria-label="Compte et À propos">C</span>';
+const badge=(txt,style='')=>`<span class="badge" style="${style}">${txt}</span>`;
+
+const WEEK=[
+  {d:'L',n:8,k:'veloute',past:true},{d:'M',n:9,k:'pates',past:true},{d:'M',n:10,k:'curry',today:true},
+  {d:'J',n:11,k:'gratin'},{d:'V',n:12},{d:'S',n:13,k:'quiche'},{d:'D',n:14,k:'poulet'}];
+
+// ===== Écrans Marché =====
+const S={
+today:(t,o={})=>`${sbar()}<div class="scroll">
+  <header class="hhead"><div class="hello"><span class="eyebrow">Bonsoir</span><h1 class="t-title">Mercredi<br>10 décembre</h1></div>
+    <span class="hill">${ILL.home}</span>${avatar}</header>
+  <section class="tonight card"><div class="top">${dish(D.curry)}<div><span class="kicker">CE SOIR</span><h2 class="t-title">Curry de pois chiches</h2>
+    <div class="meta">35 min · 4 parts</div><div style="margin-top:6px"><span class="chip ok">${small(IC.check,11)} Prêt à cuisiner</span></div></div></div>
+    <div class="actions"><span class="btn primary ${o.tapCook?'tap l':''}">Cuisiner</span><span class="btn tonal">Demain</span></div></section>
+  <h3 class="sec">Cette semaine <a>Menus</a></h3>
+  <div class="weekstrip">${WEEK.map(w=>`<span class="wd ${w.today?'today':''} ${w.past?'past':''}">${w.d}<b>${w.n}</b>${w.k?dish(D[w.k],'round'):'<i class="nothing"></i>'}</span>`).join('')}</div>
+  <section class="shop card ${o.tapList?'tap':''}"><div class="head">${small(IC.cart,26).replace('<svg','<svg style="color:var(--herb);flex:none"')}<div class="grow"><b>Courses du week-end</b><div class="meta">12 sur 30 articles · liste partagée</div><div class="bar"><i style="width:40%"></i></div></div><span class="ibtn" aria-label="Ouvrir">${IC.fwd}</span></div>
+    <div class="next"><span class="meta" style="margin-right:2px">À prendre</span>${['leek','shortcrust-pastry','smoked-diced-bacon','chicken-thigh'].map(k=>photo(k)).join('')}<span class="more">+14</span></div></section>
+  <h3 class="sec">Mes listes <a>Nouvelle liste</a></h3>
+  <div class="card lists"><div class="lrow"><span class="grow"><b>Courses du week-end</b><div class="meta">30 articles</div></span><span class="avatars"><span class="avatar">C</span><span class="avatar">M</span></span></div>
+  <div class="lrow"><span class="grow"><b>Pharmacie</b><div class="meta">3 articles</div></span></div></div>
+  </div><div class="fade"></div>${tabbar('today',t)}`,
+
+menus:t=>`${sbar()}<div class="scroll">
+  <div class="mtop"><h1 class="t-title"><span class="cal">Menus du foyer ▾</span>Cette semaine</h1><span class="ibtn" aria-label="Actions du calendrier">${IC.more}</span>${avatar}</div>
+  <div class="weeknav"><span class="ibtn" aria-label="Semaine précédente">${IC.back}</span><span>8 – 14 décembre</span><span class="ibtn" aria-label="Semaine suivante">${IC.fwd}</span></div>
+  <div class="pastdays">${small(IC.fwd,12).replace('<svg','<svg style="transform:rotate(90deg)"')} Lun. et mar. · 2 plats cuisinés</div>
+  <div class="day"><div class="dayh"><h2 class="t-title">Mercredi 10</h2><span class="rel">CE SOIR</span></div>
+    <div class="dish card">${dish(D.curry)}<div class="grow"><div class="name">Curry de pois chiches</div><div class="meta">35 min · 4 parts</div><span class="chip ok">Prêt à cuisiner</span></div></div></div>
+  <div class="day"><div class="dayh"><h2 class="t-title">Jeudi 11</h2></div>
+    <div class="dish card">${dish(D.gratin)}<div class="grow"><div class="name">Gratin de courgettes</div><div class="meta">50 min · 4 parts</div><span class="chip ok">Prêt à cuisiner</span></div></div></div>
+  <div class="day"><div class="dayh"><h2 class="t-title">Vendredi 12</h2></div>
+    <div class="free">${ILL.freeEvening}<span><b style="color:var(--ink)">Soirée libre</b><br>Rien de prévu ce soir-là.</span></div></div>
+  </div><div class="fade"></div>${tabbar('menus',t)}`,
+
+recipes:t=>`${sbar()}<div class="scroll"><div class="roottop"><h1 class="t-title">Recettes</h1>${avatar}</div>
+  <div class="search">${IC.search}<span>Chercher une recette, un ingrédient</span></div>
+  <div class="chips"><span class="fchip on">Cette semaine · 7</span><span class="fchip">Prêtes</span><span class="fchip">Déjà cuisinées</span></div>
+  <div class="rgrid">
+   ${[['curry','Curry de pois chiches','35 min · 4 parts','<span class="chip ok tagd">Ce soir</span>'],['gratin','Gratin de courgettes','50 min · 4 parts','<span class="chip ok tagd">Jeu.</span>'],
+      ['quiche','Quiche aux poireaux','1 h 05 · 6 parts','<span class="chip buy tagd">Sam.</span>'],['pates','Pâtes tomate basilic','25 min · 4 parts','<span class="chip done tagd">✓ Cuisiné</span>']]
+     .map(([k,n,m,tg])=>`<div class="rc card">${dish(D[k])}<span class="name">${n}</span><span class="meta">${m}</span>${tg}</div>`).join('')}
+  </div></div><div class="fade"></div>${tabbar('recipes',t)}`,
+
+lists:t=>`${sbar()}<div class="scroll">
+  <div class="roottop"><h1 class="t-title">Listes</h1><span class="ibtn" aria-label="Nouvelle liste">${IC.plus}</span>${avatar}</div>
+  <section class="invite card"><b>Léa vous invite</b> à rejoindre « Apéro samedi ».<div class="row2"><span class="btn primary">Rejoindre</span><span class="btn ghost">Plus tard</span></div></section>
+  <h3 class="sec">En cours</h3>
+  <div class="card lists"><div class="lrow"><span class="grow"><b>Courses du week-end</b><div class="meta">12 sur 30 · Super U Cleunay</div><div class="bar"><i style="width:40%"></i></div></span><span class="avatars"><span class="avatar">C</span><span class="avatar">M</span></span><span class="fwd">${IC.fwd}</span></div></div>
+  <h3 class="sec">Mes listes</h3>
+  <div class="card lists">${[['Pharmacie','3 articles'],['Marché du dimanche','8 articles · partagée'],['Bricolage','5 articles']].map(([n,m])=>`<div class="lrow"><span class="grow"><b>${n}</b><div class="meta">${m}</div></span><span class="fwd">${IC.fwd}</span></div>`).join('')}</div>
+  <span class="btn tonal block newlist">${small(IC.plus,15)} Nouvelle liste</span>
+  </div><div class="fade"></div>${tabbar('lists',t)}`,
+
+day:(t,o={})=>`${sbar()}<div class="scroll">
+  <div class="dayhero"><div class="backrow">${IC.back} Semaine</div>
+    <div class="num">10</div><h1 class="t-title">Mercredi · décembre</h1><div class="meta">1 plat · courses faites</div><span class="hill" style="width:84px">${ILL.home}</span></div>
+  <article class="bigdish card"><div class="band">${dish(D.curry)}</div><div class="body"><span class="chip ok">Prêt à cuisiner</span><h2 class="t-title" style="margin-top:6px">Curry de pois chiches</h2>
+    <div class="meta">Prép. 15 min · cuisson 20 min · 4 parts</div><div class="actions"><span class="btn primary ${o.tap?'tap l':''}" style="flex:1">Cuisiner</span><span class="btn tonal">Parts</span></div></div></article>
+  </div><div class="fade"></div>${tabbar('menus',t)}`,
+
+recipe:(t,o={tabs:true})=>`${sbar()}<div class="scroll">
+  <div class="rhero">${dish(D.curry)}<div class="navb"><span class="pill">${IC.back} Mercredi 10</span><span class="ibtn" aria-label="Plus d'options">${IC.more}</span></div>
+    <span class="cap">${IC.mix} Ingrédients principaux</span></div>
+  <h1 class="t-title rtitle">Curry de pois chiches</h1>
+  <div class="rmeta"><span>${IC.clock} 15 min</span><span>${IC.fire} 20 min</span><span>${IC.people} 4 parts</span></div>
+  <div class="rsec"><h2 class="t-title">Ingrédients</h2><span class="prog">${ringSvg(3,8)} 3 sur 8</span></div>
+  <div class="card inglist">
+  ${[['canned-chickpea','Pois chiches en conserve','530 g',1],['yellow-onion','Oignon','1',1],['garlic','Ail','2 gousses',1],['canned-crushed-tomato','Tomates concassées','400 g',0],['spinach','Épinards frais','150 g',0],['thai-rice','Riz thaï','300 g',0]]
+    .map(([k,n,q,on])=>`<div class="ing ${on?'on':''}"><span class="cb ${on?'on':''}" role="checkbox" aria-checked="${!!on}">${on?IC.check:''}</span>${photo(k)}<span class="nm"><span>${n}</span></span><span class="q">${q}</span></div>`).join('')}
+  </div></div><div class="fade"></div>
+  <div class="bottombar glass ${o.tabs?'above':''}"><span class="btn tonal">Parts</span><span class="btn primary">Aux étapes</span></div>${o.tabs?tabbar('menus',t):''}`,
+};
+
+// ===== Écrans « ticket » (détail de liste, mode courses) =====
+const AISLES=[
+  ['Fruits et légumes','--fresh',[['Poireaux','3'],['Pommes de terre','1 kg'],['Courgettes','4']]],
+  ['Crèmerie','--dairy',[['Lait demi-écrémé','2 L'],['Beurre doux','250 g'],['Emmental râpé','200 g']]],
+  ['Épicerie','--grocery',[['Pâtes','500 g'],['Pois chiches','2 boîtes']]]];
+const aisles=(doneSet=new Set())=>AISLES.map(([a,c,items],ai)=>`<div class="aisle" style="--c:var(${c})"><span class="node"></span>${a}</div>`+
+  items.map(([n,q],ii)=>{const d=doneSet.has(ai+'-'+ii);return `<div class="item ${d?'got':''}" role="checkbox" aria-checked="${d}"><span class="box">${d?IC.check:''}</span><span class="name">${n}</span><span class="qty">${q}</span></div>`}).join('')).join('');
+const KB=()=>`<div class="kb" aria-hidden="true">
+  <div class="kr">${[...'azertyuiop'].map(c=>`<span class="k">${c}</span>`).join('')}</div>
+  <div class="kr">${[...'qsdfghjklm'].map(c=>`<span class="k">${c}</span>`).join('')}</div>
+  <div class="kr"><span class="k w mod">⇧</span>${[...'wxcvbn'].map(c=>`<span class="k">${c}</span>`).join('')}<span class="k w mod">⌫</span></div>
+  <div class="kr"><span class="k w mod">123</span><span class="k sp">espace</span><span class="k go mod">OK</span></div></div>`;
+
+const T={
+list:(t,o={})=>`${sbar()}<div class="scroll">
+  <div class="backrow">${IC.back} Listes</div>
+  <div class="head"><div class="store">Courses du week-end</div><div class="meta">30 articles · partagée avec Marie</div></div>
+  ${aisles()}
+  </div><div class="fade"></div>
+  ${o.kb
+    ? `<div class="sugg"><span>Lait demi-écrémé</span><span>Lait d'avoine</span><span>Lait de coco</span></div>
+       <div class="addbar onkb glass"><span class="grow typing">Lait</span><span class="cta">Ajouter</span></div>${KB()}`
+    : `<div class="addbar glass"><span class="grow">${small(IC.plus,14)} Ajouter un article</span><span class="cta ${o.tapGo?'tap':''}">${IC.cart} Courses</span></div>${tabbar('lists',t)}`}`,
+
+shop:t=>`${sbar()}<div class="scroll">
+  <div class="closer"><span class="ibtn" aria-label="Quitter le mode courses">${IC.close}</span><span class="live">● EN MAGASIN</span><span style="width:34px"></span></div>
+  <div class="head"><div class="store">Super U · Cleunay</div><div class="meta">Trajet connu à 82 %</div></div>
+  <div class="total"><span>Reste</span><b>18</b></div>
+  <div class="thread"><i style="width:40%"></i></div>
+  ${aisles(new Set(['0-0','0-2','1-0']))}
+  </div><div class="fade"></div>
+  ${badge("Plein écran · pas d'onglets",'top:auto;bottom:74px')}
+  <div class="addbar shopbar glass"><span class="grow">Cleunay ▾</span><span class="cta">Terminer</span></div>`,
+};
+
+// ===== Rendu =====
+const ST={plat:'ios',theme:'light'};
+const phone=(cls,html)=>`<div class="phone ${ST.plat==='android'?'android':''}"><div class="screen ${cls} ${ST.theme}">${html}</div></div>`;
+const M=(key,o)=>phone('d-marche',S[key](ST.theme,o));
+const K=(key,o)=>phone('tk',T[key](ST.theme,o));
+const fig=(p,cap)=>`<figure>${p}<figcaption>${cap}</figcaption></figure>`;
+const arrow=lbl=>`<div class="arrow" aria-hidden="true"><svg viewBox="0 0 40 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h32M27 4l8 8-8 8"/></svg>${lbl}</div>`;
+
+function render(){
+  document.getElementById('r-tabs').innerHTML=
+    fig(M('today'),"<b>Aujourd'hui</b> · ce soir, la semaine, les courses en cours, les listes.")+
+    fig(M('menus'),"<b>Menus</b> · la semaine du calendrier choisi.")+
+    fig(M('recipes'),"<b>Recettes</b> · le carnet, avec sa recherche.")+
+    fig(M('lists'),"<b>Listes</b> · toutes les listes, les invitations, « Nouvelle liste ».");
+  document.getElementById('r-shop').innerHTML=
+    fig(M('today',{tapList:true}),"On touche « Courses du week-end ».")+arrow('onglet Listes')+
+    fig(K('list',{tapGo:true}),"La liste s'ouvre dans <b>Listes</b>. Retour : toutes les listes.")+arrow('Courses')+
+    fig(K('shop'),"<b>Mode courses</b> : plein écran, sans onglets. « Terminer » ramène à la liste.");
+  document.getElementById('r-kb').innerHTML=
+    fig(K('list'),"Clavier fermé : la barre d'onglets est là.")+arrow('on touche « Ajouter »')+
+    fig(K('list',{kb:true}),"Clavier ouvert : <b>plus de barre d'onglets</b>. Le champ et les suggestions restent visibles.");
+  document.getElementById('r-cook').innerHTML=
+    fig(M('today',{tapCook:true}),"On touche « Cuisiner ».")+arrow('onglet Menus')+
+    fig(M('day',{tap:true}),"Le jour s'ouvre dans <b>Menus</b>. Retour : la semaine.")+arrow('Cuisiner')+
+    fig(M('recipe',{tabs:true}),"Recette, <b>barre gardée</b> (conception). Retour : le jour.")+arrow('ou')+
+    fig(M('recipe',{tabs:false}),"Recette, <b>barre masquée</b> (ma recommandation).");
+}
+function renderStacks(){
+  const col=(k,l,levels)=>`<div class="stack"><h4>${IC[k]} ${l}</h4>${levels.map((x,i)=>`<div class="lvl ${i===levels.length-1?'top':''}">${x}</div>`).join('')}</div>`;
+  document.getElementById('stacks').innerHTML=
+    col('today',"Aujourd'hui",['Accueil'])+
+    col('menus','Menus',['Semaine du 8 décembre','Mercredi 10','Curry de pois chiches<small>étape 3 en cours</small>'])+
+    col('recipes','Recettes',['Carnet<small>recherche « poireau » gardée</small>'])+
+    col('lists','Listes',['Toutes les listes','Courses du week-end']);
+}
+
+document.querySelectorAll('[data-plat]').forEach(b=>b.addEventListener('click',()=>{ST.plat=b.dataset.plat;document.querySelectorAll('[data-plat]').forEach(x=>x.setAttribute('aria-pressed',x===b));render()}));
+document.querySelectorAll('[data-theme]').forEach(b=>b.addEventListener('click',()=>{ST.theme=b.dataset.theme;document.querySelectorAll('[data-theme]').forEach(x=>x.setAttribute('aria-pressed',x===b));render()}));
+document.getElementById('pagetheme').addEventListener('click',e=>{const on=document.documentElement.dataset.page!=='dark';document.documentElement.dataset.page=on?'dark':'';e.currentTarget.setAttribute('aria-pressed',on)});
+render();renderStacks();
+</script>
+</body>
+</html>
