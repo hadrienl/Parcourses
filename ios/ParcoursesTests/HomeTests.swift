@@ -120,6 +120,18 @@ struct HomeSummaryTests {
     #expect(summary.checked == 1)
     #expect(summary.lastActivity == checkedAt)
   }
+
+  /// #221 : la racine redemande le modèle Menus à chaque rendu. Le même modèle revient, avec l'instantané déjà chargé
+  /// par l'accueil ; un modèle neuf, vide, effaçait les plats au lancement.
+  @Test func menusModelSurvivesRootRerender() throws {
+    let container = try PersistenceStack.makeContainer(storage: .inMemory)
+    let environment = try AppEnvironment(container: container)
+    let loaded = environment.makeMenusModel()
+    loaded.snapshot.calendars = [MenuCalendar(id: UUID(), name: "Maison", role: "owner", suggestedStart: nil)]
+    let rerendered = environment.makeMenusModel()
+    #expect(rerendered === loaded)
+    #expect(rerendered.snapshot.calendars.map(\.name) == ["Maison"])
+  }
 }
 
 /// Contrastes des jetons `kitchen.color.marche` (WCAG 2.2) : texte ≥ 4,5:1 (≥ 7:1 en Contraste augmenté), contours
