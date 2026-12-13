@@ -103,6 +103,7 @@ internal fun RecipeHeader(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            RecipeTimeChips(recipe.times)
             if (cooking) ProgressLine(recipe, progress)
         }
         if (cooking) {

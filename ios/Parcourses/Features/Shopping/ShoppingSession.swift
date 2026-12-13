@@ -127,7 +127,7 @@ final class ShoppingSession: Identifiable {
   /// Le cache des menus rattache la liste à un lot : sans recettes en cache, le menu le dit (« indisponibles »).
   private(set) var listFromBatch = false
 
-  private var listId: UUID
+  private(set) var listId: UUID
   private var remapObserver: IdentifierRemapObserver?
   private let storeId: UUID?
   private let lists: any ListRepository

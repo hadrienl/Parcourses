@@ -44,7 +44,7 @@ nonisolated struct MenuRecipe: Codable, Equatable {
 
   /// Durées lues sans exiger leur type : le serveur ne le vérifie pas, et une valeur qui n'est pas du texte (un
   /// nombre écrit par un agent) ne doit pas rendre tout l'instantané illisible. Elle est ignorée.
-  init(from decoder: Decoder) throws {
+  init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     name = try container.decode(String.self, forKey: .name)
     recipeIngredient = try container.decode([MenuIngredient].self, forKey: .recipeIngredient)
@@ -119,8 +119,31 @@ nonisolated struct MenuSnapshot: Codable {
   var canWrite: Bool { calendar?.role == "owner" || calendar?.role == "editor" }
   /// Coches des recettes du compte (#184), sur l'appareil seulement.
   var progressStore: RecipeProgressStore? { account.map { RecipeProgressStore(accountId: $0) } }
+  /// Lecture en cours, partagée : l'accueil, Menus et le carnet lisent le même modèle (#212).
+  @ObservationIgnored private var loading: Task<Void, Never>?
+  /// Lecture demandée pendant une autre : elle sera refaite une fois, pour ne rien manquer de récent.
+  @ObservationIgnored private var reloadRequested = false
 
+  /// Lit l'instantané des menus. Les appels simultanés se rejoignent : une seule requête à la fois, et aucune réponse
+  /// plus ancienne n'écrase une plus récente.
   func load() async {
+    if let loading {
+      reloadRequested = true
+      await loading.value
+      return
+    }
+    let task = Task {
+      repeat {
+        reloadRequested = false
+        await fetch()
+      } while reloadRequested
+    }
+    loading = task
+    await task.value
+    loading = nil
+  }
+
+  private func fetch() async {
     guard !busy else { return }
     guard let gateway else {
       error = "Connectez-vous pour accéder aux menus partagés."

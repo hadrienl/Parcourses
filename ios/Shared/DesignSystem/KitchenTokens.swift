@@ -58,14 +58,22 @@ enum Kitchen {
     static let dishCardMax: CGFloat = 88
     /// Bandeau photo d'une carte de la vue jour (`photo.dayCard.bandHeight`).
     static let dayBand: CGFloat = 118
-    /// Marque « ingrédients » d'une vignette composée (`photo.dishComposite.mark`), dès `markMinSize`.
-    static let mark: CGFloat = 16
-    static let markMinSize: CGFloat = 44
     /// Illustrations `freeEvening` et `emptyCalendar` (`illustration.size`).
     static let freeEvening: CGFloat = 40
     static let emptyCalendar: CGFloat = 200
     /// Grand numéro de la vue jour (`type.dayNumber`), relatif à `.largeTitle`.
     static let dayNumber: CGFloat = 56
+    /// Vignette composée de l'en-tête de recette, dans son bandeau (`photo.recipeHeader`).
+    static let recipeHeader: CGFloat = 150
+    /// Case d'un ingrédient et numéro d'une étape (`size.checkBox`, `size.stepNumber`), qui suivent le texte jusqu'à
+    /// `checkBoxMax`.
+    static let checkBox: CGFloat = 28
+    static let stepNumber: CGFloat = 32
+    static let checkBoxMax: CGFloat = 48
+    /// Anneau de progression d'un en-tête de section de la recette.
+    static let progressRing: CGFloat = 22
+    /// Illustration de la fin de recette (`illustration.size.recipeDone`).
+    static let recipeDone: CGFloat = 220
   }
 
   /// Typographie `kitchen.type`, sur les styles de texte (Dynamic Type). Titres en SF Pro Rounded (Marché).
@@ -85,6 +93,8 @@ enum Kitchen {
     static let chip = SwiftUI.Font.footnote.weight(.bold)
     /// Titre d'un jour dans l'écran Menus (« Mercredi 10 »).
     static let dayTitle = SwiftUI.Font.system(.headline, design: .rounded).weight(.heavy)
+    /// Titre de la recette, sous son bandeau (`type.recipeTitle`).
+    static let recipeTitle = SwiftUI.Font.system(.title, design: .rounded).weight(.heavy)
     /// Titre d'écran (« Cette semaine », état vide).
     static let screenTitle = SwiftUI.Font.system(.title, design: .rounded).weight(.heavy)
   }

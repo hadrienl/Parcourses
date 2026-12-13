@@ -2,8 +2,8 @@ import XCTest
 
 /// Écran Menus « Marché », vue jour et état vide (#202, lot 3), sur les menus en mémoire de `UITestSharingGateway`
 /// (`PARCOURSES_TEST_MENUS` : « Spaghetti bolognaise » aujourd'hui, 35 min, 2 parts ; « Gratin de courgettes »
-/// demain, prêt, 20 + 30 min, 4 parts). Les requêtes de la feuille sont bornées à leur conteneur : l'accueil reste dans
-/// la hiérarchie derrière elle (#201).
+/// demain, prêt, 20 + 30 min, 4 parts). Menus et Recettes sont des onglets (#212) ; les requêtes restent bornées à leur
+/// conteneur : les autres onglets restent dans la hiérarchie.
 nonisolated final class MenusUITests: ParcoursesUITestCase {
   @MainActor
   private func launchWithMenus(_ variant: String = "fresh") -> XCUIApplication {
@@ -76,9 +76,7 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   @MainActor
   func testWeekNavigationAndCookedBadge() {
     let app = launchWithMenus()
-    let menus = app.buttons["menusCalendar"]
-    XCTAssertTrue(menus.waitForExistence(timeout: 15))
-    menus.tap()
+    openTab("Menus", in: app)
     let week = app.descendants(matching: .any)["menusWeek"]
     XCTAssertTrue(week.waitForExistence(timeout: 15))
     XCTAssertEqual(week.staticTexts["menusWeekTitle"].label, "Cette semaine")
@@ -100,12 +98,17 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     meal.tap()
     let recipe = app.descendants(matching: .any)["recipeDetail"]
     XCTAssertTrue(recipe.waitForExistence(timeout: 15))
-    for index in 0..<3 {
-      let step = recipe.switches["recipe.step.\(index)"]
-      reveal(step, in: app)
-      step.tap()
+    // Par la barre basse (#202) : une étape touchée dans la liste peut rester sous cette barre (iOS 18, run
+    // 48983678678).
+    let stepDone = app.buttons["recipe.stepDone"]
+    for _ in 0..<3 {
+      XCTAssertTrue(stepDone.waitForExistence(timeout: 5))
+      stepDone.tap()
     }
-    XCTAssertTrue(recipe.descendants(matching: .any)["recipe.finished"].waitForExistence(timeout: 5))
+    // Carte de fin en bas d'une liste paresseuse : amenée à l'écran avant d'être cherchée (iOS 18, run 48986128685).
+    let finished = recipe.descendants(matching: .any)["recipe.finished"]
+    reveal(finished, in: app)
+    XCTAssertTrue(finished.exists)
     app.navigationBars["Spaghetti bolognaise"].buttons["Fermer"].tap()
     XCTAssertTrue(recipe.waitForNonExistence(timeout: 15))
     let cooked = week.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
@@ -120,11 +123,9 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     title.tap()
     XCTAssertTrue(app.descendants(matching: .any)["menuDayHeader"].waitForExistence(timeout: 15))
 
-    // Menus fermés, puis jour ouvert depuis la bande de l'accueil : la vue jour, première de la pile, montre
+    // Retour à l'accueil, puis jour ouvert depuis sa bande : la vue jour, première de la pile Menus, montre
     // « Cuisiné » elle aussi.
-    let dayView = app.descendants(matching: .any)["menuDay"]
-    dayView.swipeDown(velocity: .fast)
-    XCTAssertTrue(dayView.waitForNonExistence(timeout: 15))
+    openTab("Aujourd'hui", in: app)
     let today = app.descendants(matching: .any).matching(
       NSPredicate(format: "identifier BEGINSWITH 'weekDay.' AND label CONTAINS %@", "aujourd'hui")
     ).firstMatch
@@ -141,14 +142,44 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   @MainActor
   func testEmptyState() {
     let app = launchWithMenus("empty")
-    let menus = app.buttons["menusCalendar"]
-    XCTAssertTrue(menus.waitForExistence(timeout: 15))
-    menus.tap()
+    openTab("Menus", in: app)
     XCTAssertTrue(app.staticTexts["Votre semaine en un coup d'œil"].waitForExistence(timeout: 15))
     XCTAssertTrue(app.buttons["menusCreateCalendar"].exists)
     XCTAssertFalse(app.buttons["menusShopping"].exists)
     capture(app, "menus-vide")
     app.buttons["menusConnectAgent"].tap()
     XCTAssertTrue(app.navigationBars["Agents autorisés"].waitForExistence(timeout: 15))
+  }
+
+  /// Carnet de recettes (#202, lot 3, PR C), onglet Recettes (#212) : filtre « Toutes », libellé lu d'une carte,
+  /// recherche par ingrédient, appui qui ouvre la recette par-dessus le carnet.
+  @MainActor
+  func testRecipeBook() {
+    let app = launchWithMenus()
+    openTab("Recettes", in: app)
+    let reopened = app.descendants(matching: .any)["recipeBook"]
+    XCTAssertTrue(reopened.waitForExistence(timeout: 15))
+    let all = reopened.buttons["recipeBookFilter.all"]
+    reveal(all, in: app)
+    all.tap()
+    XCTAssertTrue(all.isSelected)
+    let spaghetti = reopened.buttons["recipeCard.Spaghetti bolognaise"]
+    let gratin = reopened.buttons["recipeCard.Gratin de courgettes"]
+    XCTAssertTrue(spaghetti.waitForExistence(timeout: 10))
+    XCTAssertTrue(spaghetti.label.hasPrefix("Spaghetti bolognaise, 35 minutes, 2 parts, prévue ce soir"))
+    XCTAssertTrue(spaghetti.label.contains("Ingrédients principaux :"))
+    XCTAssertTrue(gratin.exists)
+    capture(app, "carnet")
+
+    // Recherche par ingrédient : « emmental » ne garde que le gratin.
+    let search = app.searchFields.firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: 10))
+    search.tap()
+    search.typeText("emmental")
+    XCTAssertTrue(spaghetti.waitForNonExistence(timeout: 10))
+    XCTAssertTrue(gratin.exists)
+    gratin.tap()
+    XCTAssertTrue(app.navigationBars["Gratin de courgettes"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.descendants(matching: .any)["recipeDetail"].exists)
   }
 }

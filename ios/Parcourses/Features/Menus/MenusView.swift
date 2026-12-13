@@ -8,46 +8,19 @@ extension ListsView {
   }
 }
 
-/// Feuille Menus ouverte depuis l'accueil : sur la semaine, ou directement sur la vue d'un jour (#202, lot 3).
-enum MenusRoute: Identifiable, Hashable {
-  case week
-  case day(String)
-
-  var id: String {
-    switch self {
-    case .week: "week"
-    case .day(let day): "day.\(day)"
-    }
-  }
-
-  /// Jour à ouvrir, au format des menus.
-  var day: String? {
-    if case .day(let day) = self { day } else { nil }
-  }
-}
-
-/// Vue d'un jour, poussée dans la pile de la feuille Menus.
-struct MenuDayRoute: Hashable {
-  let day: String
-}
-
-/// Écran Menus, direction « Marché » (#202, lot 3) : semaine du lundi au dimanche, cartes de plat, soirée libre,
-/// jours passés repliés, vue jour, état vide illustré. Feuille ouverte depuis l'accueil, comme avant.
+/// Onglet Menus (#212), direction « Marché » (#202, lot 3) : semaine du lundi au dimanche, cartes de plat, soirée
+/// libre, jours passés repliés, vue jour, état vide illustré. La pile, la semaine affichée et la recette ouverte
+/// appartiennent à la navigation de la racine : l'accueil y ouvre un jour ou une recette, et l'onglet les retrouve.
 struct MenusView: View {
   @State var model: MenusModel
-  let openList: (UUID) -> Void
-  @Environment(\.dismiss) private var dismiss
+  @Bindable var navigation: AppNavigation
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var typeSize
-  /// Lundi de la semaine affichée.
-  @State private var weekStart: Date
-  @State private var path: [MenuDayRoute]
   /// Jours passés de la semaine en cours, repliés par défaut.
   @State private var showsPast = false
   /// Plats dont toutes les étapes sont cochées sur ce téléphone (« Cuisiné »).
   @State private var cooked: Set<UUID> = []
-  @State private var detail: MenuEntry?
   @State private var creating = false
   @State private var name = "Menus du foyer"
   @State private var sharing = false
@@ -61,16 +34,13 @@ struct MenusView: View {
   @State private var grants: [[String: String]] = []
   @State private var members: [[String: String]] = []
 
-  /// `day` : jour à ouvrir d'emblée (vue jour), sinon la semaine en cours.
-  init(model: MenusModel, day: String? = nil, openList: @escaping (UUID) -> Void) {
+  init(model: MenusModel, navigation: AppNavigation) {
     _model = State(initialValue: model)
-    self.openList = openList
-    _weekStart = State(initialValue: MenuWeek.start(of: day.flatMap { MenuWeek.date($0) } ?? .now))
-    _path = State(initialValue: day.map { [MenuDayRoute(day: $0)] } ?? [])
+    self.navigation = navigation
   }
 
   var body: some View {
-    NavigationStack(path: $path) {
+    NavigationStack(path: $navigation.menus) {
       ScrollView {
         VStack(alignment: .leading, spacing: Space.s) { content }
           .padding(.horizontal, Space.m)
@@ -78,19 +48,15 @@ struct MenusView: View {
       }
       .background(Kitchen.canvas)
       .accessibilityIdentifier("menusWeek")
+      .rootChrome()
       .navigationTitle("Mes menus")
       .navigationBarTitleDisplayMode(.inline)
       .navigationDestination(for: MenuDayRoute.self) { route in
-        MenuDayView(model: model, day: route.day, cooked: cooked) { detail = $0 }
+        // Un autre jour ouvert depuis l'accueil remplace celui-ci : vue neuve, sur le bon jour.
+        MenuDayView(model: model, day: route.day, cooked: cooked) { navigation.menusRecipe = $0.id }
+          .id(route.day)
       }
       .toolbar {
-        // Sans capsule de verre (iOS 26 et plus) : texte accent directement sur `canvas` (5,19:1 en clair, 8,33:1 en
-        // sombre). Avec la capsule, l'audit d'iOS 27 mesure la capsule contre le fond (1,04:1) et non le texte.
-        if #available(iOS 26, *) {
-          ToolbarItem(placement: .cancellationAction) { closeButton }.sharedBackgroundVisibility(.hidden)
-        } else {
-          ToolbarItem(placement: .cancellationAction) { closeButton }
-        }
         ToolbarItem(placement: .primaryAction) {
           Menu {
             Button("Nouveau calendrier", systemImage: "plus") { creating = true }
@@ -162,10 +128,15 @@ struct MenusView: View {
     .onChange(of: model.snapshot.entries.map { "\($0.id)#\($0.currentRevision)" }, initial: true) { _, _ in
       refreshCooked()
     }
-    // Sur la pile entière : la recette s'ouvre aussi depuis la vue jour, poussée par-dessus la semaine.
-    .sheet(item: $detail, onDismiss: refreshCooked) {
-      RecipeDetail(entry: $0, mode: .cooking, store: model.progressStore)
+    // Sur la pile entière : la recette s'ouvre aussi depuis la vue jour, poussée par-dessus la semaine. La feuille
+    // couvre la barre d'onglets : pendant la recette, pas d'onglets (#212).
+    .recipeSheet(model, $navigation.menusRecipe, onDismiss: refreshCooked) {
+      RecipeDetail(
+        entry: $0, mode: .cooking, store: model.progressStore,
+        upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(.now))
+      ) { navigation.menusRecipe = $0.id }
     }
+    .recipeGoneNotice(model, $navigation.menusRecipe)
   }
 
   // MARK: - Semaine
@@ -178,7 +149,7 @@ struct MenusView: View {
       header
       weekNavigation
       let days = MenuWeek.days(
-        from: weekStart, snapshot: model.snapshot, calendarId: model.selected, today: .now)
+        from: navigation.menusWeek, snapshot: model.snapshot, calendarId: model.selected, today: .now)
       let isCurrentWeek = days.contains(where: \.isToday)
       let past = isCurrentWeek ? days.filter(\.isPast) : []
       if !past.isEmpty {
@@ -199,8 +170,10 @@ struct MenusView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  /// Nom du calendrier (menu pour en changer) et titre de la semaine.
-  private var header: some View {
+  /// Calendrier et titre de la semaine. Le carnet est l'onglet Recettes (#212).
+  private var header: some View { headerTitles }
+
+  private var headerTitles: some View {
     VStack(alignment: .leading, spacing: 0) {
       Menu {
         Picker("Calendrier", selection: $model.selected) {
@@ -221,7 +194,7 @@ struct MenusView: View {
       .accessibilityLabel("Calendrier, \(model.calendar?.name ?? "aucun")")
       .accessibilityHint("Change de calendrier")
       .accessibilityIdentifier("menusCalendarPicker")
-      Text(MenuWeek.title(start: weekStart, today: .now))
+      Text(MenuWeek.title(start: navigation.menusWeek, today: .now))
         .font(Kitchen.Font.screenTitle)
         .foregroundStyle(Kitchen.ink)
         .accessibilityAddTraits(.isHeader)
@@ -236,13 +209,13 @@ struct MenusView: View {
     return HStack(alignment: .center, spacing: Space.xs) {
       roundButton("chevron.left", label: "Semaine précédente", id: "menusPreviousWeek") { moveWeek(by: -1) }
       VStack(spacing: 0) {
-        Text(MenuWeek.range(start: weekStart))
+        Text(MenuWeek.range(start: navigation.menusWeek))
           .font(.headline)
           .foregroundStyle(Kitchen.ink)
           .multilineTextAlignment(.center)
-          .accessibilityLabel(MenuWeek.spokenRange(start: weekStart))
+          .accessibilityLabel(MenuWeek.spokenRange(start: navigation.menusWeek))
           .accessibilityIdentifier("menusWeekRange")
-        if weekStart != current {
+        if navigation.menusWeek != current {
           Button("Revenir à cette semaine") { setWeek(current) }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(Kitchen.accent)
@@ -335,7 +308,7 @@ struct MenusView: View {
       if day.entries.isEmpty { FreeEveningCard() }
       ForEach(day.entries) { entry in
         Button {
-          detail = entry
+          navigation.menusRecipe = entry.id
         } label: {
           DishCard(entry: entry, cooked: cooked.contains(entry.id))
         }
@@ -400,11 +373,8 @@ struct MenusView: View {
           }
           twoButtons {
             if let id = batch.listId {
-              Button("Ouvrir la liste") {
-                dismiss()
-                openList(id)
-              }
-              .kitchenButton(.tonal)
+              Button("Ouvrir la liste") { navigation.openList(id) }
+                .kitchenButton(.tonal)
             }
             if batch.completedAt == nil, model.canWrite, batch.listId != nil {
               Button("Déclarer les achats terminés") { completing = batch }
@@ -427,19 +397,11 @@ struct MenusView: View {
     return layout { content() }
   }
 
-  /// « Fermer » de la feuille, en texte accent.
-  private var closeButton: some View {
-    Button("Fermer") { dismiss() }
-      .foregroundStyle(Kitchen.accent)
-      .frame(minWidth: TicketMetrics.rowMin, minHeight: TicketMetrics.rowMin)
-      .accessibilityIdentifier("closeMenus")
-  }
-
   /// « Faire les courses » : bouton plein dans la zone du pouce, sur un pied opaque couleur du fond.
   private var shoppingButton: some View {
     Button {
       let today = Calendar.current.startOfDay(for: .now)
-      start = model.calendar?.suggestedStart.map(MenusModel.date) ?? max(weekStart, today)
+      start = model.calendar?.suggestedStart.map(MenusModel.date) ?? max(navigation.menusWeek, today)
       end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
       period = true
     } label: {
@@ -457,11 +419,11 @@ struct MenusView: View {
   // MARK: - Actions
 
   private func moveWeek(by weeks: Int) {
-    setWeek(Calendar.current.date(byAdding: .day, value: 7 * weeks, to: weekStart) ?? weekStart)
+    setWeek(Calendar.current.date(byAdding: .day, value: 7 * weeks, to: navigation.menusWeek) ?? navigation.menusWeek)
   }
 
   private func setWeek(_ start: Date) {
-    weekStart = start
+    navigation.menusWeek = start
     showsPast = false
     AccessibilityNotification.Announcement(
       "\(MenuWeek.title(start: start, today: .now)), \(MenuWeek.spokenRange(start: start))"
@@ -512,8 +474,7 @@ struct MenusView: View {
               let value = result["list_id"] as? String, let id = UUID(uuidString: value)
             {
               period = false
-              dismiss()
-              openList(id)
+              navigation.openList(id)
             }
           }
         }.disabled(model.busy)
@@ -551,5 +512,51 @@ struct MenusView: View {
           }
         }
     }
+  }
+}
+
+extension View {
+  /// Recette en cuisine désignée par son identifiant (#212), résolue sur l'instantané courant : retirée des menus entre
+  /// deux synchronisations, la feuille se ferme. Le plat suivant s'ouvre dans la même feuille, à la place : avec
+  /// `sheet(item:)`, changer d'objet ferme la feuille pour en présenter une autre, et sur iOS 27 elle restait fermée.
+  func recipeSheet<Content: View>(
+    _ model: MenusModel, _ id: Binding<UUID?>, onDismiss: @escaping () -> Void,
+    @ViewBuilder content: @escaping (MenuEntry) -> Content
+  ) -> some View {
+    let entry = { id.wrappedValue.flatMap { id in model.snapshot.entries.first { $0.id == id } } }
+    return sheet(
+      isPresented: Binding(get: { entry() != nil }, set: { if !$0 { id.wrappedValue = nil } }), onDismiss: onDismiss
+    ) {
+      if let entry = entry() {
+        // Vue neuve pour un autre plat : ses coches et son défilement repartent de zéro.
+        content(entry).id(entry.id)
+      }
+    }
+  }
+
+  /// Recette ouverte retirée des menus (par un membre ou un agent) : on revient à l'écran d'où elle s'ouvrait, avec un
+  /// message, sans rien garder de figé.
+  func recipeGoneNotice(_ model: MenusModel, _ id: Binding<UUID?>) -> some View {
+    modifier(RecipeGoneNotice(model: model, id: id))
+  }
+}
+
+private struct RecipeGoneNotice: ViewModifier {
+  let model: MenusModel
+  @Binding var id: UUID?
+  @State private var isShown = false
+
+  func body(content: Content) -> some View {
+    content
+      .onChange(of: model.snapshot.entries.map(\.id)) { _, ids in
+        guard let current = id, !ids.contains(current) else { return }
+        id = nil
+        isShown = true
+      }
+      .alert("Cette recette n'est plus au menu", isPresented: $isShown) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text("Elle a été retirée du calendrier depuis un autre appareil.")
+      }
   }
 }

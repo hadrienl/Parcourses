@@ -58,6 +58,26 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     field.tap()
   }
 
+  /// Libellés des boutons de la barre d'onglets (#212). Leurs identifiants varient selon la version d'iOS (nom du
+  /// symbole sur iOS 27) : les libellés, eux, sont stables.
+  static let tabLabels = ["Aujourd'hui", "Menus", "Recettes", "Listes"]
+
+  /// Bouton d'un onglet de la racine (#212), par son libellé : « Aujourd'hui », « Menus », « Recettes », « Listes ».
+  @MainActor
+  func tabButton(_ name: String, in app: XCUIApplication) -> XCUIElement {
+    app.tabBars.buttons[name].firstMatch
+  }
+
+  /// Sélectionne un onglet de la racine (#212) et attend qu'il le soit.
+  @MainActor
+  func openTab(_ name: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    let tab = tabButton(name, in: app)
+    XCTAssertTrue(tab.waitForExistence(timeout: 15), "onglet « \(name) »", file: file, line: line)
+    tab.tap()
+    expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: tab)
+    waitForExpectations(timeout: 10)
+  }
+
   /// Appuie sur `element` une fois actif, et attend `effect`, au plus `timeout` secondes en tout (#116).
   ///
   /// Trois échecs de la CI iOS 18 montrent un appui sans effet, synthétisé au centre de l'élément, l'app au repos
@@ -133,9 +153,12 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
       if position == 0 { break }
       if betweenBars {
         // Glissé court (un cinquième de l'écran) : vers le haut si la ligne est sous le dock, vers le bas sinon.
+        // Rapide et sans appui préalable : un départ lent valait un toucher sur le bouton sous le doigt, qui s'ouvrait
+        // au lieu de faire défiler l'écran Menus en AX5 (appui de 0,1 s : run 49042938762, iOS 27.2 ; glissé lent :
+        // vue du jour ouverte, run 49057847876, iOS 18.6). Le doigt tenu immobile à l'arrivée coupe l'élan.
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: position > 0 ? 0.3 : 0.7))
-        from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+        from.press(forDuration: 0, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0.3)
       } else {
         app.swipeUp()
       }
@@ -145,16 +168,24 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     XCTAssertTrue(reached, "élément introuvable après défilement", file: file, line: line)
   }
 
-  /// 0 : la ligne est entière entre la barre de navigation et le dock ; 1 : à faire monter ; -1 : à faire descendre.
+  /// 0 : la ligne est entière entre la barre de navigation et le dock (ou le pied « Faire les courses » des menus, ou
+  /// la barre d'onglets, #212) ; 1 : à faire monter ; -1 : à faire descendre.
   @MainActor
   private static func position(of element: XCUIElement, in app: XCUIApplication) -> Int {
     let frame = element.frame
     let bar = app.navigationBars.firstMatch
     let top = bar.exists ? bar.frame.maxY : 0
-    let dock = ["shoppingEntry", "quickEntry", "undoMessage", "allChecked"].compactMap { id -> CGFloat? in
+    var dock = ["shoppingEntry", "quickEntry", "undoMessage", "allChecked", "menusShopping"].compactMap {
+      id -> CGFloat? in
       let item = app.descendants(matching: .any).matching(identifier: id).firstMatch
-      return item.exists && item.isHittable ? item.frame.minY : nil
+      guard item.exists && item.isHittable else { return nil }
+      // « Annuler » peut expirer entre le contrôle de visibilité et la lecture du cadre (CI iOS 18,
+      // run 49076040686). Une lecture d'instantané peut échouer sans faire échouer le test : ce pied a disparu.
+      guard let snapshot = try? item.snapshot() else { return nil }
+      return snapshot.frame.minY
     }
+    let tabBar = app.tabBars.firstMatch
+    if tabBar.exists && tabBar.isHittable { dock.append(tabBar.frame.minY) }
     let bottom = (dock.min() ?? app.frame.maxY) - 8
     if frame.minY < top { return -1 }
     if frame.maxY > bottom || !element.isHittable { return 1 }

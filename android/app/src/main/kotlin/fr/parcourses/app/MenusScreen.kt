@@ -60,7 +60,9 @@ fun MenusDialog(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val state =
         remember(gateway) {
-            MenusState(gateway, context.getSharedPreferences("menus", 0), prepareList)
+            MenusState(gateway, context.getSharedPreferences("menus", 0), prepareList) { entries ->
+                RecipeStartReminders.schedule(context.applicationContext, entries)
+            }
         }
     LaunchedEffect(gateway, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -91,6 +93,9 @@ fun MenusDialog(
             MenuTimeline(state, padding, onOpenList)
         }
         MenuDialogs(state, onOpenList)
+        RecipeStartPermissionPrompt(
+            pending = RecipeStart.startReminders(java.time.LocalDateTime.now(), state.startEntries).isNotEmpty(),
+        )
         state.detail?.let { RecipeDetailSheet(it, state.progress) { state.detail = null } }
     }
 }
@@ -141,6 +146,13 @@ private fun MenuTimeline(
         }
         item { MenuCalendarNavigation(state) }
         if (state.selected != null) {
+            val entries = state.snapshot.rows("entries").filter { it.text("calendar_id") == state.selectedId }
+            val notices = RecipeStart.startsToday(LocalDate.now(), entries.mapNotNull(RecipeStart.Entry::of))
+            if (notices.isNotEmpty()) {
+                item(key = "start") {
+                    RecipeStartBanner(notices) { id -> state.detail = entries.find { it.text("id") == id } }
+                }
+            }
             for (offset in 0L until MENU_WEEK_DAYS) {
                 val date = state.day.plusDays(offset)
                 item(key = date.toString()) { MenuDay(state, date) }
@@ -235,6 +247,7 @@ private fun MenuDay(
         TextButton(onClick = { state.detail = entry }, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth()) {
                 Text((entry["recipe"] as JsonObject).text("name"))
+                RecipeTimes.of(entry["recipe"] as JsonObject).summary()?.let { Text(it) }
                 Text(
                     entry.text("servings").takeIf { it.isNotBlank() }?.let { "$it parts" }
                         ?: "Parts à préciser",

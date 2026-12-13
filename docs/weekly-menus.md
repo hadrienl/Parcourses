@@ -4,7 +4,7 @@ Architecture validée : serveur MCP hébergé dans Supabase, CRUD en base, lectu
 
 ## Usage
 
-Depuis « Mes listes », ouvrir « Menus ». Créer un calendrier et, si nécessaire, inviter d'autres personnes par leur adresse e-mail. Un e-mail est envoyé et les invitations sont visibles dans leurs menus lorsqu'elles se connectent avec cette adresse ; elles doivent être acceptées. Propriétaire, éditeur et lecteur sont distingués. Le propriétaire peut retirer un membre ; les droits des listes générées suivent les accès hérités, sans retirer les accès directs préexistants.
+Ouvrir l'onglet « Menus ». Créer un calendrier et, si nécessaire, inviter d'autres personnes par leur adresse e-mail. Un e-mail est envoyé et les invitations sont visibles dans leurs menus lorsqu'elles se connectent avec cette adresse ; elles doivent être acceptées. Propriétaire, éditeur et lecteur sont distingués. Le propriétaire peut retirer un membre ; les droits des listes générées suivent les accès hérités, sans retirer les accès directs préexistants.
 
 Les recettes sont ajoutées/modifiées/supprimées par l'agent. L'app affiche sept journées, les plats ordonnés et les parts. Toucher un plat ouvre ingrédients et préparation. Les parts inconnues sont affichées comme telles et empêchent la génération des courses.
 
