@@ -509,12 +509,11 @@ nonisolated final class ParcoursesUITests: ParcoursesUITestCase {
     // marge droite de la case, hors du texte, donne le focus.
     type("\n", into: entry, app)
     XCTAssertTrue(row(app, "kiwi melon", "non coché").waitForExistence(timeout: 15))
-    // Ce test porte sur les gestes du champ : terminer la fermeture interactive du clavier avant de dépiler.
-    // Sinon, le retour et le rétablissement du focus après Retour se chevauchent (run 48986128685, iOS 18).
-    // Le retour avec clavier ouvert reste vérifié dans RootTabsUITests.
-    app.collectionViews["itemList"].swipeDown()
-    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 15))
+    // Retour explicite vers le répertoire de l'onglet Listes, et fermeture du clavier avant de rouvrir la liste.
+    // Ne pas prendre le premier bouton d'une barre : la racine comporte maintenant plusieurs piles (#212).
     app.navigationBars.buttons["Mes listes"].tap()
+    XCTAssertTrue(app.navigationBars["Mes listes"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 15))
     // Écran de la liste parti : son titre (« Semaine », dans le ticket) ne répond plus à la recherche.
     XCTAssertTrue(app.descendants(matching: .any)["listTitle"].waitForNonExistence(timeout: 15))
     let list = myListsRow(app, "Semaine")
