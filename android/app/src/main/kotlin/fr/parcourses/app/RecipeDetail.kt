@@ -116,6 +116,9 @@ internal class RecipeView(
     val ingredients = recipe.rows("recipeIngredient")
     val steps = recipe.rows("recipeInstructions").map { it.text("text") }
 
+    /** Temps de préparation, de cuisson et avant de passer à table (#225). */
+    val times = RecipeTimes.of(recipe)
+
     /** Quantité pour les parts du repas, affichée puis lue par TalkBack. */
     fun quantity(
         ingredient: JsonObject,

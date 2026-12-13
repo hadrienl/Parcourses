@@ -288,6 +288,14 @@ tasks.withType<Test>().configureEach {
     systemProperty("parcourses.recipeProgressVectors", recipeProgressVectors.asFile.absolutePath)
 }
 
+// Vecteurs des temps de recette (#225), même règle.
+val recipeTimesVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/recipe-times")
+
+tasks.withType<Test>().configureEach {
+    inputs.dir(recipeTimesVectors).withPropertyName("recipeTimesVectors")
+    systemProperty("parcourses.recipeTimesVectors", recipeTimesVectors.asFile.absolutePath)
+}
+
 // Images de la fiche Google Play (`PlayListingImagesTest`) : écrites dans la fiche fr-FR de fastlane seulement avec
 // `-Pparcourses.playListing` (lane `fastlane android screenshots`). Sans elle, les tests les composent sans rien écrire.
 val playListingImages = rootProject.layout.projectDirectory.dir("fastlane/metadata/android/fr-FR/images")
