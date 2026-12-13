@@ -52,6 +52,10 @@ struct RootView: View {
         .accessibilityIdentifier("shoppingPreparation")
       }
     }
+    .recipeStartPermissionPrompt(
+      entries: account?.kind == .email && account?.isSigningOut != true && account?.needsSignIn != true
+        ? menus.snapshot.entries : []
+    )
     .accountPresentations(account, chrome: chrome)
     .sheet(item: $pickingFor, onDismiss: beginPendingShopping) { request in
       StorePickerView(

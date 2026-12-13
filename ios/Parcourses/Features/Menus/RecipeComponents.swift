@@ -43,36 +43,12 @@ struct RecipeHeader: View {
       in: RoundedRectangle(cornerRadius: Kitchen.Radius.card, style: .continuous))
   }
 
-  /// Puces de durée et de parts : sur une ligne au texte par défaut ; sinon les durées, puis les parts en dessous (les
-  /// parts inconnues ont un long libellé) ; une puce par ligne aux tailles d'accessibilité.
-  @ViewBuilder private var chips: some View {
-    if entry.servings != nil, typeSize < .xxLarge {
-      HStack(spacing: Space.xs) {
-        times
-        servings
+  private var chips: some View {
+    VStack(alignment: .leading, spacing: Space.xs) {
+      ForEach(entry.recipe.times.chips, id: \.systemImage) { time in
+        chip(time.text, systemImage: time.systemImage, spoken: time.spoken, emphasized: time.emphasized)
       }
-    } else {
-      VStack(alignment: .leading, spacing: Space.xs) {
-        let layout =
-          typeSize.isAccessibilitySize
-          ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
-          : AnyLayout(HStackLayout(spacing: Space.xs))
-        layout { times }
-        servings
-      }
-    }
-  }
-
-  @ViewBuilder private var times: some View {
-    if let prep = entry.recipe.prepMinutes {
-      chip(
-        "Prép. \(RecipeDuration.text(prep))", systemImage: "clock",
-        spoken: "Préparation \(RecipeDuration.spoken(prep))")
-    }
-    if let cook = entry.recipe.cookMinutes {
-      chip(
-        "Cuisson \(RecipeDuration.text(cook))", systemImage: "flame",
-        spoken: "Cuisson \(RecipeDuration.spoken(cook))")
+      servings
     }
   }
 
@@ -87,17 +63,17 @@ struct RecipeHeader: View {
   /// comme un texte affiché hors de l'accessibilité (« Potentially inaccessible text », sur chaque audit « recette »,
   /// iOS 18.6 et 27.2, runs 48983678678 et 49009128081 ; essai local : plus aucun constat sans les puces, ou avec
   /// l'en-tête lu d'un bloc).
-  private func chip(_ text: String, systemImage: String, spoken: String?) -> some View {
+  private func chip(_ text: String, systemImage: String, spoken: String?, emphasized: Bool = false) -> some View {
     HStack(spacing: 4) {
       Image(systemName: systemImage)
       Text(text)
         .fixedSize(horizontal: false, vertical: true)
     }
     .font(Kitchen.Font.chip)
-    .foregroundStyle(Kitchen.ink)
+    .foregroundStyle(emphasized ? Kitchen.onSaffronContainer : Kitchen.ink)
     .padding(.horizontal, 10)
     .padding(.vertical, 6)
-    .background(Kitchen.card, in: Capsule())
+    .background(emphasized ? Kitchen.saffronContainer : Kitchen.card, in: Capsule())
     .overlay(Capsule().strokeBorder(Kitchen.outline, lineWidth: 1))
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(spoken ?? text)

@@ -19,10 +19,9 @@ nonisolated enum DishMeta {
 
   /// Vue jour : « Prép. 20 min · cuisson 30 min · 4 parts » ; une seule durée : « Cuisson 30 min · 4 parts ».
   static func detailed(_ entry: MenuEntry) -> String {
-    var parts: [String] = []
-    if let prep = entry.recipe.prepMinutes { parts.append("Prép. \(RecipeDuration.text(prep))") }
-    if let cook = entry.recipe.cookMinutes {
-      parts.append(parts.isEmpty ? "Cuisson \(RecipeDuration.text(cook))" : "cuisson \(RecipeDuration.text(cook))")
+    var parts = detailChips(entry).map(\.text)
+    if parts.count > 1, parts[0].hasPrefix("Prép."), parts[1].hasPrefix("Cuisson") {
+      parts[1] = parts[1].lowercased()
     }
     parts.append(servings(entry.servings))
     return parts.joined(separator: " · ")
@@ -30,15 +29,19 @@ nonisolated enum DishMeta {
 
   /// Lecteur d'écran : « préparation 20 minutes, cuisson 30 minutes, 4 parts ».
   static func spoken(_ entry: MenuEntry, detailed: Bool = false) -> String {
-    var parts: [String] = []
+    let parts: [String]
     if detailed {
-      if let prep = entry.recipe.prepMinutes { parts.append("préparation \(RecipeDuration.spoken(prep))") }
-      if let cook = entry.recipe.cookMinutes { parts.append("cuisson \(RecipeDuration.spoken(cook))") }
-    } else if let total = entry.recipe.totalMinutes {
-      parts.append(RecipeDuration.spoken(total))
+      parts = detailChips(entry).map { $0.spoken.lowercased() }
+    } else {
+      parts = entry.recipe.totalMinutes.map { [RecipeDuration.spoken($0)] } ?? []
     }
-    parts.append(servings(entry.servings))
-    return parts.joined(separator: ", ")
+    return (parts + [servings(entry.servings)]).joined(separator: ", ")
+  }
+
+  private static func detailChips(_ entry: MenuEntry) -> [TimeChip] {
+    entry.recipe.times.chips.filter { chip in
+      chip.systemImage != "moon.stars" && (chip.systemImage != "fork.knife" || entry.recipe.totalTime != nil)
+    }
   }
 }
 

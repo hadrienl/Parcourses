@@ -23,13 +23,14 @@ struct MenuPresentationTests {
 
   private static func entry(
     _ name: String, day: String = "2026-12-10", servings: Double? = 4, ready: Bool = false,
-    prep: String? = nil, cook: String? = nil, ingredients: [String] = [], steps: Int = 0
+    prep: String? = nil, cook: String? = nil, total: String? = nil, ingredients: [String] = [], steps: Int = 0
   ) -> MenuEntry {
     MenuEntry(
       id: UUID(), calendarId: calendarId, date: day, position: 0, servings: servings,
       recipe: MenuRecipe(
         name: name, recipeIngredient: ingredients.map { MenuIngredient(name: $0, value: 1, unitCode: "C62") },
-        recipeInstructions: (0..<steps).map { MenuStep(text: "Étape \($0)") }, prepTime: prep, cookTime: cook),
+        recipeInstructions: (0..<steps).map { MenuStep(text: "Étape \($0)") }, prepTime: prep, cookTime: cook,
+        totalTime: total),
       ready: ready, shoppingOutdated: false, revision: 1)
   }
 
@@ -85,6 +86,13 @@ struct MenuPresentationTests {
     let plain = Self.entry("Salade", servings: nil)
     #expect(DishMeta.compact(plain) == "Parts à préciser")
     #expect(DishMeta.servings(2.5) == "2,5 parts")
+  }
+
+  @Test func dishMetaShowsTotalAndWaitingWithoutCooking() {
+    let salad = Self.entry("Salade", prep: "PT15M", cook: "PT0M", total: "PT8H15M")
+    #expect(DishMeta.compact(salad) == "8 h 15 · 4 parts")
+    #expect(DishMeta.detailed(salad) == "À table en 8 h 15 · Prép. 15 min · Sans cuisson · Attente 8 h · 4 parts")
+    #expect(KitchenChip.Kind.of(salad, cooked: false) == [.startAhead(1)])
   }
 
   /// Le libellé lu d'une carte de plat reprend le nom, la durée, les parts et les pastilles.

@@ -7,6 +7,19 @@ import UserNotifications
 @MainActor enum RecipeStartReminders {
   /// Rappels déjà programmés dans ce lancement : on ne touche au centre de notifications que s'ils changent.
   private static var scheduled: [RecipeStart.Reminder]?
+  // Une purge ou une modification attend la programmation précédente avant de modifier le centre.
+  private static var update: Task<Void, Never>?
+
+  private static func enqueue(_ operation: @escaping @MainActor () async -> Void) async {
+    guard !Task.isCancelled else { return }
+    let previous = update
+    let next = Task {
+      await previous?.value
+      await operation()
+    }
+    update = next
+    await next.value
+  }
   /// Explication déjà montrée sur cet appareil : la question n'est posée qu'une fois par installation.
   static let askedKey = "recipeStart.permissionAsked"
 
@@ -16,31 +29,45 @@ import UserNotifications
   ) async {
     let reminders = RecipeStart.startReminders(
       now: RecipeStart.localStamp(now), entries: entries.map(RecipeStart.Entry.init))
-    guard reminders != scheduled else { return }
-    let settings = await center.notificationSettings()
-    guard [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus) else { return }
-    scheduled = reminders
-    let pending = await center.pendingNotificationRequests().map(\.identifier)
-    center.removePendingNotificationRequests(withIdentifiers: pending.filter { $0.hasPrefix(RecipeStart.idPrefix) })
-    for reminder in reminders {
-      let content = UNMutableNotificationContent()
-      content.title = reminder.title
-      content.body = reminder.notice.body
-      content.sound = .default
-      content.threadIdentifier = "recipe-start"
-      guard let components = components(reminder.fireAt) else { continue }
-      let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
-      try? await center.add(UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger))
+    await enqueue {
+      let settings = await center.notificationSettings()
+      guard [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus) else {
+        scheduled = nil
+        return
+      }
+      guard reminders != scheduled else { return }
+      let pending = await center.pendingNotificationRequests().map(\.identifier)
+      let wanted = Set(reminders.map(\.id))
+      center.removePendingNotificationRequests(
+        withIdentifiers: pending.filter { $0.hasPrefix(RecipeStart.idPrefix) && !wanted.contains($0) })
+      var complete = true
+      for reminder in reminders {
+        let content = UNMutableNotificationContent()
+        content.title = reminder.title
+        content.body = reminder.notice.body
+        content.sound = .default
+        content.threadIdentifier = "recipe-start"
+        guard let components = components(reminder.fireAt) else { continue }
+        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        do {
+          try await center.add(UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger))
+        } catch {
+          complete = false
+        }
+      }
+      scheduled = complete ? reminders : nil
     }
   }
 
   /// Déconnexion ou suppression du compte : plus aucun rappel, ni en attente ni affiché.
   static func cancelAll(center: UNUserNotificationCenter = .current()) async {
-    scheduled = nil
-    let pending = await center.pendingNotificationRequests().map(\.identifier)
-    center.removePendingNotificationRequests(withIdentifiers: pending.filter { $0.hasPrefix(RecipeStart.idPrefix) })
-    let delivered = await center.deliveredNotifications().map(\.request.identifier)
-    center.removeDeliveredNotifications(withIdentifiers: delivered.filter { $0.hasPrefix(RecipeStart.idPrefix) })
+    await enqueue {
+      scheduled = nil
+      let pending = await center.pendingNotificationRequests().map(\.identifier)
+      center.removePendingNotificationRequests(withIdentifiers: pending.filter { $0.hasPrefix(RecipeStart.idPrefix) })
+      let delivered = await center.deliveredNotifications().map(\.request.identifier)
+      center.removeDeliveredNotifications(withIdentifiers: delivered.filter { $0.hasPrefix(RecipeStart.idPrefix) })
+    }
   }
 
   /// L'explication est à montrer : un plat à lancer d'avance est à venir, la question n'a jamais été posée et le
@@ -56,14 +83,12 @@ import UserNotifications
     return await center.notificationSettings().authorizationStatus == .notDetermined
   }
 
-  /// Réponse à l'explication : « Autoriser » ouvre la demande du système, puis programme les rappels si elle aboutit.
+  /// Réponse à l'explication : « Autoriser » ouvre la demande du système.
   static func answer(
-    allow: Bool, entries: [MenuEntry], defaults: UserDefaults = .standard,
-    center: UNUserNotificationCenter = .current()
+    allow: Bool, defaults: UserDefaults = .standard, center: UNUserNotificationCenter = .current()
   ) async {
     defaults.set(true, forKey: askedKey)
-    guard allow, (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
-    await schedule(entries: entries, center: center)
+    if allow { _ = try? await center.requestAuthorization(options: [.alert, .sound]) }
   }
 
   /// `YYYY-MM-DDTHH:MM` en composantes de date locale.

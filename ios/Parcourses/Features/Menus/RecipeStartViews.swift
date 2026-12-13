@@ -6,6 +6,13 @@ struct RecipeStartBanner: View {
   let notices: [RecipeStart.Notice]
   let open: (String) -> Void
 
+  init(day: String, entries: [MenuEntry], open: @escaping (MenuEntry) -> Void) {
+    notices = RecipeStart.startsToday(today: day, entries: entries.map(RecipeStart.Entry.init))
+    self.open = { id in
+      if let entry = entries.first(where: { $0.id.uuidString == id }) { open(entry) }
+    }
+  }
+
   var body: some View {
     if !notices.isEmpty {
       VStack(alignment: .leading, spacing: Space.xs) {
@@ -53,22 +60,38 @@ extension View {
 
 private struct RecipeStartPermissionPrompt: ViewModifier {
   let entries: [MenuEntry]
+  @Environment(\.scenePhase) private var scenePhase
   @State private var asking = false
+  @State private var answered = false
+
+  private struct ScheduleInput: Equatable {
+    let entries: [RecipeStart.Entry]
+    let scenePhase: ScenePhase
+    let answered: Bool
+  }
 
   func body(content: Content) -> some View {
     content
-      .task(id: entries.map(\.id)) {
-        await RecipeStartReminders.schedule(entries: entries)
-        if await RecipeStartReminders.shouldAsk(entries: entries) { asking = true }
-      }
+      .task(id: ScheduleInput(entries: entries.map(RecipeStart.Entry.init), scenePhase: scenePhase, answered: answered))
+    {
+      guard scenePhase == .active else { return }
+      await RecipeStartReminders.schedule(entries: entries)
+      let shouldAsk = await RecipeStartReminders.shouldAsk(entries: entries)
+      if !Task.isCancelled { asking = shouldAsk }
+    }
       .alert("Être prévenu la veille ?", isPresented: $asking) {
-        Button("Autoriser") { Task { await RecipeStartReminders.answer(allow: true, entries: entries) } }
+        Button("Autoriser") {
+          Task {
+            await RecipeStartReminders.answer(allow: true)
+            answered = true
+          }
+        }
         Button("Pas maintenant", role: .cancel) {
-          Task { await RecipeStartReminders.answer(allow: false, entries: entries) }
+          Task { await RecipeStartReminders.answer(allow: false) }
         }
       } message: {
         Text(
-          "Certains plats se lancent la veille : marinade, pâte qui lève, repos au frais. Parcourses peut vous le rappeler à 18 h, la veille."
+          "Certains plats se lancent la veille : marinade, pâte qui lève, repos au frais. Parcourses peut vous le rappeler à 18 h, le jour où il faut les lancer."
         )
       }
   }
