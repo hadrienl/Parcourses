@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -84,6 +85,7 @@ internal fun RecipeTimerNotificationControls(timers: Collection<RecipeStepTimer>
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ExactRecipeAlarmControl()
 }
 
+@RequiresApi(Build.VERSION_CODES.S)
 @Composable
 private fun ExactRecipeAlarmControl() {
     val context = LocalContext.current

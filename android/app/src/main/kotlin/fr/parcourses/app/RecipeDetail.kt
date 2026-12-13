@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -230,9 +231,9 @@ internal fun RecipeDetail(
             }
         }
     }
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val toggleStep: (Int) -> Unit = { index ->
-        val body = context.getString(R.string.recipe_timer_notification_body, index + 1, recipe.steps[index])
+        val body = resources.getString(R.string.recipe_timer_notification_body, index + 1, recipe.steps[index])
         val target = cooking.toggleStep(index, body)
         scope.launch { listState.bringIntoView(target, reducedMotion) }
     }

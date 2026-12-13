@@ -1,16 +1,18 @@
 import Foundation
 import Testing
+
 @testable import Parcourses
 
-@Test(arguments: [
-  ("PT90S", "Cuire 5 min puis laisser reposer 10 min", 90),
-  ("PT0M", "Enfourner 45 min", 2700),
-  ("PT1M2M", "Repos 10 min", 600),
-  (nil, "Attendre 1 h 20 min", 4800),
-  (nil, "Cuire 5 min puis laisser reposer 10 min", nil),
-  (nil, "Cuire 5 à 10 min", nil),
-  (nil, "Cuire à 180 °C", nil)
-] as [(String?, String, Int?)])
+@Test(
+  arguments: [
+    ("PT90S", "Cuire 5 min puis laisser reposer 10 min", 90),
+    ("PT0M", "Enfourner 45 min", 2700),
+    ("PT1M2M", "Repos 10 min", 600),
+    (nil, "Attendre 1 h 20 min", 4800),
+    (nil, "Cuire 5 min puis laisser reposer 10 min", nil),
+    (nil, "Cuire 5 à 10 min", nil),
+    (nil, "Cuire à 180 °C", nil),
+  ] as [(String?, String, Int?)])
 func resolvesStepDuration(structured: String?, text: String, expected: Int?) {
   #expect(RecipeStepDuration.seconds(timeRequired: structured, text: text) == expected)
 }
