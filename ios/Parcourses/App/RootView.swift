@@ -54,7 +54,7 @@ struct RootView: View {
     }
     .recipeStartPermissionPrompt(
       entries: account?.kind == .email && account?.isSigningOut != true && account?.needsSignIn != true
-        ? menus.snapshot.entries : []
+        && menus.hasSnapshot ? menus.snapshot.entries : nil
     )
     .accountPresentations(account, chrome: chrome)
     .sheet(item: $pickingFor, onDismiss: beginPendingShopping) { request in

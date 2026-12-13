@@ -102,6 +102,7 @@ nonisolated struct MenuSnapshot: Codable {
 }
 
 @MainActor @Observable final class MenusModel {
+  private(set) var hasSnapshot = false
   var snapshot = MenuSnapshot()
   var endpoint: URL?
   var selected: UUID?
@@ -154,15 +155,20 @@ nonisolated struct MenuSnapshot: Codable {
       let id = try await gateway.currentAccountId()
       if account != id {
         account = id
+        hasSnapshot = false
         snapshot = MenuSnapshot()
         selected = nil
-        if let cached = UserDefaults.standard.data(forKey: "menus.cache.\(id)") {
-          snapshot = (try? JSONDecoder().decode(MenuSnapshot.self, from: cached)) ?? MenuSnapshot()
+        if let cached = UserDefaults.standard.data(forKey: "menus.cache.\(id)"),
+          let cachedSnapshot = try? JSONDecoder().decode(MenuSnapshot.self, from: cached)
+        {
+          snapshot = cachedSnapshot
+          hasSnapshot = true
           selected = snapshot.calendars.first?.id
         }
       }
       let data = try await gateway.menusRequest(action: "snapshot", arguments: Data("{}".utf8))
       snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: data)
+      hasSnapshot = true
       UserDefaults.standard.set(data, forKey: "menus.cache.\(id)")
       // Instantané complet reçu : les coches des plats retirés du calendrier ne servent plus.
       RecipeProgressStore(accountId: id).prune(keeping: Set(snapshot.entries.map(\.id)))

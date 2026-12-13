@@ -53,32 +53,37 @@ struct RecipeStartBanner: View {
 extension View {
   /// Explication puis demande d'autorisation des notifications (#225), une fois par installation, la première fois
   /// qu'un plat à lancer d'avance est à venir. « Pas maintenant » comme un refus ne changent rien d'autre.
-  func recipeStartPermissionPrompt(entries: [MenuEntry]) -> some View {
+  func recipeStartPermissionPrompt(entries: [MenuEntry]?) -> some View {
     modifier(RecipeStartPermissionPrompt(entries: entries))
   }
 }
 
 private struct RecipeStartPermissionPrompt: ViewModifier {
-  let entries: [MenuEntry]
+  let entries: [MenuEntry]?
   @Environment(\.scenePhase) private var scenePhase
   @State private var asking = false
   @State private var answered = false
 
   private struct ScheduleInput: Equatable {
-    let entries: [RecipeStart.Entry]
+    let entries: [RecipeStart.Entry]?
     let scenePhase: ScenePhase
     let answered: Bool
   }
 
   func body(content: Content) -> some View {
     content
-      .task(id: ScheduleInput(entries: entries.map(RecipeStart.Entry.init), scenePhase: scenePhase, answered: answered))
-    {
-      guard scenePhase == .active else { return }
-      await RecipeStartReminders.schedule(entries: entries)
-      let shouldAsk = await RecipeStartReminders.shouldAsk(entries: entries)
-      if !Task.isCancelled { asking = shouldAsk }
-    }
+      .task(
+        id: ScheduleInput(entries: entries?.map(RecipeStart.Entry.init), scenePhase: scenePhase, answered: answered)
+      ) {
+        guard scenePhase == .active else { return }
+        guard let entries else {
+          asking = false
+          return
+        }
+        await RecipeStartReminders.schedule(entries: entries)
+        let shouldAsk = await RecipeStartReminders.shouldAsk(entries: entries)
+        if !Task.isCancelled { asking = shouldAsk }
+      }
       .alert("Être prévenu la veille ?", isPresented: $asking) {
         Button("Autoriser") {
           Task {

@@ -2,7 +2,7 @@ import Foundation
 import UserNotifications
 
 /// Notifications locales « à lancer la veille » (#225). Reprogrammées à chaque calendrier reçu qui les change : les
-/// rappels précédents (`recipe-start-…`) sont retirés, puis ceux de `RecipeStart.startReminders` posés. Sans
+/// rappels devenus inutiles (`recipe-start-…`) sont retirés, puis ceux de `RecipeStart.startReminders` sont posés. Sans
 /// autorisation, rien n'est programmé ; le bandeau et la puce restent.
 @MainActor enum RecipeStartReminders {
   /// Rappels déjà programmés dans ce lancement : on ne touche au centre de notifications que s'ils changent.
