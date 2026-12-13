@@ -32,6 +32,7 @@ internal class MenusState(
     private val gateway: RemoteGateway?,
     private val cache: SharedPreferences,
     private val prepareList: suspend (String) -> Unit,
+    private val scheduleReminders: (List<RecipeStart.Entry>) -> Unit = {},
 ) {
     var snapshot by mutableStateOf(JsonObject(emptyMap()))
     var selectedId by mutableStateOf("")
@@ -45,6 +46,13 @@ internal class MenusState(
     var grants by mutableStateOf(emptyList<JsonObject>())
     var members by mutableStateOf(emptyList<JsonObject>())
     private var accountId = ""
+
+    /** Rappels déjà programmés (#225) : on ne reprogramme que si le calendrier les change. */
+    private var scheduledReminders: List<RecipeStart.Reminder>? = null
+
+    /** Plats de tous les calendriers, pour le rappel « à lancer la veille » (#225). */
+    val startEntries
+        get() = snapshot.rows("entries").mapNotNull(RecipeStart.Entry::of)
 
     /** Coches des recettes en cuisine (#184), rangées par compte avec le cache. */
     val progress = RecipeProgressStore(cache, { accountId })
@@ -77,6 +85,7 @@ internal class MenusState(
             cache.edit().putString(id, snapshot.toString()).apply()
             // Calendrier complet reçu : les repas supprimés perdent leurs coches.
             progress.prune(snapshot.rows("entries").map { it.text("id") }.toSet())
+            scheduleIfChanged()
             if (calendars.none { it.text("id") == selectedId }) {
                 selectedId = calendars.firstOrNull()?.text("id").orEmpty()
             }
@@ -89,6 +98,15 @@ internal class MenusState(
                 error = "Menus indisponibles. Vérifiez la connexion et utilisez un compte e-mail."
             }
         }
+    }
+
+    /** Notifications « à lancer la veille » de tous les calendriers, reprogrammées seulement si elles changent. */
+    private fun scheduleIfChanged() {
+        val entries = startEntries
+        val reminders = RecipeStart.startReminders(java.time.LocalDateTime.now(), entries)
+        if (reminders == scheduledReminders) return
+        scheduleReminders(entries)
+        scheduledReminders = reminders
     }
 
     suspend fun action(
