@@ -3,8 +3,9 @@ name: iOS
 
 # Les runners macOS sont rares : le workflow ne part que pour ce que l'app iOS lit (ios/, et dans shared/ et design/
 # les seuls dossiers qu'elle consomme), puis le job « changes » (ubuntu) lance chaque job macOS seulement si l'une de
-# ses entrées a changé (.github/scripts/ios_ci_scope.py) ; un push sur main lance tout. Aucune vérification n'est requise sur main ni release/0.1 :
-# un job sauté ne bloque pas une PR. Liste à tenir à jour avec la règle du script.
+# ses entrées a changé (.github/scripts/ios_ci_scope.py) ; un push sur main, le run de nuit et un lancement à la main
+# lancent tout. Aucune vérification n'est requise sur main ni release/0.1 : un job sauté ne bloque pas une PR. Liste à
+# tenir à jour avec la règle du script.
 on:
   pull_request:
     paths: &ios-inputs
@@ -27,11 +28,17 @@ on:
   push:
     branches: [main]
     paths: *ios-inputs
+  # Les audits d'accessibilité sur iOS 18, que les PR sautent (voir le job app), tournent après chaque fusion sur main,
+  # chaque nuit et à la demande.
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# Un run annulé ici est sans perte : une PR est toujours comparée à sa base en entier, et un push lance tous les jobs.
+# Un run annulé ici est sans perte : une PR est toujours comparée à sa base en entier, et un push comme le run de nuit
+# lancent tous les jobs sur la tête de main.
 concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
@@ -63,7 +70,7 @@ jobs:
       - name: Règle de sélection (cas connus et aiguillage des jobs)
         run: python3 .github/scripts/ios_ci_scope.py --self-test
       # Sur un push, tous les jobs : comparer au commit précédent laisserait sans test un push dont le run a été
-      # annulé par le suivant (concurrency). Seules les PR sont filtrées.
+      # annulé par le suivant (concurrency). Seules les PR sont filtrées ; la nuit et à la main, tout est lancé.
       - name: Jobs macOS à lancer
         id: scope
         env:
@@ -95,9 +102,11 @@ jobs:
         working-directory: ios/Packages/SortEngine
         run: swift test -c release --filter PerformanceTests
 
+  # Lance aussi, quand l'app change, ce qui ne demande pas de simulateur : l'hôte des invitations et le bundle iPhone
+  # Release. Ils tournaient dans les jobs app, chemin critique de la CI (4 min de -showBuildSettings sur macos-26).
   lint:
     needs: changes
-    if: needs.changes.outputs.lint == 'true'
+    if: needs.changes.outputs.lint == 'true' || needs.changes.outputs.app == 'true'
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -106,6 +115,29 @@ jobs:
       - run: xcrun swift-format lint --strict -r .
       - name: Fiche App Store (limites d'Apple, catégories, âge 4+)
         run: ruby scripts/check-store-metadata.rb
+      - name: XcodeGen (version épinglée, vérifiée par SHA-256)
+        if: needs.changes.outputs.app == 'true'
+        run: |
+          curl --proto "=https" --tlsv1.2 -sSfL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: Hôte des invitations, par défaut puis vide (invitation.invalid)
+        if: needs.changes.outputs.app == 'true'
+        run: scripts/check-invitation-host.sh
+      # Compilé avec Xcode 27 et le SDK iOS 27, comme les builds livrés.
+      - name: Bundle iPhone signable (un bundle mal formé empêche l'installation)
+        if: needs.changes.outputs.app == 'true'
+        # xcodebuild refuse la signature ad hoc pour iphoneos : on compile sans signer, puis on signe à la main.
+        run: |
+          xcodebuild build -project Parcourses.xcodeproj -scheme Parcourses -sdk iphoneos -configuration Release \
+            -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO
+          app=DerivedData/Build/Products/Release-iphoneos/Parcourses.app
+          # Bundles signés un à un : --deep seul ne rejette pas un bundle mal formé.
+          find "$app" \( -name '*.bundle' -o -name '*.appex' \) -print0 | xargs -0 -n1 codesign --force --sign -
+          codesign --force --sign - "$app"
+          codesign --verify --deep --strict "$app"
 
   app:
     needs: changes
@@ -114,11 +146,13 @@ jobs:
     # iOS 18 reste sur macos-26 (Xcode 26.6) : Xcode 27 ne propose plus aucun runtime iOS 18 (« iOS 18.6 is not
     # available for download », quels que soient la version, le build 22G86 ou -architectureVariant), et l'image
     # xcode-27 n'a ni Xcode 26 ni runtime iOS 18. Le SDK livré (iOS 27) est couvert par « latest » : tests sur
-    # iOS 27 et bundle iPhone Release compilés avec Xcode 27.
+    # iOS 27 et bundle iPhone Release compilés avec Xcode 27 (job lint).
     # « latest » est réparti en deux jobs parallèles (#188) : les tests UI y sont plus lents, et la suite entière
     # (6 045 s de tests UI sur 754fe7d, 101 min) ne tenait plus dans la limite avec la compilation. « audits » lance
     # les audits d'accessibilité (3 171 s), « parcours » tout le reste (2 875 s), unitaires compris : le second est
     # défini par exclusion du premier, une nouvelle classe de tests y entre donc d'elle-même.
+    # Sur une PR, iOS 18 saute aussi les audits (37 min sur 60 de tests le 12/12/2026), que « latest, audits » mène à
+    # chaque PR : ils tournent sur iOS 18 après chaque fusion sur main, la nuit et à la demande (workflow_dispatch).
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -126,6 +160,7 @@ jobs:
         include:
           - ios: "18"
             runner: macos-26
+            tests: ${{ github.event_name == 'pull_request' && '-skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests' || '' }}
           - ios: latest
             runner: xcode-27
             part: audits
@@ -153,8 +188,6 @@ jobs:
           echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
-      - name: Hôte des invitations, par défaut puis vide (invitation.invalid)
-        run: scripts/check-invitation-host.sh
       - name: Cache DerivedData
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -177,16 +210,19 @@ jobs:
           # Démarré par xcodebuild juste avant les tests, ce pic tombait sur les premiers audits, qui dépassaient leur
           # délai. Il était retombé moins de 3 min après le démarrage : les tests partent au plus tôt 4 min après le
           # démarrage, même si la compilation est plus courte. `|| true` : déjà démarré, il n'y a rien à faire.
+          # `simctl boot` ne rend la main qu'une fois le simulateur démarré (4 à 5 min sur xcode-27 le 12/12/2026) :
+          # il tourne en tâche de fond pour ne pas retarder la compilation.
           # Sauf sur iOS 18 : son runtime vient d'être téléchargé, et son premier démarrage migre les données du
           # système. Mené pendant la compilation, cette migration a duré 13 min puis échoué (« Data Migration
           # Failed »), et toute la suite a tourné 1,6 fois plus lentement. Il démarre donc après la compilation.
-          boot() { xcrun simctl boot "$udid" || true; booted=$(date +%s); }
-          if [[ "${{ matrix.ios }}" != 18 ]]; then boot; fi
+          # Fin du démarrage notée dans un fichier : la tâche de fond ne peut pas rendre de variable.
+          boot() { xcrun simctl boot "$udid" || true; date +%s > "$RUNNER_TEMP/booted"; }
+          if [[ "${{ matrix.ios }}" != 18 ]]; then boot & booting=$!; fi
           xcodebuild build-for-testing -project Parcourses.xcodeproj -scheme Parcourses \
             -destination "id=$udid" -derivedDataPath DerivedData
-          if [[ "${{ matrix.ios }}" == 18 ]]; then boot; fi
+          if [[ "${{ matrix.ios }}" == 18 ]]; then boot; else wait "$booting"; fi
           xcrun simctl bootstatus "$udid" -b
-          settle=$((240 - ($(date +%s) - booted)))
+          settle=$((240 - ($(date +%s) - $(cat "$RUNNER_TEMP/booted"))))
           if ((settle > 0)); then echo "Simulateur démarré depuis peu : $settle s d'attente"; sleep "$settle"; fi
           # Lancement à blanc (#192) : sur un simulateur neuf, le tout premier lancement de l'app dépassait le délai
           # de XCUITest (« Application 'app.parcourses' does not have a process ID », 155 à 172 s), et seul le
@@ -225,17 +261,6 @@ jobs:
           name: captures-ios-18
           path: ios/captures
           retention-days: 7
-      - name: Bundle iPhone signable (un bundle mal formé empêche l'installation)
-        if: matrix.ios != '18' && matrix.part == 'parcours'
-        # xcodebuild refuse la signature ad hoc pour iphoneos : on compile sans signer, puis on signe à la main.
-        run: |
-          xcodebuild build -project Parcourses.xcodeproj -scheme Parcourses -sdk iphoneos -configuration Release \
-            -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO
-          app=DerivedData/Build/Products/Release-iphoneos/Parcourses.app
-          # Bundles signés un à un : --deep seul ne rejette pas un bundle mal formé.
-          find "$app" \( -name '*.bundle' -o -name '*.appex' \) -print0 | xargs -0 -n1 codesign --force --sign -
-          codesign --force --sign - "$app"
-          codesign --verify --deep --strict "$app"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

@@ -59,7 +59,7 @@ def touches_packages(path: str) -> bool:
 
 
 def touches_lint(path: str) -> bool:
-    """Job lint : swift-format sur tout ios/, fiche App Store."""
+    """Job lint : swift-format sur tout ios/, fiche App Store. Il part aussi quand l'app change (voir touches_app)."""
     return (
         (path.startswith("ios/") and path.endswith(".swift"))
         or path.startswith("ios/fastlane/")
@@ -73,7 +73,8 @@ def touches_lint(path: str) -> bool:
 
 
 def touches_app(path: str) -> bool:
-    """Job app : xcodegen, build, tests unitaires et UI, bundle iPhone.
+    """Job app : xcodegen, build, tests unitaires et UI. Lance aussi le job lint, qui vérifie l'hôte des invitations
+    et compile le bundle iPhone Release (condition de ce job dans ios.yml).
 
     Absent à dessein : supabase/migrations/, que RemoteContractTests lit pour comparer les colonnes accordées aux
     DTO. Le compter lancerait les deux jobs macOS (plus d'une heure chacun) à chaque migration serveur ; un écart
