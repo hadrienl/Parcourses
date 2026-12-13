@@ -1,7 +1,7 @@
 import XCTest
 
 /// Accueil « Marché » (#202, lot 2), sur les menus en mémoire de `UITestSharingGateway` (`PARCOURSES_TEST_MENUS` :
-/// « Spaghetti bolognaise » servi aujourd'hui) : en-tête du jour, carte « Ce soir », semaine, courses en cours.
+/// « Spaghetti bolognaise » servi aujourd'hui) : en-tête du jour, carte « Aujourd'hui », semaine, courses en cours.
 /// Les requêtes sont bornées à leur conteneur : l'accueil reste dans la hiérarchie derrière les feuilles (#201) et les
 /// autres onglets (#212).
 nonisolated final class HomeUITests: ParcoursesUITestCase {
@@ -21,7 +21,7 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
 
     let dish = app.descendants(matching: .any)["tonightDish"]
     XCTAssertTrue(dish.waitForExistence(timeout: 15))
-    XCTAssertTrue(dish.label.contains("Ce soir"), dish.label)
+    XCTAssertTrue(dish.label.contains("Aujourd'hui"), dish.label)
     XCTAssertTrue(dish.label.contains("Spaghetti bolognaise"), dish.label)
     XCTAssertTrue(dish.label.contains("2 parts"), dish.label)
 
@@ -58,8 +58,8 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.navigationBars["Mes menus"].waitForExistence(timeout: 15))
   }
 
-  /// #213 : sous la carte « Ce soir », « Supprimer » au balayage d'une ligne de « Mes listes » supprime la liste tout de
-  /// suite (la confirmation s'ouvrait en popover pointé sur « Ce soir »), qu'elle soit à moi seul ou partagée.
+  /// #213 : sous la carte « Aujourd'hui », « Supprimer » au balayage d'une ligne de « Mes listes » supprime la liste tout de
+  /// suite (la confirmation s'ouvrait en popover pointé sur « Aujourd'hui »), qu'elle soit à moi seul ou partagée.
   @MainActor
   func testSwipeDeletesListWithoutConfirmation() {
     let app = launchWithMenus()
@@ -79,7 +79,7 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     }
   }
 
-  /// Sans compte ni menus (pas de serveur de partage) : ni « Ce soir » ni semaine ; une liste entamée devient
+  /// Sans compte ni menus (pas de serveur de partage) : ni « Aujourd'hui » ni semaine ; une liste entamée devient
   /// « Courses en cours », avec ses prochains articles, et s'ouvre d'un appui.
   @MainActor
   func testCurrentShoppingWithoutMenus() {

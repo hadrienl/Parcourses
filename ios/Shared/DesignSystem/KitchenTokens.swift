@@ -44,7 +44,7 @@ enum Kitchen {
 
   /// Tailles `kitchen.size` et `kitchen.photo`.
   enum Metrics {
-    /// Vignette du plat de la carte « Ce soir » (`photo.tonight`), sans photo pour l'instant.
+    /// Vignette du plat de la carte « Aujourd'hui » (`photo.tonight`), sans photo pour l'instant.
     static let tonight: CGFloat = 96
     /// Pastille d'un jour de la bande de la semaine (`photo.weekStrip`).
     static let weekStrip: CGFloat = 24
@@ -84,10 +84,10 @@ enum Kitchen {
     static let dateTitle = SwiftUI.Font.system(.largeTitle, design: .rounded).weight(.heavy)
     /// Titre de section (« Cette semaine »).
     static let sectionTitle = SwiftUI.Font.system(.title3, design: .rounded).weight(.heavy)
-    /// Nom du plat de la carte « Ce soir ».
+    /// Nom du plat de la carte « Aujourd'hui ».
     static let tonightTitle = SwiftUI.Font.system(.title2, design: .rounded).weight(.heavy)
     static let dishName = SwiftUI.Font.headline
-    /// Surtitre en capitales (« CE SOIR »), à l'accent.
+    /// Surtitre en capitales (« AUJOURD'HUI »), à l'accent.
     static let kicker = SwiftUI.Font.caption.weight(.heavy)
     static let meta = SwiftUI.Font.subheadline
     static let chip = SwiftUI.Font.footnote.weight(.bold)
