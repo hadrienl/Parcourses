@@ -24,19 +24,22 @@ nonisolated struct MenuRecipe: Codable, Equatable {
   let name: String
   let recipeIngredient: [MenuIngredient]
   let recipeInstructions: [MenuStep]
-  /// Durées ISO 8601 du contrat (`PT20M`), facultatives (#202, lot 3) : voir `RecipeDuration`.
+  /// Durées ISO 8601 du contrat (`PT20M`), facultatives (#202, lot 3) : voir `RecipeDuration`. `totalTime` : temps
+  /// avant de passer à table, attentes comprises (#225).
   var prepTime: String? = nil
   var cookTime: String? = nil
+  var totalTime: String? = nil
 
   init(
     name: String, recipeIngredient: [MenuIngredient], recipeInstructions: [MenuStep], prepTime: String? = nil,
-    cookTime: String? = nil
+    cookTime: String? = nil, totalTime: String? = nil
   ) {
     self.name = name
     self.recipeIngredient = recipeIngredient
     self.recipeInstructions = recipeInstructions
     self.prepTime = prepTime
     self.cookTime = cookTime
+    self.totalTime = totalTime
   }
 
   /// Durées lues sans exiger leur type : le serveur ne le vérifie pas, et une valeur qui n'est pas du texte (un
@@ -48,6 +51,7 @@ nonisolated struct MenuRecipe: Codable, Equatable {
     recipeInstructions = try container.decode([MenuStep].self, forKey: .recipeInstructions)
     prepTime = try? container.decodeIfPresent(String.self, forKey: .prepTime)
     cookTime = try? container.decodeIfPresent(String.self, forKey: .cookTime)
+    totalTime = try? container.decodeIfPresent(String.self, forKey: .totalTime)
   }
 }
 nonisolated struct MenuEntry: Codable, Identifiable {

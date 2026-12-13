@@ -42,11 +42,13 @@ struct MenuPresentationTests {
     #expect(RecipeDuration.minutes("PT90S") == 2)
     #expect(RecipeDuration.minutes("PT0.5H") == 30)
     #expect(RecipeDuration.minutes("PT1H30M30S") == 91)
+    // Plat sans cuisson (#225) : « PT0M » vaut zéro, affiché « Sans cuisson ».
+    #expect(RecipeDuration.minutes("PT0M") == 0)
   }
 
   @Test func unreadableOrEmptyDurationsAreIgnored() {
     for value in [
-      nil, "", "PT", "P1D", "PT0M", "PT5", "PTM", "20 min", "PT1X", "PT1..5M", "PT101H", "PT99999999999999999999H",
+      nil, "", "PT", "P1D", "PT5", "PTM", "20 min", "PT1X", "PT1..5M", "PT101H", "PT99999999999999999999H",
     ] {
       #expect(RecipeDuration.minutes(value) == nil, "\(value ?? "nil")")
     }

@@ -3,68 +3,6 @@ import Foundation
 // Textes et calculs des écrans Menus, vue jour et carte « Ce soir » (#202, lot 3). Fonctions pures, à reprendre
 // telles quelles sur Android (mêmes noms).
 
-/// Durées des recettes : `prepTime` et `cookTime` du contrat `menu-recipe-v1`, en ISO 8601 limité aux heures,
-/// minutes et secondes (`^PT[0-9HMS.]+$` : `PT20M`, `PT1H5M`, `PT90S`).
-nonisolated enum RecipeDuration {
-  /// Minutes d'une durée, arrondies à la minute supérieure. `nil` si la valeur manque, est illisible ou nulle.
-  static func minutes(_ iso: String?) -> Int? {
-    guard let iso, iso.hasPrefix("PT") else { return nil }
-    var seconds = 0.0
-    var number = ""
-    var units = 0
-    for character in iso.dropFirst(2) {
-      if ("0"..."9").contains(character) || character == "." {
-        number.append(character)
-        continue
-      }
-      guard let value = Double(number) else { return nil }
-      switch character {
-      case "H": seconds += value * 3600
-      case "M": seconds += value * 60
-      case "S": seconds += value
-      default: return nil
-      }
-      number = ""
-      units += 1
-    }
-    // Plafond de 100 h : au-delà, valeur aberrante (et conversion en `Int` impossible pour les plus grandes).
-    guard units > 0, number.isEmpty, seconds > 0, seconds <= RecipeDuration.maxSeconds else { return nil }
-    return Int((seconds / 60).rounded(.up))
-  }
-
-  /// Durée la plus longue retenue : 100 heures.
-  static let maxSeconds: Double = 100 * 3600
-
-  /// « 35 min », « 1 h », « 1 h 05 ».
-  static func text(_ minutes: Int) -> String {
-    guard minutes >= 60 else { return "\(minutes) min" }
-    let rest = minutes % 60
-    return rest == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(String(format: "%02d", rest))"
-  }
-
-  /// Pour le lecteur d'écran : « 35 minutes », « 1 heure 5 minutes ».
-  static func spoken(_ minutes: Int) -> String {
-    let hours = minutes / 60
-    let rest = minutes % 60
-    var parts: [String] = []
-    if hours > 0 { parts.append("\(hours) heure\(hours > 1 ? "s" : "")") }
-    if rest > 0 || hours == 0 { parts.append("\(rest) minute\(rest > 1 ? "s" : "")") }
-    return parts.joined(separator: " ")
-  }
-}
-
-extension MenuRecipe {
-  nonisolated var prepMinutes: Int? { RecipeDuration.minutes(prepTime) }
-  nonisolated var cookMinutes: Int? { RecipeDuration.minutes(cookTime) }
-  /// Préparation plus cuisson ; l'une seule si l'autre manque ; `nil` sans aucune.
-  nonisolated var totalMinutes: Int? {
-    switch (prepMinutes, cookMinutes) {
-    case (nil, nil): nil
-    case (let prep, let cook): (prep ?? 0) + (cook ?? 0)
-    }
-  }
-}
-
 /// Ligne d'informations d'un plat : durée et parts.
 nonisolated enum DishMeta {
   /// « 2 parts », « 1 part », « Parts à préciser ».

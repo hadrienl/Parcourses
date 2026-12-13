@@ -1,0 +1,75 @@
+import SwiftUI
+
+/// Bandeau des plats à lancer aujourd'hui (#225), sur l'accueil et en tête de la vue jour de la veille : « Pour
+/// demain : Bœuf mariné, à lancer ce soir ». Un appui ouvre la recette.
+struct RecipeStartBanner: View {
+  let notices: [RecipeStart.Notice]
+  let open: (String) -> Void
+
+  var body: some View {
+    if !notices.isEmpty {
+      VStack(alignment: .leading, spacing: Space.xs) {
+        Label("À lancer aujourd’hui", systemImage: "moon.stars")
+          .font(Kitchen.Font.kicker)
+          .foregroundStyle(Kitchen.onSaffronContainer)
+          .accessibilityAddTraits(.isHeader)
+        ForEach(notices, id: \.entryId) { notice in
+          Button {
+            open(notice.entryId)
+          } label: {
+            HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+              Text(notice.banner)
+                .font(.body.weight(.semibold))
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+              Spacer(minLength: 0)
+              Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+            }
+            .foregroundStyle(Kitchen.onSaffronContainer)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint("Ouvre la recette")
+          .accessibilityIdentifier("recipeStart.\(notice.entryId)")
+        }
+      }
+      .padding(Space.m)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(Kitchen.saffronContainer, in: RoundedRectangle(cornerRadius: Kitchen.Radius.card))
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("recipeStart.banner")
+    }
+  }
+}
+
+extension View {
+  /// Explication puis demande d'autorisation des notifications (#225), une fois par installation, la première fois
+  /// qu'un plat à lancer d'avance est à venir. « Pas maintenant » comme un refus ne changent rien d'autre.
+  func recipeStartPermissionPrompt(entries: [MenuEntry]) -> some View {
+    modifier(RecipeStartPermissionPrompt(entries: entries))
+  }
+}
+
+private struct RecipeStartPermissionPrompt: ViewModifier {
+  let entries: [MenuEntry]
+  @State private var asking = false
+
+  func body(content: Content) -> some View {
+    content
+      .task(id: entries.map(\.id)) {
+        await RecipeStartReminders.schedule(entries: entries)
+        if await RecipeStartReminders.shouldAsk(entries: entries) { asking = true }
+      }
+      .alert("Être prévenu la veille ?", isPresented: $asking) {
+        Button("Autoriser") { Task { await RecipeStartReminders.answer(allow: true, entries: entries) } }
+        Button("Pas maintenant", role: .cancel) {
+          Task { await RecipeStartReminders.answer(allow: false, entries: entries) }
+        }
+      } message: {
+        Text(
+          "Certains plats se lancent la veille : marinade, pâte qui lève, repos au frais. Parcourses peut vous le rappeler à 18 h, la veille."
+        )
+      }
+  }
+}
