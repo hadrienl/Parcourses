@@ -8,6 +8,10 @@ import Foundation
 nonisolated enum RecipeDuration {
   /// Minutes d'une durée, arrondies à la minute supérieure. `nil` si la valeur manque, est illisible ou nulle.
   static func minutes(_ iso: String?) -> Int? {
+    seconds(iso).map { Int(($0 / 60).rounded(.up)) }
+  }
+
+  static func seconds(_ iso: String?) -> Double? {
     guard let iso, iso.hasPrefix("PT") else { return nil }
     var seconds = 0.0
     var number = ""
@@ -29,7 +33,7 @@ nonisolated enum RecipeDuration {
     }
     // Plafond de 100 h : au-delà, valeur aberrante (et conversion en `Int` impossible pour les plus grandes).
     guard units > 0, number.isEmpty, seconds > 0, seconds <= RecipeDuration.maxSeconds else { return nil }
-    return Int((seconds / 60).rounded(.up))
+    return seconds
   }
 
   /// Durée la plus longue retenue : 100 heures.
