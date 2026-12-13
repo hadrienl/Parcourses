@@ -148,28 +148,32 @@ nonisolated struct MenuSnapshot: Codable {
     do {
       endpoint = await gateway.menusEndpoint()
       let id = try await gateway.currentAccountId()
-      if account != id {
-        account = id
-        snapshot = MenuSnapshot()
-        selected = nil
-        if let cached = UserDefaults.standard.data(forKey: "menus.cache.\(id)") {
-          snapshot = (try? JSONDecoder().decode(MenuSnapshot.self, from: cached)) ?? MenuSnapshot()
-          selected = snapshot.calendars.first?.id
-        }
-      }
+      loadCachedAccount(id)
       let data = try await gateway.menusRequest(action: "snapshot", arguments: Data("{}".utf8))
       snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: data)
       UserDefaults.standard.set(data, forKey: "menus.cache.\(id)")
       // Instantané complet reçu : les coches des plats retirés du calendrier ne servent plus.
-      RecipeProgressStore(accountId: id).prune(keeping: Set(snapshot.entries.map(\.id)))
+      let revisions = Dictionary(snapshot.entries.map { ($0.id, $0.currentRevision) }) { first, _ in first }
+      RecipeProgressStore(accountId: id).prune(keeping: Set(revisions.keys), revisions: revisions)
       if !snapshot.calendars.contains(where: { $0.id == selected }) { selected = snapshot.calendars.first?.id }
       offline = false
     } catch {
+      if (error as? RemoteError) == .network, let id = try? await gateway.localSessionAccountId() {
+        loadCachedAccount(id)
+      }
       offline = true
       if snapshot.calendars.isEmpty {
         self.error = "Menus indisponibles. Vérifiez votre connexion et connectez-vous à un compte e-mail."
       }
     }
+  }
+
+  private func loadCachedAccount(_ id: UUID) {
+    guard account != id else { return }
+    account = id
+    let cached = UserDefaults.standard.data(forKey: "menus.cache.\(id)")
+    snapshot = cached.flatMap { try? JSONDecoder().decode(MenuSnapshot.self, from: $0) } ?? MenuSnapshot()
+    selected = snapshot.calendars.first?.id
   }
 
   @discardableResult func perform(_ action: String, _ arguments: [String: Any] = [:]) async -> [String: Any]? {

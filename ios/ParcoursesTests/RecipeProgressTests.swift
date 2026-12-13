@@ -37,7 +37,8 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
   }
 
   private func entry(
-    id: UUID = UUID(), revision: Int? = 1, ingredients: Int = 3, steps: Int = 3
+    id: UUID = UUID(), revision: Int? = 1, ingredients: Int = 3, steps: Int = 3,
+    instructions: [String]? = nil
   ) -> MenuEntry {
     MenuEntry(
       id: id, calendarId: UUID(), date: "2026-12-09", position: 0, servings: 2,
@@ -46,7 +47,7 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
         recipeIngredient: (0..<ingredients).map {
           MenuIngredient(name: "Ingrédient \($0)", value: 100, unitCode: "GRM")
         },
-        recipeInstructions: (0..<steps).map { MenuStep(text: "Étape \($0)") }),
+        recipeInstructions: (instructions ?? (0..<steps).map { "Étape \($0)" }).map(MenuStep.init(text:))),
       ready: false, shoppingOutdated: false, revision: revision)
   }
 
@@ -142,6 +143,38 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     #expect(reopened.currentStepIndex(stepCount: 3) == 1)
   }
 
+  @Test func timersSurviveReopenAndCancelIndependently() throws {
+    let sink = StepNotificationSpy()
+    let start = Date(timeIntervalSince1970: 1_000)
+    let meal = entry(instructions: ["Enfourner 45 min", "Laisser reposer 10 min", "Servir"])
+    func open(at time: Date) -> RecipeProgressStore {
+      RecipeProgressStore(accountId: account, defaults: defaults, now: { time }, notifications: sink)
+    }
+
+    let baking = try #require(open(at: start).toggleStep(0, in: meal).stepTimers?[0])
+    let later = open(at: start.addingTimeInterval(60))
+    let resting = try #require(later.toggleStep(1, in: meal).stepTimers?[1])
+    let resumed = later.progress(for: meal)
+    #expect(resumed.stepTimers?[0] == baking)
+    #expect(resumed.stepTimers?[1] == resting)
+    #expect(baking.remainingSeconds(at: resting.endsAt) == 2_040)
+    #expect(sink.pending == Set([baking.id, resting.id]))
+
+    #expect(later.toggleStep(1, in: meal).stepTimers == [0: baking])
+    #expect(sink.pending == [baking.id])
+    let replacement = try #require(later.toggleStep(1, in: meal).stepTimers?[1])
+    #expect(replacement.id != resting.id)
+    #expect(later.toggleStep(2, in: meal).checkedSteps == [0, 1, 2])
+
+    let checks = later.reset(meal)
+    #expect(later.progress(for: meal).stepTimers == nil)
+    #expect(sink.pending.isEmpty)
+    later.restore(checks)
+    #expect(later.progress(for: meal).checkedSteps == [0, 1, 2])
+    #expect(later.progress(for: meal).stepTimers == nil)
+    #expect(sink.pending.isEmpty)
+  }
+
   @Test func checksBelongToTheMealNotTheRecipe() {
     let monday = entry()
     let tuesday = entry()
@@ -217,5 +250,17 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     #expect(!RecipeDetail.keepsScreenOn(mode: .cooking, isActive: false, isFinished: false))
     #expect(!RecipeDetail.keepsScreenOn(mode: .cooking, isActive: true, isFinished: true))
     #expect(!RecipeDetail.keepsScreenOn(mode: .shopping, isActive: true, isFinished: false))
+  }
+}
+
+@MainActor private final class StepNotificationSpy: RecipeStepNotifying {
+  private(set) var pending = Set<UUID>()
+
+  func schedule(_ timer: RecipeStepTimer, recipe: String, step: String) {
+    pending.insert(timer.id)
+  }
+
+  func cancel(_ ids: [UUID]) {
+    pending.subtract(ids)
   }
 }

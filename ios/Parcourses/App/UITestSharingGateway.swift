@@ -63,7 +63,7 @@
           defaults.removeObject(forKey: key)
         }
       }
-      if ["fresh", "empty"].contains(ProcessInfo.processInfo.environment[menusVariable]) {
+      if ["fresh", "empty", "timers"].contains(ProcessInfo.processInfo.environment[menusVariable]) {
         let defaults = UserDefaults.standard
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.") {
           defaults.removeObject(forKey: key)
@@ -146,7 +146,10 @@
     // MARK: - Session
 
     func ensureSession(captchaToken: String?) async throws -> UUID { me }
-    func currentAccountId() async throws -> UUID { me }
+    func currentAccountId() async throws -> UUID {
+      if ProcessInfo.processInfo.environment[Self.menusVariable] == "timers-offline" { throw RemoteError.network }
+      return me
+    }
 
     // MARK: - Menus (#184)
 
@@ -163,6 +166,7 @@
       guard variant != nil, action == "snapshot" else {
         throw RemoteError.unexpected
       }
+      if variant == "timers-offline" { throw RemoteError.network }
       guard variant != "empty" else {
         return try JSONSerialization.data(withJSONObject: [
           "calendars": [], "entries": [], "batches": [], "invitations": [],
@@ -186,8 +190,8 @@
                 ["name": "Spaghetti", "value": 200, "unitCode": "GRM"],
               ],
               "recipeInstructions": [
-                ["text": "Faire dorer le bœuf haché."],
-                ["text": "Ajouter les tomates et laisser mijoter."],
+                ["text": variant == "timers" ? "Faire dorer le bœuf haché 45 min." : "Faire dorer le bœuf haché."],
+                ["text": variant == "timers" ? "Laisser mijoter 10 min." : "Ajouter les tomates et laisser mijoter."],
                 ["text": "Cuire les spaghetti et servir."],
               ],
             ],

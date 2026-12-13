@@ -93,6 +93,10 @@ struct LocalDataPurge {
       UserDefaultsAttestationStateStore(defaults: defaults).clear()
       UserDefaultsActivityDismissals.forget(in: defaults)
       for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.") {
+        let prefix = "menus.progress."
+        if key.hasPrefix(prefix), let account = UUID(uuidString: String(key.dropFirst(prefix.count))) {
+          RecipeProgressStore(accountId: account, defaults: defaults).cancelAllTimers()
+        }
         defaults.removeObject(forKey: key)
       }
       urlCache.removeAllCachedResponses()

@@ -11,6 +11,7 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
   var checkedIngredients: [Int] = []
   /// Triés, sans doublon.
   var checkedSteps: [Int] = []
+  var stepTimers: [Int: RecipeStepTimer]?
   var updatedAt: Date
 
   init(entryId: UUID, revision: Int, updatedAt: Date = .now) {
@@ -58,11 +59,16 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
   let key: String
   private let defaults: UserDefaults
   private let now: () -> Date
+  private let notifications: any RecipeStepNotifying
 
-  init(accountId: UUID, defaults: UserDefaults = .standard, now: @escaping () -> Date = { .now }) {
+  init(
+    accountId: UUID, defaults: UserDefaults = .standard, now: @escaping () -> Date = { .now },
+    notifications: any RecipeStepNotifying = RecipeStepNotifications.shared
+  ) {
     key = Self.key(accountId: accountId)
     self.defaults = defaults
     self.now = now
+    self.notifications = notifications
   }
 
   static func key(accountId: UUID) -> String { "menus.progress.\(accountId)" }
@@ -72,7 +78,10 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
   func progress(for entry: MenuEntry) -> RecipeProgress {
     var all = load()
     if let saved = all[entry.id], saved.revision == entry.currentRevision { return saved }
-    if all.removeValue(forKey: entry.id) != nil { save(all) }
+    if let removed = all.removeValue(forKey: entry.id) {
+      save(all)
+      cancelTimers(in: removed)
+    }
     return RecipeProgress(entryId: entry.id, revision: entry.currentRevision, updatedAt: now())
   }
 
@@ -81,7 +90,31 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
   }
 
   @discardableResult func toggleStep(_ index: Int, in entry: MenuEntry) -> RecipeProgress {
-    update(entry) { $0.toggleStep(index, at: now()) }
+    let timestamp = now()
+    var started: RecipeStepTimer?
+    var cancelled: UUID?
+    let progress = update(entry) {
+      $0.toggleStep(index, at: timestamp)
+      var timers = $0.stepTimers ?? [:]
+      if !$0.checkedSteps.contains(index) {
+        cancelled = timers.removeValue(forKey: index)?.id
+      } else if entry.recipe.recipeInstructions.indices.contains(index),
+        let seconds = RecipeStepDuration.seconds(
+          timeRequired: nil, text: entry.recipe.recipeInstructions[index].text)
+      {
+        let timer = RecipeStepTimer(durationSeconds: seconds, now: timestamp)
+        timers[index] = timer
+        started = timer
+      }
+      $0.stepTimers = timers.isEmpty ? nil : timers
+    }
+    if let cancelled { notifications.cancel([cancelled]) }
+    if let started {
+      notifications.schedule(
+        started, recipe: entry.recipe.name,
+        step: "Étape \(index + 1) terminée · \(entry.recipe.recipeInstructions[index].text)")
+    }
+    return progress
   }
 
   /// « Recommencer » : efface les coches du repas et rend l'état d'avant, pour « Annuler ».
@@ -90,14 +123,18 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
     var all = load()
     all.removeValue(forKey: entry.id)
     save(all)
+    cancelTimers(in: previous)
     return previous
   }
 
-  /// « Annuler » après « Recommencer » : remet l'état d'avant tel quel.
+  /// « Annuler » après « Recommencer » : remet les coches.
   func restore(_ progress: RecipeProgress) {
     var all = load()
-    all[progress.entryId] = progress
+    var restored = progress
+    restored.stepTimers = nil
+    let displaced = all.updateValue(restored, forKey: progress.entryId)
     save(all)
+    if let displaced { cancelTimers(in: displaced) }
   }
 
   /// Plats « cuisinés » sur ce téléphone (#202, question 5) : toutes les étapes cochées, pour la `revision` en cours.
@@ -113,10 +150,22 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
 
   /// Oublie les coches des repas absents du dernier instantané des menus (plat retiré du calendrier). Pas de limite de
   /// durée : les coches restent jusqu'à « Recommencer » (#184, décision du 9 décembre 2026).
-  func prune(keeping entryIds: Set<UUID>) {
+  func prune(keeping entryIds: Set<UUID>, revisions: [UUID: Int] = [:]) {
     let all = load()
-    let kept = all.filter { entryIds.contains($0.key) }
-    if kept.count != all.count { save(kept) }
+    let kept = all.filter { id, progress in
+      entryIds.contains(id) && (revisions[id] ?? progress.revision) == progress.revision
+    }
+    guard kept.count != all.count else { return }
+    save(kept)
+    all.filter { kept[$0.key] == nil }.values.forEach(cancelTimers)
+  }
+
+  func cancelAllTimers() {
+    load().values.forEach(cancelTimers)
+  }
+
+  private func cancelTimers(in progress: RecipeProgress) {
+    if let timers = progress.stepTimers { notifications.cancel(timers.values.map(\.id)) }
   }
 
   private func update(_ entry: MenuEntry, _ change: (inout RecipeProgress) -> Void) -> RecipeProgress {

@@ -165,6 +165,10 @@ struct RecipeDetail: View {
     }
     .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     .onChange(of: scenePhase) { _, _ in applyScreenAlwaysOn() }
+    .onChange(of: entry.currentRevision) { _, _ in
+      progress = store?.progress(for: entry) ?? RecipeProgress(entryId: entry.id, revision: entry.currentRevision)
+      undo = nil
+    }
     .onChange(of: finished) { _, done in
       applyScreenAlwaysOn()
       if done && cooking { AccessibilityNotification.Announcement("Recette terminée").post() }
@@ -294,40 +298,45 @@ struct RecipeDetail: View {
     if cooking {
       let checked = progress.checkedSteps.contains(index)
       let isCurrent = current == index
-      Button {
-        toggleStep(index)
-      } label: {
-        checkRow {
-          StepNumber(number: index + 1, state: checked ? .done : isCurrent ? .current : .upcoming)
-          // Étapes faites en texte secondaire, pas barrées : on relit parfois l'étape d'avant. L'étape en cours, sur
-          // `accentContainer`, prend `onAccentContainer` (l'accent n'y fait que 4,4:1).
-          VStack(alignment: .leading, spacing: 4) {
-            if isCurrent {
-              Text("En cours")
-                .font(Kitchen.Font.kicker)
-                .textCase(.uppercase)
-                .tracking(0.3)
-                .foregroundStyle(Kitchen.onAccentContainer)
+      VStack(alignment: .leading, spacing: 8) {
+        Button {
+          toggleStep(index)
+        } label: {
+          checkRow {
+            StepNumber(number: index + 1, state: checked ? .done : isCurrent ? .current : .upcoming)
+            // Étapes faites en texte secondaire, pas barrées : on relit parfois l'étape d'avant. L'étape en cours, sur
+            // `accentContainer`, prend `onAccentContainer` (l'accent n'y fait que 4,4:1).
+            VStack(alignment: .leading, spacing: 4) {
+              if isCurrent {
+                Text("En cours")
+                  .font(Kitchen.Font.kicker)
+                  .textCase(.uppercase)
+                  .tracking(0.3)
+                  .foregroundStyle(Kitchen.onAccentContainer)
+              }
+              Text(step.text)
+                .font(isCurrent ? .body.weight(.medium) : .body)
+                .foregroundStyle(checked ? Kitchen.inkMuted : isCurrent ? Kitchen.onAccentContainer : Kitchen.ink)
+                .fixedSize(horizontal: false, vertical: true)
             }
-            Text(step.text)
-              .font(isCurrent ? .body.weight(.medium) : .body)
-              .foregroundStyle(checked ? Kitchen.inkMuted : isCurrent ? Kitchen.onAccentContainer : Kitchen.ink)
-              .fixedSize(horizontal: false, vertical: true)
           }
+          .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+          .padding(.vertical, isCurrent ? 8 : 0)
+          .background { if isCurrent { currentBackground } }
+          .contentShape(.rect)
         }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .padding(.vertical, isCurrent ? 8 : 0)
-        .background { if isCurrent { currentBackground } }
-        .contentShape(.rect)
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+          "Étape \(index + 1) sur \(steps.count)\(isCurrent ? ", en cours" : ""). \(step.text)"
+        )
+        .accessibilityValue(checked ? "cochée" : "non cochée")
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityIdentifier("recipe.step.\(index)")
+        if let timer = progress.stepTimers?[index] {
+          RecipeStepTimerBar(timer: timer, index: index)
+        }
       }
-      .buttonStyle(.plain)
       .kitchenListRow()
-      .accessibilityLabel(
-        "Étape \(index + 1) sur \(steps.count)\(isCurrent ? ", en cours" : ""). \(step.text)"
-      )
-      .accessibilityValue(checked ? "cochée" : "non cochée")
-      .accessibilityAddTraits(.isToggle)
-      .accessibilityIdentifier("recipe.step.\(index)")
     } else {
       Text("\(index + 1). \(step.text)")
     }
@@ -454,7 +463,9 @@ struct RecipeDetail: View {
     let previous = store?.reset(entry) ?? progress
     progress = RecipeProgress(entryId: entry.id, revision: entry.currentRevision)
     guard !previous.isEmpty else { return }
-    undo = previous
+    var previousChecks = previous
+    previousChecks.stepTimers = nil
+    undo = previousChecks
     AccessibilityNotification.Announcement("Coches effacées").post()
   }
 

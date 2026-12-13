@@ -84,6 +84,40 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
   }
 
   @MainActor
+  func testTimerBarsReopenOfflineAndUncheckingRemovesOnlyOne() {
+    var app = launch(menus: "timers")
+    openRecipe(app)
+    row(app, "recipe.step.0").tap()
+
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let deny = springboard.alerts.buttons.matching(
+      NSPredicate(format: "label IN %@", ["Don’t Allow", "Don't Allow", "Ne pas autoriser"])
+    ).firstMatch
+    if deny.waitForExistence(timeout: 3) { deny.tap() }
+
+    row(app, "recipe.step.1").tap()
+    app.terminate()
+    app = launch(menus: "timers-offline")
+    openRecipe(app)
+
+    for index in 0...1 {
+      let timer = app.descendants(matching: .any)["recipe.timer.\(index)"]
+      scrollBack(to: timer, in: app)
+      revealInSheet(timer, in: app)
+      XCTAssertTrue(timer.exists)
+      XCTAssertTrue((timer.value as? String)?.contains("minute") == true, timer.debugDescription)
+    }
+
+    row(app, "recipe.step.1").tap()
+    XCTAssertFalse(app.descendants(matching: .any)["recipe.timer.1"].exists)
+    let baking = app.descendants(matching: .any)["recipe.timer.0"]
+    scrollBack(to: baking, in: app)
+    revealInSheet(baking, in: app)
+    XCTAssertTrue(baking.exists)
+    row(app, "recipe.step.0").tap()
+  }
+
+  @MainActor
   func testCheckingSurvivesReopenAndRelaunchThenFinishAndReset() {
     var app = launch(menus: "fresh")
     openRecipe(app)
