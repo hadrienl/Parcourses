@@ -554,13 +554,7 @@ class AppContainer(
             switchFlag = switchFlag,
             attestation = attestationStore,
             purgeMenus = {
-                val cleared =
-                    context
-                        .getSharedPreferences("menus", 0)
-                        .edit()
-                        .clear()
-                        .commit()
-                check(cleared) { "Le cache des menus n’a pas pu être effacé." }
+                RecipeStepNotifications(context).clearMenus()
                 // Rappels « à lancer la veille » (#225) : ils nommaient les plats de ce compte.
                 RecipeStartReminders.cancelAll(context)
                 // Recettes des listes (#181) : rangées avec les menus, effacées avec eux.

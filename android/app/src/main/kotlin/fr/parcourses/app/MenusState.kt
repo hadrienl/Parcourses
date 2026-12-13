@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
@@ -32,6 +33,7 @@ internal class MenusState(
     private val gateway: RemoteGateway?,
     private val cache: SharedPreferences,
     private val prepareList: suspend (String) -> Unit,
+    notifications: RecipeStepNotifying? = null,
     private val scheduleReminders: (List<RecipeStart.Entry>) -> Unit = {},
 ) {
     var snapshot by mutableStateOf(JsonObject(emptyMap()))
@@ -55,7 +57,7 @@ internal class MenusState(
         get() = snapshot.rows("entries").mapNotNull(RecipeStart.Entry::of)
 
     /** Coches des recettes en cuisine (#184), rangées par compte avec le cache. */
-    val progress = RecipeProgressStore(cache, { accountId })
+    val progress = RecipeProgressStore(cache, { accountId }, notifications = notifications)
     val endpoint: String? get() = gateway?.menusEndpoint
     val calendars
         get() = snapshot.rows("calendars")
@@ -73,20 +75,14 @@ internal class MenusState(
         }
         try {
             val id = gateway.currentAccountId().toString()
-            if (id != accountId) {
-                accountId = id
-                // Autre compte (ou le même après une purge, qui a annulé les rappels) : tout est reprogrammé.
-                scheduledReminders = null
-                snapshot =
-                    runCatching {
-                        Json.parseToJsonElement(cache.getString(id, "{}")!!) as JsonObject
-                    }.getOrDefault(JsonObject(emptyMap()))
-                selectedId = calendars.firstOrNull()?.text("id").orEmpty()
-            }
+            loadCachedAccount(id)
             snapshot = gateway.menusRequest("snapshot", buildJsonObject {})
             cache.edit().putString(id, snapshot.toString()).apply()
             // Calendrier complet reçu : les repas supprimés perdent leurs coches.
-            progress.prune(snapshot.rows("entries").map { it.text("id") }.toSet())
+            val entries = snapshot.rows("entries").associateBy { it.text("id") }
+            val revisions = entries.mapValues { (_, entry) -> entry.text("revision").toLongOrNull() ?: 1L }
+            progress.prune(revisions.keys, revisions)
+            detail = detail?.let { entries[it.text("id")] }
             scheduleIfChanged()
             if (calendars.none { it.text("id") == selectedId }) {
                 selectedId = calendars.firstOrNull()?.text("id").orEmpty()
@@ -94,12 +90,35 @@ internal class MenusState(
             offline = false
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            offline = true
-            if (calendars.isEmpty()) {
-                error = "Menus indisponibles. Vérifiez la connexion et utilisez un compte e-mail."
+        } catch (_: RemoteError.Network) {
+            try {
+                gateway.storedSessionAccount()?.let { loadCachedAccount(it.accountId.toString()) }
+            } catch (_: RemoteError) {
+                // Cache inaccessible sans compte local lisible.
             }
+            markOffline()
+        } catch (_: Exception) {
+            markOffline()
         }
+    }
+
+    private fun markOffline() {
+        offline = true
+        if (calendars.isEmpty()) {
+            error = "Menus indisponibles. Vérifiez la connexion et utilisez un compte e-mail."
+        }
+    }
+
+    private fun loadCachedAccount(id: String) {
+        if (id == accountId) return
+        accountId = id
+        detail = null
+        scheduledReminders = null
+        snapshot =
+            runCatching {
+                Json.parseToJsonElement(cache.getString(id, "{}")!!) as JsonObject
+            }.getOrDefault(JsonObject(emptyMap()))
+        selectedId = calendars.firstOrNull()?.text("id").orEmpty()
     }
 
     /** Notifications « à lancer la veille » de tous les calendriers, reprogrammées seulement si elles changent. */

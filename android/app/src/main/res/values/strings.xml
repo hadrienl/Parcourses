@@ -174,6 +174,26 @@
     <string name="recipe_start_banner_title">À lancer aujourd’hui</string>
     <string name="recipe_start_channel">Plats à lancer la veille</string>
     <string name="recipe_start_channel_description">Rappel à 18 h pour une marinade, une levée ou un repos à commencer la veille.</string>
+    <string name="recipe_timer_channel">Minuteurs de cuisine</string>
+    <string name="recipe_timer_notification_body">Étape %1$d terminée · %2$s</string>
+    <string name="recipe_timer_finished">Terminé</string>
+    <string name="recipe_timer_a11y">Minuteur de l’étape %1$d</string>
+    <string name="recipe_timer_permission_title">Être prévenu à la fin ?</string>
+    <string name="recipe_timer_permission_text">Autorisez les notifications pour être prévenu quand un minuteur se termine, même écran verrouillé.</string>
+    <string name="recipe_timer_exact_late">Les alertes de minuteur peuvent être retardées.</string>
+    <string name="recipe_timer_exact_settings">Ouvrir les réglages des alarmes</string>
+    <plurals name="recipe_timer_hours">
+        <item quantity="one">%d heure</item>
+        <item quantity="other">%d heures</item>
+    </plurals>
+    <plurals name="recipe_timer_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="recipe_timer_seconds">
+        <item quantity="one">%d seconde</item>
+        <item quantity="other">%d secondes</item>
+    </plurals>
     <string name="recipe_start_permission_title">Être prévenu la veille ?</string>
     <string name="recipe_start_permission_text">Certains plats se lancent la veille : marinade, pâte qui lève, repos au frais. Parcourses peut vous le rappeler à 18 h, la veille.</string>
     <string name="recipe_start_permission_allow">Autoriser</string>

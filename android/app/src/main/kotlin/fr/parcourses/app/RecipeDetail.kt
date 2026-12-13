@@ -164,8 +164,15 @@ internal class RecipeCooking(
     }
 
     /** Coche ou décoche une étape ; rend la ligne à montrer ensuite (nouvelle étape en cours ou carte de fin). */
-    fun toggleStep(index: Int): Int {
-        store?.let { progress = it.toggleStep(recipe.entryId, recipe.revision, index) }
+    fun toggleStep(
+        index: Int,
+        notificationBody: String,
+    ): Int {
+        val duration = recipe.steps.getOrNull(index)?.let { RecipeStepDuration.seconds(null, it) }
+        store?.let {
+            progress =
+                it.toggleStep(recipe.entryId, recipe.revision, index, duration, recipe.name, notificationBody)
+        }
         return current?.let(recipe::stepItemIndex) ?: recipe.finishItemIndex()
     }
 
@@ -223,8 +230,10 @@ internal fun RecipeDetail(
             }
         }
     }
+    val context = LocalContext.current
     val toggleStep: (Int) -> Unit = { index ->
-        val target = cooking.toggleStep(index)
+        val body = context.getString(R.string.recipe_timer_notification_body, index + 1, recipe.steps[index])
+        val target = cooking.toggleStep(index, body)
         scope.launch { listState.bringIntoView(target, reducedMotion) }
     }
 
@@ -232,6 +241,9 @@ internal fun RecipeDetail(
         Column {
             RecipeHeader(recipe, cooking.progress, enabled, restart, close)
             HorizontalDivider()
+            if (cookingStore?.supportsTimerNotifications == true) {
+                RecipeTimerNotificationControls(cooking.progress.stepTimers.values)
+            }
             RecipeList(recipe, cooking, enabled, listState, toggleStep, restart, highlighted, lead)
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(TicketDimens.spaceM))
@@ -285,15 +297,21 @@ private fun RecipeList(
         if (recipe.steps.isEmpty()) item(key = "none") { Text(stringResource(R.string.recipe_no_steps)) }
         recipe.steps.forEachIndexed { index, text ->
             item(key = "s$index") {
-                StepRow(
-                    number = index + 1,
-                    total = recipe.steps.size,
-                    text = text,
-                    done = enabled && index in progress.checkedSteps,
-                    current = enabled && index == cooking.current,
-                    onToggle = if (enabled) ({ toggleStep(index) }) else null,
-                    modifier = Modifier.testTag(recipeStepTag(index)),
-                )
+                Column {
+                    StepRow(
+                        number = index + 1,
+                        total = recipe.steps.size,
+                        text = text,
+                        done = enabled && index in progress.checkedSteps,
+                        current = enabled && index == cooking.current,
+                        onToggle = if (enabled) ({ toggleStep(index) }) else null,
+                        modifier = Modifier.testTag(recipeStepTag(index)),
+                    )
+                    val timer = progress.stepTimers[index]
+                    if (enabled && timer != null) {
+                        RecipeStepTimerBar(timer, index + 1, Modifier.padding(horizontal = TicketDimens.spaceXs))
+                    }
+                }
             }
         }
         if (enabled && cooking.finished) item(key = "finished") { FinishedCard(restart) }

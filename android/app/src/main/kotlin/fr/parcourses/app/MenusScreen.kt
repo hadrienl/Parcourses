@@ -60,7 +60,12 @@ fun MenusDialog(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val state =
         remember(gateway) {
-            MenusState(gateway, context.getSharedPreferences("menus", 0), prepareList) { entries ->
+            MenusState(
+                gateway,
+                context.getSharedPreferences("menus", 0),
+                prepareList,
+                RecipeStepNotifications(context),
+            ) { entries ->
                 RecipeStartReminders.schedule(context.applicationContext, entries)
             }
         }

@@ -25,6 +25,7 @@ internal data class RecipeProgress(
     val checkedIngredients: List<Int> = emptyList(),
     val checkedSteps: List<Int> = emptyList(),
     val updatedAt: Instant = Instant.EPOCH,
+    val stepTimers: Map<Int, RecipeStepTimer> = emptyMap(),
 ) {
     /** Première étape non cochée ; `null` si toutes sont faites ou s'il n'y a pas d'étape. */
     fun currentStepIndex(stepCount: Int): Int? = (0 until stepCount).firstOrNull { it !in checkedSteps }
@@ -41,6 +42,12 @@ internal data class RecipeProgress(
             put("checkedIngredients", JsonArray(checkedIngredients.map(::JsonPrimitive)))
             put("checkedSteps", JsonArray(checkedSteps.map(::JsonPrimitive)))
             put("updatedAt", updatedAt.toString())
+            if (stepTimers.isNotEmpty()) {
+                put(
+                    "stepTimers",
+                    JsonObject(stepTimers.mapKeys { it.key.toString() }.mapValues { (_, timer) -> timer.toJson() }),
+                )
+            }
         }
 
     internal companion object {
@@ -60,7 +67,16 @@ internal data class RecipeProgress(
                 (json["updatedAt"] as? JsonPrimitive)?.contentOrNull?.let {
                     runCatching { Instant.parse(it) }.getOrNull()
                 } ?: Instant.EPOCH
-            return RecipeProgress(id, revision, indices("checkedIngredients"), indices("checkedSteps"), updated)
+            val checkedSteps = indices("checkedSteps")
+            val timers =
+                (json["stepTimers"] as? JsonObject)
+                    .orEmpty()
+                    .mapNotNull { (key, value) ->
+                        val index = key.toIntOrNull()?.takeIf { it in checkedSteps } ?: return@mapNotNull null
+                        val timer = (value as? JsonObject)?.let(RecipeStepTimer::fromJson) ?: return@mapNotNull null
+                        index to timer
+                    }.toMap()
+            return RecipeProgress(id, revision, indices("checkedIngredients"), checkedSteps, updated, timers)
         }
     }
 }
@@ -82,16 +98,19 @@ internal class RecipeProgressStore(
     private val prefs: SharedPreferences,
     private val account: () -> String,
     private val clock: Clock = Clock.systemUTC(),
+    private val notifications: RecipeStepNotifying? = null,
 ) {
     private val key get() = "progress.${account()}"
 
-    private fun all(): Map<String, RecipeProgress> =
+    fun storedProgress(): Map<String, RecipeProgress> =
         runCatching {
             (Json.parseToJsonElement(prefs.getString(key, "{}")!!) as JsonObject)
                 .values
                 .mapNotNull { (it as? JsonObject)?.let(RecipeProgress::fromJson) }
                 .associateBy { it.entryId }
         }.getOrDefault(emptyMap())
+
+    val supportsTimerNotifications: Boolean get() = notifications != null
 
     private fun save(map: Map<String, RecipeProgress>) {
         prefs.edit { putString(key, JsonObject(map.mapValues { it.value.toJson() }).toString()) }
@@ -102,9 +121,10 @@ internal class RecipeProgressStore(
         entryId: String,
         revision: Long,
     ): RecipeProgress {
-        val stored = all()[entryId]
+        val stored = storedProgress()[entryId]
         if (stored == null || stored.revision == revision) return stored ?: RecipeProgress(entryId, revision)
-        save(all() - entryId)
+        save(storedProgress() - entryId)
+        cancelTimers(stored)
         return RecipeProgress(entryId, revision)
     }
 
@@ -118,40 +138,73 @@ internal class RecipeProgressStore(
         entryId: String,
         revision: Long,
         index: Int,
-    ) = update(entryId, revision) { it.copy(checkedSteps = it.checkedSteps.toggled(index)) }
+        durationSeconds: Int? = null,
+        title: String = "",
+        body: String = "",
+    ): RecipeProgress {
+        val current = progressFor(entryId, revision)
+        val checked = current.checkedSteps.toggled(index)
+        val oldTimer = current.stepTimers[index]
+        val newTimer =
+            durationSeconds?.takeIf { index in checked }?.let {
+                RecipeStepTimer.start(it, clock.instant()).copy(title = title, body = body)
+            }
+        val remaining = current.stepTimers - index
+        val timers = if (newTimer == null) remaining else remaining + (index to newTimer)
+        val next = update(entryId, revision) { it.copy(checkedSteps = checked, stepTimers = timers) }
+        oldTimer?.let { notifications?.cancel(it.id) }
+        newTimer?.let { notifications?.schedule(account(), entryId, index, it) }
+        return next
+    }
 
     /** « Recommencer » : efface les coches et rend l'état d'avant, pour « Annuler ». */
     fun reset(entryId: String): RecipeProgress? {
-        val map = all()
+        val map = storedProgress()
         val previous = map[entryId] ?: return null
         save(map - entryId)
-        return previous
+        cancelTimers(previous)
+        return previous.copy(stepTimers = emptyMap())
     }
 
     /** « Annuler » après « Recommencer ». */
     fun restore(progress: RecipeProgress) {
-        save(all() + (progress.entryId to progress))
+        val map = storedProgress()
+        save(map + (progress.entryId to progress.copy(stepTimers = emptyMap())))
+        map[progress.entryId]?.let(::cancelTimers)
     }
 
     /** Ne garde que les repas encore présents dans le calendrier reçu ; aucune limite de durée. */
-    fun prune(keeping: Set<String>) {
-        val map = all()
-        val kept = map.filterKeys { it in keeping }
-        if (kept.size != map.size) save(kept)
+    fun prune(
+        keeping: Set<String>,
+        revisions: Map<String, Long> = emptyMap(),
+    ) {
+        val map = storedProgress()
+        val kept =
+            map.filter { (id, progress) ->
+                id in keeping && (revisions[id] ?: progress.revision) == progress.revision
+            }
+        if (kept.size == map.size) return
+        save(kept)
+        map.filterKeys { it !in kept }.values.forEach(::cancelTimers)
+    }
+
+    private fun cancelTimers(progress: RecipeProgress) {
+        progress.stepTimers.values.forEach { notifications?.cancel(it.id) }
     }
 
     /** Identifiants des repas qui ont des coches (tests). */
-    fun storedEntryIds(): List<String> = all().keys.sorted()
+    fun storedEntryIds(): List<String> = storedProgress().keys.sorted()
 
     private fun update(
         entryId: String,
         revision: Long,
         change: (RecipeProgress) -> RecipeProgress,
     ): RecipeProgress {
-        val map = all()
+        val map = storedProgress()
         val current = map[entryId]?.takeIf { it.revision == revision } ?: RecipeProgress(entryId, revision)
         val next = change(current).copy(updatedAt = clock.instant())
         save(if (next.isEmpty) map - entryId else map + (entryId to next))
+        map[entryId]?.takeIf { it.revision != revision }?.let(::cancelTimers)
         return next
     }
 }

@@ -156,7 +156,11 @@ private fun Context.startPreferences() = getSharedPreferences("recipe_start", Co
  * bandeau et la puce restent, seule la notification manque.
  */
 @Composable
-internal fun RecipeStartPermissionPrompt(pending: Boolean) {
+internal fun RecipeStartPermissionPrompt(
+    pending: Boolean,
+    title: Int = R.string.recipe_start_permission_title,
+    explanation: Int = R.string.recipe_start_permission_text,
+) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val context = LocalContext.current
     val prefs = context.startPreferences()
@@ -171,8 +175,8 @@ internal fun RecipeStartPermissionPrompt(pending: Boolean) {
     }
     AlertDialog(
         onDismissRequest = ::answered,
-        title = { Text(stringResource(R.string.recipe_start_permission_title)) },
-        text = { Text(stringResource(R.string.recipe_start_permission_text)) },
+        title = { Text(stringResource(title)) },
+        text = { Text(stringResource(explanation)) },
         confirmButton = {
             TextButton(onClick = {
                 answered()

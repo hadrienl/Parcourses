@@ -36,6 +36,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 
 /** Parcours de la recette en cuisine (#184) : cases, étape en cours, reprise, Recommencer, écran allumé, TalkBack. */
 @RunWith(AndroidJUnit4::class)
@@ -53,19 +56,22 @@ class RecipeDetailTest {
     private var open by mutableStateOf(true)
     private var entry by mutableStateOf(entry(revision = 1))
 
-    private fun entry(revision: Int) =
-        Json.parseToJsonElement(
-            """
-            {"id":"e1","revision":$revision,"date":"2026-12-10","servings":4,"recipe":{"name":"Spaghetti bolognaise",
-            "recipeIngredient":[
-              {"name":"Bœuf haché 5 % MG","value":125,"unitCode":"GRM"},
-              {"name":"Tomates concassées","value":200,"unitCode":"GRM"},
-              {"name":"Oignon jaune","value":0.5,"unitCode":"C62"},
-              {"name":"Gousse d’ail","value":1,"unitCode":"C62"}],
-            "recipeInstructions":[{"text":"Éplucher l’oignon."},{"text":"Chauffer l’huile."},
-              {"text":"Faire dorer le bœuf."},{"text":"Servir."}]}}
-            """.trimIndent(),
-        ) as JsonObject
+    private fun entry(
+        revision: Int,
+        first: String = "Éplucher l’oignon.",
+        second: String = "Chauffer l’huile.",
+    ) = Json.parseToJsonElement(
+        """
+        {"id":"e1","revision":$revision,"date":"2026-12-10","servings":4,"recipe":{"name":"Spaghetti bolognaise",
+        "recipeIngredient":[
+          {"name":"Bœuf haché 5 % MG","value":125,"unitCode":"GRM"},
+          {"name":"Tomates concassées","value":200,"unitCode":"GRM"},
+          {"name":"Oignon jaune","value":0.5,"unitCode":"C62"},
+          {"name":"Gousse d’ail","value":1,"unitCode":"C62"}],
+        "recipeInstructions":[{"text":"$first"},{"text":"$second"},
+          {"text":"Faire dorer le bœuf."},{"text":"Servir."}]}}
+        """.trimIndent(),
+    ) as JsonObject
 
     private fun show() {
         rule.setContent {
@@ -115,6 +121,44 @@ class RecipeDetailTest {
         rule.onNodeWithText("En cours").assertIsDisplayed()
         rule.onNodeWithText("Ingrédients 3/4").assertIsDisplayed()
         rule.onNodeWithText("Étapes 2/4").assertIsDisplayed()
+    }
+
+    @Test
+    fun twoTimerBarsReopenAndUncheckingRemovesOnlyOne() {
+        entry = entry(1, first = "Enfourner 45 min.", second = "Laisser reposer 10 min.")
+        show()
+        step(0).performClick()
+        step(1).performClick()
+        val baking = store.progressFor("e1", 1).stepTimers.getValue(0)
+        val resting = store.progressFor("e1", 1).stepTimers.getValue(1)
+        assertTrue(baking.endsAt > resting.endsAt)
+
+        reopen()
+        for (number in 1..2) {
+            scrollTo("recipe_timer_$number")
+            rule
+                .onNodeWithTag("recipe_timer_$number")
+                .assert(hasContentDescription("Minuteur de l’étape $number"))
+                .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))
+                .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        }
+
+        step(1).performClick()
+        rule.onNodeWithTag("recipe_timer_2").assertDoesNotExist()
+        assertEquals(mapOf(0 to baking), store.progressFor("e1", 1).stepTimers)
+    }
+
+    @Test
+    fun expiredTimerIsFinishedWhenOpenedFromLocalStorage() {
+        entry = entry(1, first = "Attendre 1 s.")
+        RecipeProgressStore(prefs, { "a" }, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
+            .toggleStep("e1", 1, 0, 1)
+        show()
+        scrollTo("recipe_timer_1")
+        rule
+            .onNodeWithTag("recipe_timer_1")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Terminé"))
+        step(0).assertIsOn()
     }
 
     @Test
