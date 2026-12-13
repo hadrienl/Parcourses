@@ -20,10 +20,6 @@ struct RecipeHeader: View {
         .foregroundStyle(Kitchen.ink)
         .accessibilityAddTraits(.isHeader)
       chips
-        // Une seule ligne lue d'une traite (« Préparation 15 minutes, Cuisson 20 minutes, 2 parts ») : l'audit lisait
-        // les trois puces comme un seul texte, à cheval sur trois éléments (« Potentially inaccessible text », iOS 27.2,
-        // run 48986128685).
-        .accessibilityElement(children: .combine)
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("recipeHeader")

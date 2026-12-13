@@ -73,12 +73,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let tabBarTop: CGFloat?
     /// Cadres des boutons de la barre d'onglets : ils restent audités.
     let tabButtons: [CGRect]
-    /// Bas de la barre de navigation de la feuille de recette (#202, lot 3), `nil` sans elle.
-    let recipeBarBottom: CGFloat?
-    /// Cadres des éléments de cette barre (« Fermer », titre, « … ») : ils restent audités.
-    let recipeBarItems: [CGRect]
-    /// Feuille de recette en cuisine (#202, lot 3) affichée, dans un parcours lancé à la taille par défaut.
-    let recipeSheetAtDefaultSize: Bool
     /// Bas de l'écran.
     let bottom: CGFloat
 
@@ -131,12 +125,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       pickerFooterTop =
         app.navigationBars["Choisir le magasin"].exists && footer.exists ? footer.frame.minY : nil
       bottom = app.windows.firstMatch.frame.maxY
-      let recipeBar = app.navigationBars.containing(.button, identifier: "closeRecipe").firstMatch
-      let recipeBarIsShown = modal && recipeBar.exists
-      recipeBarBottom = recipeBarIsShown ? recipeBar.frame.maxY : nil
-      recipeBarItems =
-        recipeBarIsShown ? recipeBar.descendants(matching: .any).allElementsBoundByIndex.map(\.frame) : []
-      recipeSheetAtDefaultSize = recipeBarIsShown && !launchedAtLargestSize
       let tabBar = app.tabBars.firstMatch
       let tabBarIsShown = tabBar.exists && tabBar.isHittable
       tabBarTop = tabBarIsShown ? tabBar.frame.minY - (glass ? ParcoursesAccessibilityUITests.glassHalo : 0) : nil
@@ -302,25 +290,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       //    d'une feuille qui défile (« articles restants » en AX5 sur iPhone 11). L'audit mesure la partie visible,
       //    coupée par le bord ; l'élément se lit entier une fois amené à l'écran.
       if frame.minY < 0 { return .known("7 hors de l'écran en haut") }
-      // 2 octies. Feuille de recette en cuisine (#202, lot 3), modale, à la taille par défaut : « Text clipped »
-      //    localisé sur les textes de la fin de recette (titre, « Bon appétit ! », légendes « ingrédients » et
-      //    « minutes », phrase des coches, plat suivant), à des cadres fractionnaires (y = …,83) et décalés de la capture
-      //    (la liste se remet en page pendant l'audit), constaté sur iOS 27.2 en local et en CI (run 48986128685). Même
-      //    cause qu'en 2 : la taille changée à chaud n'atteint pas la feuille, et l'audit estime le rognage au lieu de
-      //    le mesurer. Ces textes passent à la ligne (`fixedSize` vertical), la capture les montre entiers, et les audits
-      //    des mêmes écrans lancés en AX5 (« recette-terminee-ax5 », « recette-terminee-boutons-ax5 », rendu réel)
-      //    passent. Borné à ce type, à la feuille de recette affichée et à la taille par défaut ; le contraste reste
-      //    audité.
-      if issue.auditType == .textClipped, screen.recipeSheetAtDefaultSize {
-        return .known("2 octies texte de la feuille de recette, à chaud en modal")
-      }
-      // 7 bis. Feuille de recette défilée (fin de recette, « Recommencer ») : les lignes passées sous sa barre de
-      //    navigation translucide, où l'audit mesure des pixels mélangés au verre (constaté sur iOS 27.2, run
-      //    48986128685 : « 400 g » et « Spaghetti » des ingrédients, sous la barre sur la capture). Les éléments de la
-      //    barre (« Fermer », titre, « … ») restent audités.
-      if let bar = screen.recipeBarBottom, frame.minY < bar, !screen.recipeBarItems.contains(frame) {
-        return .known("7 bis sous la barre de la recette")
-      }
       if frame.maxY > screen.bottom { return .known("7 hors de l'écran en bas") }
       // 8. Feuille « articles restants » et feuille de recette du mode courses (#181, constaté sur iOS 27.0 : cadres à
       //    x = 38,69 ou 27,18), à détente `.medium` : le système la met à l'échelle, les cadres
@@ -346,7 +315,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         && frame.maxY <= screen.bottom
       {
         return .known("10 fin de recette en AX5, iOS 18")
-
       }
       return nil
     default:
@@ -794,14 +762,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // ambiguë n'était jamais « hittable » quand les animations sont coupées (#201) ; les gestes fermaient la feuille.
     let top = sheet.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "2 parts")).firstMatch
     for _ in 0..<6 where sheet.exists && !(top.exists && top.isHittable) { sheet.swipeDown(velocity: .slow) }
-    // Jusqu'en haut : l'en-tête photo entier sous la barre de navigation. À moitié dessous, ses vignettes passent sous
-    // le verre de la barre, et l'audit y voit du texte non exposé (« Potentially inaccessible text », sans élément,
-    // iOS 27.2, run 48986128685) ; l'audit en AX5, défilé plus loin, passait.
-    let header = sheet.descendants(matching: .any)["recipeHeader"]
-    let bar = app.navigationBars.containing(.button, identifier: "closeRecipe").firstMatch
-    for _ in 0..<3 where sheet.exists && header.exists && bar.exists && header.frame.minY < bar.frame.maxY {
-      sheet.swipeDown(velocity: .slow)
-    }
     // Un geste de trop vers le bas ferme la feuille : l'audit passerait alors sur l'écran Menus.
     XCTAssertTrue(sheet.exists, "feuille de recette fermée avant l'audit")
     audit(app, "recette\(suffix)", modal: true)
