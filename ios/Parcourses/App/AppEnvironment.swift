@@ -129,10 +129,16 @@ final class AppEnvironment {
     #endif
   }
 
+  /// Toujours le même modèle (#221) : la racine le redemande à chaque rendu, et un modèle neuf, vide, effaçait les plats
+  /// que l'accueil venait de charger au lancement.
   func makeMenusModel() -> MenusModel {
+    menus
+  }
+
+  private lazy var menus: MenusModel = {
     let sync = sync
     return MenusModel(gateway: gateway) { await sync?.synchronize() }
-  }
+  }()
 
   /// Compte de l'appareil (#87) : liaison d'une adresse, connexion, déconnexion.
   func makeAccountSession(operations: AccountOperationQueue = AccountOperationQueue()) -> AccountSession {
