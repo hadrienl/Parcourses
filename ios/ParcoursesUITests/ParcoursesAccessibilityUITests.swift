@@ -942,8 +942,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let today = week.descendants(matching: .any).matching(
       NSPredicate(format: "identifier BEGINSWITH 'menusDay.' AND label CONTAINS %@", "ce soir")
     ).firstMatch
-    // Entre les barres : en AX5, un jour « hittable » sous la carte des courses en bas de la feuille recevait l'appui
-    // sur la carte, et la vue du jour ne s'ouvrait pas (runs 49009834532, iOS 18.6 et 27.2).
+    // Entre les barres : en AX5, un jour « hittable » sous la carte « Faire les courses » recevait l'appui sur la
+    // carte, et la vue du jour ne s'ouvrait pas (run 49009834532, iOS 18.6 et 27.2).
     reveal(today, in: app, betweenBars: true)
     today.tap()
     XCTAssertTrue(app.descendants(matching: .any)["menuDayHeader"].waitForExistence(timeout: 15))
