@@ -132,12 +132,13 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
       let position = betweenBars ? Self.position(of: element, in: app) : (element.isHittable ? 0 : 1)
       if position == 0 { break }
       if betweenBars {
-        // Glissé court (un cinquième de l'écran) : vers le haut si la ligne est sous le dock, vers le bas sinon. Sans
-        // temps d'appui avant le glissé : l'appui de 0,1 s activait en AX5 le bouton sous le doigt sur l'écran Menus,
-        // qui ne défilait plus (run 49042938762, iOS 27.2 ; « Recettes » dans les essais locaux du carnet).
+        // Glissé court (un cinquième de l'écran) : vers le haut si la ligne est sous le dock, vers le bas sinon.
+        // Rapide et sans appui préalable : un départ lent valait un toucher sur le bouton sous le doigt, qui s'ouvrait
+        // au lieu de faire défiler l'écran Menus en AX5 (appui de 0,1 s : run 49042938762, iOS 27.2 ; glissé lent :
+        // vue du jour ouverte, run 49057847876, iOS 18.6). Le doigt tenu immobile à l'arrivée coupe l'élan.
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: position > 0 ? 0.3 : 0.7))
-        from.press(forDuration: 0, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+        from.press(forDuration: 0, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0.3)
       } else {
         app.swipeUp()
       }
