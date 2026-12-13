@@ -29,11 +29,18 @@
     },
     "prepTime": {
       "type": "string",
-      "pattern": "^PT[0-9HMS.]+$"
+      "pattern": "^PT[0-9HMS.]+$",
+      "description": "Préparation, travail actif. Écrit par le serveur depuis #225 en heures et minutes entières (« PT20M »), au moins une minute ; lu tel quel pour les recettes antérieures."
     },
     "cookTime": {
       "type": "string",
-      "pattern": "^PT[0-9HMS.]+$"
+      "pattern": "^PT[0-9HMS.]+$",
+      "description": "Cuisson ; « PT0M » pour un plat sans cuisson (#225)."
+    },
+    "totalTime": {
+      "type": "string",
+      "pattern": "^PT([0-9]+H)?([0-9]+M)?$",
+      "description": "Temps avant de passer à table (#225) : préparation + cuisson + attentes (repos, marinade, levée, refroidissement, mise au frais), jamais inférieur à prepTime + cookTime. Absent des recettes antérieures."
     },
     "recipeYield": {
       "type": "object",

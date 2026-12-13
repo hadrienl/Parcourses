@@ -140,6 +140,11 @@ Deno.test("Initialisation : consignes de précision des ingrédients et des éta
       "le signe que c'est prêt",
       "Pas de quantité en chiffres",
       "si la réponse contient des warnings, corrigez la recette avec calendar_entry_update",
+      "prepTime (travail actif",
+      "« PT0M » sans cuisson",
+      "totalTime, le temps avant de passer à table",
+      "repos, marinade, levée",
+      "warning time_missing",
     ]
   ) assertStringIncludes(instructions, part);
 });
@@ -163,6 +168,25 @@ Deno.test("Outils d'écriture et champs du schéma : consignes de précision", a
       /^Produit tel qu'acheté.*Pas « bœuf », « poulet », « tomates »/,
     );
     assertMatch(recipe.recipeInstructions.description, /une action chacune/);
+    // Temps (#225) : décrits et contraints, mais hors de `required` (un temps absent n'est qu'un warning).
+    for (const key of ["prepTime", "cookTime", "totalTime"] as const) {
+      assertEquals(recipe[key].pattern, "^PT([0-9]+H)?([0-9]+M)?$", key);
+      assertMatch(recipe[key].description, /^Attendu\. /, key);
+    }
+    assertMatch(
+      recipe.cookTime.description,
+      /« PT0M » pour un plat sans cuisson/,
+    );
+    assertMatch(
+      recipe.totalTime.description,
+      /avant de passer à table.*marinade/,
+    );
+    assertEquals(
+      ["prepTime", "cookTime", "totalTime"].some((key) =>
+        recipeSchema.required.includes(key)
+      ),
+      false,
+    );
     assertMatch(
       recipe.recipeInstructions.items.properties.text.description,
       /signe que c'est prêt.*Pas « Faire cuire »/,

@@ -1,0 +1,159 @@
+{
+  "id": "003-starts-today",
+  "function": "startsToday",
+  "description": "Bandeau de l'accueil et de la vue jour : plats à lancer aujourd'hui, dans l'ordre reçu.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "marinade pour demain",
+      "input": {
+        "today": "2026-12-14",
+        "entries": [
+          {
+            "entryId": "a",
+            "date": "2026-12-15",
+            "name": "Bœuf mariné",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT12H35M"
+          },
+          {
+            "entryId": "b",
+            "date": "2026-12-15",
+            "name": "Salade",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT35M"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "entryId": "a",
+          "startDate": "2026-12-14",
+          "banner": "Pour demain : Bœuf mariné, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 12 h 35 avant de passer à table"
+        }
+      ]
+    },
+    {
+      "name": "plat du jour même : rien",
+      "input": {
+        "today": "2026-12-15",
+        "entries": [
+          {
+            "entryId": "a",
+            "date": "2026-12-15",
+            "name": "Bœuf mariné",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT12H35M"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "avant-veille : le jour du repas nommé",
+      "input": {
+        "today": "2026-12-15",
+        "entries": [
+          {
+            "entryId": "a",
+            "date": "2026-12-17",
+            "name": "Confit de canard",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT40H"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "entryId": "a",
+          "startDate": "2026-12-15",
+          "banner": "Pour jeudi : Confit de canard, à lancer ce soir",
+          "body": "À lancer ce soir, pour jeudi : 40 h avant de passer à table"
+        }
+      ]
+    },
+    {
+      "name": "plusieurs plats, ordre reçu",
+      "input": {
+        "today": "2026-12-14",
+        "entries": [
+          {
+            "entryId": "b",
+            "date": "2026-12-15",
+            "name": "Pâte à pizza",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT24H"
+          },
+          {
+            "entryId": "a",
+            "date": "2026-12-15",
+            "name": "Bœuf mariné",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT12H35M"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "entryId": "b",
+          "startDate": "2026-12-14",
+          "banner": "Pour demain : Pâte à pizza, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 24 h avant de passer à table"
+        },
+        {
+          "entryId": "a",
+          "startDate": "2026-12-14",
+          "banner": "Pour demain : Bœuf mariné, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 12 h 35 avant de passer à table"
+        }
+      ]
+    },
+    {
+      "name": "passage d'année",
+      "input": {
+        "today": "2026-12-31",
+        "entries": [
+          {
+            "entryId": "a",
+            "date": "2027-01-01",
+            "name": "Brioche",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT10H"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "entryId": "a",
+          "startDate": "2026-12-31",
+          "banner": "Pour demain : Brioche, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 10 h avant de passer à table"
+        }
+      ]
+    },
+    {
+      "name": "sans total : jamais d'avance",
+      "input": {
+        "today": "2026-12-14",
+        "entries": [
+          {
+            "entryId": "a",
+            "date": "2026-12-15",
+            "name": "Pot-au-feu",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M"
+          }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}

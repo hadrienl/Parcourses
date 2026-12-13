@@ -1,0 +1,320 @@
+{
+  "id": "002-recipe-times",
+  "function": "recipeTimes",
+  "description": "Temps d'une recette : préparation (null si nulle), cuisson (0 = sans cuisson), total avant de passer à table (totalTime, sinon préparation + cuisson ; un total trop court est ignoré), attente, temps de cuisine, jours d'avance (à partir de 8 h ; 1 jusqu'à 26 h, puis un par tranche de 24 h) et puce.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "trois temps, sans attente",
+      "input": {
+        "prepTime": "PT15M",
+        "cookTime": "PT20M",
+        "totalTime": "PT35M"
+      },
+      "expected": {
+        "prepMinutes": 15,
+        "cookMinutes": 20,
+        "totalMinutes": 35,
+        "waitMinutes": null,
+        "activeMinutes": 35,
+        "startDaysBefore": null,
+        "startLabel": null
+      }
+    },
+    {
+      "name": "repos compté dans le total",
+      "input": {
+        "prepTime": "PT20M",
+        "cookTime": "PT30M",
+        "totalTime": "PT1H5M"
+      },
+      "expected": {
+        "prepMinutes": 20,
+        "cookMinutes": 30,
+        "totalMinutes": 65,
+        "waitMinutes": 15,
+        "activeMinutes": 50,
+        "startDaysBefore": null,
+        "startLabel": null
+      }
+    },
+    {
+      "name": "sans cuisson",
+      "input": {
+        "prepTime": "PT10M",
+        "cookTime": "PT0M",
+        "totalTime": "PT10M"
+      },
+      "expected": {
+        "prepMinutes": 10,
+        "cookMinutes": 0,
+        "totalMinutes": 10,
+        "waitMinutes": null,
+        "activeMinutes": 10,
+        "startDaysBefore": null,
+        "startLabel": null
+      }
+    },
+    {
+      "name": "sans cuisson, mise au frais",
+      "input": {
+        "prepTime": "PT20M",
+        "cookTime": "PT0M",
+        "totalTime": "PT4H20M"
+      },
+      "expected": {
+        "prepMinutes": 20,
+        "cookMinutes": 0,
+        "totalMinutes": 260,
+        "waitMinutes": 240,
+        "activeMinutes": 20,
+        "startDaysBefore": null,
+        "startLabel": null
+      }
+    },
+    {
+      "name": "recette antérieure : préparation et cuisson seulement",
+      "input": {
+        "prepTime": "PT20M",
+        "cookTime": "PT30M"
+      },
+      "expected": {
+        "prepMinutes": 20,
+        "cookMinutes": 30,
+        "totalMinutes": 50,
+        "waitMinutes": null,
+        "activeMinutes": 50,
+        "startDaysBefore": null,
+        "startLabel": null
+      }
+    },
+    {
+      "name": "cuisson seule",
+      "input": {
+        "cookTime": "PT30M"
+      },
+      "expected": {
+        "prepMinutes": null,
+        "cookMinutes": 30,
+        "totalMinutes": 30,
+        "waitMinutes": null,
+        "activeMinutes": 30,
+        "startDaysBefore": null,
+        "startLabel": null
+      }
+    },
+    {
+      "name": "total seul",
+      "input": {
+        "totalTime": "PT45M"
+      },
+      "expected": {
+        "prepMinutes": null,
+        "cookMinutes": null,
+        "totalMinutes": 45,
+        "waitMinutes": null,
+        "activeMinutes": null,
+        "startDaysBefore": null,
+        "startLabel": null
+      }
+    },
+    {
+      "name": "aucun temps",
+      "input": {},
+      "expected": {
+        "prepMinutes": null,
+        "cookMinutes": null,
+        "totalMinutes": null,
+        "waitMinutes": null,
+        "activeMinutes": null,
+        "startDaysBefore": null,
+        "startLabel": null
+      }
+    },
+    {
+      "name": "préparation nulle ignorée",
+      "input": {
+        "prepTime": "PT0M",
+        "cookTime": "PT0M"
+      },
+      "expected": {
+        "prepMinutes": null,
+        "cookMinutes": 0,
+        "totalMinutes": null,
+        "waitMinutes": null,
+        "activeMinutes": null,
+        "startDaysBefore": null,
+        "startLabel": null
+      }
+    },
+    {
+      "name": "total plus court que préparation + cuisson : ignoré",
+      "input": {
+        "prepTime": "PT20M",
+        "cookTime": "PT30M",
+        "totalTime": "PT30M"
+      },
+      "expected": {
+        "prepMinutes": 20,
+        "cookMinutes": 30,
+        "totalMinutes": 50,
+        "waitMinutes": null,
+        "activeMinutes": 50,
+        "startDaysBefore": null,
+        "startLabel": null
+      }
+    },
+    {
+      "name": "total illisible : préparation + cuisson",
+      "input": {
+        "prepTime": "PT20M",
+        "cookTime": "PT30M",
+        "totalTime": "demain"
+      },
+      "expected": {
+        "prepMinutes": 20,
+        "cookMinutes": 30,
+        "totalMinutes": 50,
+        "waitMinutes": null,
+        "activeMinutes": 50,
+        "startDaysBefore": null,
+        "startLabel": null
+      }
+    },
+    {
+      "name": "7 h 59 : pas d'avance",
+      "input": {
+        "prepTime": "PT20M",
+        "cookTime": "PT15M",
+        "totalTime": "PT7H59M"
+      },
+      "expected": {
+        "prepMinutes": 20,
+        "cookMinutes": 15,
+        "totalMinutes": 479,
+        "waitMinutes": 444,
+        "activeMinutes": 35,
+        "startDaysBefore": null,
+        "startLabel": null
+      }
+    },
+    {
+      "name": "8 h : la veille",
+      "input": {
+        "prepTime": "PT20M",
+        "cookTime": "PT15M",
+        "totalTime": "PT8H"
+      },
+      "expected": {
+        "prepMinutes": 20,
+        "cookMinutes": 15,
+        "totalMinutes": 480,
+        "waitMinutes": 445,
+        "activeMinutes": 35,
+        "startDaysBefore": 1,
+        "startLabel": "À lancer la veille"
+      }
+    },
+    {
+      "name": "marinade d'une nuit",
+      "input": {
+        "prepTime": "PT20M",
+        "cookTime": "PT15M",
+        "totalTime": "PT12H35M"
+      },
+      "expected": {
+        "prepMinutes": 20,
+        "cookMinutes": 15,
+        "totalMinutes": 755,
+        "waitMinutes": 720,
+        "activeMinutes": 35,
+        "startDaysBefore": 1,
+        "startLabel": "À lancer la veille"
+      }
+    },
+    {
+      "name": "26 h : encore la veille",
+      "input": {
+        "prepTime": "PT30M",
+        "cookTime": "PT30M",
+        "totalTime": "PT26H"
+      },
+      "expected": {
+        "prepMinutes": 30,
+        "cookMinutes": 30,
+        "totalMinutes": 1560,
+        "waitMinutes": 1500,
+        "activeMinutes": 60,
+        "startDaysBefore": 1,
+        "startLabel": "À lancer la veille"
+      }
+    },
+    {
+      "name": "26 h 01 : l'avant-veille",
+      "input": {
+        "prepTime": "PT30M",
+        "cookTime": "PT30M",
+        "totalTime": "PT26H1M"
+      },
+      "expected": {
+        "prepMinutes": 30,
+        "cookMinutes": 30,
+        "totalMinutes": 1561,
+        "waitMinutes": 1501,
+        "activeMinutes": 60,
+        "startDaysBefore": 2,
+        "startLabel": "À lancer l'avant-veille"
+      }
+    },
+    {
+      "name": "50 h : l'avant-veille",
+      "input": {
+        "prepTime": "PT30M",
+        "cookTime": "PT3H",
+        "totalTime": "PT50H"
+      },
+      "expected": {
+        "prepMinutes": 30,
+        "cookMinutes": 180,
+        "totalMinutes": 3000,
+        "waitMinutes": 2790,
+        "activeMinutes": 210,
+        "startDaysBefore": 2,
+        "startLabel": "À lancer l'avant-veille"
+      }
+    },
+    {
+      "name": "72 h : 3 jours avant",
+      "input": {
+        "prepTime": "PT30M",
+        "cookTime": "PT3H",
+        "totalTime": "PT72H"
+      },
+      "expected": {
+        "prepMinutes": 30,
+        "cookMinutes": 180,
+        "totalMinutes": 4320,
+        "waitMinutes": 4110,
+        "activeMinutes": 210,
+        "startDaysBefore": 3,
+        "startLabel": "À lancer 3 jours avant"
+      }
+    },
+    {
+      "name": "longue cuisson sans total",
+      "input": {
+        "prepTime": "PT30M",
+        "cookTime": "PT9H"
+      },
+      "expected": {
+        "prepMinutes": 30,
+        "cookMinutes": 540,
+        "totalMinutes": 570,
+        "waitMinutes": null,
+        "activeMinutes": 570,
+        "startDaysBefore": 1,
+        "startLabel": "À lancer la veille"
+      }
+    }
+  ]
+}
