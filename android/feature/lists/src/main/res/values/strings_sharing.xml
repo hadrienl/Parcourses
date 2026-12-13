@@ -72,12 +72,6 @@
     <string name="leave_title">Quitter « %1$s » ?</string>
     <string name="leave_body">La liste disparaîtra de vos appareils. %1$s pourra vous inviter à nouveau.</string>
     <string name="leave_btn">Quitter</string>
-    <string name="delete_shared_title">Supprimer « %1$s » ?</string>
-    <plurals name="delete_shared_body">
-        <item quantity="one">%1$s la perdra aussi. C’est définitif.</item>
-        <item quantity="other">%1$s la perdront aussi. C’est définitif.</item>
-    </plurals>
-    <string name="delete_shared_btn">Supprimer</string>
     <plurals name="sharing_and_others">
         <item quantity="one">%1$s et %2$d autre</item>
         <item quantity="other">%1$s et %2$d autres</item>

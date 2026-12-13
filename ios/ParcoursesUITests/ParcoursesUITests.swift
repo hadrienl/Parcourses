@@ -67,15 +67,14 @@ nonisolated final class ParcoursesUITests: ParcoursesUITestCase {
     XCTAssertTrue(row.waitForExistence(timeout: 15))
     capture(app, "5-mes-listes")
     row.swipeLeft()
+    // Le balayage suffit, sans confirmation pour une liste à soi seul (#213).
     app.buttons["Supprimer"].firstMatch.tap()
-    let confirm = app.buttons["Supprimer la liste"]
-    XCTAssertTrue(confirm.waitForExistence(timeout: 15))
-    confirm.tap()
     XCTAssertTrue(app.staticTexts["Aucune liste"].waitForExistence(timeout: 15))
+    XCTAssertFalse(app.buttons["Supprimer la liste"].exists)
   }
 
   /// Ligne d'une liste dans « Mes listes ». Le nom d'une liste entamée figure aussi sur la carte « Courses en cours »,
-  /// placée avant : elle ouvre la même liste mais ne porte pas les actions de la ligne (glisser pour supprimer).
+  /// placée avant, qui ouvre la même liste et porte les mêmes actions (#213).
   @MainActor
   private func myListsRow(_ app: XCUIApplication, _ name: String) -> XCUIElement {
     app.buttons.matching(NSPredicate(format: "identifier != %@", "currentShopping"))
@@ -322,7 +321,7 @@ nonisolated final class ParcoursesUITests: ParcoursesUITestCase {
         list.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).press(
           forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)),
           withVelocity: .slow, thenHoldForDuration: 2)
-        _ = app.buttons["Supprimer la liste"].waitForExistence(timeout: 5)
+        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "glisser tenu")], timeout: 5)
       }
       app.terminate()
     }

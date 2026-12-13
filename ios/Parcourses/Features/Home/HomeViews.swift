@@ -264,12 +264,16 @@ struct ShoppingCard: View {
           .foregroundStyle(Kitchen.herb)
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 4) {
+          // Hauteur de chaque texte imposée par son contenu : dans la cellule de `List` qui porte la carte (balayage,
+          // #213), le texte sur plusieurs lignes était rogné aux grandes tailles (audit « Text clipped »).
           Text(list.name)
             .font(Kitchen.Font.dishName)
             .foregroundStyle(Kitchen.ink)
+            .fixedSize(horizontal: false, vertical: true)
           Text(progressText)
             .font(Kitchen.Font.meta)
             .foregroundStyle(Kitchen.inkMuted)
+            .fixedSize(horizontal: false, vertical: true)
           KitchenProgressBar(fraction: list.total == 0 ? 0 : Double(list.checked) / Double(list.total))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -281,6 +285,7 @@ struct ShoppingCard: View {
         Text("À prendre\u{00A0}: \(Text(upcomingText).foregroundStyle(Kitchen.ink))")
           .font(Kitchen.Font.meta)
           .foregroundStyle(Kitchen.inkMuted)
+          .fixedSize(horizontal: false, vertical: true)
       }
     }
     .padding(.vertical, Space.s)

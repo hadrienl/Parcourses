@@ -85,27 +85,6 @@ import kotlin.time.Duration.Companion.seconds
 internal fun InvitationsEntry(invitations: ListsInvitationsUi) =
     InvitationsEntry(invitations.state, invitations.onAccept, invitations.onDecline, invitations.onOpenAll)
 
-/** Supprimer une liste partagée : la confirmation nomme les membres qui la perdront. */
-@Composable
-internal fun SharedDeleteDialog(
-    list: ListSummary,
-    onClose: () -> Unit,
-    onDelete: (String) -> Unit,
-) {
-    val names = list.sharedWith.map { memberName(it) }
-    ConfirmDialog(
-        title = stringResource(R.string.delete_shared_title, list.name),
-        body = pluralStringResource(R.plurals.delete_shared_body, names.size, sharedNames(names)),
-        confirm = stringResource(R.string.delete_shared_btn),
-        dismiss = stringResource(R.string.common_cancel),
-        onConfirm = {
-            onClose()
-            onDelete(list.id)
-        },
-        onDismiss = onClose,
-    )
-}
-
 /** « Quitter la liste » : la liste disparaîtra de mes appareils. */
 @Composable
 internal fun LeaveListDialog(

@@ -132,24 +132,20 @@ class ListsScreenTest {
         assertEquals(listOf("a" to "Semaine 2"), renamed)
     }
 
+    /** #213 : « Supprimer » supprime tout de suite, sans confirmation, une liste à soi seul comme une liste partagée. */
     @Test
-    fun deletingAsksForConfirmation() {
-        show(ListsUiState(lists = lists, isLoaded = true))
+    fun deletingIsImmediate() {
+        val shared = ListSummary("f", "Famille", remaining = 1, total = 1, sharedWith = listOf("Léa"))
+        show(ListsUiState(lists = lists.take(2) + shared, isLoaded = true))
         rule.onNodeWithContentDescription("Actions pour Week-end").performClick()
         rule.onNodeWithText("Supprimer").performClick()
-        rule.onNodeWithText("Supprimer cette liste et ses articles ?").assertExists()
-        assertEquals(emptyList<String>(), deleted)
-        rule.onNodeWithTag(TAG_CONFIRM_DELETE).performClick()
         assertEquals(listOf("b"), deleted)
-    }
+        rule.onNodeWithText("Supprimer cette liste et ses articles ?").assertDoesNotExist()
 
-    @Test
-    fun cancellingTheConfirmationDeletesNothing() {
-        show(ListsUiState(lists = lists, isLoaded = true))
-        rule.onNodeWithContentDescription("Actions pour Week-end").performClick()
+        rule.onNodeWithContentDescription("Actions pour Famille").performClick()
         rule.onNodeWithText("Supprimer").performClick()
-        rule.onNodeWithText("Annuler").performClick()
-        assertEquals(emptyList<String>(), deleted)
+        assertEquals(listOf("b", "f"), deleted)
+        rule.onNodeWithText("Supprimer « Famille » ?").assertDoesNotExist()
     }
 
     @Test
@@ -165,17 +161,17 @@ class ListsScreenTest {
         var state by androidx.compose.runtime.mutableStateOf(ListsUiState(lists = lists, isLoaded = true))
         rule.setContent {
             ParcoursesTheme {
-                ListsScreen(state, {}, {}, { _, _ -> }, { deleted += it }, {})
+                ListsScreen(state, {}, {}, { id, name -> renamed += id to name }, { deleted += it }, {})
             }
         }
         rule.onNodeWithContentDescription("Actions pour Week-end").performClick()
-        rule.onNodeWithText("Supprimer").performClick()
-        rule.onNodeWithText("Supprimer cette liste et ses articles ?").assertExists()
+        rule.onNodeWithText("Renommer").performClick()
+        rule.onNodeWithText("Renommer la liste").assertExists()
         // Reprise de compte : la liste revient sous un autre identifiant.
         state = ListsUiState(lists = lists.map { if (it.id == "b") it.copy(id = "b2") else it }, isLoaded = true)
         rule.waitForIdle()
-        rule.onNodeWithText("Supprimer cette liste et ses articles ?").assertDoesNotExist()
-        assertEquals(emptyList<String>(), deleted)
+        rule.onNodeWithText("Renommer la liste").assertDoesNotExist()
+        assertEquals(emptyList<Pair<String, String>>(), renamed)
     }
 
     @Test
