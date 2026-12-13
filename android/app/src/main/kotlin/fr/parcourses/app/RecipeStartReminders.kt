@@ -1,6 +1,7 @@
 package fr.parcourses.app
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -19,6 +20,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -33,6 +35,7 @@ internal object RecipeStartReminders {
     const val KEY_TITLE = "title"
     const val KEY_BODY = "body"
     const val KEY_ID = "id"
+    const val KEY_START_DATE = "startDate"
 
     fun schedule(
         context: Context,
@@ -54,11 +57,18 @@ internal object RecipeStartReminders {
                             KEY_ID to reminder.id,
                             KEY_TITLE to reminder.title,
                             KEY_BODY to reminder.notice.body,
+                            KEY_START_DATE to reminder.notice.startDate.toString(),
                         ),
                     ).build()
             work.enqueueUniqueWork(reminder.id, ExistingWorkPolicy.REPLACE, request)
         }
     }
+
+    /** Rappel exécuté après le jour du lancement : son texte (« à lancer ce soir ») ne vaut plus. */
+    fun isLate(
+        startDate: LocalDate?,
+        today: LocalDate,
+    ): Boolean = startDate != null && today.isAfter(startDate)
 
     /** Déconnexion ou suppression du compte : plus aucun rappel. */
     fun cancelAll(context: Context) {
@@ -78,6 +88,8 @@ internal object RecipeStartReminders {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
+    // Autorisation vérifiée par `permitted` juste avant ; un retrait entre-temps lève une SecurityException, absorbée.
+    @SuppressLint("MissingPermission")
     internal fun post(
         context: Context,
         id: String,
@@ -123,6 +135,10 @@ class RecipeStartWorker(
 ) : Worker(context, params) {
     override fun doWork(): Result {
         val data = inputData
+        // WorkManager ne garantit pas l'heure (veille, téléphone éteint) : passé le jour du lancement, le texte
+        // « à lancer ce soir » serait faux, rien n'est affiché.
+        val startDate = data.getString(RecipeStartReminders.KEY_START_DATE)?.let(LocalDate::parse)
+        if (RecipeStartReminders.isLate(startDate, LocalDate.now())) return Result.success()
         RecipeStartReminders.post(
             applicationContext,
             data.getString(RecipeStartReminders.KEY_ID).orEmpty(),

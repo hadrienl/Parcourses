@@ -75,6 +75,8 @@ internal class MenusState(
             val id = gateway.currentAccountId().toString()
             if (id != accountId) {
                 accountId = id
+                // Autre compte (ou le même après une purge, qui a annulé les rappels) : tout est reprogrammé.
+                scheduledReminders = null
                 snapshot =
                     runCatching {
                         Json.parseToJsonElement(cache.getString(id, "{}")!!) as JsonObject
@@ -105,8 +107,10 @@ internal class MenusState(
         val entries = startEntries
         val reminders = RecipeStart.startReminders(java.time.LocalDateTime.now(), entries)
         if (reminders == scheduledReminders) return
-        scheduleReminders(entries)
-        scheduledReminders = reminders
+        // Un rappel ne doit jamais faire passer le calendrier reçu pour hors connexion.
+        runCatching { scheduleReminders(entries) }
+            .onSuccess { scheduledReminders = reminders }
+            .onFailure { android.util.Log.w("RecipeStart", "Rappels non programmés", it) }
     }
 
     suspend fun action(

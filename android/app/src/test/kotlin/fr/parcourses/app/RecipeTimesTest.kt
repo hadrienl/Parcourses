@@ -151,6 +151,14 @@ class RecipeTimesTest {
     }
 
     @Test
+    fun lateReminderIsDropped() {
+        val start = LocalDate.parse("2026-12-14")
+        assertEquals(false, RecipeStartReminders.isLate(start, start))
+        assertEquals(true, RecipeStartReminders.isLate(start, start.plusDays(1)))
+        assertEquals(false, RecipeStartReminders.isLate(null, start))
+    }
+
+    @Test
     fun entryReadFromTheMenusCache() {
         val entry =
             Json
