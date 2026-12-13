@@ -3,8 +3,8 @@ import SwiftUI
 extension View {
   /// Voile « Suppression… » et messages de fin de la suppression du compte (#68 §5.2). Le type du compte supprimé vient
   /// de l'issue, qui le tient du drapeau de suppression (#122) : la purge a déjà remis `account.kind` à zéro.
-  func accountDeletionPresentation(_ deletion: AccountDeletion?) -> some View {
-    modifier(AccountDeletionPresentation(deletion: deletion))
+  func accountDeletionPresentation(_ deletion: AccountDeletion?, isHidden: Bool = false) -> some View {
+    modifier(AccountDeletionPresentation(deletion: deletion, isHidden: isHidden))
   }
 }
 
@@ -64,17 +64,21 @@ private struct AccountDeletionOutcome {
 
 private struct AccountDeletionPresentation: ViewModifier {
   let deletion: AccountDeletion?
+  let isHidden: Bool
   @Environment(\.openURL) private var openURL
   @State private var outcome: AccountDeletionOutcome?
 
   func body(content: Content) -> some View {
     content
       .overlay {
-        if deletion?.status == .deleting { AccountDeletionVeil() }
+        if !isHidden, deletion?.status == .deleting { AccountDeletionVeil() }
       }
       // Chaque issue publiée, même identique à la précédente (« Réessayez dans un instant »), est présentée.
       .onChange(of: deletion?.revision) {
-        outcome = deletion.flatMap { AccountDeletionOutcome($0) }
+        outcome = isHidden ? nil : deletion.flatMap { AccountDeletionOutcome($0) }
+      }
+      .onChange(of: isHidden) { _, hidden in
+        outcome = hidden ? nil : deletion.flatMap { AccountDeletionOutcome($0) }
       }
       .alert(outcome?.title ?? "", isPresented: isPresented, presenting: outcome) { outcome in
         switch outcome.kind {

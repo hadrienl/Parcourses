@@ -29,7 +29,7 @@ nonisolated final class AccountDeletionUITests: ParcoursesUITestCase {
     capture(app, "suppression-1-confirmation")
     confirmation.buttons["Annuler"].firstMatch.tap()
     XCTAssertTrue(confirmation.waitForNonExistence(timeout: 15))
-    app.buttons["closeAbout"].tap()
+    openTab("Listes", in: app)
     XCTAssertTrue(app.staticTexts["Semaine"].waitForExistence(timeout: 15))
 
     // Supprimer : message, puis l'écran Listes vide.
@@ -67,14 +67,6 @@ nonisolated final class AccountDeletionUITests: ParcoursesUITestCase {
     XCTAssertTrue(confirmation.buttons["Supprimer"].firstMatch.exists)
     XCTAssertTrue(confirmation.buttons["Annuler"].firstMatch.exists)
     confirmation.buttons["Annuler"].firstMatch.tap()
-  }
-
-  @MainActor
-  private func openAbout(_ app: XCUIApplication) {
-    let about = app.buttons["about"]
-    XCTAssertTrue(about.waitForExistence(timeout: 15))
-    about.tap()
-    XCTAssertTrue(app.navigationBars["À propos"].waitForExistence(timeout: 15))
   }
 
   /// À propos, puis « Supprimer mes données… » : renvoie l'alerte de confirmation.

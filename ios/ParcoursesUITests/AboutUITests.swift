@@ -39,7 +39,8 @@ nonisolated final class AboutUITests: ParcoursesUITestCase {
     XCTAssertFalse(app.buttons["deleteMyData"].exists)
     XCTAssertFalse(app.staticTexts["yourDataDescription"].exists)
     capture(app, "a-propos-compte-email")
-    app.buttons["closeAbout"].tap()
+    app.navigationBars.buttons["Compte"].tap()
+    openTab("Aujourd'hui", in: app)
     XCTAssertTrue(app.navigationBars["À propos"].waitForNonExistence(timeout: 15))
 
     let account = app.buttons["account"]
@@ -106,14 +107,6 @@ nonisolated final class AboutUITests: ParcoursesUITestCase {
   @MainActor
   private func policyLink(_ app: XCUIApplication) -> XCUIElement {
     app.descendants(matching: .any)["aboutPrivacyPolicyLink"]
-  }
-
-  @MainActor
-  private func openAbout(_ app: XCUIApplication) {
-    let about = app.buttons["about"]
-    XCTAssertTrue(about.waitForExistence(timeout: 15))
-    about.tap()
-    XCTAssertTrue(app.navigationBars["À propos"].waitForExistence(timeout: 15))
   }
 
   /// Un identifiant de requête XCUITest est limité à 128 caractères : un texte long est cherché par prédicat.

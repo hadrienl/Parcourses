@@ -1,0 +1,71 @@
+import SwiftUI
+
+/// Destination utilisateur : le compte existant, ou la connexion, et les informations de l'application.
+struct AccountTab: View {
+  let isActive: Bool
+  @Environment(AccountSession.self) private var account: AccountSession?
+  @Environment(AccountDeletion.self) private var deletion: AccountDeletion?
+  @Environment(RootChrome.self) private var chrome
+  @State private var accountIsBlocking = false
+
+  var body: some View {
+    Group {
+      if let account, account.isAvailable, account.kind == .email {
+        AccountView(account: account, isTab: true) { accountIsBlocking = $0 }
+      } else {
+        NavigationStack {
+          List {
+            if let account, account.isAvailable {
+              Section {
+                Button {
+                  chrome.signIn = account.makeLink()
+                } label: {
+                  HStack {
+                    Image(systemName: "person.crop.circle").accessibilityHidden(true)
+                    Text("Se connecter")
+                  }.touchTarget()
+                }
+                .disabled(account.isSignOutPending)
+                .accessibilityIdentifier("userSignIn")
+              }
+            }
+            Section { AccountAboutLink() }
+          }
+          .navigationTitle("Compte")
+          .navigationBarTitleDisplayMode(.inline)
+        }
+      }
+    }
+    .tint(Palette.accent)
+    .accountDeletionPresentation(deletion, isHidden: !isActive)
+    .signOutFailurePresentation(account, isHidden: !isActive)
+    .overlay {
+      if isActive, account?.isSigningOut == true { SignOutVeil() }
+    }
+    .onChange(of: isBlocking, initial: true) { _, _ in updateBlocking() }
+    .onChange(of: isActive) { _, _ in updateBlocking() }
+  }
+
+  private var isBlocking: Bool {
+    accountIsBlocking || deletion?.status == .deleting || deletion?.status == .failed(.unknown)
+      || account?.isSigningOut == true
+  }
+
+  private func updateBlocking() {
+    chrome.blocksTabChanges = isActive && isBlocking
+  }
+}
+
+struct AccountAboutLink: View {
+  var body: some View {
+    NavigationLink {
+      AboutView()
+    } label: {
+      HStack {
+        Image(systemName: "info.circle").accessibilityHidden(true)
+        Text("À propos")
+      }.touchTarget()
+    }
+    .accessibilityIdentifier("about")
+  }
+}

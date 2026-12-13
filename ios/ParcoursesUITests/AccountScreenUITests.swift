@@ -94,7 +94,7 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.navigationBars["Compte"].waitForNonExistence(timeout: 10))
 
     // À propos ne dit plus rien du compte, ni de la suppression : elle est dans Compte.
-    app.buttons["about"].tap()
+    openAbout(app)
     XCTAssertTrue(app.navigationBars["À propos"].waitForExistence(timeout: 15))
     // En-tête de section : texte simple sur iOS 26, en majuscules et d'un autre type sur iOS 18 (constaté en CI).
     XCTAssertTrue(element(app, labelled: "Données cartographiques").waitForExistence(timeout: 5))
@@ -106,7 +106,8 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     XCTAssertTrue(version.exists)
     capture(app, "compte-5-a-propos-bas\(name)")
     for identifier in ["accountEmail", "accountName", "signOut", "deleteMyData"] {
-      XCTAssertFalse(app.descendants(matching: .any)[identifier].exists, identifier)
+      XCTAssertFalse(
+        app.descendants(matching: .any)["aboutContent"].descendants(matching: .any)[identifier].exists, identifier)
     }
   }
 
@@ -169,13 +170,14 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     XCTAssertFalse(app.buttons["account"].exists)
     capture(app, "compte-8-anonyme")
 
-    app.buttons["about"].tap()
+    openAbout(app)
     XCTAssertTrue(app.navigationBars["À propos"].waitForExistence(timeout: 15))
     let delete = app.buttons["deleteMyData"]
     reveal(delete, in: app)
     XCTAssertTrue(delete.exists)
     XCTAssertFalse(app.descendants(matching: .any)["signOut"].exists)
-    app.buttons["closeAbout"].tap()
+    app.navigationBars.buttons["Compte"].tap()
+    openTab("Aujourd'hui", in: app)
     XCTAssertTrue(app.navigationBars["À propos"].waitForNonExistence(timeout: 10))
 
     signIn.tap()

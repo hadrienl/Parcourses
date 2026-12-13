@@ -1,10 +1,12 @@
 import SwiftUI
 
 /// Écran Compte d'un compte e-mail (#108 ; maquette `sharing-v1.html`, écran 4 « Compte »), ouvert par la pastille de
-/// l'écran Listes : adresse, prénom modifiable, Se déconnecter, Supprimer mes données. Un compte anonyme n'a pas cet
-/// écran : son bouton ouvre la connexion. Android : `AccountScreen`.
+/// l'écran Listes ou l’onglet Compte : adresse, prénom modifiable, déconnexion et suppression.
+/// Un compte anonyme trouve la connexion dans cet onglet. Android : `AccountScreen`.
 struct AccountView: View {
   let account: AccountSession
+  var isTab = false
+  var onBlockingChange: (Bool) -> Void = { _ in }
   @Environment(\.dismiss) private var dismiss
   /// Absent dans les aperçus et les tests sans app : la section « Vos données » est alors masquée.
   @Environment(AccountDeletion.self) private var deletion: AccountDeletion?
@@ -61,14 +63,17 @@ struct AccountView: View {
             confirmsDeletion = true
           }
         }
+        if isTab { Section { AccountAboutLink() } }
       }
       .navigationTitle("Compte")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("OK") { dismiss() }
-            .disabled(isBlocking)
-            .accessibilityIdentifier("closeAccount")
+        if !isTab {
+          ToolbarItem(placement: .confirmationAction) {
+            Button("OK") { dismiss() }
+              .disabled(isBlocking)
+              .accessibilityIdentifier("closeAccount")
+          }
         }
       }
       .accountDeletionConfirmation(
@@ -78,19 +83,21 @@ struct AccountView: View {
           interruptsShopping: interruptsShopping))
     }
     // Le message de fin suit le type de compte noté dans le drapeau de suppression (#122), pas `account.kind`, purgé.
-    .accountDeletionPresentation(deletion)
+    .accountDeletionPresentation(deletion, isHidden: isTab)
     .accountPrompts($prompts, account: account)
-    .signOutFailurePresentation(account)
+    .signOutFailurePresentation(account, isHidden: isTab)
     .overlay {
-      if account.isSigningOut { SignOutVeil() }
+      if account.isSigningOut, !isTab { SignOutVeil() }
     }
     // Une fois la requête partie, et tant qu'un doute attend « Réessayer » ou « Annuler », la feuille reste ouverte.
     .interactiveDismissDisabled(isBlocking)
+    .onChange(of: isBlocking, initial: true) { _, blocked in if isTab { onBlockingChange(blocked) } }
+    .onDisappear { if isTab { onBlockingChange(false) } }
     // Prénom relu sur le serveur à l'ouverture, comme le faisait À propos.
     .task { await account.refresh() }
     // Plus de compte e-mail (déconnexion achevée, « Continuer sans compte ») : rien à montrer ici.
     .onChange(of: account.kind) { _, kind in
-      if kind != .email, !isBlocking { dismiss() }
+      if !isTab, kind != .email, !isBlocking { dismiss() }
     }
   }
 

@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// Les quatre destinations de la racine (#212), dans l'ordre de la barre d'onglets. Noms communs à iOS et Android.
+/// Les cinq destinations de la racine (#212), dans l'ordre de la barre d'onglets. Noms communs à iOS et Android.
 enum AppTab: Hashable {
   case today
   case menus
   case recipes
   case lists
+  case account
 }
 
 /// Routes de la pile de l'onglet Listes (#9 §9).

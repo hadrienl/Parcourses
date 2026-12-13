@@ -60,7 +60,7 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
 
   /// Libellés des boutons de la barre d'onglets (#212). Leurs identifiants varient selon la version d'iOS (nom du
   /// symbole sur iOS 27) : les libellés, eux, sont stables.
-  static let tabLabels = ["Aujourd'hui", "Menus", "Recettes", "Listes"]
+  static let tabLabels = ["Aujourd'hui", "Menus", "Recettes", "Listes", "Compte"]
 
   /// Bouton d'un onglet de la racine (#212), par son libellé : « Aujourd'hui », « Menus », « Recettes », « Listes ».
   @MainActor
@@ -76,6 +76,16 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     tab.tap()
     expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: tab)
     waitForExpectations(timeout: 10)
+  }
+
+  /// À propos est une destination de la pile Compte, conservée entre les onglets.
+  @MainActor
+  func openAbout(_ app: XCUIApplication) {
+    if !tabButton("Compte", in: app).isSelected { openTab("Compte", in: app) }
+    if app.navigationBars["À propos"].exists { return }
+    let about = app.buttons["about"]
+    reveal(about, in: app)
+    tap(about, until: app.navigationBars["À propos"])
   }
 
   /// Appuie sur `element` une fois actif, et attend `effect`, au plus `timeout` secondes en tout (#116).

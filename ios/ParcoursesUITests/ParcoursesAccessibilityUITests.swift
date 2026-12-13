@@ -25,7 +25,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   /// Boutons « OK » des feuilles, en `.confirmationAction`, et « Fermer » de la recette (#184), en
   /// `.cancellationAction`, même capsule de verre (exception 1 bis).
   private static let sheetConfirmButtons: Set<String> = [
-    "closeAbout", "closeAccount", "closeSupportAddress", "closeRecipe",
+    "closeAccount", "closeSupportAddress", "closeRecipe",
   ]
 
   /// Titre et salutation de la fin de recette (#202, règle 10).
@@ -582,7 +582,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.buttons["saveItem"].waitForNonExistence(timeout: 15))
 
     app.navigationBars.buttons.firstMatch.tap()
-    XCTAssertTrue(app.buttons["about"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.navigationBars["Mes listes"].waitForExistence(timeout: 15))
     audit(app, "listes\(suffix)")
   }
 
@@ -604,16 +604,28 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     XCTAssertTrue(
       app.links["aboutOSMLink"].exists || app.buttons["aboutOSMLink"].exists
         || app.staticTexts["Données cartographiques"].exists)
-    audit(app, "a-propos", modal: true)
+    audit(app, "a-propos")
   }
 
   @MainActor
-  private func openAbout(_ app: XCUIApplication) {
-    let about = app.buttons["about"]
-    XCTAssertTrue(about.waitForExistence(timeout: 15))
-    about.tap()
-    XCTAssertTrue(app.navigationBars["À propos"].waitForExistence(timeout: 15))
+  private func auditAccountTab(arguments: [String] = [], dark: Bool = false) {
+    let app = launch(
+      reset: true, launchArguments: arguments, dark: dark,
+      settings: ["PARCOURSES_TEST_SHARING": "owner"])
+    openTab("Compte", in: app)
+    audit(app, "onglet-compte")
+    openAbout(app)
+    audit(app, "onglet-compte-a-propos")
   }
+
+  @MainActor
+  func testAuditAccountTab() { auditAccountTab() }
+
+  @MainActor
+  func testAuditAccountTabDark() { auditAccountTab(dark: true) }
+
+  @MainActor
+  func testAuditAccountTabAX5() { auditAccountTab(arguments: Self.ax5) }
 
   /// Choix du magasin, mode courses, feuille « articles restants » et résumé.
   @MainActor

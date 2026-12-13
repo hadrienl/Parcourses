@@ -77,3 +77,17 @@ Un écart à la proposition est retenu : **la barre d'onglets est masquée penda
 - La branche locale recette existe ; le carnet n’est pas encore présent dans son arbre suivi. Attendre les commits annoncés par le lot 3 avant intégration de l’onglet Recettes.
 - Les outils de messagerie intersession ont refusé les deux envois (lot 3 : session non chargée ; #213 : writer actif). Les interfaces ci-dessus sont publiées dans #212 pour coordination, sans prise de contrôle de leurs sessions.
 - `RTK.md` référencé dans les instructions utilisateur n’est présent ni dans ce worktree ni à la racine du dépôt. À fournir ou localiser pour appliquer ses éventuelles consignes supplémentaires.
+
+## Suivi après essai sur iPhone : onglet Compte (13 décembre 2026)
+
+Le retour utilisateur demande une cinquième destination utilisateur et le retrait du bouton ⓘ. L’onglet **Compte**
+(`AppTab.account`, symbole `person.crop.circle`) suit Listes : il reprend la vue Compte pour un compte e-mail et donne
+accès à la connexion pour un compte anonyme. Sans serveur, les informations et la gestion locale restent accessibles.
+
+« À propos » est poussé depuis cet onglet : cartographie/ODbL, confidentialité et politique, version, gestion des
+données anonymes. Son bouton OK de feuille disparaît au profit du retour natif vers Compte. Les raccourcis compte et
+connexion en tête des autres onglets sont conservés. Les alertes et voiles restent présentés par un seul hôte actif ;
+les changements d’onglet sont bloqués pendant les opérations qui interdisaient déjà la fermeture de la feuille.
+
+La pile de Compte est conservée entre onglets. Les tests de navigation et de suppression/déconnexion sont adaptés ;
+les audits couvrent le nouvel onglet et la page À propos comme destinations de navigation, sans exception ajoutée.
