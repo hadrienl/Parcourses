@@ -93,6 +93,28 @@
       }
     },
     {
+      "name": "décimale sans bruit de virgule flottante",
+      "input": {
+        "iso": "PT1.1H"
+      },
+      "expected": {
+        "minutes": 66,
+        "text": "1 h 06",
+        "spoken": "1 heure 6 minutes"
+      }
+    },
+    {
+      "name": "décimale de minutes",
+      "input": {
+        "iso": "PT2.2H"
+      },
+      "expected": {
+        "minutes": 132,
+        "text": "2 h 12",
+        "spoken": "2 heures 12 minutes"
+      }
+    },
+    {
       "name": "plus de 60 minutes",
       "input": {
         "iso": "PT90M"

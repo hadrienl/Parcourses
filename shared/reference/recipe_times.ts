@@ -35,7 +35,9 @@ export function minutes(iso: string | null | undefined): number | null {
     units++;
   }
   if (units === 0 || number !== "" || seconds > MAX_MINUTES * 60) return null;
-  return Math.ceil(seconds / 60);
+  // Secondes arrondies au millième avant la minute supérieure : 1.1 × 3600 vaut 3960,0000000000005 en virgule
+  // flottante, et donnerait 67 au lieu de 66.
+  return Math.ceil(Math.round(seconds * 1000) / 1000 / 60);
 }
 
 /** « 35 min », « 1 h », « 1 h 05 ». */
