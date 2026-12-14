@@ -48,6 +48,7 @@ struct AccountView: View {
           HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
             Image(systemName: "lock").accessibilityHidden(true)
             Text("Votre adresse ne sert qu'à vous connecter. Les membres de vos listes voient votre prénom.")
+              .fixedSize(horizontal: false, vertical: true)
           }
           .font(.footnote)
           .foregroundStyle(Palette.inkMuted)
@@ -65,6 +66,7 @@ struct AccountView: View {
         }
         if isTab { Section { AccountAboutLink() } }
       }
+      .font(.body)
       .navigationTitle("Compte")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {

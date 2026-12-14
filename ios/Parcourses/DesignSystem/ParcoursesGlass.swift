@@ -42,3 +42,53 @@ extension View {
     parcoursesGlass(in: RoundedRectangle(cornerRadius: TicketMetrics.primaryAction / 2, style: .continuous))
   }
 }
+
+extension View {
+  /// Réserve la place des contrôles à la fin, sans masquer le contenu qui défile sous eux ni sous les onglets.
+  @ViewBuilder func floatingActionBar<Bar: View>(@ViewBuilder content: () -> Bar) -> some View {
+    if #available(iOS 26, *) {
+      safeAreaBar(edge: .bottom, spacing: 0, content: content)
+    } else {
+      safeAreaInset(edge: .bottom, spacing: 0, content: content)
+    }
+  }
+
+  /// Action de premier plan : verre teinté interactif, matériau sur iOS 18, aplat si la transparence est réduite.
+  func floatingActionButton() -> some View {
+    buttonStyle(FloatingActionButtonStyle())
+  }
+}
+
+private struct FloatingActionButtonStyle: ButtonStyle {
+  @Environment(\.isEnabled) private var isEnabled
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+  @Environment(\.colorSchemeContrast) private var contrast
+
+  func makeBody(configuration: Configuration) -> some View {
+    label(configuration)
+      .opacity(configuration.isPressed ? 0.8 : 1)
+      .contentShape(Capsule())
+  }
+
+  @ViewBuilder private func label(_ configuration: Configuration) -> some View {
+    let label = configuration.label
+      .font(.body.weight(.bold))
+      .padding(.horizontal, Space.l)
+      .padding(.vertical, Space.xs / 2)
+      .frame(minHeight: TicketMetrics.touchMin + 4)
+    if reduceTransparency || contrast == .increased {
+      label
+        .foregroundStyle(isEnabled ? Kitchen.onAccent : Kitchen.inkMuted)
+        .background(isEnabled ? Kitchen.accent : Kitchen.band, in: Capsule())
+    } else if #available(iOS 26, *) {
+      label
+        .foregroundStyle(isEnabled ? Kitchen.ink : Kitchen.inkMuted)
+        .glassEffect(.regular.tint(Kitchen.accent.opacity(isEnabled ? 0.18 : 0)).interactive(), in: Capsule())
+    } else {
+      label
+        .foregroundStyle(isEnabled ? Kitchen.accent : Kitchen.inkMuted)
+        .background(.regularMaterial, in: Capsule())
+        .overlay { Capsule().strokeBorder(Kitchen.outline, lineWidth: 0.5) }
+    }
+  }
+}

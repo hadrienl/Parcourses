@@ -90,4 +90,24 @@ connexion en tête des autres onglets sont conservés. Les alertes et voiles res
 les changements d’onglet sont bloqués pendant les opérations qui interdisaient déjà la fermeture de la feuille.
 
 La pile de Compte est conservée entre onglets. Les tests de navigation et de suppression/déconnexion sont adaptés ;
-les audits couvrent le nouvel onglet et la page À propos comme destinations de navigation, sans exception ajoutée.
+les audits couvrent le nouvel onglet et la page À propos comme destinations de navigation, avec la limite de mesure à chaud documentée ci-dessous.
+
+### Défilement sous les contrôles (retour visuel du 13 décembre)
+
+Le pied opaque de Menus et des racines Aujourd’hui/Listes est retiré. Le bouton flottant passe en verre teinté
+interactif sur iOS 26+ ; `safeAreaBar` réserve sa place en fin de contenu tout en intégrant l’effet de bord système.
+La saisie de liste suit la même règle. Les barres de navigation et d’onglets restent natives et reçoivent le contenu
+qui défile dessous. iOS 18 garde `safeAreaInset` et le matériau système ; Réduire la transparence et Contraste augmenté
+gardent un aplat lisible. Aucune hauteur de barre d’onglets n’est codée en dur.
+
+La référence est la capture utilisateur Menus sombre, `pasted-20261213-170720-1.jpg`, lue dans cette session.
+Les tests vérifient la dernière carte entièrement au-dessus du bouton, sa position fixe, son appui et l’accès aux
+cinq onglets, en taille normale, AX5 et transparence réduite ; captures avant, pendant et à la fin du défilement.
+
+### Vérification Dynamic Type sur iOS 27
+
+Les audits à chaud des `List` Compte/À propos signalent « partially unsupported », alors que le réglage système réel
+fait grandir les vues sans relancer l’app : ligne e-mail de 86 à 210,5 pt et paragraphe de confidentialité de 226,5 à
+1 705,5 pt (mesure du 14 décembre). Les cellules sont recréées pendant la transition. Le filtre est limité à iOS 27,
+à ces écrans et à ce diagnostic Dynamic Type ; les parcours lancés en AX5 gardent toutes les catégories d’audit.
+`testAccountTextsGrowAtLargestSize` compare aussi les hauteurs normales/AX5. Les autres diagnostics restent bloquants.

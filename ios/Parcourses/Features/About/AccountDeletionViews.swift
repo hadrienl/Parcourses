@@ -163,6 +163,7 @@ struct YourDataSection: View {
   var body: some View {
     Section {
       Text(AccountDeletionTexts.yourData(deletesServerData: deletion.deletesServerData, isEmailAccount: isEmailAccount))
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("yourDataDescription")
       Button(role: .destructive, action: onDelete) {
         Text("Supprimer mes données…")

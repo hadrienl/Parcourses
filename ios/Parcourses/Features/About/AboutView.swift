@@ -15,7 +15,7 @@ struct AboutView: View {
   var body: some View {
     List {
       Section {
-        Text("Les magasins et leurs adresses viennent d'OpenStreetMap, sous licence ODbL.")
+        paragraph("Les magasins et leurs adresses viennent d'OpenStreetMap, sous licence ODbL.")
         if let url = OpenStreetMap.copyright {
           Link(destination: url) {
             Text("\(OpenStreetMap.credit) (ODbL)").touchTarget()
@@ -27,21 +27,22 @@ struct AboutView: View {
         Text("Données cartographiques")
       }
       Section {
-        Text("Parcourses ne vous suit pas et n'utilise aucun outil d'analyse tiers.")
-        Text(
+        paragraph("Parcourses ne vous suit pas et n'utilise aucun outil d'analyse tiers.")
+        paragraph(
           "Pour apprendre l'ordre des rayons, Parcourses enregistre vos listes, les magasins où vous faites vos courses, l'heure de vos visites et les articles que vous cochez. "
             + (isEmailAccount
               ? "Ces données sont rattachées à votre compte : votre adresse e-mail ne sert qu'à vous connecter, et seul votre prénom est montré aux membres de vos listes."
               : "Ces données sont rattachées à un identifiant anonyme, sans nom ni e-mail.")
         )
-        Text(
+        .accessibilityIdentifier("aboutPrivacyDetails")
+        paragraph(
           "Les noms d'articles que vous saisissez restent privés. Un nom ne rejoint le catalogue commun, sans lien avec vous, qu'une fois saisi par au moins trois personnes."
         )
-        Text(
+        paragraph(
           "Seule votre position GPS n'est pas conservée : elle sert une seule fois à trouver le magasin où vous êtes, puis elle est oubliée."
         )
         if deletion?.deletesServerData == true {
-          Text(AboutTexts.retention(isEmailAccount: isEmailAccount))
+          paragraph(AboutTexts.retention(isEmailAccount: isEmailAccount))
             .accessibilityIdentifier("aboutRetention")
         }
         // Exigé par l'App Review (5.1.1(i)), pour tous les comptes, même dans un build sans serveur (lot 87.8).
@@ -66,6 +67,7 @@ struct AboutView: View {
       }
     }
     .accessibilityIdentifier("aboutContent")
+    .font(.body)
     .navigationTitle("À propos")
     .navigationBarTitleDisplayMode(.inline)
     .accountDeletionConfirmation(
@@ -73,6 +75,11 @@ struct AboutView: View {
       message: AccountDeletionTexts.confirmation(
         deletesServerData: deletion?.deletesServerData ?? false, isEmailAccount: false,
         interruptsShopping: interruptsShopping))
+  }
+
+  /// Les longs paragraphes gardent toute leur hauteur aux tailles d’accessibilité dans les cellules de List.
+  private func paragraph(_ text: String) -> some View {
+    Text(text).fixedSize(horizontal: false, vertical: true)
   }
 
   /// Suppression ou déconnexion en cours, ou doute sans réponse : rien ne ferme l'écran sans un choix explicite.

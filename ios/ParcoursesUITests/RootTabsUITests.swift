@@ -52,12 +52,40 @@ nonisolated final class RootTabsUITests: ParcoursesUITestCase {
     XCTAssertTrue(confirm.waitForNonExistence(timeout: 15))
     XCTAssertTrue(app.buttons["accountName"].exists)
     tap(signOut, until: confirm)
-    tap(confirm, until: app.buttons["userSignIn"])
-    XCTAssertTrue(tabButton("Compte", in: app).isSelected)
+    // La purge reconstruit toute l’app : elle repart sur Aujourd’hui.
+    tap(confirm, until: app.buttons["signIn"])
+    openTab("Compte", in: app)
+    XCTAssertTrue(app.buttons["userSignIn"].waitForExistence(timeout: 15))
     openAbout(app)
     let delete = app.buttons["deleteMyData"]
     reveal(delete, in: app)
     XCTAssertTrue(delete.isHittable)
+  }
+
+  @MainActor
+  private func accountTextHeights(size: String) -> (email: CGFloat, privacy: CGFloat) {
+    let app = launch(
+      reset: true, launchArguments: ["-UIPreferredContentSizeCategoryName", size],
+      settings: ["PARCOURSES_TEST_SHARING": "owner"])
+    openTab("Compte", in: app)
+    let email = app.descendants(matching: .any)["accountEmail"]
+    XCTAssertTrue(email.waitForExistence(timeout: 15))
+    let emailHeight = email.frame.height
+    openAbout(app)
+    let privacy = app.staticTexts["aboutPrivacyDetails"]
+    reveal(privacy, in: app)
+    let privacyHeight = privacy.frame.height
+    app.terminate()
+    return (emailHeight, privacyHeight)
+  }
+
+  /// Mesure indépendante de la mise à l’échelle réelle ; les audits AX5 couvrent aussi le rognage et le contraste.
+  @MainActor
+  func testAccountTextsGrowAtLargestSize() {
+    let standard = accountTextHeights(size: "UICTContentSizeCategoryL")
+    let largest = accountTextHeights(size: "UICTContentSizeCategoryAccessibilityXXXL")
+    XCTAssertGreaterThan(largest.email, standard.email * 1.4)
+    XCTAssertGreaterThan(largest.privacy, standard.privacy * 1.4)
   }
 
   /// Un jour ouvert dans Menus et une recherche dans Recettes sont retrouvés après un passage par Listes ; toucher

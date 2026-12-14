@@ -35,6 +35,11 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
   sont présentés une fois par la racine. L’onglet Compte réutilise `AccountView` pour un compte e-mail et donne
   accès à la connexion sinon ; À propos est poussé dans sa pile, avec tous ses contenus et actions. Le bouton ⓘ
   disparaît, les raccourcis compte/connexion en tête des autres onglets restent (`RootChrome.swift`).
+- Les actions flottantes d’Aujourd’hui/Listes, de Menus et de la saisie de liste utilisent `floatingActionBar` :
+  `safeAreaBar` sur iOS 26+, `safeAreaInset` sur iOS 18. Aucun aplat ne masque le contenu sous les contrôles ni sous les
+  onglets ; les marges de fin restent calculées par la zone sûre. Actions en verre teinté interactif, matériau sur
+  iOS 18, aplat avec Réduire la transparence ou Contraste augmenté. `FloatingControlsUITests` vérifie la fin de contenu
+  et l’utilisation des contrôles en normal, AX5 et transparence réduite.
 - La recette en cuisine reste une feuille, qui couvre la barre d'onglets ; le clavier la couvre aussi.
 - Conception `docs/design/212-bottom-navigation.md`, maquette `design/212-navigation-basse.html`. Tests
   `AppNavigationTests`, `RootTabsUITests` ; aide `openTab(_:in:)` de `ParcoursesUITestCase`.

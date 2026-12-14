@@ -31,6 +31,7 @@ struct AccountTab: View {
             }
             Section { AccountAboutLink() }
           }
+          .font(.body)
           .navigationTitle("Compte")
           .navigationBarTitleDisplayMode(.inline)
         }

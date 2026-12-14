@@ -122,12 +122,18 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     nameRow.tap()
     let field = app.alerts.textFields.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: 10))
-    field.tap()
+    focus(field)
     if let current = field.value as? String, !current.isEmpty {
       field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
     }
     type("Élodie", into: field, app)
-    app.alerts.buttons["Enregistrer"].tap()
+    let save = app.alerts.buttons["Enregistrer"]
+    expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: save)
+    waitForExpectations(timeout: 10)
+    for _ in 0..<3 where app.alerts["Prénom"].exists {
+      save.tap()
+      if app.alerts["Prénom"].waitForNonExistence(timeout: 3) { break }
+    }
     XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 10))
     let updated = NSPredicate(format: "label CONTAINS %@", "Élodie")
     expectation(for: updated, evaluatedWith: nameRow)
