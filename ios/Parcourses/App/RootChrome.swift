@@ -32,8 +32,8 @@ private struct RootChromeToolbar: ViewModifier {
   func body(content: Content) -> some View {
     content
       .toolbar {
-        // Bouton compte, visible dans tous les états (#108).
-        if let account, account.isAvailable {
+        // Les onglets inactifs ne doivent pas fournir leur raccourci à la barre de Compte.
+        if let account, account.isAvailable, !chrome.isAccountTabSelected {
           ToolbarItem(placement: .topBarLeading) {
             RootAccountButton(account: account) {
               chrome.signIn = account.makeLink()

@@ -111,3 +111,13 @@ fait grandir les vues sans relancer l’app : ligne e-mail de 86 à 210,5 pt et 
 1 705,5 pt (mesure du 14 décembre). Les cellules sont recréées pendant la transition. Le filtre est limité à iOS 27,
 à ces écrans et à ce diagnostic Dynamic Type ; les parcours lancés en AX5 gardent toutes les catégories d’audit.
 `testAccountTextsGrowAtLargestSize` compare aussi les hauteurs normales/AX5. Les autres diagnostics restent bloquants.
+
+### Compte Marché après retour sur iPhone (14 décembre)
+
+Le raccourci compte des autres onglets est retiré de leurs préférences de toolbar pendant que Compte est actif ;
+la barre de navigation reste présente et À propos conserve son retour natif. Aucun bouton invisible ou inactif ne
+remplace le raccourci. Les racines e-mail, anonyme et locale sont couvertes après visite des autres onglets.
+
+Compte (onglet et feuille) et À propos réutilisent `marketListSurface`, `ticketBackground` résolu dans ce thème,
+`kitchenRow` et les couleurs Marché. Les actions destructives gardent leur rôle et leurs confirmations ; les opérations
+et données ne changent pas. Le défilement Liquid Glass validé par l’utilisateur est conservé.

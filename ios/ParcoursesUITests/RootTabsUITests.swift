@@ -31,6 +31,34 @@ nonisolated final class RootTabsUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.navigationBars["Compte"].waitForExistence(timeout: 15))
   }
 
+  /// Les préférences des toolbars inactives ne fournissent pas de raccourci à Compte ; le retour reste natif.
+  @MainActor
+  func testAccountRootHasNoToolbarShortcutAndKeepsBackNavigation() {
+    for scenario in ["owner", "anonymous", "local"] {
+      let app = launch(
+        reset: true,
+        launchArguments: scenario == "local" ? AccountDeletionUITests.localOnly : [],
+        settings: scenario == "local" ? [:] : ["PARCOURSES_TEST_SHARING": scenario])
+      for tab in ["Menus", "Recettes", "Listes", "Aujourd'hui", "Compte"] { openTab(tab, in: app) }
+      let root = app.navigationBars["Compte"]
+      XCTAssertTrue(root.waitForExistence(timeout: 15))
+      XCTAssertEqual(root.buttons.count, 0, "Bouton résiduel à la racine Compte (\(scenario))")
+      capture(app, "compte-marche-\(scenario)")
+      openAbout(app)
+      let back = app.navigationBars["À propos"].buttons["Compte"]
+      XCTAssertTrue(back.waitForExistence(timeout: 15))
+      XCTAssertTrue(back.isHittable)
+      back.tap()
+      XCTAssertTrue(root.waitForExistence(timeout: 15))
+      XCTAssertEqual(root.buttons.count, 0)
+      if scenario != "local" {
+        openTab("Aujourd'hui", in: app)
+        XCTAssertTrue(app.buttons[scenario == "owner" ? "account" : "signIn"].waitForExistence(timeout: 15))
+      }
+      app.terminate()
+    }
+  }
+
   @MainActor
   func testAnonymousAccountTabOpensSignIn() {
     let app = launch(reset: true, settings: ["PARCOURSES_TEST_SHARING": "anonymous"])

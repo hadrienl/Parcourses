@@ -154,6 +154,7 @@ struct AccountDeletionResumeView: View {
 /// Section « Vos données » (#68) : dans Compte pour un compte e-mail, dans À propos pour un compte anonyme, qui n'a
 /// pas d'écran Compte (#108). La confirmation est posée sur l'écran par `accountDeletionConfirmation`.
 struct YourDataSection: View {
+  @Environment(\.listSurfaceTheme) private var theme
   let deletion: AccountDeletion
   let isEmailAccount: Bool
   /// Suppression ou déconnexion en cours : rien d'autre ne se lance.
@@ -164,17 +165,22 @@ struct YourDataSection: View {
     Section {
       Text(AccountDeletionTexts.yourData(deletesServerData: deletion.deletesServerData, isEmailAccount: isEmailAccount))
         .fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(theme.ink)
+        .padding(.vertical, Space.xs)
         .accessibilityIdentifier("yourDataDescription")
       Button(role: .destructive, action: onDelete) {
         Text("Supprimer mes données…")
+          .lineLimit(nil)
+          .fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: .infinity, alignment: .leading)
           .touchTarget()
+          .padding(.vertical, Space.xs)
       }
       .disabled(isBlocked)
       .accessibilityHint("Demande une confirmation avant d'effacer")
       .accessibilityIdentifier("deleteMyData")
     } header: {
-      Text("Vos données")
+      Text("Vos données").foregroundStyle(theme.inkMuted)
     }
   }
 }

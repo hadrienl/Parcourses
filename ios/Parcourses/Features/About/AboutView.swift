@@ -13,6 +13,10 @@ struct AboutView: View {
   @State private var interruptsShopping = false
 
   var body: some View {
+    surface.marketListSurface()
+  }
+
+  private var surface: some View {
     List {
       Section {
         paragraph("Les magasins et leurs adresses viennent d'OpenStreetMap, sous licence ODbL.")
@@ -24,8 +28,8 @@ struct AboutView: View {
           .accessibilityIdentifier("aboutOSMLink")
         }
       } header: {
-        Text("Données cartographiques")
-      }
+        Text("Données cartographiques").foregroundStyle(Kitchen.inkMuted)
+      }.kitchenRow()
       Section {
         paragraph("Parcourses ne vous suit pas et n'utilise aucun outil d'analyse tiers.")
         paragraph(
@@ -54,20 +58,21 @@ struct AboutView: View {
           .accessibilityIdentifier("aboutPrivacyPolicyLink")
         }
       } header: {
-        Text("Confidentialité")
-      }
+        Text("Confidentialité").foregroundStyle(Kitchen.inkMuted)
+      }.kitchenRow()
       if let deletion, !isEmailAccount {
         YourDataSection(deletion: deletion, isEmailAccount: false, isBlocked: isBlocking) {
           interruptsShopping = deletion.interruptsShopping
           confirmsDeletion = true
-        }
+        }.kitchenRow()
       }
       Section {
-        LabeledContent("Version", value: Self.version)
-      }
+        LabeledContent("Version", value: Self.version).foregroundStyle(Kitchen.ink)
+      }.kitchenRow()
     }
     .accessibilityIdentifier("aboutContent")
     .font(.body)
+    .ticketBackground()
     .navigationTitle("À propos")
     .navigationBarTitleDisplayMode(.inline)
     .accountDeletionConfirmation(
@@ -79,7 +84,7 @@ struct AboutView: View {
 
   /// Les longs paragraphes gardent toute leur hauteur aux tailles d’accessibilité dans les cellules de List.
   private func paragraph(_ text: String) -> some View {
-    Text(text).fixedSize(horizontal: false, vertical: true)
+    Text(text).foregroundStyle(Kitchen.ink).fixedSize(horizontal: false, vertical: true)
   }
 
   /// Suppression ou déconnexion en cours, ou doute sans réponse : rien ne ferme l'écran sans un choix explicite.

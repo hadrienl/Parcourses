@@ -27,17 +27,18 @@ struct AccountTab: View {
                 }
                 .disabled(account.isSignOutPending)
                 .accessibilityIdentifier("userSignIn")
-              }
+              }.kitchenRow()
             }
-            Section { AccountAboutLink() }
+            Section { AccountAboutLink() }.kitchenRow()
           }
           .font(.body)
+          .ticketBackground()
           .navigationTitle("Compte")
           .navigationBarTitleDisplayMode(.inline)
         }
       }
     }
-    .tint(Palette.accent)
+    .marketListSurface()
     .accountDeletionPresentation(deletion, isHidden: !isActive)
     .signOutFailurePresentation(account, isHidden: !isActive)
     .overlay {
@@ -63,8 +64,8 @@ struct AccountAboutLink: View {
       AboutView()
     } label: {
       HStack {
-        Image(systemName: "info.circle").accessibilityHidden(true)
-        Text("À propos")
+        Image(systemName: "info.circle").foregroundStyle(Kitchen.accent).accessibilityHidden(true)
+        Text("À propos").foregroundStyle(Kitchen.ink)
       }.touchTarget()
     }
     .accessibilityIdentifier("about")
