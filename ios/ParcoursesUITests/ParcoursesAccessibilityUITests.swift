@@ -691,9 +691,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
 
     let app = launch(
       reset: true, launchArguments: arguments, dark: dark, settings: ["PARCOURSES_TEST_SHARING": "owner"])
-    let list = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Courses de la semaine")).firstMatch
-    XCTAssertTrue(list.waitForExistence(timeout: 15))
-    list.tap()
+    openDirectoryList("Courses de la semaine", in: app)
     let members = app.buttons["listMembers"]
     XCTAssertTrue(members.waitForExistence(timeout: 15))
     // Même état que « liste-remplie » : saisie active, clavier ouvert. Clavier fermé, iOS 18 ne situe pas les éléments

@@ -88,6 +88,17 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     tap(about, until: app.navigationBars["À propos"])
   }
 
+  /// Ouvre une liste depuis son répertoire, sans confondre les lignes gardées dans les onglets inactifs.
+  @MainActor
+  func openDirectoryList(_ name: String, in app: XCUIApplication) {
+    if !tabButton("Listes", in: app).isSelected { openTab("Listes", in: app) }
+    let directory = app.descendants(matching: .any)["listsIndex"]
+    XCTAssertTrue(directory.waitForExistence(timeout: 15))
+    let list = directory.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    reveal(list, in: app, betweenBars: true)
+    tap(list, until: app.descendants(matching: .any)["itemList"])
+  }
+
   /// Appuie sur `element` une fois actif, et attend `effect`, au plus `timeout` secondes en tout (#116).
   ///
   /// Trois échecs de la CI iOS 18 montrent un appui sans effet, synthétisé au centre de l'élément, l'app au repos
@@ -178,14 +189,15 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     XCTAssertTrue(reached, "élément introuvable après défilement", file: file, line: line)
   }
 
-  /// 0 : la ligne est entière entre la barre de navigation et le dock (ou le pied « Faire les courses » des menus, ou
-  /// la barre d'onglets, #212) ; 1 : à faire monter ; -1 : à faire descendre.
+  /// 0 : la cible est dégagée entre la navigation et les contrôles flottants (saisie, création, courses, onglets).
+  /// Les cibles qui tiennent dans cette zone sont montrées entières ; sinon leur centre doit y tenir.
+  /// 1 : à faire monter ; -1 : à faire descendre.
   @MainActor
   private static func position(of element: XCUIElement, in app: XCUIApplication) -> Int {
     let frame = element.frame
     let bar = app.navigationBars.firstMatch
     let top = bar.exists ? bar.frame.maxY : 0
-    var dock = ["shoppingEntry", "quickEntry", "undoMessage", "allChecked", "menusShopping"].compactMap {
+    var dock = ["shoppingEntry", "quickEntry", "undoMessage", "allChecked", "menusShopping", "newList"].compactMap {
       id -> CGFloat? in
       let item = app.descendants(matching: .any).matching(identifier: id).firstMatch
       guard item.exists && item.isHittable else { return nil }
@@ -197,6 +209,13 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     let tabBar = app.tabBars.firstMatch
     if tabBar.exists && tabBar.isHittable { dock.append(tabBar.frame.minY) }
     let bottom = (dock.min() ?? app.frame.maxY) - 8
+    // Une carte AX5 peut dépasser la hauteur libre : la faire tenir entière ferait osciller le défilement.
+    // Son centre doit alors être dégagé, car c’est le point visé par l’appui synthétique.
+    if frame.height > bottom - top {
+      if frame.midY < top { return -1 }
+      if frame.midY > bottom || !element.isHittable { return 1 }
+      return 0
+    }
     if frame.minY < top { return -1 }
     if frame.maxY > bottom || !element.isHittable { return 1 }
     return 0
@@ -304,10 +323,9 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     if dark { app.launchEnvironment["PARCOURSES_TEST_COLOR_SCHEME"] = "dark" }
     app.launchArguments += arguments
     app.launch()
+    openTab("Listes", in: app)
     beforeShopping(app)
-    let list = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Courses de la semaine")).firstMatch
-    reveal(list, in: app)
-    tap(list, until: app.descendants(matching: .any)["itemList"])
+    openDirectoryList("Courses de la semaine", in: app)
     reveal(app.buttons["startShopping"], in: app)
     tap(app.buttons["startShopping"], until: app.buttons["confirmProposal"])
     tap(app.buttons["confirmProposal"], until: app.buttons["finish"])

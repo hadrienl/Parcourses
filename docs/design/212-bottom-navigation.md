@@ -121,3 +121,11 @@ remplace le raccourci. Les racines e-mail, anonyme et locale sont couvertes apr�
 Compte (onglet et feuille) et À propos réutilisent `marketListSurface`, `ticketBackground` résolu dans ce thème,
 `kitchenRow` et les couleurs Marché. Les actions destructives gardent leur rôle et leurs confirmations ; les opérations
 et données ne changent pas. Le défilement Liquid Glass validé par l’utilisateur est conservé.
+
+### Préparation des parcours CI sous le verre
+
+Le répertoire Listes porte un repère distinct de l’accueil ; les tests recettes/partage ouvrent leurs fixtures dans
+ce répertoire et bornent leurs recherches à ce conteneur. Le placement avant appui tient compte du bouton flottant
+« Nouvelle liste », du dock et des onglets. Une carte AX5 plus haute que la zone libre ne peut pas y tenir entière :
+son centre doit être visible et touchable, ce qui évite l’oscillation du défilement sans masquer les contrôles.
+Le parcours d’accueil place aussi la ligne à cocher au-dessus du clavier et attend le changement d’état effectif.

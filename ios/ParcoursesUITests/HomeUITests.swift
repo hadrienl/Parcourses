@@ -90,8 +90,9 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     XCTAssertFalse(app.buttons["currentShopping"].exists)
 
     let entry = createList("Semaine", items: ["lait", "tomates", "pain"], in: app)
-    row(app, "tomates", "non coché").tap()
-    XCTAssertTrue(row(app, "tomates", "coché").waitForExistence(timeout: 15))
+    let tomatoes = row(app, "tomates", "non coché")
+    reveal(tomatoes, in: app, betweenBars: true)
+    tap(tomatoes, until: row(app, "tomates", "coché"))
     returnToToday(app)
 
     let current = app.buttons["currentShopping"]
@@ -153,19 +154,10 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     return entry
   }
 
-  /// Fait défiler jusqu'à l'élément, puis au-dessus du bouton « Nouvelle liste » : sous le pied de l'écran, que `reveal`
-  /// ignore, le balayage n'atteint pas la ligne (cartes des menus au-dessus de « Mes listes »).
+  /// Place la ligne au-dessus de « Nouvelle liste » avant le balayage, même sous les cartes de l’accueil.
   @MainActor
   private func revealAboveCreateButton(_ element: XCUIElement, in app: XCUIApplication) {
-    reveal(element, in: app)
-    let create = app.buttons["Nouvelle liste"]
-    var drags = 0
-    while drags < 6, element.frame.maxY > create.frame.minY - 8 {
-      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-      let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
-      from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
-      drags += 1
-    }
+    reveal(element, in: app, betweenBars: true)
   }
 
   /// Ligne de « Mes listes », pas la carte des courses en cours qui porte le même nom.

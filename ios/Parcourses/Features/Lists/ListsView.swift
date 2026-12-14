@@ -48,6 +48,7 @@ struct ListsView: View {
 
   var body: some View {
     content
+      .accessibilityIdentifier(role == .today ? "todayContent" : "listsIndex")
       .scrollContentBackground(.hidden)
       .background(Kitchen.canvas)
       .tint(Kitchen.accent)
