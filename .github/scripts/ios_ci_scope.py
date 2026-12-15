@@ -228,25 +228,44 @@ def check_gating(text: str) -> list:
 
 
 UI_TESTS = Path("ios/ParcoursesUITests")
-TEST_CLASS = re.compile(r"^[^/\n]*\bclass (\w+)\s*:\s*(?:XCTestCase|ParcoursesUITestCase)\b")
-TEST_METHOD = re.compile(r"^\s*(?:@\w+\s+)*func (test\w+)\(")
+PROJECT = Path("ios/project.yml")
+MODIFIERS = r"^\s*(?:(?:@\w+(?:\([^)]*\))?|nonisolated|override|final|public|open|internal)\s+)*"
+TEST_TYPE = re.compile(MODIFIERS + r"(?:(?:private|fileprivate)\s+)?(class|extension) (\w+)\s*[:{]")
+TEST_METHOD = re.compile(MODIFIERS + r"func (test\w*)\(\s*\)")
 TEST_FILTER = re.compile(r"-(only|skip)-testing:(\S+)")
 AUDITS = "ParcoursesUITests/ParcoursesAccessibilityUITests"
-# Événement -> valeur de l'expression qui écarte les audits d'iOS 18 des PR.
+# Seule classe que le schéma Parcourses saute (skippedTests) : les captures App Store, jouées par leur propre schéma.
+SKIPPED_BY_SCHEME = "AppStoreScreenshotTests"
+# Seule expression admise dans la matrice, au texte près : elle n'est pas évaluée. Événement -> sa valeur.
+EXCLUDED_IOS = "${{ github.event_name == 'pull_request' && '18' || 'aucun' }}"
 EVENTS = {"pull_request": "18", "push": "aucun"}
 
 
-def ui_tests() -> set:
-    """Tests UI des sources : « cible/classe/méthode »."""
+def scan_tests(sources: list) -> set:
+    """Tests déclarés dans des sources Swift, classes et extensions : « cible/classe/méthode »."""
     tests = set()
-    for path in sorted(UI_TESTS.rglob("*.swift")):
+    for source in sources:
         test_class = None
-        for line in path.read_text().splitlines():
-            if m := TEST_CLASS.match(line):
-                test_class = m.group(1)
+        for line in source.splitlines():
+            if m := TEST_TYPE.match(line):
+                test_class = m.group(2)
             elif (m := TEST_METHOD.match(line)) and test_class:
                 tests.add(f"{UI_TESTS.name}/{test_class}/{m.group(1)}")
     return tests
+
+
+def check_skipped(project: str) -> list:
+    """Le schéma ne saute que les captures App Store : une autre classe sautée ne tournerait nulle part."""
+    lines = [line for line in project.splitlines() if re.match(r"\s*(?:- )?skippedTests\b", line)]
+    if [line.strip() for line in lines] != [f"skippedTests: [{SKIPPED_BY_SCHEME}]"]:
+        return [f"{PROJECT} : skippedTests attendu une fois, avec {SKIPPED_BY_SCHEME} seule, obtenu {lines}"]
+    return []
+
+
+def ui_tests() -> set:
+    """Tests UI que le schéma Parcourses lance."""
+    tests = scan_tests([path.read_text() for path in sorted(UI_TESTS.rglob("*.swift"))])
+    return {t for t in tests if not t.startswith(f"{UI_TESTS.name}/{SKIPPED_BY_SCHEME}/")}
 
 
 def matrix_entries(text: str, key: str) -> list:
@@ -262,18 +281,21 @@ def matrix_entries(text: str, key: str) -> list:
 
 def matrix_jobs(text: str, event: str) -> list:
     """Jobs app d'un événement, selon les règles de GitHub : exclude, puis include dans l'ordre. Une entrée include
-    complète les combinaisons qui ont ses valeurs d'axes, ou en crée une s'il n'y en a pas."""
+    complète les combinaisons qui ont ses valeurs d'axes, ou en crée une s'il n'y en a pas. Vide si la matrice est
+    illisible ou contient une autre expression que EXCLUDED_IOS."""
     app = "\n".join(blocks(text)["app"])
     axes = {k: re.search(rf"(?m)^ {{8}}{k}: \[(.*)\]$", app) for k in ("ios", "part")}
     if not all(axes.values()):
         return []
     versions, parts = ([v.strip(' "') for v in axes[k].group(1).split(",")] for k in ("ios", "part"))
-    excluded = [
-        (EVENTS[event] if e.get("ios", "").startswith("${{") else e.get("ios"), e.get("part"))
-        for e in matrix_entries(text, "exclude")
-    ]
+    excludes, includes = matrix_entries(text, "exclude"), matrix_entries(text, "include")
+    if any("${{" in v and (k, v) != ("ios", EXCLUDED_IOS) for e in excludes for k, v in e.items()):
+        return []
+    if any("${{" in v for e in includes for v in e.values()):
+        return []
+    excluded = [(EVENTS[event] if e.get("ios") == EXCLUDED_IOS else e.get("ios"), e.get("part")) for e in excludes]
     jobs = [{"ios": v, "part": p} for v in versions for p in parts if (v, p) not in excluded]
-    for entry in matrix_entries(text, "include"):
+    for entry in includes:
         matching = [j for j in jobs if all(j.get(k) == entry[k] for k in ("ios", "part") if k in entry)]
         for job in matching:
             job.update(entry)
@@ -297,12 +319,15 @@ def check_partition(text: str, tests: set) -> list:
     laisserait un job sans test.
     """
     errors = []
+    command = re.search(r"(?m)^ +xcodebuild test-without-building(?:.*\\\n)*.*$", "\n".join(blocks(text)["app"]))
+    if not command or "${{ matrix.tests }}" not in command.group():
+        errors.append("${{ matrix.tests }} n'est pas passé à xcodebuild : chaque job lancerait toute la suite")
     classes = {t.rsplit("/", 1)[0] for t in tests}
     future = {f"{c}/testNouveau" for c in classes} | {"ParcoursesUITests/Nouvelle/testA", "ParcoursesTests/Nouvelle/a"}
     for event in EVENTS:
         jobs = matrix_jobs(text, event)
         if {j.get("ios") for j in jobs} != {"18", "latest"} or any("runner" not in j or "part" not in j for j in jobs):
-            errors.append(f"{event} : matrice du job app illisible, ou job sans runner")
+            errors.append(f"{event} : matrice du job app illisible, expression inattendue, ou job sans runner")
             continue
         for ios in ("18", "latest"):
             for test in sorted(tests | future):
@@ -317,7 +342,8 @@ def check_partition(text: str, tests: set) -> list:
 
 
 def check_partition_rule(text: str, tests: set) -> list:
-    """La vérification elle-même voit un test oublié, joué deux fois, une classe ou un audit renommés, un job en trop."""
+    """La vérification elle-même voit un test oublié, joué deux fois, une classe ou un audit renommés, un job en trop,
+    une autre expression, un filtre non transmis, une classe sautée, et lit toutes les formes de déclaration."""
     menus, done = "ParcoursesUITests/MenusUITests", f"{AUDITS}/testAuditRecipeDone"
     broken = {
         "classe oubliée": (text.replace(f"-only-testing:{menus}\n", "\n"), tests),
@@ -328,15 +354,51 @@ def check_partition_rule(text: str, tests: set) -> list:
         "audit renommé": (text, tests - {done}),
         "job créé sur les PR": (
             text.replace("          - part: audits\n", '          - ios: "18"\n            part: audits\n'), tests),
+        "exclusion constante": (text.replace(EXCLUDED_IOS, "${{ '18' }}"), tests),
+        "exclusion sur un autre événement": (
+            text.replace("== 'pull_request' && '18'", "!= 'workflow_dispatch' && '18'"), tests),
+        "filtre non transmis": (text.replace(" ${{ matrix.tests }}", ""), tests),
+        "filtre en commentaire": (text.replace(" ${{ matrix.tests }}", "\n          # ${{ matrix.tests }}"), tests),
     }
-    return [f"répartition : {name} non vu" for name, (t, c) in broken.items() if not check_partition(t, c)]
+    errors = [f"répartition : {name} non vu" for name, (t, c) in broken.items() if not check_partition(t, c)]
+    errors += [f"répartition : cas « {name} » sans effet" for name, case in broken.items() if case == (text, tests)]
+    for skipped in ("[]", "[AppStoreScreenshotTests, MenusUITests]", "\n  - MenusUITests"):
+        if not check_skipped(f"  skippedTests: {skipped}"):
+            errors.append(f"skippedTests {skipped!r} non vu")
+    return errors + check_scan()
+
+
+def check_scan() -> list:
+    """Formes de déclaration lues ; ni les fonctions privées ni celles à paramètres ne sont des tests XCTest."""
+    source = """
+nonisolated final class A: ParcoursesUITestCase {
+  func testPlain() {}
+  @MainActor func testActor() throws {}
+  nonisolated func testNonisolated() {}
+  override func testOverride() {}
+  @MainActor override final func testBoth() async {}
+  private func testPrivate() {}
+  func testHelper(_ app: Int) {}
+  // func testCommented() {}
+}
+extension A {
+  func testExtension() {}
+}
+@MainActor extension B: Sendable {
+  func testOther() {}
+}
+"""
+    expected = {f"A/test{name}" for name in ("Plain", "Actor", "Nonisolated", "Override", "Both", "Extension")}
+    expected.add("B/testOther")
+    got = {t.removeprefix(f"{UI_TESTS.name}/") for t in scan_tests([source])}
+    return [] if got == expected else [f"lecture des tests Swift : écart {sorted(got ^ expected)}"]
 
 
 def self_test() -> None:
     text = Path(WORKFLOW).read_text()
     tests = ui_tests()
     errors = check_cases() + check_workflow_edits(text) + check_gating(text)
-    errors += check_partition(text, tests) + check_partition_rule(text, tests)
+    errors += check_skipped(PROJECT.read_text()) + check_partition(text, tests) + check_partition_rule(text, tests)
     for error in errors:
         print(f"ÉCHEC : {error}")
     if errors:
