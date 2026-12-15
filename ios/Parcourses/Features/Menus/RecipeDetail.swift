@@ -86,6 +86,12 @@ struct RecipeDetail: View {
               }
             }
           }
+          if header != nil || !cooking {
+            ForEach(entry.recipe.times.chips, id: \.systemImage) { time in
+              Label(time.text, systemImage: time.systemImage)
+                .accessibilityLabel(time.spoken)
+            }
+          }
           Section {
             ForEach(Array(ingredients.enumerated()), id: \.offset) { index, ingredient in
               ingredientRow(index, ingredient)
@@ -355,7 +361,7 @@ struct RecipeDetail: View {
     Section {
       RecipeDoneView(
         ingredients: (progress.checkedIngredients.count, ingredients.count), steps: steps.count,
-        minutes: entry.recipe.totalMinutes
+        minutes: entry.recipe.times.activeMinutes
       )
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier("recipe.finished")

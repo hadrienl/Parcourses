@@ -23,6 +23,8 @@ struct MenuDayView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: Space.s) {
         header(menuDay)
+        RecipeStartBanner(
+          day: day, entries: model.snapshot.entries.filter { $0.calendarId == model.selected }, open: onCook)
         if menuDay.entries.isEmpty {
           FreeEveningCard(detail: menuDay.isToday ? "Rien de prévu aujourd'hui." : "Rien de prévu ce jour-là.")
         }
