@@ -149,7 +149,7 @@ Deno.test("Initialisation : consignes de précision des ingrédients et des éta
       "« une pincée de sel par personne », « tout le cumin », « la moitié du sel »",
       "« saler l'eau de cuisson avec tout le gros sel »",
       "« gros sel » 10 GRM",
-      "les épices, les herbes et le sel de l'eau de cuisson",
+      "Même chose pour les épices, les herbes et l'eau de cuisson",
       "« sel » et « poivre » séparés, pour une portion, avec une unité admise",
       "aucun assaisonnement listé ne manque dans les étapes",
       "saler moins, goûter avant de rectifier, ou ne pas saler ; le poivre reste indiqué dans tous les cas",
