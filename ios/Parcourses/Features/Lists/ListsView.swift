@@ -170,6 +170,7 @@ struct ListsView: View {
       .padding(.top, Space.xs)
     if let menus = menusSnapshot {
       let today = HomeSummary.dayString(now)
+      RecipeStartBanner(day: today, entries: menus.snapshot.entries, open: { navigation?.cook($0) })
       TonightCard(
         dishes: HomeSummary.tonight(in: menus.snapshot, calendarId: menus.selected, day: today),
         onCook: { navigation?.cook($0) }, onMenus: { navigation?.openWeek() },

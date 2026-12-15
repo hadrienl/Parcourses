@@ -110,6 +110,7 @@ extension KitchenChip.Kind {
     if entry.ready { kinds.append(.ready) }
     if entry.shoppingOutdated { kinds.append(.outdated) }
     if cooked { kinds.append(.cooked) }
+    if let days = entry.recipe.times.startDaysBefore { kinds.append(.startAhead(days)) }
     return kinds
   }
 }
