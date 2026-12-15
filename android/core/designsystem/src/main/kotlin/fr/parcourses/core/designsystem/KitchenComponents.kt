@@ -182,8 +182,8 @@ object KitchenIcons {
 }
 
 /**
- * Boutons côte à côte s'ils tiennent chacun sur une ligne, l'un sous l'autre sinon : la décision suit la largeur
- * disponible et la taille du texte, jamais l'échelle seule : un petit écran coupait « Cuisiner » en plein mot dès 110 %.
+ * Boutons côte à côte s'ils tiennent chacun sur une ligne, l'un sous l'autre sinon. La décision suit la largeur
+ * disponible et la taille du texte, jamais l'échelle seule : à 360 dp, « Cuisiner » se coupait dès 110 %.
  * Côte à côte, ils se partagent la largeur à parts égales, ou selon leur libellé si l'un d'eux dépasse sa part.
  */
 @Composable

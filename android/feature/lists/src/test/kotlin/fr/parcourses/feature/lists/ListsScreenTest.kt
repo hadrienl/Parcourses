@@ -49,6 +49,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDateTime
 
 @RunWith(AndroidJUnit4::class)
@@ -415,11 +416,13 @@ class ListsScreenTest {
         rows.zipWithNext { above, below -> assertEquals(above.bottom.value, below.top.value, 0.5f) }
     }
 
-    /** Écran de 360 dp, police à 130 % : les boutons s'empilent plutôt que de couper un mot. */
+    /** Petit écran, police à 140 % : les boutons s'empilent plutôt que de couper un mot. */
     @Test
-    @Config(qualifiers = "w360dp-h1600dp")
+    // Vraies mesures de texte : sans ce mode, chaque caractère fait 1 px et tout tient.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w280dp-h1600dp")
     fun buttonsStackWhenTheyDoNotFit() {
-        show(ListsUiState(isLoaded = true), home = menus(dish("g", "2026-12-09", "Gratin")), fontScale = 1.3f)
+        show(ListsUiState(isLoaded = true), home = menus(dish("g", "2026-12-09", "Gratin")), fontScale = 1.4f)
         val cook = rule.onNodeWithTag(TAG_TONIGHT_COOK).getUnclippedBoundsInRoot()
         val tomorrow = rule.onNodeWithTag(TAG_TONIGHT_TOMORROW).getUnclippedBoundsInRoot()
         assertTrue("$cook puis $tomorrow", tomorrow.top >= cook.bottom)
