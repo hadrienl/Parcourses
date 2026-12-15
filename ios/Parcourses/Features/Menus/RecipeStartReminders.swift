@@ -91,11 +91,12 @@ import UserNotifications
     if allow { _ = try? await center.requestAuthorization(options: [.alert, .sound]) }
   }
 
-  /// `YYYY-MM-DDTHH:MM` en composantes de date locale.
+  /// `YYYY-MM-DDTHH:MM` en composantes de date locale, grégoriennes quel que soit le calendrier de l'appareil.
   nonisolated static func components(_ stamp: String) -> DateComponents? {
     let numbers = stamp.split(whereSeparator: { "-T:".contains($0) }).compactMap { Int($0) }
     guard numbers.count == 5 else { return nil }
     return DateComponents(
-      year: numbers[0], month: numbers[1], day: numbers[2], hour: numbers[3], minute: numbers[4])
+      calendar: Calendar(identifier: .gregorian), year: numbers[0], month: numbers[1], day: numbers[2],
+      hour: numbers[3], minute: numbers[4])
   }
 }

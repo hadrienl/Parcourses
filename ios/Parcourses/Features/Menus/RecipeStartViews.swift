@@ -1,31 +1,34 @@
 import SwiftUI
 
-/// Bandeau des plats à lancer aujourd'hui (#225), sur l'accueil et en tête de la vue jour de la veille : « Pour
-/// demain : Bœuf mariné, à lancer ce soir ». Un appui ouvre la recette.
+/// Bandeau des plats à lancer le jour affiché (#225), sur l'accueil et en tête de la vue jour : « Pour demain : Bœuf
+/// mariné, à lancer ce soir » aujourd'hui, « Pour vendredi : Bœuf mariné » un jour à venir. Un appui ouvre la recette.
 struct RecipeStartBanner: View {
-  let notices: [RecipeStart.Notice]
+  let banner: RecipeStart.Banner?
   let open: (String) -> Void
 
-  init(day: String, entries: [MenuEntry], open: @escaping (MenuEntry) -> Void) {
-    notices = RecipeStart.startsToday(today: day, entries: entries.map(RecipeStart.Entry.init))
+  init(
+    day: String, today: String = RecipeStart.localDay(.now), entries: [MenuEntry],
+    open: @escaping (MenuEntry) -> Void
+  ) {
+    banner = RecipeStart.banner(day: day, today: today, entries: entries.map(RecipeStart.Entry.init))
     self.open = { id in
       if let entry = entries.first(where: { $0.id.uuidString == id }) { open(entry) }
     }
   }
 
   var body: some View {
-    if !notices.isEmpty {
+    if let banner {
       VStack(alignment: .leading, spacing: Space.xs) {
-        Label("À lancer aujourd’hui", systemImage: "moon.stars")
+        Label(banner.title, systemImage: "moon.stars")
           .font(Kitchen.Font.kicker)
           .foregroundStyle(Kitchen.onSaffronContainer)
           .accessibilityAddTraits(.isHeader)
-        ForEach(notices, id: \.entryId) { notice in
+        ForEach(banner.lines, id: \.entryId) { line in
           Button {
-            open(notice.entryId)
+            open(line.entryId)
           } label: {
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-              Text(notice.banner)
+              Text(line.text)
                 .font(.body.weight(.semibold))
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -38,7 +41,7 @@ struct RecipeStartBanner: View {
           }
           .buttonStyle(.plain)
           .accessibilityHint("Ouvre la recette")
-          .accessibilityIdentifier("recipeStart.\(notice.entryId)")
+          .accessibilityIdentifier("recipeStart.\(line.entryId)")
         }
       }
       .padding(Space.m)

@@ -191,9 +191,12 @@ nonisolated enum RecipeStart {
 
   /// « demain » si le repas est le lendemain de `from`, sinon le jour de la semaine (« jeudi »).
   static func mealDayText(from: String, meal: String) -> String {
-    if addDays(from, 1) == meal { return "demain" }
-    guard let date = day(meal) else { return meal }
-    return weekdays[calendar.component(.weekday, from: date) - 1]
+    addDays(from, 1) == meal ? "demain" : weekday(meal)
+  }
+
+  /// Jour de la semaine (« jeudi ») ; la date telle quelle si elle est illisible.
+  private static func weekday(_ date: String) -> String {
+    day(date).map { weekdays[calendar.component(.weekday, from: $0) - 1] } ?? date
   }
 
   /// Plat du calendrier vu par le rappel.
@@ -254,6 +257,33 @@ nonisolated enum RecipeStart {
     entries.compactMap(notice).filter { $0.startDate == today }
   }
 
+  /// Bandeau d'un jour affiché : son titre, et le texte de chaque plat à lancer ce jour-là.
+  struct Banner: Equatable, Sendable {
+    let title: String
+    /// Texte par plat, dans l'ordre reçu.
+    let lines: [Line]
+
+    struct Line: Equatable, Sendable {
+      let entryId: String
+      let text: String
+    }
+  }
+
+  /// Bandeau de `day`, vu `today`. « Ce soir » et « demain » ne valent que pour aujourd'hui : un jour à venir (vue jour)
+  /// nomme le jour du repas. `nil` pour un jour passé ou sans plat à lancer.
+  static func banner(day: String, today: String, entries: [Entry]) -> Banner? {
+    guard day >= today else { return nil }
+    let notices = startsToday(today: day, entries: entries)
+    guard !notices.isEmpty else { return nil }
+    if day == today {
+      return Banner(
+        title: "À lancer aujourd’hui", lines: notices.map { Banner.Line(entryId: $0.entryId, text: $0.banner) })
+    }
+    let lines = entries.filter { entry in notices.contains { $0.entryId == entry.entryId } }
+      .map { Banner.Line(entryId: $0.entryId, text: "Pour \(weekday($0.date)) : \($0.name)") }
+    return Banner(title: "À lancer ce jour-là", lines: lines)
+  }
+
   /// Rappels à programmer : à 18 h le jour du lancement, seulement s'il est encore à venir (`now`, heure locale
   /// `YYYY-MM-DDTHH:MM`). Triés par déclenchement puis ordre reçu ; au plus 20.
   static func startReminders(now: String, entries: [Entry]) -> [Reminder] {
@@ -274,9 +304,12 @@ nonisolated enum RecipeStart {
       .map(\.1)
   }
 
-  /// Heure locale `YYYY-MM-DDTHH:MM` d'un instant, pour `startReminders`.
+  /// Heure locale `YYYY-MM-DDTHH:MM` d'un instant, pour `startReminders`. Comptée en grégorien dans le fuseau de
+  /// `local`, même si l'appareil utilise un autre calendrier (bouddhiste, japonais…).
   static func localStamp(_ date: Date, calendar local: Calendar = .current) -> String {
-    let c = local.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+    var gregorian = Calendar(identifier: .gregorian)
+    gregorian.timeZone = local.timeZone
+    let c = gregorian.dateComponents([.year, .month, .day, .hour, .minute], from: date)
     return String(format: "%04d-%02d-%02dT%02d:%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0)
   }
 

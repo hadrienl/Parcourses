@@ -136,4 +136,30 @@ struct RecipeTimesTests {
     #expect(RecipeStart.localStamp(instant, calendar: calendar) == "2026-12-14T18:30")
     #expect(RecipeStart.localDay(instant, calendar: calendar) == "2026-12-14")
   }
+
+  /// iPhone réglé sur le calendrier bouddhiste : l'année reste grégorienne, sinon tous les rappels semblent passés.
+  @Test func localStampStaysGregorian() throws {
+    var calendar = Calendar(identifier: .buddhist)
+    calendar.timeZone = try #require(TimeZone(identifier: "Europe/Paris"))
+    let instant = try #require(ISO8601DateFormatter().date(from: "2026-12-14T17:30:00Z"))
+    #expect(RecipeStart.localStamp(instant, calendar: calendar) == "2026-12-14T18:30")
+    #expect(RecipeStartReminders.components("2026-12-14T18:00")?.calendar?.identifier == .gregorian)
+  }
+
+  /// Vue jour : « aujourd'hui », « demain » et « ce soir » seulement pour le jour en cours.
+  @Test func bannerNamesTheDayShown() {
+    let entries = [
+      RecipeStart.Entry(
+        entryId: "a", date: "2026-12-18", name: "Bœuf mariné",
+        times: RecipeTimes(prepTime: nil, cookTime: nil, totalTime: "PT12H"))
+    ]
+    let today = RecipeStart.banner(day: "2026-12-17", today: "2026-12-17", entries: entries)
+    #expect(today?.title == "À lancer aujourd’hui")
+    #expect(today?.lines.map(\.text) == ["Pour demain : Bœuf mariné, à lancer ce soir"])
+    let ahead = RecipeStart.banner(day: "2026-12-17", today: "2026-12-14", entries: entries)
+    #expect(ahead?.title == "À lancer ce jour-là")
+    #expect(ahead?.lines == [.init(entryId: "a", text: "Pour vendredi : Bœuf mariné")])
+    #expect(RecipeStart.banner(day: "2026-12-17", today: "2026-12-18", entries: entries) == nil)
+    #expect(RecipeStart.banner(day: "2026-12-16", today: "2026-12-14", entries: entries) == nil)
+  }
 }
