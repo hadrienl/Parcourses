@@ -43,8 +43,13 @@ struct RecipeHeader: View {
       in: RoundedRectangle(cornerRadius: Kitchen.Radius.card, style: .continuous))
   }
 
+  /// Puces de temps et de parts : à la suite, repliées à la ligne quand la largeur manque ; une par ligne aux tailles
+  /// d'accessibilité (#225).
   private var chips: some View {
-    VStack(alignment: .leading, spacing: Space.xs) {
+    let layout =
+      typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs)) : AnyLayout(ChipFlowLayout(spacing: Space.xs))
+    return layout {
       ForEach(entry.recipe.times.chips, id: \.systemImage) { time in
         chip(time.text, systemImage: time.systemImage, spoken: time.spoken, emphasized: time.emphasized)
       }
@@ -78,6 +83,42 @@ struct RecipeHeader: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(spoken ?? text)
     .accessibilityAddTraits(.isStaticText)
+  }
+}
+
+/// Puces à la suite, repliées à la ligne quand la largeur manque. Une puce plus large que la ligne passe sur plusieurs
+/// lignes de texte.
+struct ChipFlowLayout: Layout {
+  let spacing: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let frames = frames(width: proposal.width ?? .infinity, subviews: subviews)
+    return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    for (subview, frame) in zip(subviews, frames(width: bounds.width, subviews: subviews)) {
+      subview.place(
+        at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+    }
+  }
+
+  private func frames(width: CGFloat, subviews: Subviews) -> [CGRect] {
+    var origin = CGPoint.zero
+    var lineHeight: CGFloat = 0
+    return subviews.map { subview in
+      var size = subview.sizeThatFits(.unspecified)
+      if size.width > width { size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+      if origin.x > 0, origin.x + size.width > width {
+        origin = CGPoint(x: 0, y: origin.y + lineHeight + spacing)
+        lineHeight = 0
+      }
+      defer {
+        origin.x += size.width + spacing
+        lineHeight = max(lineHeight, size.height)
+      }
+      return CGRect(origin: origin, size: size)
+    }
   }
 }
 
