@@ -20,7 +20,7 @@ nonisolated final class RootTabsUITests: ParcoursesUITestCase {
     let week = app.descendants(matching: .any)["menusWeek"]
     XCTAssertTrue(week.waitForExistence(timeout: 15))
     let title = week.descendants(matching: .any).matching(
-      NSPredicate(format: "identifier BEGINSWITH 'menusDay.' AND label CONTAINS %@", "ce soir")
+      NSPredicate(format: "identifier BEGINSWITH 'menusDay.' AND label CONTAINS %@", "aujourd'hui")
     ).firstMatch
     reveal(title, in: app)
     title.tap()

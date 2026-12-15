@@ -279,7 +279,7 @@ struct MenusView: View {
   private func daySection(_ day: MenuDay) -> some View {
     VStack(alignment: .leading, spacing: Space.xs) {
       NavigationLink(value: MenuDayRoute(day: day.id)) {
-        // Texte agrandi : « CE SOIR » passe sous le jour, qui se coupait en plein mot (« Ven-dredi », AX5).
+        // Texte agrandi : « AUJOURD'HUI » passe sous le jour, qui se coupait en plein mot (« Ven-dredi », AX5).
         let layout =
           typeSize.isAccessibilitySize
           ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
@@ -289,7 +289,7 @@ struct MenusView: View {
             Text(MenuWeek.dayTitle(day.date))
               .font(Kitchen.Font.dayTitle)
               .foregroundStyle(Kitchen.ink)
-            if day.isToday { KitchenKicker(text: "Ce soir") }
+            if day.isToday { KitchenKicker(text: "Aujourd'hui") }
           }
           .frame(maxWidth: .infinity, alignment: .leading)
           Image(systemName: "chevron.right")
@@ -305,7 +305,9 @@ struct MenusView: View {
       .accessibilityHint("Ouvre la journée")
       .accessibilityAddTraits([.isHeader, .isButton])
       .accessibilityIdentifier("menusDay.\(day.id)")
-      if day.entries.isEmpty { FreeEveningCard() }
+      if day.entries.isEmpty {
+        FreeEveningCard(detail: day.isToday ? "Rien de prévu aujourd'hui." : "Rien de prévu ce jour-là.")
+      }
       ForEach(day.entries) { entry in
         Button {
           navigation.menusRecipe = entry.id
@@ -323,7 +325,7 @@ struct MenusView: View {
 
   private func dayLabel(_ day: MenuDay) -> String {
     var parts = [MenuWeek.fullName(day.date)]
-    if day.isToday { parts.append("ce soir") }
+    if day.isToday { parts.append("aujourd'hui") }
     parts.append(day.entries.isEmpty ? "soirée libre" : MenuWeek.dishCount(day.entries.count))
     return parts.joined(separator: ", ")
   }

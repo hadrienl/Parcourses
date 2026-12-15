@@ -48,9 +48,9 @@ struct RecipeBookIndexTests {
     let items = RecipeBookIndex.items(
       [
         Self.entry("Ancienne", "2026-11-01"), Self.entry("Récente", "2026-12-08"), Self.entry("Demain", "2026-12-11"),
-        Self.entry("Ce soir", "2026-12-10"),
+        Self.entry("Curry", "2026-12-10"),
       ], cooked: [], today: "2026-12-10")
-    #expect(items.map(\.entry.recipe.name) == ["Ce soir", "Demain", "Récente", "Ancienne"])
+    #expect(items.map(\.entry.recipe.name) == ["Curry", "Demain", "Récente", "Ancienne"])
   }
 
   @Test func filtersKeepTheMatchingRecipes() {
@@ -100,7 +100,7 @@ struct RecipeBookIndexTests {
     }
     #expect(
       tag([Self.entry("A", "2026-12-10", ready: true)], [])
-        == RecipeBookTag(text: "Ce soir", spoken: "prévue ce soir", kind: .ready))
+        == RecipeBookTag(text: "Aujourd'hui", spoken: "prévue aujourd'hui", kind: .ready))
     #expect(
       tag([Self.entry("A", "2026-12-11")], [])
         == RecipeBookTag(text: "Ven.", spoken: "prévue vendredi", kind: .toBuy))
@@ -120,6 +120,6 @@ struct RecipeBookIndexTests {
     let tag = RecipeBookIndex.tag(item, today: "2026-12-10", calendar: Self.paris)
     #expect(
       RecipeBookIndex.spoken(item, tag: tag)
-        == "Curry, 35 minutes, 4 parts, prévue ce soir, prête à cuisiner, déjà cuisinée")
+        == "Curry, 35 minutes, 4 parts, prévue aujourd'hui, prête à cuisiner, déjà cuisinée")
   }
 }
