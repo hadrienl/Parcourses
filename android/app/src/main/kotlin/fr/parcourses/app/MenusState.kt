@@ -56,12 +56,21 @@ internal fun JsonObject.toMenuEntry(): MenuEntry? {
     )
 }
 
+internal fun JsonObject.menuEntries(): List<MenuEntry> = rows("entries").mapNotNull { it.toMenuEntry() }
+
+/** Plats que l'accueil peut montrer : à une semaine près. Leurs photos sont préparées hors du fil principal. */
+private fun JsonObject.nearEntries(): List<MenuEntry> {
+    val days = LocalDate.now().let { it.minusWeeks(1).toString()..it.plusWeeks(1).toString() }
+    return menuEntries().filter { it.date in days }
+}
+
 /** État du calendrier, isolé du rendu ; le cache est propre au compte et purgé à la déconnexion. */
 internal class MenusState(
     private val gateway: RemoteGateway?,
     private val cache: SharedPreferences,
     private val prepareList: suspend (String) -> Unit,
     private val scheduleReminders: (List<RecipeStart.Entry>) -> Unit = {},
+    private val preparePhotos: suspend (List<MenuEntry>) -> Unit = {},
 ) {
     var snapshot by mutableStateOf(JsonObject(emptyMap()))
     var selectedId by mutableStateOf("")
@@ -90,7 +99,7 @@ internal class MenusState(
         get() = snapshot.rows("calendars")
 
     /** Plats de tous les calendriers, typés (accueil, menus). Recalculés à chaque nouvel instantané. */
-    val entries by derivedStateOf { snapshot.rows("entries").mapNotNull { it.toMenuEntry() } }
+    val entries by derivedStateOf { snapshot.menuEntries() }
 
     /** Plat de l'instantané courant par son identifiant, pour la fiche recette. */
     fun entryJson(id: String): JsonObject? = snapshot.rows("entries").find { it.text("id") == id }
@@ -122,13 +131,19 @@ internal class MenusState(
                 // Autre compte : tout est reprogrammé. Le même compte reconnecté après une purge a un état neuf
                 // (voir `rememberMenusState`), donc tout est reprogrammé aussi.
                 scheduledReminders = null
-                snapshot =
+                // Compte précédent effacé de l'écran avant toute attente.
+                snapshot = JsonObject(emptyMap())
+                val cached =
                     runCatching {
                         Json.parseToJsonElement(cache.getString(id, "{}")!!) as JsonObject
                     }.getOrDefault(JsonObject(emptyMap()))
+                preparePhotos(cached.nearEntries())
+                snapshot = cached
                 selectedId = calendars.firstOrNull()?.text("id").orEmpty()
             }
-            snapshot = gateway.menusRequest("snapshot", buildJsonObject {})
+            val received = gateway.menusRequest("snapshot", buildJsonObject {})
+            preparePhotos(received.nearEntries())
+            snapshot = received
             cache.edit().putString(id, snapshot.toString()).apply()
             // Calendrier complet reçu : les repas supprimés perdent leurs coches.
             progress.prune(snapshot.rows("entries").map { it.text("id") }.toSet())

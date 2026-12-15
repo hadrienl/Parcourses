@@ -270,6 +270,21 @@ class ScreenshotTest {
             fontScale = 2f,
         ) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onMenus = {}, home = withMenus) }
 
+    /** Petit écran (360 dp), police un peu agrandie : les boutons ne coupent aucun mot. */
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xxhdpi")
+    fun homeNarrow() =
+        capture("home-360", fontScale = 1f) {
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onMenus = {}, home = withMenus)
+        }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xxhdpi")
+    fun homeNarrowEnlarged() =
+        capture("home-360-130", fontScale = 1.3f) {
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onMenus = {}, home = withMenus)
+        }
+
     /** Un plat de demain à lancer ce soir (#225) : bandeau en tête, et rien de prévu aujourd'hui. */
     private val startingToday =
         HomeUi(

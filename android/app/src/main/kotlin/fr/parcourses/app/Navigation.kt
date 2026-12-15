@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.data.sharing.InviteErrorKind
 import fr.parcourses.core.data.sharing.SharingFailure
 import fr.parcourses.core.data.sync.AccountKind
+import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.feature.lists.HomeMenusUi
 import fr.parcourses.feature.lists.HomeUi
 import fr.parcourses.feature.lists.InvitationLinkRoute
@@ -82,12 +84,25 @@ fun ParcoursesNavHost(
         menus.openOn(day)
         showsMenus = true
     }
+    val deletion by container.accountDeletion.state.collectAsState()
+    val signOutFlow = remember(container) { container.accountSignOut?.state ?: NoSignOut }
+    val signOut by signOutFlow.collectAsState()
+    // Rappel « à lancer la veille » : la question vient aussi de l'accueil, qui programme les rappels. Mêmes conditions
+    // qu'iOS (`RootView`) : compte e-mail connecté, pas de déconnexion en cours, menus reçus.
+    val rootAccount by container.accountSession.state.collectAsState(AccountState())
+    val canAskReminders =
+        rootAccount.kind == AccountKind.Email && !rootAccount.needsSignIn && signOut != AccountSignOutState.Running &&
+            deletion != AccountDeletionState.Running
+    val pendingReminders by remember(menus) {
+        derivedStateOf { RecipeStart.startReminders(LocalDateTime.now(), menus.startEntries).isNotEmpty() }
+    }
     if (showsMenus) {
         MenusDialog(menus, onClose = { showsMenus = false }, onOpenList = { id ->
             showsMenus = false
             backStack.openListFromLists(id)
         })
     }
+    RecipeStartPermissionPrompt(pending = canAskReminders && pendingReminders)
     cooking?.let { id ->
         // Plat retiré du calendrier entre-temps : la feuille se ferme.
         val entry = menus.entryJson(id)
@@ -100,9 +115,6 @@ fun ParcoursesNavHost(
     // Clé de session illisible : pastille sur À propos, qui propose de réinitialiser la session (#51).
     val sessionStuckFlow = remember(container) { container.sessionMaintenance?.isSessionStorageStuck ?: NotStuck }
 
-    val deletion by container.accountDeletion.state.collectAsState()
-    val signOutFlow = remember(container) { container.accountSignOut?.state ?: NoSignOut }
-    val signOut by signOutFlow.collectAsState()
     // Purge en échec au moins 3 fois (#129) : l'alerte de la déconnexion propose de libérer de l'espace et d'écrire.
     val blockedPurgeFlow = remember(container) { container.accountSession.blockedPurge }
     val blockedPurge by blockedPurgeFlow.collectAsState(initial = null)
@@ -251,7 +263,8 @@ fun ParcoursesNavHost(
                     LaunchedEffect(email, account.email, menus, lifecycle) {
                         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                             now = LocalDateTime.now()
-                            if (email) menus.reload()
+                            // Au retour sur l'écran, puis à chaque descente de la synchronisation.
+                            if (email) container.pulls.collect { menus.reload() }
                         }
                     }
                     val home =

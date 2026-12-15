@@ -119,7 +119,9 @@ object Kitchen {
 
         /** Pastille d'un jour de la bande de la semaine (`photo.weekStrip`). */
         val weekStrip = 24.dp
-        val weekDayMinWidth = 44.dp
+
+        /** 48 dp : cible tactile d'Android (44 pt sur iOS). */
+        val weekDayMinWidth = 48.dp
         val weekDayMinHeight = 72.dp
 
         /** Illustration de l'en-tête d'accueil (`illustration.size.home`). */

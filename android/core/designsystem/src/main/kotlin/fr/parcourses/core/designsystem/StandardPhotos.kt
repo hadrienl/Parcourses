@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import fr.parcourses.core.categorizer.matchStandardPhoto
 import java.io.IOException
@@ -169,6 +170,25 @@ object DishPhotos {
             .distinctBy { it.key }
             .take(LIMIT)
             .toList()
+
+    /**
+     * Lit le catalogue et décode les photos des vignettes de l'accueil, à leurs deux tailles. À appeler hors du fil
+     * principal avant d'afficher les plats : la composition trouve alors tout en mémoire.
+     */
+    fun prepare(
+        context: Context,
+        density: Density,
+        dishes: List<List<String>>,
+    ) {
+        val sides = listOf(Kitchen.Metrics.tonight, Kitchen.Metrics.weekStrip)
+        for (photos in dishes.map { photos(it) }) {
+            photos.zip(compositeLayouts[photos.size].orEmpty()) { photo, place ->
+                sides.forEach { side ->
+                    StandardPhotoLoader.image(context, photo.key, with(density) { (side * place.size).roundToPx() })
+                }
+            }
+        }
+    }
 
     /** « Ingrédients principaux : courgettes, emmental râpé, œufs » ; `null` sans photo. */
     fun spoken(photos: List<DishPhoto>): String? =

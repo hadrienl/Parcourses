@@ -360,7 +360,7 @@ internal fun ListRow(
     val subtitle = subtitle(list)
     val capabilities = SharingDecisions.roleCapabilities(list.role)
     val rowLabel = rowLabel(list, subtitle)
-    Column(Modifier.fillMaxWidth().clip(shape).background(colors.card)) {
+    Column(Modifier.fillMaxWidth().testTag("$TAG_LIST_ROW.${list.id}").clip(shape).background(colors.card)) {
         if (divider) HorizontalDivider(Modifier.padding(start = TicketDimens.spaceM), color = colors.divider)
         Row(
             modifier =
@@ -421,6 +421,7 @@ internal const val TAG_SIGN_IN = "lists-sign-in"
 internal const val TAG_ABOUT = "about"
 internal const val TAG_ABOUT_BADGE = "about-badge"
 internal const val TAG_LISTS = "lists"
+internal const val TAG_LIST_ROW = "listRow"
 internal const val TAG_MENUS_BUTTON = "menusCalendar"
 internal const val TAG_NAME_FIELD = "nameField"
 internal const val TAG_CONFIRM_NAME = "confirmName"

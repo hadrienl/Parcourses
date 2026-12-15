@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.parcourses.core.designsystem.DishChips
@@ -56,26 +58,41 @@ import java.time.LocalDateTime
 // Composants de l'accueil, direction « Marché » (#202, lot 2 ; Android #226). Noms repris de `kitchen.components`,
 // communs à iOS et Android.
 
-/** En-tête : salutation, date du jour en titre, illustration décorative (masquée en très grand texte). */
+/**
+ * En-tête : salutation, date du jour en titre, illustration décorative. L'illustration s'efface en très grand texte, ou
+ * dès qu'un mot de la date serait coupé à côté d'elle (petit écran, texte agrandi).
+ */
 @Composable
 fun HomeHeader(
     now: LocalDateTime,
     modifier: Modifier = Modifier,
 ) {
     val colors = Kitchen.colors
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(HomeSummary.greeting(now.hour), style = Kitchen.Type.greeting, color = colors.inkMuted)
-            Text(
-                HomeSummary.dateTitle(now.toLocalDate()),
-                style = Kitchen.Type.dateTitle,
-                color = colors.ink,
-                modifier = Modifier.semantics { heading() }.testTag(TAG_HOME_DATE),
-            )
-        }
-        // `kitchen.illustration.largeText` : masquée en très grand texte.
-        if (!isLargeText()) {
-            KitchenIllustration(KitchenIllustrations.Home, Modifier.width(Kitchen.Metrics.homeIllustration))
+    val illustrated = !isLargeText()
+    Layout(
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(HomeSummary.greeting(now.hour), style = Kitchen.Type.greeting, color = colors.inkMuted)
+                Text(
+                    HomeSummary.dateTitle(now.toLocalDate()),
+                    style = Kitchen.Type.dateTitle,
+                    color = colors.ink,
+                    modifier = Modifier.semantics { heading() }.testTag(TAG_HOME_DATE),
+                )
+            }
+            if (illustrated) {
+                KitchenIllustration(KitchenIllustrations.Home, Modifier.width(Kitchen.Metrics.homeIllustration))
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+    ) { measurables, constraints ->
+        val beside = constraints.maxWidth - (Kitchen.Metrics.homeIllustration + TicketDimens.spaceS).roundToPx()
+        val fits = illustrated && measurables.first().minIntrinsicWidth(Constraints.Infinity) <= beside
+        val title = measurables.first().measure(Constraints.fixedWidth(if (fits) beside else constraints.maxWidth))
+        val picture = if (fits) measurables.last().measure(Constraints()) else null
+        layout(constraints.maxWidth, maxOf(title.height, picture?.height ?: 0)) {
+            title.placeRelative(0, 0)
+            picture?.placeRelative(constraints.maxWidth - picture.width, 0)
         }
     }
 }
@@ -97,14 +114,14 @@ fun TonightCard(
         val dish = dishes.firstOrNull()
         if (dish != null) {
             TonightDish(dish, others = dishes.drop(1))
-            KitchenButtonRow { buttonModifier ->
+            KitchenButtonRow {
                 KitchenButton(
                     "Cuisiner",
                     onClick = { onCook(dish) },
                     icon = KitchenIcons.cook,
-                    modifier = buttonModifier.testTag(TAG_TONIGHT_COOK),
+                    modifier = Modifier.testTag(TAG_TONIGHT_COOK),
                 )
-                TomorrowButton(onTomorrow, buttonModifier)
+                TomorrowButton(onTomorrow)
             }
         } else {
             Column(
@@ -119,14 +136,13 @@ fun TonightCard(
                     color = colors.inkMuted,
                 )
             }
-            KitchenButtonRow { buttonModifier ->
+            KitchenButtonRow {
                 KitchenButton(
                     "Voir les menus",
                     onClick = onMenus,
                     kind = KitchenButtonKind.Tonal,
-                    modifier = buttonModifier,
                 )
-                TomorrowButton(onTomorrow, buttonModifier)
+                TomorrowButton(onTomorrow)
             }
         }
     }
@@ -167,22 +183,20 @@ private fun TonightDish(
 }
 
 @Composable
-private fun TomorrowButton(
-    onTomorrow: () -> Unit,
-    modifier: Modifier,
-) {
+private fun TomorrowButton(onTomorrow: () -> Unit) {
     KitchenButton(
         "Demain",
         onClick = onTomorrow,
         kind = KitchenButtonKind.Tonal,
-        modifier = modifier.testTag(TAG_TONIGHT_TOMORROW),
+        modifier = Modifier.testTag(TAG_TONIGHT_TOMORROW),
     )
 }
 
 /**
  * Bande des sept jours de la semaine en cours. Aujourd'hui en accent ; un jour avec un plat porte la vignette ronde de
  * son premier plat, un jour vide un cercle en pointillé. Un appui ouvre le jour. Chaque jour prend un septième de la
- * largeur, et davantage quand son texte grandit : la bande défile alors.
+ * largeur, et 48 dp au moins, davantage quand son texte grandit : la bande défile alors, aujourd'hui en vue. Les zones
+ * d'appui se touchent ; l'écart de 4 dp n'est que dessiné.
  */
 @Composable
 fun WeekStrip(
@@ -193,22 +207,22 @@ fun WeekStrip(
     val colors = Kitchen.colors
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier.fillMaxWidth().padding(vertical = TicketDimens.spaceXs).testTag(TAG_WEEK_STRIP)) {
-        val spacing = 4.dp
         val minCell = Kitchen.Metrics.weekDayMinWidth * fontScale
-        val cell = maxOf(minCell, (maxWidth - spacing * (WEEK_DAYS - 1)) / WEEK_DAYS)
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(spacing),
-        ) {
+        val cell = maxOf(minCell, maxWidth / WEEK_DAYS)
+        // Aujourd'hui au milieu de la partie visible quand la bande défile (dimanche, petit écran, grand texte).
+        val start = cell * days.indexOfFirst { it.isToday } - (maxWidth - cell) / 2
+        val scroll = rememberScrollState(with(LocalDensity.current) { start.roundToPx() }.coerceAtLeast(0))
+        Row(Modifier.horizontalScroll(scroll)) {
             days.forEach { day ->
                 val shape = RoundedCornerShape(16.dp)
                 Column(
                     Modifier
                         .width(cell)
                         .heightIn(min = Kitchen.Metrics.weekDayMinHeight)
+                        .clickable(role = Role.Button, onClickLabel = "Ouvrir la journée") { onDay(day.id) }
+                        .padding(horizontal = 2.dp)
                         .clip(shape)
                         .background(if (day.isToday) colors.accent else Color.Transparent)
-                        .clickable(role = Role.Button, onClickLabel = "Ouvrir la journée") { onDay(day.id) }
                         .padding(vertical = 6.dp, horizontal = 2.dp)
                         .testTag("$TAG_WEEK_DAY.${day.id}")
                         .clearAndSetSemantics { contentDescription = weekDayLabel(day) },

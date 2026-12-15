@@ -24,10 +24,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.model.RecipeStart
 import java.util.Locale
@@ -179,23 +181,42 @@ object KitchenIcons {
         @Composable get() = painterResource(R.drawable.ic_kitchen_moon)
 }
 
-/** Deux boutons côte à côte, l'un sous l'autre en très grand texte. */
+/**
+ * Boutons côte à côte s'ils tiennent chacun sur une ligne, l'un sous l'autre sinon : la décision suit la largeur
+ * disponible et la taille du texte, jamais l'échelle seule (un petit écran coupait « Cuisiner » en plein mot dès 110 %).
+ * Côte à côte, ils se partagent la largeur à parts égales, ou selon leur libellé si l'un d'eux dépasse sa part.
+ */
 @Composable
 fun KitchenButtonRow(
     modifier: Modifier = Modifier,
-    content: @Composable (Modifier) -> Unit,
+    content: @Composable () -> Unit,
 ) {
-    if (isLargeText()) {
-        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs)) {
-            content(Modifier.fillMaxWidth())
-        }
-    } else {
-        Row(
-            modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
-        ) {
-            content(Modifier.weight(1f))
+    Layout(content, modifier.fillMaxWidth()) { measurables, constraints ->
+        val gap = TicketDimens.spaceXs.roundToPx()
+        val room = constraints.maxWidth - gap * (measurables.size - 1)
+        val wanted = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val stacked = wanted.sum() > room
+        val share = room / measurables.size.coerceAtLeast(1)
+        val widths =
+            when {
+                stacked -> wanted.map { constraints.maxWidth }
+                wanted.all { it <= share } -> wanted.map { share }
+                else -> wanted.map { it + (room - wanted.sum()) / measurables.size }
+            }
+        val buttons = measurables.zip(widths) { button, width -> button.measure(Constraints.fixedWidth(width)) }
+        val height =
+            if (stacked) buttons.sumOf { it.height } + gap * (buttons.size - 1) else buttons.maxOfOrNull { it.height } ?: 0
+        layout(constraints.maxWidth, height) {
+            var offset = 0
+            buttons.forEach { button ->
+                if (stacked) {
+                    button.placeRelative(0, offset)
+                    offset += button.height + gap
+                } else {
+                    button.placeRelative(offset, (height - button.height) / 2)
+                    offset += button.width + gap
+                }
+            }
         }
     }
 }

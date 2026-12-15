@@ -45,6 +45,10 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import androidx.compose.ui.unit.Density
+import fr.parcourses.core.designsystem.DishPhotos
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -90,17 +94,14 @@ internal fun MenusDialog(
             MenuTimeline(state, padding, onOpenList)
         }
         MenuDialogs(state, onOpenList)
-        RecipeStartPermissionPrompt(
-            pending = RecipeStart.startReminders(java.time.LocalDateTime.now(), state.startEntries).isNotEmpty(),
-        )
         state.detail?.let { RecipeDetailSheet(it, state.progress) { state.detail = null } }
     }
 }
 
 /**
- * État des menus partagé par l'accueil et l'écran Menus. Un compte e-mail
- * reconnecté ([emailAccount]) reçoit un état neuf : les plats du compte précédent ne sont pas gardés en mémoire, et les
- * rappels « à lancer la veille », annulés à la déconnexion, sont reprogrammés (#225).
+ * État des menus partagé par l'accueil et l'écran Menus. Un compte e-mail reconnecté ([emailAccount]) reçoit un état
+ * neuf : les plats du compte précédent ne sont pas gardés en mémoire, et les rappels « à lancer la veille », annulés à
+ * la déconnexion, sont reprogrammés (#225).
  */
 @Composable
 internal fun rememberMenusState(
@@ -110,9 +111,19 @@ internal fun rememberMenusState(
 ): MenusState {
     val context = LocalContext.current
     return remember(gateway, emailAccount) {
-        MenusState(gateway, context.getSharedPreferences("menus", 0), prepareList) { entries ->
-            RecipeStartReminders.schedule(context.applicationContext, entries)
-        }
+        val app = context.applicationContext
+        val density = Density(app)
+        MenusState(
+            gateway,
+            context.getSharedPreferences("menus", 0),
+            prepareList,
+            scheduleReminders = { entries -> RecipeStartReminders.schedule(app, entries) },
+            preparePhotos = { entries ->
+                withContext(Dispatchers.Default) {
+                    DishPhotos.prepare(app, density, entries.map { it.recipe.ingredients })
+                }
+            },
+        )
     }
 }
 

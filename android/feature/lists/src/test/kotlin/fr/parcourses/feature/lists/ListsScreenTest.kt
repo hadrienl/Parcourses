@@ -1,5 +1,10 @@
 package fr.parcourses.feature.lists
 
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -62,8 +67,11 @@ class ListsScreenTest {
         onAbout: (() -> Unit)? = null,
         aboutNeedsAttention: Boolean = false,
         home: HomeUi = HomeUi(now = evening),
+        fontScale: Float = 1f,
     ) {
         rule.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
             ParcoursesTheme {
                 ListsScreen(
                     state = state,
@@ -76,6 +84,7 @@ class ListsScreenTest {
                     aboutNeedsAttention = aboutNeedsAttention,
                     home = home,
                 )
+            }
             }
         }
     }
@@ -395,6 +404,32 @@ class ListsScreenTest {
         show(ListsUiState(isLoaded = true), home = menus(marinade))
         rule.onNodeWithText("Pour demain : Bœuf mariné, à lancer ce soir").performClick()
         assertEquals(listOf("m"), cooked)
+    }
+
+    /** « Mes listes » est une seule carte : ses lignes se touchent (#239). */
+    @Test
+    @Config(qualifiers = "w411dp-h1600dp")
+    fun listRowsTouchEachOther() {
+        show(ListsUiState(lists = lists, isLoaded = true))
+        val rows = lists.map { rule.onNodeWithTag("$TAG_LIST_ROW.${it.id}").getUnclippedBoundsInRoot() }
+        rows.zipWithNext { above, below -> assertEquals(above.bottom.value, below.top.value, 0.5f) }
+    }
+
+    /** Écran de 360 dp, police à 130 % : les boutons s'empilent plutôt que de couper un mot. */
+    @Test
+    @Config(qualifiers = "w360dp-h1600dp")
+    fun buttonsStackWhenTheyDoNotFit() {
+        show(ListsUiState(isLoaded = true), home = menus(dish("g", "2026-12-09", "Gratin")), fontScale = 1.3f)
+        val cook = rule.onNodeWithTag(TAG_TONIGHT_COOK).getUnclippedBoundsInRoot()
+        val tomorrow = rule.onNodeWithTag(TAG_TONIGHT_TOMORROW).getUnclippedBoundsInRoot()
+        assertTrue("$cook puis $tomorrow", tomorrow.top >= cook.bottom)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1600dp")
+    fun weekDaysAreFullTouchTargets() {
+        show(ListsUiState(isLoaded = true), home = menus(dish("g", "2026-12-09", "Gratin")))
+        rule.onNodeWithTag("$TAG_WEEK_DAY.2026-12-09").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
     }
 
     @Test

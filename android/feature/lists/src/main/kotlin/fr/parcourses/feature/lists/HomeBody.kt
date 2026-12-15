@@ -2,9 +2,12 @@ package fr.parcourses.feature.lists
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,6 +31,15 @@ import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.kitchenCard
 import java.time.LocalDateTime
+
+/**
+ * Écart au-dessus d'un bloc de l'accueil. Porté par chaque bloc et non par la colonne : les lignes de « Mes listes » se
+ * touchent, elles forment une seule carte.
+ */
+private val blockSpacing = Modifier.padding(top = TicketDimens.spaceS)
+
+/** Écart au-dessus d'un titre de section. */
+private val sectionSpacing = Modifier.padding(top = TicketDimens.spaceS + TicketDimens.spaceXs)
 
 /**
  * Défilement unique : en-tête, menus, courses en cours, puis les listes en carte. Rien des listes avant la première
@@ -54,16 +66,18 @@ internal fun HomeBody(
                 end = TicketDimens.spaceM,
                 bottom = TicketDimens.spaceM,
             ),
-        verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
     ) {
         item(key = "header", contentType = "header") { HomeHeader(now, Modifier.padding(top = TicketDimens.spaceXs)) }
         home.menus?.let { menus -> homeMenus(menus, now) }
         if (current != null) currentShopping(current, onOpen)
         item(key = "listsTitle", contentType = "title") {
-            HomeSectionTitle(stringResource(R.string.lists_title), Modifier.padding(top = TicketDimens.spaceXs))
+            HomeSectionTitle(stringResource(R.string.lists_title), sectionSpacing)
+            Spacer(Modifier.height(TicketDimens.spaceS))
         }
         // Sans invitation, pas d'élément vide : il doublerait l'espace sous le titre.
-        if (hasInvitations) item(key = "invitations", contentType = "invitations") { top() }
+        if (hasInvitations) item(key = "invitations", contentType = "invitations") {
+                Box(Modifier.padding(bottom = TicketDimens.spaceS)) { top() }
+            }
         when {
             !state.isLoaded -> {
                 Unit
@@ -109,13 +123,13 @@ private fun LazyListScope.currentShopping(
     item(key = "currentTitle", contentType = "title") {
         HomeSectionTitle(
             stringResource(R.string.home_current_shopping),
-            Modifier.padding(top = TicketDimens.spaceXs),
+            sectionSpacing,
         )
     }
     item(key = "current", contentType = "current") {
         ShoppingCard(
             current,
-            Modifier
+            blockSpacing
                 .kitchenCard()
                 .clickable { onOpen(current.id) }
                 .padding(horizontal = TicketDimens.spaceM)
@@ -133,7 +147,7 @@ private fun LazyListScope.homeMenus(
     val notices = HomeSummary.startsToday(menus.entries, today)
     if (notices.isNotEmpty()) {
         item(key = "start", contentType = "start") {
-            RecipeStartBanner(notices, open = { id -> menus.entries.find { it.id == id }?.let(menus.onCook) })
+            RecipeStartBanner(notices, open = { id -> menus.entries.find { it.id == id }?.let(menus.onCook) }, blockSpacing)
         }
     }
     item(key = "tonight", contentType = "tonight") {
@@ -142,11 +156,11 @@ private fun LazyListScope.homeMenus(
             onCook = menus.onCook,
             onMenus = menus.onMenus,
             onTomorrow = { menus.onDay(HomeSummary.tomorrow(after = today)) },
-            modifier = Modifier.kitchenCard().padding(horizontal = TicketDimens.spaceM),
+            modifier = blockSpacing.kitchenCard().padding(horizontal = TicketDimens.spaceM),
         )
     }
     item(key = "weekTitle", contentType = "title") {
-        HomeSectionTitle(stringResource(R.string.home_week), Modifier.padding(top = TicketDimens.spaceXs)) {
+        HomeSectionTitle(stringResource(R.string.home_week), sectionSpacing) {
             val label = stringResource(R.string.home_open_menus)
             TextButton(
                 onClick = menus.onMenus,
@@ -164,7 +178,7 @@ private fun LazyListScope.homeMenus(
         WeekStrip(
             days = HomeSummary.week(today, menus.entries, menus.calendarId),
             onDay = menus.onDay,
-            modifier = Modifier.kitchenCard().padding(horizontal = TicketDimens.spaceXs),
+            modifier = blockSpacing.kitchenCard().padding(horizontal = TicketDimens.spaceXs),
         )
     }
 }
