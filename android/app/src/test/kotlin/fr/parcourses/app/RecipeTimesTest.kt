@@ -1,5 +1,8 @@
 package fr.parcourses.app
 
+import fr.parcourses.core.model.RecipeDuration
+import fr.parcourses.core.model.RecipeStart
+import fr.parcourses.core.model.RecipeTimes
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

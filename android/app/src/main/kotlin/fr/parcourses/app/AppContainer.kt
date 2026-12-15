@@ -305,6 +305,10 @@ class AppContainer(
     @OptIn(ExperimentalCoroutinesApi::class)
     val remaps: Flow<IdentifierRemap> = sessionGeneration.flatMapLatest { session.engine?.remaps ?: emptyFlow() }
 
+    /** Descentes réussies du moteur courant, y compris après un [reset] : l'accueil relit alors les menus (#226). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val pulls: Flow<Int> = sessionGeneration.flatMapLatest { session.engine?.pulls ?: flowOf(0) }
+
     /** Session perdue du moteur courant, y compris après un [reset]. */
     @OptIn(ExperimentalCoroutinesApi::class)
     private val waitsForSession: Flow<Boolean> =

@@ -49,8 +49,20 @@ data class ListSummary(
     val total: Int,
     val role: ListRole = ListRole.Owner,
     val sharedWith: List<String?> = emptyList(),
+    /** Dernière modification de la liste ou d'un de ses articles : choix des courses en cours de l'accueil (#202). */
+    val lastActivity: Instant = Instant.DISTANT_PAST,
+    /** Libellés des prochains articles à prendre, dans l'ordre de la liste, au plus [UPCOMING_LIMIT] (#202). */
+    val upcoming: List<String> = emptyList(),
 ) {
     val isShared: Boolean get() = sharedWith.isNotEmpty()
+
+    /** Articles cochés. */
+    val checked: Int get() = total - remaining
+
+    companion object {
+        /** Articles « À prendre » de la carte des courses en cours, comme `upcomingLimit` d'iOS. */
+        const val UPCOMING_LIMIT = 3
+    }
 }
 
 /**
