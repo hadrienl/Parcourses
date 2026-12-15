@@ -171,7 +171,8 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
         continue
       }
       let position = betweenBars ? Self.position(of: element, in: app) : (element.isHittable ? 0 : 1)
-      if position == 0 { break }
+      // La cible est déjà vérifiée. Ne relire les barres après la boucle qu'après le dernier glissé.
+      if position == 0 { return }
       if betweenBars {
         // Glissé court (un cinquième de l'écran) : vers le haut si la ligne est sous le dock, vers le bas sinon.
         // Rapide et sans appui préalable : un départ lent valait un toucher sur le bouton sous le doigt, qui s'ouvrait
@@ -197,9 +198,10 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     let frame = element.frame
     let bar = app.navigationBars.firstMatch
     let top = bar.exists ? bar.frame.maxY : 0
-    var dock = ["shoppingEntry", "quickEntry", "undoMessage", "allChecked", "menusShopping", "newList"].compactMap {
-      id -> CGFloat? in
-      let item = app.descendants(matching: .any).matching(identifier: id).firstMatch
+    // Une seule recherche : en CI, chaque contrôle absent coûtait jusqu’à deux secondes par appui.
+    let ids = ["shoppingEntry", "quickEntry", "undoMessage", "allChecked", "menusShopping", "newList"]
+    let controls = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ids))
+    var dock = controls.allElementsBoundByAccessibilityElement.compactMap { item -> CGFloat? in
       guard item.exists && item.isHittable else { return nil }
       // « Annuler » peut expirer entre le contrôle de visibilité et la lecture du cadre (CI iOS 18,
       // run 49076040686). Une lecture d'instantané peut échouer sans faire échouer le test : ce pied a disparu.
