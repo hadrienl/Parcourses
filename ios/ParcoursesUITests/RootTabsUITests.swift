@@ -168,6 +168,28 @@ nonisolated final class RootTabsUITests: ParcoursesUITestCase {
     XCTAssertTrue(week.waitForExistence(timeout: 10))
   }
 
+  @MainActor
+  func testNewListButtonReturnsAfterCancellation() {
+    let app = launch(reset: true)
+    let button = app.buttons["newList"]
+    let keyboard = app.keyboards.firstMatch
+    for tab in ["Aujourd'hui", "Listes"] {
+      openTab(tab, in: app)
+      XCTAssertTrue(button.waitForExistence(timeout: 15))
+      button.tap()
+      let alert = app.alerts.firstMatch
+      XCTAssertTrue(alert.textFields.firstMatch.waitForExistence(timeout: 15))
+      XCTAssertTrue(keyboard.waitForExistence(timeout: 15))
+      capture(app, "creation-\(tab)")
+      XCTAssertFalse(button.exists)
+      XCTAssertFalse(alert.buttons["Créer"].isEnabled)
+      alert.buttons["Annuler"].tap()
+      XCTAssertTrue(alert.waitForNonExistence(timeout: 15))
+      XCTAssertTrue(keyboard.waitForNonExistence(timeout: 15))
+      XCTAssertTrue(button.isHittable)
+    }
+  }
+
   /// Liste créée depuis l'accueil : elle s'ouvre dans l'onglet Listes. Sous le clavier, la barre d'onglets est hors
   /// d'atteinte et le champ de saisie reste au-dessus ; clavier fermé (Retour au répertoire), elle revient.
   @MainActor

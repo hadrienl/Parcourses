@@ -63,7 +63,12 @@ struct ListsView: View {
         }
       }
       .onChange(of: account?.kind) { _, _ in loadMenus() }
-      .floatingActionBar { createButton }
+      .floatingActionBar {
+        // La modale reste ouverte même quand le clavier se replie.
+        if !isCreating && renaming == nil && members == nil && model.errorMessage == nil {
+          createButton
+        }
+      }
       // Relancé à chaque retour sur l'écran, pour des compteurs à jour.
       .task {
         model.load()
