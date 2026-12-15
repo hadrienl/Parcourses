@@ -9,7 +9,7 @@ nonisolated enum RecipeStepDuration {
 
   static func seconds(timeRequired: String?, text: String) -> Int? {
     if let timeRequired, timeRequired.range(of: structured, options: .regularExpression) != nil,
-      let seconds = RecipeDuration.seconds(timeRequired)
+      let seconds = RecipeDuration.seconds(timeRequired), seconds > 0
     {
       return Int(seconds.rounded(.up))
     }
@@ -34,7 +34,7 @@ nonisolated enum RecipeStepDuration {
       previousUnit = unit
       end = range.upperBound
     }
-    return RecipeDuration.seconds(iso).map { Int($0) }
+    return RecipeDuration.seconds(iso).flatMap { $0 > 0 ? Int($0) : nil }
   }
 
   private static func unitIndex(_ unit: Substring) -> Int {

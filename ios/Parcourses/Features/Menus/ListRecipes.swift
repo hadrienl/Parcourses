@@ -36,16 +36,18 @@ nonisolated struct ListRecipe: Decodable, Sendable {
     revision = try container.decode(Int.self, forKey: .revision)
     // Recette lue avec indulgence : seul le nom sert au menu ; ingrédients et étapes absents donnent une feuille vide
     // plutôt qu'un cache illisible. Les clés inconnues (#180, #182) sont ignorées.
-    let lenient = try container.decode(LenientRecipe.self, forKey: .recipe)
+    let fields = try container.nestedContainer(keyedBy: RecipeKey.self, forKey: .recipe)
     recipe = MenuRecipe(
-      name: lenient.name, recipeIngredient: lenient.recipeIngredient ?? [],
-      recipeInstructions: lenient.recipeInstructions ?? [])
+      name: try fields.decode(String.self, forKey: .name),
+      recipeIngredient: try fields.decodeIfPresent([MenuIngredient].self, forKey: .recipeIngredient) ?? [],
+      recipeInstructions: try fields.decodeIfPresent([MenuStep].self, forKey: .recipeInstructions) ?? [],
+      prepTime: try? fields.decodeIfPresent(String.self, forKey: .prepTime),
+      cookTime: try? fields.decodeIfPresent(String.self, forKey: .cookTime),
+      totalTime: try? fields.decodeIfPresent(String.self, forKey: .totalTime))
   }
 
-  private struct LenientRecipe: Decodable {
-    let name: String
-    let recipeIngredient: [MenuIngredient]?
-    let recipeInstructions: [MenuStep]?
+  private enum RecipeKey: String, CodingKey {
+    case name, recipeIngredient, recipeInstructions, prepTime, cookTime, totalTime
   }
 }
 

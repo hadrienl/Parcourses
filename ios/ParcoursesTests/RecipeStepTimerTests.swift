@@ -8,6 +8,8 @@ import Testing
     ("PT90S", "Cuire 5 min puis laisser reposer 10 min", 90),
     ("PT0M", "Enfourner 45 min", 2700),
     ("PT1M2M", "Repos 10 min", 600),
+    ("PT1.1H", "Mijoter", 3960),
+    (nil, "Repos 0 min", nil),
     (nil, "Attendre 1 h 20 min", 4800),
     (nil, "Cuire 5 min puis laisser reposer 10 min", nil),
     (nil, "Cuire 5 à 10 min", nil),

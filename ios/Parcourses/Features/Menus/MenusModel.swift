@@ -24,19 +24,22 @@ nonisolated struct MenuRecipe: Codable, Equatable {
   let name: String
   let recipeIngredient: [MenuIngredient]
   let recipeInstructions: [MenuStep]
-  /// Durées ISO 8601 du contrat (`PT20M`), facultatives (#202, lot 3) : voir `RecipeDuration`.
+  /// Durées ISO 8601 du contrat (`PT20M`), facultatives (#202, lot 3) : voir `RecipeDuration`. `totalTime` : temps
+  /// avant de passer à table, attentes comprises (#225).
   var prepTime: String? = nil
   var cookTime: String? = nil
+  var totalTime: String? = nil
 
   init(
     name: String, recipeIngredient: [MenuIngredient], recipeInstructions: [MenuStep], prepTime: String? = nil,
-    cookTime: String? = nil
+    cookTime: String? = nil, totalTime: String? = nil
   ) {
     self.name = name
     self.recipeIngredient = recipeIngredient
     self.recipeInstructions = recipeInstructions
     self.prepTime = prepTime
     self.cookTime = cookTime
+    self.totalTime = totalTime
   }
 
   /// Durées lues sans exiger leur type : le serveur ne le vérifie pas, et une valeur qui n'est pas du texte (un
@@ -48,6 +51,7 @@ nonisolated struct MenuRecipe: Codable, Equatable {
     recipeInstructions = try container.decode([MenuStep].self, forKey: .recipeInstructions)
     prepTime = try? container.decodeIfPresent(String.self, forKey: .prepTime)
     cookTime = try? container.decodeIfPresent(String.self, forKey: .cookTime)
+    totalTime = try? container.decodeIfPresent(String.self, forKey: .totalTime)
   }
 }
 nonisolated struct MenuEntry: Codable, Identifiable {
@@ -98,6 +102,7 @@ nonisolated struct MenuSnapshot: Codable {
 }
 
 @MainActor @Observable final class MenusModel {
+  private(set) var hasSnapshot = false
   var snapshot = MenuSnapshot()
   var endpoint: URL?
   var selected: UUID?
@@ -151,6 +156,7 @@ nonisolated struct MenuSnapshot: Codable {
       loadCachedAccount(id)
       let data = try await gateway.menusRequest(action: "snapshot", arguments: Data("{}".utf8))
       snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: data)
+      hasSnapshot = true
       UserDefaults.standard.set(data, forKey: "menus.cache.\(id)")
       // Instantané complet reçu : les coches des plats retirés du calendrier ne servent plus.
       let revisions = Dictionary(snapshot.entries.map { ($0.id, $0.currentRevision) }) { first, _ in first }
@@ -172,7 +178,10 @@ nonisolated struct MenuSnapshot: Codable {
     guard account != id else { return }
     account = id
     let cached = UserDefaults.standard.data(forKey: "menus.cache.\(id)")
-    snapshot = cached.flatMap { try? JSONDecoder().decode(MenuSnapshot.self, from: $0) } ?? MenuSnapshot()
+      .flatMap { try? JSONDecoder().decode(MenuSnapshot.self, from: $0) }
+    // Sans cache, rien n'est encore connu de ce compte : ses rappels (#225) attendent la première réponse.
+    hasSnapshot = cached != nil
+    snapshot = cached ?? MenuSnapshot()
     selected = snapshot.calendars.first?.id
   }
 
