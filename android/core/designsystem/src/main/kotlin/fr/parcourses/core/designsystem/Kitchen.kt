@@ -72,24 +72,24 @@ fun kitchenColors(
             },
         )
     return KitchenColors(
-        canvas = color(0xFFFBF3E6, 0xFF1B1512),
-        card = color(0xFFFFFDF8, 0xFF271F1A),
-        ink = color(0xFF2A1F17, 0xFFF7EDE2, lightHigh = 0xFF1A120C, nightHigh = 0xFFFFF8F0),
-        inkMuted = color(0xFF6B5849, 0xFFC9B7A6, lightHigh = 0xFF4F3F33, nightHigh = 0xFFDCCDBF),
-        accent = color(0xFFB93A12, 0xFFFF9468, lightHigh = 0xFF8F2A0A),
-        onAccent = color(0xFFFFFFFF, 0xFF3A1203),
-        herb = color(0xFF2F6B3A, 0xFF93D3A0, lightHigh = 0xFF245530),
-        onHerb = color(0xFFFFFFFF, 0xFF10301A),
-        accentContainer = color(0xFFFBDCCB, 0xFF5A2814),
-        onAccentContainer = color(0xFF6E1F05, 0xFFFFDCCB),
-        herbContainer = color(0xFFDCEBD3, 0xFF1F3B27),
-        onHerbContainer = color(0xFF1E4A27, 0xFFC5ECCB),
-        saffronContainer = color(0xFFFCE6B4, 0xFF4A3612),
-        onSaffronContainer = color(0xFF6A4300, 0xFFFCE2A8),
-        outline = color(0xFF8F7B69, 0xFF9C8A7A, lightHigh = 0xFF6B5849, nightHigh = 0xFFB3A190),
-        divider = color(0xFFEADFCF, 0xFF3A2F28, lightHigh = 0xFF8F7B69, nightHigh = 0xFF9C8A7A),
-        band = color(0xFFF8E6CF, 0xFF2A211B),
-        photoBackdrop = color(0xFFFDF4E6, 0xFFE4DBCF),
+        canvas = color(light = 0xFFFBF3E6, night = 0xFF1B1512),
+        card = color(light = 0xFFFFFDF8, night = 0xFF271F1A),
+        ink = color(light = 0xFF2A1F17, night = 0xFFF7EDE2, lightHigh = 0xFF1A120C, nightHigh = 0xFFFFF8F0),
+        inkMuted = color(light = 0xFF6B5849, night = 0xFFC9B7A6, lightHigh = 0xFF4F3F33, nightHigh = 0xFFDCCDBF),
+        accent = color(light = 0xFFB93A12, night = 0xFFFF9468, lightHigh = 0xFF8F2A0A),
+        onAccent = color(light = 0xFFFFFFFF, night = 0xFF3A1203),
+        herb = color(light = 0xFF2F6B3A, night = 0xFF93D3A0, lightHigh = 0xFF245530),
+        onHerb = color(light = 0xFFFFFFFF, night = 0xFF10301A),
+        accentContainer = color(light = 0xFFFBDCCB, night = 0xFF5A2814),
+        onAccentContainer = color(light = 0xFF6E1F05, night = 0xFFFFDCCB),
+        herbContainer = color(light = 0xFFDCEBD3, night = 0xFF1F3B27),
+        onHerbContainer = color(light = 0xFF1E4A27, night = 0xFFC5ECCB),
+        saffronContainer = color(light = 0xFFFCE6B4, night = 0xFF4A3612),
+        onSaffronContainer = color(light = 0xFF6A4300, night = 0xFFFCE2A8),
+        outline = color(light = 0xFF8F7B69, night = 0xFF9C8A7A, lightHigh = 0xFF6B5849, nightHigh = 0xFFB3A190),
+        divider = color(light = 0xFFEADFCF, night = 0xFF3A2F28, lightHigh = 0xFF8F7B69, nightHigh = 0xFF9C8A7A),
+        band = color(light = 0xFFF8E6CF, night = 0xFF2A211B),
+        photoBackdrop = color(light = 0xFFFDF4E6, night = 0xFFE4DBCF),
     )
 }
 
@@ -126,7 +126,7 @@ object Kitchen {
         val homeIllustration = 104.dp
         val progressHeight = 8.dp
 
-        /** Vignette d'une carte de plat de l'écran Menus (`photo.dishCard`), qui suit le texte jusqu'à `dishCardMax`. */
+        /** Vignette d'une carte de plat des menus (`photo.dishCard`), qui suit le texte jusqu'à `dishCardMax`. */
         val dishCard = 58.dp
         val dishCardMax = 88.dp
 

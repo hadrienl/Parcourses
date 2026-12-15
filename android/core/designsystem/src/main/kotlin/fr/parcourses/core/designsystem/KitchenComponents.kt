@@ -29,30 +29,46 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import fr.parcourses.core.model.RecipeStart
 import java.util.Locale
 
 /** Pastille d'état d'un plat (`kitchen.color.status`) : la couleur double toujours un libellé. Mêmes noms qu'iOS. */
-enum class KitchenChipKind(
-    val title: String,
-) {
-    Ready("Prêt à cuisiner"),
-    Outdated("Modifié depuis les courses"),
+sealed interface KitchenChipKind {
+    val title: String
+
+    data object Ready : KitchenChipKind {
+        override val title = "Prêt à cuisiner"
+    }
+
+    data object Outdated : KitchenChipKind {
+        override val title = "Modifié depuis les courses"
+    }
 
     /** Toutes les étapes cochées sur ce téléphone (#184) : `inkMuted` et coche, sans fond. */
-    Cooked("Cuisiné"),
-    ;
+    data object Cooked : KitchenChipKind {
+        override val title = "Cuisiné"
+    }
+
+    /** « À lancer la veille » (#225), sur safran. */
+    data class StartAhead(
+        val days: Int,
+    ) : KitchenChipKind {
+        override val title = RecipeStart.startLabel(days)
+    }
 
     companion object {
-        /** Pastilles d'un plat, dans l'ordre d'affichage : prêt, modifié depuis les courses, cuisiné. */
+        /** Pastilles d'un plat, dans l'ordre d'affichage : prêt, modifié depuis les courses, cuisiné, à lancer. */
         fun of(
             ready: Boolean,
             shoppingOutdated: Boolean,
             cooked: Boolean,
+            startDaysBefore: Int? = null,
         ): List<KitchenChipKind> =
             buildList {
                 if (ready) add(Ready)
                 if (shoppingOutdated) add(Outdated)
                 if (cooked) add(Cooked)
+                startDaysBefore?.let { add(StartAhead(it)) }
             }
 
         /** Libellés lus, en minuscules : « prêt à cuisiner, cuisiné ». */
@@ -71,6 +87,7 @@ fun KitchenChip(
             KitchenChipKind.Ready -> colors.onHerbContainer to colors.herbContainer
             KitchenChipKind.Outdated -> colors.onAccentContainer to colors.accentContainer
             KitchenChipKind.Cooked -> colors.inkMuted to null
+            is KitchenChipKind.StartAhead -> colors.onSaffronContainer to colors.saffronContainer
         }
     Row(
         modifier
@@ -80,7 +97,9 @@ fun KitchenChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (kind != KitchenChipKind.Outdated) {
+        if (kind is KitchenChipKind.StartAhead) {
+            Icon(KitchenIcons.startAhead, contentDescription = null, tint = foreground, modifier = Modifier.size(14.dp))
+        } else if (kind != KitchenChipKind.Outdated) {
             Icon(Icons.Filled.Check, contentDescription = null, tint = foreground, modifier = Modifier.size(14.dp))
         }
         Text(kind.title, style = Kitchen.Type.chip, color = foreground)
@@ -108,7 +127,7 @@ fun KitchenKicker(
     Text(text.uppercase(Locale.FRENCH), style = Kitchen.Type.kicker, color = Kitchen.colors.accent, modifier = modifier)
 }
 
-/** Boutons de la cuisine (`kitchen.radius.button` : capsule). `Primary` : accent plein ; `Tonal` : `accentContainer`. */
+/** Boutons de la cuisine (`kitchen.radius.button`). `Primary` : accent plein ; `Tonal` : `accentContainer`. */
 enum class KitchenButtonKind { Primary, Tonal }
 
 /**
@@ -154,6 +173,10 @@ object KitchenIcons {
     /** Poêle de « Cuisiner » (`frying.pan` d'iOS). */
     val cook: Painter
         @Composable get() = painterResource(R.drawable.ic_kitchen_cook)
+
+    /** Lune de « À lancer la veille » (`moon.stars` d'iOS). */
+    val startAhead: Painter
+        @Composable get() = painterResource(R.drawable.ic_kitchen_moon)
 }
 
 /** Deux boutons côte à côte, l'un sous l'autre en très grand texte. */

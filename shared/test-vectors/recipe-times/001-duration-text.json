@@ -1,0 +1,206 @@
+{
+  "id": "001-duration-text",
+  "function": "durationText",
+  "description": "Minutes d'une durée ISO 8601 (minute supérieure, lecture tolérante, null au-delà de 100 h ou illisible), texte affiché et texte lu.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "minutes",
+      "input": {
+        "iso": "PT35M"
+      },
+      "expected": {
+        "minutes": 35,
+        "text": "35 min",
+        "spoken": "35 minutes"
+      }
+    },
+    {
+      "name": "heure pile",
+      "input": {
+        "iso": "PT1H"
+      },
+      "expected": {
+        "minutes": 60,
+        "text": "1 h",
+        "spoken": "1 heure"
+      }
+    },
+    {
+      "name": "heure et minutes, zéro de tête",
+      "input": {
+        "iso": "PT1H5M"
+      },
+      "expected": {
+        "minutes": 65,
+        "text": "1 h 05",
+        "spoken": "1 heure 5 minutes"
+      }
+    },
+    {
+      "name": "heures au pluriel",
+      "input": {
+        "iso": "PT2H30M"
+      },
+      "expected": {
+        "minutes": 150,
+        "text": "2 h 30",
+        "spoken": "2 heures 30 minutes"
+      }
+    },
+    {
+      "name": "minute au singulier",
+      "input": {
+        "iso": "PT1M"
+      },
+      "expected": {
+        "minutes": 1,
+        "text": "1 min",
+        "spoken": "1 minute"
+      }
+    },
+    {
+      "name": "zéro : plat sans cuisson",
+      "input": {
+        "iso": "PT0M"
+      },
+      "expected": {
+        "minutes": 0,
+        "text": "0 min",
+        "spoken": "0 minute"
+      }
+    },
+    {
+      "name": "secondes arrondies à la minute supérieure",
+      "input": {
+        "iso": "PT90S"
+      },
+      "expected": {
+        "minutes": 2,
+        "text": "2 min",
+        "spoken": "2 minutes"
+      }
+    },
+    {
+      "name": "décimale (recette antérieure à #225)",
+      "input": {
+        "iso": "PT1.5H"
+      },
+      "expected": {
+        "minutes": 90,
+        "text": "1 h 30",
+        "spoken": "1 heure 30 minutes"
+      }
+    },
+    {
+      "name": "décimale sans bruit de virgule flottante",
+      "input": {
+        "iso": "PT1.1H"
+      },
+      "expected": {
+        "minutes": 66,
+        "text": "1 h 06",
+        "spoken": "1 heure 6 minutes"
+      }
+    },
+    {
+      "name": "décimale de minutes",
+      "input": {
+        "iso": "PT2.2H"
+      },
+      "expected": {
+        "minutes": 132,
+        "text": "2 h 12",
+        "spoken": "2 heures 12 minutes"
+      }
+    },
+    {
+      "name": "plus de 60 minutes",
+      "input": {
+        "iso": "PT90M"
+      },
+      "expected": {
+        "minutes": 90,
+        "text": "1 h 30",
+        "spoken": "1 heure 30 minutes"
+      }
+    },
+    {
+      "name": "100 h : plafond",
+      "input": {
+        "iso": "PT100H"
+      },
+      "expected": {
+        "minutes": 6000,
+        "text": "100 h",
+        "spoken": "100 heures"
+      }
+    },
+    {
+      "name": "au-delà de 100 h",
+      "input": {
+        "iso": "PT101H"
+      },
+      "expected": {
+        "minutes": null,
+        "text": null,
+        "spoken": null
+      }
+    },
+    {
+      "name": "jours : illisible",
+      "input": {
+        "iso": "P1D"
+      },
+      "expected": {
+        "minutes": null,
+        "text": null,
+        "spoken": null
+      }
+    },
+    {
+      "name": "PT seul",
+      "input": {
+        "iso": "PT"
+      },
+      "expected": {
+        "minutes": null,
+        "text": null,
+        "spoken": null
+      }
+    },
+    {
+      "name": "unité inconnue",
+      "input": {
+        "iso": "PT5X"
+      },
+      "expected": {
+        "minutes": null,
+        "text": null,
+        "spoken": null
+      }
+    },
+    {
+      "name": "texte libre",
+      "input": {
+        "iso": "20 min"
+      },
+      "expected": {
+        "minutes": null,
+        "text": null,
+        "spoken": null
+      }
+    },
+    {
+      "name": "absent",
+      "input": {
+        "iso": null
+      },
+      "expected": {
+        "minutes": null,
+        "text": null,
+        "spoken": null
+      }
+    }
+  ]
+}

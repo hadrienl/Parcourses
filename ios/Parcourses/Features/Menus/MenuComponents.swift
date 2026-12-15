@@ -42,13 +42,14 @@ struct StandardPhotoImage: View {
 }
 
 /// Vignette d'un plat (`DishThumbnail`). Il n'existe pas encore de photo de plat : la vignette est composée des
-/// ingrédients principaux qui ont une photo (au plus trois, `kitchen.photo.dishComposite`), avec une marque
-/// « ingrédients » dès 44 pt ; une seule photo est montrée seule ; sans photo, l'illustration `noPhoto` (cloche) sur
-/// `band`. Fond `photoBackdrop` : les photos s'y fondent en clair, et il est déjà tamisé en sombre.
+/// ingrédients principaux qui ont une photo (au plus trois, `kitchen.photo.dishComposite`), sans marque dans le
+/// coin : l'en-tête de recette le dit en légende, et le lecteur d'écran l'annonce (« Ingrédients principaux : … »).
+/// Une seule photo est montrée seule ; sans photo, l'illustration `noPhoto` (cloche) sur `band`. Fond
+/// `photoBackdrop` : les photos s'y fondent en clair, et il est déjà tamisé en sombre.
 struct DishThumbnail: View {
   enum Shape {
     case rounded
-    /// Pastille ronde de la bande de la semaine : sans marque.
+    /// Pastille ronde de la bande de la semaine.
     case circle
   }
 
@@ -82,7 +83,6 @@ struct DishThumbnail: View {
           StandardPhotoImage(key: pair.0.key, side: size * pair.1.size)
             .offset(x: size * pair.1.x, y: size * pair.1.y)
         }
-        if photos.count > 1, shape == .rounded, size >= Kitchen.Metrics.markMinSize { mark }
       }
     }
     .frame(width: size, height: size)
@@ -101,24 +101,6 @@ struct DishThumbnail: View {
     case .circle: AnyShape(Circle())
     }
   }
-
-  /// Trois ronds dans le coin bas gauche : la vignette est une composition d'ingrédients, pas une photo du plat.
-  private var mark: some View {
-    let side = Kitchen.Metrics.mark
-    return Circle()
-      .fill(Kitchen.card)
-      .frame(width: side, height: side)
-      .overlay {
-        ZStack {
-          Circle().frame(width: 5, height: 5).offset(x: -2.5, y: -1.5)
-          Circle().frame(width: 5, height: 5).offset(x: 2.5, y: -1.5)
-          Circle().frame(width: 5, height: 5).offset(x: 0, y: 2.5)
-        }
-        .foregroundStyle(Kitchen.inkMuted)
-      }
-      .padding(4)
-      .frame(width: size, height: size, alignment: .bottomLeading)
-  }
 }
 
 extension KitchenChip.Kind {
@@ -128,6 +110,7 @@ extension KitchenChip.Kind {
     if entry.ready { kinds.append(.ready) }
     if entry.shoppingOutdated { kinds.append(.outdated) }
     if cooked { kinds.append(.cooked) }
+    if let days = entry.recipe.times.startDaysBefore { kinds.append(.startAhead(days)) }
     return kinds
   }
 }
@@ -192,7 +175,7 @@ struct DishCard: View {
 
 /// Jour sans plat (`FreeEvening`) : « Soirée libre », carte en pointillé avec l'illustration de la lune.
 struct FreeEveningCard: View {
-  var detail = "Rien de prévu ce soir-là."
+  let detail: String
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
@@ -224,7 +207,7 @@ struct FreeEveningCard: View {
   }
 }
 
-/// Surtitre en capitales à l'accent (« CE SOIR »).
+/// Surtitre en capitales à l'accent (« AUJOURD'HUI »).
 struct KitchenKicker: View {
   let text: String
 

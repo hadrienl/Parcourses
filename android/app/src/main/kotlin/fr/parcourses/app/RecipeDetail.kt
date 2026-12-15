@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.TicketDimens
+import fr.parcourses.core.model.RecipeTimes
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
@@ -115,6 +116,9 @@ internal class RecipeView(
     val date = runCatching { LocalDate.parse(entry.text("date")) }.getOrNull()
     val ingredients = recipe.rows("recipeIngredient")
     val steps = recipe.rows("recipeInstructions").map { it.text("text") }
+
+    /** Temps de préparation, de cuisson et avant de passer à table (#225). */
+    val times = RecipeTimes.of(recipe)
 
     /** Quantité pour les parts du repas, affichée puis lue par TalkBack. */
     fun quantity(

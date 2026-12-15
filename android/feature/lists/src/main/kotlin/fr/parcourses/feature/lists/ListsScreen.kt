@@ -2,20 +2,14 @@ package fr.parcourses.feature.lists
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.DateRange
@@ -29,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -49,18 +42,15 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.data.sharing.SharingDecisions
-import fr.parcourses.core.designsystem.HomeSectionTitle
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.kitchenCard
 import fr.parcourses.core.model.ListRole
 import fr.parcourses.core.model.MenuEntry
 import java.time.LocalDateTime
@@ -133,7 +123,7 @@ data class ListsInvitationsUi(
 )
 
 /** Dialogue ouvert sur l'écran Listes. */
-private sealed interface ListDialog {
+internal sealed interface ListDialog {
     data object Create : ListDialog
 
     data class Rename(
@@ -246,6 +236,7 @@ fun ListsScreen(
                     onDelete = onDelete,
                     top = { InvitationsEntry(invitations) },
                     canSignIn = account.canSignIn,
+                    hasInvitations = invitations.state.invitations.isNotEmpty(),
                 )
             }
         }
@@ -354,167 +345,8 @@ private fun ListDialogs(
     }
 }
 
-/**
- * Défilement unique : en-tête, menus, courses en cours, puis les listes en carte. Rien des listes avant la première
- * lecture (ni état vide, ni carte).
- */
 @Composable
-private fun HomeBody(
-    state: ListsUiState,
-    home: HomeUi,
-    onOpen: (String) -> Unit,
-    onDialog: (ListDialog) -> Unit,
-    onDelete: (String) -> Unit,
-    top: @Composable () -> Unit,
-    canSignIn: Boolean,
-) {
-    val now = home.now ?: LocalDateTime.now()
-    val current = HomeSummary.currentShopping(state.lists).takeIf { state.isLoaded }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().testTag(TAG_LISTS),
-        contentPadding =
-            PaddingValues(
-                start = TicketDimens.spaceM,
-                end = TicketDimens.spaceM,
-                bottom = TicketDimens.spaceM,
-            ),
-        verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
-    ) {
-        item(key = "header", contentType = "header") { HomeHeader(now, Modifier.padding(top = TicketDimens.spaceXs)) }
-        home.menus?.let { menus -> homeMenus(menus, now) }
-        if (current != null) {
-            item(key = "currentTitle", contentType = "title") {
-                HomeSectionTitle(
-                    stringResource(R.string.home_current_shopping),
-                    Modifier.padding(top = TicketDimens.spaceXs),
-                )
-            }
-            item(key = "current", contentType = "current") {
-                ShoppingCard(
-                    current,
-                    Modifier
-                        .kitchenCard()
-                        .clickable { onOpen(current.id) }
-                        .padding(horizontal = TicketDimens.spaceM)
-                        .testTag(TAG_CURRENT_SHOPPING),
-                )
-            }
-        }
-        item(key = "listsTitle", contentType = "title") {
-            HomeSectionTitle(stringResource(R.string.lists_title), Modifier.padding(top = TicketDimens.spaceXs))
-        }
-        item(key = "invitations", contentType = "invitations") { top() }
-        when {
-            !state.isLoaded -> {
-                Unit
-            }
-
-            state.lists.isEmpty() -> {
-                item(key = "empty", contentType = "empty") { EmptyLists(canSignIn, Modifier.kitchenCard()) }
-            }
-
-            else -> {
-                itemsIndexed(state.lists, key = {
-                    _,
-                    list,
-                    ->
-                    list.id
-                }, contentType = { _, _ -> "list" }) { index, list ->
-                    ListRow(
-                        list,
-                        shape = cardSegment(first = index == 0, last = index == state.lists.lastIndex),
-                        divider = index > 0,
-                        onOpen = { onOpen(list.id) },
-                        onRename = { onDialog(ListDialog.Rename(list)) },
-                        // « Supprimer » du menu supprime tout de suite, sans confirmation (#213), comme le balayage iOS.
-                        onDelete = { onDelete(list.id) },
-                        onLeave = { onDialog(ListDialog.Leave(list)) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** Sections « Aujourd'hui » et « Cette semaine » : seulement avec un calendrier. */
-private fun LazyListScope.homeMenus(
-    menus: HomeMenusUi,
-    now: LocalDateTime,
-) {
-    val today = now.toLocalDate()
-    item(key = "tonight", contentType = "tonight") {
-        TonightCard(
-            dishes = HomeSummary.tonight(menus.entries, menus.calendarId, HomeSummary.dayString(today)),
-            onCook = menus.onCook,
-            onMenus = menus.onMenus,
-            onTomorrow = { menus.onDay(HomeSummary.tomorrow(after = today)) },
-            modifier = Modifier.kitchenCard().padding(horizontal = TicketDimens.spaceM),
-        )
-    }
-    item(key = "weekTitle", contentType = "title") {
-        HomeSectionTitle(stringResource(R.string.home_week), Modifier.padding(top = TicketDimens.spaceXs)) {
-            val label = stringResource(R.string.home_open_menus)
-            TextButton(
-                onClick = menus.onMenus,
-                modifier =
-                    Modifier
-                        .heightIn(min = TicketDimens.touchMin)
-                        .semantics { contentDescription = label }
-                        .testTag(TAG_HOME_MENUS),
-            ) {
-                Text(stringResource(R.string.home_menus), style = Kitchen.Type.meta, color = Kitchen.colors.accent)
-            }
-        }
-    }
-    item(key = "week", contentType = "week") {
-        WeekStrip(
-            days = HomeSummary.week(today, menus.entries, menus.calendarId),
-            onDay = menus.onDay,
-            modifier = Modifier.kitchenCard().padding(horizontal = TicketDimens.spaceXs),
-        )
-    }
-}
-
-/** Forme d'une ligne dans la carte des listes : coins arrondis en tête et en pied de carte seulement. */
-private fun cardSegment(
-    first: Boolean,
-    last: Boolean,
-): Shape {
-    val radius = Kitchen.Radius.card
-    return RoundedCornerShape(
-        topStart = if (first) radius else 0.dp,
-        topEnd = if (first) radius else 0.dp,
-        bottomStart = if (last) radius else 0.dp,
-        bottomEnd = if (last) radius else 0.dp,
-    )
-}
-
-@Composable
-private fun EmptyLists(
-    canSignIn: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val colors = Kitchen.colors
-    Column(
-        modifier = modifier.padding(TicketDimens.spaceM),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            stringResource(R.string.lists_empty_title),
-            style = Kitchen.Type.dishName,
-            color = colors.ink,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            stringResource(if (canSignIn) R.string.lists_empty_body_anonymous else R.string.lists_empty_body),
-            style = Kitchen.Type.meta,
-            color = colors.inkMuted,
-        )
-    }
-}
-
-@Composable
-private fun ListRow(
+internal fun ListRow(
     list: ListSummary,
     shape: Shape,
     divider: Boolean,

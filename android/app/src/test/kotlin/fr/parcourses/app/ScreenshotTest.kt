@@ -21,6 +21,7 @@ import fr.parcourses.core.data.sync.AccountKind
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.core.model.MenuEntry
 import fr.parcourses.core.model.MenuRecipe
+import fr.parcourses.core.model.RecipeTimes
 import fr.parcourses.core.network.dto.EmailCodePurpose
 import fr.parcourses.feature.lists.HomeMenusUi
 import fr.parcourses.feature.lists.HomeUi
@@ -220,7 +221,8 @@ class ScreenshotTest {
         ingredients: List<String>,
         ready: Boolean = false,
         position: Int = 0,
-    ) = MenuEntry(id, "cal", date, position, 4.0, MenuRecipe(name, ingredients), ready = ready)
+        times: RecipeTimes = RecipeTimes.of("PT15M", "PT20M", null),
+    ) = MenuEntry(id, "cal", date, position, 4.0, MenuRecipe(name, ingredients, times), ready = ready)
 
     private val withMenus =
         HomeUi(
@@ -267,6 +269,38 @@ class ScreenshotTest {
             "home-200",
             fontScale = 2f,
         ) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onMenus = {}, home = withMenus) }
+
+    /** Un plat de demain à lancer ce soir (#225) : bandeau en tête, et rien de prévu aujourd'hui. */
+    private val startingToday =
+        HomeUi(
+            now = evening,
+            menus =
+                HomeMenusUi(
+                    entries =
+                        listOf(
+                            dish(
+                                "1",
+                                "2026-12-10",
+                                "Bœuf mariné",
+                                listOf("Bœuf", "Carottes"),
+                                times = RecipeTimes.of("PT20M", "PT15M", "PT12H35M"),
+                            ),
+                        ),
+                    calendarId = "cal",
+                ),
+        )
+
+    @Composable
+    private fun HomeStart() = ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onMenus = {}, home = startingToday)
+
+    @Test
+    fun homeStartLight() = capture("home-start-light") { HomeStart() }
+
+    @Test
+    fun homeStartDark() = capture("home-start-dark", dark = true) { HomeStart() }
+
+    @Test
+    fun homeStartLarge() = capture("home-start-200", fontScale = 2f) { HomeStart() }
 
     @Test
     fun listsLight() = capture("lists-light") { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus) }

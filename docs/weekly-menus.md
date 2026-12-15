@@ -4,7 +4,7 @@ Architecture validée : serveur MCP hébergé dans Supabase, CRUD en base, lectu
 
 ## Usage
 
-Depuis « Mes listes », ouvrir « Menus ». Créer un calendrier et, si nécessaire, inviter d'autres personnes par leur adresse e-mail. Un e-mail est envoyé et les invitations sont visibles dans leurs menus lorsqu'elles se connectent avec cette adresse ; elles doivent être acceptées. Propriétaire, éditeur et lecteur sont distingués. Le propriétaire peut retirer un membre ; les droits des listes générées suivent les accès hérités, sans retirer les accès directs préexistants.
+Ouvrir l'onglet « Menus ». Créer un calendrier et, si nécessaire, inviter d'autres personnes par leur adresse e-mail. Un e-mail est envoyé et les invitations sont visibles dans leurs menus lorsqu'elles se connectent avec cette adresse ; elles doivent être acceptées. Propriétaire, éditeur et lecteur sont distingués. Le propriétaire peut retirer un membre ; les droits des listes générées suivent les accès hérités, sans retirer les accès directs préexistants.
 
 Les recettes sont ajoutées/modifiées/supprimées par l'agent. L'app affiche sept journées, les plats ordonnés et les parts. Toucher un plat ouvre ingrédients et préparation. Les parts inconnues sont affichées comme telles et empêchent la génération des courses.
 
@@ -37,6 +37,8 @@ Le endpoint utilise Streamable HTTP stateless, réponses JSON et protocole `2025
 ## Contrat de recette
 
 Contrat publié dans `shared/contracts/menu-recipe-v1.schema.json`, dérivé du schéma des outils. Profil strict de Schema.org Recipe en JSON-LD : recette pour une portion, ingrédients `PropertyValue` avec quantité numérique positive, étapes `HowToStep` ordonnées. Unités : `GRM`, `KGM`, `MLT`, `CLT`, `LTR`, `C62`. Quantités et parts peuvent avoir trois décimales au plus. Les ingrédients non quantifiés « au goût » doivent être clarifiés par l'agent ; ils ne sont jamais silencieusement éliminés des achats. Les instructions doivent éviter les quantités en prose qui deviendraient fausses lors d'un changement de parts.
+
+**Temps (#225).** `prepTime` (travail actif, au moins une minute), `cookTime` (`PT0M` sans cuisson) et `totalTime` (temps avant de passer à table : préparation + cuisson + attentes comme repos, marinade, levée, refroidissement ou mise au frais), en durée ISO 8601 limitée aux heures et minutes entières (`PT1H5M`), au plus 100 h. Un temps absent n'est pas refusé : la recette est enregistrée avec un avertissement `time_missing` par temps manquant, à corriger par l'agent ; les recettes antérieures n'en ont pas et le portent à la relecture. Sont refusés une forme invalide (`invalid_recipe: prepTime`) et un total plus court que préparation + cuisson (`invalid_recipe: totalTime < prepTime + cookTime`). L'avertissement `wait_not_counted` signale des étapes qui font attendre (« mariner », « repos », « au frais »…) alors que `totalTime` égale préparation + cuisson. La contrainte de la table n'admet que la clé `totalTime` en plus : la forme des temps n'est contrôlée qu'à l'écriture d'une recette, pour qu'une recette ancienne puisse changer de jour. Règles de lecture des apps et rappel « à lancer la veille » : `shared/test-vectors/recipe-times/`.
 
 Une recette est embarquée dans chaque entrée planifiée : modifier une entrée n'altère pas les autres recettes. Date civile sans fuseau, position stable, nombre de parts propre à l'entrée. Le statut prêt est calculé d'après une révision couverte, jamais fourni par l'agent.
 

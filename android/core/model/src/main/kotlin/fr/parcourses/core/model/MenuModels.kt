@@ -8,6 +8,8 @@ data class MenuRecipe(
     val name: String,
     /** Noms des ingrédients (`recipeIngredient[].name`), dans l'ordre de la recette. */
     val ingredients: List<String> = emptyList(),
+    /** Temps de la recette (#225) : total de la ligne d'informations, puce « À lancer la veille ». */
+    val times: RecipeTimes = RecipeTimes.of(null, null, null),
 )
 
 /** Un plat prévu dans un calendrier de menus. Mêmes noms qu'iOS (`MenuEntry`). */

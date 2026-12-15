@@ -1,0 +1,503 @@
+{
+  "id": "004-start-reminders",
+  "function": "startReminders",
+  "description": "Notifications locales : à 18 h le jour du lancement, seulement à venir, triées par déclenchement puis ordre reçu, au plus 20.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "rappel la veille à 18 h",
+      "input": {
+        "now": "2026-12-14T09:00",
+        "entries": [
+          {
+            "entryId": "a",
+            "date": "2026-12-15",
+            "name": "Bœuf mariné",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT12H35M"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "entryId": "a",
+          "startDate": "2026-12-14",
+          "banner": "Pour demain : Bœuf mariné, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 12 h 35 avant de passer à table",
+          "id": "recipe-start-a",
+          "fireAt": "2026-12-14T18:00",
+          "title": "Bœuf mariné"
+        }
+      ]
+    },
+    {
+      "name": "18 h passé : plus de rappel",
+      "input": {
+        "now": "2026-12-14T18:00",
+        "entries": [
+          {
+            "entryId": "a",
+            "date": "2026-12-15",
+            "name": "Bœuf mariné",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT12H35M"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "tri par déclenchement",
+      "input": {
+        "now": "2026-12-13T20:00",
+        "entries": [
+          {
+            "entryId": "a",
+            "date": "2026-12-18",
+            "name": "Brioche",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT10H"
+          },
+          {
+            "entryId": "b",
+            "date": "2026-12-17",
+            "name": "Confit de canard",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT40H"
+          },
+          {
+            "entryId": "c",
+            "date": "2026-12-15",
+            "name": "Bœuf mariné",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT12H35M"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "entryId": "c",
+          "startDate": "2026-12-14",
+          "banner": "Pour demain : Bœuf mariné, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 12 h 35 avant de passer à table",
+          "id": "recipe-start-c",
+          "fireAt": "2026-12-14T18:00",
+          "title": "Bœuf mariné"
+        },
+        {
+          "entryId": "b",
+          "startDate": "2026-12-15",
+          "banner": "Pour jeudi : Confit de canard, à lancer ce soir",
+          "body": "À lancer ce soir, pour jeudi : 40 h avant de passer à table",
+          "id": "recipe-start-b",
+          "fireAt": "2026-12-15T18:00",
+          "title": "Confit de canard"
+        },
+        {
+          "entryId": "a",
+          "startDate": "2026-12-17",
+          "banner": "Pour demain : Brioche, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 10 h avant de passer à table",
+          "id": "recipe-start-a",
+          "fireAt": "2026-12-17T18:00",
+          "title": "Brioche"
+        }
+      ]
+    },
+    {
+      "name": "plats courts ignorés",
+      "input": {
+        "now": "2026-12-13T20:00",
+        "entries": [
+          {
+            "entryId": "a",
+            "date": "2026-12-15",
+            "name": "Salade",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT35M"
+          },
+          {
+            "entryId": "b",
+            "date": "2026-12-15",
+            "name": "Pot-au-feu",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "au plus 20",
+      "input": {
+        "now": "2026-12-13T20:00",
+        "entries": [
+          {
+            "entryId": "e00",
+            "date": "2026-12-15",
+            "name": "Plat 1",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e01",
+            "date": "2026-12-16",
+            "name": "Plat 2",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e02",
+            "date": "2026-12-17",
+            "name": "Plat 3",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e03",
+            "date": "2026-12-18",
+            "name": "Plat 4",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e04",
+            "date": "2026-12-19",
+            "name": "Plat 5",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e05",
+            "date": "2026-12-20",
+            "name": "Plat 6",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e06",
+            "date": "2026-12-21",
+            "name": "Plat 7",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e07",
+            "date": "2026-12-22",
+            "name": "Plat 8",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e08",
+            "date": "2026-12-23",
+            "name": "Plat 9",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e09",
+            "date": "2026-12-24",
+            "name": "Plat 10",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e10",
+            "date": "2026-12-25",
+            "name": "Plat 11",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e11",
+            "date": "2026-12-26",
+            "name": "Plat 12",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e12",
+            "date": "2026-12-27",
+            "name": "Plat 13",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e13",
+            "date": "2026-12-28",
+            "name": "Plat 14",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e14",
+            "date": "2026-12-29",
+            "name": "Plat 15",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e15",
+            "date": "2026-12-30",
+            "name": "Plat 16",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e16",
+            "date": "2026-12-31",
+            "name": "Plat 17",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e17",
+            "date": "2027-01-01",
+            "name": "Plat 18",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e18",
+            "date": "2027-01-02",
+            "name": "Plat 19",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e19",
+            "date": "2027-01-03",
+            "name": "Plat 20",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e20",
+            "date": "2027-01-04",
+            "name": "Plat 21",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          },
+          {
+            "entryId": "e21",
+            "date": "2027-01-05",
+            "name": "Plat 22",
+            "prepTime": "PT20M",
+            "cookTime": "PT15M",
+            "totalTime": "PT9H"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "entryId": "e00",
+          "startDate": "2026-12-14",
+          "banner": "Pour demain : Plat 1, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e00",
+          "fireAt": "2026-12-14T18:00",
+          "title": "Plat 1"
+        },
+        {
+          "entryId": "e01",
+          "startDate": "2026-12-15",
+          "banner": "Pour demain : Plat 2, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e01",
+          "fireAt": "2026-12-15T18:00",
+          "title": "Plat 2"
+        },
+        {
+          "entryId": "e02",
+          "startDate": "2026-12-16",
+          "banner": "Pour demain : Plat 3, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e02",
+          "fireAt": "2026-12-16T18:00",
+          "title": "Plat 3"
+        },
+        {
+          "entryId": "e03",
+          "startDate": "2026-12-17",
+          "banner": "Pour demain : Plat 4, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e03",
+          "fireAt": "2026-12-17T18:00",
+          "title": "Plat 4"
+        },
+        {
+          "entryId": "e04",
+          "startDate": "2026-12-18",
+          "banner": "Pour demain : Plat 5, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e04",
+          "fireAt": "2026-12-18T18:00",
+          "title": "Plat 5"
+        },
+        {
+          "entryId": "e05",
+          "startDate": "2026-12-19",
+          "banner": "Pour demain : Plat 6, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e05",
+          "fireAt": "2026-12-19T18:00",
+          "title": "Plat 6"
+        },
+        {
+          "entryId": "e06",
+          "startDate": "2026-12-20",
+          "banner": "Pour demain : Plat 7, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e06",
+          "fireAt": "2026-12-20T18:00",
+          "title": "Plat 7"
+        },
+        {
+          "entryId": "e07",
+          "startDate": "2026-12-21",
+          "banner": "Pour demain : Plat 8, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e07",
+          "fireAt": "2026-12-21T18:00",
+          "title": "Plat 8"
+        },
+        {
+          "entryId": "e08",
+          "startDate": "2026-12-22",
+          "banner": "Pour demain : Plat 9, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e08",
+          "fireAt": "2026-12-22T18:00",
+          "title": "Plat 9"
+        },
+        {
+          "entryId": "e09",
+          "startDate": "2026-12-23",
+          "banner": "Pour demain : Plat 10, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e09",
+          "fireAt": "2026-12-23T18:00",
+          "title": "Plat 10"
+        },
+        {
+          "entryId": "e10",
+          "startDate": "2026-12-24",
+          "banner": "Pour demain : Plat 11, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e10",
+          "fireAt": "2026-12-24T18:00",
+          "title": "Plat 11"
+        },
+        {
+          "entryId": "e11",
+          "startDate": "2026-12-25",
+          "banner": "Pour demain : Plat 12, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e11",
+          "fireAt": "2026-12-25T18:00",
+          "title": "Plat 12"
+        },
+        {
+          "entryId": "e12",
+          "startDate": "2026-12-26",
+          "banner": "Pour demain : Plat 13, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e12",
+          "fireAt": "2026-12-26T18:00",
+          "title": "Plat 13"
+        },
+        {
+          "entryId": "e13",
+          "startDate": "2026-12-27",
+          "banner": "Pour demain : Plat 14, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e13",
+          "fireAt": "2026-12-27T18:00",
+          "title": "Plat 14"
+        },
+        {
+          "entryId": "e14",
+          "startDate": "2026-12-28",
+          "banner": "Pour demain : Plat 15, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e14",
+          "fireAt": "2026-12-28T18:00",
+          "title": "Plat 15"
+        },
+        {
+          "entryId": "e15",
+          "startDate": "2026-12-29",
+          "banner": "Pour demain : Plat 16, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e15",
+          "fireAt": "2026-12-29T18:00",
+          "title": "Plat 16"
+        },
+        {
+          "entryId": "e16",
+          "startDate": "2026-12-30",
+          "banner": "Pour demain : Plat 17, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e16",
+          "fireAt": "2026-12-30T18:00",
+          "title": "Plat 17"
+        },
+        {
+          "entryId": "e17",
+          "startDate": "2026-12-31",
+          "banner": "Pour demain : Plat 18, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e17",
+          "fireAt": "2026-12-31T18:00",
+          "title": "Plat 18"
+        },
+        {
+          "entryId": "e18",
+          "startDate": "2027-01-01",
+          "banner": "Pour demain : Plat 19, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e18",
+          "fireAt": "2027-01-01T18:00",
+          "title": "Plat 19"
+        },
+        {
+          "entryId": "e19",
+          "startDate": "2027-01-02",
+          "banner": "Pour demain : Plat 20, à lancer ce soir",
+          "body": "À lancer ce soir, pour demain : 9 h avant de passer à table",
+          "id": "recipe-start-e19",
+          "fireAt": "2027-01-02T18:00",
+          "title": "Plat 20"
+        }
+      ]
+    }
+  ]
+}

@@ -49,11 +49,8 @@ class StandardPhotoCatalog(
                 val normalized = normalizer.normalize(raw)
                 if (normalized.isEmpty() || normalizer.normalizeText(raw).split(' ').first() in stopwords) continue
                 // Première entrée gagnante : une expression partagée par deux photos reste à la première du fichier.
-                val found = expressions[normalized]
-                if (found != null && found.key != photo.key) continue
-                val entry = found ?: Expression(photo.key, mutableSetOf())
-                entry.forms += formsIn(raw)
-                expressions[normalized] = entry
+                val entry = expressions.getOrPut(normalized) { Expression(photo.key, mutableSetOf()) }
+                if (entry.key == photo.key) entry.forms += formsIn(raw)
                 longest = maxOf(longest, normalized.split(' ').size)
             }
         }
@@ -62,9 +59,8 @@ class StandardPhotoCatalog(
 
     /** Clé de la photo standard d'un libellé, ou `null`. */
     fun match(label: String): String? {
-        val normalized = normalizer.normalize(label)
-        if (normalized.isEmpty()) return null
-        val tokens = normalized.split(' ')
+        // Libellé vide : un seul mot vide, qu'aucune expression ne porte.
+        val tokens = normalizer.normalize(label).split(' ')
         for (n in minOf(maxWords, tokens.size) downTo 1) {
             for (start in 0..tokens.size - n) {
                 val found = expressions[tokens.subList(start, start + n).joinToString(" ")] ?: continue

@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /**
  * Une seule activité, une pile de routes, un ViewModel par entrée. [coldStart] : l'activité démarre sans état
@@ -72,7 +73,15 @@ fun ParcoursesNavHost(
     var cooking by remember { mutableStateOf<String?>(null) }
     val backStack = rememberNavBackStack(routeConfiguration, Route.Lists)
     // Menus partagés par l'accueil et l'écran Menus : même calendrier choisi, mêmes données (#226).
-    val menus = rememberMenusState(container.gateway) { id -> container.prepareMenuList(id) }
+    val accountKind by container.accountKind.kind.collectAsState()
+    val menus =
+        rememberMenusState(container.gateway, emailAccount = accountKind == AccountKind.Email) { id ->
+            container.prepareMenuList(id)
+        }
+    val openMenus = { day: LocalDate ->
+        menus.openOn(day)
+        showsMenus = true
+    }
     if (showsMenus) {
         MenusDialog(menus, onClose = { showsMenus = false }, onOpenList = { id ->
             showsMenus = false
@@ -237,23 +246,26 @@ fun ParcoursesNavHost(
                     // retour sur l'écran. Sans calendrier, l'accueil commence aux courses.
                     val email = container.gateway != null && account.kind == AccountKind.Email
                     val lifecycle = LocalLifecycleOwner.current.lifecycle
-                    LaunchedEffect(email, menus, lifecycle) {
-                        if (email) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { menus.reload() }
+                    // Jour affiché, relu avec les menus : l'app laissée ouverte la nuit ne reste pas sur la veille.
+                    var now by remember { mutableStateOf(LocalDateTime.now()) }
+                    LaunchedEffect(email, account.email, menus, lifecycle) {
+                        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                            now = LocalDateTime.now()
+                            if (email) menus.reload()
+                        }
                     }
                     val home =
                         HomeUi(
+                            now = now,
                             menus =
                                 if (email && menus.calendars.isNotEmpty()) {
                                     HomeMenusUi(
                                         entries = menus.entries,
                                         calendarId = menus.selectedId,
                                         onCook = { cooking = it.id },
-                                        onMenus = { showsMenus = true },
-                                        onDay = { day ->
-                                            // Vue jour : PR B ; d'ici là, les menus s'ouvrent sur ce jour.
-                                            runCatching { LocalDate.parse(day) }.getOrNull()?.let { menus.day = it }
-                                            showsMenus = true
-                                        },
+                                        onMenus = { openMenus(LocalDate.now()) },
+                                        // Vue jour : PR B ; d'ici là, les menus s'ouvrent sur ce jour.
+                                        onDay = { day -> openMenus(LocalDate.parse(day)) },
                                     )
                                 } else {
                                     null
@@ -266,7 +278,7 @@ fun ParcoursesNavHost(
                         onOpen = { id -> backStack.openListFromLists(id) },
                         onAbout = { if (backStack.lastOrNull() != Route.About) backStack.add(Route.About) },
                         aboutNeedsAttention = sessionStuck,
-                        onMenus = { showsMenus = true },
+                        onMenus = { openMenus(LocalDate.now()) },
                         account = listsAccount(container, account, unsent, signOut, openSignIn, openAccount),
                         invitations =
                             ListsInvitationsUi(

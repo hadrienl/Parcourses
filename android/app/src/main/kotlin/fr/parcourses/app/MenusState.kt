@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import fr.parcourses.core.model.MenuEntry
 import fr.parcourses.core.model.MenuRecipe
+import fr.parcourses.core.model.RecipeStart
+import fr.parcourses.core.model.RecipeTimes
 import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
@@ -32,8 +34,9 @@ internal fun JsonObject.flag(key: String) = (get(key) as? JsonPrimitive)?.boolea
 
 /** Plat de l'instantané, typé pour l'accueil et les menus (#226) ; `null` sans identifiant ni calendrier. */
 internal fun JsonObject.toMenuEntry(): MenuEntry? {
-    val id = text("id").takeIf { it.isNotBlank() } ?: return null
-    val calendarId = text("calendar_id").takeIf { it.isNotBlank() } ?: return null
+    val id = text("id")
+    val calendarId = text("calendar_id")
+    if (id.isBlank() || calendarId.isBlank()) return null
     val recipe = get("recipe") as? JsonObject ?: JsonObject(emptyMap())
     return MenuEntry(
         id = id,
@@ -41,7 +44,12 @@ internal fun JsonObject.toMenuEntry(): MenuEntry? {
         date = text("date"),
         position = text("position").toIntOrNull() ?: 0,
         servings = text("servings").toDoubleOrNull(),
-        recipe = MenuRecipe(recipe.text("name"), recipe.rows("recipeIngredient").map { it.text("name") }),
+        recipe =
+            MenuRecipe(
+                name = recipe.text("name"),
+                ingredients = recipe.rows("recipeIngredient").map { it.text("name") },
+                times = RecipeTimes.of(recipe),
+            ),
         ready = flag("ready"),
         shoppingOutdated = flag("shopping_outdated"),
         revision = text("revision").toLongOrNull() ?: 1L,
@@ -53,6 +61,7 @@ internal class MenusState(
     private val gateway: RemoteGateway?,
     private val cache: SharedPreferences,
     private val prepareList: suspend (String) -> Unit,
+    private val scheduleReminders: (List<RecipeStart.Entry>) -> Unit = {},
 ) {
     var snapshot by mutableStateOf(JsonObject(emptyMap()))
     var selectedId by mutableStateOf("")
@@ -66,6 +75,13 @@ internal class MenusState(
     var grants by mutableStateOf(emptyList<JsonObject>())
     var members by mutableStateOf(emptyList<JsonObject>())
     private var accountId = ""
+
+    /** Rappels déjà programmés (#225) : on ne reprogramme que si le calendrier les change. */
+    private var scheduledReminders: List<RecipeStart.Reminder>? = null
+
+    /** Plats de tous les calendriers, pour le rappel « à lancer la veille » (#225). */
+    val startEntries
+        get() = snapshot.rows("entries").mapNotNull { RecipeStart.Entry.of(it) }
 
     /** Coches des recettes en cuisine (#184), rangées par compte avec le cache. */
     val progress = RecipeProgressStore(cache, { accountId })
@@ -85,6 +101,15 @@ internal class MenusState(
     val canWrite
         get() = selected?.text("role") in listOf("owner", "editor")
 
+    /** Menus ouverts sur [day], sans rien garder de l'ouverture précédente : l'état survit à l'écran (#226). */
+    fun openOn(day: LocalDate) {
+        this.day = day
+        detail = null
+        completing = null
+        dialog = null
+        error = null
+    }
+
     suspend fun reload() {
         if (gateway == null) {
             error = "Connectez-vous pour accéder aux menus partagés."
@@ -94,6 +119,9 @@ internal class MenusState(
             val id = gateway.currentAccountId().toString()
             if (id != accountId) {
                 accountId = id
+                // Autre compte : tout est reprogrammé. Le même compte reconnecté après une purge a un état neuf
+                // (voir `rememberMenusState`), donc tout est reprogrammé aussi.
+                scheduledReminders = null
                 snapshot =
                     runCatching {
                         Json.parseToJsonElement(cache.getString(id, "{}")!!) as JsonObject
@@ -104,6 +132,7 @@ internal class MenusState(
             cache.edit().putString(id, snapshot.toString()).apply()
             // Calendrier complet reçu : les repas supprimés perdent leurs coches.
             progress.prune(snapshot.rows("entries").map { it.text("id") }.toSet())
+            scheduleIfChanged()
             if (calendars.none { it.text("id") == selectedId }) {
                 selectedId = calendars.firstOrNull()?.text("id").orEmpty()
             }
@@ -116,6 +145,17 @@ internal class MenusState(
                 error = "Menus indisponibles. Vérifiez la connexion et utilisez un compte e-mail."
             }
         }
+    }
+
+    /** Notifications « à lancer la veille » de tous les calendriers, reprogrammées seulement si elles changent. */
+    private fun scheduleIfChanged() {
+        val entries = startEntries
+        val reminders = RecipeStart.startReminders(java.time.LocalDateTime.now(), entries)
+        if (reminders == scheduledReminders) return
+        // Un rappel ne doit jamais faire passer le calendrier reçu pour hors connexion.
+        runCatching { scheduleReminders(entries) }
+            .onSuccess { scheduledReminders = reminders }
+            .onFailure { android.util.Log.w("RecipeStart", "Rappels non programmés", it) }
     }
 
     suspend fun action(

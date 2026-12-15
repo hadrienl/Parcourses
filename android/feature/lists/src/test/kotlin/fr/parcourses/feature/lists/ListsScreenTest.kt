@@ -37,6 +37,7 @@ import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.core.model.MenuEntry
 import fr.parcourses.core.model.MenuRecipe
+import fr.parcourses.core.model.RecipeTimes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -383,6 +384,17 @@ class ListsScreenTest {
         assertEquals(listOf("g"), cooked)
         rule.onNodeWithTag(TAG_TONIGHT_TOMORROW).performClick()
         assertEquals(listOf("2026-12-10"), days)
+    }
+
+    @Test
+    fun aDishToStartTodayOpensItsRecipe() {
+        val marinade =
+            dish("m", "2026-12-10", "Bœuf mariné").let {
+                it.copy(recipe = it.recipe.copy(times = RecipeTimes.of("PT20M", "PT15M", "PT12H35M")))
+            }
+        show(ListsUiState(isLoaded = true), home = menus(marinade))
+        rule.onNodeWithText("Pour demain : Bœuf mariné, à lancer ce soir").performClick()
+        assertEquals(listOf("m"), cooked)
     }
 
     @Test

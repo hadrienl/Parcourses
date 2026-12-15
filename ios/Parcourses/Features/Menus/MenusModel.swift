@@ -24,30 +24,34 @@ nonisolated struct MenuRecipe: Codable, Equatable {
   let name: String
   let recipeIngredient: [MenuIngredient]
   let recipeInstructions: [MenuStep]
-  /// Durées ISO 8601 du contrat (`PT20M`), facultatives (#202, lot 3) : voir `RecipeDuration`.
+  /// Durées ISO 8601 du contrat (`PT20M`), facultatives (#202, lot 3) : voir `RecipeDuration`. `totalTime` : temps
+  /// avant de passer à table, attentes comprises (#225).
   var prepTime: String? = nil
   var cookTime: String? = nil
+  var totalTime: String? = nil
 
   init(
     name: String, recipeIngredient: [MenuIngredient], recipeInstructions: [MenuStep], prepTime: String? = nil,
-    cookTime: String? = nil
+    cookTime: String? = nil, totalTime: String? = nil
   ) {
     self.name = name
     self.recipeIngredient = recipeIngredient
     self.recipeInstructions = recipeInstructions
     self.prepTime = prepTime
     self.cookTime = cookTime
+    self.totalTime = totalTime
   }
 
   /// Durées lues sans exiger leur type : le serveur ne le vérifie pas, et une valeur qui n'est pas du texte (un
   /// nombre écrit par un agent) ne doit pas rendre tout l'instantané illisible. Elle est ignorée.
-  init(from decoder: Decoder) throws {
+  init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     name = try container.decode(String.self, forKey: .name)
     recipeIngredient = try container.decode([MenuIngredient].self, forKey: .recipeIngredient)
     recipeInstructions = try container.decode([MenuStep].self, forKey: .recipeInstructions)
     prepTime = try? container.decodeIfPresent(String.self, forKey: .prepTime)
     cookTime = try? container.decodeIfPresent(String.self, forKey: .cookTime)
+    totalTime = try? container.decodeIfPresent(String.self, forKey: .totalTime)
   }
 }
 nonisolated struct MenuEntry: Codable, Identifiable {
@@ -98,6 +102,7 @@ nonisolated struct MenuSnapshot: Codable {
 }
 
 @MainActor @Observable final class MenusModel {
+  private(set) var hasSnapshot = false
   var snapshot = MenuSnapshot()
   var endpoint: URL?
   var selected: UUID?
@@ -115,8 +120,31 @@ nonisolated struct MenuSnapshot: Codable {
   var canWrite: Bool { calendar?.role == "owner" || calendar?.role == "editor" }
   /// Coches des recettes du compte (#184), sur l'appareil seulement.
   var progressStore: RecipeProgressStore? { account.map { RecipeProgressStore(accountId: $0) } }
+  /// Lecture en cours, partagée : l'accueil, Menus et le carnet lisent le même modèle (#212).
+  @ObservationIgnored private var loading: Task<Void, Never>?
+  /// Lecture demandée pendant une autre : elle sera refaite une fois, pour ne rien manquer de récent.
+  @ObservationIgnored private var reloadRequested = false
 
+  /// Lit l'instantané des menus. Les appels simultanés se rejoignent : une seule requête à la fois, et aucune réponse
+  /// plus ancienne n'écrase une plus récente.
   func load() async {
+    if let loading {
+      reloadRequested = true
+      await loading.value
+      return
+    }
+    let task = Task {
+      repeat {
+        reloadRequested = false
+        await fetch()
+      } while reloadRequested
+    }
+    loading = task
+    await task.value
+    loading = nil
+  }
+
+  private func fetch() async {
     guard !busy else { return }
     guard let gateway else {
       error = "Connectez-vous pour accéder aux menus partagés."
@@ -127,15 +155,20 @@ nonisolated struct MenuSnapshot: Codable {
       let id = try await gateway.currentAccountId()
       if account != id {
         account = id
+        hasSnapshot = false
         snapshot = MenuSnapshot()
         selected = nil
-        if let cached = UserDefaults.standard.data(forKey: "menus.cache.\(id)") {
-          snapshot = (try? JSONDecoder().decode(MenuSnapshot.self, from: cached)) ?? MenuSnapshot()
+        if let cached = UserDefaults.standard.data(forKey: "menus.cache.\(id)"),
+          let cachedSnapshot = try? JSONDecoder().decode(MenuSnapshot.self, from: cached)
+        {
+          snapshot = cachedSnapshot
+          hasSnapshot = true
           selected = snapshot.calendars.first?.id
         }
       }
       let data = try await gateway.menusRequest(action: "snapshot", arguments: Data("{}".utf8))
       snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: data)
+      hasSnapshot = true
       UserDefaults.standard.set(data, forKey: "menus.cache.\(id)")
       // Instantané complet reçu : les coches des plats retirés du calendrier ne servent plus.
       RecipeProgressStore(accountId: id).prune(keeping: Set(snapshot.entries.map(\.id)))

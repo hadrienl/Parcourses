@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
@@ -73,17 +74,23 @@ object StandardPhotoLoader {
         var sample = 1
         while (StandardPhotos.PIXEL_SIDE / (sample * 2) >= pixels.coerceAtLeast(1)) sample *= 2
         val cacheKey = "$key@$sample"
-        cache.get(cacheKey)?.let { return it }
-        val bitmap =
-            try {
-                context.assets.open(StandardPhotos.asset(key)).use {
-                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-                }
-            } catch (_: IOException) {
-                null
-            } ?: return null
-        return bitmap.asImageBitmap().also { cache.put(cacheKey, it) }
+        return cache.get(cacheKey) ?: decode(context, key, sample)?.also { cache.put(cacheKey, it) }
     }
+
+    private fun decode(
+        context: Context,
+        key: String,
+        sample: Int,
+    ): ImageBitmap? =
+        try {
+            context.assets
+                .open(StandardPhotos.asset(key))
+                .use {
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+                }?.asImageBitmap()
+        } catch (_: IOException) {
+            null
+        }
 }
 
 /** Tamisage des photos en sombre (`kitchen.photo.dark` : luminosité −0,1, comme `.brightness(-0.1)` d'iOS). */
@@ -155,16 +162,13 @@ object DishPhotos {
     fun photos(
         ingredients: List<String>,
         key: (String) -> String? = StandardPhotos::key,
-    ): List<DishPhoto> {
-        val seen = mutableSetOf<String>()
-        val photos = mutableListOf<DishPhoto>()
-        for (name in ingredients) {
-            if (photos.size >= LIMIT) break
-            val photo = key(name) ?: continue
-            if (seen.add(photo)) photos += DishPhoto(photo, name)
-        }
-        return photos
-    }
+    ): List<DishPhoto> =
+        ingredients
+            .asSequence()
+            .mapNotNull { name -> key(name)?.let { DishPhoto(it, name) } }
+            .distinctBy { it.key }
+            .take(LIMIT)
+            .toList()
 
     /** « Ingrédients principaux : courgettes, emmental râpé, œufs » ; `null` sans photo. */
     fun spoken(photos: List<DishPhoto>): String? =
@@ -187,6 +191,9 @@ private data class Place(
     val y: Float,
     val size: Float,
 )
+
+/** Cloche `noPhoto`, centrée dans la vignette. */
+private const val NO_PHOTO_SCALE = 0.7f
 
 private val compositeLayouts =
     mapOf(
@@ -232,7 +239,7 @@ fun DishThumbnail(
         if (photos.isEmpty()) {
             KitchenIllustration(
                 KitchenIllustrations.NoPhoto,
-                Modifier.size(size * 0.7f).offset(size * 0.15f, size * 0.15f),
+                Modifier.align(Alignment.Center).size(size * NO_PHOTO_SCALE),
             )
         } else {
             val places = compositeLayouts[photos.size].orEmpty()

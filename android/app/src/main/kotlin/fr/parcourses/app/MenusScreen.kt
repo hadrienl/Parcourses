@@ -37,6 +37,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import fr.parcourses.core.model.RecipeStart
+import fr.parcourses.core.model.RecipeTimes
 import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -88,18 +90,30 @@ internal fun MenusDialog(
             MenuTimeline(state, padding, onOpenList)
         }
         MenuDialogs(state, onOpenList)
+        RecipeStartPermissionPrompt(
+            pending = RecipeStart.startReminders(java.time.LocalDateTime.now(), state.startEntries).isNotEmpty(),
+        )
         state.detail?.let { RecipeDetailSheet(it, state.progress) { state.detail = null } }
     }
 }
 
-/** État des menus partagé par l'accueil et l'écran Menus, propre à la passerelle (donc au compte). */
+/**
+ * État des menus partagé par l'accueil et l'écran Menus. Un compte e-mail
+ * reconnecté ([emailAccount]) reçoit un état neuf : les plats du compte précédent ne sont pas gardés en mémoire, et les
+ * rappels « à lancer la veille », annulés à la déconnexion, sont reprogrammés (#225).
+ */
 @Composable
 internal fun rememberMenusState(
     gateway: RemoteGateway?,
+    emailAccount: Boolean,
     prepareList: suspend (String) -> Unit,
 ): MenusState {
     val context = LocalContext.current
-    return remember(gateway) { MenusState(gateway, context.getSharedPreferences("menus", 0), prepareList) }
+    return remember(gateway, emailAccount) {
+        MenusState(gateway, context.getSharedPreferences("menus", 0), prepareList) { entries ->
+            RecipeStartReminders.schedule(context.applicationContext, entries)
+        }
+    }
 }
 
 @Composable
@@ -148,6 +162,13 @@ private fun MenuTimeline(
         }
         item { MenuCalendarNavigation(state) }
         if (state.selected != null) {
+            val entries = state.snapshot.rows("entries").filter { it.text("calendar_id") == state.selectedId }
+            val notices = RecipeStart.startsToday(LocalDate.now(), entries.mapNotNull { RecipeStart.Entry.of(it) })
+            if (notices.isNotEmpty()) {
+                item(key = "start") {
+                    RecipeStartBanner(notices) { id -> state.detail = entries.find { it.text("id") == id } }
+                }
+            }
             for (offset in 0L until MENU_WEEK_DAYS) {
                 val date = state.day.plusDays(offset)
                 item(key = date.toString()) { MenuDay(state, date) }
@@ -242,6 +263,7 @@ private fun MenuDay(
         TextButton(onClick = { state.detail = entry }, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth()) {
                 Text((entry["recipe"] as JsonObject).text("name"))
+                RecipeTimes.of(entry["recipe"] as JsonObject).summary()?.let { Text(it) }
                 Text(
                     entry.text("servings").takeIf { it.isNotBlank() }?.let { "$it parts" }
                         ?: "Parts à préciser",

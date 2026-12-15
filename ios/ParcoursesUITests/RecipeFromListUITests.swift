@@ -11,7 +11,12 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
 
   @MainActor
   func menuButton(_ app: XCUIApplication, _ prefix: String) -> XCUIElement {
-    app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+    // Sans les boutons de la barre d'onglets (#212), restés dans la hiérarchie sous le mode courses : « Recettes »
+    // commence comme « Recette « … » ». Aucune entrée du menu ne s'appelle exactement comme un onglet (« Recettes
+    // (n) », « Recettes indisponibles »).
+    app.buttons.matching(
+      NSPredicate(format: "label BEGINSWITH %@ AND NOT (label IN %@)", prefix, Self.tabLabels)
+    ).firstMatch
   }
 
   /// Feuille de recette. Les requêtes sur son contenu partent d'elle : animations coupées (CI sur iOS 27, #201),
@@ -252,14 +257,12 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
   @MainActor
   func testOfflineWithoutCacheSaysRecipesAreUnavailable() {
     let app = enterShoppingWithRecipes(recipes: "offline", menus: "fresh") { app in
-      // Écran Menus ouvert une fois : son cache rattache la liste à un lot.
-      let menus = app.buttons["menusCalendar"]
-      XCTAssertTrue(menus.waitForExistence(timeout: 15))
-      menus.tap()
+      // Onglet Menus ouvert une fois : son cache rattache la liste à un lot.
+      self.openTab("Menus", in: app)
       XCTAssertTrue(
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
           .waitForExistence(timeout: 15))
-      tap(app.buttons["Fermer"].firstMatch, until: app.buttons["menusCalendar"])
+      self.openTab("Aujourd'hui", in: app)
     }
     let unavailable = menuButton(app, "Recettes indisponibles")
     longPress("Tomates, 6", app, until: unavailable)

@@ -3,6 +3,7 @@ package fr.parcourses.feature.lists
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.model.MenuEntry
 import fr.parcourses.core.model.MenuRecipe
+import fr.parcourses.core.model.RecipeTimes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -77,6 +78,35 @@ class HomeSummaryTest {
     fun tomorrowCrossesTheMonthAndTheYear() {
         assertEquals("2027-01-01", HomeSummary.tomorrow(LocalDate.of(2026, 12, 31)))
     }
+
+    @Test
+    fun dishMetaLeadsWithTheTotalTime() {
+        val quick = entry("a", "2026-12-10").let { it.copy(recipe = it.recipe.copy(times = times("PT20M", "PT15M"))) }
+        assertEquals("35 min · 2 parts", DishMeta.compact(quick))
+        assertEquals("a, 35 minutes, 2 parts, cuisiné", DishSpeech.label(quick, cooked = true))
+        assertEquals("2 parts", DishMeta.compact(entry("b", "2026-12-10")))
+    }
+
+    @Test
+    fun dishesToStartTodayComeFromEveryCalendar() {
+        val marinade = MenuRecipe("Bœuf mariné", times = times("PT20M", "PT15M", "PT12H35M"))
+        val entries =
+            listOf(
+                entry("other", "2026-12-10", calendar = "autre").copy(recipe = marinade),
+                entry("quick", "2026-12-10"),
+                entry("later", "2026-12-12").copy(recipe = marinade),
+            )
+        val notices = HomeSummary.startsToday(entries, LocalDate.of(2026, 12, 9))
+        assertEquals(listOf("other"), notices.map { it.entryId })
+        assertEquals("Pour demain : Bœuf mariné, à lancer ce soir", notices.single().banner)
+        assertEquals(listOf("À lancer la veille"), entries.first().chipKinds(cooked = false).map { it.title })
+    }
+
+    private fun times(
+        prep: String?,
+        cook: String?,
+        total: String? = null,
+    ) = RecipeTimes.of(prep, cook, total)
 
     @Test
     fun servingsAreWrittenInFrench() {
