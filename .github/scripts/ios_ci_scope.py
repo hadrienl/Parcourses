@@ -9,7 +9,8 @@ ses clés « needs » et « if », qui ne font que l'aiguiller, sont ignorées.
 Usage :
   ios_ci_scope.py <base> <head>   écrit packages=…, lint=…, app=… (au format de $GITHUB_OUTPUT) ;
                                   base vide (push) ou introuvable : tout est lancé.
-  ios_ci_scope.py --self-test     vérifie la règle sur des cas connus et l'aiguillage des jobs dans ios.yml.
+  ios_ci_scope.py --self-test     vérifie la règle sur des cas connus, l'aiguillage des jobs dans ios.yml et la
+                                  répartition des tests entre les jobs app.
 """
 
 import re
@@ -226,14 +227,121 @@ def check_gating(text: str) -> list:
     return errors
 
 
+UI_TESTS = Path("ios/ParcoursesUITests")
+TEST_CLASS = re.compile(r"^[^/\n]*\bclass (\w+)\s*:\s*(?:XCTestCase|ParcoursesUITestCase)\b")
+TEST_METHOD = re.compile(r"^\s*(?:@\w+\s+)*func (test\w+)\(")
+TEST_FILTER = re.compile(r"-(only|skip)-testing:(\S+)")
+AUDITS = "ParcoursesUITests/ParcoursesAccessibilityUITests"
+# Événement -> valeur de l'expression qui écarte les audits d'iOS 18 des PR.
+EVENTS = {"pull_request": "18", "push": "aucun"}
+
+
+def ui_tests() -> set:
+    """Tests UI des sources : « cible/classe/méthode »."""
+    tests = set()
+    for path in sorted(UI_TESTS.rglob("*.swift")):
+        test_class = None
+        for line in path.read_text().splitlines():
+            if m := TEST_CLASS.match(line):
+                test_class = m.group(1)
+            elif (m := TEST_METHOD.match(line)) and test_class:
+                tests.add(f"{UI_TESTS.name}/{test_class}/{m.group(1)}")
+    return tests
+
+
+def matrix_entries(text: str, key: str) -> list:
+    """Entrées de la liste exclude ou include de la matrice du job app : [{clé: valeur}], valeurs repliées jointes."""
+    app = "\n".join(blocks(text)["app"])
+    found = re.search(rf"(?m)^ {{8}}{key}:\n((?: {{9,}}.*\n?)*)", app)
+    entries = []
+    for item in re.split(r"(?m)^ {10}- ", found.group(1))[1:] if found else []:
+        fields = re.findall(r"(?m)^(?: {12})?(\w+): (.*(?:\n {14,}.*)*)", item)
+        entries.append({k: " ".join(v.split()).strip('"') for k, v in fields})
+    return entries
+
+
+def matrix_jobs(text: str, event: str) -> list:
+    """Jobs app d'un événement, selon les règles de GitHub : exclude, puis include dans l'ordre. Une entrée include
+    complète les combinaisons qui ont ses valeurs d'axes, ou en crée une s'il n'y en a pas."""
+    app = "\n".join(blocks(text)["app"])
+    axes = {k: re.search(rf"(?m)^ {{8}}{k}: \[(.*)\]$", app) for k in ("ios", "part")}
+    if not all(axes.values()):
+        return []
+    versions, parts = ([v.strip(' "') for v in axes[k].group(1).split(",")] for k in ("ios", "part"))
+    excluded = [
+        (EVENTS[event] if e.get("ios", "").startswith("${{") else e.get("ios"), e.get("part"))
+        for e in matrix_entries(text, "exclude")
+    ]
+    jobs = [{"ios": v, "part": p} for v in versions for p in parts if (v, p) not in excluded]
+    for entry in matrix_entries(text, "include"):
+        matching = [j for j in jobs if all(j.get(k) == entry[k] for k in ("ios", "part") if k in entry)]
+        for job in matching:
+            job.update(entry)
+        if not matching:
+            jobs.append(dict(entry))
+    return jobs
+
+
+def runs(job: dict, test: str) -> bool:
+    """Le job lance-t-il ce test ? Comme xcodebuild : choisi (ou aucun -only-testing), et pas exclu."""
+    filters = TEST_FILTER.findall(job.get("tests", ""))
+    matched = {kind for kind, name in filters if f"{test}/".startswith(f"{name}/")}
+    return ("only" in matched or all(kind != "only" for kind, _ in filters)) and "skip" not in matched
+
+
+def check_partition(text: str, tests: set) -> list:
+    """Pour chaque iOS, chaque test tourne dans un job et un seul, y compris un test à venir (classe, audit ou test
+    unitaire nouveaux). Seule absence voulue : les audits d'iOS 18 sur une PR.
+
+    Chaque filtre vise un test existant : xcodebuild ne signale pas un filtre sans effet, et une classe renommée
+    laisserait un job sans test.
+    """
+    errors = []
+    classes = {t.rsplit("/", 1)[0] for t in tests}
+    future = {f"{c}/testNouveau" for c in classes} | {"ParcoursesUITests/Nouvelle/testA", "ParcoursesTests/Nouvelle/a"}
+    for event in EVENTS:
+        jobs = matrix_jobs(text, event)
+        if {j.get("ios") for j in jobs} != {"18", "latest"} or any("runner" not in j or "part" not in j for j in jobs):
+            errors.append(f"{event} : matrice du job app illisible, ou job sans runner")
+            continue
+        for ios in ("18", "latest"):
+            for test in sorted(tests | future):
+                parts = [j["part"] for j in jobs if j["ios"] == ios and runs(j, test)]
+                wanted = 0 if (event, ios) == ("pull_request", "18") and test.startswith(f"{AUDITS}/") else 1
+                if len(parts) != wanted:
+                    errors.append(f"{event}, iOS {ios} : {test} dans {len(parts)} job(s) {parts}, attendu {wanted}")
+    for _, name in TEST_FILTER.findall("\n".join(blocks(text)["app"])):
+        if not any(f"{t}/".startswith(f"{name}/") for t in tests):
+            errors.append(f"filtre sans test correspondant : {name}")
+    return errors
+
+
+def check_partition_rule(text: str, tests: set) -> list:
+    """La vérification elle-même voit un test oublié, joué deux fois, une classe ou un audit renommés, un job en trop."""
+    menus, done = "ParcoursesUITests/MenusUITests", f"{AUDITS}/testAuditRecipeDone"
+    broken = {
+        "classe oubliée": (text.replace(f"-only-testing:{menus}\n", "\n"), tests),
+        "classe jouée deux fois": (text.replace(f"-skip-testing:{menus}\n", "\n"), tests),
+        "audit oublié": (text.replace(f"-only-testing:{done}\n", "\n"), tests),
+        "audit joué deux fois": (text.replace(f"-skip-testing:{done}\n", "\n"), tests),
+        "classe renommée": (text, {t.replace("/MenusUITests/", "/Autre/") for t in tests}),
+        "audit renommé": (text, tests - {done}),
+        "job créé sur les PR": (
+            text.replace("          - part: audits\n", '          - ios: "18"\n            part: audits\n'), tests),
+    }
+    return [f"répartition : {name} non vu" for name, (t, c) in broken.items() if not check_partition(t, c)]
+
+
 def self_test() -> None:
     text = Path(WORKFLOW).read_text()
+    tests = ui_tests()
     errors = check_cases() + check_workflow_edits(text) + check_gating(text)
+    errors += check_partition(text, tests) + check_partition_rule(text, tests)
     for error in errors:
         print(f"ÉCHEC : {error}")
     if errors:
         sys.exit(1)
-    print(f"{len(CASES)} cas et l'aiguillage de {WORKFLOW} : OK")
+    print(f"{len(CASES)} cas, l'aiguillage et la répartition de {len(tests)} tests UI ({WORKFLOW}) : OK")
 
 
 if __name__ == "__main__":

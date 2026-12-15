@@ -147,14 +147,19 @@ jobs:
     # available for download », quels que soient la version, le build 22G86 ou -architectureVariant), et l'image
     # xcode-27 n'a ni Xcode 26 ni runtime iOS 18. Le SDK livré (iOS 27) est couvert par « latest » : tests sur
     # iOS 27 et bundle iPhone Release compilés avec Xcode 27 (job lint).
-    # « latest » est réparti en deux jobs parallèles (#188) : les tests UI y sont plus lents, et la suite entière
-    # (6 045 s de tests UI sur 754fe7d, 101 min) ne tenait plus dans la limite avec la compilation. « audits » lance
-    # les audits d'accessibilité (3 171 s), « parcours » tout le reste (2 875 s), unitaires compris : le second est
-    # défini par exclusion du premier, une nouvelle classe de tests y entre donc d'elle-même.
+    # « latest » est réparti en trois jobs parallèles : les tests UI y sont plus lents, et « parcours » comme « audits »
+    # (#188) atteignaient la limite (130 min sur 49592091896, 126 sur 49505269716). « recettes » prend à « parcours » les
+    # recettes ouvertes depuis la liste (41 min) et les menus, et à « audits » les audits de la recette ouverte depuis la
+    # liste et de la fin de recette (16 min). Répartition simulée sur 16 runs du 12 au 15/12/2026 : 78 à 91 min par job en
+    # médiane, 107 au pire.
+    # « parcours » et « audits » prennent tout ce que « recettes » ne cite pas : une nouvelle classe de tests entre dans
+    # « parcours », un nouvel audit dans « audits ». Le job « changes » vérifie que chaque test tourne dans une partie et
+    # une seule (check_partition dans ios_ci_scope.py).
     # iOS 18 est réparti de même : sur main, la suite entière en un seul job dépassait les 130 min (runs 49132720851,
     # 49351140595 et 49448352124, arrêtés après 108 à 116 min de tests UI, une partie encore à faire), depuis que #217 a
-    # porté les audits de 34 à 46 (60 à 69 min, pour 56 à 64 min d'autres tests UI). Tests inchangés.
-    # Sur une PR, « iOS 18, audits » ne part pas (37 min sur 60 de tests le 12/12/2026) : « latest, audits » mène les
+    # porté les audits de 34 à 46 (60 à 69 min). Ses parcours tiennent en un job (89 à 96 min) : pas de « recettes », les
+    # runners macOS sont rares.
+    # Sur une PR, « iOS 18, audits » ne part pas (37 min sur 60 de tests le 12/12/2026) : les jobs « latest » mènent les
     # audits à chaque PR, et ceux d'iOS 18 tournent après chaque fusion sur main, la nuit et à la demande
     # (workflow_dispatch).
     runs-on: ${{ matrix.runner }}
@@ -162,12 +167,16 @@ jobs:
       fail-fast: false
       matrix:
         ios: ["18", latest]
-        part: [parcours, audits]
-        # Hors PR, « aucun » ne correspond à aucune version : rien n'est exclu.
+        part: [parcours, recettes, audits]
         exclude:
+          - ios: "18"
+            part: recettes
+          # Hors PR, « aucun » ne correspond à aucune version : rien n'est exclu.
           - ios: ${{ github.event_name == 'pull_request' && '18' || 'aucun' }}
             part: audits
-        # Complète les combinaisons ci-dessus, sans en ajouter : le runner par version, le filtre de tests par partie.
+        # Complète les combinaisons ci-dessus : le runner par version, puis le filtre de tests par partie, que les entrées
+        # « latest » remplacent. Une entrée sans combinaison correspondante en créerait une, sans runner : « iOS 18,
+        # audits », absent des PR, n'a donc pas d'entrée à lui.
         include:
           - ios: "18"
             runner: macos-26
@@ -177,6 +186,37 @@ jobs:
             tests: -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests
           - part: parcours
             tests: -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests
+          - ios: latest
+            part: recettes
+            tests: >-
+              -only-testing:ParcoursesUITests/RecipeFromListUITests
+              -only-testing:ParcoursesUITests/MenusUITests
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromList
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromListAX5
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromListDark
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDone
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneAX5
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneDark
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneIncreasedContrast
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneIncreasedContrastDark
+          - ios: latest
+            part: audits
+            tests: >-
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromList
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromListAX5
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromListDark
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDone
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneAX5
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneDark
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneIncreasedContrast
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneIncreasedContrastDark
+          - ios: latest
+            part: parcours
+            tests: >-
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests
+              -skip-testing:ParcoursesUITests/RecipeFromListUITests
+              -skip-testing:ParcoursesUITests/MenusUITests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Dernier Xcode stable
