@@ -75,9 +75,11 @@ internal fun HomeBody(
             Spacer(Modifier.height(TicketDimens.spaceS))
         }
         // Sans invitation, pas d'élément vide : il doublerait l'espace sous le titre.
-        if (hasInvitations) item(key = "invitations", contentType = "invitations") {
+        if (hasInvitations) {
+            item(key = "invitations", contentType = "invitations") {
                 Box(Modifier.padding(bottom = TicketDimens.spaceS)) { top() }
             }
+        }
         when {
             !state.isLoaded -> {
                 Unit
@@ -147,7 +149,9 @@ private fun LazyListScope.homeMenus(
     val notices = HomeSummary.startsToday(menus.entries, today)
     if (notices.isNotEmpty()) {
         item(key = "start", contentType = "start") {
-            RecipeStartBanner(notices, open = { id -> menus.entries.find { it.id == id }?.let(menus.onCook) }, blockSpacing)
+            RecipeStartBanner(notices, open = { id ->
+                menus.entries.find { it.id == id }?.let(menus.onCook)
+            }, blockSpacing)
         }
     }
     item(key = "tonight", contentType = "tonight") {

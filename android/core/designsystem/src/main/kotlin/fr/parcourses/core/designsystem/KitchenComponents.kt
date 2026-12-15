@@ -183,7 +183,7 @@ object KitchenIcons {
 
 /**
  * Boutons côte à côte s'ils tiennent chacun sur une ligne, l'un sous l'autre sinon : la décision suit la largeur
- * disponible et la taille du texte, jamais l'échelle seule (un petit écran coupait « Cuisiner » en plein mot dès 110 %).
+ * disponible et la taille du texte, jamais l'échelle seule : un petit écran coupait « Cuisiner » en plein mot dès 110 %.
  * Côte à côte, ils se partagent la largeur à parts égales, ou selon leur libellé si l'un d'eux dépasse sa part.
  */
 @Composable
@@ -204,8 +204,8 @@ fun KitchenButtonRow(
                 else -> wanted.map { it + (room - wanted.sum()) / measurables.size }
             }
         val buttons = measurables.zip(widths) { button, width -> button.measure(Constraints.fixedWidth(width)) }
-        val height =
-            if (stacked) buttons.sumOf { it.height } + gap * (buttons.size - 1) else buttons.maxOfOrNull { it.height } ?: 0
+        val tallest = buttons.maxOfOrNull { it.height } ?: 0
+        val height = if (stacked) buttons.sumOf { it.height } + gap * (buttons.size - 1) else tallest
         layout(constraints.maxWidth, height) {
             var offset = 0
             buttons.forEach { button ->

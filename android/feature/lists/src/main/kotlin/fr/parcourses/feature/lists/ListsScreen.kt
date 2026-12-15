@@ -360,7 +360,13 @@ internal fun ListRow(
     val subtitle = subtitle(list)
     val capabilities = SharingDecisions.roleCapabilities(list.role)
     val rowLabel = rowLabel(list, subtitle)
-    Column(Modifier.fillMaxWidth().testTag("$TAG_LIST_ROW.${list.id}").clip(shape).background(colors.card)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .testTag("$TAG_LIST_ROW.${list.id}")
+            .clip(shape)
+            .background(colors.card),
+    ) {
         if (divider) HorizontalDivider(Modifier.padding(start = TicketDimens.spaceM), color = colors.divider)
         Row(
             modifier =

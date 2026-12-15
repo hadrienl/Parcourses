@@ -1,13 +1,10 @@
 package fr.parcourses.feature.lists
 
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.assertWidthIsAtLeast
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -24,6 +21,8 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -35,6 +34,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.data.account.AccountEntry
@@ -72,19 +72,19 @@ class ListsScreenTest {
         rule.setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
-            ParcoursesTheme {
-                ListsScreen(
-                    state = state,
-                    onOpen = { opened += it },
-                    onCreate = { created += it },
-                    onRename = { id, name -> renamed += id to name },
-                    onDelete = { deleted += it },
-                    onDismissError = { dismissed++ },
-                    onAbout = onAbout,
-                    aboutNeedsAttention = aboutNeedsAttention,
-                    home = home,
-                )
-            }
+                ParcoursesTheme {
+                    ListsScreen(
+                        state = state,
+                        onOpen = { opened += it },
+                        onCreate = { created += it },
+                        onRename = { id, name -> renamed += id to name },
+                        onDelete = { deleted += it },
+                        onDismissError = { dismissed++ },
+                        onAbout = onAbout,
+                        aboutNeedsAttention = aboutNeedsAttention,
+                        home = home,
+                    )
+                }
             }
         }
     }

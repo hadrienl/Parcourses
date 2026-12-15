@@ -152,7 +152,10 @@ class MenusStateTest {
 
     private companion object {
         val unused: RemoteGateway =
-            Proxy.newProxyInstance(RemoteGateway::class.java.classLoader, arrayOf(RemoteGateway::class.java)) { _, method, _ ->
+            Proxy.newProxyInstance(
+                RemoteGateway::class.java.classLoader,
+                arrayOf(RemoteGateway::class.java),
+            ) { _, method, _ ->
                 error("Appel inattendu : ${method.name}")
             } as RemoteGateway
     }

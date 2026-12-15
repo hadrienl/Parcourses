@@ -58,7 +58,7 @@ class RoomListRepositoryTest : DataTest() {
             val other = repository.createList("Autre", now)
             repository.addItem(other.id, "savon", "savon", null, null, "dairy", now)
             advance(5.seconds)
-            repository.setChecked(items[1].id, true, now)
+            repository.setChecked(items[1].id, now, now)
 
             val summaries = repository.observeSummaries().first().associateBy { it.id }
             val main = summaries.getValue(list.id)
