@@ -741,7 +741,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let app = launch(
       reset: true, launchArguments: arguments, dark: dark,
       settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"].merging(settings) { $1 })
-    // Accueil « Marché » (#202) avec ses menus : en-tête, « Ce soir », semaine.
+    // Accueil « Marché » (#202) avec ses menus : en-tête, « Aujourd'hui », semaine.
     XCTAssertTrue(app.descendants(matching: .any)["tonightDish"].waitForExistence(timeout: 15))
     audit(app, "accueil\(suffix)")
     openTab("Menus", in: app)
@@ -952,7 +952,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         .waitForExistence(timeout: 15))
     audit(app, "menus\(suffix)")
     let today = week.descendants(matching: .any).matching(
-      NSPredicate(format: "identifier BEGINSWITH 'menusDay.' AND label CONTAINS %@", "ce soir")
+      NSPredicate(format: "identifier BEGINSWITH 'menusDay.' AND label CONTAINS %@", "aujourd'hui")
     ).firstMatch
     // Entre les barres : en AX5, un jour « hittable » sous la carte des courses en bas de la feuille recevait l'appui
     // sur la carte, et la vue du jour ne s'ouvrait pas (runs 49009834532, iOS 18.6 et 27.2).

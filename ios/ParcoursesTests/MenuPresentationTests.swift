@@ -3,7 +3,7 @@ import Testing
 
 @testable import Parcourses
 
-/// Écran Menus, vue jour et carte « Ce soir » (#202, lot 3) : durées, informations d'un plat, vignette composée,
+/// Écran Menus, vue jour et carte « Aujourd'hui » (#202, lot 3) : durées, informations d'un plat, vignette composée,
 /// semaines et jours, « Cuisiné ».
 @MainActor
 struct MenuPresentationTests {
@@ -210,9 +210,9 @@ struct MenuPresentationTests {
     #expect(MenuWeek.next(after: tonight, in: snapshot, today: "2026-12-11")?.recipe.name == "Gratin")
     var paris = Calendar(identifier: .gregorian)
     paris.timeZone = try #require(TimeZone(identifier: "Europe/Paris"))
-    #expect(MenuWeek.upNextTitle(dessert, today: "2026-12-10", calendar: paris) == "Ce soir")
+    #expect(MenuWeek.upNextTitle(dessert, today: "2026-12-10", calendar: paris) == "Aujourd'hui")
     #expect(MenuWeek.upNextTitle(tomorrow, today: "2026-12-10", calendar: paris) == "Demain soir")
     #expect(MenuWeek.upNextTitle(later, today: "2026-12-10", calendar: paris) == "Lundi 14")
-    #expect(MenuWeek.upNextTitle(tomorrow, today: "2026-12-11", calendar: paris) == "Ce soir")
+    #expect(MenuWeek.upNextTitle(tomorrow, today: "2026-12-11", calendar: paris) == "Aujourd'hui")
   }
 }

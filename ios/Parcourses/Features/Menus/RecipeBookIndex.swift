@@ -39,7 +39,7 @@ nonisolated struct RecipeBookItem: Identifiable, Equatable, Sendable {
   }
 }
 
-/// Pastille de jour d'une carte du carnet : « Ce soir », « Jeu. », « 12 déc. ».
+/// Pastille de jour d'une carte du carnet : « Aujourd'hui », « Jeu. », « 12 déc. ».
 nonisolated struct RecipeBookTag: Equatable, Sendable {
   enum Kind: Equatable, Sendable {
     /// Prévue, courses faites (`herbContainer`).
@@ -111,13 +111,13 @@ enum RecipeBookIndex {
     }
   }
 
-  /// Pastille de jour : « Ce soir » ; jour abrégé (« Jeu. ») dans les six jours ; sinon « 12 déc. ». Une recette qui
+  /// Pastille de jour : « Aujourd'hui » ; jour abrégé (« Jeu. ») dans les six jours ; sinon « 12 déc. ». Une recette qui
   /// n'est plus prévue n'a de pastille de jour que si elle n'a pas été cuisinée (sinon « Cuisiné » suffit).
   static func tag(_ item: RecipeBookItem, today: String, calendar base: Calendar = .current) -> RecipeBookTag? {
     let calendar = MenuWeek.calendar(base)
     if let next = item.next {
       let kind: RecipeBookTag.Kind = next.ready ? .ready : .toBuy
-      if next.date == today { return RecipeBookTag(text: "Ce soir", spoken: "prévue ce soir", kind: kind) }
+      if next.date == today { return RecipeBookTag(text: "Aujourd'hui", spoken: "prévue aujourd'hui", kind: kind) }
       guard let date = MenuWeek.date(next.date, calendar: calendar) else { return nil }
       if next.date <= MenuWeek.day(today, offset: 6, calendar: calendar) {
         return RecipeBookTag(
