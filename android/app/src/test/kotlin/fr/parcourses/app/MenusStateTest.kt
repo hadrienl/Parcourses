@@ -9,15 +9,22 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.model.RecipeStart
+import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,13 +57,14 @@ class MenusStateTest {
         private val snapshot: JsonObject,
     ) : RemoteGateway by unused {
         var account = Uuid.random()
+        var isOffline = false
 
         override suspend fun currentAccountId(): Uuid = account
 
         override suspend fun menusRequest(
             action: String,
             arguments: JsonObject,
-        ): JsonObject = snapshot
+        ): JsonObject = if (isOffline) throw RemoteError.Network() else snapshot
     }
 
     private val gateway = MenusGateway(snapshot)
@@ -127,6 +135,42 @@ class MenusStateTest {
             // Même calendrier : rien n'est reprogrammé.
             state.reload()
             assertEquals(1, scheduled.size)
+        }
+
+    /**
+     * Démarrage à froid hors ligne : la première lecture est annulée pendant la préparation des photos (l'adresse du
+     * compte arrive), la suivante échoue faute de réseau. Les plats du cache restent affichés, avec leurs photos.
+     */
+    @Test
+    fun aReloadCancelledWhilePreparingPhotosKeepsTheCachedDishes() =
+        runBlocking {
+            MenusState(gateway, preferences(), {}).reload()
+            gateway.isOffline = true
+            val started = CompletableDeferred<Unit>()
+            var hangs = true
+            val state =
+                MenusState(
+                    gateway,
+                    preferences(),
+                    {},
+                    preparePhotos = {
+                        started.complete(Unit)
+                        if (hangs) awaitCancellation()
+                    },
+                )
+            val first = launch { state.reload() }
+            started.await()
+            // Déjà affiché, photos en attente.
+            assertEquals(listOf("e1"), state.entries.map { it.id })
+            assertFalse(state.photosReady)
+            first.cancelAndJoin()
+
+            hangs = false
+            state.reload()
+            assertTrue(state.offline)
+            assertEquals(listOf("e1"), state.entries.map { it.id })
+            assertEquals("cal", state.selectedId)
+            assertTrue(state.photosReady)
         }
 
     /** Reconnexion : un état neuf, donc sans les plats d'avant, et des rappels à reprogrammer. */

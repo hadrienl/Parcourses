@@ -85,6 +85,10 @@ internal class MenusState(
     var members by mutableStateOf(emptyList<JsonObject>())
     private var accountId = ""
 
+    /** Photos de l'instantané affiché décodées : sinon l'accueil montre l'illustration d'attente. */
+    var photosReady by mutableStateOf(false)
+        private set
+
     /** Rappels déjà programmés (#225) : on ne reprogramme que si le calendrier les change. */
     private var scheduledReminders: List<RecipeStart.Reminder>? = null
 
@@ -131,15 +135,19 @@ internal class MenusState(
                 // Autre compte : tout est reprogrammé. Le même compte reconnecté après une purge a un état neuf
                 // (voir `rememberMenusState`), donc tout est reprogrammé aussi.
                 scheduledReminders = null
-                // Compte précédent effacé de l'écran avant toute attente.
-                snapshot = JsonObject(emptyMap())
                 val cached =
                     runCatching {
                         Json.parseToJsonElement(cache.getString(id, "{}")!!) as JsonObject
                     }.getOrDefault(JsonObject(emptyMap()))
-                preparePhotos(cached.nearEntries())
+                // Affiché sans attendre : une relecture annulée ensuite (compte qui se charge) ne perd pas le cache.
+                photosReady = false
                 snapshot = cached
                 selectedId = calendars.firstOrNull()?.text("id").orEmpty()
+            }
+            // Repris ici si la relecture précédente a été annulée avant la fin.
+            if (!photosReady) {
+                preparePhotos(snapshot.nearEntries())
+                photosReady = true
             }
             val received = gateway.menusRequest("snapshot", buildJsonObject {})
             preparePhotos(received.nearEntries())

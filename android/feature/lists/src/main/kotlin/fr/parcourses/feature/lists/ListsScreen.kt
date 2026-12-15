@@ -98,11 +98,15 @@ data class HomeUi(
     val menus: HomeMenusUi? = null,
 )
 
-/** Menus vus de l'accueil : plats du calendrier choisi et renvois vers la recette, les menus et un jour. */
+/**
+ * Menus vus de l'accueil : plats du calendrier choisi et renvois vers la recette, les menus et un jour. Tant que
+ * [photosReady] est faux, les vignettes montrent l'illustration sans photo : rien n'est décodé sur le fil principal.
+ */
 @Immutable
 data class HomeMenusUi(
     val entries: List<MenuEntry>,
     val calendarId: String?,
+    val photosReady: Boolean = true,
     val onCook: (MenuEntry) -> Unit = {},
     val onMenus: () -> Unit = {},
     val onDay: (String) -> Unit = {},

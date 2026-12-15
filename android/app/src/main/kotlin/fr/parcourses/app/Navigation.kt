@@ -275,6 +275,7 @@ fun ParcoursesNavHost(
                                     HomeMenusUi(
                                         entries = menus.entries,
                                         calendarId = menus.selectedId,
+                                        photosReady = menus.photosReady,
                                         onCook = { cooking = it.id },
                                         onMenus = { openMenus(LocalDate.now()) },
                                         // Vue jour : PR B ; d'ici là, les menus s'ouvrent sur ce jour.

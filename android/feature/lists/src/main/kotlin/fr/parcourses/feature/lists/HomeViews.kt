@@ -105,6 +105,7 @@ fun TonightCard(
     onMenus: () -> Unit,
     onTomorrow: () -> Unit,
     modifier: Modifier = Modifier,
+    photosReady: Boolean = true,
 ) {
     val colors = Kitchen.colors
     Column(
@@ -113,7 +114,7 @@ fun TonightCard(
     ) {
         val dish = dishes.firstOrNull()
         if (dish != null) {
-            TonightDish(dish, others = dishes.drop(1))
+            TonightDish(dish, others = dishes.drop(1), photosReady)
             KitchenButtonRow {
                 KitchenButton(
                     "Cuisiner",
@@ -152,6 +153,7 @@ fun TonightCard(
 private fun TonightDish(
     dish: MenuEntry,
     others: List<MenuEntry>,
+    photosReady: Boolean,
 ) {
     val colors = Kitchen.colors
     // Grand texte : la vignette, décorative, laisse la place au texte.
@@ -161,7 +163,7 @@ private fun TonightDish(
         horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
     ) {
         if (!isLargeText()) {
-            DishThumbnail(DishPhotos.photos(dish.recipe.ingredients), Kitchen.Metrics.tonight)
+            DishThumbnail(homePhotos(dish, photosReady), Kitchen.Metrics.tonight)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             KitchenKicker("Aujourd'hui")
@@ -203,6 +205,7 @@ fun WeekStrip(
     days: List<WeekDay>,
     onDay: (String) -> Unit,
     modifier: Modifier = Modifier,
+    photosReady: Boolean = true,
 ) {
     val colors = Kitchen.colors
     val fontScale = LocalDensity.current.fontScale
@@ -239,21 +242,30 @@ fun WeekStrip(
                         style = Kitchen.Type.dishName,
                         color = if (day.isToday) colors.onAccent else colors.ink,
                     )
-                    WeekDayMark(day)
+                    WeekDayMark(day, photosReady)
                 }
             }
         }
     }
 }
 
+/** Photos d'un plat, ou aucune tant qu'elles ne sont pas prêtes : ni catalogue ni décodage pendant la composition. */
+private fun homePhotos(
+    dish: MenuEntry,
+    ready: Boolean,
+) = if (ready) DishPhotos.photos(dish.recipe.ingredients) else emptyList()
+
 @Composable
-private fun WeekDayMark(day: WeekDay) {
+private fun WeekDayMark(
+    day: WeekDay,
+    photosReady: Boolean,
+) {
     val colors = Kitchen.colors
     val size = Kitchen.Metrics.weekStrip
     val entry = day.firstEntry
     if (entry != null) {
         DishThumbnail(
-            DishPhotos.photos(entry.recipe.ingredients),
+            homePhotos(entry, photosReady),
             size,
             shape = DishThumbnailShape.Circle,
             modifier =

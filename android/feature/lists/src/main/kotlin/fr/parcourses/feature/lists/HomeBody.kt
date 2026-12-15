@@ -159,6 +159,7 @@ private fun LazyListScope.homeMenus(
             dishes = HomeSummary.tonight(menus.entries, menus.calendarId, HomeSummary.dayString(today)),
             onCook = menus.onCook,
             onMenus = menus.onMenus,
+            photosReady = menus.photosReady,
             onTomorrow = { menus.onDay(HomeSummary.tomorrow(after = today)) },
             modifier = blockSpacing.kitchenCard().padding(horizontal = TicketDimens.spaceM),
         )
@@ -182,6 +183,7 @@ private fun LazyListScope.homeMenus(
         WeekStrip(
             days = HomeSummary.week(today, menus.entries, menus.calendarId),
             onDay = menus.onDay,
+            photosReady = menus.photosReady,
             modifier = blockSpacing.kitchenCard().padding(horizontal = TicketDimens.spaceXs),
         )
     }
