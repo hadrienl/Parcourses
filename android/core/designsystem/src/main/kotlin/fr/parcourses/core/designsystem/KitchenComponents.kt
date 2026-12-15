@@ -190,7 +190,11 @@ fun KitchenButtonRow(
             content(Modifier.fillMaxWidth())
         }
     } else {
-        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs)) {
+        Row(
+            modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
+        ) {
             content(Modifier.weight(1f))
         }
     }
