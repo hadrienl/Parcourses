@@ -99,9 +99,10 @@ TestFlight, fiche App Store et captures passent par fastlane, depuis `ios/` : `b
 | `lint` | `xcode-27` | 27.x / iOS 27 | aucun ; quand l'app change, il vérifie aussi l'hôte des invitations et compile le bundle iPhone Release signé ad hoc |
 | `app (iOS latest, audits)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : audits d'accessibilité, animations coupées (#188) |
 | `app (iOS latest, parcours)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : tous les autres tests, animations coupées (#188) |
-| `app (iOS 18)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6, téléchargé par le job ; audits d'accessibilité hors PR seulement |
+| `app (iOS 18, parcours)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6, téléchargé par le job : tous les tests sauf les audits d'accessibilité |
+| `app (iOS 18, audits)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6, téléchargé par le job : audits d'accessibilité, hors PR seulement |
 
-Sur une PR, `app (iOS 18)` saute les audits d'accessibilité, que `app (iOS latest, audits)` mène à chaque fois. Ils
+Sur une PR, `app (iOS 18, audits)` ne part pas : `app (iOS latest, audits)` y mène déjà les audits d'accessibilité. Ils
 tournent sur iOS 18 après chaque fusion sur `main`, chaque nuit (2 h 23 UTC) et à la demande : `gh workflow run iOS
 --ref <branche>`, ou « Run workflow » dans l'onglet Actions.
 
