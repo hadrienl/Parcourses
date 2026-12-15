@@ -258,6 +258,14 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     // Preuve d'appareil (#137) : Play Integrity, requête classique. Aucune permission, aucune règle R8 à ajouter.
     implementation(libs.play.integrity)
+    // Fragment arrive en 1.1.0 par play-services-base et play-services-basement (location, Integrity), y compris dans
+    // leurs dernières versions (18.11.1 / 18.12.1) : Google Play le juge obsolète (#159). Sans version corrigée à la
+    // source, une contrainte relève Fragment ; à retirer dès que play-services dépendra d'un Fragment >= 1.2.1.
+    constraints {
+        implementation(libs.androidx.fragment) {
+            because("play-services-base/basement déclarent fragment 1.1.0, jugé obsolète par Google Play (#159)")
+        }
+    }
     baselineProfile(project(":baselineprofile"))
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
