@@ -110,6 +110,7 @@ extension KitchenChip.Kind {
     if entry.ready { kinds.append(.ready) }
     if entry.shoppingOutdated { kinds.append(.outdated) }
     if cooked { kinds.append(.cooked) }
+    if let days = entry.recipe.times.startDaysBefore { kinds.append(.startAhead(days)) }
     return kinds
   }
 }
@@ -174,7 +175,7 @@ struct DishCard: View {
 
 /// Jour sans plat (`FreeEvening`) : « Soirée libre », carte en pointillé avec l'illustration de la lune.
 struct FreeEveningCard: View {
-  var detail = "Rien de prévu ce soir-là."
+  let detail: String
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
@@ -206,7 +207,7 @@ struct FreeEveningCard: View {
   }
 }
 
-/// Surtitre en capitales à l'accent (« CE SOIR »).
+/// Surtitre en capitales à l'accent (« AUJOURD'HUI »).
 struct KitchenKicker: View {
   let text: String
 

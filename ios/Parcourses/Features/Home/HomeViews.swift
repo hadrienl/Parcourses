@@ -41,12 +41,14 @@ struct KitchenChip: View {
     case outdated
     /// Toutes les étapes cochées sur ce téléphone (#184) : `inkMuted` et coche, sans fond.
     case cooked
+    case startAhead(Int)
 
     var title: String {
       switch self {
       case .ready: "Prêt à cuisiner"
       case .outdated: "Modifié depuis les courses"
       case .cooked: "Cuisiné"
+      case .startAhead(let days): RecipeStart.startLabel(days)
       }
     }
   }
@@ -55,7 +57,11 @@ struct KitchenChip: View {
 
   var body: some View {
     HStack(spacing: 4) {
-      if kind != .outdated { Image(systemName: "checkmark").accessibilityHidden(true) }
+      if case .startAhead = kind {
+        Image(systemName: "moon.stars").accessibilityHidden(true)
+      } else if kind != .outdated {
+        Image(systemName: "checkmark").accessibilityHidden(true)
+      }
       Text(kind.title)
     }
     .font(Kitchen.Font.chip)
@@ -70,6 +76,7 @@ struct KitchenChip: View {
     case .ready: Kitchen.onHerbContainer
     case .outdated: Kitchen.onAccentContainer
     case .cooked: Kitchen.inkMuted
+    case .startAhead: Kitchen.onSaffronContainer
     }
   }
 
@@ -78,12 +85,13 @@ struct KitchenChip: View {
     case .ready: Kitchen.herbContainer
     case .outdated: Kitchen.accentContainer
     case .cooked: .clear
+    case .startAhead: Kitchen.saffronContainer
     }
   }
 }
 
-/// Carte « Ce soir » : le plat du jour du calendrier choisi, « Cuisiner » et « Demain » ; ou « Rien de prévu ce
-/// soir ».
+/// Carte « Aujourd'hui » : le plat du jour du calendrier choisi, « Cuisiner » et « Demain » ; ou « Rien de prévu
+/// aujourd'hui ».
 struct TonightCard: View {
   let dishes: [MenuEntry]
   let onCook: (MenuEntry) -> Void
@@ -117,8 +125,8 @@ struct TonightCard: View {
         }
       } else {
         VStack(alignment: .leading, spacing: 4) {
-          KitchenKicker(text: "Ce soir")
-          Text("Rien de prévu ce soir")
+          KitchenKicker(text: "Aujourd'hui")
+          Text("Rien de prévu aujourd'hui")
             .font(Kitchen.Font.tonightTitle)
             .foregroundStyle(Kitchen.ink)
           Text("Une soirée libre. Ajoutez un plat depuis vos menus.")
@@ -156,7 +164,7 @@ struct TonightCard: View {
 
   private func details(_ dish: MenuEntry) -> some View {
     VStack(alignment: .leading, spacing: 4) {
-      KitchenKicker(text: "Ce soir")
+      KitchenKicker(text: "Aujourd'hui")
       Text(dish.recipe.name)
         .font(Kitchen.Font.tonightTitle)
         .foregroundStyle(Kitchen.ink)

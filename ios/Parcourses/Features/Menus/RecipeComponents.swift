@@ -43,36 +43,17 @@ struct RecipeHeader: View {
       in: RoundedRectangle(cornerRadius: Kitchen.Radius.card, style: .continuous))
   }
 
-  /// Puces de durée et de parts : sur une ligne au texte par défaut ; sinon les durées, puis les parts en dessous (les
-  /// parts inconnues ont un long libellé) ; une puce par ligne aux tailles d'accessibilité.
-  @ViewBuilder private var chips: some View {
-    if entry.servings != nil, typeSize < .xxLarge {
-      HStack(spacing: Space.xs) {
-        times
-        servings
+  /// Puces de temps et de parts : à la suite, repliées à la ligne quand la largeur manque ; une par ligne aux tailles
+  /// d'accessibilité (#225).
+  private var chips: some View {
+    let layout =
+      typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs)) : AnyLayout(ChipFlowLayout(spacing: Space.xs))
+    return layout {
+      ForEach(entry.recipe.times.chips, id: \.systemImage) { time in
+        chip(time.text, systemImage: time.systemImage, spoken: time.spoken, emphasized: time.emphasized)
       }
-    } else {
-      VStack(alignment: .leading, spacing: Space.xs) {
-        let layout =
-          typeSize.isAccessibilitySize
-          ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
-          : AnyLayout(HStackLayout(spacing: Space.xs))
-        layout { times }
-        servings
-      }
-    }
-  }
-
-  @ViewBuilder private var times: some View {
-    if let prep = entry.recipe.prepMinutes {
-      chip(
-        "Prép. \(RecipeDuration.text(prep))", systemImage: "clock",
-        spoken: "Préparation \(RecipeDuration.spoken(prep))")
-    }
-    if let cook = entry.recipe.cookMinutes {
-      chip(
-        "Cuisson \(RecipeDuration.text(cook))", systemImage: "flame",
-        spoken: "Cuisson \(RecipeDuration.spoken(cook))")
+      servings
     }
   }
 
@@ -87,21 +68,57 @@ struct RecipeHeader: View {
   /// comme un texte affiché hors de l'accessibilité (« Potentially inaccessible text », sur chaque audit « recette »,
   /// iOS 18.6 et 27.2, runs 48983678678 et 49009128081 ; essai local : plus aucun constat sans les puces, ou avec
   /// l'en-tête lu d'un bloc).
-  private func chip(_ text: String, systemImage: String, spoken: String?) -> some View {
+  private func chip(_ text: String, systemImage: String, spoken: String?, emphasized: Bool = false) -> some View {
     HStack(spacing: 4) {
       Image(systemName: systemImage)
       Text(text)
         .fixedSize(horizontal: false, vertical: true)
     }
     .font(Kitchen.Font.chip)
-    .foregroundStyle(Kitchen.ink)
+    .foregroundStyle(emphasized ? Kitchen.onSaffronContainer : Kitchen.ink)
     .padding(.horizontal, 10)
     .padding(.vertical, 6)
-    .background(Kitchen.card, in: Capsule())
+    .background(emphasized ? Kitchen.saffronContainer : Kitchen.card, in: Capsule())
     .overlay(Capsule().strokeBorder(Kitchen.outline, lineWidth: 1))
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(spoken ?? text)
     .accessibilityAddTraits(.isStaticText)
+  }
+}
+
+/// Puces à la suite, repliées à la ligne quand la largeur manque. Une puce plus large que la ligne passe sur plusieurs
+/// lignes de texte.
+struct ChipFlowLayout: Layout {
+  let spacing: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let frames = frames(width: proposal.width ?? .infinity, subviews: subviews)
+    return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    for (subview, frame) in zip(subviews, frames(width: bounds.width, subviews: subviews)) {
+      subview.place(
+        at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+    }
+  }
+
+  private func frames(width: CGFloat, subviews: Subviews) -> [CGRect] {
+    var origin = CGPoint.zero
+    var lineHeight: CGFloat = 0
+    return subviews.map { subview in
+      var size = subview.sizeThatFits(.unspecified)
+      if size.width > width { size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+      if origin.x > 0, origin.x + size.width > width {
+        origin = CGPoint(x: 0, y: origin.y + lineHeight + spacing)
+        lineHeight = 0
+      }
+      defer {
+        origin.x += size.width + spacing
+        lineHeight = max(lineHeight, size.height)
+      }
+      return CGRect(origin: origin, size: size)
+    }
   }
 }
 
