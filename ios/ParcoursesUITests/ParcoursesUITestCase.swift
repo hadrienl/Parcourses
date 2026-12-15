@@ -187,8 +187,11 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     let tabBar = app.tabBars.firstMatch
     if tabBar.exists && tabBar.isHittable { dock.append(tabBar.frame.minY) }
     let bottom = (dock.min() ?? app.frame.maxY) - 8
-    if frame.minY < top { return -1 }
-    if frame.maxY > bottom || !element.isHittable { return 1 }
+    // En AX5, la carte du plat peut dépasser la zone libre entre les barres. Pour ouvrir la recette,
+    // seul le centre de ce bouton doit être dégagé. Les lignes de courses restent vérifiées en entier.
+    let dish = element.identifier.hasPrefix("menusDish.")
+    if (dish ? frame.midY : frame.minY) < top { return -1 }
+    if (dish ? frame.midY : frame.maxY) > bottom || !element.isHittable { return 1 }
     return 0
   }
 
