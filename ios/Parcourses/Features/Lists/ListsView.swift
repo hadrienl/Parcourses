@@ -121,7 +121,7 @@ struct ListsView: View {
 
   private var invitations: [ReceivedInvitation] { sharing?.invitations ?? [] }
 
-  /// Menus d'un compte e-mail, avec au moins un calendrier : sections « Ce soir » et « Cette semaine ». Un compte
+  /// Menus d'un compte e-mail, avec au moins un calendrier : sections « Aujourd'hui » et « Cette semaine ». Un compte
   /// anonyme n'a pas de menus ; son instantané, d'un compte précédent, n'est pas montré.
   private var menusSnapshot: MenusModel? {
     guard let menusModel, account?.kind != .anonymous, !menusModel.snapshot.calendars.isEmpty else { return nil }

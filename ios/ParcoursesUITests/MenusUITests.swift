@@ -19,7 +19,7 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
 
   private static let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
 
-  /// « Demain » de la carte « Ce soir » : vue jour de demain, durées détaillées, jour précédent, « Cuisiner ».
+  /// « Demain » de la carte « Aujourd'hui » : vue jour de demain, durées détaillées, jour précédent, « Cuisiner ».
   @MainActor
   func testTomorrowOpensItsDayView() {
     let app = launchWithMenus()
@@ -117,7 +117,7 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
 
     // Titre du jour : vue jour.
     let title = week.descendants(matching: .any).matching(
-      NSPredicate(format: "identifier BEGINSWITH 'menusDay.' AND label CONTAINS %@", "ce soir")
+      NSPredicate(format: "identifier BEGINSWITH 'menusDay.' AND label CONTAINS %@", "aujourd'hui")
     ).firstMatch
     reveal(title, in: app)
     title.tap()
@@ -166,7 +166,7 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     let spaghetti = reopened.buttons["recipeCard.Spaghetti bolognaise"]
     let gratin = reopened.buttons["recipeCard.Gratin de courgettes"]
     XCTAssertTrue(spaghetti.waitForExistence(timeout: 10))
-    XCTAssertTrue(spaghetti.label.hasPrefix("Spaghetti bolognaise, 35 minutes, 2 parts, prévue ce soir"))
+    XCTAssertTrue(spaghetti.label.hasPrefix("Spaghetti bolognaise, 35 minutes, 2 parts, prévue aujourd'hui"))
     XCTAssertTrue(spaghetti.label.contains("Ingrédients principaux :"))
     XCTAssertTrue(gratin.exists)
     capture(app, "carnet")

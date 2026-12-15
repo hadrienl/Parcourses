@@ -190,7 +190,7 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
   }
 
   /// 0 : la cible est dégagée entre la navigation et les contrôles flottants (saisie, création, courses, onglets).
-  /// Les cibles qui tiennent dans cette zone sont montrées entières ; sinon leur centre doit y tenir.
+  /// Les cartes de plat et les cibles trop hautes sont visées au centre. Les autres doivent tenir en entier.
   /// 1 : à faire monter ; -1 : à faire descendre.
   @MainActor
   private static func position(of element: XCUIElement, in app: XCUIApplication) -> Int {
@@ -209,15 +209,9 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     let tabBar = app.tabBars.firstMatch
     if tabBar.exists && tabBar.isHittable { dock.append(tabBar.frame.minY) }
     let bottom = (dock.min() ?? app.frame.maxY) - 8
-    // Une carte AX5 peut dépasser la hauteur libre : la faire tenir entière ferait osciller le défilement.
-    // Son centre doit alors être dégagé, car c’est le point visé par l’appui synthétique.
-    if frame.height > bottom - top {
-      if frame.midY < top { return -1 }
-      if frame.midY > bottom || !element.isHittable { return 1 }
-      return 0
-    }
-    if frame.minY < top { return -1 }
-    if frame.maxY > bottom || !element.isHittable { return 1 }
+    let useCenter = element.identifier.hasPrefix("menusDish.") || frame.height > bottom - top
+    if (useCenter ? frame.midY : frame.minY) < top { return -1 }
+    if (useCenter ? frame.midY : frame.maxY) > bottom || !element.isHittable { return 1 }
     return 0
   }
 

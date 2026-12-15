@@ -24,7 +24,7 @@ struct MenuDayView: View {
       VStack(alignment: .leading, spacing: Space.s) {
         header(menuDay)
         if menuDay.entries.isEmpty {
-          FreeEveningCard(detail: menuDay.isToday ? "Rien de prévu ce soir." : "Rien de prévu ce jour-là.")
+          FreeEveningCard(detail: menuDay.isToday ? "Rien de prévu aujourd'hui." : "Rien de prévu ce jour-là.")
         }
         ForEach(menuDay.entries) { entry in
           DayDishCard(entry: entry, cooked: cooked.contains(entry.id)) { onCook(entry) }

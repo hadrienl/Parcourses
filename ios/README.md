@@ -52,7 +52,7 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
   au mode courses, au choix du magasin et au partage. Le thème est limité à ces surfaces : `Palette` et `TicketFont`
   restent inchangés pour le compte, les recettes et l’extension (Live Activity/widgets). Les composants partagés
   gardent `.ticket` par défaut. `MarketListContrastTests` vérifie les associations réellement utilisées.
-- Accueil (`Features/Home/`) : onglet Aujourd'hui (en-tête du jour, « Ce soir », semaine, courses en cours, listes).
+- Accueil (`Features/Home/`) : onglet Aujourd'hui (en-tête du jour, « Aujourd'hui », semaine, courses en cours, listes).
   Logique dans `HomeSummary`, tests `HomeSummaryTests` et `HomeUITests`.
 - Illustration `kitchen.home` : `design/illustrations/kitchen-home-{light,dark}.svg`, copiées dans
   `Parcourses/Assets.xcassets/kitchen.home.imageset`.

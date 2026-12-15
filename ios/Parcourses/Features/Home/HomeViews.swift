@@ -82,8 +82,8 @@ struct KitchenChip: View {
   }
 }
 
-/// Carte « Ce soir » : le plat du jour du calendrier choisi, « Cuisiner » et « Demain » ; ou « Rien de prévu ce
-/// soir ».
+/// Carte « Aujourd'hui » : le plat du jour du calendrier choisi, « Cuisiner » et « Demain » ; ou « Rien de prévu
+/// aujourd'hui ».
 struct TonightCard: View {
   let dishes: [MenuEntry]
   let onCook: (MenuEntry) -> Void
@@ -117,8 +117,8 @@ struct TonightCard: View {
         }
       } else {
         VStack(alignment: .leading, spacing: 4) {
-          KitchenKicker(text: "Ce soir")
-          Text("Rien de prévu ce soir")
+          KitchenKicker(text: "Aujourd'hui")
+          Text("Rien de prévu aujourd'hui")
             .font(Kitchen.Font.tonightTitle)
             .foregroundStyle(Kitchen.ink)
           Text("Une soirée libre. Ajoutez un plat depuis vos menus.")
@@ -156,7 +156,7 @@ struct TonightCard: View {
 
   private func details(_ dish: MenuEntry) -> some View {
     VStack(alignment: .leading, spacing: 4) {
-      KitchenKicker(text: "Ce soir")
+      KitchenKicker(text: "Aujourd'hui")
       Text(dish.recipe.name)
         .font(Kitchen.Font.tonightTitle)
         .foregroundStyle(Kitchen.ink)
