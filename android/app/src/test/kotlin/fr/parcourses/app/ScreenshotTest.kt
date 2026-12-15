@@ -19,7 +19,11 @@ import fr.parcourses.core.data.account.AccountState
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.data.sync.AccountKind
 import fr.parcourses.core.designsystem.ParcoursesTheme
+import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuRecipe
 import fr.parcourses.core.network.dto.EmailCodePurpose
+import fr.parcourses.feature.lists.HomeMenusUi
+import fr.parcourses.feature.lists.HomeUi
 import fr.parcourses.feature.lists.ItemRow
 import fr.parcourses.feature.lists.ItemSection
 import fr.parcourses.feature.lists.ListDetailScreen
@@ -46,6 +50,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDateTime
 
 /**
  * Captures de référence de la direction B3 (#6) : chaque écran en clair, en sombre et avec la police à 200 %.
@@ -83,7 +88,13 @@ class ScreenshotTest {
         ListsUiState(
             lists =
                 listOf(
-                    ListSummary("1", "Courses de la semaine", remaining = 7, total = 9),
+                    ListSummary(
+                        "1",
+                        "Courses de la semaine",
+                        remaining = 7,
+                        total = 9,
+                        upcoming = listOf("Tomates", "Basilic", "Pâtes"),
+                    ),
                     ListSummary("2", "Apéro samedi", remaining = 0, total = 4),
                     ListSummary("3", "Bricolage", remaining = 0, total = 0),
                 ),
@@ -197,18 +208,78 @@ class ScreenshotTest {
 
     private val summary = ShoppingSummary(12, 18, "Super U · Rennes Cleunay", RouteKnowledge.Learned(82))
 
+    /** Mercredi 9 décembre 2026, 19 h : en-tête fixe, quelle que soit l'heure du test. */
+    private val evening = LocalDateTime.of(2026, 12, 9, 19, 0)
+
+    private val noMenus = HomeUi(now = evening)
+
+    private fun dish(
+        id: String,
+        date: String,
+        name: String,
+        ingredients: List<String>,
+        ready: Boolean = false,
+        position: Int = 0,
+    ) = MenuEntry(id, "cal", date, position, 4.0, MenuRecipe(name, ingredients), ready = ready)
+
+    private val withMenus =
+        HomeUi(
+            now = evening,
+            menus =
+                HomeMenusUi(
+                    entries =
+                        listOf(
+                            dish("1", "2026-12-07", "Soupe de potiron", listOf("Potiron", "Oignons", "Crème fraîche")),
+                            dish(
+                                "2",
+                                "2026-12-09",
+                                "Gratin de courgettes",
+                                listOf("Courgettes", "Œufs", "Riz"),
+                                ready = true,
+                            ),
+                            dish("3", "2026-12-09", "Salade verte", listOf("Salade"), position = 1),
+                            dish("4", "2026-12-12", "Curry de pois chiches", listOf("Lait de coco")),
+                        ),
+                    calendarId = "cal",
+                ),
+        )
+
     // endregion
 
     // region Listes
 
     @Test
-    fun listsLight() = capture("lists-light") { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}) }
+    fun homeLight() =
+        capture("home-light") {
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onMenus = {}, home = withMenus)
+        }
 
     @Test
-    fun listsDark() = capture("lists-dark", dark = true) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}) }
+    fun homeDark() =
+        capture(
+            "home-dark",
+            dark = true,
+        ) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onMenus = {}, home = withMenus) }
 
     @Test
-    fun listsLarge() = capture("lists-200", fontScale = 2f) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}) }
+    fun homeLarge() =
+        capture(
+            "home-200",
+            fontScale = 2f,
+        ) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onMenus = {}, home = withMenus) }
+
+    @Test
+    fun listsLight() = capture("lists-light") { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus) }
+
+    @Test
+    fun listsDark() =
+        capture("lists-dark", dark = true) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus) }
+
+    @Test
+    fun listsLarge() =
+        capture("lists-200", fontScale = 2f) {
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus)
+        }
 
     @Composable
     private fun Detail() = ListDetailScreen(detail, TextFieldState(), {}, {}, {}, {}, {}, {}, onStartShopping = {})
@@ -333,18 +404,19 @@ class ScreenshotTest {
     fun listsAccountLight() =
         capture(
             "lists-account-light",
-        ) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onAbout = {}, account = signedIn) }
+        ) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus, onAbout = {}, account = signedIn) }
 
     @Test
     fun listsAccountDark() =
         capture("lists-account-dark", dark = true) {
-            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onAbout = {}, account = signedIn)
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus, onAbout = {}, account = signedIn)
         }
 
     @Test
     fun listsSignInLight() =
         capture("lists-sign-in-light") {
-            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onAbout = {}, account = ListsAccountUi(AccountEntry.SignIn))
+            ListsScreen(lists, {
+            }, {}, { _, _ -> }, {}, {}, home = noMenus, onAbout = {}, account = ListsAccountUi(AccountEntry.SignIn))
         }
 
     // À propos d'un compte e-mail : ni compte ni « Vos données », qui sont dans l'écran Compte.

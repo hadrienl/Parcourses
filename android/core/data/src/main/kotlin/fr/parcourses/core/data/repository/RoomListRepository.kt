@@ -27,20 +27,24 @@ class RoomListRepository(
     override fun observeSummaries(): Flow<List<ListSummary>> =
         combine(
             db.lists().observeActive(),
-            db.items().observeCounts(),
+            db.items().observeHistory(),
             db.participants().observeAll(),
-        ) { lists, counts, participants ->
-            val byList = counts.associateBy { it.listId }
+        ) { lists, items, participants ->
+            val byList = items.groupBy { it.listId }
             val people = participants.groupBy { it.listId }
             lists.map { list ->
-                val count = byList[list.id]
+                val listItems = byList[list.id].orEmpty()
+                val toBuy = listItems.filter { it.checkedAt == null }.sortedWith(compareBy({ it.position }, { it.id }))
                 ListSummary(
                     list.id,
                     list.name,
-                    remaining = count?.remaining ?: 0,
-                    total = count?.total ?: 0,
+                    remaining = toBuy.size,
+                    total = listItems.size,
                     role = list.role,
                     sharedWith = people[list.id].orEmpty().filterNot { it.isMe }.map { it.displayName },
+                    lastActivity =
+                        listItems.maxOfOrNull { it.updatedAt }?.let { maxOf(it, list.updatedAt) } ?: list.updatedAt,
+                    upcoming = toBuy.take(ListSummary.UPCOMING_LIMIT).map { it.label },
                 )
             }
         }

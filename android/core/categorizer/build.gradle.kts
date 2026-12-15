@@ -14,7 +14,12 @@ val effectiveCategoryVectors = rootProject.layout.projectDirectory.dir("../share
 // Vecteurs de la quantité d'un article (#110), même règle.
 val quantityVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/quantity")
 
+// Vecteurs des photos standard (#182, #226), même règle.
+val photoVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/photos")
+
 tasks.withType<Test>().configureEach {
+    inputs.dir(photoVectors).withPropertyName("photoVectors")
+    systemProperty("parcourses.photoVectors", photoVectors.asFile.absolutePath)
     inputs.dir(categorizeVectors).withPropertyName("categorizeVectors")
     systemProperty("parcourses.categorizeVectors", categorizeVectors.asFile.absolutePath)
     inputs.dir(effectiveCategoryVectors).withPropertyName("effectiveCategoryVectors")

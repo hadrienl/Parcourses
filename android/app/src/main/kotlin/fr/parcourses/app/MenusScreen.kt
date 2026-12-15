@@ -47,22 +47,19 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Consultation, partage et courses ; les plats restent édités par l'agent. */
+/**
+ * Consultation, partage et courses ; les plats restent édités par l'agent. [state] est partagé avec l'accueil (#226) :
+ * même calendrier choisi, mêmes données. Relu toutes les 3 s tant que le dialogue est ouvert.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MenusDialog(
-    gateway: RemoteGateway?,
+internal fun MenusDialog(
+    state: MenusState,
     onClose: () -> Unit,
     onOpenList: (String) -> Unit,
-    prepareList: suspend (String) -> Unit = {},
 ) {
-    val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val state =
-        remember(gateway) {
-            MenusState(gateway, context.getSharedPreferences("menus", 0), prepareList)
-        }
-    LaunchedEffect(gateway, lifecycle) {
+    LaunchedEffect(state, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 if (!state.busy) state.reload()
@@ -93,6 +90,16 @@ fun MenusDialog(
         MenuDialogs(state, onOpenList)
         state.detail?.let { RecipeDetailSheet(it, state.progress) { state.detail = null } }
     }
+}
+
+/** État des menus partagé par l'accueil et l'écran Menus, propre à la passerelle (donc au compte). */
+@Composable
+internal fun rememberMenusState(
+    gateway: RemoteGateway?,
+    prepareList: suspend (String) -> Unit,
+): MenusState {
+    val context = LocalContext.current
+    return remember(gateway) { MenusState(gateway, context.getSharedPreferences("menus", 0), prepareList) }
 }
 
 @Composable

@@ -1,9 +1,12 @@
 package fr.parcourses.app
 
 import android.content.SharedPreferences
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuRecipe
 import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
@@ -26,6 +29,24 @@ internal fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.conten
 internal fun JsonObject.rows(key: String) = (get(key) as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
 
 internal fun JsonObject.flag(key: String) = (get(key) as? JsonPrimitive)?.booleanOrNull == true
+
+/** Plat de l'instantané, typé pour l'accueil et les menus (#226) ; `null` sans identifiant ni calendrier. */
+internal fun JsonObject.toMenuEntry(): MenuEntry? {
+    val id = text("id").takeIf { it.isNotBlank() } ?: return null
+    val calendarId = text("calendar_id").takeIf { it.isNotBlank() } ?: return null
+    val recipe = get("recipe") as? JsonObject ?: JsonObject(emptyMap())
+    return MenuEntry(
+        id = id,
+        calendarId = calendarId,
+        date = text("date"),
+        position = text("position").toIntOrNull() ?: 0,
+        servings = text("servings").toDoubleOrNull(),
+        recipe = MenuRecipe(recipe.text("name"), recipe.rows("recipeIngredient").map { it.text("name") }),
+        ready = flag("ready"),
+        shoppingOutdated = flag("shopping_outdated"),
+        revision = text("revision").toLongOrNull() ?: 1L,
+    )
+}
 
 /** État du calendrier, isolé du rendu ; le cache est propre au compte et purgé à la déconnexion. */
 internal class MenusState(
@@ -51,6 +72,12 @@ internal class MenusState(
     val endpoint: String? get() = gateway?.menusEndpoint
     val calendars
         get() = snapshot.rows("calendars")
+
+    /** Plats de tous les calendriers, typés (accueil, menus). Recalculés à chaque nouvel instantané. */
+    val entries by derivedStateOf { snapshot.rows("entries").mapNotNull { it.toMenuEntry() } }
+
+    /** Plat de l'instantané courant par son identifiant, pour la fiche recette. */
+    fun entryJson(id: String): JsonObject? = snapshot.rows("entries").find { it.text("id") == id }
 
     val selected
         get() = calendars.find { it.text("id") == selectedId }

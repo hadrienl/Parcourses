@@ -6,9 +6,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -24,6 +28,8 @@ import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.data.sharing.InviteErrorKind
 import fr.parcourses.core.data.sharing.SharingFailure
 import fr.parcourses.core.data.sync.AccountKind
+import fr.parcourses.feature.lists.HomeMenusUi
+import fr.parcourses.feature.lists.HomeUi
 import fr.parcourses.feature.lists.InvitationLinkRoute
 import fr.parcourses.feature.lists.InvitationLinkViewModel
 import fr.parcourses.feature.lists.InvitationsViewModel
@@ -48,6 +54,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 
 /**
  * Une seule activité, une pile de routes, un ViewModel par entrée. [coldStart] : l'activité démarre sans état
@@ -60,15 +67,26 @@ fun ParcoursesNavHost(
     container: AppContainer,
     coldStart: Boolean = false,
 ) {
-    var showsMenus by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showsMenus by remember { mutableStateOf(false) }
+    // Recette ouverte depuis la carte « Aujourd'hui » de l'accueil (#226), en cuisine.
+    var cooking by remember { mutableStateOf<String?>(null) }
     val backStack = rememberNavBackStack(routeConfiguration, Route.Lists)
+    // Menus partagés par l'accueil et l'écran Menus : même calendrier choisi, mêmes données (#226).
+    val menus = rememberMenusState(container.gateway) { id -> container.prepareMenuList(id) }
     if (showsMenus) {
-        MenusDialog(container.gateway, onClose = { showsMenus = false }, onOpenList = { id ->
+        MenusDialog(menus, onClose = { showsMenus = false }, onOpenList = { id ->
             showsMenus = false
             backStack.openListFromLists(id)
-        }, prepareList = { id ->
-            container.prepareMenuList(id)
         })
+    }
+    cooking?.let { id ->
+        // Plat retiré du calendrier entre-temps : la feuille se ferme.
+        val entry = menus.entryJson(id)
+        if (entry == null) {
+            LaunchedEffect(id) { cooking = null }
+        } else {
+            RecipeDetailSheet(entry, menus.progress) { cooking = null }
+        }
     }
     // Clé de session illisible : pastille sur À propos, qui propose de réinitialiser la session (#51).
     val sessionStuckFlow = remember(container) { container.sessionMaintenance?.isSessionStorageStuck ?: NotStuck }
@@ -96,6 +114,7 @@ fun ParcoursesNavHost(
     LaunchedEffect(deletion) {
         if (deletion == AccountDeletionState.Running) {
             showsMenus = false
+            cooking = null
             backStack.closeShopping()
         }
     }
@@ -104,6 +123,7 @@ fun ParcoursesNavHost(
     LaunchedEffect(signOut) {
         if (signOut == AccountSignOutState.Running) {
             showsMenus = false
+            cooking = null
             backStack.closeShopping()
         }
     }
@@ -213,8 +233,35 @@ fun ParcoursesNavHost(
                     LaunchedEffect(missingName) { if (missingName) container.accountSession.refresh() }
                     val unsentFlow = remember(container) { container.database.outbox().observeCount() }
                     val unsent by unsentFlow.collectAsState(0)
+                    // Menus de l'accueil : seulement pour un compte e-mail (un anonyme n'en a pas), relus à chaque
+                    // retour sur l'écran. Sans calendrier, l'accueil commence aux courses.
+                    val email = container.gateway != null && account.kind == AccountKind.Email
+                    val lifecycle = LocalLifecycleOwner.current.lifecycle
+                    LaunchedEffect(email, menus, lifecycle) {
+                        if (email) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { menus.reload() }
+                    }
+                    val home =
+                        HomeUi(
+                            menus =
+                                if (email && menus.calendars.isNotEmpty()) {
+                                    HomeMenusUi(
+                                        entries = menus.entries,
+                                        calendarId = menus.selectedId,
+                                        onCook = { cooking = it.id },
+                                        onMenus = { showsMenus = true },
+                                        onDay = { day ->
+                                            // Vue jour : PR B ; d'ici là, les menus s'ouvrent sur ce jour.
+                                            runCatching { LocalDate.parse(day) }.getOrNull()?.let { menus.day = it }
+                                            showsMenus = true
+                                        },
+                                    )
+                                } else {
+                                    null
+                                },
+                        )
                     ListsRoute(
                         viewModel = model,
+                        home = home,
                         // Appui sur une liste, ou liste qui vient d'être créée : voir `openListFromLists`.
                         onOpen = { id -> backStack.openListFromLists(id) },
                         onAbout = { if (backStack.lastOrNull() != Route.About) backStack.add(Route.About) },

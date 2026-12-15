@@ -20,6 +20,7 @@ import fr.parcourses.core.network.dto.ListParticipant
 import fr.parcourses.core.network.dto.ListSharing
 import fr.parcourses.core.network.dto.PendingInvitation
 import fr.parcourses.core.network.dto.ReceivedInvitation
+import fr.parcourses.feature.lists.HomeUi
 import fr.parcourses.feature.lists.InvitationLinkScreen
 import fr.parcourses.feature.lists.InvitationLinkUiState
 import fr.parcourses.feature.lists.InvitationsUiState
@@ -43,6 +44,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDateTime
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -250,6 +252,8 @@ class SharingScreenshotTest {
             {},
             {},
             invitations = ListsInvitationsUi(state = InvitationsUiState(invitations = listOf(invitation))),
+            // En-tête du jour figé : la capture ne dépend pas de l'heure du test (#226).
+            home = HomeUi(now = LocalDateTime.of(2026, 12, 9, 19, 0)),
         )
 
     @Test
