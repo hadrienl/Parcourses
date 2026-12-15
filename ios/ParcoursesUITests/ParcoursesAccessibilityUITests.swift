@@ -429,17 +429,24 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     }
   }
 
-  /// Une passe d'audit : problèmes bloquants, exceptions retenues, et quota de lignes coupées restant.
+  /// Une passe d'audit : problèmes bloquants, exceptions retenues, quota de lignes coupées restant, et temps écoulé
+  /// avant le premier signalement, exception comprise. Au-delà, la passe dure surtout ce que coûte la lecture des
+  /// éléments signalés (0,6 à 0,7 s par texte en CI) : seul ce temps dit si l'audit lui-même a été lent.
   @MainActor
   private static func auditPass(
     _ app: XCUIApplication, _ types: XCUIAccessibilityAuditType, screen: Screen, cutLineQuota: Int,
     veiledTextQuota: Int
-  ) throws -> (problems: [String], exceptions: [String], cutLineQuota: Int, veiledTextQuota: Int) {
+  ) throws -> (
+    problems: [String], exceptions: [String], cutLineQuota: Int, veiledTextQuota: Int, firstIssue: TimeInterval?
+  ) {
     var problems: [String] = []
     var exceptions: [String] = []
     var quota = cutLineQuota
     var veiled = veiledTextQuota
+    var firstIssue: TimeInterval?
+    let start = Date.now
     try app.performAccessibilityAudit(for: types) { issue in
+      if firstIssue == nil { firstIssue = Date.now.timeIntervalSince(start) }
       // Exception : journal sans l'élément, pour ne pas le résoudre une fois de plus pendant l'audit.
       let summary = "\(issue.auditType): \(issue.compactDescription)"
       switch exception(for: issue, screen: screen) {
@@ -472,7 +479,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         return true
       }
     }
-    return (problems, exceptions, quota, veiled)
+    return (problems, exceptions, quota, veiled, firstIssue)
   }
 
   /// Audit complet d'un écran. Les problèmes sont réunis puis consignés après l'audit, pas depuis son gestionnaire :
@@ -512,7 +519,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         do {
           let result = try Self.auditPass(
             app, types, screen: state, cutLineQuota: cutLineQuota, veiledTextQuota: veiledTextQuota)
-          NSLog("AUDIT-DUREE[\(screen)] \(pass) : \(duration())")
+          let first = result.firstIssue.map { String(format: ", premier signalement à %.1f s", $0) } ?? ""
+          NSLog("AUDIT-DUREE[\(screen)] \(pass) : \(duration())\(first)")
+          // Diagnostic (run 49609988297, `testAuditMenusDark`) : l'écran tel que la passe le laisse, pour voir si le
+          // texte change encore de taille. Seulement si la passe fait échouer l'audit : les autres ne coûtent rien.
+          if !result.problems.isEmpty {
+            capture(app, "audit-\(screen)-apres-\(pass.replacingOccurrences(of: " ", with: "-"))")
+          }
           problems += result.problems
           exceptions += result.exceptions
           cutLineQuota = result.cutLineQuota
