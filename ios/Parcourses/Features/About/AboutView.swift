@@ -22,7 +22,7 @@ struct AboutView: View {
         paragraph("Les magasins et leurs adresses viennent d'OpenStreetMap, sous licence ODbL.")
         if let url = OpenStreetMap.copyright {
           Link(destination: url) {
-            Text("\(OpenStreetMap.credit) (ODbL)").touchTarget()
+            Text("\(OpenStreetMap.credit) (ODbL)").padding(.vertical, Space.xs).touchTarget()
           }
           .accessibilityHint("Ouvre la page des droits d'OpenStreetMap")
           .accessibilityIdentifier("aboutOSMLink")
@@ -52,7 +52,7 @@ struct AboutView: View {
         // Exigé par l'App Review (5.1.1(i)), pour tous les comptes, même dans un build sans serveur (lot 87.8).
         if let url = PrivacyLinks.policy {
           Link(destination: url) {
-            Text("Politique de confidentialité").touchTarget()
+            Text("Politique de confidentialité").padding(.vertical, Space.xs).touchTarget()
           }
           .accessibilityHint("Ouvre la politique de confidentialité dans le navigateur")
           .accessibilityIdentifier("aboutPrivacyPolicyLink")
@@ -67,7 +67,7 @@ struct AboutView: View {
         }.kitchenRow()
       }
       Section {
-        LabeledContent("Version", value: Self.version).foregroundStyle(Kitchen.ink)
+        LabeledContent("Version", value: Self.version).foregroundStyle(Kitchen.ink).padding(.vertical, Space.xs)
       }.kitchenRow()
     }
     .accessibilityIdentifier("aboutContent")
@@ -83,8 +83,10 @@ struct AboutView: View {
   }
 
   /// Les longs paragraphes gardent toute leur hauteur aux tailles d’accessibilité dans les cellules de List.
+  /// `kitchenRow()` retire les marges verticales de la ligne : elles sont rendues ici, pour ne pas toucher les filets.
   private func paragraph(_ text: String) -> some View {
     Text(text).foregroundStyle(Kitchen.ink).fixedSize(horizontal: false, vertical: true)
+      .padding(.vertical, Space.xs)
   }
 
   /// Suppression ou déconnexion en cours, ou doute sans réponse : rien ne ferme l'écran sans un choix explicite.
