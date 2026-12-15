@@ -5,7 +5,6 @@ import SwiftUI
 @MainActor @Observable final class RootChrome {
   var showsAccount = false
   var signIn: AccountLink?
-  var blocksTabChanges = false
   var isAccountTabSelected = false
 
   /// Une feuille Compte est ouverte : c'est elle qui porte le voile et l'alerte de déconnexion.

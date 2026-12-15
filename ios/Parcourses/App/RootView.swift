@@ -36,7 +36,7 @@ struct RootView: View {
           })
       }
       // Lien d'invitation ouvert dans l'app : la carte, en feuille. Acceptée, la liste s'ouvre dans l'onglet Listes.
-      .sheet(item: Binding(get: { sharing?.openedLink }, set: { sharing?.openedLink = $0 })) { opened in
+      .sheet(item: presentedLink) { opened in
         if let sharing {
           InvitationLinkSheet(model: sharing.makeCard(token: opened.token), center: sharing) { listId in
             navigation.openList(listId)
@@ -86,7 +86,14 @@ struct RootView: View {
 
   /// Une opération de compte qui bloquait la fermeture de la feuille bloque aussi le départ vers un autre onglet.
   private var tabSelection: Binding<AppTab> {
-    Binding(get: { navigation.tab }, set: { if !chrome.blocksTabChanges { navigation.tab = $0 } })
+    Binding(get: { navigation.tab }, set: { navigation.select($0) })
+  }
+
+  /// Lien d'invitation ouvert. Retenu pendant une opération de compte, il n'est pas effacé : sa carte vient après.
+  private var presentedLink: Binding<OpenedInvitation?> {
+    Binding(
+      get: { navigation.presentable(sharing?.openedLink) },
+      set: { if !navigation.blocksTabChanges { sharing?.openedLink = $0 } })
   }
 
   private var tabs: some View {

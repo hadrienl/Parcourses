@@ -25,7 +25,11 @@ struct MenuDayRoute: Hashable {
 /// allers-retours entre onglets. Les piles portent des identifiants, résolus sur les données courantes : une recette
 /// supprimée entre-temps ne laisse aucune copie figée.
 @MainActor @Observable final class AppNavigation {
-  var tab: AppTab = .today
+  /// Changé par `select(_:)` et les renvois ci-dessous, qui respectent tous `blocksTabChanges`.
+  private(set) var tab: AppTab = .today
+  /// Opération de compte en cours dans l'onglet Compte, ou issue pas encore lue : cet onglet porte le voile et les
+  /// messages, rien ne le quitte. Posé par `AccountTab`.
+  var blocksTabChanges = false
   /// Pile de l'onglet Listes.
   var lists: [Route] = []
   /// Pile de l'onglet Menus : vues jour poussées sur la semaine.
@@ -37,22 +41,36 @@ struct MenuDayRoute: Hashable {
   /// Recette ouverte en cuisine dans l'onglet Recettes, par-dessus le carnet.
   var bookRecipe: UUID?
 
+  /// Onglet demandé (barre d'onglets ou renvoi) : faux, et rien ne change, pendant une opération de compte.
+  @discardableResult func select(_ tab: AppTab) -> Bool {
+    guard !blocksTabChanges || tab == self.tab else { return false }
+    self.tab = tab
+    return true
+  }
+
+  /// Lien d'invitation à présenter. Pendant une opération de compte, il attend dans `SharingCenter` : sa carte
+  /// couvrirait le message de fin, et l'accepter quitterait l'onglet Compte.
+  func presentable(_ link: OpenedInvitation?) -> OpenedInvitation? {
+    blocksTabChanges ? nil : link
+  }
+
   /// `openList(listId)` : sélectionne Listes et ouvre cette liste, à la place d'un détail déjà ouvert. Retour ramène
-  /// au répertoire. Une liste déjà ouverte ne s'empile pas une seconde fois.
+  /// au répertoire. Une liste déjà ouverte ne s'empile pas une seconde fois. Une invitation acceptée juste avant une
+  /// opération de compte peut aboutir pendant celle-ci : la liste n'est alors pas ouverte, elle reste au répertoire.
   func openList(_ id: UUID) {
-    tab = .lists
+    guard select(.lists) else { return }
     if lists != [.list(id)] { lists = [.list(id)] }
   }
 
   /// `onInvitations()` : invitations reçues, dans la pile Listes.
   func openInvitations() {
-    tab = .lists
+    guard select(.lists) else { return }
     if lists != [.invitations] { lists = [.invitations] }
   }
 
   /// « Menus » depuis l'accueil : l'onglet Menus, sur la semaine en cours.
   func openWeek(now: Date = .now) {
-    tab = .menus
+    guard select(.menus) else { return }
     menusRecipe = nil
     menus = []
     menusWeek = MenuWeek.start(of: now)
@@ -60,7 +78,7 @@ struct MenuDayRoute: Hashable {
 
   /// `openDay(date)` : sélectionne Menus et ouvre ce jour (date civile des menus). Retour ramène à sa semaine.
   func openDay(_ day: String) {
-    tab = .menus
+    guard select(.menus) else { return }
     menusRecipe = nil
     menusWeek = MenuWeek.start(of: MenuWeek.date(day) ?? .now)
     menus = [MenuDayRoute(day: day)]
@@ -70,6 +88,7 @@ struct MenuDayRoute: Hashable {
   /// au jour, Retour à la semaine.
   func cook(_ entry: MenuEntry) {
     openDay(entry.date)
+    guard tab == .menus else { return }
     menusRecipe = entry.id
   }
 

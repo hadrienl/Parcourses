@@ -6,6 +6,7 @@ struct AccountTab: View {
   @Environment(AccountSession.self) private var account: AccountSession?
   @Environment(AccountDeletion.self) private var deletion: AccountDeletion?
   @Environment(RootChrome.self) private var chrome
+  @Environment(AppNavigation.self) private var navigation
   @State private var accountIsBlocking = false
 
   var body: some View {
@@ -48,13 +49,14 @@ struct AccountTab: View {
     .onChange(of: isActive) { _, _ in updateBlocking() }
   }
 
+  /// De la demande jusqu'au message de fin lu : c'est cet onglet qui le présente.
   private var isBlocking: Bool {
-    accountIsBlocking || deletion?.status == .deleting || deletion?.status == .failed(.unknown)
-      || account?.isSigningOut == true
+    accountIsBlocking || (deletion?.status ?? .idle) != .idle
+      || account?.isSigningOut == true || account?.signOutFailed == true
   }
 
   private func updateBlocking() {
-    chrome.blocksTabChanges = isActive && isBlocking
+    navigation.blocksTabChanges = isActive && isBlocking
   }
 }
 

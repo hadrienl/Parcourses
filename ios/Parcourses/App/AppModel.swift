@@ -125,6 +125,8 @@ extension AppModel: AccountDeletionHost {
     let previousSharing = sharing
     Task { await previousSharing?.background() }
     sharing = next?.makeSharingCenter(account: account)
+    // Lien d'invitation reçu pendant l'opération : sa carte attendait la fin, elle s'ouvre dans l'app reconstruite.
+    sharing?.openedLink = previousSharing?.openedLink
     CheckNextItemRouter.handler = next?.activityActions
     // Aucune visite ne survit à la purge : toute activité encore affichée est orpheline.
     next?.endOrphanActivities(keeping: nil)
