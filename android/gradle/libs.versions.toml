@@ -40,6 +40,9 @@ playServicesLocation = "21.4.0"
 # Preuve d'appareil (#137) : dernière version stable sur maven.google.com le 18 novembre 2026, minSdk 23.
 playIntegrity = "1.6.0"
 
+# Fragment tiré en 1.1.0 par play-services-base/basement (même dans leurs dernières versions) : voir la contrainte de :app (#159).
+fragment = "1.9.1"
+
 # Captures d'écran (A11)
 roborazzi = "1.76.0"
 
@@ -82,6 +85,7 @@ androidx-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", 
 # Choix du magasin (A7)
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 # Preuve d'appareil (#137)
+androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 play-integrity = { module = "com.google.android.play:integrity", version.ref = "playIntegrity" }
 # Réseau et session (A5)
 supabase-bom = { module = "io.github.jan-tennert.supabase:bom", version.ref = "supabase" }
