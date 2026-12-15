@@ -62,7 +62,8 @@ internal fun HomeBody(
         item(key = "listsTitle", contentType = "title") {
             HomeSectionTitle(stringResource(R.string.lists_title), Modifier.padding(top = TicketDimens.spaceXs))
         }
-        item(key = "invitations", contentType = "invitations") { top() }
+        // Sans invitation, pas d'élément vide : il doublerait l'espace sous le titre.
+        if (hasInvitations) item(key = "invitations", contentType = "invitations") { top() }
         when {
             !state.isLoaded -> {
                 Unit
@@ -79,19 +80,18 @@ internal fun HomeBody(
             }
 
             else -> {
-                itemsIndexed(state.lists, key = {
-                    _,
-                    list,
-                    ->
-                    list.id
-                }, contentType = { _, _ -> "list" }) { index, list ->
+                itemsIndexed(
+                    state.lists,
+                    key = { _, list -> list.id },
+                    contentType = { _, _ -> "list" },
+                ) { index, list ->
                     ListRow(
                         list,
                         shape = cardSegment(first = index == 0, last = index == state.lists.lastIndex),
                         divider = index > 0,
                         onOpen = { onOpen(list.id) },
                         onRename = { onDialog(ListDialog.Rename(list)) },
-                        // « Supprimer » du menu supprime tout de suite, sans confirmation (#213), comme le balayage iOS.
+                        // Supprime tout de suite, sans confirmation (#213), comme le balayage iOS.
                         onDelete = { onDelete(list.id) },
                         onLeave = { onDialog(ListDialog.Leave(list)) },
                     )
