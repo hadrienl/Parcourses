@@ -57,9 +57,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     /// « articles-restants… » et « recette-liste… »), à la taille par défaut, sur iOS 27 et plus, et aussi sur iOS 18
     /// pour la feuille de recette (2 sexies).
     let remainingSheetVeilsList: Bool
-    /// Feuille de recette du mode courses (#181) agrandie et défilée jusqu'à l'ingrédient consulté, dans un parcours
-    /// lancé en AX5, sur iOS 26 et moins (audits « recette-liste-ingredient-ax5 », 2 septies).
-    let recipeSheetScrolledAtLargestSize: Bool
+    /// Bords qui traversent une ligne de la feuille de recette du mode courses au moment de l'audit AX5 (2 septies).
+    let shoppingRecipeCutEdges: Int
     /// Lignes de la feuille de recette en cuisine (#202, audits « recette… » hors mode courses) coupées par le bas de
     /// la barre de navigation (2 octies).
     let recipeLinesCutByNavigationBar: Int
@@ -90,9 +89,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       remainingSheetVeilsList =
         modal && mediumSheetIsShown && !launchedAtLargestSize
         && (major >= 27 || (major == 18 && name.hasPrefix("recette-liste")))
-      recipeSheetScrolledAtLargestSize =
-        modal && name.hasPrefix("recette-liste-ingredient") && launchedAtLargestSize && major < 27
-        && app.descendants(matching: .any)["recipeDetail"].exists
       let keyboard = app.keyboards.firstMatch
       self.keyboard = keyboard.exists ? keyboard.frame : nil
       let bar = app.navigationBars.firstMatch
@@ -124,7 +120,19 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       let footer = app.descendants(matching: .any)[ParcoursesAccessibilityUITests.pickerFooter]
       pickerFooterTop =
         app.navigationBars["Choisir le magasin"].exists && footer.exists ? footer.frame.minY : nil
-      bottom = app.windows.firstMatch.frame.maxY
+      let windowBottom = app.windows.firstMatch.frame.maxY
+      bottom = windowBottom
+      if modal, name == "recette-liste-ingredient-ax5", launchedAtLargestSize, recipe.exists,
+        let barBottom = navigationBar?.maxY
+      {
+        let frames = recipe.cells.allElementsBoundByIndex.map(\.frame)
+        shoppingRecipeCutEdges =
+          [barBottom, windowBottom].filter { edge in
+            frames.contains { $0.minY < edge && $0.maxY > edge }
+          }.count
+      } else {
+        shoppingRecipeCutEdges = 0
+      }
       let tabBar = app.tabBars.firstMatch
       let tabBarIsShown = tabBar.exists && tabBar.isHittable
       tabBarTop = tabBarIsShown ? tabBar.frame.minY - (glass ? ParcoursesAccessibilityUITests.glassHalo : 0) : nil
@@ -212,18 +220,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       if screen.modal && issue.auditType == .textClipped && !screen.launchedAtLargestSize {
         return .known("2 texte rogné à chaud en modal")
       }
-      // 2 septies. Feuille de recette du mode courses (#181) en AX5, agrandie et défilée jusqu'à l'ingrédient consulté,
-      //    sur iOS 18 : un « Text clipped » sans élément localisé (run 48834154895, iOS 18.6, iPhone de 414 × 896 pt,
-      //    `testAuditRecipeFromListAX5`, et déjà sur les runs 48715905138 et 48793750907). C'est la règle 7 (élément à
-      //    cheval sur le bord de l'écran) que l'audit d'iOS 18 ne peut pas appliquer, faute de localiser l'élément.
-      //    Preuve, capture de l'audit et vidéo du test (artefact `captures-ios-18`), lues image par image de 62 à
-      //    75,5 s : aucun texte n'est rogné dans la feuille, ni « … » ni ligne au-delà de 362 pt de large, à la taille
-      //    de l'écran comme pendant les changements de taille de l'audit ; seule une ligne d'ingrédient est coupée par
-      //    le bas de l'écran (pixels de texte de 890 à 895 pt, écran de 896 pt). Le même écran ne signale aucun texte
-      //    rogné sur iOS 27.2. Bornée à ce type, sans élément localisé, à ces audits (« recette-liste-ingredient » en
-      //    AX5, feuille de recette affichée), sur iOS 26 et moins, et à **un** constat par écran, décompté sur le quota
-      //    des lignes coupées : un second texte rogné non localisé reste bloquant.
-      if screen.recipeSheetScrolledAtLargestSize && issue.auditType == .textClipped { return .cutLine }
+      // 2 septies. Feuille de recette du mode courses, défilée jusqu'à l'ingrédient consulté en AX5. La capture
+      //    du run 49231171215 (iOS 27.2) montre la fin d'une ligne derrière la barre et une étape coupée au bas de
+      //    l'écran. Les deux avis « Text clipped » de cet audit ne localisent aucun élément. Même phénomène au bas
+      //    de l'écran sur iOS 18.6 (run 48834154895). Le quota dépend des bords qui traversent une cellule.
+      if screen.shoppingRecipeCutEdges > 0 && issue.auditType == .textClipped { return .cutLine }
       // 2 octies. Feuille de recette en cuisine (#202) : une ligne de la liste coupée par le bas de la barre de
       //    navigation. L'audit lit le liseré de texte resté visible et le signale sans le localiser (« Potentially
       //    inaccessible text »), au gré du défilement : sur iOS 18.6, une variante sur deux ou trois de la fin de
@@ -447,10 +448,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         return true
       case .cutLine where quota > 0:
         quota -= 1
-        // Feuille de recette défilée en AX5 : le dock est recouvert, la ligne est coupée par le bas de l'écran.
         let rule =
-          screen.recipeSheetScrolledAtLargestSize
-          ? "2 septies ligne coupée par le bas de l'écran"
+          screen.shoppingRecipeCutEdges > 0
+          ? "2 septies ligne au bord de la feuille de recette"
           : issue.auditType == .elementDetection
             ? "2 octies ligne de la recette coupée par la barre de navigation" : "2 ter ligne coupée par le dock"
         exceptions.append("\(rule) — \(summary)")
@@ -494,10 +494,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     var problems: [String] = []
     var exceptions: [String] = []
     // Quota de l'écran, commun au contraste et au texte rogné, qui sont audités dans deux passes différentes.
-    // 2 septies : une ligne de la feuille de recette coupée par le bas de l'écran, un constat.
+    // 2 septies : un constat par bord qui traverse une cellule de la recette du mode courses.
     // 2 octies : un constat par ligne de la recette coupée par la barre de navigation.
     var cutLineQuota =
-      state.linesCutByDock * Self.issuesPerCutLine + (state.recipeSheetScrolledAtLargestSize ? 1 : 0)
+      state.linesCutByDock * Self.issuesPerCutLine + state.shoppingRecipeCutEdges
       + state.recipeLinesCutByNavigationBar
     // 2 quater : un constat (iOS 18 et 26). 2 sexies : un constat (iOS 27.2). 2 quinquies : sans quota, le nombre
     // varie d'une exécution à l'autre.
@@ -741,7 +741,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let app = launch(
       reset: true, launchArguments: arguments, dark: dark,
       settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"].merging(settings) { $1 })
-    // Accueil « Marché » (#202) avec ses menus : en-tête, « Ce soir », semaine.
+    // Accueil « Marché » (#202) avec ses menus : en-tête, « Aujourd'hui », semaine.
     XCTAssertTrue(app.descendants(matching: .any)["tonightDish"].waitForExistence(timeout: 15))
     audit(app, "accueil\(suffix)")
     openTab("Menus", in: app)
@@ -952,7 +952,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         .waitForExistence(timeout: 15))
     audit(app, "menus\(suffix)")
     let today = week.descendants(matching: .any).matching(
-      NSPredicate(format: "identifier BEGINSWITH 'menusDay.' AND label CONTAINS %@", "ce soir")
+      NSPredicate(format: "identifier BEGINSWITH 'menusDay.' AND label CONTAINS %@", "aujourd'hui")
     ).firstMatch
     // Entre les barres : en AX5, un jour « hittable » sous la carte des courses en bas de la feuille recevait l'appui
     // sur la carte, et la vue du jour ne s'ouvrait pas (runs 49009834532, iOS 18.6 et 27.2).

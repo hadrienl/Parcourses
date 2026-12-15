@@ -1,6 +1,6 @@
 import Foundation
 
-// Textes et calculs des écrans Menus, vue jour et carte « Ce soir » (#202, lot 3). Fonctions pures, à reprendre
+// Textes et calculs des écrans Menus, vue jour et carte « Aujourd'hui » (#202, lot 3). Fonctions pures, à reprendre
 // telles quelles sur Android (mêmes noms).
 
 /// Durées des recettes : `prepTime` et `cookTime` du contrat `menu-recipe-v1`, en ISO 8601 limité aux heures,
@@ -301,11 +301,11 @@ enum MenuWeek {
       .min { ($0.date, $0.position) < ($1.date, $1.position) }
   }
 
-  /// Surtitre du plat suivant, par rapport à aujourd'hui, comme la carte « Ce soir » de l'accueil : « Ce soir »,
+  /// Surtitre du plat suivant, par rapport à aujourd'hui, comme la carte « Aujourd'hui » de l'accueil : « Aujourd'hui »,
   /// « Demain soir », sinon « Jeudi 11 ».
   static func upNextTitle(_ next: MenuEntry, today: String, calendar base: Calendar = .current) -> String {
     let calendar = calendar(base)
-    if next.date == today { return "Ce soir" }
+    if next.date == today { return "Aujourd'hui" }
     if next.date == day(today, offset: 1, calendar: calendar) { return "Demain soir" }
     return date(next.date, calendar: calendar).map { dayTitle($0, calendar: calendar) } ?? next.date
   }
