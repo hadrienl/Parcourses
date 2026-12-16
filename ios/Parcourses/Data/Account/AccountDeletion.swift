@@ -93,6 +93,8 @@ final class AccountDeletion {
   private(set) var revision = 0
   /// « Annuler » refusé pour l'instant (envoi trop récent, ou serveur muet) : « Réessayez dans un instant ».
   private(set) var isCancelDeferred = false
+  /// « Supprimer toutes vos données ? » est affichée : rien ne doit s'ouvrir par-dessus (#233).
+  var isConfirming = false
   /// Câblé par l'app après la construction : l'hôte possède la suppression.
   @ObservationIgnored weak var host: (any AccountDeletionHost)?
 

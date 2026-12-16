@@ -48,6 +48,7 @@ struct ListsView: View {
 
   var body: some View {
     content
+      .accessibilityIdentifier(role == .today ? "todayContent" : "listsIndex")
       .scrollContentBackground(.hidden)
       .background(Kitchen.canvas)
       .tint(Kitchen.accent)
@@ -62,8 +63,12 @@ struct ListsView: View {
         }
       }
       .onChange(of: account?.kind) { _, _ in loadMenus() }
-      .safeAreaInset(edge: .bottom) { createButton }
-      .opaqueBottomBar()
+      .floatingActionBar {
+        // La modale reste ouverte même quand le clavier se replie.
+        if !isCreating && renaming == nil && members == nil && model.errorMessage == nil {
+          createButton
+        }
+      }
       // Relancé à chaque retour sur l'écran, pour des compteurs à jour.
       .task {
         model.load()
@@ -345,17 +350,11 @@ struct ListsView: View {
       Label("Nouvelle liste", systemImage: "plus")
         .frame(maxWidth: .infinity)
     }
-    .kitchenButton(.primary)
+    .floatingActionButton()
     .accessibilityIdentifier("newList")
-    // Bouton plein, dans la zone du pouce, sur un pied opaque couleur du fond jusqu'au bas de l'écran : le contenu
-    // passe dessous, au lieu de reparaître estompé par le fondu de bord du défilement dans la bande sous le bouton
-    // (pastilles d'une liste partagée signalées au contraste par l'audit de l'accueil, iPhone 11). Le pied laisse
-    // passer les appuis, comme la bande transparente d'avant : il n'est pas un élément d'accessibilité, et un appui
-    // qu'il capterait manquerait la ligne que XCUI ou le Contrôle vocal visent sous lui.
     .padding(.horizontal, Space.m)
     .padding(.top, Space.xs)
     .padding(.bottom, Space.xs)
-    .background(Kitchen.canvas.ignoresSafeArea(edges: .bottom).allowsHitTesting(false))
   }
 
   /// Menus de l'accueil : relus à l'arrivée, à chaque synchronisation et au changement de compte. Pas pour un compte

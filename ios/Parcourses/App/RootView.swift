@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Racine (#212) : quatre onglets, Aujourd'hui · Menus · Recettes · Listes, chacun avec sa propre pile. Le choix du
-/// magasin, le mode courses, la carte d'un lien d'invitation, le compte et À propos sont présentés ici, une seule fois,
+/// Racine (#212) : cinq onglets, Aujourd'hui · Menus · Recettes · Listes · Compte, chacun avec sa propre pile.
+/// Le choix du magasin, le mode courses, la carte d'invitation et les raccourcis du compte sont présentés ici,
 /// au-dessus des onglets. Le mode courses est un plein écran : la barre d'onglets n'y paraît pas.
 struct RootView: View {
   let environment: AppEnvironment
@@ -26,7 +26,78 @@ struct RootView: View {
   }
 
   var body: some View {
-    TabView(selection: $navigation.tab) {
+    tabs
+      .sheet(item: $pickingFor, onDismiss: beginPendingShopping) { request in
+        StorePickerView(
+          model: environment.makeStorePickerModel { outcome in
+            // Pas `request.listId` : la liste a pu changer d'identifiant pendant le choix.
+            pendingStart = PendingStart(listId: pickingFor?.listId ?? request.listId, outcome: outcome)
+            pickingFor = nil
+          })
+      }
+      // Lien d'invitation ouvert dans l'app : la carte, en feuille. Acceptée, la liste s'ouvre dans l'onglet Listes.
+      .sheet(item: presentedLink) { opened in
+        if let sharing {
+          InvitationLinkSheet(model: sharing.makeCard(token: opened.token), center: sharing) { listId in
+            navigation.openList(listId)
+          }
+        }
+      }
+      // Compte relu (connexion, déconnexion) : canal temps réel et invitations suivent.
+      .onChange(of: account?.kind) {
+        navigation.closeMenusRoutes()
+        Task { await sharing?.foreground() }
+      }
+      .onChange(of: account?.needsSignIn) { Task { await sharing?.foreground() } }
+      .onChange(of: account?.isSigningOut) { _, active in
+        if active == true { navigation.closeAccountRoutes() }
+      }
+      .fullScreenCover(item: $session) { session in
+        ShoppingView(session: session) {
+          self.session = nil
+          // Fin des courses : la liste, dans l'onglet Listes (une visite reprise au lancement partait de l'accueil).
+          navigation.openList(session.listId)
+          // Les écrans déjà ouverts relisent coches, ajouts et retraits.
+          NotificationCenter.default.post(name: .syncDidChangeData, object: nil)
+        }
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .accountDeletionDidBegin)) { _ in
+        // Suppression du compte : le mode courses se ferme sans « Terminer », donc sans clore la visite.
+        session = nil
+        pickingFor = nil
+        pendingStart = nil
+        navigation.closeAccountRoutes()
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .syncDidRekeyData)) { notification in
+        guard let remap = IdentifierRemap(notification: notification) else { return }
+        navigation.remap(remap)
+        pickingFor?.listId = remap[pickingFor?.listId ?? UUID()]
+        pendingStart?.listId = remap[pendingStart?.listId ?? UUID()]
+      }
+      .task {
+        guard !didResume else { return }
+        didResume = true
+        isStarting = true
+        session = await environment.resumeShopping()
+        environment.endOrphanActivities(keeping: session?.visitId)
+        isStarting = false
+      }
+  }
+
+  /// Une opération de compte qui bloquait la fermeture de la feuille bloque aussi le départ vers un autre onglet.
+  private var tabSelection: Binding<AppTab> {
+    Binding(get: { navigation.tab }, set: { navigation.select($0) })
+  }
+
+  /// Lien d'invitation ouvert. Retenu pendant une opération de compte, il n'est pas effacé : sa carte vient après.
+  private var presentedLink: Binding<OpenedInvitation?> {
+    Binding(
+      get: { navigation.presentable(sharing?.openedLink) },
+      set: { if !navigation.blocksTabChanges { sharing?.openedLink = $0 } })
+  }
+
+  private var tabs: some View {
+    TabView(selection: tabSelection) {
       Tab("Aujourd'hui", systemImage: "house", value: AppTab.today) { todayTab }
       Tab("Menus", systemImage: "calendar", value: AppTab.menus) {
         MenusView(model: menus, navigation: navigation)
@@ -36,6 +107,9 @@ struct RootView: View {
       }
       Tab("Listes", systemImage: "list.bullet", value: AppTab.lists) { listsTab }
         .badge(sharing?.invitations.count ?? 0)
+      Tab("Compte", systemImage: "person.crop.circle", value: AppTab.account) {
+        AccountTab(isActive: navigation.tab == .account)
+      }
     }
     // Onglet choisi à l'accent « Marché » ; les écrans « ticket » (liste, invitations) reprennent le leur.
     .tint(Kitchen.accent)
@@ -52,66 +126,12 @@ struct RootView: View {
         .accessibilityIdentifier("shoppingPreparation")
       }
     }
+    .onChange(of: navigation.tab, initial: true) { _, tab in chrome.isAccountTabSelected = tab == .account }
     .recipeStartPermissionPrompt(
       entries: account?.kind == .email && account?.isSigningOut != true && account?.needsSignIn != true
         && menus.hasSnapshot ? menus.snapshot.entries : nil
     )
     .accountPresentations(account, chrome: chrome)
-    .sheet(item: $pickingFor, onDismiss: beginPendingShopping) { request in
-      StorePickerView(
-        model: environment.makeStorePickerModel { outcome in
-          // Pas `request.listId` : la liste a pu changer d'identifiant pendant le choix.
-          pendingStart = PendingStart(listId: pickingFor?.listId ?? request.listId, outcome: outcome)
-          pickingFor = nil
-        })
-    }
-    // Lien d'invitation ouvert dans l'app : la carte, en feuille. Acceptée, la liste s'ouvre dans l'onglet Listes.
-    .sheet(item: Binding(get: { sharing?.openedLink }, set: { sharing?.openedLink = $0 })) { opened in
-      if let sharing {
-        InvitationLinkSheet(model: sharing.makeCard(token: opened.token), center: sharing) { listId in
-          navigation.openList(listId)
-        }
-      }
-    }
-    // Compte relu (connexion, déconnexion) : canal temps réel et invitations suivent.
-    .onChange(of: account?.kind) {
-      navigation.closeMenusRoutes()
-      Task { await sharing?.foreground() }
-    }
-    .onChange(of: account?.needsSignIn) { Task { await sharing?.foreground() } }
-    .onChange(of: account?.isSigningOut) { _, active in
-      if active == true { navigation.closeAccountRoutes() }
-    }
-    .fullScreenCover(item: $session) { session in
-      ShoppingView(session: session) {
-        self.session = nil
-        // Fin des courses : la liste, dans l'onglet Listes (une visite reprise au lancement partait de l'accueil).
-        navigation.openList(session.listId)
-        // Les écrans déjà ouverts relisent coches, ajouts et retraits.
-        NotificationCenter.default.post(name: .syncDidChangeData, object: nil)
-      }
-    }
-    .onReceive(NotificationCenter.default.publisher(for: .accountDeletionDidBegin)) { _ in
-      // Suppression du compte : le mode courses se ferme sans « Terminer », donc sans clore la visite.
-      session = nil
-      pickingFor = nil
-      pendingStart = nil
-      navigation.closeAccountRoutes()
-    }
-    .onReceive(NotificationCenter.default.publisher(for: .syncDidRekeyData)) { notification in
-      guard let remap = IdentifierRemap(notification: notification) else { return }
-      navigation.remap(remap)
-      pickingFor?.listId = remap[pickingFor?.listId ?? UUID()]
-      pendingStart?.listId = remap[pendingStart?.listId ?? UUID()]
-    }
-    .task {
-      guard !didResume else { return }
-      didResume = true
-      isStarting = true
-      session = await environment.resumeShopping()
-      environment.endOrphanActivities(keeping: session?.visitId)
-      isStarting = false
-    }
   }
 
   /// Aujourd'hui : en-tête du jour, menus, courses en cours et listes. Ouvrir une liste passe sur l'onglet Listes.

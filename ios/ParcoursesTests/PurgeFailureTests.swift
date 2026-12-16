@@ -229,6 +229,23 @@ struct PurgeFailureCodeTests {
     #expect(setup.host.steps.last == "restart")
   }
 
+  /// Échec de purge depuis l'onglet Compte (#233) : l'onglet présente l'alerte et reste bloqué jusqu'au succès.
+  @Test func aFailedPurgeHoldsTheAccountTab() async throws {
+    let setup = try await makeSetup(failures: 1)
+    await setup.session.refresh()
+    let tab = try AccountTabHost(account: setup.session)
+    defer { tab.close() }
+    #expect(await tab.appears())
+    await setup.session.signOut()
+    #expect(setup.session.signOutFailed)
+    #expect(
+      await tab.waits(until: { tab.navigation.blocksTabChanges && tab.alertTitle == PurgeHelpTexts.signOutTitle }))
+    #expect(!tab.navigation.select(.today))
+    await setup.session.retrySignOut()
+    #expect(await tab.waits(until: { !tab.navigation.blocksTabChanges }))
+    #expect(tab.navigation.select(.today))
+  }
+
   /// « Continuer sans compte » passe par la même purge : un échec compte.
   @Test func continuingWithoutAccountCountsAFailedPurge() async throws {
     let setup = try await makeSetup(failures: 1)

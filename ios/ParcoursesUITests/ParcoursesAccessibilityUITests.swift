@@ -19,13 +19,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   /// Éléments du dock (saisie, « Terminer », bannière « Annuler », suggestions) : ils restent audités.
   private static let dockIdentifiers: Set<String> = [
     "quickEntry", "shoppingEntry", "finish", "undo", "undoMessage", "allChecked", "suggestion", "addItem",
-    "recipe.previousStep", "recipe.stepDone", "newList",
+    "recipe.previousStep", "recipe.stepDone", "newList", "menusShopping",
   ]
 
   /// Boutons « OK » des feuilles, en `.confirmationAction`, et « Fermer » de la recette (#184), en
   /// `.cancellationAction`, même capsule de verre (exception 1 bis).
   private static let sheetConfirmButtons: Set<String> = [
-    "closeAbout", "closeAccount", "closeSupportAddress", "closeRecipe",
+    "closeAccount", "closeSupportAddress", "closeRecipe",
   ]
 
   /// Titre et salutation de la fin de recette (#202, règle 10).
@@ -40,6 +40,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let modal: Bool
     /// Parcours lancé en AX5 : le texte est déjà à sa plus grande taille, l'audit le mesure tel qu'il est affiché.
     let launchedAtLargestSize: Bool
+    let accountListHotSizing: Bool
     let keyboard: CGRect?
     let navigationBar: CGRect?
     /// Haut du dock au premier plan, halo du verre compris. `nil` quand une feuille le recouvre : tout le contenu de
@@ -86,6 +87,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         (name.hasPrefix("articles-restants") && app.buttons["keepRemaining"].exists)
         || (name.hasPrefix("recette-liste") && app.descendants(matching: .any)["recipeUse"].exists)
       let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+      accountListHotSizing = major == 27 && (name == "a-propos" || name.hasPrefix("onglet-compte"))
       remainingSheetVeilsList =
         modal && mediumSheetIsShown && !launchedAtLargestSize
         && (major >= 27 || (major == 18 && name.hasPrefix("recette-liste")))
@@ -175,6 +177,15 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
     {
       return .known("1 bis bouton OK de feuille, iOS 27")
+    }
+    // 1 ter. Faux « partially unsupported » de l’audit à chaud des List de Compte/À propos sur iOS 27.
+    // Mesure système réelle (simctl content_size, app ouverte, 14/12/2026) : e-mail 86 → 210,5 pt ;
+    // paragraphe de confidentialité 226,5 → 1 705,5 pt. Les cellules sont recréées pendant la transition.
+    // Le test testAccountTextsGrowAtLargestSize compare les tailles au lancement ; les audits AX5 gardent .all.
+    if screen.accountListHotSizing, !screen.launchedAtLargestSize, issue.auditType == .dynamicType,
+      issue.compactDescription.localizedCaseInsensitiveContains("partially unsupported")
+    {
+      return .known("1 ter mesure à chaud des List du compte, iOS 27")
     }
     guard let element = issue.element else {
       // Problèmes sans élément localisé (iOS 18 surtout, qui ne relie pas le nœud SwiftUI à un élément XCUI).
@@ -341,7 +352,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let candidates =
       [
         "quickEntry", "shoppingEntry", "undoMessage", "allChecked", "recipe.previousStep", "recipe.stepDone",
-        "newList",
+        "newList", "menusShopping",
       ].map {
         app.descendants(matching: .any).matching(identifier: $0).firstMatch
       } + [app.buttons.matching(identifier: "suggestion").firstMatch]
@@ -582,7 +593,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.buttons["saveItem"].waitForNonExistence(timeout: 15))
 
     app.navigationBars.buttons.firstMatch.tap()
-    XCTAssertTrue(app.buttons["about"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.navigationBars["Mes listes"].waitForExistence(timeout: 15))
     audit(app, "listes\(suffix)")
   }
 
@@ -604,16 +615,28 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     XCTAssertTrue(
       app.links["aboutOSMLink"].exists || app.buttons["aboutOSMLink"].exists
         || app.staticTexts["Données cartographiques"].exists)
-    audit(app, "a-propos", modal: true)
+    audit(app, "a-propos")
   }
 
   @MainActor
-  private func openAbout(_ app: XCUIApplication) {
-    let about = app.buttons["about"]
-    XCTAssertTrue(about.waitForExistence(timeout: 15))
-    about.tap()
-    XCTAssertTrue(app.navigationBars["À propos"].waitForExistence(timeout: 15))
+  private func auditAccountTab(arguments: [String] = [], dark: Bool = false) {
+    let app = launch(
+      reset: true, launchArguments: arguments, dark: dark,
+      settings: ["PARCOURSES_TEST_SHARING": "owner"])
+    openTab("Compte", in: app)
+    audit(app, "onglet-compte")
+    openAbout(app)
+    audit(app, "onglet-compte-a-propos")
   }
+
+  @MainActor
+  func testAuditAccountTab() { auditAccountTab() }
+
+  @MainActor
+  func testAuditAccountTabDark() { auditAccountTab(dark: true) }
+
+  @MainActor
+  func testAuditAccountTabAX5() { auditAccountTab(arguments: Self.ax5) }
 
   /// Choix du magasin, mode courses, feuille « articles restants » et résumé.
   @MainActor
@@ -668,9 +691,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
 
     let app = launch(
       reset: true, launchArguments: arguments, dark: dark, settings: ["PARCOURSES_TEST_SHARING": "owner"])
-    let list = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Courses de la semaine")).firstMatch
-    XCTAssertTrue(list.waitForExistence(timeout: 15))
-    list.tap()
+    openDirectoryList("Courses de la semaine", in: app)
     let members = app.buttons["listMembers"]
     XCTAssertTrue(members.waitForExistence(timeout: 15))
     // Même état que « liste-remplie » : saisie active, clavier ouvert. Clavier fermé, iOS 18 ne situe pas les éléments

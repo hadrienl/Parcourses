@@ -1,15 +1,127 @@
 import XCTest
 
-/// Racine à quatre onglets (#212) : chaque onglet garde sa place, une liste ouverte depuis l'accueil passe sur Listes,
+/// Racine à cinq onglets (#212) : chaque onglet garde sa place, une liste ouverte depuis l'accueil passe sur Listes,
 /// la barre d'onglets s'efface sous le clavier et en mode courses. Menus en mémoire de `UITestSharingGateway`
 /// (`PARCOURSES_TEST_MENUS` : « Spaghetti bolognaise » aujourd'hui, « Gratin de courgettes » demain).
 nonisolated final class RootTabsUITests: ParcoursesUITestCase {
+  @MainActor
+  func testAccountTabKeepsAboutAndExistingAccountActions() {
+    let app = launch(reset: true, settings: ["PARCOURSES_TEST_SHARING": "owner"])
+    for name in Self.tabLabels {
+      openTab(name, in: app)
+      XCTAssertFalse(app.navigationBars.buttons["about"].exists)
+      XCTAssertGreaterThanOrEqual(tabButton(name, in: app).frame.height, 44)
+    }
+    XCTAssertTrue(app.descendants(matching: .any)["accountEmail"].exists)
+    XCTAssertTrue(app.buttons["accountName"].exists)
+    XCTAssertTrue(app.buttons["signOut"].exists)
+    XCTAssertFalse(app.buttons["closeAccount"].exists)
+    let delete = app.buttons["deleteMyData"]
+    reveal(delete, in: app)
+    XCTAssertTrue(delete.isHittable)
+    openAbout(app)
+    XCTAssertTrue(app.descendants(matching: .any)["aboutOSMLink"].exists)
+    let policy = app.descendants(matching: .any)["aboutPrivacyPolicyLink"]
+    reveal(policy, in: app)
+    XCTAssertTrue(policy.isHittable)
+    openTab("Listes", in: app)
+    openTab("Compte", in: app)
+    XCTAssertTrue(app.navigationBars["À propos"].exists)
+    app.navigationBars.buttons["Compte"].tap()
+    XCTAssertTrue(app.navigationBars["Compte"].waitForExistence(timeout: 15))
+  }
+
+  /// Les préférences des toolbars inactives ne fournissent pas de raccourci à Compte ; le retour reste natif.
+  @MainActor
+  func testAccountRootHasNoToolbarShortcutAndKeepsBackNavigation() {
+    for scenario in ["owner", "anonymous", "local"] {
+      let app = launch(
+        reset: true,
+        launchArguments: scenario == "local" ? AccountDeletionUITests.localOnly : [],
+        settings: scenario == "local" ? [:] : ["PARCOURSES_TEST_SHARING": scenario])
+      for tab in ["Menus", "Recettes", "Listes", "Aujourd'hui", "Compte"] { openTab(tab, in: app) }
+      let root = app.navigationBars["Compte"]
+      XCTAssertTrue(root.waitForExistence(timeout: 15))
+      XCTAssertEqual(root.buttons.count, 0, "Bouton résiduel à la racine Compte (\(scenario))")
+      capture(app, "compte-marche-\(scenario)")
+      openAbout(app)
+      let back = app.navigationBars["À propos"].buttons["Compte"]
+      XCTAssertTrue(back.waitForExistence(timeout: 15))
+      XCTAssertTrue(back.isHittable)
+      back.tap()
+      XCTAssertTrue(root.waitForExistence(timeout: 15))
+      XCTAssertEqual(root.buttons.count, 0)
+      if scenario != "local" {
+        openTab("Aujourd'hui", in: app)
+        XCTAssertTrue(app.buttons[scenario == "owner" ? "account" : "signIn"].waitForExistence(timeout: 15))
+      }
+      app.terminate()
+    }
+  }
+
+  @MainActor
+  func testAnonymousAccountTabOpensSignIn() {
+    let app = launch(reset: true, settings: ["PARCOURSES_TEST_SHARING": "anonymous"])
+    openTab("Compte", in: app)
+    let signIn = app.buttons["userSignIn"]
+    XCTAssertTrue(signIn.waitForExistence(timeout: 15))
+    signIn.tap()
+    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 15))
+  }
+
+  @MainActor
+  func testSignOutFromAccountTabReturnsToAnonymousAccount() {
+    let app = launch(reset: true, settings: ["PARCOURSES_TEST_SHARING": "owner"])
+    openTab("Compte", in: app)
+    let signOut = app.buttons["signOut"]
+    let confirm = app.alerts.buttons.matching(identifier: "confirmSignOut").firstMatch
+    tap(signOut, until: confirm)
+    app.alerts.buttons["Annuler"].firstMatch.tap()
+    XCTAssertTrue(confirm.waitForNonExistence(timeout: 15))
+    XCTAssertTrue(app.buttons["accountName"].exists)
+    tap(signOut, until: confirm)
+    // La purge reconstruit toute l’app : elle repart sur Aujourd’hui.
+    tap(confirm, until: app.buttons["signIn"])
+    openTab("Compte", in: app)
+    XCTAssertTrue(app.buttons["userSignIn"].waitForExistence(timeout: 15))
+    openAbout(app)
+    let delete = app.buttons["deleteMyData"]
+    reveal(delete, in: app)
+    XCTAssertTrue(delete.isHittable)
+  }
+
+  @MainActor
+  private func accountTextHeights(size: String) -> (email: CGFloat, privacy: CGFloat) {
+    let app = launch(
+      reset: true, launchArguments: ["-UIPreferredContentSizeCategoryName", size],
+      settings: ["PARCOURSES_TEST_SHARING": "owner"])
+    openTab("Compte", in: app)
+    let email = app.descendants(matching: .any)["accountEmail"]
+    XCTAssertTrue(email.waitForExistence(timeout: 15))
+    let emailHeight = email.frame.height
+    openAbout(app)
+    let privacy = app.staticTexts["aboutPrivacyDetails"]
+    reveal(privacy, in: app)
+    let privacyHeight = privacy.frame.height
+    app.terminate()
+    return (emailHeight, privacyHeight)
+  }
+
+  /// Mesure indépendante de la mise à l’échelle réelle ; les audits AX5 couvrent aussi le rognage et le contraste.
+  @MainActor
+  func testAccountTextsGrowAtLargestSize() {
+    let standard = accountTextHeights(size: "UICTContentSizeCategoryL")
+    let largest = accountTextHeights(size: "UICTContentSizeCategoryAccessibilityXXXL")
+    XCTAssertGreaterThan(largest.email, standard.email * 1.4)
+    XCTAssertGreaterThan(largest.privacy, standard.privacy * 1.4)
+  }
+
   /// Un jour ouvert dans Menus et une recherche dans Recettes sont retrouvés après un passage par Listes ; toucher
   /// l'onglet déjà choisi le ramène à sa racine, comme partout sous iOS.
   @MainActor
   func testTabsKeepTheirPlace() {
     let app = launch(reset: true, settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"])
-    for name in ["Aujourd'hui", "Menus", "Recettes", "Listes"] {
+    for name in Self.tabLabels {
       XCTAssertTrue(tabButton(name, in: app).waitForExistence(timeout: 15), name)
     }
     XCTAssertTrue(tabButton("Aujourd'hui", in: app).isSelected)
@@ -54,6 +166,28 @@ nonisolated final class RootTabsUITests: ParcoursesUITestCase {
     tabButton("Menus", in: app).tap()
     XCTAssertTrue(header.waitForNonExistence(timeout: 10))
     XCTAssertTrue(week.waitForExistence(timeout: 10))
+  }
+
+  @MainActor
+  func testNewListButtonReturnsAfterCancellation() {
+    let app = launch(reset: true)
+    let button = app.buttons["newList"]
+    let keyboard = app.keyboards.firstMatch
+    for tab in ["Aujourd'hui", "Listes"] {
+      openTab(tab, in: app)
+      XCTAssertTrue(button.waitForExistence(timeout: 15))
+      button.tap()
+      let alert = app.alerts.firstMatch
+      XCTAssertTrue(alert.textFields.firstMatch.waitForExistence(timeout: 15))
+      XCTAssertTrue(keyboard.waitForExistence(timeout: 15))
+      capture(app, "creation-\(tab)")
+      XCTAssertFalse(button.exists)
+      XCTAssertFalse(alert.buttons["Créer"].isEnabled)
+      alert.buttons["Annuler"].tap()
+      XCTAssertTrue(alert.waitForNonExistence(timeout: 15))
+      XCTAssertTrue(keyboard.waitForNonExistence(timeout: 15))
+      XCTAssertTrue(button.isHittable)
+    }
   }
 
   /// Liste créée depuis l'accueil : elle s'ouvre dans l'onglet Listes. Sous le clavier, la barre d'onglets est hors
