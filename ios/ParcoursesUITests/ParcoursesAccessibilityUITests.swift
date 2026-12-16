@@ -751,9 +751,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let first = app.switches["recipe.ingredient.0"]
     XCTAssertTrue(first.waitForExistence(timeout: 15))
     first.tap()
-    let step = app.switches["recipe.step.0"]
-    reveal(step, in: app)
-    step.tap()
+    let current = app.switches["recipe.step.1"]
+    tapStep(app.switches["recipe.step.0"], in: app)
     // Retour en haut de la feuille : sur iOS 18, une liste défilée laisse son contenu sous la barre de navigation
     // translucide, et l'audit y mesure des pixels mélangés (« Fermer » et en-tête de section en « Contrast failed », AX5,
     // run 48417395874). Audit complet ici.
@@ -763,9 +762,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // Puce « 2 parts » (un seul élément) : son cadre, pas `isHittable`, que XCUI ne sait pas calculer pour elle en AX5
     // (« Failed to determine hittability »).
     let top = sheet.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "2 parts")).firstMatch
-    let bar = app.navigationBars.firstMatch
+    // Le titre aussi, à la taille par défaut : resté sous la barre, son contraste était mesuré sur des pixels mélangés
+    // (iOS 27.2, en local). En AX5, titre et puces ne tiennent pas toujours ensemble.
+    let title = sheet.staticTexts["Spaghetti bolognaise"].firstMatch
+    let bar = app.navigationBars["Spaghetti bolognaise"]
     let shown = {
       top.exists && top.frame.minY >= bar.frame.maxY && top.frame.maxY <= app.windows.firstMatch.frame.maxY
+        && (arguments == Self.ax5 || (title.exists && title.frame.minY >= bar.frame.maxY))
     }
     for _ in 0..<6 where sheet.exists && !shown() { sheet.swipeDown(velocity: .slow) }
     // Un geste de trop vers le bas ferme la feuille : l'audit passerait alors sur l'écran Menus.
@@ -774,12 +777,48 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // En AX5, l'étape en cours est hors écran en haut de la feuille : second audit, limité au rognage et au Dynamic
     // Type, sur cette étape (numéro et « En cours » ; avant #202, « Étape 2 » et « En cours » rognés sur iOS 18). Le
     // contraste, faussé sous la barre translucide quand la liste est défilée, n'y est pas mesuré.
-    let current = app.switches["recipe.step.1"]
-    reveal(current, in: app)
-    XCTAssertTrue(current.isHittable, "étape en cours hors écran")
+    revealStep(current, in: app)
+    XCTAssertTrue(current.label.contains("en cours"), "étape auditée pas en cours : \(current.label)")
     audit(
       app, "recette-etape-en-cours\(suffix)", modal: true,
       passes: Self.auditPasses.filter { !$0.types.intersection([.dynamicType, .textClipped]).isEmpty })
+    // Étape vraiment touchable : l'appui la coche. Après l'audit, qui la veut en cours.
+    tapStep(current, in: app)
+  }
+
+  /// Partie de l'étape entre la barre de navigation et les boutons « Précédente » / « Étape faite », qui reçoivent les
+  /// touches ; `nil` sous 44 pt de haut. Le cadre, pas `isHittable` : sur iOS 18.6, XCUI n'a pas su le calculer pour
+  /// une étape pourtant entière à l'écran (run 49636399958, tentative 2 : « Failed to determine hittability »).
+  @MainActor
+  private func visiblePart(of step: XCUIElement, in app: XCUIApplication) -> CGRect? {
+    guard step.exists else { return nil }
+    let buttons = [app.buttons["recipe.previousStep"], app.buttons["recipe.stepDone"]].filter(\.exists)
+    let top = app.navigationBars["Spaghetti bolognaise"].frame.maxY
+    let bottom = buttons.map(\.frame.minY).min() ?? app.frame.maxY
+    let part = step.frame.intersection(CGRect(x: 0, y: top, width: app.frame.width, height: max(0, bottom - top)))
+    return part.isNull || part.height < 44 ? nil : part
+  }
+
+  @MainActor
+  @discardableResult
+  private func revealStep(_ step: XCUIElement, in app: XCUIApplication, line: UInt = #line) -> CGRect? {
+    for swipe in 0..<8 {
+      _ = step.waitForExistence(timeout: swipe == 0 ? 5 : 2)
+      if let part = visiblePart(of: step, in: app) { return part }
+      app.swipeUp()
+    }
+    XCTFail("étape introuvable entre les barres après défilement", line: line)
+    return nil
+  }
+
+  /// Appuie au milieu de la partie visible de l'étape et vérifie qu'elle est cochée. Sur iOS 18, l'étape 1 restait sous
+  /// « Étape faite » à la taille par défaut : l'appui ne la cochait pas, et l'audit ne voyait pas la bonne étape.
+  @MainActor
+  private func tapStep(_ step: XCUIElement, in app: XCUIApplication, line: UInt = #line) {
+    guard let part = revealStep(step, in: app, line: line) else { return }
+    app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: part.midX, dy: part.midY)).tap()
+    let checked = expectation(for: NSPredicate(format: "value == %@", "cochée"), evaluatedWith: step)
+    XCTAssertEqual(XCTWaiter().wait(for: [checked], timeout: 5), .completed, "étape non cochée par l'appui", line: line)
   }
 
   /// Fin de recette « Marché » (#202, lot 3) : illustration, bilan, plat suivant, « Retour au menu », « Recommencer ».
