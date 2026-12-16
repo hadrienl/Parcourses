@@ -5,12 +5,22 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import fr.parcourses.core.model.MenuBatch
+import fr.parcourses.core.model.MenuCalendar
 import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuInvitation
 import fr.parcourses.core.model.MenuRecipe
+import fr.parcourses.core.model.MenuSnapshot
 import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.model.RecipeTimes
 import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -49,6 +59,8 @@ internal fun JsonObject.toMenuEntry(): MenuEntry? {
                 name = recipe.text("name"),
                 ingredients = recipe.rows("recipeIngredient").map { it.text("name") },
                 times = RecipeTimes.of(recipe),
+                totalTime = recipe.text("totalTime").ifBlank { null },
+                stepCount = recipe.rows("recipeInstructions").size,
             ),
         ready = flag("ready"),
         shoppingOutdated = flag("shopping_outdated"),
@@ -58,35 +70,89 @@ internal fun JsonObject.toMenuEntry(): MenuEntry? {
 
 internal fun JsonObject.menuEntries(): List<MenuEntry> = rows("entries").mapNotNull { it.toMenuEntry() }
 
+/** Instantané du serveur, typé pour les écrans. */
+internal fun JsonObject.toMenuSnapshot() =
+    MenuSnapshot(
+        calendars =
+            rows("calendars").map {
+                MenuCalendar(
+                    it.text("id"),
+                    it.text("name"),
+                    it.text("role"),
+                    it.text("suggested_start").ifBlank { null },
+                )
+            },
+        entries = menuEntries(),
+        batches =
+            rows("batches").map {
+                MenuBatch(
+                    id = it.text("id"),
+                    calendarId = it.text("calendar_id"),
+                    listId = it.text("list_id").ifBlank { null },
+                    startDate = it.text("start_date"),
+                    endDate = it.text("end_date"),
+                    completedAt = it.text("completed_at").ifBlank { null },
+                )
+            },
+        invitations = rows("invitations").map { MenuInvitation(it.text("id"), it.text("name")) },
+    )
+
 /** Plats que l'accueil peut montrer : à une semaine près. Leurs photos sont préparées hors du fil principal. */
 private fun JsonObject.nearEntries(): List<MenuEntry> {
     val days = LocalDate.now().let { it.minusWeeks(1).toString()..it.plusWeeks(1).toString() }
     return menuEntries().filter { it.date in days }
 }
 
+private const val UNAVAILABLE = "Menus indisponibles. Vérifiez la connexion et utilisez un compte e-mail."
+
 /** État du calendrier, isolé du rendu ; le cache est propre au compte et purgé à la déconnexion. */
+@Suppress("TooManyFunctions")
 internal class MenusState(
     private val gateway: RemoteGateway?,
     private val cache: SharedPreferences,
     private val prepareList: suspend (String) -> Unit,
     private val scheduleReminders: (List<RecipeStart.Entry>) -> Unit = {},
     private val preparePhotos: suspend (List<MenuEntry>) -> Unit = {},
+    /** Lecture et écriture du cache des menus, JSON compris : jamais sur le fil principal. */
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     var snapshot by mutableStateOf(JsonObject(emptyMap()))
     var selectedId by mutableStateOf("")
-    var day by mutableStateOf(LocalDate.now())
     var offline by mutableStateOf(false)
     var busy by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
+    private var shownError by mutableStateOf<String?>(null)
+
+    /** Nombre d'erreurs signalées : deux échecs de suite portent le même texte, l'écran doit voir le second. */
+    var errorCount by mutableStateOf(0)
+        private set
+    var error: String?
+        get() = shownError
+        set(value) {
+            shownError = value
+            if (value != null) errorCount++
+        }
+
+    /** Calendrier créé ou rejoint, choisi dès qu'un instantané le contient : [selectedId] reste parmi ceux reçus. */
+    private var awaitedId by mutableStateOf<String?>(null)
+
+    /** Premier calendrier créé, pas encore relu : ce n'est pas « aucun calendrier », qui inviterait à un doublon. */
+    val awaitsFirstCalendar get() = awaitedId != null && calendars.isEmpty()
     var dialog by mutableStateOf<String?>(null)
-    var detail by mutableStateOf<JsonObject?>(null)
-    var completing by mutableStateOf<JsonObject?>(null)
+    var completing by mutableStateOf<MenuBatch?>(null)
     var grants by mutableStateOf(emptyList<JsonObject>())
     var members by mutableStateOf(emptyList<JsonObject>())
     private var accountId = ""
 
     /** Photos de l'instantané affiché décodées : sinon l'accueil montre l'illustration d'attente. */
     var photosReady by mutableStateOf(false)
+        private set
+
+    /** Menus reçus au moins une fois, ou relus dans le cache : sans eux, l'écran Menus attend au lieu d'être vide. */
+    var hasSnapshot by mutableStateOf(false)
+        private set
+
+    /** Plats cuisinés sur ce téléphone (#184). */
+    var cooked by mutableStateOf(emptySet<String>())
         private set
 
     /** Rappels déjà programmés (#225) : on ne reprogramme que si le calendrier les change. */
@@ -102,8 +168,9 @@ internal class MenusState(
     val calendars
         get() = snapshot.rows("calendars")
 
-    /** Plats de tous les calendriers, typés (accueil, menus). Recalculés à chaque nouvel instantané. */
-    val entries by derivedStateOf { snapshot.menuEntries() }
+    /** Instantané typé (accueil, menus), de tous les calendriers. Recalculé à chaque nouvel instantané. */
+    val menus by derivedStateOf { snapshot.toMenuSnapshot() }
+    val entries get() = menus.entries
 
     /** Plat de l'instantané courant par son identifiant, pour la fiche recette. */
     fun entryJson(id: String): JsonObject? = snapshot.rows("entries").find { it.text("id") == id }
@@ -114,13 +181,33 @@ internal class MenusState(
     val canWrite
         get() = selected?.text("role") in listOf("owner", "editor")
 
-    /** Menus ouverts sur [day], sans rien garder de l'ouverture précédente : l'état survit à l'écran (#226). */
-    fun openOn(day: LocalDate) {
-        this.day = day
-        detail = null
+    /**
+     * Écran Menus quitté : la visite suivante n'en garde rien, l'état survit à l'écran (#226). À la sortie et non à
+     * l'ouverture : l'échec d'un envoi encore en cours arrive après, et se lit à la visite suivante.
+     */
+    fun left() {
         completing = null
         dialog = null
         error = null
+    }
+
+    /** Calendrier choisi dans le menu de l'écran. */
+    fun choose(id: String) {
+        selectedId = id
+        awaitedId = null
+    }
+
+    /** Choix à faire avec l'instantané reçu. [asked] : calendrier attendu au moment de la demande. */
+    private fun settleSelection(asked: String?) {
+        val ids = calendars.map { it.text("id") }
+        val awaited = awaitedId?.takeIf { it in ids }
+        if (awaited != null) {
+            selectedId = awaited
+        } else if (selectedId !in ids) {
+            selectedId = ids.firstOrNull().orEmpty()
+        }
+        // Une relecture partie avant la création ne contient pas encore le calendrier : il reste attendu.
+        if (awaited != null || awaitedId == asked) awaitedId = null
     }
 
     suspend fun reload() {
@@ -130,44 +217,63 @@ internal class MenusState(
         }
         try {
             val id = gateway.currentAccountId().toString()
-            if (id != accountId) {
+            // Cache lu avant de changer de compte : une relecture annulée pendant la lecture ne perd rien.
+            val cached = if (id == accountId) null else readCache(id)
+            // Une autre relecture a pu aboutir entre-temps : son instantané est plus récent que le cache.
+            if (cached != null && id != accountId) {
                 accountId = id
                 // Autre compte : tout est reprogrammé. Le même compte reconnecté après une purge a un état neuf
                 // (voir `rememberMenusState`), donc tout est reprogrammé aussi.
                 scheduledReminders = null
-                val cached =
-                    runCatching {
-                        Json.parseToJsonElement(cache.getString(id, "{}")!!) as JsonObject
-                    }.getOrDefault(JsonObject(emptyMap()))
                 // Affiché sans attendre : une relecture annulée ensuite (compte qui se charge) ne perd pas le cache.
                 photosReady = false
                 snapshot = cached
+                hasSnapshot = cached.isNotEmpty()
+                awaitedId = null
                 selectedId = calendars.firstOrNull()?.text("id").orEmpty()
             }
             // Repris ici si la relecture précédente a été annulée avant la fin.
             if (!photosReady) {
-                preparePhotos(snapshot.nearEntries())
+                refreshCooked()
+                prepareNearPhotos(snapshot)
                 photosReady = true
             }
+            val asked = awaitedId
             val received = gateway.menusRequest("snapshot", buildJsonObject {})
-            preparePhotos(received.nearEntries())
+            prepareNearPhotos(received)
+            val text = withContext(io) { received.toString().takeIf { it != cache.getString(id, null) } }
             snapshot = received
-            cache.edit().putString(id, snapshot.toString()).apply()
+            settleSelection(asked)
+            hasSnapshot = true
+            text?.let { cache.edit().putString(id, it).apply() }
             // Calendrier complet reçu : les repas supprimés perdent leurs coches.
             progress.prune(snapshot.rows("entries").map { it.text("id") }.toSet())
+            refreshCooked()
             scheduleIfChanged()
-            if (calendars.none { it.text("id") == selectedId }) {
-                selectedId = calendars.firstOrNull()?.text("id").orEmpty()
-            }
             offline = false
+            if (error == UNAVAILABLE) error = null
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             offline = true
-            if (calendars.isEmpty()) {
-                error = "Menus indisponibles. Vérifiez la connexion et utilisez un compte e-mail."
-            }
+            // Relu toutes les 3 s : l'erreur déjà affichée n'est ni remplacée, ni signalée de nouveau.
+            if (calendars.isEmpty() && error == null) error = UNAVAILABLE
         }
+    }
+
+    private suspend fun readCache(id: String): JsonObject =
+        withContext(io) {
+            runCatching { Json.parseToJsonElement(cache.getString(id, "{}")!!) as JsonObject }
+                .getOrDefault(JsonObject(emptyMap()))
+        }
+
+    private suspend fun prepareNearPhotos(snapshot: JsonObject) =
+        preparePhotos(withContext(io) { snapshot.nearEntries() })
+
+    /** Relit les plats cuisinés : après une relecture, et à la fermeture d'une recette. */
+    suspend fun refreshCooked() {
+        val entries = entries
+        cooked = withContext(io) { progress.cookedEntryIds(entries) }
     }
 
     /** Notifications « à lancer la veille » de tous les calendriers, reprogrammées seulement si elles changent. */
@@ -181,25 +287,33 @@ internal class MenusState(
             .onFailure { android.util.Log.w("RecipeStart", "Rappels non programmés", it) }
     }
 
+    /**
+     * Envoie une action. Une fois partie, elle va à son terme même si l'écran se ferme : annulée, elle se perdrait sans
+     * message.
+     */
     suspend fun action(
         kind: String,
         args: JsonObject = buildJsonObject {},
     ): JsonObject? {
+        if (busy) error = "Une autre action est en cours. Réessayez dans un instant."
         if (busy || gateway == null) return null
         busy = true
+        error = null
         return try {
             val (pendingKey, requestId) = requestFor(kind, args)
             val result =
-                gateway.menusRequest(
-                    kind,
-                    buildJsonObject {
-                        put("request_id", requestId)
-                        if (selectedId.isNotBlank()) put("calendar_id", selectedId)
-                        args.forEach { (k, v) -> put(k, v) }
-                    },
-                )
+                withContext(NonCancellable) {
+                    gateway.menusRequest(
+                        kind,
+                        buildJsonObject {
+                            put("request_id", requestId)
+                            if (selectedId.isNotBlank()) put("calendar_id", selectedId)
+                            args.forEach { (k, v) -> put(k, v) }
+                        },
+                    )
+                }
             cache.edit().remove(pendingKey).apply()
-            result.text("calendar_id").takeIf { it.isNotBlank() }?.let { selectedId = it }
+            if (kind == "calendar_create") awaitedId = result.text("calendar_id").ifBlank { null }
             if (kind == "shopping_generate") prepareList(result.text("list_id"))
             reload()
             if (kind == "invite" && !result.flag("sent")) {
@@ -252,6 +366,8 @@ internal class MenusState(
             "share" -> members = action("sharing")?.rows("members").orEmpty()
             "agents" -> grants = action("agent_grants")?.rows("grants").orEmpty()
         }
+        // Écran quitté pendant la demande : le dialogue s'ouvrirait tout seul à la visite suivante.
+        currentCoroutineContext().ensureActive()
         dialog = kind
     }
 

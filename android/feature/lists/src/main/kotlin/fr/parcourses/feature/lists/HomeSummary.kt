@@ -2,7 +2,6 @@ package fr.parcourses.feature.lists
 
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.model.MenuEntry
-import fr.parcourses.core.model.RecipeStart
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -51,19 +50,6 @@ object HomeSummary {
         calendarId: String?,
         day: String,
     ): List<MenuEntry> = entries.filter { it.calendarId == calendarId && it.date == day }.sortedBy { it.position }
-
-    /** Plats de tous les calendriers à lancer [today], pour un repas d'un jour suivant (#225). */
-    fun startsToday(
-        entries: List<MenuEntry>,
-        today: LocalDate,
-    ): List<RecipeStart.Notice> =
-        RecipeStart.startsToday(
-            today,
-            entries.mapNotNull { entry ->
-                val date = runCatching { LocalDate.parse(entry.date) }.getOrNull() ?: return@mapNotNull null
-                RecipeStart.Entry(entry.id, date, entry.recipe.name, entry.recipe.times)
-            },
-        )
 
     /** Les sept jours de la semaine (lundi à dimanche) qui contient [today], avec leurs plats. */
     fun week(

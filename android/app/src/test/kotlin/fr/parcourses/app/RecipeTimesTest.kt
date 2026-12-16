@@ -3,6 +3,7 @@ package fr.parcourses.app
 import fr.parcourses.core.model.RecipeDuration
 import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.model.RecipeTimes
+import fr.parcourses.core.model.chips
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -149,8 +150,6 @@ class RecipeTimesTest {
             RecipeTimes.of("PT10M", "PT0M", "PT10M").chips().map { it.text },
         )
         assertTrue(RecipeTimes.of(null, null, null).chips().isEmpty())
-        assertNull(RecipeTimes.of(null, null, null).summary())
-        assertEquals("À table en 35 min", RecipeTimes.of("PT20M", "PT15M", null).summary())
     }
 
     @Test

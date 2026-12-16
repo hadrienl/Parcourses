@@ -9,25 +9,28 @@ const servings = {
   exclusiveMinimum: 0,
   maximum: 1000,
   multipleOf: 0.001,
+  description:
+    "Nombre de parts de ce repas, distinct de la recette (toujours pour une personne). Dans l'ordre : le nombre dit par l'utilisateur ; sinon celui de la source (son recipeYield, « pour 4 personnes » → 4). null si aucun des deux n'est connu : ne devinez pas, ne mettez pas 1 par défaut. Avec null, l'app affiche « Parts à préciser » et les quantités pour une personne, et les courses de la période ne peuvent pas être générées. À la création, absent vaut null ; à la modification, absent garde la valeur et null l'efface.",
 };
 // Consignes de précision (#180) : lues par l'agent à l'initialisation, dans la description des
 // outils d'écriture, puis dans celle des champs au moment où il les remplit. Les avertissements
 // renvoyés sous `warnings` viennent de menus.recipe_warnings, en base.
 export const serverInstructions = [
   "Parcourses planifie des repas et en tire une liste de courses.",
-  "Recettes : composez-les pour une personne ; les parts se règlent dans l'entrée. Ne confondez pas les unités. Écrivez dans la langue de l'utilisateur.",
+  "Recettes : composez-les pour une personne ; les parts se règlent dans l'entrée, avec servings. Ne confondez pas les unités. Écrivez dans la langue de l'utilisateur.",
+  "Parts : servings est le nombre de parts du repas. Prenez le nombre dit par l'utilisateur ; sinon, si la recette vient d'une source qui l'indique (recipeYield, « pour 4 personnes »), reprenez-le dans servings. Dans les deux cas, divisez les quantités de la source par le nombre de parts de la source, et gardez recipeYield à 1 portion : source pour 4 avec 500 g de riz basmati → servings 4, « riz basmati » 125 GRM. Pour une fourchette (« 4 à 6 »), prenez le plus petit nombre et dites-le. Un rendement qui ne compte pas des personnes (« 1 gâteau », « 24 biscuits ») n'est pas un nombre de parts. Si rien ne donne le nombre de parts, laissez servings à null, sans deviner ni mettre 1 : l'app affiche « Parts à préciser » et les quantités pour une personne, mais les courses de la période ne peuvent pas être générées. Dites-le à l'utilisateur, demandez-lui le nombre, puis renseignez servings avec calendar_entry_update.",
   "Ingrédients : la liste de courses reprend chaque nom tel quel, et on la lit en magasin sans la recette. Nommez le produit tel qu'on l'achète : espèce, morceau ou coupe, forme, variété, conditionnement. Bon : « bœuf haché 5 % MG », « blanc de poulet », « tomates concassées en conserve », « crème fraîche épaisse », « riz basmati », « parmesan râpé ». Mauvais : « bœuf », « poulet », « tomates », « crème », « fromage », « riz ». La préparation (émincé, en dés, fondu) va dans les étapes, pas dans le nom : « oignon jaune », pas « oignon émincé ». Un produit par ligne : pas « sel et poivre », pas « beurre ou huile ». Même produit, même nom d'une recette à l'autre : relisez la période avec calendar_entries_list avant d'écrire.",
-  "Étapes : une action par étape, dans l'ordre, que l'on suit devant les fourneaux sans autre source. Chaque étape dit quels ingrédients (avec leur nom de la liste), la taille de coupe, l'ustensile, le mode et l'intensité de cuisson (feu vif, four 180 °C chaleur tournante), la durée et le signe que c'est prêt. Pas de quantité en chiffres dans le texte, elle serait fausse une fois les parts appliquées : écrivez « tout le beurre », « la moitié du lait ». Mauvais : « Couper les ingrédients. », « Faire cuire. » Bon : « Faire dorer le bœuf haché dans une sauteuse à feu vif, 5 à 6 min, en l'émiettant à la spatule, jusqu'à ce qu'il n'y ait plus de rose. »",
+  "Étapes : une action par étape, dans l'ordre, que l'on suit devant les fourneaux sans autre source. Chaque étape dit quels ingrédients (avec leur nom de la liste), la taille de coupe, l'ustensile, le mode et l'intensité de cuisson (feu vif, four 180 °C chaleur tournante), la durée et le signe que c'est prêt. Pas de quantité en chiffres dans le texte, elle serait fausse une fois les parts appliquées : écrivez « tout le beurre », « la moitié du lait ». Mauvais : « Couper les ingrédients. », « Faire cuire. » Bon : « Faire dorer le bœuf haché dans une sauteuse à feu vif, 5 à 6 min, en l'émiettant à la spatule, jusqu'à ce qu'il n'y ait plus de rose. » Un geste simple de préparation peut rester court, sans durée ni signe : « Peler et hacher l'ail. »",
   "Assaisonnement : une recette salée dit, dans l'étape concernée, quand saler et poivrer, avec un repère qui reste juste quel que soit le nombre de parts : « une pincée de sel par personne », « tout le cumin », « la moitié du sel », « goûter, puis rectifier ». Même chose pour les épices, les herbes et l'eau de cuisson : « saler l'eau de cuisson avec tout le gros sel ». Tout sel, poivre ou épice employé dans une étape figure aussi dans les ingrédients, un par ligne (« sel » et « poivre » séparés, pour une portion, avec une unité admise : « sel » 1 GRM, « poivre » 0,5 GRM, « gros sel » 10 GRM, « cumin en poudre » 1 GRM) ; inversement, aucun assaisonnement listé ne manque dans les étapes. Si un ingrédient apporte déjà du sel (lardons, parmesan, bouillon cube, sauce soja), l'étape le dit et précise quoi faire : saler moins, goûter avant de rectifier, ou ne pas saler ; le poivre reste indiqué dans tous les cas. Mauvais : « Faire suer l'oignon jaune. » (sel oublié). Bon : « Faire suer l'oignon jaune dans le beurre à feu moyen avec une pincée de sel par personne, 5 min, jusqu'à ce qu'il soit translucide. »",
-  "Temps (#225) : chaque recette donne prepTime (travail actif : éplucher, couper, assembler), cookTime (au feu ou au four ; « PT0M » sans cuisson) et totalTime, le temps avant de passer à table : préparation + cuisson + attentes (repos, marinade, levée, refroidissement, mise au frais). En durée ISO 8601, heures et minutes entières : « PT20M », « PT1H5M ». totalTime n'est jamais inférieur à prepTime + cookTime ; il le dépasse dès qu'une étape fait attendre. Un temps absent laisse la recette enregistrée avec un warning time_missing ; une forme invalide ou un total trop court est refusé.",
-  "Après une écriture, si la réponse contient des warnings, corrigez la recette avec calendar_entry_update, ou dites à l'utilisateur pourquoi vous la gardez. Les achats sont générés depuis l'app.",
+  "Temps (#225) : chaque recette donne prepTime (travail actif : éplucher, couper, assembler), cookTime (au feu ou au four ; « PT0M » sans cuisson) et totalTime, le temps avant de passer à table : préparation + cuisson + attentes (repos, marinade, levée, refroidissement, mise au frais). En durée ISO 8601, heures et minutes entières : « PT20M », « PT1H5M ». totalTime n'est jamais inférieur à prepTime + cookTime ; il le dépasse quand une attente allonge vraiment la recette. Une attente pendant une autre étape (5 min de repos pendant une cuisson) est déjà comptée : ne l'ajoutez pas. Un temps absent laisse la recette enregistrée avec un warning time_missing ; une forme invalide ou un total trop court est refusé.",
+  "Après une écriture, si la réponse contient des warnings, corrigez la recette avec calendar_entry_update, ou dites à l'utilisateur pourquoi vous la gardez. Un warning peut ne pas s'appliquer : n'allongez ni une durée ni une étape juste pour le faire disparaître. Les achats sont générés depuis l'app.",
 ].join("\n\n");
 export const writePrecision =
-  "Suivre les consignes de précision du serveur pour les ingrédients, les étapes, l'assaisonnement et les temps. La réponse peut contenir des warnings à corriger.";
+  "Suivre les consignes de précision du serveur pour les ingrédients, les étapes, l'assaisonnement et les temps. La réponse peut contenir des warnings, à corriger s'ils s'appliquent.";
 const ingredientNameDescription =
   "Produit tel qu'acheté, lisible seul dans la liste de courses : espèce + morceau, forme, variété ou conditionnement. Ex. « bœuf haché 5 % MG », « blanc de poulet », « tomates concassées en conserve ». Pas « bœuf », « poulet », « tomates ». Ni préparation, ni quantité. « sel », « poivre » et chaque épice : une ligne chacun, dès qu'une étape les emploie.";
 const stepTextDescription =
-  "Une action, suivie sans autre source : ingrédients (noms de la liste, sans chiffres), coupe, ustensile, feu ou four (°C), durée, signe que c'est prêt. Ex. « Faire dorer le bœuf haché à feu vif, 5 à 6 min, jusqu'à ce qu'il n'y ait plus de rose. » Pas « Faire cuire ». Dites aussi quand saler et poivrer, avec un repère juste quel que soit le nombre de parts (« une pincée de sel par personne », « goûter, puis rectifier ») ; si un ingrédient est déjà salé, saler moins, goûter avant ou ne pas saler, mais poivrer quand même ; idem pour épices, herbes et eau de cuisson.";
+  "Une action, suivie sans autre source : ingrédients (noms de la liste, sans chiffres), coupe, ustensile, feu ou four (°C), durée, signe que c'est prêt. Ex. « Faire dorer le bœuf haché à feu vif, 5 à 6 min, jusqu'à ce qu'il n'y ait plus de rose. » Pas « Faire cuire ». Un geste simple de préparation peut rester court : « Peler et hacher l'ail. » Dites aussi quand saler et poivrer, avec un repère juste quel que soit le nombre de parts (« une pincée de sel par personne », « goûter, puis rectifier ») ; si un ingrédient est déjà salé, saler moins, goûter avant ou ne pas saler, mais poivrer quand même ; idem pour épices, herbes et eau de cuisson.";
 // Durée ISO 8601 en heures et minutes entières, au plus 100 h (contrôlée par menus.recipe_minutes). Les trois temps
 // sont attendus mais hors de `required` : un client qui valide le schéma refuserait la recette, alors que le serveur
 // l'enregistre avec un warning time_missing (décision #225).
@@ -59,10 +62,12 @@ export const recipeSchema = {
       "Cuisson au feu ou au four. « PT0M » pour un plat sans cuisson. Ex. « PT30M ».",
     ),
     totalTime: duration(
-      "Temps avant de passer à table : préparation + cuisson + attentes (repos, marinade, levée, refroidissement, mise au frais). Jamais inférieur à prepTime + cookTime. Ex. « PT12H35M » pour une marinade d'une nuit.",
+      "Temps avant de passer à table : préparation + cuisson + attentes (repos, marinade, levée, refroidissement, mise au frais) qui allongent la recette, pas celles qui se déroulent pendant une autre étape. Jamais inférieur à prepTime + cookTime. Ex. « PT12H35M » pour une marinade d'une nuit.",
     ),
     recipeYield: {
       type: "object",
+      description:
+        "Toujours 1 portion : les quantités sont pour une personne. Les quantités d'une source pour 4 personnes sont divisées par 4. Son recipeYield va dans servings, sauf si l'utilisateur a donné un nombre de parts : le sien prime.",
       additionalProperties: false,
       required: ["@type", "value", "unitText"],
       properties: {
@@ -149,7 +154,7 @@ const tools = [
   ],
   [
     "calendar_entry_create",
-    "Ajouter un plat. Recette pour une personne ; parts null si inconnues. Utiliser une nouvelle request_id par intention et la conserver en cas de réessai. " +
+    "Ajouter un plat. Recette pour une personne ; parts (servings) : celles dites par l'utilisateur, sinon celles de la source ; null si inconnues. Utiliser une nouvelle request_id par intention et la conserver en cas de réessai. " +
     writePrecision,
     {
       ...mutation,

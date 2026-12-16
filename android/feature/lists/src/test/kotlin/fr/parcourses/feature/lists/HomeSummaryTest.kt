@@ -3,6 +3,7 @@ package fr.parcourses.feature.lists
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.model.MenuEntry
 import fr.parcourses.core.model.MenuRecipe
+import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.model.RecipeTimes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -96,9 +97,10 @@ class HomeSummaryTest {
                 entry("quick", "2026-12-10"),
                 entry("later", "2026-12-12").copy(recipe = marinade),
             )
-        val notices = HomeSummary.startsToday(entries, LocalDate.of(2026, 12, 9))
-        assertEquals(listOf("other"), notices.map { it.entryId })
-        assertEquals("Pour demain : Bœuf mariné, à lancer ce soir", notices.single().banner)
+        val today = LocalDate.of(2026, 12, 9)
+        val line = RecipeStart.banner(today, today, entries.mapNotNull { it.startEntry() })!!.lines.single()
+        assertEquals("other", line.entryId)
+        assertEquals("Pour demain : Bœuf mariné, à lancer ce soir", line.text)
         assertEquals(listOf("À lancer la veille"), entries.first().chipKinds(cooked = false).map { it.title })
     }
 

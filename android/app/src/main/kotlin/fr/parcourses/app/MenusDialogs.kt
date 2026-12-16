@@ -16,8 +16,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import fr.parcourses.core.model.MenuBatch
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.LocalDate
@@ -25,15 +26,18 @@ import java.time.LocalDate
 @Composable
 internal fun MenuDialogs(
     state: MenusState,
+    week: LocalDate,
     openList: (String) -> Unit,
 ) {
+    // Portée de l'écran, pas celle du dialogue : confirmer ferme le dialogue, ce qui annulerait l'envoi.
+    val scope = rememberCoroutineScope()
     when (state.dialog) {
         "create" -> MenuCreate(state)
         "share" -> MenuShare(state)
-        "period" -> MenuPeriod(state, openList)
+        "period" -> MenuPeriod(state, week, openList)
         "agents" -> MenuAgents(state)
     }
-    state.completing?.let { MenuCompletion(state, it) }
+    state.completing?.let { MenuCompletion(state, it, scope) }
 }
 
 @Composable
@@ -88,11 +92,11 @@ private fun MenuShare(state: MenusState) {
                     TextButton(
                         onClick = {
                             scope.launch {
-                                state.action(
-                                    "member_remove",
-                                    buildJsonObject { put("user_id", member.text("user_id")) },
-                                )
-                                state.members = state.action("sharing")?.rows("members").orEmpty()
+                                val id = member.text("user_id")
+                                // Comme iOS : retiré de la liste seulement si le serveur l'a fait.
+                                if (state.action("member_remove", buildJsonObject { put("user_id", id) }) != null) {
+                                    state.members = state.members.filter { it.text("user_id") != id }
+                                }
                             }
                         },
                     ) {
@@ -130,6 +134,7 @@ private fun MenuShare(state: MenusState) {
 @Composable
 private fun MenuPeriod(
     state: MenusState,
+    week: LocalDate,
     openList: (String) -> Unit,
 ) {
     var from by remember {
@@ -137,7 +142,7 @@ private fun MenuPeriod(
             state.selected
                 ?.text("suggested_start")
                 .orEmpty()
-                .ifBlank { state.day.toString() },
+                .ifBlank { maxOf(week, LocalDate.now()).toString() },
         )
     }
     var until by remember {
@@ -228,9 +233,9 @@ private fun MenuAgents(state: MenusState) {
 @Composable
 private fun MenuCompletion(
     state: MenusState,
-    batch: JsonObject,
+    batch: MenuBatch,
+    scope: CoroutineScope,
 ) {
-    val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = { state.completing = null },
         title = { Text("Ingrédients disponibles ?") },
@@ -242,13 +247,15 @@ private fun MenuCompletion(
         },
         confirmButton = {
             TextButton(
+                // Une action en cours ferait refuser celle-ci : le dialogue ne se ferme que sur un envoi.
+                enabled = !state.busy,
                 onClick = {
                     state.completing = null
                     scope.launch {
                         state.action(
                             "shopping_complete",
                             buildJsonObject {
-                                put("id", batch.text("id"))
+                                put("id", batch.id)
                                 put("confirm_missing", true)
                             },
                         )
