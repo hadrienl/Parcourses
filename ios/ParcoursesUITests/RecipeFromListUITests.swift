@@ -40,6 +40,43 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     Thread.sleep(forTimeInterval: 1)
   }
 
+  /// Durée de la bannière « Annuler » dans l'app, pour les tests qui attendent sa fin : les 60 s des autres tests
+  /// coûteraient une minute à chaque attente.
+  static let shortUndo = 4
+
+  /// Fin de la bannière « Annuler ». En partant, elle fait descendre la liste : un appui visé juste avant tombe sur la
+  /// ligne du dessus (« Basilic » au lieu du panier, resté replié, run 49798253406, iOS 27.2). À appeler une fois
+  /// l'effet de l'action visible, donc la bannière affichée.
+  @MainActor
+  func waitForUndoToLeave(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertTrue(
+      app.buttons["undo"].waitForNonExistence(timeout: 15), "bannière « Annuler » encore affichée", file: file,
+      line: line)
+  }
+
+  /// « Pas trouvé » dans le menu ouvert du basilic, jusqu'à la fin de la bannière.
+  @MainActor
+  func markBasilNotFound(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    menuButton(app, "Pas trouvé").tap()
+    XCTAssertTrue(
+      shoppingRow(app, "BEGINSWITH", "Basilic, 1", "introuvable").waitForExistence(timeout: 15),
+      "basilic pas passé dans « Introuvable »", file: file, line: line)
+    waitForUndoToLeave(app, file: file, line: line)
+  }
+
+  /// Déplie le panier et vérifie qu'il s'est ouvert : une ligne cochée apparaît, absente tant qu'il est replié.
+  @MainActor
+  func openBasket(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    waitForUndoToLeave(app, file: file, line: line)
+    let checked = app.collectionViews["shoppingList"].descendants(matching: .any)
+      .matching(NSPredicate(format: "value == %@", "coché")).firstMatch
+    XCTAssertFalse(checked.exists, "ligne cochée visible, panier replié", file: file, line: line)
+    let basket = app.descendants(matching: .any)["basket"]
+    reveal(basket, in: app, betweenBars: true, file: file, line: line)
+    basket.tap()
+    XCTAssertTrue(checked.waitForExistence(timeout: 15), "panier resté replié", file: file, line: line)
+  }
+
   /// Issue d'un appui long.
   enum PressOutcome { case menu, noMenu, changed }
 
@@ -165,12 +202,11 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
 
   @MainActor
   func testCheckedAndNotFoundRowsOfferTheirRecipesOnly() {
-    let app = enterShoppingWithRecipes(recipes: "served")
+    let app = enterShoppingWithRecipes(recipes: "served", undoSeconds: Self.shortUndo)
     // Introuvable : la recette seule, sans « Pas trouvé » ni « Quantité ».
-    let notFound = menuButton(app, "Pas trouvé")
-    longPress("Basilic, 1", app, until: notFound)
+    longPress("Basilic, 1", app, until: menuButton(app, "Pas trouvé"))
     XCTAssertTrue(menuButton(app, "Recette « Ratatouille »").exists)
-    notFound.tap()
+    markBasilNotFound(app)
     let recipe = menuButton(app, "Recette « Ratatouille »")
     longPress("Basilic, 1", state: "introuvable", app, until: recipe)
     XCTAssertFalse(app.buttons["Quantité"].exists)
@@ -182,9 +218,7 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.buttons["closeRecipe"].waitForNonExistence(timeout: 10))
 
     // Cochée (dans le panier) : la recette seule.
-    let basket = app.descendants(matching: .any)["basket"]
-    reveal(basket, in: app, betweenBars: true)
-    basket.tap()
+    openBasket(app)
     let gratin = menuButton(app, "Recette « Gratin dauphinois »")
     longPress("Comté", state: "coché", app, until: gratin)
     XCTAssertFalse(app.buttons["Quantité"].exists)
@@ -198,15 +232,17 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
   /// `basilNotFound`.
   @MainActor
   func enterShoppingForLongPresses(basilNotFound: Bool) -> XCUIApplication {
-    let app = enterShoppingWithRecipes(recipes: "served")
-    tap(item(app, "Lait entier, 2"), until: app.buttons["undo"])
+    let app = enterShoppingWithRecipes(recipes: "served", undoSeconds: Self.shortUndo)
+    // L'effet attendu est le panier à deux articles, qui reste ; la bannière, courte ici, peut partir avant d'être lue.
+    let twoInBasket = app.descendants(matching: .any).matching(identifier: "basket")
+      .matching(NSPredicate(format: "label == %@", "Dans le panier (2)")).firstMatch
+    tap(item(app, "Lait entier, 2"), until: twoInBasket)
+    waitForUndoToLeave(app)
     if basilNotFound {
       longPress("Basilic, 1", app, until: menuButton(app, "Pas trouvé"))
-      menuButton(app, "Pas trouvé").tap()
+      markBasilNotFound(app)
     }
-    let basket = app.descendants(matching: .any)["basket"]
-    reveal(basket, in: app, betweenBars: true)
-    basket.tap()
+    openBasket(app)
     return app
   }
 
