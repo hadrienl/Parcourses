@@ -247,6 +247,8 @@ private fun MenuCompletion(
         },
         confirmButton = {
             TextButton(
+                // Une action en cours ferait refuser celle-ci : le dialogue ne se ferme que sur un envoi.
+                enabled = !state.busy,
                 onClick = {
                     state.completing = null
                     scope.launch {

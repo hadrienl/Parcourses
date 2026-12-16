@@ -1,6 +1,7 @@
 package fr.parcourses.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ internal fun MenusRoute(
     navigation: MenusNavigation,
 ) {
     val today = menusToday(state)
+    DisposableEffect(state) { onDispose { state.left() } }
     val scope = rememberCoroutineScope()
     // Semaine affichée : gardée sous la vue jour et à la rotation.
     var shown by rememberSaveable { mutableStateOf(week) }
@@ -52,7 +54,7 @@ internal fun MenusRoute(
         MenusActions(
             onBack = navigation.onBack,
             onWeek = { shown = it.toString() },
-            onCalendar = { state.selectedId = it },
+            onCalendar = state::choose,
             onDay = navigation.onDay,
             onCook = { navigation.onCook(it.id) },
             onCreate = { state.dialog = "create" },
@@ -94,10 +96,11 @@ private fun MenusState.ui(
     today = today,
     cooked = cooked,
     photosReady = photosReady,
-    hasSnapshot = hasSnapshot,
+    hasSnapshot = hasSnapshot && !awaitsFirstCalendar,
     offline = offline,
     busy = busy,
     error = error,
+    errorCount = errorCount,
 )
 
 /** Relit les menus toutes les 3 s tant que l'écran est visible ; rend le jour courant, relu au même rythme. */

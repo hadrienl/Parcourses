@@ -36,6 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import fr.parcourses.core.designsystem.HomeSectionTitle
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenButton
@@ -61,11 +64,13 @@ data class MenusUi(
     /** Plats dont toutes les étapes sont cochées sur ce téléphone (« Cuisiné »). */
     val cooked: Set<String> = emptySet(),
     val photosReady: Boolean = true,
-    /** Menus reçus au moins une fois, ou relus dans le cache : sinon, ni état vide ni semaine. */
+    /** Menus reçus au moins une fois, ou relus dans le cache : sinon, ni état vide, ni semaine, ni soirée libre. */
     val hasSnapshot: Boolean = true,
     val offline: Boolean = false,
     val busy: Boolean = false,
     val error: String? = null,
+    /** Change à chaque erreur, même de texte identique. */
+    val errorCount: Int = 0,
 ) {
     val calendar: MenuCalendar? get() = snapshot.calendars.find { it.id == calendarId }
 }
@@ -102,7 +107,7 @@ fun MenusView(
     var showsPast by rememberSaveable(menus.week.toString()) { mutableStateOf(false) }
     val list = rememberLazyListState()
     // Une erreur s'affiche en tête : y remonter, sinon une action lancée du bas de l'écran échoue sans rien dire.
-    LaunchedEffect(menus.error) { if (menus.error != null) list.scrollToItem(0) }
+    LaunchedEffect(menus.error, menus.errorCount) { if (menus.error != null) list.scrollToItem(0) }
     KitchenTheme {
         Scaffold(
             containerColor = Kitchen.colors.canvas,
@@ -124,16 +129,13 @@ fun MenusView(
                         batches(menus, actions)
                     }
 
-                    menus.hasSnapshot -> {
+                    // Calendrier choisi introuvable : on attend la relecture, sans inviter à en créer un de plus.
+                    menus.hasSnapshot && menus.snapshot.calendars.isEmpty() -> {
                         item(key = "empty") { MenusEmptyState(actions.onCreate, actions.onAgents) }
                     }
 
                     menus.error == null -> {
-                        item(key = "loading") {
-                            Box(Modifier.fillMaxWidth().padding(TicketDimens.spaceL), Alignment.Center) {
-                                CircularProgressIndicator(color = Kitchen.colors.accent)
-                            }
-                        }
+                        item(key = "loading") { MenusLoading() }
                     }
                 }
             }
@@ -208,6 +210,7 @@ private fun LazyListScope.batches(
         MenuBatchCard(
             batch,
             canComplete = menus.calendar?.canWrite == true,
+            enabled = !menus.busy,
             onOpenList = actions.onOpenList,
             onComplete = { actions.onComplete(batch) },
         )
@@ -274,9 +277,24 @@ private fun ShoppingButton(
 }
 
 @Composable
-private fun Notice(text: String) {
-    Text(text, style = Kitchen.Type.meta, color = Kitchen.colors.inkMuted, modifier = Modifier.fillMaxWidth())
+internal fun MenusLoading() {
+    Box(Modifier.fillMaxWidth().padding(TicketDimens.spaceL).testTag(TAG_MENUS_LOADING), Alignment.Center) {
+        CircularProgressIndicator(color = Kitchen.colors.accent)
+    }
 }
+
+/** Avis ou erreur, lu par TalkBack quand il apparaît. */
+@Composable
+internal fun Notice(text: String) {
+    Text(
+        text,
+        style = Kitchen.Type.meta,
+        color = Kitchen.colors.inkMuted,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+internal const val TAG_MENUS_LOADING = "menusLoading"
 
 internal const val TAG_MENUS_WEEK = "menusWeek"
 internal const val TAG_MENUS_ACTIONS = "menusActions"

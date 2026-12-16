@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -223,6 +224,55 @@ class MenusViewTest {
         rule.onNodeWithTag(TAG_MENUS_WEEK_TITLE).assertDoesNotExist()
         rule.runOnIdle { ui = ui.copy(error = "L’opération n’a pas abouti.") }
         rule.onNodeWithText("L’opération n’a pas abouti.").assertIsDisplayed()
+    }
+
+    /** Deuxième échec, même texte : l'écran remonte encore. */
+    @Test
+    fun theSameErrorAgainScrollsBackToo() {
+        show(ui.copy(error = "L’opération n’a pas abouti.", errorCount = 1))
+        scrollTo(hasText("Achats terminés"))
+        rule.onNodeWithText("L’opération n’a pas abouti.").assertDoesNotExist()
+        rule.runOnIdle { ui = ui.copy(errorCount = 2) }
+        rule
+            .onNodeWithText("L’opération n’a pas abouti.")
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
+    /** Une action en cours ferait refuser la déclaration : le bouton attend. */
+    @Test
+    fun shoppingIsNotDeclaredDoneDuringAnotherAction() {
+        show(ui.copy(busy = true))
+        scrollTo(hasText("Déclarer les achats terminés"))
+        rule.onNodeWithText("Déclarer les achats terminés").assertIsNotEnabled()
+        rule.runOnIdle { ui = ui.copy(busy = false) }
+        rule.onNodeWithText("Déclarer les achats terminés").assertIsEnabled()
+    }
+
+    /** Calendrier choisi absent de l'instantané : ce n'est pas « aucun calendrier ». */
+    @Test
+    fun anUnknownCalendarIsNotTheEmptyState() {
+        show(ui.copy(calendarId = "new"))
+        rule.onNodeWithTag(TAG_MENUS_EMPTY).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_MENUS_LOADING).assertExists()
+    }
+
+    @Test
+    fun theDayViewWaitsForTheFirstSnapshot() {
+        ui = ui.copy(snapshot = MenuSnapshot(), calendarId = null, hasSnapshot = false)
+        content { MenuDayView(ui, "2026-12-10", onBack = {}, onCook = {}) }
+        val header = rule.onNodeWithTag(TAG_MENU_DAY_HEADER)
+        header.assertContentDescriptionEquals("jeudi 10 décembre")
+        rule.onNodeWithText("Rien de prévu ce jour-là.").assertDoesNotExist()
+        rule.onNodeWithTag(TAG_MENUS_LOADING).assertExists()
+        rule.runOnIdle { ui = ui.copy(error = "Menus indisponibles.") }
+        rule.onNodeWithText("Menus indisponibles.").assertExists()
+        rule.runOnIdle { ui = ui.copy(snapshot = snapshot, calendarId = "cal", hasSnapshot = true, error = null) }
+        rule.onNodeWithText("Rien de prévu ce jour-là.").assertExists()
+        // Annoncé depuis la barre, toujours à l'écran.
+        rule
+            .onNodeWithTag(TAG_MENU_DAY_TITLE)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
     }
 
     @Test

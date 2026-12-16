@@ -80,7 +80,6 @@ fun ParcoursesNavHost(
             container.prepareMenuList(id)
         }
     val openMenus = {
-        menus.opened()
         backStack.openMenus(LocalDate.now())
         Unit
     }
@@ -275,7 +274,6 @@ fun ParcoursesNavHost(
                                         onCook = { cooking = it.id },
                                         onMenus = openMenus,
                                         onDay = { day ->
-                                            menus.opened()
                                             backStack.openMenuDay(day)
                                         },
                                     )

@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.Kitchen
@@ -79,14 +80,18 @@ fun MenuDayView(
                     ),
                 verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
             ) {
-                item(key = "header") { MenuDayHeader(menuDay) }
+                item(key = "header") { MenuDayHeader(menuDay, loaded = menus.hasSnapshot) }
                 val calendar = menus.snapshot.entries.filter { it.calendarId == menus.calendarId }
                 RecipeStart.banner(date, menus.today, calendar.mapNotNull { it.startEntry() })?.let { banner ->
                     item(key = "start") {
                         RecipeStartBanner(banner, open = { id -> calendar.find { it.id == id }?.let(onCook) })
                     }
                 }
-                if (menuDay.entries.isEmpty()) item(key = "free") { FreeEveningCard(menuDay.isToday) }
+                if (!menus.hasSnapshot) {
+                    item(key = "loading") { menus.error?.let { Notice(it) } ?: MenusLoading() }
+                } else if (menuDay.entries.isEmpty()) {
+                    item(key = "free") { FreeEveningCard(menuDay.isToday) }
+                }
                 items(menuDay.entries, key = { it.id }) { entry ->
                     DayDishCard(entry, entry.id in menus.cooked, menus.photosReady, onCook = { onCook(entry) })
                 }
@@ -104,7 +109,14 @@ private fun MenuDayTopBar(
 ) {
     TopAppBar(
         colors = kitchenBarColors(),
-        title = { Text(title, style = Kitchen.Type.dishName) },
+        // Région annoncée ici, et non dans l'en-tête : la barre reste à l'écran quand la liste est défilée.
+        title = {
+            Text(
+                title,
+                style = Kitchen.Type.dishName,
+                modifier = Modifier.testTag(TAG_MENU_DAY_TITLE).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
         navigationIcon = { BackButton(onBack) },
         actions = {
             IconButton(onClick = { move(-1) }, modifier = Modifier.testTag(TAG_MENU_DAY_PREVIOUS)) {
@@ -137,13 +149,16 @@ internal fun BackButton(onBack: () -> Unit) {
 }
 
 /**
- * Grand numéro, « Jeudi · décembre », « 2 plats · courses faites » ; illustration masquée en très grand texte. Région
- * annoncée : changer de jour dans la barre lit le jour affiché.
+ * Grand numéro, « Jeudi · décembre », « 2 plats · courses faites » ; illustration masquée en très grand texte. Avant
+ * les premiers menus ([loaded] faux), le jour seul : « Soirée libre » serait faux.
  */
 @Composable
-private fun MenuDayHeader(day: MenuDay) {
+private fun MenuDayHeader(
+    day: MenuDay,
+    loaded: Boolean,
+) {
     val colors = Kitchen.colors
-    val meta = MenuWeek.dayMeta(day.entries)
+    val meta = if (loaded) MenuWeek.dayMeta(day.entries) else null
     Row(
         Modifier
             .fillMaxWidth()
@@ -153,8 +168,9 @@ private fun MenuDayHeader(day: MenuDay) {
             .testTag(TAG_MENU_DAY_HEADER)
             .clearAndSetSemantics {
                 heading()
-                liveRegion = LiveRegionMode.Polite
-                contentDescription = "${MenuWeek.fullName(day.date)}${if (day.isToday) ", aujourd'hui" else ""}, $meta"
+                contentDescription =
+                    listOfNotNull(MenuWeek.fullName(day.date), "aujourd'hui".takeIf { day.isToday }, meta)
+                        .joinToString(", ")
             },
         horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
     ) {
@@ -170,13 +186,14 @@ private fun MenuDayHeader(day: MenuDay) {
                 color = colors.ink,
             )
             Text(MenuWeek.daySubtitle(day.date), style = Kitchen.Type.tonightTitle, color = colors.ink)
-            Text(meta, style = Kitchen.Type.meta, color = colors.inkMuted)
+            if (meta != null) Text(meta, style = Kitchen.Type.meta, color = colors.inkMuted)
         }
         if (!isLargeText()) KitchenIllustration(KitchenIllustrations.Home, Modifier.width(84.dp))
     }
 }
 
 internal const val TAG_MENU_DAY = "menuDay"
+internal const val TAG_MENU_DAY_TITLE = "menuDayTitle"
 internal const val TAG_MENU_DAY_HEADER = "menuDayHeader"
 internal const val TAG_MENU_DAY_PREVIOUS = "menuDayPrevious"
 internal const val TAG_MENU_DAY_NEXT = "menuDayNext"

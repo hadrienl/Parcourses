@@ -2,9 +2,12 @@ package fr.parcourses.app
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -17,9 +20,10 @@ import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -39,6 +43,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.lang.reflect.Proxy
 import java.time.LocalDate
+import kotlin.coroutines.CoroutineContext
 import kotlin.uuid.Uuid
 
 /** État des menus partagé par l'accueil et l'écran Menus (#226). */
@@ -63,14 +68,16 @@ class MenusStateTest {
 
     /** Passerelle réduite aux menus : tout autre appel échoue. */
     private class MenusGateway(
-        private val snapshot: JsonObject,
+        var snapshot: JsonObject,
     ) : RemoteGateway by unused {
         var account = Uuid.random()
         var isOffline = false
 
-        /** Actions menées à bien ; [gate] retient leur réponse. */
+        /** Actions menées à bien ; [gates] retient leur réponse, [onDone] change la suite. */
         val done = mutableListOf<String>()
-        var gate: CompletableDeferred<Unit>? = null
+        val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
+        val answers = mutableMapOf<String, JsonObject>()
+        var onDone: (String) -> Unit = {}
 
         override suspend fun currentAccountId(): Uuid = account
 
@@ -79,9 +86,10 @@ class MenusStateTest {
             arguments: JsonObject,
         ): JsonObject {
             if (isOffline) throw RemoteError.Network()
-            gate?.await()
+            gates[action]?.await()
             done += action
-            return snapshot
+            onDone(action)
+            return answers[action] ?: snapshot
         }
     }
 
@@ -117,12 +125,12 @@ class MenusStateTest {
     }
 
     @Test
-    fun openingForgetsThePreviousVisit() {
+    fun leavingForgetsTheVisit() {
         val state = MenusState(null, preferences(), {})
         state.completing = MenuBatch("b", "cal", "l", "2026-12-07", "2026-12-13")
         state.dialog = "period"
         state.error = "Erreur"
-        state.opened()
+        state.left()
         assertNull(state.completing)
         assertNull(state.dialog)
         assertNull(state.error)
@@ -218,10 +226,39 @@ class MenusStateTest {
     @Test
     fun theCacheNeverReplacesANewerSnapshot() =
         runBlocking {
-            preferences().edit().putString(gateway.account.toString(), """{"calendars":[],"entries":[]}""").commit()
-            val state = MenusState(gateway, preferences(), {})
-            listOf(launch { state.reload() }, launch { state.reload() }).joinAll()
+            val old = """{"calendars":[],"entries":[]}"""
+            preferences().edit().putString(gateway.account.toString(), old).commit()
+            val reads = HeldDispatcher()
+            val state = MenusState(gateway, preferences(), {}, io = reads)
+            val fast = launch { state.reload() }
+            yield()
+            val slow = launch { state.reload() }
+            yield()
+            // La première va au bout pendant que la lecture du cache de la seconde (en tête ensuite) est retenue.
+            assertEquals(2, reads.held.size)
+            val slowRead = reads.held.removeAt(1)
+            while (fast.isActive) {
+                reads.runAll()
+                yield()
+            }
             assertEquals(listOf("e1"), state.entries.map { it.id })
+
+            // Cache lu, réponse du serveur retenue : c'est ici qu'un cache ancien s'afficherait.
+            val answer = CompletableDeferred<Unit>()
+            gateway.gates["snapshot"] = answer
+            // Lu avant que la première n'écrive le sien : la seconde tient l'ancien cache.
+            preferences().edit().putString(gateway.account.toString(), old).commit()
+            slowRead.run()
+            repeat(5) {
+                yield()
+                reads.runAll()
+            }
+            assertEquals(listOf("e1"), state.entries.map { it.id })
+            answer.complete(Unit)
+            while (slow.isActive) {
+                reads.runAll()
+                yield()
+            }
             assertEquals(snapshot.toString(), preferences().getString(gateway.account.toString(), null))
         }
 
@@ -273,7 +310,7 @@ class MenusStateTest {
     @Test
     fun confirmingTheShoppingOutlivesItsDialog() {
         val gate = CompletableDeferred<Unit>()
-        gateway.gate = gate
+        gateway.gates["shopping_complete"] = gate
         val state = MenusState(gateway, preferences(), {})
         state.completing = MenuBatch("b", "cal", "l", "2026-12-07", "2026-12-13")
         rule.setContent { MenuDialogs(state, tomorrow) {} }
@@ -284,6 +321,156 @@ class MenusStateTest {
         gate.complete(Unit)
         rule.waitUntil { "shopping_complete" in gateway.done }
     }
+
+    private fun route(state: MenusState) =
+        @Composable { MenusRoute(state, "2026-12-07", MenusNavigation({}, {}, {}, {})) }
+
+    /** Réseau lent, Retour avant la réponse : l'envoi va au bout. */
+    @Test
+    fun leavingTheMenusKeepsTheShoppingBeingSent() {
+        val gate = CompletableDeferred<Unit>()
+        gateway.gates["shopping_complete"] = gate
+        val state = MenusState(gateway, preferences(), {})
+        var open by mutableStateOf(true)
+        rule.setContent { if (open) route(state)() }
+        rule.runOnIdle { state.completing = MenuBatch("b", "cal", "l", "2026-12-07", "2026-12-13") }
+        rule.onNodeWithText("Achats terminés").performClick()
+        rule.runOnIdle { open = false }
+        rule.waitForIdle()
+        gate.complete(Unit)
+        rule.waitUntil { "shopping_complete" in gateway.done }
+        rule.waitUntil { !state.busy }
+        assertNull(state.error)
+    }
+
+    /** Même départ, mais l'envoi échoue : le message attend la visite suivante. */
+    @Test
+    fun aFailureAfterLeavingIsReadOnTheNextVisit() {
+        val gate = CompletableDeferred<Unit>()
+        gateway.gates["shopping_complete"] = gate
+        val state = MenusState(gateway, preferences(), {})
+        var open by mutableStateOf(true)
+        rule.setContent { if (open) route(state)() }
+        rule.runOnIdle { state.completing = MenuBatch("b", "cal", "l", "2026-12-07", "2026-12-13") }
+        rule.onNodeWithText("Achats terminés").performClick()
+        rule.runOnIdle { open = false }
+        rule.waitForIdle()
+        gate.completeExceptionally(RemoteError.Network())
+        rule.waitUntil { !state.busy }
+        rule.runOnIdle { open = true }
+        rule.onNodeWithText(FAILED).assertExists()
+        // Lu : il ne revient pas.
+        rule.runOnIdle { open = false }
+        rule.runOnIdle { open = true }
+        rule.onNodeWithText(FAILED).assertDoesNotExist()
+    }
+
+    /** Deux courses à la suite : la seconde n'est ni envoyée, ni fermée comme si elle l'était. */
+    @Test
+    fun aSecondShoppingWaitsForTheFirst() {
+        val gate = CompletableDeferred<Unit>()
+        gateway.gates["shopping_complete"] = gate
+        val state = MenusState(gateway, preferences(), {})
+        state.completing = MenuBatch("a", "cal", "l", "2026-12-07", "2026-12-13")
+        rule.setContent { MenuDialogs(state, tomorrow) {} }
+        rule.onNodeWithText("Achats terminés").performClick()
+        val second = MenuBatch("b", "cal", "l", "2026-12-14", "2026-12-20")
+        rule.runOnIdle { state.completing = second }
+        rule.onNodeWithText("Achats terminés").assertIsNotEnabled().performClick()
+        rule.runOnIdle { assertEquals(second, state.completing) }
+        gate.complete(Unit)
+        rule.waitUntil { !state.busy }
+        rule.onNodeWithText("Achats terminés").assertIsEnabled().performClick()
+        rule.waitUntil { gateway.done.count { it == "shopping_complete" } == 2 }
+    }
+
+    @Test
+    fun anActionRefusedWhileAnotherRunsSaysSo() =
+        runBlocking {
+            val gate = CompletableDeferred<Unit>()
+            gateway.gates["shopping_complete"] = gate
+            val state = MenusState(gateway, preferences(), {})
+            val first = launch { state.action("shopping_complete") }
+            yield()
+            val refused = state.action("invitation_accept")
+            val message = state.error
+            gate.complete(Unit)
+            first.join()
+            assertNull(refused)
+            assertEquals("Une autre action est en cours. Réessayez dans un instant.", message)
+        }
+
+    /** Deux échecs identiques se distinguent ; une réussite efface le dernier. */
+    @Test
+    fun everyFailureIsSignalledAndASuccessClearsIt() =
+        runBlocking {
+            val state = MenusState(gateway, preferences(), {})
+            state.reload()
+            gateway.isOffline = true
+            state.action("shopping_complete")
+            val first = state.errorCount
+            state.action("shopping_complete")
+            assertEquals(FAILED, state.error)
+            assertEquals(first + 1, state.errorCount)
+            gateway.isOffline = false
+            state.action("shopping_complete")
+            assertNull(state.error)
+        }
+
+    /** Relu toutes les 3 s sans réseau : une seule erreur signalée, effacée au retour du réseau. */
+    @Test
+    fun unavailableMenusAreSignalledOnce() =
+        runBlocking {
+            gateway.isOffline = true
+            val state = MenusState(gateway, preferences(), {})
+            repeat(3) { state.reload() }
+            assertEquals(1, state.errorCount)
+            gateway.isOffline = false
+            state.reload()
+            assertNull(state.error)
+        }
+
+    private fun calendars(vararg ids: String) =
+        json("""{"calendars":[${ids.joinToString { """{"id":"$it","name":"$it","role":"owner"}""" }}],"entries":[]}""")
+
+    /** Deuxième calendrier créé, relecture ratée : l'ancien reste affiché, le nouveau est choisi dès qu'il arrive. */
+    @Test
+    fun aNewCalendarIsChosenWithTheSnapshotThatBringsIt() =
+        runBlocking {
+            val state = MenusState(gateway, preferences(), {})
+            state.reload()
+            gateway.answers["calendar_create"] = json("""{"calendar_id":"new"}""")
+            gateway.onDone = { if (it == "calendar_create") gateway.isOffline = true }
+            state.action("calendar_create")
+            assertTrue(state.offline)
+            assertEquals("cal", state.selected?.text("id"))
+            gateway.isOffline = false
+            gateway.snapshot = calendars("cal", "new")
+            state.reload()
+            assertEquals("new", state.selectedId)
+            // Choisi une fois : le choix suivant tient.
+            state.choose("cal")
+            state.reload()
+            assertEquals("cal", state.selectedId)
+        }
+
+    /** Même cas pour le premier calendrier : rien n'invite à en créer un second. */
+    @Test
+    fun theFirstCalendarIsAwaitedAfterItsCreation() =
+        runBlocking {
+            gateway.snapshot = calendars()
+            val state = MenusState(gateway, preferences(), {})
+            state.reload()
+            assertFalse(state.awaitsFirstCalendar)
+            gateway.answers["calendar_create"] = json("""{"calendar_id":"new"}""")
+            gateway.onDone = { if (it == "calendar_create") gateway.isOffline = true }
+            state.action("calendar_create")
+            assertTrue(state.awaitsFirstCalendar)
+            gateway.isOffline = false
+            // Supprimé entre-temps : on n'attend pas sans fin.
+            state.reload()
+            assertFalse(state.awaitsFirstCalendar)
+        }
 
     /** Reconnexion : un état neuf, donc sans les plats d'avant, et des rappels à reprogrammer. */
     @Test
@@ -306,7 +493,24 @@ class MenusStateTest {
         assertEquals(0, seen.last().entries.size)
     }
 
+    /** Retient les tâches jusqu'à [runAll]. */
+    private class HeldDispatcher : CoroutineDispatcher() {
+        val held = mutableListOf<Runnable>()
+
+        override fun dispatch(
+            context: CoroutineContext,
+            block: Runnable,
+        ) {
+            held += block
+        }
+
+        fun runAll() {
+            while (held.isNotEmpty()) held.removeAt(0).run()
+        }
+    }
+
     private companion object {
+        const val FAILED = "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion."
         val unused: RemoteGateway =
             Proxy.newProxyInstance(
                 RemoteGateway::class.java.classLoader,

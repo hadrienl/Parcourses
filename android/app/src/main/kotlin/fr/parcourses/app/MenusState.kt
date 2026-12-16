@@ -17,6 +17,7 @@ import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -100,7 +101,10 @@ private fun JsonObject.nearEntries(): List<MenuEntry> {
     return menuEntries().filter { it.date in days }
 }
 
+private const val UNAVAILABLE = "Menus indisponibles. Vérifiez la connexion et utilisez un compte e-mail."
+
 /** État du calendrier, isolé du rendu ; le cache est propre au compte et purgé à la déconnexion. */
+@Suppress("TooManyFunctions")
 internal class MenusState(
     private val gateway: RemoteGateway?,
     private val cache: SharedPreferences,
@@ -114,7 +118,23 @@ internal class MenusState(
     var selectedId by mutableStateOf("")
     var offline by mutableStateOf(false)
     var busy by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
+    private var shownError by mutableStateOf<String?>(null)
+
+    /** Nombre d'erreurs signalées : deux échecs de suite portent le même texte, l'écran doit voir le second. */
+    var errorCount by mutableStateOf(0)
+        private set
+    var error: String?
+        get() = shownError
+        set(value) {
+            shownError = value
+            if (value != null) errorCount++
+        }
+
+    /** Calendrier créé ou rejoint, choisi dès qu'un instantané le contient : [selectedId] reste parmi ceux reçus. */
+    private var awaitedId by mutableStateOf<String?>(null)
+
+    /** Premier calendrier créé, pas encore relu : ce n'est pas « aucun calendrier », qui inviterait à un doublon. */
+    val awaitsFirstCalendar get() = awaitedId != null && calendars.isEmpty()
     var dialog by mutableStateOf<String?>(null)
     var completing by mutableStateOf<MenuBatch?>(null)
     var grants by mutableStateOf(emptyList<JsonObject>())
@@ -159,11 +179,33 @@ internal class MenusState(
     val canWrite
         get() = selected?.text("role") in listOf("owner", "editor")
 
-    /** Écran Menus ouvert, sans rien garder de l'ouverture précédente : l'état survit à l'écran (#226). */
-    fun opened() {
+    /**
+     * Écran Menus quitté : la visite suivante n'en garde rien, l'état survit à l'écran (#226). À la sortie et non à
+     * l'ouverture : l'échec d'un envoi encore en cours arrive après, et se lit à la visite suivante.
+     */
+    fun left() {
         completing = null
         dialog = null
         error = null
+    }
+
+    /** Calendrier choisi dans le menu de l'écran. */
+    fun choose(id: String) {
+        selectedId = id
+        awaitedId = null
+    }
+
+    /** Choix à faire avec l'instantané reçu. [asked] : calendrier attendu au moment de la demande. */
+    private fun settleSelection(asked: String?) {
+        val ids = calendars.map { it.text("id") }
+        val awaited = awaitedId?.takeIf { it in ids }
+        if (awaited != null) {
+            selectedId = awaited
+        } else if (selectedId !in ids) {
+            selectedId = ids.firstOrNull().orEmpty()
+        }
+        // Une relecture partie avant la création ne contient pas encore le calendrier : il reste attendu.
+        if (awaited != null || awaitedId == asked) awaitedId = null
     }
 
     suspend fun reload() {
@@ -185,6 +227,7 @@ internal class MenusState(
                 photosReady = false
                 snapshot = cached
                 hasSnapshot = cached.isNotEmpty()
+                awaitedId = null
                 selectedId = calendars.firstOrNull()?.text("id").orEmpty()
             }
             // Repris ici si la relecture précédente a été annulée avant la fin.
@@ -193,27 +236,26 @@ internal class MenusState(
                 prepareNearPhotos(snapshot)
                 photosReady = true
             }
+            val asked = awaitedId
             val received = gateway.menusRequest("snapshot", buildJsonObject {})
             prepareNearPhotos(received)
             val text = withContext(io) { received.toString().takeIf { it != cache.getString(id, null) } }
             snapshot = received
+            settleSelection(asked)
             hasSnapshot = true
             text?.let { cache.edit().putString(id, it).apply() }
             // Calendrier complet reçu : les repas supprimés perdent leurs coches.
             progress.prune(snapshot.rows("entries").map { it.text("id") }.toSet())
             refreshCooked()
             scheduleIfChanged()
-            if (calendars.none { it.text("id") == selectedId }) {
-                selectedId = calendars.firstOrNull()?.text("id").orEmpty()
-            }
             offline = false
+            if (error == UNAVAILABLE) error = null
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             offline = true
-            if (calendars.isEmpty()) {
-                error = "Menus indisponibles. Vérifiez la connexion et utilisez un compte e-mail."
-            }
+            // Relu toutes les 3 s : l'erreur déjà affichée n'est ni remplacée, ni signalée de nouveau.
+            if (calendars.isEmpty() && error == null) error = UNAVAILABLE
         }
     }
 
@@ -243,25 +285,33 @@ internal class MenusState(
             .onFailure { android.util.Log.w("RecipeStart", "Rappels non programmés", it) }
     }
 
+    /**
+     * Envoie une action. Une fois partie, elle va à son terme même si l'écran se ferme : annulée, elle se perdrait sans
+     * message.
+     */
     suspend fun action(
         kind: String,
         args: JsonObject = buildJsonObject {},
     ): JsonObject? {
+        if (busy) error = "Une autre action est en cours. Réessayez dans un instant."
         if (busy || gateway == null) return null
         busy = true
+        error = null
         return try {
             val (pendingKey, requestId) = requestFor(kind, args)
             val result =
-                gateway.menusRequest(
-                    kind,
-                    buildJsonObject {
-                        put("request_id", requestId)
-                        if (selectedId.isNotBlank()) put("calendar_id", selectedId)
-                        args.forEach { (k, v) -> put(k, v) }
-                    },
-                )
+                withContext(NonCancellable) {
+                    gateway.menusRequest(
+                        kind,
+                        buildJsonObject {
+                            put("request_id", requestId)
+                            if (selectedId.isNotBlank()) put("calendar_id", selectedId)
+                            args.forEach { (k, v) -> put(k, v) }
+                        },
+                    )
+                }
             cache.edit().remove(pendingKey).apply()
-            result.text("calendar_id").takeIf { it.isNotBlank() }?.let { selectedId = it }
+            result.text("calendar_id").takeIf { it.isNotBlank() }?.let { awaitedId = it }
             if (kind == "shopping_generate") prepareList(result.text("list_id"))
             reload()
             if (kind == "invite" && !result.flag("sent")) {

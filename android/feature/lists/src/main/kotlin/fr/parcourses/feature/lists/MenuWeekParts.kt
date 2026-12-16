@@ -285,6 +285,7 @@ internal fun MenuInvitationCard(
 internal fun MenuBatchCard(
     batch: MenuBatch,
     canComplete: Boolean,
+    enabled: Boolean,
     onOpenList: (String) -> Unit,
     onComplete: () -> Unit,
 ) {
@@ -303,7 +304,12 @@ internal fun MenuBatchCard(
         KitchenButtonRow {
             KitchenButton("Ouvrir la liste", { onOpenList(listId) }, kind = KitchenButtonKind.Tonal)
             if (batch.completedAt == null && canComplete) {
-                KitchenButton("Déclarer les achats terminés", onComplete, kind = KitchenButtonKind.Tonal)
+                KitchenButton(
+                    "Déclarer les achats terminés",
+                    onComplete,
+                    kind = KitchenButtonKind.Tonal,
+                    enabled = enabled,
+                )
             }
         }
     }
