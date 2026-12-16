@@ -1,12 +1,18 @@
 package fr.parcourses.feature.lists
 
 import android.app.Application
+import android.graphics.Insets
+import android.view.View
+import android.view.WindowInsets
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsEqualTo
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -128,5 +134,36 @@ class RecipeBookTest {
         rule.onNodeWithText("Menus indisponibles.").assertExists()
         rule.runOnIdle { ui = ui.copy(hasSnapshot = true, error = null) }
         rule.onNodeWithText("Pas encore de recette").assertExists()
+    }
+
+    private val longBook =
+        ui.copy(
+            snapshot = snapshot.copy(entries = (10..29).map { dish("r$it", "2026-12-$it", "r$it") }),
+            today = LocalDate.of(2026, 12, 9),
+        )
+
+    @Test
+    fun theLastResultStaysAboveTheKeyboard() {
+        lateinit var view: View
+        ui = longBook
+        rule.setContent {
+            view = LocalView.current
+            ParcoursesTheme { RecipeBook(ui, onBack = {}, onOpen = {}) }
+        }
+        filter(RecipeBookFilter.All).performClick()
+        val before = rule.onNodeWithTag(TAG_RECIPE_BOOK).getUnclippedBoundsInRoot().bottom
+        val keyboard = with(rule.density) { KEYBOARD.roundToPx() }
+        rule.runOnIdle {
+            val type = WindowInsets.Type.ime()
+            val insets = WindowInsets.Builder().setInsets(type, Insets.of(0, 0, 0, keyboard)).setVisible(type, true)
+            view.dispatchApplyWindowInsets(insets.build())
+        }
+        rule.waitForIdle()
+        val after = rule.onNodeWithTag(TAG_RECIPE_BOOK).getUnclippedBoundsInRoot().bottom
+        (before - after).assertIsEqualTo(KEYBOARD, "clavier")
+    }
+
+    private companion object {
+        val KEYBOARD = 150.dp
     }
 }

@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -122,7 +124,14 @@ fun RecipeBook(
     LaunchedEffect(filter, query) { list.scrollToItem(0) }
     KitchenTheme {
         Scaffold(containerColor = Kitchen.colors.canvas, topBar = { RecipeBookTopBar(onBack) }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
+            // Au-dessus du clavier : les derniers résultats d'une recherche restent lisibles.
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .imePadding(),
+            ) {
                 // Hors de la liste : défilée, la recherche reste sous la main.
                 SearchField(query, onQuery = { query = it })
                 BoxWithConstraints(Modifier.fillMaxSize()) {
