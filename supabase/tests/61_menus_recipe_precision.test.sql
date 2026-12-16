@@ -1,7 +1,7 @@
 -- #180 : avertissements de précision des recettes (jamais bloquants) et erreurs de recette nommées.
 begin;
 \ir 00_helpers.psql
-select plan(44);
+select plan(49);
 
 -- Exemples de l'issue : la mauvaise bolognaise, puis la bonne.
 select '{"@context":"https://schema.org","@type":"Recipe","name":"Bolognaise","recipeYield":{"@type":"QuantitativeValue","value":1,"unitText":"portion"},
@@ -68,6 +68,14 @@ select is(pg_temp.short_steps(array['Cuire les pâtes','Cuire les pâtes.','Fair
  array['Cuire les pâtes','Cuire les pâtes.','Faire revenir l''ail.','Peler et cuire l''ail.','Hacher et dorer l''ail.','Mélanger à feu doux.','Enfourner le plat.','Préchauffer le four.'],'Cuissons courtes : toujours averties, même après un geste simple');
 select is(pg_temp.short_steps(array['Laisser reposer.','Rincer et faire tremper.','Couper l''oignon.','Peler et couper l''ail.','Peler et hacher.','Mélanger.','Préparer les légumes.']),
  array['Laisser reposer.','Rincer et faire tremper.','Couper l''oignon.','Peler et couper l''ail.','Peler et hacher.','Mélanger.','Préparer les légumes.'],'Attente sans durée, coupe sans forme, geste sans produit : toujours avertis');
+select is(pg_temp.short_steps(array['Mélanger à la poêle.','Mélanger sur le gaz.','Mélanger à ébullition.','Peler, confire l''ail.','Hacher, cuit 5 min.','Mélanger au micro-ondes.','Mélanger au frais.','Mélanger et congeler.','Ajouter l''ail, 5 min.','Ajouter l''ail au wok.']),
+ array['Mélanger à la poêle.','Mélanger sur le gaz.','Mélanger à ébullition.','Peler, confire l''ail.','Hacher, cuit 5 min.','Mélanger au micro-ondes.','Mélanger au frais.','Mélanger et congeler.','Ajouter l''ail, 5 min.','Ajouter l''ail au wok.'],'Cuisson ou attente derrière un geste simple : avertie');
+select is(pg_temp.short_steps(array['Mélanger bien.','Mélanger le tout.','Mélanger et réserver.','Émincer finement.','Couper en morceaux.','Couper en deux.','Couper en 4.','Couper en petits dés.','Ajouter le tout.']),
+ array['Mélanger bien.','Mélanger le tout.','Mélanger et réserver.','Émincer finement.','Couper en morceaux.','Couper en deux.','Couper en 4.','Couper en petits dés.','Ajouter le tout.'],'Geste sans produit : averti');
+select is(pg_temp.short_steps(array['Huiler la poêle.','Beurrer la plaque.','Ciseler le persil frais.','Hacher le piment.','Couper l''oignon finement.','Couper le pain en deux.','Fouetter la crème.','Mixer la soupe.','Éponger le tofu.','Ajouter la crème.','Ajouter le riz cuit.']),'{}'::text[],'Gestes simples admis, poêle à huiler et produit frais compris');
+select is(pg_temp.short_steps(array['Pelez et hachez l''ail.','Battez les œufs.','Coupez l''oignon en dés.']),'{}'::text[],'Impératif admis comme l''infinitif');
+select is(pg_temp.short_steps(array['Cuisez les pâtes.','Pelez et cuisez l''ail.','Hachez et poêlez l''ail.','Pelez, faites suer.','Coupez l''oignon.','Mélangez bien.']),
+ array['Cuisez les pâtes.','Pelez et cuisez l''ail.','Hachez et poêlez l''ail.','Pelez, faites suer.','Coupez l''oignon.','Mélangez bien.'],'Impératif : cuisson, coupe sans forme et geste sans produit avertis');
 select is(pg_temp.codes_for(array['lait demi-écrémé'],array['Verser tous les ingrédients dans un saladier et mélanger au fouet 1 min.','Faire chauffer le lait 3 min à feu doux.','Servir.']),array['step_vague'],'« tous les ingrédients » signalé même dans une étape longue');
 select is(menus.recipe_warnings('"pas une recette"'::jsonb),'[]'::jsonb,'Entrée non objet : liste vide, sans erreur');
 

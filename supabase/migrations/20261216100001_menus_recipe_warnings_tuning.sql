@@ -16,17 +16,33 @@ declare
  stopwords constant text[]:=array['de','du','des','la','le','les','l','d','un','une','au','aux','en','pour','et','ou','a','avec','san'];
  -- Une étape courte qui commence par l'un de ces verbes est complète (« Saler et poivrer. », « Servir. »).
  short_ok constant text[]:=array['saler','poivrer','assaisonner','rectifier','servir','deguster'];
- -- De même pour un geste élémentaire de préparation qui nomme son produit (« Peler et hacher l'ail »)…
- prep_ok constant text[]:=array['peler','eplucher','laver','rincer','essuyer','essorer','egoutter','hacher','ciseler','emincer',
-  'raper','presser','zester','ecraser','concasser','trancher','denoyauter','epepiner','equeuter','effeuiller','ecosser','evider',
-  'parer','ecaler','casser','battre','melanger','beurrer','huiler','fariner','couper','tailler','detailler'];
- -- … sauf une coupe sans forme ni taille (« Couper l'oignon », mais « Couper l'oignon en dés » suffit)…
+ -- De même pour un geste élémentaire de préparation qui nomme son produit (« Peler et hacher l'ail »), à l'infinitif ou à
+ -- l'impératif (« Pelez » est lu « peler », « Battez » « batter »). Listes de mots seulement : dans le doute, on avertit.
+ prep_ok constant text[]:=array['peler','eplucher','laver','rincer','essuyer','eponger','essorer','egoutter','hacher','ciseler',
+  'emincer','raper','presser','zester','ecraser','concasser','mixer','trancher','denoyauter','epepiner','equeuter','effeuiller',
+  'ecosser','evider','parer','ecaler','casser','battre','batter','fouetter','melanger','ajouter','beurrer','huiler','fariner',
+  'couper','tailler','detailler'];
+ -- Une coupe dit aussi sa forme ou sa taille : « Couper l'oignon » ne suffit pas, « Couper l'oignon en dés » suffit.
  cuts constant text[]:=array['couper','tailler','detailler'];
- -- … et sauf si l'étape cuit ou fait attendre : feu, durée et signe de cuisson y comptent (« Peler et cuire l'ail »).
- process constant text[]:=array['faire','laisser','cuire','precuire','cuisson','chauffer','rechauffer','prechauffer','bouillir',
-  'fremir','mijoter','mitonner','revenir','suer','dorer','saisir','sauter','poeler','rissoler','fondre','frire','griller','rotir',
-  'braiser','pocher','blanchir','etuver','enfourner','reduire','colorer','carameliser','gratiner','flamber','toaster','torrefier',
-  'feu','four','vapeur','tremper','degorger','reposer','mariner','macerer','lever','pousser','refroidir'];
+ cut_forms constant text[]:=array['en','finement','grossierement'];
+ -- Mots qui ne nomment pas de produit (« Mélanger le tout », « Couper en deux »), dans la forme de menus.recipe_words
+ -- (« deux » → « deu ») ; s'y ajoutent adverbes et nombres.
+ fillers constant text[]:=array['tout','reste','bien','tre','pui','ensuite','ensemble','encore','reserver','dan','sur','sou',
+  'main','fouet','cuillere','fourchette','spatule','couteau','mixeur','robot','planche','bol','saladier','neige',
+  'morceau','tranche','rondelle','lamelle','laniere','cube','quartier','baton','batonnet','julienne','brunoise','troncon',
+  'moitie','bouchee','deu','troi','quatre','six','huit','petit','petite','gro','grosse','grand','grande','fin','fine','epaisse'];
+ -- Cuisson ou attente : feu, durée et signe y comptent, même après un geste simple (« Peler et cuire l'ail »).
+ process constant text[]:=array['faire','faite','laisser','cuire','precuire','cuisson','chauffer','rechauffer','prechauffer',
+  'bouillir','ebullition','ebouillanter','fremir','mijoter','mitonner','compoter','confire','revenir','suer','dorer','roussir',
+  'brunir','saisir','sauter','poeler','rissoler','fondre','frire','griller','rotir','braiser','pocher','blanchir','etuver',
+  'enfourner','reduire','deglacer','colorer','carameliser','gratiner','flamber','fumer','toaster','torrefier','feu','gaz','four',
+  'micro','onde','vapeur','marie','grill','barbecue','tremper','degorger','infuser','gonfler','secher','attendre','reposer',
+  'mariner','macerer','lever','pousser','tiedir','refroidir','refrigerer','refrigerateur','frigo','congeler','surgeler',
+  'decongeler','congelateur','minute','heure','nuit'];
+ -- Ustensile de cuisson : signe d'une cuisson, sauf si l'étape ne fait que le préparer (« Huiler la poêle »).
+ cookware constant text[]:=array['poele','casserole','sauteuse','cocotte','marmite','wok','plancha','plaque'];
+ cookware_prep constant text[]:=array['beurrer','huiler','fariner','essuyer'];
+ prep text[]; simple boolean;
 begin
  if jsonb_typeof(r) is distinct from 'object' then return w; end if;
  if jsonb_typeof(r->'recipeInstructions')='array' then
@@ -60,9 +76,17 @@ begin
    t:=btrim(coalesce(s->>'text',''));
    quoted:=case when char_length(t)>80 then left(t,80)||'…' else t end;
    words:=menus.recipe_words(t);
-   if char_length(t)<25 and not coalesce(words[1]=any(short_ok),false) and not coalesce(
-    words[1]=any(prep_ok) and not words&&process and (not words&&cuts or 'en'=any(words))
-    and exists(select 1 from unnest(words) x where x<>all(prep_ok) and x<>all(stopwords)),false) then
+   select coalesce(array_agg(regexp_replace(x,'ez$','er') order by o),'{}') into prep from unnest(words) with ordinality u(x,o);
+   simple:=coalesce(prep[1]=any(prep_ok),false)
+    and not prep&&process
+    -- « au frais » fait attendre, « le persil frais » non ; une durée chiffrée annonce une cuisson ou une attente.
+    and array_to_string(prep,' ')!~'\mau (frai|froid|chaud)\M|[0-9] ?(min|mn|h|sec|seconde)\M'
+    and (not prep&&cookware or prep[1]=any(cookware_prep))
+    and (not prep&&cuts or prep&&cut_forms)
+    -- Un autre impératif est inconnu de ces listes (« Pelez et cuisez l'ail ») : dans le doute, avertir.
+    and not exists(select 1 from unnest(words) x where x~'ez$' and regexp_replace(x,'ez$','er')<>all(prep_ok||fillers))
+    and exists(select 1 from unnest(prep) x where x<>all(prep_ok||fillers||stopwords) and x!~'(ement|amment|[0-9].*)$');
+   if char_length(t)<25 and not coalesce(words[1]=any(short_ok),false) and not simple then
     w:=w||jsonb_build_object('code','step_too_short','path','recipeInstructions['||n||'].text','message',
      format('« %s » est trop succinct : nommez le produit ; pour une cuisson, dites le feu ou le four, la durée et le signe que c''est prêt ; pour une coupe, la forme ou la taille. Un geste simple de préparation n''a besoin ni de durée ni de signe.',quoted));
    end if;

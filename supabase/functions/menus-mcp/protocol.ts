@@ -67,7 +67,7 @@ export const recipeSchema = {
     recipeYield: {
       type: "object",
       description:
-        "Toujours 1 portion : les quantités sont pour une personne. Le recipeYield d'une source (« 4 personnes ») va dans servings, et ses quantités sont divisées d'autant.",
+        "Toujours 1 portion : les quantités sont pour une personne. Les quantités d'une source pour 4 personnes sont divisées par 4. Son recipeYield va dans servings, sauf si l'utilisateur a donné un nombre de parts : le sien prime.",
       additionalProperties: false,
       required: ["@type", "value", "unitText"],
       properties: {

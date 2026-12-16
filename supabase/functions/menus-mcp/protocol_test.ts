@@ -240,7 +240,7 @@ Deno.test("Outils d'écriture et champs du schéma : consignes de précision", a
     );
     assertMatch(
       recipe.recipeYield.description,
-      /^Toujours 1 portion.*servings/,
+      /^Toujours 1 portion.*servings, sauf si l'utilisateur a donné un nombre de parts : le sien prime/,
     );
   }
   for (const name of ["calendar_entry_get", "calendar_entry_delete"]) {
