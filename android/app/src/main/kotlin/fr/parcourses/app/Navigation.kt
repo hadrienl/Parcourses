@@ -104,7 +104,8 @@ fun ParcoursesNavHost(
         if (entry == null) {
             LaunchedEffect(id) { cooking = null }
         } else {
-            RecipeDetailSheet(entry, menus.progress) { cooking = null }
+            val kitchen = menus.kitchen(id, backStack.lastOrNull(), LocalDate.now()) { cooking = it }
+            RecipeDetailSheet(entry, menus.progress, kitchen) { cooking = null }
         }
     }
     // Après la recette et l'écran Menus : la dernière fenêtre ouverte passe au-dessus.

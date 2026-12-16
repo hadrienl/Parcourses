@@ -204,7 +204,7 @@ private fun LazyListScope.homeMenus(
     }
 }
 
-/** Forme d'une ligne dans une carte faite de plusieurs lignes : coins arrondis en tête et en pied de carte seulement. */
+/** Forme d'une ligne dans une carte de plusieurs lignes : coins arrondis en tête et en pied de carte seulement. */
 internal fun cardSegment(
     first: Boolean,
     last: Boolean,

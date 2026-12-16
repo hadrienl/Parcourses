@@ -56,3 +56,25 @@ internal fun MutableList<NavKey>.closeMenus() {
     removeAll { it is Route.Menus || it is Route.MenuDay || it is Route.Recipes }
     if (isEmpty()) add(Route.Lists)
 }
+
+/**
+ * Recette [id] en cuisine, ouverte depuis l'écran [from] : plat suivant du même calendrier, libellé du retour, et
+ * ouverture du plat suivant par [open].
+ */
+internal fun MenusState.kitchen(
+    id: String,
+    from: NavKey?,
+    today: LocalDate,
+    open: (String) -> Unit,
+) = RecipeKitchen(
+    upNext = menus.entries.find { it.id == id }?.let { MenuWeek.next(after = it, menus, today) },
+    today = today,
+    photosReady = photosReady,
+    backTitle =
+        when (from) {
+            is Route.Menus, is Route.MenuDay -> "Retour au menu"
+            is Route.Recipes -> "Retour au carnet"
+            else -> "Retour à l'accueil"
+        },
+    onOpen = { open(it.id) },
+)

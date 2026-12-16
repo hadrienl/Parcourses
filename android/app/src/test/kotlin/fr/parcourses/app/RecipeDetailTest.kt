@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
@@ -25,9 +27,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.designsystem.ParcoursesTheme
+import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuRecipe
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
@@ -41,6 +46,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 
 /** Parcours de la recette en cuisine (#184) : cases, étape en cours, reprise, Recommencer, écran allumé, TalkBack. */
@@ -58,6 +64,7 @@ class RecipeDetailTest {
     private lateinit var view: View
     private var open by mutableStateOf(true)
     private var entry by mutableStateOf(entry(revision = 1))
+    private var kitchen by mutableStateOf(RecipeKitchen())
 
     private fun entry(
         revision: Int,
@@ -80,7 +87,15 @@ class RecipeDetailTest {
         rule.setContent {
             view = LocalView.current
             ParcoursesTheme {
-                if (open) RecipeDetail(entry, RecipeDetailMode.Cooking, store, close = { open = false })
+                if (open) {
+                    RecipeDetail(
+                        entry,
+                        RecipeDetailMode.Cooking,
+                        store,
+                        close = { open = false },
+                        kitchen = kitchen,
+                    )
+                }
             }
         }
     }
@@ -121,9 +136,9 @@ class RecipeDetailTest {
         step(2)
             .assertIsOff()
             .assert(hasContentDescription("Étape 3 sur 4, en cours. Faire dorer le bœuf."))
-        rule.onNodeWithText("En cours").assertIsDisplayed()
-        rule.onNodeWithText("Ingrédients 3/4").assertIsDisplayed()
-        rule.onNodeWithText("Étapes 2/4").assertIsDisplayed()
+        rule.onNodeWithText("EN COURS").assertIsDisplayed()
+        rule.onNodeWithText("2 sur 4", useUnmergedTree = true).assertExists()
+        rule.onNodeWithContentDescription("Étapes, 2 sur 4 faites").assertExists()
     }
 
     @Test
@@ -203,6 +218,7 @@ class RecipeDetailTest {
             .assert(hasContentDescription("Bœuf haché 5 % MG, 500 grammes"))
         ingredient(0).performClick()
         rule.onNodeWithContentDescription("Ingrédients, 1 sur 4 cochés").assertExists()
+        step(0)
         rule.onNodeWithContentDescription("Étapes, 0 sur 4 faites").assertExists()
         step(0).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
     }
@@ -245,7 +261,7 @@ class RecipeDetailTest {
         (0..3).forEach { step(it).performClick() }
         scrollTo(TAG_RECIPE_FINISHED)
         rule.onNodeWithTag(TAG_RECIPE_FINISHED).assertIsDisplayed()
-        rule.onNodeWithText("Recommencer").performClick()
+        rule.onNodeWithText("Recommencer").performScrollTo().performClick()
         rule.onNodeWithTag(TAG_RECIPE_FINISHED).assertDoesNotExist()
         step(0).assertIsOff()
     }
@@ -262,13 +278,57 @@ class RecipeDetailTest {
         assertEquals(emptyList<String>(), store.storedEntryIds())
     }
 
+    /** Le focus reste sur le bouton : la nouvelle étape en cours s'annonce. Cochée à la main, elle ne dit rien. */
+    @Test
+    fun theBarMovesThroughTheStepsAndAnnouncesTheCurrentOne() {
+        show()
+        rule.onNodeWithContentDescription("Étape précédente").assertIsNotEnabled()
+        rule.onNodeWithText("Étape faite").performClick()
+        rule.onNodeWithText("Étape faite").performClick()
+        assertEquals(listOf(0, 1), store.progressFor("e1", 1).checkedSteps)
+        val announced = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        step(2).assert(announced)
+        rule.onNodeWithContentDescription("Étape précédente").performClick()
+        assertEquals(listOf(0), store.progressFor("e1", 1).checkedSteps)
+        step(1).assert(announced).performClick()
+        step(2).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+    }
+
+    @Test
+    fun theBarStartsTheTimerOfTheStepItChecks() {
+        entry = entry(1, first = "Enfourner 45 min.")
+        show()
+        rule.onNodeWithText("Étape faite").performClick()
+        assertEquals(setOf(0), store.progressFor("e1", 1).stepTimers.keys)
+        scrollTo("recipe_timer_1")
+        rule.onNodeWithTag("recipe_timer_1").performClick()
+        step(0).assertIsOn()
+    }
+
+    @Test
+    fun theEndOpensTheNextDishOrGoesBack() {
+        var opened: String? = null
+        val next = MenuEntry("e2", "cal", "2026-12-11", 0, 4.0, MenuRecipe("Curry"))
+        kitchen =
+            RecipeKitchen(next, LocalDate.of(2026, 12, 10), backTitle = "Retour au carnet", onOpen = { opened = it.id })
+        show()
+        (0..3).forEach { step(it).performClick() }
+        rule.onNodeWithText("Étape faite").assertDoesNotExist()
+        scrollTo(TAG_RECIPE_FINISHED)
+        rule.onNodeWithContentDescription("Demain soir : Curry").performScrollTo().performClick()
+        assertEquals("e2", opened)
+        rule.onNodeWithText("Retour au carnet").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertFalse(open)
+    }
+
     @Test
     fun shoppingModeIsReadOnly() {
         rule.setContent {
             ParcoursesTheme { RecipeDetail(entry, RecipeDetailMode.Shopping, null, close = {}) }
         }
         ingredient(0).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
-        rule.onNodeWithTag(TAG_RECIPE_PROGRESS).assertDoesNotExist()
+        rule.onNodeWithText("Étape faite").assertDoesNotExist()
         rule.onNodeWithTag(TAG_RECIPE_MORE).assertDoesNotExist()
     }
 }

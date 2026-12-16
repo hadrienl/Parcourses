@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.navigation3.runtime.NavKey
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.model.MenuBatch
@@ -385,6 +386,33 @@ class MenusStateTest {
             // Recette modifiée : les coches ne valent plus.
             val changed = state.entries.map { it.copy(revision = 4) }
             assertEquals(emptySet<String>(), state.progress.cookedEntryIds(changed))
+        }
+
+    @Test
+    fun theRecipeKnowsItsNextDishAndWhereItGoesBack() =
+        runBlocking {
+            fun dish(
+                id: String,
+                day: String,
+            ) = """{"id":"$id","calendar_id":"cal","date":"$day","position":0,"revision":1,"recipe":{"name":"$id"}}"""
+            gateway.snapshot =
+                json("""{"calendars":[],"entries":[${dish("e1", "2026-12-10")},${dish("e2", "2026-12-12")}]}""")
+            val state = MenusState(gateway, preferences(), {})
+            state.reload()
+            var opened: String? = null
+
+            fun kitchen(
+                id: String,
+                from: NavKey?,
+            ) = state.kitchen(id, from, LocalDate.of(2026, 12, 10)) { opened = it }
+            val first = kitchen("e1", Route.Recipes())
+            assertEquals("e2", first.upNext?.id)
+            first.onOpen(first.upNext!!)
+            assertEquals("e2", opened)
+            assertNull(kitchen("e2", null).upNext)
+            assertEquals("Retour au carnet", first.backTitle)
+            assertEquals("Retour au menu", kitchen("e1", Route.MenuDay("2026-12-10")).backTitle)
+            assertEquals("Retour à l'accueil", kitchen("e1", Route.Lists).backTitle)
         }
 
     @Test
