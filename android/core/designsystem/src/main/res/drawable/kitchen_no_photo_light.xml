@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- kitchen_no_photo_light : généré depuis design/illustrations/kitchen-no-photo-light.svg (#202, #226). Décoratif. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="90dp"
+    android:viewportWidth="120"
+    android:viewportHeight="90">
+    <path
+        android:pathData="M22 66 Q22 30 60 28 Q98 30 98 66 Z"
+        android:fillColor="#FFF2B544" />
+    <path
+        android:pathData="M55,24 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0 Z"
+        android:fillColor="#FFC98B4A" />
+    <path
+        android:pathData="M36 52 q6 -14 18 -16"
+        android:strokeColor="#FF7A4E2D"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M16,66 H104 A4,4 0 0,1 108,70 V70 A4,4 0 0,1 104,74 H16 A4,4 0 0,1 12,70 V70 A4,4 0 0,1 16,66 Z"
+        android:fillColor="#FFFFFDF8" />
+</vector>

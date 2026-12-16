@@ -28,9 +28,11 @@ class RoomListRepository(
         combine(
             db.lists().observeActive(),
             db.items().observeCounts(),
+            db.items().observeUpcoming(ListSummary.UPCOMING_LIMIT),
             db.participants().observeAll(),
-        ) { lists, counts, participants ->
+        ) { lists, counts, upcoming, participants ->
             val byList = counts.associateBy { it.listId }
+            val next = upcoming.groupBy({ it.listId }, { it.label })
             val people = participants.groupBy { it.listId }
             lists.map { list ->
                 val count = byList[list.id]
@@ -41,6 +43,8 @@ class RoomListRepository(
                     total = count?.total ?: 0,
                     role = list.role,
                     sharedWith = people[list.id].orEmpty().filterNot { it.isMe }.map { it.displayName },
+                    lastActivity = count?.lastActivity?.let { maxOf(it, list.updatedAt) } ?: list.updatedAt,
+                    upcoming = next[list.id].orEmpty(),
                 )
             }
         }

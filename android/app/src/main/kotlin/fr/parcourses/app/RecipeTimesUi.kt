@@ -33,6 +33,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import fr.parcourses.core.designsystem.TicketDimens
+import fr.parcourses.core.model.RecipeDuration
+import fr.parcourses.core.model.RecipeStart
+import fr.parcourses.core.model.RecipeTimes
 
 // Affichage des temps d'une recette et du rappel « à lancer la veille » (#225).
 

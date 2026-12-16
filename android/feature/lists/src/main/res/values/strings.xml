@@ -67,4 +67,9 @@
     <string name="common_ok">OK</string>
     <string name="common_error_title">Erreur</string>
     <string name="common_error_message">L\'opération a échoué : %1$s</string>
+    <!-- Accueil « Aujourd'hui » (#202, Android #226). -->
+    <string name="home_menus">Menus</string>
+    <string name="home_open_menus">Ouvrir les menus</string>
+    <string name="home_week">Cette semaine</string>
+    <string name="home_current_shopping">Courses en cours</string>
 </resources>

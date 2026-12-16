@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -138,13 +139,16 @@ fun ListSurface(
     val accessibility = Ticket.accessibility
     val market = theme == ListSurfaceTheme.Market
     val colors =
-        if (market) {
-            marketListColors(darkTheme, accessibility.highContrast)
-        } else if (darkTheme) {
-            DarkTicketColors
-        } else {
-            LightTicketColors
+        remember(market, darkTheme, accessibility.highContrast) {
+            if (market) {
+                marketListColors(darkTheme, accessibility.highContrast)
+            } else if (darkTheme) {
+                DarkTicketColors
+            } else {
+                LightTicketColors
+            }
         }
+    val colorScheme = remember(colors, darkTheme) { colors.toColorScheme(darkTheme) }
     CompositionLocalProvider(
         LocalListSurfaceTheme provides theme,
         LocalListSurfaceTypography provides if (market) MarketTypography else ListSurfaceTypography(),
@@ -152,7 +156,7 @@ fun ListSurface(
         LocalTicketDarkTheme provides darkTheme,
     ) {
         MaterialTheme(
-            colorScheme = colors.toColorScheme(darkTheme),
+            colorScheme = colorScheme,
             typography = if (market) MarketMaterialTypography else ParcoursesTypography,
             content = content,
         )

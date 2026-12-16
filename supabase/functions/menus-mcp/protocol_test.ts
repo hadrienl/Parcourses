@@ -145,6 +145,14 @@ Deno.test("Initialisation : consignes de précision des ingrédients et des éta
       "totalTime, le temps avant de passer à table",
       "repos, marinade, levée",
       "warning time_missing",
+      "Assaisonnement : une recette salée dit, dans l'étape concernée, quand saler et poivrer",
+      "« une pincée de sel par personne », « tout le cumin », « la moitié du sel »",
+      "« saler l'eau de cuisson avec tout le gros sel »",
+      "« gros sel » 10 GRM",
+      "Même chose pour les épices, les herbes et l'eau de cuisson",
+      "« sel » et « poivre » séparés, pour une portion, avec une unité admise",
+      "aucun assaisonnement listé ne manque dans les étapes",
+      "saler moins, goûter avant de rectifier, ou ne pas saler ; le poivre reste indiqué dans tous les cas",
     ]
   ) assertStringIncludes(instructions, part);
 });
@@ -191,6 +199,16 @@ Deno.test("Outils d'écriture et champs du schéma : consignes de précision", a
       recipe.recipeInstructions.items.properties.text.description,
       /signe que c'est prêt.*Pas « Faire cuire »/,
     );
+    // Assaisonnement (#180) : rappelé au champ des étapes et à celui des ingrédients.
+    assertMatch(
+      recipe.recipeInstructions.items.properties.text.description,
+      /quand saler et poivrer.*« une pincée de sel par personne ».*ne pas saler, mais poivrer quand même.*eau de cuisson/,
+    );
+    assertMatch(
+      recipe.recipeIngredient.items.properties.name.description,
+      /« sel », « poivre » et chaque épice : une ligne chacun/,
+    );
+    assertMatch(writePrecision, /l'assaisonnement/);
   }
   for (const name of ["calendar_entry_get", "calendar_entry_delete"]) {
     assertEquals(

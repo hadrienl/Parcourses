@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- kitchen_recipe_done_light : généré depuis design/illustrations/kitchen-recipe-done-light.svg (#202, #226). Décoratif. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="180dp"
+    android:height="120dp"
+    android:viewportWidth="180"
+    android:viewportHeight="120">
+    <path
+        android:pathData="M70 34 c-6 -8 6 -12 0 -20 M90 30 c-6 -8 6 -12 0 -20 M110 34 c-6 -8 6 -12 0 -20"
+        android:strokeColor="#FF7A4E2D"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M28,88 a62,18 0 1,0 124,0 a62,18 0 1,0 -124,0 Z"
+        android:fillColor="#FFFFFDF8" />
+    <path
+        android:pathData="M46,84 a44,11 0 1,0 88,0 a44,11 0 1,0 -88,0 Z"
+        android:fillColor="#FFF2B544" />
+    <path
+        android:pathData="M60 82 Q62 54 90 52 Q118 54 120 82 Q90 90 60 82Z"
+        android:fillColor="#FFE4572E" />
+    <group
+        android:rotation="-25"
+        android:pivotX="84"
+        android:pivotY="56">
+        <path
+            android:pathData="M75,56 a9,4.5 0 1,0 18,0 a9,4.5 0 1,0 -18,0 Z"
+            android:fillColor="#FF6BA368" />
+    </group>
+    <group
+        android:rotation="30"
+        android:pivotX="98"
+        android:pivotY="58">
+        <path
+            android:pathData="M91,58 a7,3.5 0 1,0 14,0 a7,3.5 0 1,0 -14,0 Z"
+            android:fillColor="#FF6BA368" />
+    </group>
+    <path
+        android:pathData="M14 64 v40 M10 64 v12 q4 6 8 0 v-12 M166 64 v40 M166 64 q8 8 0 22"
+        android:strokeColor="#FF7A4E2D"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M34 24 l3 7 l7 1 l-5 5 l1 7 l-6 -3 l-6 3 l1 -7 l-5 -5 l7 -1z"
+        android:fillColor="#FFF2B544" />
+    <path
+        android:pathData="M146,28 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z"
+        android:fillColor="#FFE4572E" />
+    <group
+        android:rotation="20"
+        android:pivotX="143"
+        android:pivotY="47">
+        <path
+            android:pathData="M142,44 H145 A2,2 0 0,1 147,46 V49 A2,2 0 0,1 145,51 H142 A2,2 0 0,1 140,49 V46 A2,2 0 0,1 142,44 Z"
+            android:fillColor="#FF6BA368" />
+    </group>
+    <path
+        android:pathData="M37,52 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z"
+        android:fillColor="#FF6BA368" />
+    <group
+        android:rotation="-15"
+        android:pivotX="25"
+        android:pivotY="43">
+        <path
+            android:pathData="M24,40 H26 A2,2 0 0,1 28,42 V44 A2,2 0 0,1 26,46 H24 A2,2 0 0,1 22,44 V42 A2,2 0 0,1 24,40 Z"
+            android:fillColor="#FFE4572E" />
+    </group>
+</vector>

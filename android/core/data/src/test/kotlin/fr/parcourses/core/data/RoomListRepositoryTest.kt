@@ -45,6 +45,32 @@ class RoomListRepositoryTest : DataTest() {
             assertEquals(1, wakeUps)
         }
 
+    /** Carte « Courses en cours » (#226) : prochains articles dans l'ordre de la liste, date du dernier changement. */
+    @Test
+    fun summariesCarryTheNextItemsAndTheLastActivity() =
+        runBlocking {
+            val list = repository.createList("Courses", now)
+            val empty = repository.createList("Vide", now)
+            val items =
+                listOf("lait", "pain", "riz", "sel", "thé").map {
+                    repository.addItem(list.id, it, it, null, null, "dairy", now)
+                }
+            val other = repository.createList("Autre", now)
+            repository.addItem(other.id, "savon", "savon", null, null, "dairy", now)
+            advance(5.seconds)
+            repository.setChecked(items[1].id, now, now)
+
+            val summaries = repository.observeSummaries().first().associateBy { it.id }
+            val main = summaries.getValue(list.id)
+            assertEquals(listOf("lait", "riz", "sel"), main.upcoming)
+            assertEquals(4, main.remaining)
+            assertEquals(5, main.total)
+            assertEquals(now, main.lastActivity)
+            assertEquals(listOf("savon"), summaries.getValue(other.id).upcoming)
+            assertTrue(summaries.getValue(empty.id).upcoming.isEmpty())
+            assertEquals(summaries.getValue(empty.id).lastActivity, repository.list(empty.id)?.updatedAt)
+        }
+
     @Test
     fun aFailedQueueWriteLeavesNothingBehind() =
         runBlocking {

@@ -86,11 +86,18 @@ interface ShoppingListDao {
 
 // Un DAO est une liste plate de requêtes : le plafond de fonctions de detekt n'a pas de sens ici.
 
-/** Nombre d'articles d'une liste et ce qui reste à acheter. */
+/** Nombre d'articles d'une liste, ce qui reste à acheter, et la dernière modification d'un article. */
 data class ListCounts(
     val listId: String,
     val total: Int,
     val remaining: Int,
+    val lastActivity: Instant?,
+)
+
+/** Un des prochains articles à prendre d'une liste. */
+data class UpcomingItem(
+    val listId: String,
+    val label: String,
 )
 
 @Suppress("TooManyFunctions")
@@ -98,10 +105,20 @@ data class ListCounts(
 interface ListItemDao {
     /** Compteurs de toutes les listes, recalculés à chaque écriture sur les articles. */
     @Query(
-        "SELECT listId, COUNT(*) AS total, SUM(CASE WHEN checkedAt IS NULL THEN 1 ELSE 0 END) AS remaining " +
+        "SELECT listId, COUNT(*) AS total, SUM(CASE WHEN checkedAt IS NULL THEN 1 ELSE 0 END) AS remaining, " +
+            "MAX(updatedAt) AS lastActivity " +
             "FROM list_items GROUP BY listId",
     )
     fun observeCounts(): Flow<List<ListCounts>>
+
+    /** Les [limit] prochains articles à prendre de chaque liste, dans l'ordre de la liste (accueil, #202). */
+    @Query(
+        "SELECT i.listId, i.label FROM list_items i WHERE i.checkedAt IS NULL AND " +
+            "(SELECT COUNT(*) FROM list_items j WHERE j.listId = i.listId AND j.checkedAt IS NULL AND " +
+            "(j.position < i.position OR (j.position = i.position AND j.id < i.id))) < :limit " +
+            "ORDER BY i.listId, i.position, i.id",
+    )
+    fun observeUpcoming(limit: Int): Flow<List<UpcomingItem>>
 
     /** Historique d'autocomplétion : articles des listes non supprimées. */
     @Query(

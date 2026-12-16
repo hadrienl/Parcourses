@@ -107,6 +107,14 @@ class SyncEngine(
      */
     val remaps: Flow<IdentifierRemap> = remapHistory.map { IdentifierRemap(it) }
 
+    private val completedPulls = MutableStateFlow(0)
+
+    /**
+     * Augmente à chaque descente réussie, reprise de compte comprise : ce que Room ne porte pas (les menus) est relu,
+     * comme à `syncDidChangeData` sur iOS.
+     */
+    val pulls: StateFlow<Int> = completedPulls.asStateFlow()
+
     /**
      * Une passe a été demandée pendant ou après la dernière : l'appelant doit relancer [drain]. Jamais pendant un
      * arrêt : le worker ne doit pas se rappeler en boucle ; la demande reste notée pour la reprise.
@@ -1095,6 +1103,7 @@ class SyncEngine(
             pullBackoffUntil = null
             releaseParkedIfRecovered()
             isWaitingForSession = false
+            completedPulls.update { it + 1 }
         } catch (e: CancellationException) {
             isPullRequested.set(true)
             throw e

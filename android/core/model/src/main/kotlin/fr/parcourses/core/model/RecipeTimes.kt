@@ -1,6 +1,5 @@
-package fr.parcourses.app
+package fr.parcourses.core.model
 
-import kotlinx.serialization.json.JsonObject
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -12,7 +11,7 @@ import kotlin.math.ceil
 // règles et vecteurs : shared/reference/recipe_times.ts, shared/test-vectors/recipe-times/.
 
 /** Durées ISO 8601 `PT…H…M…S` des recettes (`prepTime`, `cookTime`, `totalTime`). */
-internal object RecipeDuration {
+object RecipeDuration {
     /** Plafond de lecture : 100 h, comme `menus.recipe_minutes` en base. */
     const val MAX_MINUTES = 6000
     private const val SECONDS_PER_MINUTE = 60.0
@@ -68,7 +67,7 @@ internal object RecipeDuration {
 }
 
 /** Temps calculés d'une recette. */
-internal data class RecipeTimes(
+data class RecipeTimes(
     /** Préparation ; `null` si absente ou nulle. */
     val prepMinutes: Int?,
     /** Cuisson ; 0 = sans cuisson ; `null` si absente. */
@@ -114,16 +113,11 @@ internal data class RecipeTimes(
                 sum != null && sum > 0 -> sum
                 else -> null
             }
-
-        fun of(recipe: JsonObject): RecipeTimes =
-            of(recipe.optText("prepTime"), recipe.optText("cookTime"), recipe.optText("totalTime"))
-
-        private fun JsonObject.optText(key: String) = text(key).takeIf { containsKey(key) }
     }
 }
 
 /** Rappel « à lancer la veille » : puce, bandeau et notifications locales. */
-internal object RecipeStart {
+object RecipeStart {
     /** Seuil : un total d'au moins 8 h se lance un jour avant. */
     const val THRESHOLD_MINUTES = 8 * 60
 
@@ -164,18 +158,7 @@ internal object RecipeStart {
         val name: String,
         val times: RecipeTimes,
     ) {
-        companion object {
-            /** Entrée `menus.entries` du cache des menus ; `null` sans date lisible. */
-            fun of(entry: JsonObject): Entry? {
-                val date = runCatching { LocalDate.parse(entry.text("date")) }.getOrNull()
-                val recipe = entry["recipe"] as? JsonObject
-                return if (date == null || recipe == null) {
-                    null
-                } else {
-                    Entry(entry.text("id"), date, recipe.text("name"), RecipeTimes.of(recipe))
-                }
-            }
-        }
+        companion object
     }
 
     data class Notice(
