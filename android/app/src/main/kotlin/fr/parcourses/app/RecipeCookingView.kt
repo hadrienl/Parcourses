@@ -1,7 +1,6 @@
 package fr.parcourses.app
 
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.scrollBy
+import android.view.View
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,15 +30,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import fr.parcourses.core.designsystem.DishPhotos
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenButton
@@ -102,12 +98,11 @@ internal fun RecipeCookingView(
     val restart = rememberRestart(cooking, snackbar, scope)
     val reducedMotion = Ticket.accessibility.reducedMotion
     val resources = LocalResources.current
-    // Après la barre, le focus reste sur son bouton : la nouvelle étape en cours s'annonce d'elle-même.
-    var announces by remember(recipe.entryId) { mutableStateOf(false) }
+    val view = LocalView.current
     val toggleStep = { index: Int, fromBar: Boolean ->
-        announces = fromBar
         val body = resources.getString(R.string.recipe_timer_notification_body, index + 1, recipe.steps[index])
         val target = cooking.toggleStep(index, body)
+        cooking.announcement(recipe.steps, fromBar)?.let(view::announce)
         scope.launch { listState.bringIntoView(target, reducedMotion) }
         Unit
     }
@@ -121,7 +116,7 @@ internal fun RecipeCookingView(
             CookingTopBar(recipe, canRestart = !cooking.progress.isEmpty, restart, close)
             if (cooking.timersNotify) RecipeTimerNotificationControls(cooking.progress.stepTimers.values)
             Box(Modifier.weight(1f)) {
-                CookingList(recipe, cooking, kitchen, listState, announces, { toggleStep(it, false) }) {
+                CookingList(recipe, cooking, kitchen, listState, { toggleStep(it, false) }) {
                     RecipeEnd(kitchen, restart, close)
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(TicketDimens.spaceM))
@@ -136,6 +131,29 @@ internal fun RecipeCookingView(
         }
     }
 }
+
+/**
+ * Annonce après une coche, comme iOS : la fin de la recette ; l'étape en cours si l'appui vient de la barre, où le
+ * focus reste. Une étape cochée dans la liste se lit déjà sur place.
+ */
+private fun RecipeCooking.announcement(
+    steps: List<String>,
+    fromBar: Boolean,
+): String? {
+    val step = current
+    return when {
+        finished -> "Recette terminée. Bon appétit !"
+        fromBar && step != null -> "Étape ${step + 1} sur ${steps.size} en cours. ${steps[step]}"
+        else -> null
+    }
+}
+
+/**
+ * Une région active (`liveRegion`) ne suffit pas : TalkBack n'annonce pas toujours une ligne que le défilement vient
+ * de faire entrer à l'écran.
+ */
+@Suppress("DEPRECATION")
+private fun View.announce(text: String) = announceForAccessibility(text)
 
 /** « Recommencer », avec « Annuler » pendant cinq secondes. */
 @Composable
@@ -215,7 +233,6 @@ private fun CookingList(
     cooking: RecipeCooking,
     kitchen: RecipeKitchen,
     listState: LazyListState,
-    announces: Boolean,
     toggleStep: (Int) -> Unit,
     end: @Composable () -> Unit,
 ) {
@@ -260,7 +277,7 @@ private fun CookingList(
             RecipeSectionTitle(stepsTitle, progress.checkedSteps.size, recipe.steps.size, stepsA11y)
         }
         if (recipe.steps.isEmpty()) item(key = "none") { Text(stringResource(R.string.recipe_no_steps)) }
-        cookingSteps(recipe, cooking, announces, alertsOff, toggleStep)
+        cookingSteps(recipe, cooking, alertsOff, toggleStep)
         if (cooking.finished) {
             item(key = "finished") {
                 Column {
@@ -282,20 +299,11 @@ private fun CookingList(
 private fun LazyListScope.cookingSteps(
     recipe: RecipeView,
     cooking: RecipeCooking,
-    announces: Boolean,
     alertsOff: Boolean,
     toggleStep: (Int) -> Unit,
 ) = recipe.steps.forEachIndexed { index, text ->
     item(key = "s$index") {
         val current = index == cooking.current
-        val announced =
-            if (current &&
-                announces
-            ) {
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-            } else {
-                Modifier
-            }
         val timer = cooking.progress.stepTimers[index]
         CookingStepRow(
             number = index + 1,
@@ -309,7 +317,7 @@ private fun LazyListScope.cookingSteps(
                 },
             place = RecipeRowPlace.of(index, recipe.steps.size),
             onToggle = { toggleStep(index) },
-            modifier = Modifier.testTag(recipeStepTag(index)).then(announced),
+            modifier = Modifier.testTag(recipeStepTag(index)),
             below = timer?.let { { RecipeStepTimerBar(it, index + 1, alertsOff = alertsOff) } },
         )
     }
@@ -341,53 +349,3 @@ private fun RecipeEnd(
         modifier = Modifier.fillMaxWidth(),
     )
 }
-
-/** Lignes de la LazyColumn avant les étapes, hors ingrédients : en-tête et deux titres de section. */
-private const val ROWS_BEFORE_STEPS = 3
-
-internal fun RecipeView.stepItemIndex(step: Int) = ingredients.size + ROWS_BEFORE_STEPS + step
-
-internal fun RecipeView.finishItemIndex() = stepItemIndex(steps.size)
-
-/**
- * Fait apparaître la ligne [target], nouvelle étape en cours ou fin de recette ; saut direct en mouvement réduit.
- * Mesurée une fois la coche affichée : le minuteur qui s'ouvre sous l'étape cochée (#229) la pousse vers le bas. Une
- * ligne en partie visible ne défile que du nécessaire, pour garder ce minuteur à l'écran.
- */
-private suspend fun LazyListState.bringIntoView(
-    target: Int,
-    reducedMotion: Boolean,
-) {
-    repeat(FRAMES_TO_LAYOUT) { withFrameNanos {} }
-    val row = layoutInfo.visibleItemsInfo.find { it.index == target }
-    if (row == null) {
-        val offset = offsetFromBottom(target)
-        if (reducedMotion) scrollToItem(target, offset) else animateScrollToItem(target, offset)
-        return
-    }
-    val above = row.offset - layoutInfo.viewportStartOffset
-    val below = row.offset + row.size - (layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding)
-    // Ligne plus haute que l'écran : son début d'abord.
-    val delta = if (above < 0) above else below.coerceIn(0, above)
-    if (delta == 0) return
-    if (reducedMotion) scrollBy(delta.toFloat()) else animateScrollBy(delta.toFloat())
-}
-
-/**
- * Décalage qui pose la ligne [target], hors de l'écran, au bas de celui-ci : le minuteur qui vient de s'ouvrir juste
- * au-dessus reste visible. Zéro (en haut) si elle est plus haut dans la liste. Sa taille n'est connue qu'affichée : la
- * liste y va et en revient dans la même image, sans rien dessiner. La fin de recette, dernière ligne, se cale seule.
- */
-private suspend fun LazyListState.offsetFromBottom(target: Int): Int {
-    if (target < firstVisibleItemIndex || target == layoutInfo.totalItemsCount - 1) return 0
-    val index = firstVisibleItemIndex
-    val offset = firstVisibleItemScrollOffset
-    scrollToItem(target)
-    val size = layoutInfo.visibleItemsInfo.find { it.index == target }?.size ?: 0
-    val room = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding - layoutInfo.viewportStartOffset
-    scrollToItem(index, offset)
-    return (size - room).coerceAtMost(0)
-}
-
-/** La première image recompose et mesure la liste, la seconde la lit. */
-private const val FRAMES_TO_LAYOUT = 2

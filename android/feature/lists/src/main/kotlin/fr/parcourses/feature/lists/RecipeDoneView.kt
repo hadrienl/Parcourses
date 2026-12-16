@@ -29,12 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -60,7 +58,7 @@ private const val HOUR = 60
 
 /**
  * Fin de recette, qui récompense : illustration, « Recette terminée », « Bon appétit ! », bilan (ingrédients, étapes,
- * minutes). Seule l'illustration est animée. Le titre est annoncé quand il apparaît. Même nom qu'iOS.
+ * minutes). Seule l'illustration est animée. L'écran qui l'ouvre annonce la fin. Même nom qu'iOS.
  */
 @Composable
 fun RecipeDoneView(
@@ -83,10 +81,7 @@ fun RecipeDoneView(
             color = colors.ink,
             textAlign = TextAlign.Center,
             modifier =
-                Modifier.semantics {
-                    heading()
-                    liveRegion = LiveRegionMode.Polite
-                },
+                Modifier.semantics { heading() },
         )
         Text("Bon appétit !", style = Kitchen.Type.dishName, color = colors.accent)
         val tiles: @Composable (Modifier) -> Unit = { tile ->

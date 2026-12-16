@@ -5,11 +5,12 @@ import android.app.Application
 import android.content.Context
 import android.provider.Settings
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
@@ -280,20 +281,34 @@ class RecipeDetailTest {
         assertEquals(emptyList<String>(), store.storedEntryIds())
     }
 
-    /** Le focus reste sur le bouton : la nouvelle étape en cours s'annonce. Cochée à la main, elle ne dit rien. */
+    /** Le focus reste sur le bouton : la nouvelle étape en cours s'annonce, même hors de l'écran. */
     @Test
     fun theBarMovesThroughTheStepsAndAnnouncesTheCurrentOne() {
+        val accessibility =
+            shadowOf(RuntimeEnvironment.getApplication().getSystemService(AccessibilityManager::class.java))
+        accessibility.setEnabled(true)
+        val said = {
+            accessibility.sentAccessibilityEvents
+                .filter { it.eventType == AccessibilityEvent.TYPE_ANNOUNCEMENT }
+                .map { it.text.joinToString() }
+        }
         show()
         rule.onNodeWithContentDescription("Étape précédente").assertIsNotEnabled()
         rule.onNodeWithText("Étape faite").performClick()
         rule.onNodeWithText("Étape faite").performClick()
         assertEquals(listOf(0, 1), store.progressFor("e1", 1).checkedSteps)
-        val announced = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
-        step(2).assert(announced)
         rule.onNodeWithContentDescription("Étape précédente").performClick()
         assertEquals(listOf(0), store.progressFor("e1", 1).checkedSteps)
-        step(1).assert(announced).performClick()
-        step(2).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+        val fromBar =
+            listOf(
+                "Étape 2 sur 4 en cours. Chauffer l’huile.",
+                "Étape 3 sur 4 en cours. Faire dorer le bœuf.",
+                "Étape 2 sur 4 en cours. Chauffer l’huile.",
+            )
+        assertEquals(fromBar, said())
+        // Cochées dans la liste, elles se lisent sur place ; la fin, elle, s'annonce toujours.
+        (1..3).forEach { step(it).performClick() }
+        assertEquals(fromBar + "Recette terminée. Bon appétit !", said())
     }
 
     @Test
