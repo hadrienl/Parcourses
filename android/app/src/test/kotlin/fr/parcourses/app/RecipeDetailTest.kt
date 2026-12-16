@@ -139,7 +139,6 @@ class RecipeDetailTest {
         step(2)
             .assertIsOff()
             .assert(hasContentDescription("Étape 3 sur 4, en cours. Faire dorer le bœuf."))
-        rule.onNodeWithText("EN COURS").assertIsDisplayed()
         rule.onNodeWithText("2 sur 4", useUnmergedTree = true).assertExists()
         rule.onNodeWithContentDescription("Étapes, 2 sur 4 faites").assertExists()
     }

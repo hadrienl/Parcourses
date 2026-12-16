@@ -55,6 +55,10 @@ class RecipeComponentsTest {
             .assertIsOn()
             .assertHeightIsAtLeast(48.dp)
             .performClick()
+        // Les textes du libellé ne se lisent pas une seconde fois.
+        listOf("Riz", "200 g", "EN COURS", "Cuire.").forEach {
+            rule.onNodeWithText(it).assertDoesNotExist()
+        }
         rule
             .onNodeWithTag("step")
             .assertContentDescriptionEquals("Étape 2 sur 3, en cours. Cuire.")

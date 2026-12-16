@@ -200,7 +200,7 @@ fun CookingIngredientRow(
     ) {
         KitchenCheck(checked)
         FlowRow(
-            Modifier.weight(1f),
+            Modifier.weight(1f).clearAndSetSemantics {},
             horizontalArrangement = Arrangement.SpaceBetween,
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
@@ -216,7 +216,10 @@ fun CookingIngredientRow(
     }
 }
 
-/** Libellé lu à la place des textes de la ligne, sans toucher à l'état de la case. */
+/**
+ * Libellé de la ligne, sans toucher à l'état de la case. Les textes, eux, sont masqués : annoncée d'elle-même
+ * (`liveRegion`), la ligne se lirait deux fois, libellé puis textes.
+ */
 private fun Modifier.spokenRow(spoken: String) = semantics(mergeDescendants = true) { contentDescription = spoken }
 
 /**
@@ -258,7 +261,13 @@ fun CookingStepRow(
             horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
         ) {
             StepNumber(number, phase)
-            Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(top = 4.dp)
+                    .clearAndSetSemantics {},
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 if (current) Text("EN COURS", style = Kitchen.Type.kicker, color = colors.onAccentContainer)
                 Text(
                     text,
