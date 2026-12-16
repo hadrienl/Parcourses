@@ -70,8 +70,7 @@ fun ParcoursesNavHost(
     container: AppContainer,
     coldStart: Boolean = false,
 ) {
-    var showsMenus by remember { mutableStateOf(false) }
-    // Recette ouverte depuis la carte « Aujourd'hui » de l'accueil (#226), en cuisine.
+    // Recette ouverte en cuisine depuis l'accueil ou les menus (#226), par-dessus l'écran affiché.
     var cooking by remember { mutableStateOf<String?>(null) }
     val backStack = rememberNavBackStack(routeConfiguration, Route.Lists)
     // Menus partagés par l'accueil et l'écran Menus : même calendrier choisi, mêmes données (#226).
@@ -80,9 +79,9 @@ fun ParcoursesNavHost(
         rememberMenusState(container.gateway, emailAccount = accountKind == AccountKind.Email) { id ->
             container.prepareMenuList(id)
         }
-    val openMenus = { day: LocalDate ->
-        menus.openOn(day)
-        showsMenus = true
+    val openMenus = {
+        backStack.openMenus(LocalDate.now())
+        Unit
     }
     val deletion by container.accountDeletion.state.collectAsState()
     val signOutFlow = remember(container) { container.accountSignOut?.state ?: NoSignOut }
@@ -96,13 +95,9 @@ fun ParcoursesNavHost(
     val pendingReminders by remember(menus) {
         derivedStateOf { RecipeStart.startReminders(LocalDateTime.now(), menus.startEntries).isNotEmpty() }
     }
-    if (showsMenus) {
-        MenusDialog(menus, onClose = { showsMenus = false }, onOpenList = { id ->
-            showsMenus = false
-            backStack.openListFromLists(id)
-        })
-    }
     RecipeStartPermissionPrompt(pending = canAskReminders && pendingReminders)
+    // Recette refermée : ses coches ont pu changer « Cuisiné ».
+    LaunchedEffect(cooking, menus) { if (cooking == null) menus.refreshCooked() }
     cooking?.let { id ->
         // Plat retiré du calendrier entre-temps : la feuille se ferme.
         val entry = menus.entryJson(id)
@@ -136,8 +131,8 @@ fun ParcoursesNavHost(
     // Suppression en cours : le mode courses se ferme, sans `closeVisit` (la visite va être effacée).
     LaunchedEffect(deletion) {
         if (deletion == AccountDeletionState.Running) {
-            showsMenus = false
             cooking = null
+            backStack.closeMenus()
             backStack.closeShopping()
         }
     }
@@ -145,8 +140,8 @@ fun ParcoursesNavHost(
     // Déconnexion (#87) : même chose, les données de l'appareil vont être effacées.
     LaunchedEffect(signOut) {
         if (signOut == AccountSignOutState.Running) {
-            showsMenus = false
             cooking = null
+            backStack.closeMenus()
             backStack.closeShopping()
         }
     }
@@ -279,9 +274,10 @@ fun ParcoursesNavHost(
                                         calendarId = menus.selectedId,
                                         photosReady = menus.photosReady,
                                         onCook = { cooking = it.id },
-                                        onMenus = { openMenus(LocalDate.now()) },
-                                        // Vue jour : PR B ; d'ici là, les menus s'ouvrent sur ce jour.
-                                        onDay = { day -> openMenus(LocalDate.parse(day)) },
+                                        onMenus = openMenus,
+                                        onDay = { day ->
+                                            backStack.openMenuDay(day)
+                                        },
                                     )
                                 } else {
                                     null
@@ -294,7 +290,7 @@ fun ParcoursesNavHost(
                         onOpen = { id -> backStack.openListFromLists(id) },
                         onAbout = { if (backStack.lastOrNull() != Route.About) backStack.add(Route.About) },
                         aboutNeedsAttention = sessionStuck,
-                        onMenus = { openMenus(LocalDate.now()) },
+                        onMenus = openMenus,
                         account = listsAccount(container, account, unsent, signOut, openSignIn, openAccount),
                         invitations =
                             ListsInvitationsUi(
@@ -311,6 +307,26 @@ fun ParcoursesNavHost(
                                 removed = notices.firstNotNullOfOrNull { it as? AccessChange.Removed },
                                 onRemovedShown = container.sharingNotices::acknowledge,
                             ),
+                    )
+                }
+                entry<Route.Menus>(clazzContentKey = { it.slot }) { key ->
+                    MenusRoute(
+                        menus,
+                        key.week,
+                        MenusNavigation(
+                            onBack = { backStack.popIfTop(key.slot) },
+                            onDay = { day -> backStack.openMenuDay(day) },
+                            onCook = { id -> cooking = id },
+                            onOpenList = { id -> backStack.openListFromMenus(id) },
+                        ),
+                    )
+                }
+                entry<Route.MenuDay>(clazzContentKey = { it.slot }) { key ->
+                    MenuDayRoute(
+                        menus,
+                        key.day,
+                        onBack = { backStack.popIfTop(key.slot) },
+                        onCook = { id -> cooking = id },
                     )
                 }
                 entry<Route.About> {

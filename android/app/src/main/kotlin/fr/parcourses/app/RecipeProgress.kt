@@ -2,6 +2,7 @@ package fr.parcourses.app
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import fr.parcourses.core.model.MenuEntry
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -239,8 +240,19 @@ internal class RecipeProgressStore(
         return dropped
     }
 
-    /** Identifiants des repas qui ont des coches (tests). */
-    fun storedEntryIds(): List<String> = storedProgress().keys.sorted()
+    /** Repas dont toutes les étapes sont cochées (« Cuisiné ») : lecture seule. Même nom qu'iOS. */
+    fun cookedEntryIds(entries: List<MenuEntry>): Set<String> {
+        val map = storedProgress()
+        return entries
+            .filter { entry ->
+                map[entry.id]?.let {
+                    it.revision == entry.revision &&
+                        it.isFinished(entry.recipe.stepCount)
+                } ==
+                    true
+            }.map { it.id }
+            .toSet()
+    }
 
     private fun update(
         entryId: String,
@@ -255,3 +267,6 @@ internal class RecipeProgressStore(
         return next
     }
 }
+
+/** Identifiants des repas qui ont des coches (tests). */
+internal fun RecipeProgressStore.storedEntryIds(): List<String> = storedProgress().keys.sorted()

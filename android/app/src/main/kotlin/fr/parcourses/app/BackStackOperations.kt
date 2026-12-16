@@ -124,6 +124,8 @@ internal fun MutableList<NavKey>.popIfTop(slot: String): Boolean {
             is Route.ShoppingSummary -> top.slot
             is Route.ListDetail -> top.slot
             is Route.ShareList -> top.slot
+            is Route.Menus -> top.slot
+            is Route.MenuDay -> top.slot
             else -> null
         }
     if (topSlot != slot) return false
