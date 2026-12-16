@@ -135,6 +135,9 @@ object Kitchen {
         /** Bandeau photo d'une carte de la vue jour (`photo.dayCard.bandHeight`). */
         val dayBand = 118.dp
 
+        /** Vignette posée en carreau sur le bandeau, en sombre (iOS : `dayBand` moins `spaceS`). */
+        val dayBandTile = 106.dp
+
         /** Illustrations `freeEvening` et `emptyCalendar` (`illustration.size`). */
         val freeEvening = 40.dp
         val emptyCalendar = 200.dp

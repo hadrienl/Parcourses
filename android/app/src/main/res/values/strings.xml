@@ -171,7 +171,6 @@
     <string name="recipe_ingredient_consulted">ingrédient consulté</string>
     <string name="recipe_no_steps">Pas d’étape dans cette recette.</string>
     <!-- Rappel « à lancer la veille » (#225) : mêmes libellés qu'iOS. -->
-    <string name="recipe_start_banner_title">À lancer aujourd’hui</string>
     <string name="recipe_start_channel">Plats à lancer la veille</string>
     <string name="recipe_start_channel_description">Rappel à 18 h pour une marinade, une levée ou un repos à commencer la veille.</string>
     <string name="recipe_start_permission_title">Être prévenu la veille ?</string>
