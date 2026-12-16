@@ -23,27 +23,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -63,7 +55,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -121,7 +112,14 @@ fun RecipeBook(
         }
     val list = rememberLazyListState()
     // Nouveau filtre ou nouvelle recherche : les résultats se lisent du début.
-    LaunchedEffect(filter, query) { list.scrollToItem(0) }
+    val onQuery = { text: String ->
+        query = text
+        list.requestScrollToItem(0)
+    }
+    val onFilter = { option: RecipeBookFilter ->
+        chosen = option
+        list.requestScrollToItem(0)
+    }
     KitchenTheme {
         Scaffold(containerColor = Kitchen.colors.canvas, topBar = { RecipeBookTopBar(onBack) }) { padding ->
             // Au-dessus du clavier : les derniers résultats d'une recherche restent lisibles.
@@ -133,36 +131,44 @@ fun RecipeBook(
                     .imePadding(),
             ) {
                 // Hors de la liste : défilée, la recherche reste sous la main.
-                SearchField(query, onQuery = { query = it })
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val columns =
-                        if (isLargeText()) 1 else (maxWidth / CARD_WIDTH).toInt().coerceAtLeast(MIN_COLUMNS)
-                    val room = maxWidth - TicketDimens.spaceM * 2 - TicketDimens.spaceXs * (columns - 1)
-                    val photo =
-                        if (columns == 1) Kitchen.Metrics.dishCardMax else room / columns - TicketDimens.spaceXs * 2
-                    LazyColumn(
-                        Modifier.fillMaxSize().testTag(TAG_RECIPE_BOOK),
-                        state = list,
-                        contentPadding =
-                            PaddingValues(
-                                start = TicketDimens.spaceM,
-                                end = TicketDimens.spaceM,
-                                bottom = TicketDimens.spaceM,
-                            ),
-                        verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
-                    ) {
-                        item(key = "filters") {
-                            BookHeader(menus, searching, filter, thisWeek, onFilter = { chosen = it })
-                        }
-                        when {
-                            !menus.hasSnapshot -> item(key = "loading") { if (menus.error == null) MenusLoading() }
-                            shown.isEmpty() -> item(key = "empty") { EmptyBook(all = all.isEmpty()) }
-                            else -> cards(shown, columns, photo, menus, onOpen)
-                        }
+                RecipeSearchField(query, onQuery)
+                val header = @Composable { BookHeader(menus, searching, filter, thisWeek, onFilter) }
+                if (menus.hasSnapshot) {
+                    RecipeGrid(shown, menus, list, onOpen, header) { EmptyBook(all = all.isEmpty()) }
+                } else {
+                    // Menus relus après une rotation : mesurée vide, la grille perdrait sa position.
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = TicketDimens.spaceM)) {
+                        header()
+                        if (menus.error == null) MenusLoading()
                     }
                 }
             }
         }
+    }
+}
+
+/** Cartes du carnet sous leur en-tête, ou [empty] : une colonne en grand texte, deux au moins sinon. */
+@Composable
+private fun RecipeGrid(
+    shown: List<RecipeBookItem>,
+    menus: MenusUi,
+    list: LazyListState,
+    onOpen: (MenuEntry) -> Unit,
+    header: @Composable () -> Unit,
+    empty: @Composable () -> Unit,
+) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val columns = if (isLargeText()) 1 else (maxWidth / CARD_WIDTH).toInt().coerceAtLeast(MIN_COLUMNS)
+    val room = maxWidth - TicketDimens.spaceM * 2 - TicketDimens.spaceXs * (columns - 1)
+    val photo = if (columns == 1) Kitchen.Metrics.dishCardMax else room / columns - TicketDimens.spaceXs * 2
+    LazyColumn(
+        Modifier.fillMaxSize().testTag(TAG_RECIPE_BOOK),
+        state = list,
+        contentPadding =
+            PaddingValues(start = TicketDimens.spaceM, end = TicketDimens.spaceM, bottom = TicketDimens.spaceM),
+        verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
+    ) {
+        item(key = "filters") { header() }
+        if (shown.isEmpty()) item(key = "empty") { empty() } else cards(shown, columns, photo, menus, onOpen)
     }
 }
 
@@ -173,57 +179,6 @@ private fun RecipeBookTopBar(onBack: () -> Unit) {
         colors = kitchenBarColors(),
         title = { Text("Recettes", style = Kitchen.Type.dishName, modifier = Modifier.semantics { heading() }) },
         navigationIcon = { BackButton(onBack) },
-    )
-}
-
-@Composable
-private fun SearchField(
-    query: String,
-    onQuery: (String) -> Unit,
-) {
-    val colors = Kitchen.colors
-    val focus = LocalFocusManager.current
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQuery,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = TicketDimens.spaceM)
-                .padding(bottom = TicketDimens.spaceXs)
-                .testTag(TAG_RECIPE_BOOK_SEARCH),
-        placeholder = { Text("Recette ou ingrédient", style = Kitchen.Type.meta) },
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        trailingIcon =
-            if (query.isEmpty()) {
-                null
-            } else {
-                {
-                    IconButton(onClick = { onQuery("") }) {
-                        Icon(Icons.Filled.Clear, contentDescription = "Effacer la recherche")
-                    }
-                }
-            },
-        singleLine = true,
-        shape = CircleShape,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        colors =
-            OutlinedTextFieldDefaults.colors(
-                focusedTextColor = colors.ink,
-                unfocusedTextColor = colors.ink,
-                focusedContainerColor = colors.card,
-                unfocusedContainerColor = colors.card,
-                focusedBorderColor = colors.accent,
-                unfocusedBorderColor = colors.outline,
-                cursorColor = colors.accent,
-                focusedPlaceholderColor = colors.inkMuted,
-                unfocusedPlaceholderColor = colors.inkMuted,
-                focusedLeadingIconColor = colors.inkMuted,
-                unfocusedLeadingIconColor = colors.inkMuted,
-                focusedTrailingIconColor = colors.ink,
-                unfocusedTrailingIconColor = colors.ink,
-            ),
     )
 }
 

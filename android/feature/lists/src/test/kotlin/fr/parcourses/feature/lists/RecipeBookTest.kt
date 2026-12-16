@@ -10,10 +10,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEqualTo
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -141,6 +143,23 @@ class RecipeBookTest {
             snapshot = snapshot.copy(entries = (10..29).map { dish("r$it", "2026-12-$it", "r$it") }),
             today = LocalDate.of(2026, 12, 9),
         )
+
+    /** Rotation : les menus sont relus, la liste attend donc son contenu avant de reprendre sa place. */
+    @Test
+    fun thePositionSurvivesARotationUntilAnotherFilterIsChosen() {
+        val restoration = StateRestorationTester(rule)
+        ui = longBook
+        restoration.setContent { ParcoursesTheme { RecipeBook(ui, onBack = {}, onOpen = {}) } }
+        filter(RecipeBookFilter.All).performClick()
+        rule.onNodeWithTag(TAG_RECIPE_BOOK).performScrollToNode(hasTestTag("$TAG_RECIPE_CARD.r25"))
+        card("r25").assertIsDisplayed()
+        rule.runOnIdle { ui = ui.copy(snapshot = MenuSnapshot(), calendarId = null, hasSnapshot = false) }
+        restoration.emulateSavedInstanceStateRestore()
+        rule.runOnIdle { ui = longBook }
+        card("r25").assertIsDisplayed()
+        rule.onNodeWithTag(TAG_RECIPE_BOOK_SEARCH).performTextInput("r")
+        card("r10").assertIsDisplayed()
+    }
 
     @Test
     fun theLastResultStaysAboveTheKeyboard() {
