@@ -336,6 +336,18 @@ class SyncEngineTest : DataTest() {
 
     // region Descente
 
+    /** L'accueil relit les menus à chaque descente réussie (#226), jamais après un échec. */
+    @Test
+    fun onlySuccessfulPullsAreCounted() =
+        runBlocking {
+            assertEquals(0, engine.pulls.value)
+            engine.drain(pull = true)
+            assertEquals(1, engine.pulls.value)
+            gateway.failNext("fetchLists", RemoteError.Unexpected())
+            engine.drain(pull = true)
+            assertEquals(1, engine.pulls.value)
+        }
+
     @Test
     fun pullsOnOpenAndMergesWithoutOverwritingPendingRows() =
         runBlocking {

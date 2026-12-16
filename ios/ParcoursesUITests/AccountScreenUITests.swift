@@ -161,7 +161,9 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     app.alerts.buttons.matching(identifier: "confirmSignOut").firstMatch.tap()
     XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 30))
     XCTAssertFalse(app.buttons["account"].exists)
-    XCTAssertFalse(app.navigationBars["Compte"].exists)
+    // « Se connecter » existe sous la feuille Compte avant qu'elle ait fini de se fermer (vidéo du run 49448352124,
+    // iOS 18.6 : feuille encore en train de descendre) : on attend la fin de sa fermeture.
+    XCTAssertTrue(app.navigationBars["Compte"].waitForNonExistence(timeout: 10))
     capture(app, "compte-7-apres-deconnexion")
   }
 

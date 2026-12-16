@@ -1,9 +1,14 @@
 package fr.parcourses.app
 
 import android.content.SharedPreferences
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuRecipe
+import fr.parcourses.core.model.RecipeStart
+import fr.parcourses.core.model.RecipeTimes
 import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
@@ -27,12 +32,45 @@ internal fun JsonObject.rows(key: String) = (get(key) as? JsonArray)?.mapNotNull
 
 internal fun JsonObject.flag(key: String) = (get(key) as? JsonPrimitive)?.booleanOrNull == true
 
+/** Plat de l'instantané, typé pour l'accueil et les menus (#226) ; `null` sans identifiant ni calendrier. */
+internal fun JsonObject.toMenuEntry(): MenuEntry? {
+    val id = text("id")
+    val calendarId = text("calendar_id")
+    if (id.isBlank() || calendarId.isBlank()) return null
+    val recipe = get("recipe") as? JsonObject ?: JsonObject(emptyMap())
+    return MenuEntry(
+        id = id,
+        calendarId = calendarId,
+        date = text("date"),
+        position = text("position").toIntOrNull() ?: 0,
+        servings = text("servings").toDoubleOrNull(),
+        recipe =
+            MenuRecipe(
+                name = recipe.text("name"),
+                ingredients = recipe.rows("recipeIngredient").map { it.text("name") },
+                times = RecipeTimes.of(recipe),
+            ),
+        ready = flag("ready"),
+        shoppingOutdated = flag("shopping_outdated"),
+        revision = text("revision").toLongOrNull() ?: 1L,
+    )
+}
+
+internal fun JsonObject.menuEntries(): List<MenuEntry> = rows("entries").mapNotNull { it.toMenuEntry() }
+
+/** Plats que l'accueil peut montrer : à une semaine près. Leurs photos sont préparées hors du fil principal. */
+private fun JsonObject.nearEntries(): List<MenuEntry> {
+    val days = LocalDate.now().let { it.minusWeeks(1).toString()..it.plusWeeks(1).toString() }
+    return menuEntries().filter { it.date in days }
+}
+
 /** État du calendrier, isolé du rendu ; le cache est propre au compte et purgé à la déconnexion. */
 internal class MenusState(
     private val gateway: RemoteGateway?,
     private val cache: SharedPreferences,
     private val prepareList: suspend (String) -> Unit,
     private val scheduleReminders: (List<RecipeStart.Entry>) -> Unit = {},
+    private val preparePhotos: suspend (List<MenuEntry>) -> Unit = {},
 ) {
     var snapshot by mutableStateOf(JsonObject(emptyMap()))
     var selectedId by mutableStateOf("")
@@ -47,12 +85,16 @@ internal class MenusState(
     var members by mutableStateOf(emptyList<JsonObject>())
     private var accountId = ""
 
+    /** Photos de l'instantané affiché décodées : sinon l'accueil montre l'illustration d'attente. */
+    var photosReady by mutableStateOf(false)
+        private set
+
     /** Rappels déjà programmés (#225) : on ne reprogramme que si le calendrier les change. */
     private var scheduledReminders: List<RecipeStart.Reminder>? = null
 
     /** Plats de tous les calendriers, pour le rappel « à lancer la veille » (#225). */
     val startEntries
-        get() = snapshot.rows("entries").mapNotNull(RecipeStart.Entry::of)
+        get() = snapshot.rows("entries").mapNotNull { RecipeStart.Entry.of(it) }
 
     /** Coches des recettes en cuisine (#184), rangées par compte avec le cache. */
     val progress = RecipeProgressStore(cache, { accountId })
@@ -60,11 +102,26 @@ internal class MenusState(
     val calendars
         get() = snapshot.rows("calendars")
 
+    /** Plats de tous les calendriers, typés (accueil, menus). Recalculés à chaque nouvel instantané. */
+    val entries by derivedStateOf { snapshot.menuEntries() }
+
+    /** Plat de l'instantané courant par son identifiant, pour la fiche recette. */
+    fun entryJson(id: String): JsonObject? = snapshot.rows("entries").find { it.text("id") == id }
+
     val selected
         get() = calendars.find { it.text("id") == selectedId }
 
     val canWrite
         get() = selected?.text("role") in listOf("owner", "editor")
+
+    /** Menus ouverts sur [day], sans rien garder de l'ouverture précédente : l'état survit à l'écran (#226). */
+    fun openOn(day: LocalDate) {
+        this.day = day
+        detail = null
+        completing = null
+        dialog = null
+        error = null
+    }
 
     suspend fun reload() {
         if (gateway == null) {
@@ -75,15 +132,26 @@ internal class MenusState(
             val id = gateway.currentAccountId().toString()
             if (id != accountId) {
                 accountId = id
-                // Autre compte (ou le même après une purge, qui a annulé les rappels) : tout est reprogrammé.
+                // Autre compte : tout est reprogrammé. Le même compte reconnecté après une purge a un état neuf
+                // (voir `rememberMenusState`), donc tout est reprogrammé aussi.
                 scheduledReminders = null
-                snapshot =
+                val cached =
                     runCatching {
                         Json.parseToJsonElement(cache.getString(id, "{}")!!) as JsonObject
                     }.getOrDefault(JsonObject(emptyMap()))
+                // Affiché sans attendre : une relecture annulée ensuite (compte qui se charge) ne perd pas le cache.
+                photosReady = false
+                snapshot = cached
                 selectedId = calendars.firstOrNull()?.text("id").orEmpty()
             }
-            snapshot = gateway.menusRequest("snapshot", buildJsonObject {})
+            // Repris ici si la relecture précédente a été annulée avant la fin.
+            if (!photosReady) {
+                preparePhotos(snapshot.nearEntries())
+                photosReady = true
+            }
+            val received = gateway.menusRequest("snapshot", buildJsonObject {})
+            preparePhotos(received.nearEntries())
+            snapshot = received
             cache.edit().putString(id, snapshot.toString()).apply()
             // Calendrier complet reçu : les repas supprimés perdent leurs coches.
             progress.prune(snapshot.rows("entries").map { it.text("id") }.toSet())
