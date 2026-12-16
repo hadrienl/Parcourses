@@ -134,7 +134,7 @@ internal class MenusState(
             if (value != null) errorCount++
         }
 
-    /** Calendrier créé ou rejoint, choisi dès qu'un instantané le contient : [selectedId] reste parmi ceux reçus. */
+    /** Calendrier créé, choisi dès qu'un instantané le contient : [selectedId] reste parmi ceux reçus. */
     private var awaitedId by mutableStateOf<String?>(null)
 
     /** Premier calendrier créé, pas encore relu : ce n'est pas « aucun calendrier », qui inviterait à un doublon. */

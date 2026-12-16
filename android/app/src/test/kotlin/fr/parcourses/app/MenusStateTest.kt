@@ -431,7 +431,7 @@ class MenusStateTest {
     }
 
     private fun route(state: MenusState) =
-        @Composable { MenusRoute(state, "2026-12-07", MenusNavigation({}, {}, {}, {})) }
+        @Composable { MenusRoute(state, "2026-12-07", MenusNavigation({}, {}, {}, {}, {})) }
 
     /** Réseau lent, Retour avant la réponse : l'envoi va au bout. */
     @Test

@@ -278,6 +278,7 @@ fun ParcoursesNavHost(
                                         onDay = { day ->
                                             backStack.openMenuDay(day)
                                         },
+                                        onRecipes = { backStack.openRecipes() },
                                     )
                                 } else {
                                     null
@@ -316,6 +317,7 @@ fun ParcoursesNavHost(
                         MenusNavigation(
                             onBack = { backStack.popIfTop(key.slot) },
                             onDay = { day -> backStack.openMenuDay(day) },
+                            onRecipes = { backStack.openRecipes() },
                             onCook = { id -> cooking = id },
                             onOpenList = { id -> backStack.openListFromMenus(id) },
                         ),
@@ -325,6 +327,13 @@ fun ParcoursesNavHost(
                     MenuDayRoute(
                         menus,
                         key.day,
+                        onBack = { backStack.popIfTop(key.slot) },
+                        onCook = { id -> cooking = id },
+                    )
+                }
+                entry<Route.Recipes>(clazzContentKey = { it.slot }) { key ->
+                    RecipesRoute(
+                        menus,
                         onBack = { backStack.popIfTop(key.slot) },
                         onCook = { id -> cooking = id },
                     )

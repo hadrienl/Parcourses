@@ -53,6 +53,12 @@ sealed interface Route : NavKey {
         val slot: String = Uuid.random().toString(),
     ) : Route
 
+    /** Carnet de recettes (#226), sur l'accueil ou l'écran Menus. [slot] : comme pour [Menus]. */
+    @Serializable
+    data class Recipes(
+        val slot: String = Uuid.random().toString(),
+    ) : Route
+
     /** « Invitations (n) » : les invitations reçues, une carte chacune. */
     @Serializable
     data object Invitations : Route
@@ -126,6 +132,7 @@ internal val routeConfiguration =
                     subclass(Route.ShareList::class)
                     subclass(Route.Menus::class)
                     subclass(Route.MenuDay::class)
+                    subclass(Route.Recipes::class)
                     subclass(Route.Invitations::class)
                     subclass(Route.Invitation::class)
                 }

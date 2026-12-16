@@ -182,6 +182,10 @@ object KitchenIcons {
     val shopping: Painter
         @Composable get() = rememberVectorPainter(Icons.Filled.ShoppingCart)
 
+    /** Livre du carnet de recettes (`book` d'iOS). */
+    val recipes: Painter
+        @Composable get() = painterResource(R.drawable.ic_kitchen_recipes)
+
     /** Lune de « À lancer la veille » (`moon.stars` d'iOS). */
     val startAhead: Painter
         @Composable get() = painterResource(R.drawable.ic_kitchen_moon)

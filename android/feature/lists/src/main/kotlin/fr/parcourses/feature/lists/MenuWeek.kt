@@ -1,6 +1,7 @@
 package fr.parcourses.feature.lists
 
 import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuSnapshot
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -21,12 +22,14 @@ data class MenuDay(
 
 /**
  * Semaines de l'écran Menus, du lundi au dimanche (comme la bande de l'accueil), et textes des jours. Fonctions pures,
- * mêmes noms et mêmes règles qu'iOS (`MenuWeek`), donc réunies ici malgré leur nombre. `next` et `upNextTitle`, pour
- * la fin de recette, viennent avec la PR C.
+ * mêmes noms et mêmes règles qu'iOS (`MenuWeek`), donc réunies ici malgré leur nombre.
  */
 @Suppress("TooManyFunctions")
 object MenuWeek {
     const val DAYS = 7L
+
+    /** Ordre du calendrier : jour, puis position. */
+    internal val calendarOrder = compareBy<MenuEntry>({ it.date }, { it.position })
 
     private val dayAndMonth = format("d MMMM")
     private val weekdayAndDay = format("EEEE d")
@@ -118,6 +121,33 @@ object MenuWeek {
             }
         return "$names · ${dishCount(days.sumOf { it.entries.size })}"
     }
+
+    /**
+     * Plat suivant du même calendrier pour la fin de recette : après celui-ci dans l'ordre du calendrier (jour, puis
+     * position), et pas avant aujourd'hui (une recette d'hier cuisinée en retard ne propose pas un plat passé).
+     */
+    fun next(
+        after: MenuEntry,
+        snapshot: MenuSnapshot,
+        today: LocalDate,
+    ): MenuEntry? {
+        val day = HomeSummary.dayString(today)
+        return snapshot.entries
+            .filter { it.calendarId == after.calendarId && calendarOrder.compare(it, after) > 0 && it.date >= day }
+            .minWithOrNull(calendarOrder)
+    }
+
+    /** Surtitre du plat suivant : « Aujourd'hui », « Demain soir », sinon « Jeudi 11 ». */
+    fun upNextTitle(
+        next: MenuEntry,
+        today: LocalDate,
+    ): String =
+        when (val day = date(next.date)) {
+            null -> next.date
+            today -> "Aujourd'hui"
+            today.plusDays(1) -> "Demain soir"
+            else -> dayTitle(day)
+        }
 
     /** Période d'une liste de courses préparée : « Du 8 au 14 décembre ». */
     fun period(

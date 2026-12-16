@@ -27,6 +27,7 @@ import fr.parcourses.feature.lists.MenuDayView
 import fr.parcourses.feature.lists.MenusActions
 import fr.parcourses.feature.lists.MenusUi
 import fr.parcourses.feature.lists.MenusView
+import fr.parcourses.feature.lists.RecipeBook
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -183,6 +184,24 @@ class MenusScreenshotTest {
     @Test
     @Config(qualifiers = "w360dp-h780dp-xxhdpi")
     fun emptyNarrow() = capture("menus-empty-360", content = emptyView)
+
+    private val book: @Composable () -> Unit = { RecipeBook(week, {}, {}) }
+
+    @Test
+    fun bookLight() = capture("recipe-book-light", content = book)
+
+    @Test
+    fun bookDark() = capture("recipe-book-dark", dark = true, content = book)
+
+    @Test
+    fun bookLarge() = capture("recipe-book-200", fontScale = 2f, content = book)
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xxhdpi")
+    fun bookNarrow() = capture("recipe-book-360", content = book)
+
+    @Test
+    fun bookEmpty() = capture("recipe-book-empty-light") { RecipeBook(week.copy(snapshot = MenuSnapshot()), {}, {}) }
 
     /** Même tolérance que [ScreenshotTest]. */
     private val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f))

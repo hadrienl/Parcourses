@@ -9,6 +9,7 @@ import java.time.LocalDate
 internal class MenusNavigation(
     val onBack: () -> Unit,
     val onDay: (String) -> Unit,
+    val onRecipes: () -> Unit,
     /** Ouvre la recette du plat, par son identifiant. */
     val onCook: (String) -> Unit,
     val onOpenList: (String) -> Unit,
@@ -35,6 +36,13 @@ internal fun MutableList<NavKey>.openMenuDay(day: String): Boolean {
     return opens
 }
 
+/** Carnet de recettes, depuis l'accueil ou l'écran Menus ; Retour y ramène. Rien depuis un autre écran. */
+internal fun MutableList<NavKey>.openRecipes(): Boolean {
+    val opens = lastOrNull().let { it == Route.Lists || it is Route.Menus }
+    if (opens) add(Route.Recipes())
+    return opens
+}
+
 /** Liste ouverte depuis l'écran Menus : elle prend sa place, Retour ramène à l'accueil. */
 internal fun MutableList<NavKey>.openListFromMenus(listId: String): Boolean {
     if (lastOrNull() !is Route.Menus) return false
@@ -45,6 +53,6 @@ internal fun MutableList<NavKey>.openListFromMenus(listId: String): Boolean {
 
 /** Déconnexion, données supprimées : les écrans des menus quittent la pile. */
 internal fun MutableList<NavKey>.closeMenus() {
-    removeAll { it is Route.Menus || it is Route.MenuDay }
+    removeAll { it is Route.Menus || it is Route.MenuDay || it is Route.Recipes }
     if (isEmpty()) add(Route.Lists)
 }

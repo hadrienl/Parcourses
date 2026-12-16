@@ -21,6 +21,7 @@ import fr.parcourses.feature.lists.MenuWeek
 import fr.parcourses.feature.lists.MenusActions
 import fr.parcourses.feature.lists.MenusUi
 import fr.parcourses.feature.lists.MenusView
+import fr.parcourses.feature.lists.RecipeBook
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -56,6 +57,7 @@ internal fun MenusRoute(
             onWeek = { shown = it.toString() },
             onCalendar = state::choose,
             onDay = navigation.onDay,
+            onRecipes = navigation.onRecipes,
             onCook = { navigation.onCook(it.id) },
             onCreate = { state.dialog = "create" },
             onShare = { scope.launch { state.show("share") } },
@@ -84,6 +86,17 @@ internal fun MenuDayRoute(
 ) {
     val today = menusToday(state)
     MenuDayView(state.ui(MenuWeek.start(of = today), today), day, onBack, onCook = { onCook(it.id) })
+}
+
+/** Carnet de recettes du calendrier choisi. */
+@Composable
+internal fun RecipesRoute(
+    state: MenusState,
+    onBack: () -> Unit,
+    onCook: (String) -> Unit,
+) {
+    val today = menusToday(state)
+    RecipeBook(state.ui(MenuWeek.start(of = today), today), onBack, onOpen = { onCook(it.id) })
 }
 
 private fun MenusState.ui(
