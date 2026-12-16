@@ -233,9 +233,10 @@ export function recipeTimesVector(input: RecipeTimesInput) {
 
 // Minuteur d'une étape (#229) : `RecipeStepDuration`.
 
-const H = "[ \\t\\u00a0\\u202f]";
+/** Espace horizontale, fines et insécables comprises : le `\h` des deux apps. */
+const H = "[\\t\\p{Zs}]";
 /** Nombre collé à l'unité d'avant : « 1h30min » se lit « 1h 30min ». */
-const GLUED = /([0-9][ \t\u00a0\u202f]*(?:h|min))(?=[0-9])/gu;
+const GLUED = new RegExp(`([0-9]${H}*(?:h|min))(?=[0-9])`, "gu");
 const TOKEN = new RegExp(
   `(?<![\\p{L}\\p{N}.,+−\\-])([0-9]+)${H}*(heures?|h|minutes?|mins?|secondes?|secs?|s)(?![\\p{L}\\p{N}])`,
   "gu",
@@ -245,14 +246,33 @@ const MISLEADING_PREFIX = new RegExp(
   `(?:[0-9]${H}*(?:à|a|et|ou|[-–—−/])|(?:^|[^\\p{L}])(?:à|vers)|\\p{L}${H}*(?:heures?|minutes?)(?:${H}*et)?)${H}*$`,
   "u",
 );
+/** Ce qui fait d'un nombre une température ou une quantité, pas une durée. */
+const QUANTITY = "(?:[°º%×]|(?:x|fois|kg|g|mg|grammes?|ml|cl|dl|l|cm|mm|degr[ée]s?|c|f)(?!\\p{L}))";
+const NOT_QUANTITY =
+  `(?![0-9]+(?:[.,][0-9]+)?(?:${H}*(?:à|a|ou|[-–—−/])${H}*[0-9]+)?${H}*${QUANTITY})`;
+/** Minutes en lettres : « 1 heure trente ». */
+const MINUTE_WORDS = "cinq|dix|quinze|vingt|trente|quarante|cinquante";
+const NUMBER_WORDS =
+  `deux|trois|quatre|six|sept|huit|neuf|onze|douze|treize|quatorze|seize|soixante|${MINUTE_WORDS}`;
 /** « 30 » de « 1 h 30 » : deux chiffres, au plus 59, sans unité étrangère derrière. */
 const TRAILING_PART = new RegExp(
-  `^${H}*([0-5][0-9])(?![\\p{L}\\p{N}])(?![.,][0-9])(?!${H}*(?:[°º%×/½¼¾]|(?:x|fois|kg|g|mg|ml|cl|dl|l|cm|mm)(?!\\p{L})))`,
+  `^${H}*([0-5][0-9])(?![\\p{L}\\p{N}])(?![.,][0-9])(?!${H}*(?:[/½¼¾]|${QUANTITY}))`,
   "u",
 );
-/** Après la durée : nombre, fraction, tiret ou barre suivis d'un chiffre, « et demie », « et quart ». */
+/** Après la durée, ce qui la prolonge ou en fait une fourchette. */
 const UNREAD_SUFFIX = new RegExp(
-  `^${H}*(?:[0-9½¼¾⅓⅔⅛]|[-–—−/+]${H}*[0-9]|et${H}*[0-9½¼¾]|(?:et${H}*)?(?:demie?|(?:un${H}+)?quart|trois(?:${H}|-)+quarts)(?!\\p{L}))`,
+  "^(?:" + [
+    // « 1 h 5 », « 10 min - 15 », « 1 h et 30 »
+    `${H}*(?:[0-9½¼¾⅓⅔⅛]|[-–—−/+]${H}*[0-9]|et${H}*[0-9½¼¾])`,
+    // « 1 h. 30 », mais pas « 10 min. 30 g de beurre »
+    `${H}*\\.${H}*${NOT_QUANTITY}(?:[0-5][0-9](?![0-9])|[0-9]/[0-9]|[½¼¾⅓⅔⅛])`,
+    // « 10 min (15 au four) »
+    `(?:${H}*\\.)?${H}*\\(${H}*(?:[-–—−/+]${H}*)?${NOT_QUANTITY}[0-9]`,
+    // « 10 min à 12 », « 10 min (ou 15) », mais pas « 45 min à 180 °C »
+    `(?:${H}*[.,(])*${H}*(?:(?:jusqu['’])?à|a|ou|voire)${H}*(?:${NOT_QUANTITY}[0-9½¼¾]|(?:${NUMBER_WORDS})(?!\\p{L}))`,
+    // « 1 heure trente », « 1 h et demie »
+    `(?:${H}*\\.)?${H}*(?:et${H}*)?(?:${MINUTE_WORDS}|demie?|(?:un${H}+)?quart|trois(?:${H}|-)+quarts)(?!\\p{L})`,
+  ].join("|") + ")",
   "u",
 );
 const UNITS = "HMS";

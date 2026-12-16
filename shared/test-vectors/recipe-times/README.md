@@ -33,5 +33,7 @@ Règles (décisions du 13 décembre 2026) :
 - Dates civiles `YYYY-MM-DD` et heures locales `YYYY-MM-DDTHH:MM`, sans fuseau.
 - `stepDuration` : « N h MM » et « N min SS » se lisent avec deux chiffres, de 00 à 59. Aucune durée si le texte en
   donne plusieurs, une fourchette, une heure d'horloge (« à 18 h »), ou si la durée est suivie d'un nombre illisible,
-  d'une fraction, de « et demie », « et quart », ou d'un tiret et d'un chiffre. Secondes arrondies au millième, puis à
+  d'une fraction, de « et demie », « et quart », ou d'un tiret et d'un chiffre. Aucune non plus pour « 1 h. 30 »,
+  « 1 heure trente » ou une seconde borne sans unité (« 10 min à 12 », « 8 min ou dix », « 10 min (ou 15) »), sauf
+  température ou quantité (« à 180 °C », « à 10 cm »). Toutes les espaces horizontales comptent, fines comprises. Secondes arrondies au millième, puis à
   la seconde supérieure.

@@ -194,9 +194,14 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
   }
 
   /// Les notifications sont refusées pour l'app : un minuteur en cours ne sonnera pas.
-  func alertsOff() async -> Bool { await notifications.alertsOff() }
+  /// Rend « notifications refusées » ; sinon reprogramme les minuteurs en cours. L'accord a pu être donné dans les
+  /// réglages, recette fermée ou app arrêtée : rien n'en garde la trace. Même identifiant, donc jamais de doublon.
+  func refreshAlerts() async -> Bool {
+    guard await !notifications.alertsOff() else { return true }
+    rearmFuture()
+    return false
+  }
 
-  /// Notifications autorisées après coup : les minuteurs en cours n'avaient pas pu être programmés.
   func rearmFuture() {
     let date = now()
     for timer in load().values.flatMap({ ($0.stepTimers ?? [:]).values }) where timer.endsAt > date {

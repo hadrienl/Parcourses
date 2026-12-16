@@ -6,7 +6,7 @@ Une nouvelle coche lance au plus un minuteur pour l’étape. Une coche déjà p
 
 - Les deux applications détectent une durée française explicite en chiffres et unités d’heure, minute et seconde. « 45 min » et « 1 h 20 min » démarrent un minuteur. Les unités contiguës, dans l’ordre décroissant et séparées seulement par des espaces, forment une seule durée.
 - « 1 h 30 » et « 1 min 30 » se lisent aussi, collés ou non, avec deux chiffres de 00 à 59.
-- Au moindre doute, la coche fonctionne seule : un minuteur absent vaut mieux qu’un minuteur faux. C’est le cas de plusieurs durées distinctes, d’une fourchette (« 5 à 10 min », « 5min-10min »), d’une heure d’horloge (« à 18 h 30 »), et d’une durée suivie d’un nombre illisible, d’une fraction, d’un tiret et d’un chiffre, de « et demie » ou de « et quart ». Les expressions telles que « une demi-heure » ou « jusqu’à coloration » restent dans le texte.
+- Au moindre doute, la coche fonctionne seule : un minuteur absent vaut mieux qu’un minuteur faux. C’est le cas de plusieurs durées distinctes, d’une fourchette (« 5 à 10 min », « 5min-10min »), d’une heure d’horloge (« à 18 h 30 »), et d’une durée suivie d’un nombre illisible, d’une fraction, d’un tiret et d’un chiffre, de « et demie » ou de « et quart ». C’est aussi le cas de « 1 h. 30 », de « 1 heure trente » et d’une seconde borne sans unité (« 10 min à 12 », « 8 min ou 10 », « 10 min (ou 15) »). « 45 min à 180 °C » reste lu ; « 45 min à 180 », sans symbole, ne l’est pas. Les expressions telles que « une demi-heure » ou « jusqu’à coloration » restent dans le texte.
 - Les cas sont communs aux deux applications : `shared/test-vectors/recipe-times/005-step-duration.json`.
 - Le résolveur accepte déjà une durée ISO 8601 positive, prioritaire sur le texte. Le raccordement au champ facultatif `HowToStep.timeRequired` attend le contrat et les modèles de #180. Une durée structurée pourra lever les ambiguïtés du texte. Les fractions de seconde sont arrondies à la seconde supérieure et la limite est de 100 heures.
 - Décocher retire l’échéance et annule l’alerte de cette mise en route. Recocher crée une nouvelle échéance complète avec un nouvel identifiant.
@@ -26,7 +26,7 @@ La durée, l’échéance absolue et l’UUID du lancement sont enregistrés ave
 
 Le compte de la session sur l’appareil permet de relire le dernier calendrier reçu si la validation réseau de la session échoue. La progression se recalcule à partir de l’échéance enregistrée, y compris sans réseau et sans autorisation de notifier. La barre affiche le temps restant, puis « Terminé ». Elle expose une valeur lisible en toutes lettres et reste distincte de la case, sans annonce automatique à chaque seconde. Sur Android, le temps restant est donc dans la description de la barre et non dans son état, que TalkBack relirait à chaque changement.
 
-Notifications refusées, un minuteur en cours affiche « Notifications désactivées · Réglages », qui ouvre les réglages de l’app. La ligne est relue à chaque retour dans l’app.
+Notifications refusées, un minuteur en cours affiche « Notifications désactivées · Réglages », qui ouvre les réglages de l’app. La ligne est relue à l’ouverture de la recette et à chaque retour dans l’app ; sur iOS, les minuteurs en cours sont alors reprogrammés dès que les notifications ne sont plus refusées.
 
 ## iOS
 

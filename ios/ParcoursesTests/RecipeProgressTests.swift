@@ -239,6 +239,24 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     #expect(later.prune(keeping: []).map(\.id) == [resting.id])
   }
 
+  /// Minuteur lancé notifications refusées, app arrêtée, accord donné dans les réglages : la recette rouverte le
+  /// programme, sans avoir vu elle-même le refus.
+  @Test func reopeningAfterPermissionIsGrantedSchedulesTheRunningTimer() async throws {
+    let sink = StepNotificationSpy()
+    let meal = entry(instructions: ["Enfourner 45 min"])
+    let timer = try #require(
+      RecipeProgressStore(accountId: account, defaults: defaults, notifications: sink)
+        .toggleStep(0, in: meal).stepTimers?[0])
+    sink.forget()
+    sink.isOff = true
+    let reopened = RecipeProgressStore(accountId: account, defaults: defaults, notifications: sink)
+    #expect(await reopened.refreshAlerts())
+    #expect(sink.pending.isEmpty)
+    sink.isOff = false
+    #expect(await !reopened.refreshAlerts())
+    #expect(sink.pending == [timer.id])
+  }
+
   /// Déconnexion ou suppression du compte : les alertes programmées partent avec les coches, pour tous les comptes.
   @Test func accountPurgeCancelsEveryTimer() throws {
     let sink = StepNotificationSpy()
@@ -338,7 +356,9 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
 @MainActor final class StepNotificationSpy: RecipeStepNotifying {
   private(set) var pending = Set<UUID>()
 
-  func alertsOff() async -> Bool { false }
+  var isOff = false
+
+  func alertsOff() async -> Bool { isOff }
 
   func forget() { pending = [] }
 

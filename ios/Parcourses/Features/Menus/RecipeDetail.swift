@@ -176,9 +176,7 @@ struct RecipeDetail: View {
     // Relu au retour dans l'app : après la demande du système ou un passage par les réglages.
     .task(id: scenePhase) {
       guard cooking, scenePhase == .active, let store else { return }
-      let off = await store.alertsOff()
-      if alertsOff && !off { store.rearmFuture() }
-      alertsOff = off
+      alertsOff = await store.refreshAlerts()
     }
     .onChange(of: entry.currentRevision) { _, _ in
       progress = store?.progress(for: entry) ?? RecipeProgress(entryId: entry.id, revision: entry.currentRevision)

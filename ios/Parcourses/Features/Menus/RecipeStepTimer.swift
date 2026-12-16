@@ -10,14 +10,33 @@ nonisolated enum RecipeStepDuration {
   /// Avant la durée : fourchette (« 5 à »), heure d'horloge (« à », « vers »), durée en lettres (« une heure et »).
   private static let misleadingPrefix =
     #"(?:[0-9]\h*(?:à|a|et|ou|[-–—−/])|(?:^|[^\p{L}])(?:à|vers)|\p{L}\h*(?:heures?|minutes?)(?:\h*et)?)\h*$"#
+  /// Ce qui fait d'un nombre une température ou une quantité, pas une durée.
+  private static let quantity = #"(?:[°º%×]|(?:x|fois|kg|g|mg|grammes?|ml|cl|dl|l|cm|mm|degr[ée]s?|c|f)(?!\p{L}))"#
+  private static let notQuantity =
+    #"(?![0-9]+(?:[.,][0-9]+)?(?:\h*(?:à|a|ou|[-–—−/])\h*[0-9]+)?\h*"# + quantity + ")"
+  /// Minutes en lettres : « 1 heure trente ».
+  private static let minuteWords = "cinq|dix|quinze|vingt|trente|quarante|cinquante"
+  private static let numberWords =
+    "deux|trois|quatre|six|sept|huit|neuf|onze|douze|treize|quatorze|seize|soixante|" + minuteWords
   /// « 30 » de « 1 h 30 » : deux chiffres, au plus 59, sans unité étrangère derrière.
   private static let trailingPart = try! NSRegularExpression(
-    pattern: #"^\h*([0-5][0-9])(?![\p{L}\p{N}])(?![.,][0-9])"#
-      + #"(?!\h*(?:[°º%×/½¼¾]|(?:x|fois|kg|g|mg|ml|cl|dl|l|cm|mm)(?!\p{L})))"#)
-  /// Après la durée : nombre, fraction, tiret ou barre suivis d'un chiffre, « et demie », « et quart ».
+    pattern: #"^\h*([0-5][0-9])(?![\p{L}\p{N}])(?![.,][0-9])(?!\h*(?:[/½¼¾]|"# + quantity + "))")
+  /// Après la durée, ce qui la prolonge ou en fait une fourchette.
   private static let unreadSuffix =
-    #"^\h*(?:[0-9½¼¾⅓⅔⅛]|[-–—−/+]\h*[0-9]|et\h*[0-9½¼¾]|"#
-    + #"(?:et\h*)?(?:demie?|(?:un\h+)?quart|trois(?:\h|-)+quarts)(?!\p{L}))"#
+    "^(?:"
+    + [
+      // « 1 h 5 », « 10 min - 15 », « 1 h et 30 »
+      #"\h*(?:[0-9½¼¾⅓⅔⅛]|[-–—−/+]\h*[0-9]|et\h*[0-9½¼¾])"#,
+      // « 1 h. 30 », mais pas « 10 min. 30 g de beurre »
+      #"\h*\.\h*"# + notQuantity + #"(?:[0-5][0-9](?![0-9])|[0-9]/[0-9]|[½¼¾⅓⅔⅛])"#,
+      // « 10 min (15 au four) »
+      #"(?:\h*\.)?\h*\(\h*(?:[-–—−/+]\h*)?"# + notQuantity + "[0-9]",
+      // « 10 min à 12 », « 10 min (ou 15) », mais pas « 45 min à 180 °C »
+      #"(?:\h*[.,(])*\h*(?:(?:jusqu['’])?à|a|ou|voire)\h*(?:"# + notQuantity + "[0-9½¼¾]|(?:" + numberWords
+        + #")(?!\p{L}))"#,
+      // « 1 heure trente », « 1 h et demie »
+      #"(?:\h*\.)?\h*(?:et\h*)?(?:"# + minuteWords + #"|demie?|(?:un\h+)?quart|trois(?:\h|-)+quarts)(?!\p{L})"#,
+    ].joined(separator: "|") + ")"
   private static let units = ["H", "M", "S"]
 
   /// `timeRequired` positif prime ; sinon une seule durée explicite de `text`, ou `nil` dès qu'un doute subsiste.

@@ -72,8 +72,10 @@ extension UNUserNotificationCenter: RecipeStepCenter {
     let keys = ids.map(Self.key)
     // Appels synchrones vers le service du système : s'il tarde à répondre, ils figeraient l'app sur le fil principal.
     // Sans ordre à garder avec `schedule` : un minuteur annulé n'est jamais reprogrammé sous le même identifiant.
+    // L'activité déclarée laisse au retrait le temps de finir si l'app passe aussitôt en arrière-plan. Le bloc peut être
+    // rappelé à l'expiration : retirer deux fois est sans effet.
     let center = center
-    Task.detached(priority: .userInitiated) {
+    ProcessInfo.processInfo.performExpiringActivity(withReason: "Retrait d'un minuteur") { _ in
       center.removePendingNotificationRequests(withIdentifiers: keys)
       center.removeDeliveredNotifications(withIdentifiers: keys)
     }

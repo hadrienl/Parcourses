@@ -67,6 +67,23 @@ import os
     #expect(center.requests == 1)
   }
 
+  /// Décoche pendant que le système enregistre l'alerte : le premier retrait arrive trop tôt, un second la retire.
+  @Test func cancellingWhileTheAlertIsBeingAddedRemovesItAfterwards() async {
+    let center = FakeStepCenter(status: .authorized, holdsAdd: true)
+    let notifications = RecipeStepNotifications(center: center)
+    let running = timer()
+    let key = "recipe-step.\(running.id.uuidString)"
+    notifications.schedule(running)
+    await wait { center.isAdding }
+    notifications.cancel([running.id])
+    await wait { !center.removed.isEmpty }
+    #expect(center.added.isEmpty)
+    center.finishAdd()
+    await wait { !center.removedAfterAdd.isEmpty }
+    #expect(center.added == [key])
+    #expect(center.removedAfterAdd == [key])
+  }
+
   @Test func refusalSchedulesNothingAndIsReported() async {
     let notifications = RecipeStepNotifications(center: center)
     #expect(await !notifications.alertsOff())
@@ -94,17 +111,35 @@ import os
   }
 }
 
-/// Centre de notifications dont la demande d'autorisation attend `answer`.
+/// Centre de notifications dont la demande d'autorisation attend `answer` et, au choix, l'ajout attend `finishAdd`.
 nonisolated private final class FakeStepCenter: RecipeStepCenter {
   private struct State {
-    var status = UNAuthorizationStatus.notDetermined
+    var status: UNAuthorizationStatus
+    var holdsAdd: Bool
+    var adding: CheckedContinuation<Void, Never>?
     var pending: CheckedContinuation<Bool, Never>?
     var requests = 0
     var added: [String] = []
     var removed: [String] = []
+    var removedAfterAdd: [String] = []
     var removedOnMainThread: Bool?
   }
-  private let state = OSAllocatedUnfairLock(initialState: State())
+  private let state: OSAllocatedUnfairLock<State>
+
+  init(status: UNAuthorizationStatus = .notDetermined, holdsAdd: Bool = false) {
+    state = OSAllocatedUnfairLock(uncheckedState: State(status: status, holdsAdd: holdsAdd))
+  }
+
+  var isAdding: Bool { state.withLock { $0.adding != nil } }
+  var removedAfterAdd: [String] { state.withLock { $0.removedAfterAdd } }
+
+  func finishAdd() {
+    let adding = state.withLock { state in
+      defer { state.adding = nil }
+      return state.adding
+    }
+    adding?.resume()
+  }
 
   var isAsking: Bool { state.withLock { $0.pending != nil } }
   var requests: Int { state.withLock { $0.requests } }
@@ -134,6 +169,9 @@ nonisolated private final class FakeStepCenter: RecipeStepCenter {
 
   func add(_ request: UNNotificationRequest) async throws {
     let id = request.identifier
+    if state.withLock({ $0.holdsAdd }) {
+      await withCheckedContinuation { continuation in state.withLock { $0.adding = continuation } }
+    }
     state.withLock { $0.added.append(id) }
   }
 
@@ -141,6 +179,7 @@ nonisolated private final class FakeStepCenter: RecipeStepCenter {
     let isMain = Thread.isMainThread
     state.withLock {
       $0.removed += identifiers
+      $0.removedAfterAdd += identifiers.filter($0.added.contains)
       $0.removedOnMainThread = isMain
     }
   }
