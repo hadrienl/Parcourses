@@ -239,6 +239,7 @@ Si le constat revient :
 ## Accessibilité et confidentialité
 
 - Audit : `ParcoursesAccessibilityUITests` lance `performAccessibilityAudit(for: .all)` sur chaque écran principal, à la taille par défaut, en AX5 et en mode sombre (`PARCOURSES_TEST_COLOR_SCHEME=dark`), en CI avec le reste des tests UI. Les exceptions sont dans `isKnownIssue`, chacune bornée à une situation et justifiée.
+- Dynamic Type (#244) : quand l'app est lente, l'audit signale presque tous les textes d'un écran, qui suivent pourtant la taille choisie. Si cette passe signale des textes, elle est mesurée une seconde fois après 2 s, et seuls les textes signalés les deux fois font échouer le test. Chaque première mesure en échec est journalisée (`AUDIT-SECONDE-MESURE[...]` : écran, textes, délai). Les autres passes ne sont mesurées qu'une fois.
 - Les problèmes sont réunis puis consignés après l'audit (et journalisés `AUDIT[...]`) : consigner un échec dans le gestionnaire de l'audit le fait bloquer. L'échec est consigné sans pile d'appels, dont la symbolication bloque parfois XCTest en local.
 - Cibles tactiles : minimums constants (44 pt, 48 pt pour les lignes) posés dans le label des boutons (`touchTarget()`, `rowHeight()`), boutons pleins en `prominentButton()`.
 - `PrivacyInfo.xcprivacy` (app et extension) : pas de suivi ; `UserDefaults` `CA92.1` (curseurs de synchro). `PrivacyManifestTests` cherche dans les sources (copiées dans le bundle de test) les API à raison obligatoire et échoue sur toute API non déclarée.
