@@ -91,6 +91,7 @@ private fun StepAlertsOffButton(number: Int) {
             runCatching { context.startActivity(settings) }
         },
         modifier = Modifier.testTag("recipe_timer_alerts_off_$number"),
+        shape = MaterialTheme.shapes.small,
     ) { Text(stringResource(R.string.recipe_timer_alerts_off)) }
 }
 
@@ -167,6 +168,8 @@ private fun ExactRecipeAlarmControl() {
                 runCatching { context.startActivity(settings) }
             },
             modifier = Modifier.padding(horizontal = TicketDimens.spaceM),
+            // Pas la pilule par défaut : sur plusieurs lignes (texte agrandi), son arrondi rognerait des lettres.
+            shape = MaterialTheme.shapes.small,
         ) {
             Column {
                 Text(stringResource(R.string.recipe_timer_exact_late), style = MaterialTheme.typography.bodySmall)
