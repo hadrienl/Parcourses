@@ -142,12 +142,11 @@ struct ListDetailView: View {
         }
       }
     }
-    .safeAreaInset(edge: .bottom) {
+    .floatingActionBar {
       if !model.isMissing {
         if model.access.capabilities.canEditItems { dock } else { readOnlyNote }
       }
     }
-    .opaqueBottomBar()
     .sharingToast(toast, revision: toastRevision) { toast = nil }
     .onReceive(NotificationCenter.default.publisher(for: .syncDidChangeData)) { _ in model.load() }
     .task {

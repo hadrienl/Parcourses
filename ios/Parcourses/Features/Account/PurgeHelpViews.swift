@@ -19,6 +19,7 @@ nonisolated enum PurgeHelpTexts {
 /// Bandeau « Changement de compte inachevé » de l'écran Compte (#129) : drapeau `account.switch` posé et seuil
 /// d'échecs atteint. Disparaît dès que le rejeu aboutit (le compteur revient à 0). Android : `account-switch-blocked`.
 struct SwitchBlockedSection: View {
+  @Environment(\.listSurfaceTheme) private var theme
   let account: AccountSession
   @Environment(\.openURL) private var openURL
   @State private var isRetrying = false
@@ -36,6 +37,7 @@ struct SwitchBlockedSection: View {
         Text(PurgeHelpTexts.switchBlockedMessage)
       }
       .fixedSize(horizontal: false, vertical: true)
+      .foregroundStyle(theme.ink)
       .padding(.vertical, Space.xs)
       .accessibilityElement(children: .combine)
       .accessibilityIdentifier("switchBlocked")

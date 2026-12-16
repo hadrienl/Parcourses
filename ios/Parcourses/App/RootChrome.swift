@@ -1,18 +1,18 @@
 import SwiftUI
 
-/// Compte et À propos (#212), communs aux quatre onglets : les boutons sont en tête de chaque racine ; les feuilles, le
-/// voile et l'alerte d'échec de déconnexion sont présentés une seule fois, par la racine, au-dessus des onglets.
+/// Raccourcis du compte (#212) : les quatre premières racines gardent leur accès rapide.
+/// Les présentations sont partagées avec le cinquième onglet Compte.
 @MainActor @Observable final class RootChrome {
-  var showsAbout = false
   var showsAccount = false
   var signIn: AccountLink?
+  var isAccountTabSelected = false
 
-  /// Une feuille Compte ou À propos est ouverte : c'est elle qui porte le voile et l'alerte de déconnexion.
-  var isSheetShown: Bool { showsAbout || showsAccount }
+  /// Une feuille Compte est ouverte : c'est elle qui porte le voile et l'alerte de déconnexion.
+  var isSheetShown: Bool { showsAccount }
 }
 
 extension View {
-  /// En tête d'une racine d'onglet : bouton Compte (#108) à gauche, À propos à droite, bandeau de session perdue.
+  /// En tête d'une racine d'onglet : bouton Compte (#108) à gauche, bandeau de session perdue.
   func rootChrome() -> some View {
     modifier(RootChromeToolbar())
   }
@@ -31,8 +31,8 @@ private struct RootChromeToolbar: ViewModifier {
   func body(content: Content) -> some View {
     content
       .toolbar {
-        // Bouton compte, visible dans tous les états (#108).
-        if let account, account.isAvailable {
+        // Les onglets inactifs ne doivent pas fournir leur raccourci à la barre de Compte.
+        if let account, account.isAvailable, !chrome.isAccountTabSelected {
           ToolbarItem(placement: .topBarLeading) {
             RootAccountButton(account: account) {
               chrome.signIn = account.makeLink()
@@ -40,10 +40,6 @@ private struct RootChromeToolbar: ViewModifier {
               chrome.showsAccount = true
             }
           }
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-          Button("À propos", systemImage: "info.circle") { chrome.showsAbout = true }
-            .accessibilityIdentifier("about")
         }
       }
       .safeAreaInset(edge: .top) {
@@ -60,7 +56,6 @@ private struct AccountPresentations: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .sheet(isPresented: $chrome.showsAbout) { AboutView() }
       .sheet(isPresented: $chrome.showsAccount) {
         if let account { AccountView(account: account) }
       }
@@ -68,10 +63,10 @@ private struct AccountPresentations: ViewModifier {
         AccountSignInView(link: link) { Task { await account?.linkDidFinish() } }
       }
       // Déconnexion interrompue au lancement, ou feuille fermée : l'alerte et le voile viennent ici. Une feuille
-      // ouverte (Compte, À propos) les porte elle-même.
-      .signOutFailurePresentation(account, isHidden: chrome.isSheetShown)
+      // Compte ouverte ou son onglet actif les portent eux-mêmes.
+      .signOutFailurePresentation(account, isHidden: chrome.isSheetShown || chrome.isAccountTabSelected)
       .overlay {
-        if account?.isSigningOut == true, !chrome.isSheetShown { SignOutVeil() }
+        if account?.isSigningOut == true, !chrome.isSheetShown, !chrome.isAccountTabSelected { SignOutVeil() }
       }
   }
 }

@@ -60,7 +60,7 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
 
   /// Libellés des boutons de la barre d'onglets (#212). Leurs identifiants varient selon la version d'iOS (nom du
   /// symbole sur iOS 27) : les libellés, eux, sont stables.
-  static let tabLabels = ["Aujourd'hui", "Menus", "Recettes", "Listes"]
+  static let tabLabels = ["Aujourd'hui", "Menus", "Recettes", "Listes", "Compte"]
 
   /// Bouton d'un onglet de la racine (#212), par son libellé : « Aujourd'hui », « Menus », « Recettes », « Listes ».
   @MainActor
@@ -76,6 +76,27 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     tab.tap()
     expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: tab)
     waitForExpectations(timeout: 10)
+  }
+
+  /// À propos est une destination de la pile Compte, conservée entre les onglets.
+  @MainActor
+  func openAbout(_ app: XCUIApplication) {
+    if !tabButton("Compte", in: app).isSelected { openTab("Compte", in: app) }
+    if app.navigationBars["À propos"].exists { return }
+    let about = app.buttons["about"]
+    reveal(about, in: app)
+    tap(about, until: app.navigationBars["À propos"])
+  }
+
+  /// Ouvre une liste depuis son répertoire, sans confondre les lignes gardées dans les onglets inactifs.
+  @MainActor
+  func openDirectoryList(_ name: String, in app: XCUIApplication) {
+    if !tabButton("Listes", in: app).isSelected { openTab("Listes", in: app) }
+    let directory = app.descendants(matching: .any)["listsIndex"]
+    XCTAssertTrue(directory.waitForExistence(timeout: 15))
+    let list = directory.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    reveal(list, in: app, betweenBars: true)
+    tap(list, until: app.descendants(matching: .any)["itemList"])
   }
 
   /// Appuie sur `element` une fois actif, et attend `effect`, au plus `timeout` secondes en tout (#116).
@@ -150,7 +171,8 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
         continue
       }
       let position = betweenBars ? Self.position(of: element, in: app) : (element.isHittable ? 0 : 1)
-      if position == 0 { break }
+      // La cible est déjà vérifiée. Ne relire les barres après la boucle qu'après le dernier glissé.
+      if position == 0 { return }
       if betweenBars {
         // Glissé court (un cinquième de l'écran) : vers le haut si la ligne est sous le dock, vers le bas sinon.
         // Rapide et sans appui préalable : un départ lent valait un toucher sur le bouton sous le doigt, qui s'ouvrait
@@ -168,16 +190,18 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     XCTAssertTrue(reached, "élément introuvable après défilement", file: file, line: line)
   }
 
-  /// 0 : la ligne est entière entre la barre de navigation et le dock (ou le pied « Faire les courses » des menus, ou
-  /// la barre d'onglets, #212) ; 1 : à faire monter ; -1 : à faire descendre.
+  /// 0 : la cible est dégagée entre la navigation et les contrôles flottants (saisie, création, courses, onglets).
+  /// Les cartes de plat et les cibles trop hautes sont visées au centre. Les autres doivent tenir en entier.
+  /// 1 : à faire monter ; -1 : à faire descendre.
   @MainActor
   private static func position(of element: XCUIElement, in app: XCUIApplication) -> Int {
     let frame = element.frame
     let bar = app.navigationBars.firstMatch
     let top = bar.exists ? bar.frame.maxY : 0
-    var dock = ["shoppingEntry", "quickEntry", "undoMessage", "allChecked", "menusShopping"].compactMap {
-      id -> CGFloat? in
-      let item = app.descendants(matching: .any).matching(identifier: id).firstMatch
+    // Une seule recherche : en CI, chaque contrôle absent coûtait jusqu’à deux secondes par appui.
+    let ids = ["shoppingEntry", "quickEntry", "undoMessage", "allChecked", "menusShopping", "newList"]
+    let controls = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ids))
+    var dock = controls.allElementsBoundByAccessibilityElement.compactMap { item -> CGFloat? in
       guard item.exists && item.isHittable else { return nil }
       // « Annuler » peut expirer entre le contrôle de visibilité et la lecture du cadre (CI iOS 18,
       // run 49076040686). Une lecture d'instantané peut échouer sans faire échouer le test : ce pied a disparu.
@@ -187,11 +211,9 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     let tabBar = app.tabBars.firstMatch
     if tabBar.exists && tabBar.isHittable { dock.append(tabBar.frame.minY) }
     let bottom = (dock.min() ?? app.frame.maxY) - 8
-    // En AX5, la carte du plat peut dépasser la zone libre entre les barres. Pour ouvrir la recette,
-    // seul le centre de ce bouton doit être dégagé. Les lignes de courses restent vérifiées en entier.
-    let dish = element.identifier.hasPrefix("menusDish.")
-    if (dish ? frame.midY : frame.minY) < top { return -1 }
-    if (dish ? frame.midY : frame.maxY) > bottom || !element.isHittable { return 1 }
+    let useCenter = element.identifier.hasPrefix("menusDish.") || frame.height > bottom - top
+    if (useCenter ? frame.midY : frame.minY) < top { return -1 }
+    if (useCenter ? frame.midY : frame.maxY) > bottom || !element.isHittable { return 1 }
     return 0
   }
 
@@ -297,10 +319,9 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     if dark { app.launchEnvironment["PARCOURSES_TEST_COLOR_SCHEME"] = "dark" }
     app.launchArguments += arguments
     app.launch()
+    openTab("Listes", in: app)
     beforeShopping(app)
-    let list = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Courses de la semaine")).firstMatch
-    reveal(list, in: app)
-    tap(list, until: app.descendants(matching: .any)["itemList"])
+    openDirectoryList("Courses de la semaine", in: app)
     reveal(app.buttons["startShopping"], in: app)
     tap(app.buttons["startShopping"], until: app.buttons["confirmProposal"])
     tap(app.buttons["confirmProposal"], until: app.buttons["finish"])

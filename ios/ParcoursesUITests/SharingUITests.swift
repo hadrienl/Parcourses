@@ -22,10 +22,7 @@ nonisolated final class SharingUITests: ParcoursesUITestCase {
   /// Ligne de la liste partagée dans Mes listes, une fois descendue.
   @MainActor
   private func openSharedList(_ app: XCUIApplication) {
-    let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Courses de la semaine")).firstMatch
-    reveal(row, in: app)
-    row.tap()
-    XCTAssertTrue(app.descendants(matching: .any)["itemList"].waitForExistence(timeout: 10))
+    openDirectoryList("Courses de la semaine", in: app)
   }
 
   @MainActor

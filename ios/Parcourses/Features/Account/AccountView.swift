@@ -1,10 +1,13 @@
 import SwiftUI
 
 /// Écran Compte d'un compte e-mail (#108 ; maquette `sharing-v1.html`, écran 4 « Compte »), ouvert par la pastille de
-/// l'écran Listes : adresse, prénom modifiable, Se déconnecter, Supprimer mes données. Un compte anonyme n'a pas cet
-/// écran : son bouton ouvre la connexion. Android : `AccountScreen`.
+/// l'écran Listes ou l’onglet Compte : adresse, prénom modifiable, déconnexion et suppression.
+/// Un compte anonyme trouve la connexion dans cet onglet. Android : `AccountScreen`.
 struct AccountView: View {
+  private let theme = ListSurfaceTheme.market
   let account: AccountSession
+  var isTab = false
+  var onBlockingChange: (Bool) -> Void = { _ in }
   @Environment(\.dismiss) private var dismiss
   /// Absent dans les aperçus et les tests sans app : la section « Vos données » est alors masquée.
   @Environment(AccountDeletion.self) private var deletion: AccountDeletion?
@@ -17,18 +20,22 @@ struct AccountView: View {
   @State private var preparesSignOut = false
 
   var body: some View {
+    surface.marketListSurface()
+  }
+
+  private var surface: some View {
     NavigationStack {
       List {
         // Changement de compte bloqué par une purge qui échoue toujours (#129) : en tête, avant tout le reste.
         if account.isSwitchBlocked {
-          SwitchBlockedSection(account: account)
+          SwitchBlockedSection(account: account).kitchenRow()
         }
         if account.needsSignIn, !account.isSignOutPending {
           Section {
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
               Image(systemName: "key").accessibilityHidden(true)
               Text("Reconnectez-vous pour synchroniser.")
-            }
+            }.foregroundStyle(theme.ink)
             Button {
               prompts.signIn = account.makeLink()
             } label: {
@@ -36,7 +43,7 @@ struct AccountView: View {
             }
             .disabled(isBlocking)
             .accessibilityIdentifier("accountReconnect")
-          }
+          }.kitchenRow()
         }
         Section {
           emailRow
@@ -46,29 +53,36 @@ struct AccountView: View {
           HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
             Image(systemName: "lock").accessibilityHidden(true)
             Text("Votre adresse ne sert qu'à vous connecter. Les membres de vos listes voient votre prénom.")
+              .fixedSize(horizontal: false, vertical: true)
           }
           .font(.footnote)
-          .foregroundStyle(Palette.inkMuted)
-        }
+          .foregroundStyle(theme.inkMuted)
+          .padding(.vertical, Space.xs)
+        }.kitchenRow()
         if !account.needsSignIn {
           Section {
             signOutButton
-          }
+          }.kitchenRow()
         }
         if let deletion {
           YourDataSection(deletion: deletion, isEmailAccount: true, isBlocked: isBlocking) {
             interruptsShopping = deletion.interruptsShopping
             confirmsDeletion = true
-          }
+          }.kitchenRow()
         }
+        if isTab { Section { AccountAboutLink() }.kitchenRow() }
       }
+      .font(.body)
+      .ticketBackground()
       .navigationTitle("Compte")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("OK") { dismiss() }
-            .disabled(isBlocking)
-            .accessibilityIdentifier("closeAccount")
+        if !isTab {
+          ToolbarItem(placement: .confirmationAction) {
+            Button("OK") { dismiss() }
+              .disabled(isBlocking)
+              .accessibilityIdentifier("closeAccount")
+          }
         }
       }
       .accountDeletionConfirmation(
@@ -78,27 +92,30 @@ struct AccountView: View {
           interruptsShopping: interruptsShopping))
     }
     // Le message de fin suit le type de compte noté dans le drapeau de suppression (#122), pas `account.kind`, purgé.
-    .accountDeletionPresentation(deletion)
+    .accountDeletionPresentation(deletion, isHidden: isTab)
     .accountPrompts($prompts, account: account)
-    .signOutFailurePresentation(account)
+    .signOutFailurePresentation(account, isHidden: isTab)
     .overlay {
-      if account.isSigningOut { SignOutVeil() }
+      if account.isSigningOut, !isTab { SignOutVeil() }
     }
     // Une fois la requête partie, et tant qu'un doute attend « Réessayer » ou « Annuler », la feuille reste ouverte.
     .interactiveDismissDisabled(isBlocking)
+    .onChange(of: isBlocking, initial: true) { _, blocked in if isTab { onBlockingChange(blocked) } }
+    .onDisappear { if isTab { onBlockingChange(false) } }
     // Prénom relu sur le serveur à l'ouverture, comme le faisait À propos.
     .task { await account.refresh() }
     // Plus de compte e-mail (déconnexion achevée, « Continuer sans compte ») : rien à montrer ici.
     .onChange(of: account.kind) { _, kind in
-      if kind != .email, !isBlocking { dismiss() }
+      if !isTab, kind != .email, !isBlocking { dismiss() }
     }
   }
 
   /// Adresse en lecture, coupée n'importe où aux grandes tailles de texte (maquette, écran 4).
   private var emailRow: some View {
     VStack(alignment: .leading, spacing: 2) {
-      Text("Adresse e-mail").font(.footnote).foregroundStyle(Palette.inkMuted)
+      Text("Adresse e-mail").font(.footnote).foregroundStyle(theme.inkMuted)
       Text(account.email ?? "—")
+        .foregroundStyle(theme.ink)
         .fixedSize(horizontal: false, vertical: true)
         .textSelection(.enabled)
     }
@@ -114,11 +131,11 @@ struct AccountView: View {
     } label: {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
-          Text("Prénom").font(.footnote).foregroundStyle(Palette.inkMuted)
-          Text(account.displayName ?? "Ajouter un prénom").foregroundStyle(Palette.ink)
+          Text("Prénom").font(.footnote).foregroundStyle(theme.inkMuted)
+          Text(account.displayName ?? "Ajouter un prénom").foregroundStyle(theme.ink)
         }
         Spacer()
-        Image(systemName: "pencil").foregroundStyle(Palette.accent).accessibilityHidden(true)
+        Image(systemName: "pencil").foregroundStyle(theme.accent).accessibilityHidden(true)
       }
       .frame(minHeight: TicketMetrics.rowMin)
       .contentShape(Rectangle())

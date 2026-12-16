@@ -27,13 +27,19 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
 
 ## Navigation basse (#212)
 
-- Racine `RootView` (`App/RootView.swift`) : `TabView` à quatre onglets `AppTab` (Aujourd'hui · Menus · Recettes ·
-  Listes), une pile par onglet. `AppNavigation` (`App/AppNavigation.swift`) porte l'onglet choisi, les piles (en
+- Racine `RootView` (`App/RootView.swift`) : `TabView` à cinq onglets `AppTab` (Aujourd'hui · Menus · Recettes ·
+  Listes · Compte), une pile par onglet. `AppNavigation` (`App/AppNavigation.swift`) porte l'onglet choisi, les piles (en
   identifiants) et les renvois de l'accueil : `openList`, `openInvitations`, `openWeek`, `openDay`, `cook`. Un seul
   `MenusModel` pour l'accueil, Menus et le carnet.
-- Choix du magasin, mode courses (plein écran, sans barre d'onglets), carte d'un lien d'invitation, Compte et À propos
-  sont présentés une fois, par la racine. Boutons Compte et À propos en tête de chaque onglet : `rootChrome()`
-  (`App/RootChrome.swift`).
+- Choix du magasin, mode courses (plein écran, sans barre d'onglets), carte d'un lien d'invitation et raccourcis du compte
+  sont présentés une fois par la racine. L’onglet Compte réutilise `AccountView` pour un compte e-mail et donne
+  accès à la connexion sinon ; À propos est poussé dans sa pile, avec tous ses contenus et actions. Le bouton ⓘ
+  disparaît, les raccourcis compte/connexion en tête des autres onglets restent (`RootChrome.swift`).
+- Les actions flottantes d’Aujourd’hui/Listes, de Menus et de la saisie de liste utilisent `floatingActionBar` :
+  `safeAreaBar` sur iOS 26+, `safeAreaInset` sur iOS 18. Aucun aplat ne masque le contenu sous les contrôles ni sous les
+  onglets ; les marges de fin restent calculées par la zone sûre. Actions en verre teinté interactif, matériau sur
+  iOS 18, aplat avec Réduire la transparence ou Contraste augmenté. `FloatingControlsUITests` vérifie la fin de contenu
+  et l’utilisation des contrôles en normal, AX5 et transparence réduite.
 - La recette en cuisine reste une feuille, qui couvre la barre d'onglets ; le clavier la couvre aussi.
 - Conception `docs/design/212-bottom-navigation.md`, maquette `design/212-navigation-basse.html`. Tests
   `AppNavigationTests`, `RootTabsUITests` ; aide `openTab(_:in:)` de `ParcoursesUITestCase`.
@@ -226,7 +232,7 @@ Le constat n'a pas été reproduit. Aucune étape n'attend 60 s et le message n'
 
 La cause la plus probable reste un état propre au simulateur supprimé : c'est une hypothèse, pas une cause démontrée. Sur la durée mesurée de `testShoppingJourney`, rien n'empêche la CI de passer à iOS 27, que `scripts/simulator.sh latest` prendra dès que le runner le proposera. Suite UI complète en CI sur `xcode-27` (20/11/2026, simulateur iOS 27.2) : 1,27 fois plus lente que sur iOS 26.5, sans attente de 60 s ni message « App animations complete notification not received ». Trois écarts propres à iOS 27, traités :
 
-- L'audit de contraste signale le bouton système « OK » des feuilles À propos, Compte et adresse du support (déjà constaté pendant #108). Son texte est pourtant à 7,9:1 en clair et 4,9:1 en sombre sur les captures : exception « 1 bis » de `ParcoursesAccessibilityUITests`, bornée à ces boutons et à iOS 27.
+- L'audit de contraste signale le bouton système « OK » des feuilles Compte et adresse du support (déjà constaté pendant #108). Son texte est pourtant à 7,9:1 en clair et 4,9:1 en sombre sur les captures : exception « 1 bis » de `ParcoursesAccessibilityUITests`, bornée à ces boutons et à iOS 27.
 - Sur iOS 27.2 seulement (pas sur 27.0), l'audit de la feuille « articles restants », à mi-hauteur, signale un texte non localisé : la liste du mode courses et son compteur, visibles sous le voile, comme pour le panneau de l'article (2 quater). Exception « 2 sexies », bornée à cet écran, à la taille par défaut, à iOS 27 et à un constat.
 - L'alerte « La déconnexion n'a pas abouti. » ne revenait pas toujours après « Réessayer » : une purge qui échoue tout de suite la représentait pendant sa fermeture, ce qu'iOS 27 abandonne. La nouvelle tentative part une seconde après l'appui, et l'alerte reste masquée jusqu'au rendu qui suit son résultat (`SignOutFailurePresentation`).
 
