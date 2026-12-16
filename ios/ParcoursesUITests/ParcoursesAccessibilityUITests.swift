@@ -438,23 +438,42 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let size: CGSize
     var text: String?
 
+    @MainActor
+    init(_ issue: XCUIAccessibilityAuditIssue, summary: String) {
+      let element = issue.element
+      let type = element?.elementType
+      let identifier = element?.identifier ?? ""
+      let frame = element?.frame ?? .zero
+      let place = type.map { "\($0.rawValue) \(identifier) \(frame)" } ?? "écran"
+      message = "\(summary) [\(place)] — \(issue.detailedDescription)"
+      self.element = element
+      self.type = type
+      self.identifier = identifier
+      size = frame.size
+    }
+
     /// Même texte d'une mesure à l'autre. La position ne compte pas : la taille changée à chaud peut laisser la liste
-    /// défilée autrement. Dans le doute (élément non localisé), les deux problèmes sont tenus pour le même.
-    func matches(_ other: Problem) -> Bool {
+    /// défilée autrement. Dans le doute, les deux problèmes sont tenus pour le même : élément non localisé, libellé
+    /// illisible, ou libellé différent sur un texte de même taille, qui a pu changer entre les mesures. Ce dernier cas
+    /// est exclu si l'autre libellé était déjà signalé à la première mesure (`firstTexts`) : c'est un autre texte.
+    func matches(_ other: Problem, firstTexts: Set<String>) -> Bool {
       guard type != nil, other.type != nil else { return true }
       guard type == other.type, identifier == other.identifier else { return false }
-      if let text, !text.isEmpty, text == other.text { return true }
-      return abs(size.width - other.size.width) <= 1 && abs(size.height - other.size.height) <= 1
+      guard let text, !text.isEmpty, let otherText = other.text, !otherText.isEmpty else { return true }
+      if text == otherText || !identifier.isEmpty { return true }
+      return !firstTexts.contains(otherText) && abs(size.width - other.size.width) <= 1
+        && abs(size.height - other.size.height) <= 1
     }
   }
 
   /// Pause avant la seconde mesure du Dynamic Type : l'app finit d'appliquer la taille de texte remise en place.
   private static let confirmationPause: TimeInterval = 2
 
-  /// Seconde mesure de la passe Dynamic Type (#244), une seule, quand la première signale des textes : seuls ceux
-  /// signalés les deux fois restent. Quand l'app est lente, l'audit signale presque tous les textes d'un écran qui
-  /// suivent pourtant Dynamic Type ; un texte à taille fixe, lui, l'est à chaque mesure. Si la seconde mesure n'aboutit
-  /// pas, les problèmes de la première restent bloquants.
+  /// Seconde mesure de la passe Dynamic Type (#244), une seule, quand la première signale des textes. Quand l'app est
+  /// lente, l'audit signale presque tous les textes d'un écran qui suivent pourtant Dynamic Type ; un texte à taille
+  /// fixe, lui, l'est à chaque mesure. Un texte n'est levé que s'il a été mesuré de nouveau sans être signalé. Il reste
+  /// bloquant s'il est signalé, même sous une exception (le défilement a pu le passer sous la barre de navigation),
+  /// s'il est introuvable ou hors de l'écran, donc non mesuré, ou si la seconde mesure n'aboutit pas.
   @MainActor
   private static func confirmDynamicType(
     _ first: [Problem], _ app: XCUIApplication, _ screen: String, state: Screen, delay: String
@@ -467,22 +486,39 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         return problem
       }
     }
-    let list = { (problems: [Problem]) in
-      problems.map { "« \($0.text ?? "?") » \($0.identifier)" }.joined(separator: " ; ")
-    }
-    let before = read(first)
+    let name = { (problem: Problem) in "« \(problem.text ?? "?") » \(problem.identifier)" }
     // Par `%@` : un texte de l'app peut contenir « % ».
     let log = { (message: String) in NSLog("%@", "AUDIT-SECONDE-MESURE[\(screen)] \(message)") }
-    log("première mesure, \(delay), \(before.count) texte(s) : \(list(before))")
+    let before = read(first)
+    log("première mesure, \(delay), \(before.count) texte(s) : \(before.map(name).joined(separator: " ; "))")
     Thread.sleep(forTimeInterval: confirmationPause)
     let start = Date.now
     do {
-      let result = try auditPass(app, .dynamicType, screen: state, cutLineQuota: 0, veiledTextQuota: 0)
+      let result = try auditPass(
+        app, .dynamicType, screen: state, cutLineQuota: 0, veiledTextQuota: 0, locatesExceptions: true)
       let duration = String(format: "%.1f s", Date.now.timeIntervalSince(start))
-      let confirmed = read(result.problems).filter { problem in before.contains { $0.matches(problem) } }
+      for exception in result.exceptions { log("exception à la seconde mesure : \(exception)") }
+      let after = read(result.problems + result.excepted)
+      let firstTexts = Set(before.compactMap(\.text))
+      var confirmed: [Problem] = []
+      for problem in before {
+        let verdict: String
+        if after.contains(where: { problem.matches($0, firstTexts: firstTexts) }) {
+          verdict = "confirmé"
+        } else if let frame = (try? problem.element?.snapshot())?.frame, !frame.isEmpty, frame.maxY > 0,
+          frame.minY < state.bottom
+        {
+          log("levé : \(name(problem)) \(problem.message)")
+          continue
+        } else {
+          verdict = "non mesuré, retenu"
+        }
+        log("\(verdict) : \(name(problem))")
+        confirmed.append(problem)
+      }
       log(
-        "seconde mesure, \(duration), \(result.problems.count) texte(s), "
-          + "\(confirmed.count) confirmé(s) : \(list(confirmed))")
+        "seconde mesure, \(duration), \(result.problems.count) texte(s), \(result.exceptions.count) exception(s), "
+          + "\(confirmed.count) retenu(s) sur \(before.count)")
       return confirmed
     } catch {
       log("seconde mesure impossible, première mesure retenue : \(error)")
@@ -491,15 +527,17 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   }
 
   /// Une passe d'audit : problèmes bloquants, exceptions retenues, quota de lignes coupées restant, et temps écoulé
-  /// avant le premier signalement, exception comprise.
+  /// avant le premier signalement, exception comprise. `locatesExceptions` : rend aussi les éléments des exceptions.
   @MainActor
   private static func auditPass(
     _ app: XCUIApplication, _ types: XCUIAccessibilityAuditType, screen: Screen, cutLineQuota: Int,
-    veiledTextQuota: Int
+    veiledTextQuota: Int, locatesExceptions: Bool = false
   ) throws -> (
-    problems: [Problem], exceptions: [String], cutLineQuota: Int, veiledTextQuota: Int, firstIssue: TimeInterval?
+    problems: [Problem], exceptions: [String], excepted: [Problem], cutLineQuota: Int, veiledTextQuota: Int,
+    firstIssue: TimeInterval?
   ) {
     var problems: [Problem] = []
+    var excepted: [Problem] = []
     var exceptions: [String] = []
     var quota = cutLineQuota
     var veiled = veiledTextQuota
@@ -512,6 +550,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       switch exception(for: issue, screen: screen) {
       case .known(let reason):
         exceptions.append("\(reason) — \(summary)")
+        if locatesExceptions { excepted.append(Problem(issue, summary: summary)) }
         return true
       case .cutLine where quota > 0:
         quota -= 1
@@ -534,19 +573,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         return true
       case .cutLine, .veiledText, nil:
         // Pas de `label` : le lire résoudrait l'élément pendant l'audit, ce qui le bloque.
-        let element = issue.element
-        let type = element?.elementType
-        let identifier = element?.identifier ?? ""
-        let frame = element?.frame ?? .zero
-        let place = type.map { "\($0.rawValue) \(identifier) \(frame)" } ?? "écran"
-        problems.append(
-          Problem(
-            message: "\(summary) [\(place)] — \(issue.detailedDescription)", element: element, type: type,
-            identifier: identifier, size: frame.size))
+        problems.append(Problem(issue, summary: summary))
         return true
       }
     }
-    return (problems, exceptions, quota, veiled, firstIssue)
+    return (problems, exceptions, excepted, quota, veiled, firstIssue)
   }
 
   /// Audit complet d'un écran. Les problèmes sont réunis puis consignés après l'audit, pas depuis son gestionnaire :
