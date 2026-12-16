@@ -1,5 +1,7 @@
 package fr.parcourses.app
 
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
@@ -346,17 +349,28 @@ internal fun RecipeView.stepItemIndex(step: Int) = ingredients.size + ROWS_BEFOR
 
 internal fun RecipeView.finishItemIndex() = stepItemIndex(steps.size)
 
-/** Fait apparaître la nouvelle étape en cours si elle est hors de l'écran ; saut direct en mouvement réduit. */
+/**
+ * Fait apparaître la ligne [target], nouvelle étape en cours ou fin de recette ; saut direct en mouvement réduit.
+ * Mesurée une fois la coche affichée : le minuteur qui s'ouvre sous l'étape cochée (#229) la pousse vers le bas. Une
+ * ligne en partie visible ne défile que du nécessaire, pour garder ce minuteur à l'écran.
+ */
 private suspend fun LazyListState.bringIntoView(
     target: Int,
     reducedMotion: Boolean,
 ) {
-    val visible = layoutInfo.visibleItemsInfo
-    val fully =
-        visible.any {
-            it.index == target && it.offset >= layoutInfo.viewportStartOffset &&
-                it.offset + it.size <= layoutInfo.viewportEndOffset
-        }
-    if (fully) return
-    if (reducedMotion) scrollToItem(target) else animateScrollToItem(target)
+    repeat(FRAMES_TO_LAYOUT) { withFrameNanos {} }
+    val row = layoutInfo.visibleItemsInfo.find { it.index == target }
+    if (row == null) {
+        if (reducedMotion) scrollToItem(target) else animateScrollToItem(target)
+        return
+    }
+    val above = row.offset - layoutInfo.viewportStartOffset
+    val below = row.offset + row.size - (layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding)
+    // Ligne plus haute que l'écran : son début d'abord.
+    val delta = if (above < 0) above else below.coerceIn(0, above)
+    if (delta == 0) return
+    if (reducedMotion) scrollBy(delta.toFloat()) else animateScrollBy(delta.toFloat())
 }
+
+/** La première image recompose et mesure la liste, la seconde la lit. */
+private const val FRAMES_TO_LAYOUT = 2

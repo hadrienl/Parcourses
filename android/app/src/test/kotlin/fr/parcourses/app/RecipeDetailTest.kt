@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -303,6 +304,21 @@ class RecipeDetailTest {
         scrollTo("recipe_timer_1")
         rule.onNodeWithTag("recipe_timer_1").performClick()
         step(0).assertIsOn()
+    }
+
+    /** Le minuteur s'ouvre au-dessus de l'étape suivante et la pousse : les deux restent à l'écran. */
+    @Test
+    fun aStartedTimerDoesNotPushTheCurrentStepOutOfSight() {
+        entry = entry(1, first = "Enfourner 45 min.")
+        show()
+        // L'étape 2 affleure tout juste au-dessus de la barre.
+        scrollTo(recipeStepTag(1))
+        rule.onNodeWithText("Étape faite").performClick()
+        rule.waitForIdle()
+        val bar = rule.onNodeWithText("Étape faite").getUnclippedBoundsInRoot().top
+        val step = rule.onNodeWithTag(recipeStepTag(1)).getUnclippedBoundsInRoot().bottom
+        assertTrue("étape $step sous la barre $bar", step <= bar)
+        rule.onNodeWithTag("recipe_timer_1").assertIsDisplayed()
     }
 
     @Test
