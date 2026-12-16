@@ -3,6 +3,7 @@ package fr.parcourses.feature.lists
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -138,11 +139,15 @@ private fun LazyListScope.notices(
     menus: MenusUi,
     onRetry: () -> Unit,
 ) {
-    if (menus.offline) item(key = "offline") { Notice("Hors connexion · dernière version reçue") }
-    menus.error?.let { message ->
-        item(key = "error") {
-            Notice(message)
-            TextButton(onClick = onRetry) { Text("Réessayer", color = Kitchen.colors.accent) }
+    // Toujours présent, même vide : la liste reste calée sur son premier élément, et un avis (ou une invitation) qui
+    // arrive ensuite s'insérerait au-dessus, hors de l'écran.
+    item(key = "notices") {
+        Column {
+            if (menus.offline) Notice("Hors connexion · dernière version reçue")
+            menus.error?.let { message ->
+                Notice(message)
+                TextButton(onClick = onRetry) { Text("Réessayer", color = Kitchen.colors.accent) }
+            }
         }
     }
 }

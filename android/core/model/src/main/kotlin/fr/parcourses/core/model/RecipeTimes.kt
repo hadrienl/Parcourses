@@ -219,8 +219,10 @@ object RecipeStart {
         entries: List<Entry>,
     ): Banner? {
         val notices = if (day < today) emptyList() else startsToday(day, entries)
-        if (notices.isEmpty()) return null
-        if (day == today) return Banner("À lancer aujourd'hui", notices.map { Banner.Line(it.entryId, it.banner) })
+        if (notices.isEmpty() || day == today) {
+            val lines = notices.map { Banner.Line(it.entryId, it.banner) }
+            return Banner("À lancer aujourd'hui", lines).takeIf { lines.isNotEmpty() }
+        }
         val starting = notices.map { it.entryId }.toSet()
         val lines =
             entries.filter { it.entryId in starting }.map { entry ->

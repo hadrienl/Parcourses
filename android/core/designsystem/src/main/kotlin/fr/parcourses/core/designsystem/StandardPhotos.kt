@@ -197,7 +197,7 @@ object DishPhotos {
             .toList()
 
     /**
-     * Lit le catalogue et décode les photos des vignettes de l'accueil et des menus, à leurs tailles. À appeler hors du fil
+     * Lit le catalogue et décode les photos des vignettes de l'accueil et des menus. À appeler hors du fil
      * principal avant d'afficher les plats : la composition trouve alors tout en mémoire.
      */
     fun prepare(

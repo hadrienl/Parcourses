@@ -5,6 +5,15 @@ import fr.parcourses.feature.lists.HomeSummary
 import fr.parcourses.feature.lists.MenuWeek
 import java.time.LocalDate
 
+/** Sorties de l'écran Menus. */
+internal class MenusNavigation(
+    val onBack: () -> Unit,
+    val onDay: (String) -> Unit,
+    /** Ouvre la recette du plat, par son identifiant. */
+    val onCook: (String) -> Unit,
+    val onOpenList: (String) -> Unit,
+)
+
 // Écrans des menus dans la pile (#226). Mêmes règles qu'iOS (`AppNavigation`).
 
 /** « Menus » depuis l'accueil : la semaine de [today]. Rien si l'accueil n'est plus au sommet (double appui). */
@@ -19,11 +28,11 @@ internal fun MutableList<NavKey>.openMenus(today: LocalDate): Boolean {
  * Menus, par-dessus la semaine affichée. Rien depuis un autre écran.
  */
 internal fun MutableList<NavKey>.openMenuDay(day: String): Boolean {
-    val date = MenuWeek.date(day) ?: return false
-    if (lastOrNull() == Route.Lists) openMenus(date)
-    if (lastOrNull() !is Route.Menus) return false
-    add(Route.MenuDay(day))
-    return true
+    val date = MenuWeek.date(day)
+    if (date != null && lastOrNull() == Route.Lists) openMenus(date)
+    val opens = date != null && lastOrNull() is Route.Menus
+    if (opens) add(Route.MenuDay(day))
+    return opens
 }
 
 /** Liste ouverte depuis l'écran Menus : elle prend sa place, Retour ramène à l'accueil. */

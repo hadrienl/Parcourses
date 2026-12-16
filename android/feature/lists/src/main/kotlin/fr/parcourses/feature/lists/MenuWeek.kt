@@ -21,8 +21,10 @@ data class MenuDay(
 
 /**
  * Semaines de l'écran Menus, du lundi au dimanche (comme la bande de l'accueil), et textes des jours. Fonctions pures,
- * mêmes noms et mêmes règles qu'iOS (`MenuWeek`). `next` et `upNextTitle`, pour la fin de recette, viennent avec la PR C.
+ * mêmes noms et mêmes règles qu'iOS (`MenuWeek`), donc réunies ici malgré leur nombre. `next` et `upNextTitle`, pour
+ * la fin de recette, viennent avec la PR C.
  */
+@Suppress("TooManyFunctions")
 object MenuWeek {
     const val DAYS = 7L
 

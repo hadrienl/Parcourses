@@ -30,8 +30,9 @@ import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.model.RecipeStart
 
 /**
- * Plats à lancer le jour affiché (#225), sur l'accueil et en tête de la vue jour : « Pour demain : Bœuf mariné, à lancer
- * ce soir » aujourd'hui, « Pour vendredi : Bœuf mariné » un jour à venir. Un appui ouvre la recette. Même nom qu'iOS.
+ * Plats à lancer le jour affiché (#225), sur l'accueil et en tête de la vue jour : « Pour demain : Bœuf mariné, à
+ * lancer ce soir » aujourd'hui, « Pour vendredi : Bœuf mariné » un jour à venir. Un appui ouvre la
+ * recette. Même nom qu'iOS.
  */
 @Composable
 fun RecipeStartBanner(

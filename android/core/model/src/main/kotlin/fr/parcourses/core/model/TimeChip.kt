@@ -1,5 +1,7 @@
 package fr.parcourses.core.model
 
+import fr.parcourses.core.model.RecipeDuration.spoken
+import fr.parcourses.core.model.RecipeDuration.text
 import fr.parcourses.core.model.TimeChip.Kind
 
 /** Puce de temps : texte affiché, texte lu par TalkBack, mise en avant (total). */
@@ -19,20 +21,20 @@ data class TimeChip(
 fun RecipeTimes.chips(): List<TimeChip> =
     buildList {
         totalMinutes?.let {
-            add(TimeChip("À table en ${RecipeDuration.text(it)}", "À table en ${RecipeDuration.spoken(it)}", Kind.Total, true))
+            add(TimeChip("À table en ${text(it)}", "À table en ${spoken(it)}", Kind.Total, true))
         }
         prepMinutes?.let {
-            add(TimeChip("Prép. ${RecipeDuration.text(it)}", "Préparation ${RecipeDuration.spoken(it)}", Kind.Preparation))
+            add(TimeChip("Prép. ${text(it)}", "Préparation ${spoken(it)}", Kind.Preparation))
         }
         cookMinutes?.let {
             if (it == 0) {
                 add(TimeChip("Sans cuisson", "Sans cuisson", Kind.Cooking))
             } else {
-                add(TimeChip("Cuisson ${RecipeDuration.text(it)}", "Cuisson ${RecipeDuration.spoken(it)}", Kind.Cooking))
+                add(TimeChip("Cuisson ${text(it)}", "Cuisson ${spoken(it)}", Kind.Cooking))
             }
         }
         waitMinutes?.let {
-            add(TimeChip("Attente ${RecipeDuration.text(it)}", "Attente ${RecipeDuration.spoken(it)}", Kind.Waiting))
+            add(TimeChip("Attente ${text(it)}", "Attente ${spoken(it)}", Kind.Waiting))
         }
         startDaysBefore?.let(RecipeStart::startLabel)?.let { add(TimeChip(it, it, Kind.StartAhead, true)) }
     }

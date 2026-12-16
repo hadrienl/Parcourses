@@ -28,15 +28,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.LocalDate
 
-/** Sorties de l'écran Menus. */
-internal class MenusNavigation(
-    val onBack: () -> Unit,
-    val onDay: (String) -> Unit,
-    /** Ouvre la recette du plat, par son identifiant. */
-    val onCook: (String) -> Unit,
-    val onOpenList: (String) -> Unit,
-)
-
 /**
  * Écran Menus : consultation, partage et courses ; les plats restent édités par l'agent. [state] est partagé avec
  * l'accueil (#226) : même calendrier choisi, mêmes données. [week] : lundi affiché à l'ouverture.
