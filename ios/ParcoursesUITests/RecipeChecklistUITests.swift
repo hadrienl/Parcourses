@@ -63,7 +63,9 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
   /// feuille jusqu'à 863 pt), « Recommencer » de la carte de fin restait à 862–906 pt et l'appui tombait hors de la
   /// feuille (run 48417395874, tentative 3). En cuisine, la limite est le haut de la barre basse « Précédente » /
   /// « Étape faite » (#202), qui reçoit les touches : sur iOS 18, une étape restée dessous n'était pas cochée par
-  /// l'appui (run 48983678678).
+  /// l'appui (run 48983678678). Glissé de la distance manquante, doigt tenu à l'arrivée pour couper l'élan : un
+  /// balayage entier faisait passer une étape haute (AX5) sous la barre de navigation, qui recevait l'appui, et la
+  /// liste revenait en haut sans cocher l'étape (run 49636300451, iOS 27.2).
   @MainActor
   private func revealInSheet(_ element: XCUIElement, in app: XCUIApplication) {
     reveal(element, in: app)
@@ -73,7 +75,11 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     let barTop = bar.map(\.frame.minY).min().map { $0 - Self.stepBarPadding }
     let bottom = min(sheet.frame.maxY, barTop ?? .infinity)
     for _ in 0..<6 where sheet.exists && element.frame.maxY > bottom - 8 {
-      sheet.swipeUp(velocity: .slow)
+      // 12 pt de plus : le défilement ne part qu'après une dizaine de points. Au plus 40 % de la feuille par geste.
+      let distance = min(element.frame.maxY - (bottom - 8) + 12, sheet.frame.height * 0.4)
+      let from = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+      let to = from.withOffset(CGVector(dx: 0, dy: -max(distance, 24)))
+      from.press(forDuration: 0, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0.3)
     }
     XCTAssertLessThanOrEqual(element.frame.maxY, bottom, "élément sous la barre basse ou le bas de la feuille")
   }
