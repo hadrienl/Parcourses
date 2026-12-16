@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 
 nonisolated struct MenuCalendar: Codable, Identifiable {
   let id: UUID
@@ -109,6 +110,8 @@ nonisolated struct MenuSnapshot: Codable {
   var error: String?
   var offline = false
   var busy = false
+  /// Minuteurs arrêtés par une modification du calendrier (#229), affichés jusqu'à leur lecture.
+  var stoppedTimers: [RecipeStoppedTimer] = []
   private let gateway: (any RemoteGateway)?
   private var account: UUID?
   private let synchronize: () async -> Void
@@ -160,7 +163,12 @@ nonisolated struct MenuSnapshot: Codable {
       UserDefaults.standard.set(data, forKey: "menus.cache.\(id)")
       // Instantané complet reçu : les coches des plats retirés du calendrier ne servent plus.
       let revisions = Dictionary(snapshot.entries.map { ($0.id, $0.currentRevision) }) { first, _ in first }
-      RecipeProgressStore(accountId: id).prune(keeping: Set(revisions.keys), revisions: revisions)
+      // Parts ou date changées : le minuteur d'une étape inchangée continue, les autres sont arrêtés et annoncés.
+      let steps = Dictionary(snapshot.entries.map { ($0.id, $0.recipe.recipeInstructions.map(\.text)) }) { first, _ in
+        first
+      }
+      announce(
+        RecipeProgressStore(accountId: id).prune(keeping: Set(revisions.keys), revisions: revisions, steps: steps))
       if !snapshot.calendars.contains(where: { $0.id == selected }) { selected = snapshot.calendars.first?.id }
       offline = false
     } catch {
@@ -174,9 +182,16 @@ nonisolated struct MenuSnapshot: Codable {
     }
   }
 
+  private func announce(_ stopped: [RecipeStoppedTimer]) {
+    guard !stopped.isEmpty else { return }
+    stoppedTimers += stopped
+    AccessibilityNotification.Announcement("Minuteur arrêté. " + stopped.map(\.message).joined(separator: " ")).post()
+  }
+
   private func loadCachedAccount(_ id: UUID) {
     guard account != id else { return }
     account = id
+    stoppedTimers = []
     let cached = UserDefaults.standard.data(forKey: "menus.cache.\(id)")
       .flatMap { try? JSONDecoder().decode(MenuSnapshot.self, from: $0) }
     // Sans cache, rien n'est encore connu de ce compte : ses rappels (#225) attendent la première réponse.

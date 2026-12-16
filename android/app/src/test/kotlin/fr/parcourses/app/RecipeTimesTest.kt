@@ -43,7 +43,7 @@ class RecipeTimesTest {
     @Test
     fun everyVectorFunctionIsKnown() {
         val functions = vectors().map { it.getValue("function").jsonPrimitive.content }.toSet()
-        assertEquals(setOf("durationText", "recipeTimes", "startsToday", "startReminders"), functions)
+        assertEquals(setOf("durationText", "recipeTimes", "startsToday", "startReminders", "stepDuration"), functions)
     }
 
     @Test
@@ -86,6 +86,10 @@ class RecipeTimesTest {
                     put("startDaysBefore", t.startDaysBefore)
                     put("startLabel", t.startDaysBefore?.let(RecipeStart::startLabel))
                 }
+            }
+
+            "stepDuration" -> {
+                JsonPrimitive(RecipeStepDuration.seconds(input.opt("timeRequired"), input.opt("text")!!))
             }
 
             "startsToday" -> {

@@ -1,7 +1,9 @@
 package fr.parcourses.app
 
+import android.Manifest
 import android.app.Application
 import android.content.Context
+import android.provider.Settings
 import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Clock
 import java.time.Instant
@@ -51,7 +54,7 @@ class RecipeDetailTest {
         RuntimeEnvironment.getApplication().getSharedPreferences("menus", Context.MODE_PRIVATE).also {
             it.edit().clear().commit()
         }
-    private val store = RecipeProgressStore(prefs, { "a" })
+    private var store = RecipeProgressStore(prefs, { "a" })
     private lateinit var view: View
     private var open by mutableStateOf(true)
     private var entry by mutableStateOf(entry(revision = 1))
@@ -138,14 +141,44 @@ class RecipeDetailTest {
             scrollTo("recipe_timer_$number")
             rule
                 .onNodeWithTag("recipe_timer_$number")
-                .assert(hasContentDescription("Minuteur de l’étape $number"))
-                .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))
-                .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+                .assert(hasContentDescription("Minuteur de l’étape $number, ", substring = true))
+                // Changés chaque seconde, ils feraient relire la barre en boucle par TalkBack.
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ProgressBarRangeInfo))
         }
 
         step(1).performClick()
         rule.onNodeWithTag("recipe_timer_2").assertDoesNotExist()
         assertEquals(mapOf(0 to baking), store.progressFor("e1", 1).stepTimers)
+    }
+
+    /** « Pas maintenant » pour le rappel de la veille (#225) n'empêche ni la question des minuteurs ni l'avertissement. */
+    @Test
+    @Config(sdk = [33])
+    fun deniedNotificationsAreAskedOnceForTimersThenShownUnderTheActiveTimer() {
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val asked = context.getSharedPreferences("recipe_start", Context.MODE_PRIVATE)
+        asked
+            .edit()
+            .clear()
+            .putBoolean("permissionAsked", true)
+            .commit()
+        store = RecipeProgressStore(prefs, { "a" }, notifications = RecipeStepNotifications(context))
+        entry = entry(1, first = "Enfourner 45 min.")
+        show()
+        step(0).performClick()
+        rule.onNodeWithText("Être prévenu à la fin ?").assertIsDisplayed()
+        rule.onNodeWithText("Pas maintenant").performClick()
+        assertTrue(asked.getBoolean(TIMER_ASKED, false))
+
+        scrollTo("recipe_timer_alerts_off_1")
+        rule.onNodeWithText("Notifications désactivées · Réglages").performClick()
+        val settings = shadowOf(context).nextStartedActivity
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, settings.action)
+        assertEquals(context.packageName, settings.getStringExtra(Settings.EXTRA_APP_PACKAGE))
+        step(0).performClick()
+        rule.onNodeWithText("Notifications désactivées · Réglages").assertDoesNotExist()
     }
 
     @Test

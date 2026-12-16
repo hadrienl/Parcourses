@@ -91,6 +91,8 @@ internal fun recipeStepTag(index: Int) = "recipe_step_$index"
 /** Durée du bandeau « Coches effacées · Annuler » (conception §4.2). */
 private const val UNDO_MILLIS = 5_000L
 
+private val TIMER_PADDING = Modifier.padding(horizontal = TicketDimens.spaceXs)
+
 private val UNITS =
     mapOf("GRM" to "g", "KGM" to "kg", "MLT" to "ml", "CLT" to "cl", "LTR" to "l", "C62" to "pièce(s)")
 
@@ -154,12 +156,14 @@ internal class RecipeCooking(
 ) {
     // Ouvrir la recette relit les coches ; une revision différente les efface.
     var progress by mutableStateOf(
-        store?.progressFor(recipe.entryId, recipe.revision) ?: RecipeProgress(recipe.entryId, recipe.revision),
+        store?.progressFor(recipe.entryId, recipe.revision, recipe.steps)
+            ?: RecipeProgress(recipe.entryId, recipe.revision),
     )
         private set
 
     val current get() = progress.currentStepIndex(recipe.steps.size)
     val finished get() = progress.isFinished(recipe.steps.size)
+    val timersNotify get() = store?.supportsTimerNotifications == true
 
     fun toggleIngredient(index: Int) {
         store?.let { progress = it.toggleIngredient(recipe.entryId, recipe.revision, index) }
@@ -170,10 +174,11 @@ internal class RecipeCooking(
         index: Int,
         notificationBody: String,
     ): Int {
-        val duration = recipe.steps.getOrNull(index)?.let { RecipeStepDuration.seconds(null, it) }
+        val step = recipe.steps.getOrNull(index).orEmpty()
+        val duration = RecipeStepDuration.seconds(null, step)
         store?.let {
             progress =
-                it.toggleStep(recipe.entryId, recipe.revision, index, duration, recipe.name, notificationBody)
+                it.toggleStep(recipe.entryId, recipe.revision, index, duration, recipe.name, notificationBody, step)
         }
         return current?.let(recipe::stepItemIndex) ?: recipe.finishItemIndex()
     }
@@ -274,6 +279,7 @@ private fun RecipeList(
     val stepsA11y = stringResource(R.string.recipe_steps_heading_a11y, progress.checkedSteps.size, recipe.steps.size)
     val ingredientsTitle = stringResource(R.string.recipe_ingredients)
     val stepsTitle = stringResource(R.string.recipe_steps)
+    val alertsOff = cooking.timersNotify && !stepAlertsEnabled()
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
@@ -309,9 +315,8 @@ private fun RecipeList(
                         onToggle = if (enabled) ({ toggleStep(index) }) else null,
                         modifier = Modifier.testTag(recipeStepTag(index)),
                     )
-                    val timer = progress.stepTimers[index]
-                    if (enabled && timer != null) {
-                        RecipeStepTimerBar(timer, index + 1, Modifier.padding(horizontal = TicketDimens.spaceXs))
+                    progress.stepTimers[index]?.takeIf { enabled }?.let { timer ->
+                        RecipeStepTimerBar(timer, index + 1, TIMER_PADDING, alertsOff)
                     }
                 }
             }

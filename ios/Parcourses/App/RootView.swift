@@ -37,6 +37,7 @@ struct RootView: View {
       Tab("Listes", systemImage: "list.bullet", value: AppTab.lists) { listsTab }
         .badge(sharing?.invitations.count ?? 0)
     }
+    .stoppedTimersBanner(menus)
     // Onglet choisi à l'accent « Marché » ; les écrans « ticket » (liste, invitations) reprennent le leur.
     .tint(Kitchen.accent)
     .environment(navigation)

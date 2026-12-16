@@ -1,5 +1,6 @@
 package fr.parcourses.app
 
+import fr.parcourses.core.model.RecipeDuration
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -9,14 +10,39 @@ import java.time.Instant
 import java.util.UUID
 import kotlin.math.ceil
 
+/** Durée du minuteur d'une étape ; règles et vecteurs : `shared/test-vectors/recipe-times/005-step-duration.json`. */
 internal object RecipeStepDuration {
     private val structured =
         Regex("""PT(?:[0-9]+(?:\.[0-9]+)?H)?(?:[0-9]+(?:\.[0-9]+)?M)?(?:[0-9]+(?:\.[0-9]+)?S)?""")
+
+    // Nombre collé à l'unité d'avant : « 1h30min » se lit « 1h 30min ».
+    private val glued = Regex("""([0-9]\h*(?:h|min))(?=[0-9])""")
     private val token =
         Regex("""(?<![\p{L}\p{N}.,+−-])([0-9]+)\h*(heures?|h|minutes?|mins?|secondes?|secs?|s)(?![\p{L}\p{N}])""")
-    private val rangePrefix = Regex("""[0-9]\h*(?:à|a|et|ou|[-–—/])\h*$""")
+
+    // Avant la durée : fourchette (« 5 à »), heure d'horloge (« à », « vers »), durée en lettres (« une heure et »).
+    private val misleadingPrefix =
+        Regex(
+            """(?:[0-9]\h*(?:à|a|et|ou|[-–—−/])|(?:^|[^\p{L}])(?:à|vers)|""" +
+                """\p{L}\h*(?:heures?|minutes?)(?:\h*et)?)\h*$""",
+        )
+
+    // « 30 » de « 1 h 30 » : deux chiffres, au plus 59, sans unité étrangère derrière.
+    private val trailingPart =
+        Regex(
+            """^\h*([0-5][0-9])(?![\p{L}\p{N}])(?![.,][0-9])""" +
+                """(?!\h*(?:[°º%×/½¼¾]|(?:x|fois|kg|g|mg|ml|cl|dl|l|cm|mm)(?!\p{L})))""",
+        )
+
+    // Après la durée : nombre, fraction, tiret ou barre suivis d'un chiffre, « et demie », « et quart ».
+    private val unreadSuffix =
+        Regex(
+            """^\h*(?:[0-9½¼¾⅓⅔⅛]|[-–—−/+]\h*[0-9]|et\h*[0-9½¼¾]|""" +
+                """(?:et\h*)?(?:demie?|(?:un\h+)?quart|trois(?:\h|-)+quarts)(?!\p{L}))""",
+        )
     private const val UNITS = "HMS"
 
+    /** [timeRequired] positif prime ; sinon une seule durée explicite de [text], ou `null` dès qu'un doute subsiste. */
     fun seconds(
         timeRequired: String?,
         text: String,
@@ -26,26 +52,34 @@ internal object RecipeStepDuration {
     }
 
     private fun textSeconds(text: String): Int? {
-        val lower = text.lowercase()
+        val lower = text.lowercase().replace(glued, "$1 ")
         val matches = token.findAll(lower).toList()
-        val first = matches.firstOrNull() ?: return null
-        val units = matches.map { it.groupValues[2].first().uppercaseChar() }
-        val followsRange = rangePrefix.containsMatchIn(lower.substring(0, first.range.first))
-        val ordered = units.zipWithNext().all { (left, right) -> UNITS.indexOf(left) < UNITS.indexOf(right) }
-        val contiguous =
-            matches.zipWithNext().all { (left, right) ->
-                lower.substring(left.range.last + 1, right.range.first).all(Char::isWhitespace)
-            }
-        return if (followsRange || !ordered || !contiguous) {
-            null
-        } else {
-            val iso =
-                matches.zip(units).joinToString(separator = "", prefix = "PT") { (match, unit) ->
-                    match.groupValues[1] + unit
-                }
-            RecipeDuration.seconds(iso)?.takeIf { it > 0 }?.toInt()
-        }
+        if (matches.isEmpty() || !isSingleDuration(lower, matches)) return null
+        val rest = lower.substring(matches.last().range.last + 1)
+        val lastUnit = unit(matches.last())
+        val part = if (lastUnit < UNITS.lastIndex) trailingPart.find(rest) else null
+        val iso =
+            matches.joinToString("", "PT") { it.groupValues[1] + UNITS[unit(it)] } +
+                part?.let { it.groupValues[1] + UNITS[lastUnit + 1] }.orEmpty()
+        return iso
+            .takeUnless { unreadSuffix.containsMatchIn(rest.substring(part?.value?.length ?: 0)) }
+            ?.let(RecipeDuration::seconds)
+            ?.takeIf { it > 0 }
+            ?.toInt()
     }
+
+    /** Unités contiguës, de la plus grande à la plus petite, sans fourchette ni heure d'horloge devant. */
+    private fun isSingleDuration(
+        text: String,
+        matches: List<MatchResult>,
+    ): Boolean =
+        !misleadingPrefix.containsMatchIn(text.substring(0, matches.first().range.first)) &&
+            matches.zipWithNext().all { (left, right) ->
+                unit(left) < unit(right) &&
+                    text.substring(left.range.last + 1, right.range.first).all(Char::isWhitespace)
+            }
+
+    private fun unit(match: MatchResult): Int = UNITS.indexOf(match.groupValues[2].first().uppercaseChar())
 }
 
 /** Échéance locale. Une instance identifie une seule mise en route. */
@@ -55,6 +89,8 @@ internal data class RecipeStepTimer(
     val endsAt: Instant,
     val title: String = "",
     val body: String = "",
+    /** Texte de l'étape au lancement : le minuteur survit à une recette modifiée s'il n'a pas changé. */
+    val step: String = "",
 ) {
     fun remainingSeconds(now: Instant): Int = ceil(remaining(now)).toInt()
 
@@ -71,6 +107,7 @@ internal data class RecipeStepTimer(
             put("endsAt", endsAt.toString())
             put("title", title)
             put("body", body)
+            put("step", step)
         }
 
     companion object {
@@ -89,6 +126,7 @@ internal data class RecipeStepTimer(
                     Instant.parse(json.text("endsAt")),
                     json.text("title"),
                     json.text("body"),
+                    json.text("step"),
                 )
             }.getOrNull()
 
@@ -105,3 +143,11 @@ internal data class RecipeStepTimer(
         ): Boolean = current?.id == id && current.endsAt <= now
     }
 }
+
+/** Minuteur arrêté parce que l'étape a changé, ou que le plat n'est plus au menu ([removed]) : annoncé à l'écran. */
+internal data class RecipeStoppedTimer(
+    val id: UUID,
+    val recipe: String,
+    val stepNumber: Int,
+    val removed: Boolean,
+)

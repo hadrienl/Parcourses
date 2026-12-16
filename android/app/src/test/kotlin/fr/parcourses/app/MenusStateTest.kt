@@ -5,12 +5,16 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
+import fr.parcourses.core.network.StoredSessionAccount
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -54,12 +58,15 @@ class MenusStateTest {
 
     /** Passerelle réduite aux menus : tout autre appel échoue. */
     private class MenusGateway(
-        private val snapshot: JsonObject,
+        var snapshot: JsonObject,
     ) : RemoteGateway by unused {
         var account = Uuid.random()
         var isOffline = false
 
         override suspend fun currentAccountId(): Uuid = account
+
+        // Hors ligne, les menus cherchent le compte gardé sur l'appareil (#229).
+        override suspend fun storedSessionAccount(): StoredSessionAccount? = null
 
         override suspend fun menusRequest(
             action: String,
@@ -171,6 +178,47 @@ class MenusStateTest {
             assertEquals(listOf("e1"), state.entries.map { it.id })
             assertEquals("cal", state.selectedId)
             assertTrue(state.photosReady)
+        }
+
+    private fun meal(
+        revision: Int,
+        servings: Int,
+        step: String,
+    ) = json(
+        """{"calendars":[{"id":"cal","name":"Menus","role":"owner"}],"entries":[{"id":"e1","calendar_id":"cal",
+        "date":"$tomorrow","position":0,"servings":$servings,"revision":$revision,"recipe":{"name":"Gâteau",
+        "recipeIngredient":[],"recipeInstructions":[{"text":"$step"}]}}]}""",
+    )
+
+    /** Un proche change les parts pendant la cuisson, puis l'étape elle-même (#229). */
+    @Test
+    fun changingServingsKeepsTheTimerAndChangingTheStepAnnouncesItsEnd() =
+        runBlocking {
+            preferences().edit().clear().commit()
+            gateway.snapshot = meal(revision = 1, servings = 2, step = "Enfourner 45 min.")
+            val state = MenusState(gateway, preferences(), {})
+            state.reload()
+            RecipeCooking(RecipeView(state.entryJson("e1")!!), state.progress).toggleStep(0, "Étape 1 terminée")
+            val timer =
+                state.progress
+                    .progressFor("e1", 1)
+                    .stepTimers
+                    .getValue(0)
+
+            gateway.snapshot = meal(revision = 2, servings = 4, step = "Enfourner 45 min.")
+            state.reload()
+            assertEquals(emptyList<RecipeStoppedTimer>(), state.stoppedTimers)
+            val reopened = RecipeCooking(RecipeView(state.entryJson("e1")!!), state.progress)
+            assertEquals(mapOf(0 to timer), reopened.progress.stepTimers)
+
+            gateway.snapshot = meal(revision = 3, servings = 4, step = "Enfourner 50 min.")
+            state.reload()
+            assertEquals(listOf(RecipeStoppedTimer(timer.id, "Gâteau", 1, removed = false)), state.stoppedTimers)
+            rule.setContent { StoppedTimersDialog(state) }
+            rule.onNodeWithText("Minuteur arrêté").assertIsDisplayed()
+            rule.onNodeWithText("Gâteau, étape 1 : cette étape a été modifiée.").assertIsDisplayed()
+            rule.onNodeWithText("OK").performClick()
+            assertEquals(emptyList<RecipeStoppedTimer>(), state.stoppedTimers)
         }
 
     /** Reconnexion : un état neuf, donc sans les plats d'avant, et des rappels à reprogrammer. */

@@ -35,6 +35,19 @@ internal data class RecipeProgress(
 
     val isEmpty get() = checkedIngredients.isEmpty() && checkedSteps.isEmpty()
 
+    /**
+     * Progrès repris pour une recette modifiée (#229) : un minuteur dont l'étape garde sa place et son texte continue,
+     * avec sa coche ; les autres coches sont effacées (#184).
+     */
+    fun carriedTo(
+        revision: Long,
+        steps: List<String>,
+    ): RecipeProgress {
+        val kept =
+            stepTimers.filter { (index, timer) -> timer.step.isNotEmpty() && steps.getOrNull(index) == timer.step }
+        return RecipeProgress(entryId, revision, emptyList(), kept.keys.sorted(), updatedAt, kept)
+    }
+
     internal fun toJson() =
         buildJsonObject {
             put("entryId", entryId)
@@ -116,16 +129,22 @@ internal class RecipeProgressStore(
         prefs.edit { putString(key, JsonObject(map.mapValues { it.value.toJson() }).toString()) }
     }
 
-    /** Coches du repas ; une revision différente (recette modifiée) les efface. */
+    /**
+     * Coches du repas ; une revision différente (recette modifiée) les efface, sauf les minuteurs dont l'étape est
+     * inchangée dans [steps].
+     */
     fun progressFor(
         entryId: String,
         revision: Long,
+        steps: List<String> = emptyList(),
     ): RecipeProgress {
-        val stored = storedProgress()[entryId]
+        val map = storedProgress()
+        val stored = map[entryId]
         if (stored == null || stored.revision == revision) return stored ?: RecipeProgress(entryId, revision)
-        save(storedProgress() - entryId)
-        cancelTimers(stored)
-        return RecipeProgress(entryId, revision)
+        val next = stored.carriedTo(revision, steps)
+        save(if (next.isEmpty) map - entryId else map + (entryId to next))
+        cancelTimers(stored, keeping = next)
+        return next
     }
 
     fun toggleIngredient(
@@ -141,13 +160,14 @@ internal class RecipeProgressStore(
         durationSeconds: Int? = null,
         title: String = "",
         body: String = "",
+        step: String = "",
     ): RecipeProgress {
         val current = progressFor(entryId, revision)
         val checked = current.checkedSteps.toggled(index)
         val oldTimer = current.stepTimers[index]
         val newTimer =
             durationSeconds?.takeIf { index in checked }?.let {
-                RecipeStepTimer.start(it, clock.instant()).copy(title = title, body = body)
+                RecipeStepTimer.start(it, clock.instant()).copy(title = title, body = body, step = step)
             }
         val remaining = current.stepTimers - index
         val timers = if (newTimer == null) remaining else remaining + (index to newTimer)
@@ -170,26 +190,53 @@ internal class RecipeProgressStore(
     fun restore(progress: RecipeProgress) {
         val map = storedProgress()
         save(map + (progress.entryId to progress.copy(stepTimers = emptyMap())))
-        map[progress.entryId]?.let(::cancelTimers)
+        map[progress.entryId]?.let { cancelTimers(it) }
     }
 
-    /** Ne garde que les repas encore présents dans le calendrier reçu ; aucune limite de durée. */
+    /**
+     * Ne garde que les repas encore présents dans le calendrier reçu ; aucune limite de durée. Une recette modifiée
+     * garde les minuteurs dont l'étape est inchangée dans [steps]. Rend les minuteurs arrêtés avant leur échéance, à
+     * annoncer.
+     */
     fun prune(
         keeping: Set<String>,
         revisions: Map<String, Long> = emptyMap(),
-    ) {
+        steps: Map<String, List<String>> = emptyMap(),
+    ): List<RecipeStoppedTimer> {
         val map = storedProgress()
         val kept =
-            map.filter { (id, progress) ->
-                id in keeping && (revisions[id] ?: progress.revision) == progress.revision
-            }
-        if (kept.size == map.size) return
+            map
+                .filterKeys { it in keeping }
+                .mapValues { (id, progress) ->
+                    val revision = revisions[id] ?: progress.revision
+                    if (revision == progress.revision) progress else progress.carriedTo(revision, steps[id].orEmpty())
+                }.filterValues { !it.isEmpty }
+        if (kept == map) return emptyList()
         save(kept)
-        map.filterKeys { it !in kept }.values.forEach(::cancelTimers)
+        val now = clock.instant()
+        return map.flatMap { (id, progress) ->
+            cancelTimers(progress, keeping = kept[id])
+                .filterValues { it.endsAt > now }
+                .map { (index, timer) ->
+                    RecipeStoppedTimer(timer.id, timer.title, index + 1, removed = id !in keeping)
+                }
+        }
     }
 
-    private fun cancelTimers(progress: RecipeProgress) {
-        progress.stepTimers.values.forEach { notifications?.cancel(it.id) }
+    /** Annule les minuteurs absents de [keeping] et les rend. */
+    private fun cancelTimers(
+        progress: RecipeProgress,
+        keeping: RecipeProgress? = null,
+    ): Map<Int, RecipeStepTimer> {
+        val kept =
+            keeping
+                ?.stepTimers
+                ?.values
+                .orEmpty()
+                .map { it.id }
+        val dropped = progress.stepTimers.filterValues { it.id !in kept }
+        dropped.values.forEach { notifications?.cancel(it.id) }
+        return dropped
     }
 
     /** Identifiants des repas qui ont des coches (tests). */
@@ -204,7 +251,7 @@ internal class RecipeProgressStore(
         val current = map[entryId]?.takeIf { it.revision == revision } ?: RecipeProgress(entryId, revision)
         val next = change(current).copy(updatedAt = clock.instant())
         save(if (next.isEmpty) map - entryId else map + (entryId to next))
-        map[entryId]?.takeIf { it.revision != revision }?.let(::cancelTimers)
+        map[entryId]?.takeIf { it.revision != revision }?.let { cancelTimers(it) }
         return next
     }
 }

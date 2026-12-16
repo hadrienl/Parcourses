@@ -87,6 +87,9 @@ internal class MenusState(
     var members by mutableStateOf(emptyList<JsonObject>())
     private var accountId = ""
 
+    /** Minuteurs arrêtés par une modification du calendrier (#229), affichés jusqu'à leur lecture. */
+    var stoppedTimers by mutableStateOf(emptyList<RecipeStoppedTimer>())
+
     /** Photos de l'instantané affiché décodées : sinon l'accueil montre l'illustration d'attente. */
     var photosReady by mutableStateOf(false)
         private set
@@ -141,7 +144,9 @@ internal class MenusState(
             // Calendrier complet reçu : les repas supprimés perdent leurs coches.
             val entries = snapshot.rows("entries").associateBy { it.text("id") }
             val revisions = entries.mapValues { (_, entry) -> entry.text("revision").toLongOrNull() ?: 1L }
-            progress.prune(revisions.keys, revisions)
+            // Parts ou date changées : le minuteur d'une étape inchangée continue, les autres sont arrêtés et annoncés.
+            val steps = entries.mapValues { (_, entry) -> RecipeView(entry).steps }
+            stoppedTimers += progress.prune(revisions.keys, revisions, steps)
             detail = detail?.let { entries[it.text("id")] }
             scheduleIfChanged()
             if (calendars.none { it.text("id") == selectedId }) {
@@ -176,6 +181,7 @@ internal class MenusState(
         if (id == accountId) return
         accountId = id
         detail = null
+        stoppedTimers = emptyList()
         // Autre compte : tout est reprogrammé. Le même compte reconnecté après une purge a un état neuf
         // (voir `rememberMenusState`), donc tout est reprogrammé aussi.
         scheduledReminders = null

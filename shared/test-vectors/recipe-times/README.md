@@ -4,7 +4,7 @@ Une recette du calendrier porte trois durées ISO 8601 : `prepTime` (préparatio
 cuisson) et `totalTime`, le temps avant de passer à table (préparation + cuisson + attentes : repos, marinade, levée,
 refroidissement, mise au frais). Mêmes noms sur les deux plateformes : `RecipeDuration` (`minutes`, `text`,
 `spoken`), `RecipeTimes` (`prepMinutes`, `cookMinutes`, `totalMinutes`, `waitMinutes`, `activeMinutes`,
-`startDaysBefore`), `RecipeStart` (`startLabel`, `startsToday`, `startReminders`). Référence TypeScript :
+`startDaysBefore`), `RecipeStart` (`startLabel`, `startsToday`, `startReminders`), `RecipeStepDuration` (`seconds`). Référence TypeScript :
 `shared/reference/recipe_times.ts`.
 
 Même format que `shared/test-vectors/recipe-progress/` : chaque fichier `NNN-*.json` décrit une fonction (`function`)
@@ -17,6 +17,7 @@ inconnue. Les vecteurs sont relus par `reference/recipe_times.test.ts` (`deno ta
 | `002` | `recipeTimes(prepTime, cookTime, totalTime)` | temps calculés et `startLabel` |
 | `003` | `startsToday(today, entries)` | bandeau des plats à lancer aujourd'hui |
 | `004` | `startReminders(now, entries)` | notifications locales à programmer |
+| `005` | `stepDuration(timeRequired, text)` | secondes du minuteur d'une étape (#229), `null` = coche seule |
 
 Règles (décisions du 13 décembre 2026) :
 
@@ -30,3 +31,7 @@ Règles (décisions du 13 décembre 2026) :
 - Rappel à **18 h** (heure locale) le jour du lancement, s'il est encore à venir ; identifiant
   `recipe-start-<entryId>` ; triés par déclenchement puis ordre reçu (jour, puis position du plat) ; au plus 20.
 - Dates civiles `YYYY-MM-DD` et heures locales `YYYY-MM-DDTHH:MM`, sans fuseau.
+- `stepDuration` : « N h MM » et « N min SS » se lisent avec deux chiffres, de 00 à 59. Aucune durée si le texte en
+  donne plusieurs, une fourchette, une heure d'horloge (« à 18 h »), ou si la durée est suivie d'un nombre illisible,
+  d'une fraction, de « et demie », « et quart », ou d'un tiret et d'un chiffre. Secondes arrondies au millième, puis à
+  la seconde supérieure.

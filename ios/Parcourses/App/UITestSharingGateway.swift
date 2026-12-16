@@ -172,6 +172,9 @@
           "calendars": [], "entries": [], "batches": [], "invitations": [],
         ])
       }
+      // `timers-changed` : un proche a changé les parts et la deuxième étape pendant la cuisson (#229).
+      let changed = variant == "timers-changed"
+      let timed = variant == "timers" || changed
       let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
       let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
       let snapshot: [String: Any] = [
@@ -180,8 +183,8 @@
           [
             "id": Self.menusEntryId.uuidString, "calendar_id": Self.menusCalendarId.uuidString,
             "date": Date.now.formatted(day), "position": 0,
-            "servings": 2, "ready": false,
-            "shopping_outdated": false, "revision": 1,
+            "servings": changed ? 4 : 2, "ready": false,
+            "shopping_outdated": false, "revision": changed ? 2 : 1,
             "recipe": [
               "name": "Spaghetti bolognaise", "prepTime": "PT15M", "cookTime": "PT20M",
               "recipeIngredient": [
@@ -190,8 +193,11 @@
                 ["name": "Spaghetti", "value": 200, "unitCode": "GRM"],
               ],
               "recipeInstructions": [
-                ["text": variant == "timers" ? "Faire dorer le bœuf haché 45 min." : "Faire dorer le bœuf haché."],
-                ["text": variant == "timers" ? "Laisser mijoter 10 min." : "Ajouter les tomates et laisser mijoter."],
+                ["text": timed ? "Faire dorer le bœuf haché 45 min." : "Faire dorer le bœuf haché."],
+                [
+                  "text": timed
+                    ? "Laisser mijoter \(changed ? 12 : 10) min." : "Ajouter les tomates et laisser mijoter."
+                ],
                 ["text": "Cuire les spaghetti et servir."],
               ],
             ],

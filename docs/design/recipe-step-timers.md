@@ -5,26 +5,38 @@
 Une nouvelle coche lance au plus un minuteur pour l’étape. Une coche déjà présente à l’ouverture ne démarre rien. La durée concerne l’étape entière et ne varie pas avec le nombre de parts.
 
 - Les deux applications détectent une durée française explicite en chiffres et unités d’heure, minute et seconde. « 45 min » et « 1 h 20 min » démarrent un minuteur. Les unités contiguës, dans l’ordre décroissant et séparées seulement par des espaces, forment une seule durée.
-- Avec plusieurs durées textuelles distinctes ou une fourchette comme « 5 à 10 min », la coche fonctionne seule. Les expressions telles que « une demi-heure », « 1h30 » ou « jusqu’à coloration » restent dans le texte.
+- « 1 h 30 » et « 1 min 30 » se lisent aussi, collés ou non, avec deux chiffres de 00 à 59.
+- Au moindre doute, la coche fonctionne seule : un minuteur absent vaut mieux qu’un minuteur faux. C’est le cas de plusieurs durées distinctes, d’une fourchette (« 5 à 10 min », « 5min-10min »), d’une heure d’horloge (« à 18 h 30 »), et d’une durée suivie d’un nombre illisible, d’une fraction, d’un tiret et d’un chiffre, de « et demie » ou de « et quart ». Les expressions telles que « une demi-heure » ou « jusqu’à coloration » restent dans le texte.
+- Les cas sont communs aux deux applications : `shared/test-vectors/recipe-times/005-step-duration.json`.
 - Le résolveur accepte déjà une durée ISO 8601 positive, prioritaire sur le texte. Le raccordement au champ facultatif `HowToStep.timeRequired` attend le contrat et les modèles de #180. Une durée structurée pourra lever les ambiguïtés du texte. Les fractions de seconde sont arrondies à la seconde supérieure et la limite est de 100 heures.
 - Décocher retire l’échéance et annule l’alerte de cette mise en route. Recocher crée une nouvelle échéance complète avec un nouvel identifiant.
 - « Recommencer » retire toutes les échéances de la recette et annule leurs alertes. L’action existante « Annuler » restaure les coches seules.
 
+## Recette modifiée pendant la cuisson
+
+Toute modification du repas par un membre ou un agent (parts, date, recette) change sa révision. Les coches sont alors effacées (#184), avec une exception pour les minuteurs.
+
+- Le minuteur d’une étape qui garde sa place et son texte continue, avec la coche de cette étape, la même échéance et la même alerte. Changer les parts ou la date ne l’interrompt donc pas.
+- Si le texte de l’étape a changé, si elle a changé de place ou si le plat n’est plus au menu, le minuteur s’arrête et son alerte est annulée. « Minuteur arrêté » s’affiche par-dessus l’écran ouvert, avec la recette, le numéro de l’étape et la raison, jusqu’à « OK ». Un minuteur déjà terminé est retiré sans message.
+- La comparaison porte sur le texte enregistré au lancement. Elle a lieu à la réception du calendrier, donc quand l’app est ouverte : une modification faite pendant que l’app est fermée n’arrête l’alerte qu’au retour dans l’app.
+
 ## État local et affichage
 
-La durée, l’échéance absolue et l’UUID du lancement sont enregistrés avec les coches, par compte, entrée, révision et indice d’étape. Les recettes déjà cochées restent lisibles. La déconnexion, le remplacement d’une révision et la suppression d’une entrée annulent les minuteurs concernés. Les états expirés restent visibles tant que la coche existe.
+La durée, l’échéance absolue et l’UUID du lancement sont enregistrés avec les coches, par compte, entrée, révision et indice d’étape. Les recettes déjà cochées restent lisibles. La déconnexion et la suppression du compte annulent tous les minuteurs. Les états expirés restent visibles tant que la coche existe.
 
-Le compte de la session sur l’appareil permet de relire le dernier calendrier reçu si la validation réseau de la session échoue. La progression se recalcule à partir de l’échéance enregistrée, y compris sans réseau et sans autorisation de notifier. La barre affiche le temps restant, puis « Terminé ». Elle expose une valeur lisible en toutes lettres et reste distincte de la case, sans annonce automatique à chaque seconde.
+Le compte de la session sur l’appareil permet de relire le dernier calendrier reçu si la validation réseau de la session échoue. La progression se recalcule à partir de l’échéance enregistrée, y compris sans réseau et sans autorisation de notifier. La barre affiche le temps restant, puis « Terminé ». Elle expose une valeur lisible en toutes lettres et reste distincte de la case, sans annonce automatique à chaque seconde. Sur Android, le temps restant est donc dans la description de la barre et non dans son état, que TalkBack relirait à chaque changement.
+
+Notifications refusées, un minuteur en cours affiche « Notifications désactivées · Réglages », qui ouvre les réglages de l’app. La ligne est relue à chaque retour dans l’app.
 
 ## iOS
 
-`UNUserNotificationCenter` programme une demande par UUID, avec nom de recette, numéro et texte d’étape. Le premier lancement demande l’autorisation quand son statut est indéterminé. Le délégué permet aussi la présentation au premier plan. La décoche et la remise à zéro retirent les demandes en attente et les notifications déjà livrées. Si l’enregistrement asynchrone d’une demande finit après son annulation, l’adaptateur supprime à nouveau cette demande.
+`UNUserNotificationCenter` programme une demande par UUID, avec nom de recette, numéro et texte d’étape. Le premier lancement demande l’autorisation quand son statut est indéterminé. Le délégué permet aussi la présentation au premier plan. La décoche et la remise à zéro retirent les demandes en attente et les notifications déjà livrées. Ce retrait se fait hors du fil principal : l’appel attend le service du système et figerait l’app s’il tardait à répondre. Si l’enregistrement asynchrone d’une demande finit après son annulation, l’adaptateur supprime à nouveau cette demande.
 
-Une autorisation accordée après un refus ne reprogramme pas rétroactivement les minuteurs iOS déjà lancés. Recocher en crée un nouveau.
+Une autorisation accordée après un refus, au retour dans la recette ouverte, programme les minuteurs encore en cours.
 
 ## Android
 
-Le minuteur réutilise la demande d’autorisation de notification de #225 et dispose de son propre canal. Un `PendingIntent` par UUID réveille le récepteur, qui vérifie que l’échéance existe toujours, correspond à l’UUID reçu et est atteinte avant de publier. La décoche et la remise à zéro annulent le `PendingIntent` et retirent la notification du même UUID.
+Le minuteur reprend l’écran de demande d’autorisation de #225, avec sa propre question et sa propre clé (`timerPermissionAsked`) : « Pas maintenant » pour le rappel de la veille ne le rend pas muet. Il dispose de son propre canal. Un `PendingIntent` par UUID réveille le récepteur, qui vérifie que l’échéance existe toujours, correspond à l’UUID reçu et est atteinte avant de publier. La décoche et la remise à zéro annulent le `PendingIntent` et retirent la notification du même UUID.
 
 - Avec l’accès aux alarmes exactes, l’app utilise `setExactAndAllowWhileIdle`. Sur Android 12 et ultérieur, l’accès spécial `SCHEDULE_EXACT_ALARM` peut manquer. Android 14 et ultérieur le refusent par défaut pour la plupart des nouvelles installations concernées.
 - Sans cet accès, `setAndAllowWhileIdle` peut livrer en retard. La recette affiche le retard possible et ouvre les réglages système des alarmes. Le décompte à l’écran reste calculé à partir de l’échéance.

@@ -36,6 +36,12 @@ internal class RecipeStepNotifications(
     val exactAllowed: Boolean
         get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
 
+    /** Un minuteur terminé peut se faire entendre : notifications autorisées et canal des minuteurs actif. */
+    val alertsEnabled: Boolean
+        get() =
+            RecipeStartReminders.permitted(context) && notifications.areNotificationsEnabled() &&
+                notifications.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
+
     @SuppressLint("ScheduleExactAlarm")
     override fun schedule(
         account: String,

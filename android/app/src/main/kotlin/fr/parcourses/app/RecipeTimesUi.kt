@@ -156,24 +156,26 @@ private fun Context.startPreferences() = getSharedPreferences("recipe_start", Co
 /**
  * Explication puis demande de `POST_NOTIFICATIONS` (API 33+), **une seule fois**, la première fois qu'un plat à
  * lancer d'avance est encore à venir ([pending]). « Pas maintenant » comme un refus ne changent rien d'autre : le
- * bandeau et la puce restent, seule la notification manque.
+ * bandeau et la puce restent, seule la notification manque. Les minuteurs (#229) posent leur propre question, sous la
+ * clé [askedKey] : « Pas maintenant » pour la veille ne les rend pas muets sans rien dire.
  */
 @Composable
 internal fun RecipeStartPermissionPrompt(
     pending: Boolean,
     title: Int = R.string.recipe_start_permission_title,
     explanation: Int = R.string.recipe_start_permission_text,
+    askedKey: String = ASKED,
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val context = LocalContext.current
     val prefs = context.startPreferences()
     var visible by rememberSaveable { mutableStateOf(true) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    val alreadySettled = RecipeStartReminders.permitted(context) || prefs.getBoolean(ASKED, false)
+    val alreadySettled = RecipeStartReminders.permitted(context) || prefs.getBoolean(askedKey, false)
     if (!visible || !pending || alreadySettled) return
 
     fun answered() {
-        prefs.edit { putBoolean(ASKED, true) }
+        prefs.edit { putBoolean(askedKey, true) }
         visible = false
     }
     AlertDialog(

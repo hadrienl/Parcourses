@@ -11,13 +11,13 @@ export const REMINDER_HOUR = 18;
 export const MAX_REMINDERS = 20;
 
 /**
- * Minutes d'une durée ISO 8601 `PT…H…M…S`, arrondies à la minute supérieure. Lecture tolérante (secondes et
- * décimales des recettes antérieures à #225) ; `null` si la valeur manque, est illisible ou dépasse 100 h.
- * `PT0M` vaut 0 (plat sans cuisson).
+ * Secondes d'une durée ISO 8601 `PT…H…M…S`, au millième : 1.1 × 3600 vaut 3960,0000000000005 en virgule flottante, et
+ * l'arrondi supérieur donnerait une seconde ou une minute de trop. `null` si la valeur manque, est illisible ou dépasse
+ * 100 h.
  */
-export function minutes(iso: string | null | undefined): number | null {
+export function seconds(iso: string | null | undefined): number | null {
   if (typeof iso !== "string" || !iso.startsWith("PT")) return null;
-  let seconds = 0;
+  let total = 0;
   let number = "";
   let units = 0;
   for (const c of iso.slice(2)) {
@@ -27,17 +27,24 @@ export function minutes(iso: string | null | undefined): number | null {
     }
     if (!/^[0-9]*\.?[0-9]+$|^[0-9]+\.?$/.test(number)) return null;
     const value = Number(number);
-    if (c === "H") seconds += value * 3600;
-    else if (c === "M") seconds += value * 60;
-    else if (c === "S") seconds += value;
+    if (c === "H") total += value * 3600;
+    else if (c === "M") total += value * 60;
+    else if (c === "S") total += value;
     else return null;
     number = "";
     units++;
   }
-  if (units === 0 || number !== "" || seconds > MAX_MINUTES * 60) return null;
-  // Secondes arrondies au millième avant la minute supérieure : 1.1 × 3600 vaut 3960,0000000000005 en virgule
-  // flottante, et donnerait 67 au lieu de 66.
-  return Math.ceil(Math.round(seconds * 1000) / 1000 / 60);
+  if (units === 0 || number !== "" || total > MAX_MINUTES * 60) return null;
+  return Math.round(total * 1000) / 1000;
+}
+
+/**
+ * Minutes d'une durée, arrondies à la minute supérieure. Lecture tolérante (secondes et décimales des recettes
+ * antérieures à #225). `PT0M` vaut 0 (plat sans cuisson).
+ */
+export function minutes(iso: string | null | undefined): number | null {
+  const s = seconds(iso);
+  return s === null ? null : Math.ceil(s / 60);
 }
 
 /** « 35 min », « 1 h », « 1 h 05 ». */
@@ -222,4 +229,64 @@ export function durationText(input: { iso: string | null }) {
 export function recipeTimesVector(input: RecipeTimesInput) {
   const t = recipeTimes(input);
   return { ...t, startLabel: t.startDaysBefore === null ? null : startLabel(t.startDaysBefore) };
+}
+
+// Minuteur d'une étape (#229) : `RecipeStepDuration`.
+
+const H = "[ \\t\\u00a0\\u202f]";
+/** Nombre collé à l'unité d'avant : « 1h30min » se lit « 1h 30min ». */
+const GLUED = /([0-9][ \t\u00a0\u202f]*(?:h|min))(?=[0-9])/gu;
+const TOKEN = new RegExp(
+  `(?<![\\p{L}\\p{N}.,+−\\-])([0-9]+)${H}*(heures?|h|minutes?|mins?|secondes?|secs?|s)(?![\\p{L}\\p{N}])`,
+  "gu",
+);
+/** Avant la durée : fourchette (« 5 à »), heure d'horloge (« à », « vers »), durée en lettres (« une heure et »). */
+const MISLEADING_PREFIX = new RegExp(
+  `(?:[0-9]${H}*(?:à|a|et|ou|[-–—−/])|(?:^|[^\\p{L}])(?:à|vers)|\\p{L}${H}*(?:heures?|minutes?)(?:${H}*et)?)${H}*$`,
+  "u",
+);
+/** « 30 » de « 1 h 30 » : deux chiffres, au plus 59, sans unité étrangère derrière. */
+const TRAILING_PART = new RegExp(
+  `^${H}*([0-5][0-9])(?![\\p{L}\\p{N}])(?![.,][0-9])(?!${H}*(?:[°º%×/½¼¾]|(?:x|fois|kg|g|mg|ml|cl|dl|l|cm|mm)(?!\\p{L})))`,
+  "u",
+);
+/** Après la durée : nombre, fraction, tiret ou barre suivis d'un chiffre, « et demie », « et quart ». */
+const UNREAD_SUFFIX = new RegExp(
+  `^${H}*(?:[0-9½¼¾⅓⅔⅛]|[-–—−/+]${H}*[0-9]|et${H}*[0-9½¼¾]|(?:et${H}*)?(?:demie?|(?:un${H}+)?quart|trois(?:${H}|-)+quarts)(?!\\p{L}))`,
+  "u",
+);
+const UNITS = "HMS";
+const STRUCTURED =
+  /^PT(?:[0-9]+(?:\.[0-9]+)?H)?(?:[0-9]+(?:\.[0-9]+)?M)?(?:[0-9]+(?:\.[0-9]+)?S)?$/;
+
+/**
+ * Durée du minuteur d'une étape, en secondes. `timeRequired` positif prime, sinon une seule durée explicite du texte :
+ * « 45 min », « 1 h 20 min », « 1 h 30 », « 1 min 30 ». `null` (coche seule) dès qu'un doute subsiste : un minuteur
+ * absent vaut mieux qu'un minuteur faux.
+ */
+export function stepDuration(
+  input: { timeRequired?: string | null; text: string },
+): number | null {
+  const explicit = STRUCTURED.test(input.timeRequired ?? "") ? seconds(input.timeRequired) : null;
+  if (explicit !== null && explicit > 0) return Math.ceil(explicit);
+  const text = input.text.toLowerCase().replace(GLUED, "$1 ");
+  const tokens = [...text.matchAll(TOKEN)];
+  if (tokens.length === 0 || MISLEADING_PREFIX.test(text.slice(0, tokens[0].index))) return null;
+  let iso = "PT";
+  let unit = -1;
+  let end = tokens[0].index;
+  for (const token of tokens) {
+    const next = UNITS.indexOf(token[2][0].toUpperCase());
+    if (next <= unit || text.slice(end, token.index).trim() !== "") return null;
+    iso += token[1] + UNITS[next];
+    unit = next;
+    end = token.index + token[0].length;
+  }
+  const part = unit < 2 ? TRAILING_PART.exec(text.slice(end)) : null;
+  if (part) {
+    iso += part[1] + UNITS[unit + 1];
+    end += part[0].length;
+  }
+  if (UNREAD_SUFFIX.test(text.slice(end))) return null;
+  return seconds(iso) || null;
 }

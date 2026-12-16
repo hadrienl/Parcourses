@@ -182,6 +182,15 @@
     <string name="recipe_timer_permission_text">Autorisez les notifications pour être prévenu quand un minuteur se termine, même écran verrouillé.</string>
     <string name="recipe_timer_exact_late">Les alertes de minuteur peuvent être retardées.</string>
     <string name="recipe_timer_exact_settings">Ouvrir les réglages des alarmes</string>
+    <string name="recipe_timer_alerts_off">Notifications désactivées · Réglages</string>
+    <plurals name="recipe_timer_stopped_title">
+        <item quantity="one">Minuteur arrêté</item>
+        <item quantity="many">Minuteurs arrêtés</item>
+        <item quantity="other">Minuteurs arrêtés</item>
+    </plurals>
+    <string name="recipe_timer_stopped_changed">%1$s, étape %2$d : cette étape a été modifiée.</string>
+    <string name="recipe_timer_stopped_removed">%1$s, étape %2$d : ce plat n’est plus au menu.</string>
+    <string name="recipe_timer_stopped_ok">OK</string>
     <plurals name="recipe_timer_hours">
         <item quantity="one">%d heure</item>
         <item quantity="other">%d heures</item>

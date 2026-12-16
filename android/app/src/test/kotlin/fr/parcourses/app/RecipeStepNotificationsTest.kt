@@ -6,6 +6,7 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -103,5 +104,79 @@ class RecipeStepNotificationsTest {
         val alarm = alarms.scheduledAlarms.single()
         assertTrue(alarm.isAllowWhileIdle)
         assertEquals(ShadowAlarmManager.WINDOW_HEURISTIC, alarm.windowLengthMs)
+    }
+
+    private fun pendingIds() =
+        alarms.scheduledAlarms.map { shadowOf(it.operation).savedIntent.data?.schemeSpecificPart }.toSet()
+
+    @Test
+    fun purgeCancelsTheTimersOfEveryAccountAndLeavesTheEveReminder() {
+        RecipeStartReminders.post(context, "recipe-start-meal", "Bœuf mariné", "À lancer ce soir")
+        val due = store().toggleStep("meal", 1, 0, 1, "Gâteau", "Étape 1 terminée").stepTimers.getValue(0)
+        RecipeStepAlarmReceiver().onReceive(
+            context,
+            shadowOf(alarms.scheduledAlarms.single().operation).savedIntent,
+        )
+        RecipeProgressStore(prefs, { "b" }, notifications = notifications).toggleStep("other", 1, 0, 600)
+        assertEquals(
+            setOf("recipe-start-meal", due.id.toString()),
+            manager.activeNotifications.map { it.tag }.toSet(),
+        )
+
+        notifications.clearMenus()
+
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        assertTrue(prefs.all.isEmpty())
+        assertEquals(listOf("recipe-start-meal"), manager.activeNotifications.map { it.tag })
+    }
+
+    @Test
+    fun cancellingTheEveRemindersLeavesTheTimers() {
+        val due = store().toggleStep("meal", 1, 0, 1, "Gâteau", "Étape 1 terminée").stepTimers.getValue(0)
+        RecipeStepAlarmReceiver().onReceive(
+            context,
+            shadowOf(alarms.scheduledAlarms.single().operation).savedIntent,
+        )
+        RecipeStartReminders.post(context, "recipe-start-meal", "Bœuf mariné", "À lancer ce soir")
+        val running = store().toggleStep("meal", 1, 1, 600).stepTimers.getValue(1)
+
+        RecipeStartReminders.cancelAll(context)
+
+        assertEquals(listOf(due.id.toString()), manager.activeNotifications.map { it.tag })
+        assertTrue(running.id.toString() in pendingIds())
+    }
+
+    @Test
+    fun rearmingRestoresOnlyFutureTimersOfEveryAccount() {
+        store().toggleStep("meal", 1, 0, 1)
+        val baking = store().toggleStep("meal", 1, 1, 2700).stepTimers.getValue(1)
+        val other =
+            RecipeProgressStore(prefs, { "b" }, notifications = notifications)
+                .toggleStep("other", 1, 0, 600)
+                .stepTimers
+                .getValue(0)
+        // Redémarrage du téléphone : le système a perdu les alarmes.
+        alarms.scheduledAlarms.toList().forEach {
+            context
+                .getSystemService(
+                    AlarmManager::class.java,
+                ).cancel(it.operation!!)
+        }
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+
+        RecipeStepAlarmReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+
+        assertEquals(setOf(baking.id.toString(), other.id.toString()), pendingIds())
+    }
+
+    @Test
+    fun pruningCancelsTheAlarmOfAChangedStepAndKeepsTheOther() {
+        val store = store()
+        val baking = store.toggleStep("meal", 1, 0, 2700, step = "Enfourner 45 min").stepTimers.getValue(0)
+        store.toggleStep("meal", 1, 1, 600, step = "Reposer 10 min")
+        store.prune(setOf("meal"), mapOf("meal" to 2L), mapOf("meal" to listOf("Enfourner 45 min", "Servir")))
+        assertEquals(setOf(baking.id.toString()), pendingIds())
+        store.prune(emptySet())
+        assertTrue(alarms.scheduledAlarms.isEmpty())
     }
 }

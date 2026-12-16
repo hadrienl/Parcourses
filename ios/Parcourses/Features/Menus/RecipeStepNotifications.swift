@@ -3,22 +3,46 @@ import UserNotifications
 import os
 
 @MainActor protocol RecipeStepNotifying {
-  func schedule(_ timer: RecipeStepTimer, recipe: String, step: String)
+  func schedule(_ timer: RecipeStepTimer)
   func cancel(_ ids: [UUID])
+  func alertsOff() async -> Bool
+}
+
+/// Part du centre de notifications utile aux minuteurs, remplacée dans les tests.
+nonisolated protocol RecipeStepCenter: Sendable {
+  func authorizationStatus() async -> UNAuthorizationStatus
+  func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
+  func add(_ request: UNNotificationRequest) async throws
+  func removePendingNotificationRequests(withIdentifiers identifiers: [String])
+  func removeDeliveredNotifications(withIdentifiers identifiers: [String])
+}
+
+extension UNUserNotificationCenter: RecipeStepCenter {
+  nonisolated func authorizationStatus() async -> UNAuthorizationStatus {
+    await notificationSettings().authorizationStatus
+  }
 }
 
 @MainActor final class RecipeStepNotifications: NSObject, RecipeStepNotifying, UNUserNotificationCenterDelegate {
   static let shared = RecipeStepNotifications()
 
-  private let center = UNUserNotificationCenter.current()
+  private let center: any RecipeStepCenter
   private let logger = Logger(subsystem: "app.parcourses", category: "RecipeStepTimer")
   private var scheduling = Set<UUID>()
   private var authorization: Task<Bool, Never>?
 
-  func install() { center.delegate = self }
+  init(center: any RecipeStepCenter = UNUserNotificationCenter.current()) {
+    self.center = center
+    super.init()
+  }
 
-  func schedule(_ timer: RecipeStepTimer, recipe: String, step: String) {
-    scheduling.insert(timer.id)
+  func install() { UNUserNotificationCenter.current().delegate = self }
+
+  func alertsOff() async -> Bool { await center.authorizationStatus() == .denied }
+
+  func schedule(_ timer: RecipeStepTimer) {
+    // Déjà en cours, pendant la demande d'autorisation par exemple : une seule demande par minuteur.
+    guard scheduling.insert(timer.id).inserted else { return }
     Task {
       defer { scheduling.remove(timer.id) }
       guard await canNotify(), scheduling.contains(timer.id) else { return }
@@ -26,8 +50,8 @@ import os
       guard remaining > 0 else { return }
 
       let content = UNMutableNotificationContent()
-      content.title = recipe
-      content.body = step
+      content.title = timer.title
+      content.body = timer.body
       content.sound = .default
       let request = UNNotificationRequest(
         identifier: Self.key(timer.id), content: content,
@@ -46,14 +70,19 @@ import os
     guard !ids.isEmpty else { return }
     scheduling.subtract(ids)
     let keys = ids.map(Self.key)
-    center.removePendingNotificationRequests(withIdentifiers: keys)
-    center.removeDeliveredNotifications(withIdentifiers: keys)
+    // Appels synchrones vers le service du système : s'il tarde à répondre, ils figeraient l'app sur le fil principal.
+    // Sans ordre à garder avec `schedule` : un minuteur annulé n'est jamais reprogrammé sous le même identifiant.
+    let center = center
+    Task.detached(priority: .userInitiated) {
+      center.removePendingNotificationRequests(withIdentifiers: keys)
+      center.removeDeliveredNotifications(withIdentifiers: keys)
+    }
   }
 
   private func canNotify() async -> Bool {
     if let authorization { return await authorization.value }
     let task = Task {
-      switch await center.notificationSettings().authorizationStatus {
+      switch await center.authorizationStatus() {
       case .notDetermined:
         return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
       case .authorized, .provisional, .ephemeral:

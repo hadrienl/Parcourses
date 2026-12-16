@@ -35,6 +35,8 @@ struct RecipeDetail: View {
   /// État d'avant « Recommencer », tant que le bandeau « Annuler » est affiché.
   @State private var undo: RecipeProgress?
   @State private var detent = PresentationDetent.large
+  /// Notifications refusées : dit sous chaque minuteur en cours (#229).
+  @State private var alertsOff = false
 
   /// Durée du bandeau « Coches effacées · Annuler ».
   static let undoDelay: Duration = .seconds(5)
@@ -171,6 +173,13 @@ struct RecipeDetail: View {
     }
     .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     .onChange(of: scenePhase) { _, _ in applyScreenAlwaysOn() }
+    // Relu au retour dans l'app : après la demande du système ou un passage par les réglages.
+    .task(id: scenePhase) {
+      guard cooking, scenePhase == .active, let store else { return }
+      let off = await store.alertsOff()
+      if alertsOff && !off { store.rearmFuture() }
+      alertsOff = off
+    }
     .onChange(of: entry.currentRevision) { _, _ in
       progress = store?.progress(for: entry) ?? RecipeProgress(entryId: entry.id, revision: entry.currentRevision)
       undo = nil
@@ -339,7 +348,7 @@ struct RecipeDetail: View {
         .accessibilityAddTraits(.isToggle)
         .accessibilityIdentifier("recipe.step.\(index)")
         if let timer = progress.stepTimers?[index] {
-          RecipeStepTimerBar(timer: timer, index: index)
+          RecipeStepTimerBar(timer: timer, index: index, alertsOff: alertsOff)
         }
       }
       .kitchenListRow()

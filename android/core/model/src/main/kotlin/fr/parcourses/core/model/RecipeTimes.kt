@@ -24,9 +24,12 @@ object RecipeDuration {
      * Minutes d'une durée, arrondies à la minute supérieure. Lecture tolérante (secondes et décimales des recettes
      * antérieures à #225) ; `null` si la valeur manque, est illisible ou dépasse 100 h. `PT0M` vaut 0.
      */
-    fun minutes(iso: String?): Int? =
-        seconds(iso)?.let { ceil(Math.round(it * MILLIS) / MILLIS / SECONDS_PER_MINUTE).toInt() }
+    fun minutes(iso: String?): Int? = seconds(iso)?.let { ceil(it / SECONDS_PER_MINUTE).toInt() }
 
+    /**
+     * Secondes d'une durée, lues comme [minutes] : base des minuteurs d'étape (#229). Arrondies au millième, pour la
+     * minute ou la seconde supérieure : 1.1 × 3600 vaut 3960,0000000000005.
+     */
     fun seconds(iso: String?): Double? {
         val body = iso?.takeIf { it.startsWith("PT") }?.substring(2).orEmpty()
         val tokens = TOKEN.findAll(body).toList()
@@ -41,7 +44,7 @@ object RecipeDuration {
         val valid =
             tokens.isNotEmpty() && tokens.sumOf { it.value.length } == body.length && !seconds.isNaN() &&
                 seconds <= MAX_MINUTES * SECONDS_PER_MINUTE
-        return seconds.takeIf { valid }
+        return if (valid) Math.round(seconds * MILLIS) / MILLIS else null
     }
 
     /** « 35 min », « 1 h », « 1 h 05 ». */
