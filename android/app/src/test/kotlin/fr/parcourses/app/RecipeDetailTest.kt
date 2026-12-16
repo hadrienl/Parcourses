@@ -30,6 +30,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.core.model.MenuEntry
@@ -313,12 +315,28 @@ class RecipeDetailTest {
         show()
         // L'étape 2 affleure tout juste au-dessus de la barre.
         scrollTo(recipeStepTag(1))
+        checkAndExpectTimerAndNextStep()
+    }
+
+    /** Barre touchée depuis le haut de la recette : l'étape suivante, loin dessous, n'est pas posée tout en haut. */
+    @Test
+    fun aCurrentStepFarBelowComesWithTheTimerAboveIt() {
+        entry = entry(1, first = "Enfourner 45 min.")
+        show()
+        rule.onNodeWithTag(recipeStepTag(1)).assertDoesNotExist()
+        val gap = checkAndExpectTimerAndNextStep()
+        assertTrue("étape posée à $gap de la barre", gap < 48.dp)
+    }
+
+    /** Rend l'écart entre la nouvelle étape en cours et la barre. */
+    private fun checkAndExpectTimerAndNextStep(): Dp {
         rule.onNodeWithText("Étape faite").performClick()
         rule.waitForIdle()
         val bar = rule.onNodeWithText("Étape faite").getUnclippedBoundsInRoot().top
         val step = rule.onNodeWithTag(recipeStepTag(1)).getUnclippedBoundsInRoot().bottom
         assertTrue("étape $step sous la barre $bar", step <= bar)
         rule.onNodeWithTag("recipe_timer_1").assertIsDisplayed()
+        return bar - step
     }
 
     @Test
