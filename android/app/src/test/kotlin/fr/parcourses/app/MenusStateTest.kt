@@ -29,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -72,6 +73,7 @@ class MenusStateTest {
     ) : RemoteGateway by unused {
         var account = Uuid.random()
         var isOffline = false
+        val failing = mutableSetOf<String>()
 
         /** Actions menées à bien ; [gates] retient leur réponse, [onDone] change la suite. */
         val done = mutableListOf<String>()
@@ -87,6 +89,7 @@ class MenusStateTest {
         ): JsonObject {
             if (isOffline) throw RemoteError.Network()
             gates[action]?.await()
+            if (action in failing) throw RemoteError.Network()
             done += action
             onDone(action)
             return answers[action] ?: snapshot
@@ -364,6 +367,66 @@ class MenusStateTest {
         rule.runOnIdle { open = true }
         rule.onNodeWithText(FAILED).assertDoesNotExist()
     }
+
+    /** « Partager » puis Retour : la demande échoue ensuite, le dialogue ne s'ouvre pas à la visite suivante. */
+    @Test
+    fun aDialogAskedBeforeLeavingNeverOpensByItself() {
+        for (kind in listOf("sharing" to "share", "agent_grants" to "agents")) {
+            val gate = CompletableDeferred<Unit>()
+            gateway.gates[kind.first] = gate
+            gateway.failing += kind.first
+            val state = MenusState(gateway, preferences(), {})
+            runBlocking {
+                val asked = launch { state.show(kind.second) }
+                yield()
+                asked.cancel()
+                state.left()
+                gate.complete(Unit)
+                asked.join()
+            }
+            assertNull(state.dialog)
+            assertEquals(FAILED, state.error)
+        }
+    }
+
+    /** Retrait refusé : le membre reste, et l'erreur aussi. */
+    @Test
+    fun aMemberWhoCouldNotBeRemovedStaysWithTheError() {
+        val state = MenusState(gateway, preferences(), {})
+        val member = json("""{"user_id":"u","name":"Léa","role":"editor"}""")
+        gateway.answers["sharing"] = JsonObject(mapOf("members" to JsonArray(listOf(member))))
+        gateway.failing += "member_remove"
+        state.members = listOf(member)
+        state.dialog = "share"
+        rule.setContent { MenuDialogs(state, tomorrow) {} }
+        rule.onNodeWithText("Retirer l’accès").performClick()
+        rule.waitUntil { !state.busy }
+        rule.waitForIdle()
+        assertEquals(FAILED, state.error)
+        assertEquals(listOf(member), state.members)
+        gateway.failing.clear()
+        rule.onNodeWithText("Retirer l’accès").performClick()
+        rule.waitUntil { state.members.isEmpty() }
+        assertNull(state.error)
+    }
+
+    /** Calendrier changé pendant l'envoi : la réponse, qui nomme l'ancien, n'y ramène pas. */
+    @Test
+    fun declaringShoppingDoneKeepsTheCalendarChosenSince() =
+        runBlocking {
+            gateway.snapshot = calendars("cal", "other")
+            gateway.answers["shopping_complete"] = json("""{"calendar_id":"cal"}""")
+            val gate = CompletableDeferred<Unit>()
+            gateway.gates["shopping_complete"] = gate
+            val state = MenusState(gateway, preferences(), {})
+            state.reload()
+            val sent = launch { state.action("shopping_complete") }
+            yield()
+            state.choose("other")
+            gate.complete(Unit)
+            sent.join()
+            assertEquals("other", state.selectedId)
+        }
 
     /** Deux courses à la suite : la seconde n'est ni envoyée, ni fermée comme si elle l'était. */
     @Test

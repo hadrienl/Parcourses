@@ -18,6 +18,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -311,7 +313,7 @@ internal class MenusState(
                     )
                 }
             cache.edit().remove(pendingKey).apply()
-            result.text("calendar_id").takeIf { it.isNotBlank() }?.let { awaitedId = it }
+            if (kind == "calendar_create") awaitedId = result.text("calendar_id").ifBlank { null }
             if (kind == "shopping_generate") prepareList(result.text("list_id"))
             reload()
             if (kind == "invite" && !result.flag("sent")) {
@@ -364,6 +366,8 @@ internal class MenusState(
             "share" -> members = action("sharing")?.rows("members").orEmpty()
             "agents" -> grants = action("agent_grants")?.rows("grants").orEmpty()
         }
+        // Écran quitté pendant la demande : le dialogue s'ouvrirait tout seul à la visite suivante.
+        currentCoroutineContext().ensureActive()
         dialog = kind
     }
 

@@ -92,11 +92,11 @@ private fun MenuShare(state: MenusState) {
                     TextButton(
                         onClick = {
                             scope.launch {
-                                state.action(
-                                    "member_remove",
-                                    buildJsonObject { put("user_id", member.text("user_id")) },
-                                )
-                                state.members = state.action("sharing")?.rows("members").orEmpty()
+                                val id = member.text("user_id")
+                                // Comme iOS : retiré de la liste seulement si le serveur l'a fait.
+                                if (state.action("member_remove", buildJsonObject { put("user_id", id) }) != null) {
+                                    state.members = state.members.filter { it.text("user_id") != id }
+                                }
                             }
                         },
                     ) {
