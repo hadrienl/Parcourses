@@ -26,16 +26,18 @@ final class AppModel {
   @ObservationIgnored private let attestation: DeviceAttestation?
   @ObservationIgnored private var didStartAttestation = false
 
+  /// `injected` : environnement des tests, sans serveur ni store de l'app.
   init(
+    environment injected: AppEnvironment? = nil,
     flags: any AccountDeletionFlagStore = UserDefaultsAccountDeletionFlagStore(),
     signOutFlags: any AccountSignOutFlagStore = UserDefaultsAccountSignOutFlagStore()
   ) {
     // Une seule instance du Keychain pour la passerelle et les purges : un seul suivi de son état (#133).
     let keychain = GuardedSecureStore.live()
-    let gateway = AuthBootstrap.makeGateway(keychain: keychain)
+    let gateway = injected == nil ? AuthBootstrap.makeGateway(keychain: keychain) : nil
     self.gateway = gateway
     attestation = gateway.map { DeviceAttestation(gateway: $0) }
-    environment = Result { try AppEnvironment.live(gateway: gateway, keychain: keychain) }
+    environment = Result { try injected ?? AppEnvironment.live(gateway: gateway, keychain: keychain) }
     isResumingDeletion = flags.isDeletionPending
     let current = try? environment.get()
     deletion = current?.makeAccountDeletion()

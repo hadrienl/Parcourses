@@ -235,7 +235,7 @@ struct PurgeFailureCodeTests {
     await setup.session.refresh()
     let tab = try AccountTabHost(account: setup.session)
     defer { tab.close() }
-    #expect(await tab.waits(until: { !tab.navigation.blocksTabChanges }))
+    #expect(await tab.appears())
     await setup.session.signOut()
     #expect(setup.session.signOutFailed)
     #expect(

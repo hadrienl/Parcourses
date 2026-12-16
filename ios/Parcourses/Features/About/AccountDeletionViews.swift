@@ -245,5 +245,15 @@ extension View {
     } message: {
       Text(message)
     }
+    .onChange(of: isPresented.wrappedValue) { _, shown in
+      if shown {
+        deletion?.isConfirming = true
+      } else {
+        // Après la tâche lancée par « Supprimer », donc une fois le statut passé à `.deleting` : le blocage de l'onglet
+        // Compte ne se lève pas entre les deux.
+        Task { deletion?.isConfirming = false }
+      }
+    }
+    .onDisappear { deletion?.isConfirming = false }
   }
 }

@@ -49,9 +49,9 @@ struct AccountTab: View {
     .onChange(of: isActive) { _, _ in updateBlocking() }
   }
 
-  /// De la demande jusqu'au message de fin lu : c'est cet onglet qui le présente.
+  /// De la confirmation jusqu'au message de fin lu : c'est cet onglet qui les présente.
   private var isBlocking: Bool {
-    accountIsBlocking || (deletion?.status ?? .idle) != .idle
+    accountIsBlocking || deletion?.isConfirming == true || (deletion?.status ?? .idle) != .idle
       || account?.isSigningOut == true || account?.signOutFailed == true
   }
 

@@ -10,6 +10,7 @@ import UIKit
 final class AccountTabHost {
   let navigation = AppNavigation()
   private let window: UIWindow
+  private var hasAppeared = false
 
   init(account: AccountSession? = nil, deletion: AccountDeletion? = nil) throws {
     let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
@@ -17,9 +18,13 @@ final class AccountTabHost {
     navigation.select(.account)
     window.rootViewController = UIHostingController(
       rootView: AccountTab(isActive: true)
-        .environment(navigation).environment(RootChrome()).environment(account).environment(deletion))
+        .environment(navigation).environment(RootChrome()).environment(account).environment(deletion)
+        .onAppear { [weak self] in self?.hasAppeared = true })
     window.makeKeyAndVisible()
   }
+
+  /// Premier rendu fait : l'onglet observe désormais l'opération, qui peut commencer.
+  func appears() async -> Bool { await waits { self.hasAppeared } }
 
   /// Titre de l'alerte présentée.
   var alertTitle: String? {
@@ -52,7 +57,8 @@ final class AccountTabHost {
     let deletion = app.makeDeletion()
     let host = try AccountTabHost(deletion: deletion)
     defer { host.close() }
-    #expect(await host.waits(until: { !host.navigation.blocksTabChanges }))
+    #expect(await host.appears())
+    #expect(!host.navigation.blocksTabChanges)
 
     await deletion.delete()
     #expect(deletion.status != .idle)
@@ -64,5 +70,41 @@ final class AccountTabHost {
     deletion.acknowledge()
     #expect(await host.waits(until: { !host.navigation.blocksTabChanges }))
     #expect(host.navigation.select(.today))
+  }
+
+  /// « Supprimer toutes vos données ? » affichée : un lien reçu ne présente pas sa carte par-dessus.
+  @Test func confirmingADeletionHoldsTheTab() async throws {
+    let deletion = try DeletionHarness().makeDeletion()
+    let host = try AccountTabHost(deletion: deletion)
+    defer { host.close() }
+    #expect(await host.appears())
+
+    deletion.isConfirming = true
+    #expect(await host.waits(until: { host.navigation.blocksTabChanges }))
+    #expect(host.navigation.presentable(OpenedInvitation(token: "jeton")) == nil)
+
+    deletion.isConfirming = false
+    #expect(await host.waits(until: { !host.navigation.blocksTabChanges }))
+  }
+
+  /// L'app reconstruite après une suppression garde le lien d'invitation reçu pendant celle-ci.
+  @Test func restartKeepsTheOpenedInvitation() throws {
+    let handler = CheckNextItemRouter.handler
+    defer { CheckNextItemRouter.handler = handler }
+    let defaults = try #require(UserDefaults(suiteName: "tests.restart.\(UUID().uuidString)"))
+    let container = try PersistenceStack.makeContainer(storage: .inMemory)
+    let app = AppModel(
+      environment: try AppEnvironment(container: container),
+      flags: UserDefaultsAccountDeletionFlagStore(defaults: defaults),
+      signOutFlags: UserDefaultsAccountSignOutFlagStore(defaults: defaults))
+    let before = try #require(app.sharing)
+    let link = OpenedInvitation(token: "jeton")
+    before.openedLink = link
+
+    app.restart()
+    #expect(app.generation == 1)
+    let after = try #require(app.sharing)
+    #expect(after !== before)
+    #expect(after.openedLink == link)
   }
 }
