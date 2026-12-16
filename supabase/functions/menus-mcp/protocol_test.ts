@@ -153,6 +153,16 @@ Deno.test("Initialisation : consignes de précision des ingrédients et des éta
       "« sel » et « poivre » séparés, pour une portion, avec une unité admise",
       "aucun assaisonnement listé ne manque dans les étapes",
       "saler moins, goûter avant de rectifier, ou ne pas saler ; le poivre reste indiqué dans tous les cas",
+      // Retours d'usage (#180) : geste simple, attente parallèle, avertissement qui ne s'applique pas.
+      "Un geste simple de préparation peut rester court, sans durée ni signe : « Peler et hacher l'ail. »",
+      "quand une attente allonge vraiment la recette",
+      "Une attente pendant une autre étape (5 min de repos pendant une cuisson) est déjà comptée",
+      "n'allongez ni une durée ni une étape juste pour le faire disparaître",
+      // Parts : source reprise, inconnues laissées à null.
+      "source pour 4 avec 500 g de riz basmati → servings 4, « riz basmati » 125 GRM",
+      "gardez recipeYield à 1 portion",
+      "laissez servings à null, sans deviner ni mettre 1",
+      "l'app affiche « Parts à préciser » et les quantités pour une personne, mais les courses de la période ne peuvent pas être générées",
     ]
   ) assertStringIncludes(instructions, part);
 });
@@ -165,7 +175,11 @@ Deno.test("Outils d'écriture et champs du schéma : consignes de précision", a
   const tools = (await r.json()).result.tools as {
     name: string;
     description: string;
-    inputSchema: { properties: Record<string, typeof recipeSchema> };
+    inputSchema: {
+      properties: Record<string, typeof recipeSchema> & {
+        servings: { type: string[]; description: string };
+      };
+    };
   }[];
   for (const name of ["calendar_entry_create", "calendar_entry_update"]) {
     const tool = tools.find((t) => t.name === name)!;
@@ -209,6 +223,25 @@ Deno.test("Outils d'écriture et champs du schéma : consignes de précision", a
       /« sel », « poivre » et chaque épice : une ligne chacun/,
     );
     assertMatch(writePrecision, /l'assaisonnement/);
+    // Retours d'usage (#180) : geste simple, attente parallèle, parts inconnues ou reprises d'une source.
+    assertMatch(
+      recipe.recipeInstructions.items.properties.text.description,
+      /geste simple de préparation peut rester court/,
+    );
+    assertMatch(
+      recipe.totalTime.description,
+      /qui allongent la recette, pas celles qui se déroulent pendant une autre étape/,
+    );
+    const { servings } = tool.inputSchema.properties;
+    assertEquals(servings.type, ["number", "null"]);
+    assertMatch(
+      servings.description,
+      /recipeYield, « pour 4 personnes » → 4.*null si aucun des deux.*« Parts à préciser ».*absent garde la valeur et null l'efface/,
+    );
+    assertMatch(
+      recipe.recipeYield.description,
+      /^Toujours 1 portion.*servings/,
+    );
   }
   for (const name of ["calendar_entry_get", "calendar_entry_delete"]) {
     assertEquals(

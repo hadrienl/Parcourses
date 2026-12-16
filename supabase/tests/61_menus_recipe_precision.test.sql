@@ -1,7 +1,7 @@
 -- #180 : avertissements de précision des recettes (jamais bloquants) et erreurs de recette nommées.
 begin;
 \ir 00_helpers.psql
-select plan(41);
+select plan(44);
 
 -- Exemples de l'issue : la mauvaise bolognaise, puis la bonne.
 select '{"@context":"https://schema.org","@type":"Recipe","name":"Bolognaise","recipeYield":{"@type":"QuantitativeValue","value":1,"unitText":"portion"},
@@ -55,6 +55,19 @@ select is(pg_temp.codes_for(array['sel, poivre'],array['Saler et poivrer.','Serv
 select is(pg_temp.codes_for(array['bœuf haché 5,5 % MG','farine T45 1/2 complète'],array['Faire dorer le bœuf haché 5 min à feu vif.','Fariner légèrement le plan de travail.','Servir.']),'{}'::text[],'Virgule décimale et fraction ne sont pas des listes');
 select is(pg_temp.codes_for(array['oignon jaune','gousse d''ail'],array['Éplucher l''oignon et le couper en dés de 5 mm.','Faire suer l''oignon 4 min à feu moyen.','Servir.']),array['ingredient_unused'],'Ingrédient absent des étapes signalé');
 select is(pg_temp.codes_for(array['pommes de terre à chair ferme'],array['Éplucher les pommes de terre et les couper en rondelles de 3 mm.','Faire cuire.','Servir.']),array['step_too_short'],'« Faire cuire. » trop courte, « Servir. » acceptée');
+-- Retours d'usage : gestes élémentaires admis, cuissons, attentes, coupes sans forme et gestes sans produit avertis.
+create function pg_temp.short_steps(p_steps text[]) returns text[] language sql as $$
+ select coalesce(array_agg(p_steps[n+1] order by n),'{}') from (
+  select substring(w->>'path' from '[0-9]+')::integer as n from jsonb_array_elements(menus.recipe_warnings(jsonb_build_object(
+   'recipeInstructions',(select jsonb_agg(jsonb_build_object('@type','HowToStep','text',t)) from unnest(p_steps) t)))) w
+  where w->>'code'='step_too_short') x;
+$$;
+select is(pg_temp.short_steps(array['Peler et hacher l''ail','Peler et hacher l’ail.','Émincer l''oignon.','Rincer le riz.','Égoutter les pâtes.','Râper le comté.',
+ 'Couper l''oignon en dés.','Battre les œufs.','Beurrer le moule.']),'{}'::text[],'Gestes élémentaires de préparation : aucun avertissement');
+select is(pg_temp.short_steps(array['Cuire les pâtes','Cuire les pâtes.','Faire revenir l''ail.','Peler et cuire l''ail.','Hacher et dorer l''ail.','Mélanger à feu doux.','Enfourner le plat.','Préchauffer le four.']),
+ array['Cuire les pâtes','Cuire les pâtes.','Faire revenir l''ail.','Peler et cuire l''ail.','Hacher et dorer l''ail.','Mélanger à feu doux.','Enfourner le plat.','Préchauffer le four.'],'Cuissons courtes : toujours averties, même après un geste simple');
+select is(pg_temp.short_steps(array['Laisser reposer.','Rincer et faire tremper.','Couper l''oignon.','Peler et couper l''ail.','Peler et hacher.','Mélanger.','Préparer les légumes.']),
+ array['Laisser reposer.','Rincer et faire tremper.','Couper l''oignon.','Peler et couper l''ail.','Peler et hacher.','Mélanger.','Préparer les légumes.'],'Attente sans durée, coupe sans forme, geste sans produit : toujours avertis');
 select is(pg_temp.codes_for(array['lait demi-écrémé'],array['Verser tous les ingrédients dans un saladier et mélanger au fouet 1 min.','Faire chauffer le lait 3 min à feu doux.','Servir.']),array['step_vague'],'« tous les ingrédients » signalé même dans une étape longue');
 select is(menus.recipe_warnings('"pas une recette"'::jsonb),'[]'::jsonb,'Entrée non objet : liste vide, sans erreur');
 
