@@ -539,6 +539,22 @@
         "text": "Cuire 10 min. 10 c. à soupe de lait à part."
       },
       "expected": 600
+    },
+    {
+      "name": "suite sans unité",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 10 min, puis 15 à couvert"
+      },
+      "expected": null
+    },
+    {
+      "name": "une heure moins le quart",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 heure moins le quart"
+      },
+      "expected": null
     }
   ]
 }

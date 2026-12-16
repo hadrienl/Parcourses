@@ -234,6 +234,35 @@ class MenusStateTest {
             )
         }
 
+    /** Hors ligne, une photo en échec ne sort pas de la relecture : elle fermerait l'app. Une annulation, si. */
+    @Test
+    fun aFailureWhileShowingTheStoredAccountStaysOffline() =
+        runBlocking {
+            MenusState(gateway, preferences(), {}).reload()
+            gateway.isOffline = true
+            gateway.stored = StoredSessionAccount(gateway.account, email = null)
+            val state = MenusState(gateway, preferences(), {}, preparePhotos = { error("photo illisible") })
+            state.reload()
+            assertTrue(state.offline)
+            assertEquals(listOf("e1"), state.entries.map { it.id })
+
+            val started = CompletableDeferred<Unit>()
+            val cancelled =
+                MenusState(
+                    gateway,
+                    preferences(),
+                    {},
+                    preparePhotos = {
+                        started.complete(Unit)
+                        awaitCancellation()
+                    },
+                )
+            val reading = launch { cancelled.reload() }
+            started.await()
+            reading.cancelAndJoin()
+            assertFalse(cancelled.offline)
+        }
+
     private fun meal(
         revision: Int,
         servings: Int,

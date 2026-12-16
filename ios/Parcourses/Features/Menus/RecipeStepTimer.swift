@@ -32,10 +32,10 @@ nonisolated enum RecipeStepDuration {
       // « 10 min (15 au four) »
       #"(?:\h*\.)?\h*\(\h*(?:[-–—−/+]\h*)?"# + notQuantity + "[0-9]",
       // « 10 min à 12 », « 10 min (ou 15) », mais pas « 45 min à 180 °C »
-      #"(?:\h*[.,(])*\h*(?:(?:jusqu['’])?à|a|ou|voire)\h*(?:"# + notQuantity + "[0-9½¼¾]|(?:" + numberWords
+      #"(?:\h*[.,(])*\h*(?:(?:jusqu['’])?à|a|ou|voire|puis)\h*(?:"# + notQuantity + "[0-9½¼¾]|(?:" + numberWords
         + #")(?!\p{L}))"#,
       // « 1 heure trente », « 1 h et demie »
-      #"(?:\h*\.)?\h*(?:et\h*)?(?:"# + minuteWords + #"|demie?|(?:un\h+)?quart|trois(?:\h|-)+quarts)(?!\p{L})"#,
+      #"(?:\h*\.)?\h*(?:et\h*)?(?:"# + minuteWords + #"|moins|demie?|(?:un\h+)?quart|trois(?:\h|-)+quarts)(?!\p{L})"#,
     ].joined(separator: "|") + ")"
   private static let units = ["H", "M", "S"]
 

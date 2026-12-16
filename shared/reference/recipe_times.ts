@@ -269,9 +269,9 @@ const UNREAD_SUFFIX = new RegExp(
     // « 10 min (15 au four) »
     `(?:${H}*\\.)?${H}*\\(${H}*(?:[-–—−/+]${H}*)?${NOT_QUANTITY}[0-9]`,
     // « 10 min à 12 », « 10 min (ou 15) », mais pas « 45 min à 180 °C »
-    `(?:${H}*[.,(])*${H}*(?:(?:jusqu['’])?à|a|ou|voire)${H}*(?:${NOT_QUANTITY}[0-9½¼¾]|(?:${NUMBER_WORDS})(?!\\p{L}))`,
+    `(?:${H}*[.,(])*${H}*(?:(?:jusqu['’])?à|a|ou|voire|puis)${H}*(?:${NOT_QUANTITY}[0-9½¼¾]|(?:${NUMBER_WORDS})(?!\\p{L}))`,
     // « 1 heure trente », « 1 h et demie »
-    `(?:${H}*\\.)?${H}*(?:et${H}*)?(?:${MINUTE_WORDS}|demie?|(?:un${H}+)?quart|trois(?:${H}|-)+quarts)(?!\\p{L})`,
+    `(?:${H}*\\.)?${H}*(?:et${H}*)?(?:${MINUTE_WORDS}|moins|demie?|(?:un${H}+)?quart|trois(?:${H}|-)+quarts)(?!\\p{L})`,
   ].join("|") + ")",
   "u",
 );

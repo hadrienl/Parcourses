@@ -255,8 +255,10 @@ internal class MenusState(
     private suspend fun showStoredAccount() {
         try {
             gateway?.storedSessionAccount()?.let { showAccount(it.accountId.toString()) }
-        } catch (_: RemoteError) {
-            // Cache inaccessible sans compte local lisible.
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Compte local illisible ou photo en échec : l'app reste hors ligne avec ce qui est déjà affiché.
         }
     }
 

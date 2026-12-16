@@ -53,11 +53,11 @@ internal object RecipeStepDuration {
                 // « 10 min (15 au four) »
                 """(?:\h*\.)?\h*\(\h*(?:[-–—−/+]\h*)?$NOT_QUANTITY[0-9]""",
                 // « 10 min à 12 », « 10 min (ou 15) », mais pas « 45 min à 180 °C »
-                """(?:\h*[.,(])*\h*(?:(?:jusqu['’])?à|a|ou|voire)\h*""" +
+                """(?:\h*[.,(])*\h*(?:(?:jusqu['’])?à|a|ou|voire|puis)\h*""" +
                     """(?:$NOT_QUANTITY[0-9½¼¾]|(?:$NUMBER_WORDS)(?!\p{L}))""",
                 // « 1 heure trente », « 1 h et demie »
                 """(?:\h*\.)?\h*(?:et\h*)?""" +
-                    """(?:$MINUTE_WORDS|demie?|(?:un\h+)?quart|trois(?:\h|-)+quarts)(?!\p{L})""",
+                    """(?:$MINUTE_WORDS|moins|demie?|(?:un\h+)?quart|trois(?:\h|-)+quarts)(?!\p{L})""",
             ).joinToString("|", "^(?:", ")"),
         )
     private const val UNITS = "HMS"
