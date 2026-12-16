@@ -250,7 +250,7 @@ fun WeekStrip(
 }
 
 /** Photos d'un plat, ou aucune tant qu'elles ne sont pas prêtes : ni catalogue ni décodage pendant la composition. */
-private fun homePhotos(
+internal fun homePhotos(
     dish: MenuEntry,
     ready: Boolean,
 ) = if (ready) DishPhotos.photos(dish.recipe.ingredients) else emptyList()

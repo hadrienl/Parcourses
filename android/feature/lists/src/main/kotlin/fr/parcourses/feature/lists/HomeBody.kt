@@ -30,6 +30,7 @@ import fr.parcourses.core.designsystem.HomeSectionTitle
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.kitchenCard
+import fr.parcourses.core.model.RecipeStart
 import java.time.LocalDateTime
 
 /**
@@ -146,10 +147,10 @@ private fun LazyListScope.homeMenus(
     now: LocalDateTime,
 ) {
     val today = now.toLocalDate()
-    val notices = HomeSummary.startsToday(menus.entries, today)
-    if (notices.isNotEmpty()) {
+    // Plats de tous les calendriers : le rappel ne dépend pas de celui qui est affiché.
+    RecipeStart.banner(today, today, menus.entries.mapNotNull { it.startEntry() })?.let { banner ->
         item(key = "start", contentType = "start") {
-            RecipeStartBanner(notices, open = { id ->
+            RecipeStartBanner(banner, open = { id ->
                 menus.entries.find { it.id == id }?.let(menus.onCook)
             }, blockSpacing)
         }

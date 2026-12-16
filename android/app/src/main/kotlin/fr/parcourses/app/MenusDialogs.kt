@@ -16,8 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import fr.parcourses.core.model.MenuBatch
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.LocalDate
@@ -25,12 +25,13 @@ import java.time.LocalDate
 @Composable
 internal fun MenuDialogs(
     state: MenusState,
+    week: LocalDate,
     openList: (String) -> Unit,
 ) {
     when (state.dialog) {
         "create" -> MenuCreate(state)
         "share" -> MenuShare(state)
-        "period" -> MenuPeriod(state, openList)
+        "period" -> MenuPeriod(state, week, openList)
         "agents" -> MenuAgents(state)
     }
     state.completing?.let { MenuCompletion(state, it) }
@@ -130,6 +131,7 @@ private fun MenuShare(state: MenusState) {
 @Composable
 private fun MenuPeriod(
     state: MenusState,
+    week: LocalDate,
     openList: (String) -> Unit,
 ) {
     var from by remember {
@@ -137,7 +139,7 @@ private fun MenuPeriod(
             state.selected
                 ?.text("suggested_start")
                 .orEmpty()
-                .ifBlank { state.day.toString() },
+                .ifBlank { maxOf(week, LocalDate.now()).toString() },
         )
     }
     var until by remember {
@@ -228,7 +230,7 @@ private fun MenuAgents(state: MenusState) {
 @Composable
 private fun MenuCompletion(
     state: MenusState,
-    batch: JsonObject,
+    batch: MenuBatch,
 ) {
     val scope = rememberCoroutineScope()
     AlertDialog(
@@ -248,7 +250,7 @@ private fun MenuCompletion(
                         state.action(
                             "shopping_complete",
                             buildJsonObject {
-                                put("id", batch.text("id"))
+                                put("id", batch.id)
                                 put("confirm_missing", true)
                             },
                         )

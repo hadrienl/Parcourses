@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -18,6 +19,7 @@ import fr.parcourses.core.data.account.AccountLinkState
 import fr.parcourses.core.data.account.AccountState
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.data.sync.AccountKind
+import fr.parcourses.core.designsystem.DishPhotos
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.core.model.MenuEntry
 import fr.parcourses.core.model.MenuRecipe
@@ -73,6 +75,10 @@ class ScreenshotTest {
         fontScale: Float = 1f,
         content: @Composable () -> Unit,
     ) {
+        // Photos décodées d'avance, comme dans l'app : sinon la capture dépendrait du décodage en arrière-plan.
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val dishes = listOf(withMenus, startingToday).flatMap { it.menus?.entries.orEmpty() }
+        DishPhotos.prepare(context, Density(context), dishes.map { it.recipe.ingredients })
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {

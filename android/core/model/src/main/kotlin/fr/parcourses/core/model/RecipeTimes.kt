@@ -198,6 +198,38 @@ object RecipeStart {
         entries: List<Entry>,
     ): List<Notice> = entries.mapNotNull(::notice).filter { it.startDate == today }
 
+    /** Bandeau d'un jour affiché : son titre, et le texte de chaque plat à lancer ce jour-là. */
+    data class Banner(
+        val title: String,
+        val lines: List<Line>,
+    ) {
+        data class Line(
+            val entryId: String,
+            val text: String,
+        )
+    }
+
+    /**
+     * Bandeau de [day], vu [today]. « Ce soir » et « demain » ne valent que pour aujourd'hui : un jour à venir (vue
+     * jour) nomme le jour du repas. `null` pour un jour passé ou sans plat à lancer.
+     */
+    fun banner(
+        day: LocalDate,
+        today: LocalDate,
+        entries: List<Entry>,
+    ): Banner? {
+        val notices = if (day < today) emptyList() else startsToday(day, entries)
+        if (notices.isEmpty()) return null
+        if (day == today) return Banner("À lancer aujourd'hui", notices.map { Banner.Line(it.entryId, it.banner) })
+        val starting = notices.map { it.entryId }.toSet()
+        val lines =
+            entries.filter { it.entryId in starting }.map { entry ->
+                val meal = entry.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.FRENCH)
+                Banner.Line(entry.entryId, "Pour $meal : ${entry.name}")
+            }
+        return Banner("À lancer ce jour-là", lines)
+    }
+
     /** Rappels à programmer : à 18 h le jour du lancement, encore à venir, triés, au plus 20. */
     fun startReminders(
         now: LocalDateTime,

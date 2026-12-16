@@ -1,0 +1,272 @@
+package fr.parcourses.feature.lists
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import fr.parcourses.core.designsystem.HomeSectionTitle
+import fr.parcourses.core.designsystem.Kitchen
+import fr.parcourses.core.designsystem.KitchenButton
+import fr.parcourses.core.designsystem.KitchenIcons
+import fr.parcourses.core.designsystem.KitchenTheme
+import fr.parcourses.core.designsystem.TicketDimens
+import fr.parcourses.core.model.MenuBatch
+import fr.parcourses.core.model.MenuCalendar
+import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuInvitation
+import fr.parcourses.core.model.MenuSnapshot
+import java.time.LocalDate
+
+/** Ce que montrent l'écran Menus et la vue jour. */
+@Immutable
+data class MenusUi(
+    val snapshot: MenuSnapshot,
+    /** Calendrier choisi. */
+    val calendarId: String?,
+    /** Lundi de la semaine affichée. */
+    val week: LocalDate,
+    val today: LocalDate,
+    /** Plats dont toutes les étapes sont cochées sur ce téléphone (« Cuisiné »). */
+    val cooked: Set<String> = emptySet(),
+    val photosReady: Boolean = true,
+    /** Menus reçus au moins une fois, ou relus dans le cache : sinon, ni état vide ni semaine. */
+    val hasSnapshot: Boolean = true,
+    val offline: Boolean = false,
+    val busy: Boolean = false,
+    val error: String? = null,
+) {
+    val calendar: MenuCalendar? get() = snapshot.calendars.find { it.id == calendarId }
+}
+
+/** Actions de l'écran Menus. */
+@Immutable
+class MenusActions(
+    val onBack: () -> Unit = {},
+    val onWeek: (LocalDate) -> Unit = {},
+    val onCalendar: (String) -> Unit = {},
+    val onDay: (String) -> Unit = {},
+    val onCook: (MenuEntry) -> Unit = {},
+    val onCreate: () -> Unit = {},
+    val onShare: () -> Unit = {},
+    val onAgents: () -> Unit = {},
+    val onShopping: () -> Unit = {},
+    val onOpenList: (String) -> Unit = {},
+    val onComplete: (MenuBatch) -> Unit = {},
+    val onAccept: (MenuInvitation) -> Unit = {},
+    val onDecline: (MenuInvitation) -> Unit = {},
+    val onRetry: () -> Unit = {},
+)
+
+/**
+ * Écran Menus, direction « Marché » (#202, lot 3 ; Android #226) : semaine du lundi au dimanche, cartes de plat, soirée
+ * libre, jours passés repliés, courses préparées, état vide illustré. Même nom qu'iOS.
+ */
+@Composable
+fun MenusView(
+    menus: MenusUi,
+    actions: MenusActions,
+) {
+    // Jours passés de la semaine en cours : repliés par défaut, et de nouveau après un changement de semaine.
+    var showsPast by rememberSaveable(menus.week.toString()) { mutableStateOf(false) }
+    KitchenTheme {
+        Scaffold(
+            containerColor = Kitchen.colors.canvas,
+            topBar = { MenusTopBar(menus, actions) },
+            bottomBar = { if (menus.calendar != null) ShoppingButton(menus, actions.onShopping) },
+        ) { padding ->
+            LazyColumn(
+                Modifier.fillMaxSize().padding(padding).testTag(TAG_MENUS_WEEK),
+                contentPadding =
+                    PaddingValues(start = TicketDimens.spaceM, end = TicketDimens.spaceM, bottom = TicketDimens.spaceM),
+                verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
+            ) {
+                notices(menus, actions.onRetry)
+                invitations(menus, actions)
+                when {
+                    menus.calendar != null -> {
+                        week(menus, actions, showsPast, onTogglePast = { showsPast = !showsPast })
+                        batches(menus, actions)
+                    }
+
+                    menus.hasSnapshot -> {
+                        item(key = "empty") { MenusEmptyState(actions.onCreate, actions.onAgents) }
+                    }
+
+                    menus.error == null -> {
+                        item(key = "loading") {
+                            Box(Modifier.fillMaxWidth().padding(TicketDimens.spaceL), Alignment.Center) {
+                                CircularProgressIndicator(color = Kitchen.colors.accent)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun LazyListScope.notices(
+    menus: MenusUi,
+    onRetry: () -> Unit,
+) {
+    if (menus.offline) item(key = "offline") { Notice("Hors connexion · dernière version reçue") }
+    menus.error?.let { message ->
+        item(key = "error") {
+            Notice(message)
+            TextButton(onClick = onRetry) { Text("Réessayer", color = Kitchen.colors.accent) }
+        }
+    }
+}
+
+private fun LazyListScope.invitations(
+    menus: MenusUi,
+    actions: MenusActions,
+) {
+    if (menus.snapshot.invitations.isEmpty()) return
+    item(key = "invitationsTitle") { HomeSectionTitle("Invitations") }
+    items(menus.snapshot.invitations, key = { "invitation.${it.id}" }) { invitation ->
+        MenuInvitationCard(
+            invitation,
+            enabled = !menus.busy,
+            onAccept = { actions.onAccept(invitation) },
+            onDecline = { actions.onDecline(invitation) },
+        )
+    }
+}
+
+private fun LazyListScope.week(
+    menus: MenusUi,
+    actions: MenusActions,
+    showsPast: Boolean,
+    onTogglePast: () -> Unit,
+) {
+    val days = MenuWeek.days(menus.week, menus.snapshot.entries, menus.calendarId, menus.today)
+    val past = if (days.any { it.isToday }) days.filter { it.isPast } else emptyList()
+    item(key = "title") { WeekTitle(menus, actions.onCalendar) }
+    item(key = "navigation") { WeekNavigation(menus.week, menus.today, actions.onWeek) }
+    if (past.isNotEmpty()) item(key = "past") { PastToggle(past, showsPast, onTogglePast) }
+    val shown = if (showsPast) days else days - past.toSet()
+    shown.forEach { day ->
+        item(key = "day.${day.id}") { DayTitle(day, onOpen = { actions.onDay(day.id) }) }
+        if (day.entries.isEmpty()) item(key = "free.${day.id}") { FreeEveningCard(day.isToday) }
+        items(day.entries, key = { "dish.${it.id}" }) { entry ->
+            DishCard(entry, entry.id in menus.cooked, menus.photosReady, onOpen = { actions.onCook(entry) })
+        }
+    }
+}
+
+private fun LazyListScope.batches(
+    menus: MenusUi,
+    actions: MenusActions,
+) {
+    val batches = menus.snapshot.batches.filter { it.calendarId == menus.calendarId }
+    if (batches.isEmpty()) return
+    item(key = "batchesTitle") {
+        HomeSectionTitle("Courses préparées", Modifier.padding(top = TicketDimens.spaceS))
+    }
+    items(batches, key = { "batch.${it.id}" }) { batch ->
+        MenuBatchCard(
+            batch,
+            canComplete = menus.calendar?.canWrite == true,
+            onOpenList = actions.onOpenList,
+            onComplete = { actions.onComplete(batch) },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MenusTopBar(
+    menus: MenusUi,
+    actions: MenusActions,
+) {
+    TopAppBar(
+        colors = kitchenBarColors(),
+        title = { Text("Mes menus", style = Kitchen.Type.dishName) },
+        navigationIcon = { BackButton(actions.onBack) },
+        actions = {
+            var expanded by remember { mutableStateOf(false) }
+            val choose = { action: () -> Unit ->
+                {
+                    expanded = false
+                    action()
+                }
+            }
+            Box {
+                IconButton(onClick = { expanded = true }, modifier = Modifier.testTag(TAG_MENUS_ACTIONS)) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Actions du calendrier")
+                }
+                DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                    DropdownMenuItem({ Text("Nouveau calendrier") }, onClick = choose(actions.onCreate))
+                    DropdownMenuItem(
+                        { Text("Partager") },
+                        onClick = choose(actions.onShare),
+                        enabled = menus.calendar?.isOwner == true,
+                    )
+                    DropdownMenuItem({ Text("Agents autorisés") }, onClick = choose(actions.onAgents))
+                }
+            }
+        },
+    )
+}
+
+/** « Faire les courses » : bouton plein dans la zone du pouce, sur un pied opaque couleur du fond. */
+@Composable
+private fun ShoppingButton(
+    menus: MenusUi,
+    onShopping: () -> Unit,
+) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(Kitchen.colors.canvas)
+            .navigationBarsPadding()
+            .padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
+    ) {
+        KitchenButton(
+            "Faire les courses",
+            onClick = onShopping,
+            icon = KitchenIcons.shopping,
+            enabled = menus.calendar?.canWrite == true && !menus.busy && !menus.offline,
+            modifier = Modifier.fillMaxWidth().testTag(TAG_MENUS_SHOPPING),
+        )
+    }
+}
+
+@Composable
+private fun Notice(text: String) {
+    Text(text, style = Kitchen.Type.meta, color = Kitchen.colors.inkMuted, modifier = Modifier.fillMaxWidth())
+}
+
+internal const val TAG_MENUS_WEEK = "menusWeek"
+internal const val TAG_MENUS_ACTIONS = "menusActions"
+internal const val TAG_MENUS_SHOPPING = "menusShopping"

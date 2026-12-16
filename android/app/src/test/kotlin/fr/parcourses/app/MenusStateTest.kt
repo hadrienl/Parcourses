@@ -8,14 +8,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.parcourses.core.model.MenuBatch
+import fr.parcourses.core.model.MenuCalendar
+import fr.parcourses.core.model.MenuInvitation
 import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -49,7 +55,8 @@ class MenusStateTest {
             """{"calendars":[{"id":"cal","name":"Menus","role":"owner"}],"entries":[
             {"id":"e1","calendar_id":"cal","date":"$tomorrow","position":2,"servings":4,"revision":3,"ready":true,
             "recipe":{"name":"Bœuf mariné","prepTime":"PT20M","cookTime":"PT15M","totalTime":"PT12H35M",
-            "recipeIngredient":[{"name":"Bœuf"},{"name":"Carottes"}]}}]}""",
+            "recipeIngredient":[{"name":"Bœuf"},{"name":"Carottes"}],
+            "recipeInstructions":[{"text":"Mariner"},{"text":"Cuire"}]}}]}""",
         )
 
     /** Passerelle réduite aux menus : tout autre appel échoue. */
@@ -101,13 +108,10 @@ class MenusStateTest {
     @Test
     fun openingForgetsThePreviousVisit() {
         val state = MenusState(null, preferences(), {})
-        state.detail = snapshot
-        state.completing = snapshot
+        state.completing = MenuBatch("b", "cal", "l", "2026-12-07", "2026-12-13")
         state.dialog = "period"
         state.error = "Erreur"
-        state.openOn(tomorrow)
-        assertEquals(tomorrow, state.day)
-        assertNull(state.detail)
+        state.opened()
         assertNull(state.completing)
         assertNull(state.dialog)
         assertNull(state.error)
@@ -172,6 +176,87 @@ class MenusStateTest {
             assertEquals("cal", state.selectedId)
             assertTrue(state.photosReady)
         }
+
+    /** Le cache est lu hors du fil principal : annulée pendant cette lecture, la relecture suivante le retrouve. */
+    @Test
+    fun aReloadCancelledWhileReadingTheCacheLosesNothing() =
+        runBlocking {
+            MenusState(gateway, preferences(), {}).reload()
+            gateway.isOffline = true
+            val io = StandardTestDispatcher()
+            val state = MenusState(gateway, preferences(), {}, io = io)
+            val first = launch { state.reload() }
+            yield()
+            assertEquals(emptyList<String>(), state.entries.map { it.id })
+            assertFalse(state.hasSnapshot)
+            first.cancel()
+            io.scheduler.advanceUntilIdle()
+            first.join()
+
+            val second = launch { state.reload() }
+            while (second.isActive) {
+                io.scheduler.advanceUntilIdle()
+                yield()
+            }
+            assertTrue(state.offline)
+            assertTrue(state.hasSnapshot)
+            assertEquals(listOf("e1"), state.entries.map { it.id })
+        }
+
+    /** Deux relectures en même temps : le cache lu par la plus lente ne remplace pas l'instantané du serveur. */
+    @Test
+    fun theCacheNeverReplacesANewerSnapshot() =
+        runBlocking {
+            preferences().edit().putString(gateway.account.toString(), """{"calendars":[],"entries":[]}""").commit()
+            val state = MenusState(gateway, preferences(), {})
+            listOf(launch { state.reload() }, launch { state.reload() }).joinAll()
+            assertEquals(listOf("e1"), state.entries.map { it.id })
+            assertEquals(snapshot.toString(), preferences().getString(gateway.account.toString(), null))
+        }
+
+    @Test
+    fun cookedDishesFollowTheirCheckedSteps() =
+        runBlocking {
+            val state = MenusState(gateway, preferences(), {})
+            state.reload()
+            assertEquals(emptySet<String>(), state.cooked)
+            state.progress.toggleStep("e1", 3, 0)
+            state.refreshCooked()
+            assertEquals(emptySet<String>(), state.cooked)
+            state.progress.toggleStep("e1", 3, 1)
+            state.refreshCooked()
+            assertEquals(setOf("e1"), state.cooked)
+            // Recette modifiée : les coches ne valent plus.
+            val changed = state.entries.map { it.copy(revision = 4) }
+            assertEquals(emptySet<String>(), state.progress.cookedEntryIds(changed))
+        }
+
+    @Test
+    fun theSnapshotIsTypedForTheMenus() {
+        val menus =
+            json(
+                """{"calendars":[{"id":"c","name":"Foyer","role":"editor","suggested_start":"2026-12-14"}],
+                "batches":[{"id":"b","calendar_id":"c","list_id":null,"start_date":"2026-12-07",
+                "end_date":"2026-12-13","completed_at":"2026-12-08T10:00:00Z"}],
+                "invitations":[{"id":"i","name":"Léa","role":"viewer"}]}""",
+            ).toMenuSnapshot()
+        assertEquals(listOf(MenuCalendar("c", "Foyer", "editor", "2026-12-14")), menus.calendars)
+        assertEquals(true, menus.calendars.single().canWrite)
+        assertEquals(false, menus.calendars.single().isOwner)
+        assertEquals(
+            listOf(MenuBatch("b", "c", null, "2026-12-07", "2026-12-13", "2026-12-08T10:00:00Z")),
+            menus.batches,
+        )
+        assertEquals(listOf(MenuInvitation("i", "Léa")), menus.invitations)
+        assertEquals(
+            "PT12H35M",
+            snapshot
+                .toMenuSnapshot()
+                .entries
+                .single()
+                .recipe.totalTime,
+        )
+    }
 
     /** Reconnexion : un état neuf, donc sans les plats d'avant, et des rappels à reprogrammer. */
     @Test
