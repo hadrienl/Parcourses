@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import fr.parcourses.core.model.MenuBatch
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -28,13 +29,15 @@ internal fun MenuDialogs(
     week: LocalDate,
     openList: (String) -> Unit,
 ) {
+    // Portée de l'écran, pas celle du dialogue : confirmer ferme le dialogue, ce qui annulerait l'envoi.
+    val scope = rememberCoroutineScope()
     when (state.dialog) {
         "create" -> MenuCreate(state)
         "share" -> MenuShare(state)
         "period" -> MenuPeriod(state, week, openList)
         "agents" -> MenuAgents(state)
     }
-    state.completing?.let { MenuCompletion(state, it) }
+    state.completing?.let { MenuCompletion(state, it, scope) }
 }
 
 @Composable
@@ -231,8 +234,8 @@ private fun MenuAgents(state: MenusState) {
 private fun MenuCompletion(
     state: MenusState,
     batch: MenuBatch,
+    scope: CoroutineScope,
 ) {
-    val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = { state.completing = null },
         title = { Text("Ingrédients disponibles ?") },

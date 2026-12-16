@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
@@ -214,6 +215,16 @@ class MenusViewTest {
         rule.onNodeWithText("Hors connexion · dernière version reçue").assertExists()
     }
 
+    /** Action ratée depuis le bas de l'écran : le message, en tête, doit se voir. */
+    @Test
+    fun anErrorScrollsBackToTheTop() {
+        show()
+        scrollTo(hasText("Achats terminés"))
+        rule.onNodeWithTag(TAG_MENUS_WEEK_TITLE).assertDoesNotExist()
+        rule.runOnIdle { ui = ui.copy(error = "L’opération n’a pas abouti.") }
+        rule.onNodeWithText("L’opération n’a pas abouti.").assertIsDisplayed()
+    }
+
     @Test
     fun anotherCalendarIsChosenFromItsMenu() {
         show()
@@ -239,7 +250,9 @@ class MenusViewTest {
     /** Premier chargement : ni « créez un calendrier », ni semaine vide. */
     @Test
     fun theEmptyStateWaitsForTheFirstSnapshot() {
-        show(ui.copy(snapshot = MenuSnapshot(), calendarId = null, hasSnapshot = false))
+        show(ui.copy(snapshot = MenuSnapshot(), calendarId = null, hasSnapshot = false, offline = true))
+        // Rien n'a encore été reçu : pas de « dernière version reçue ».
+        rule.onNodeWithText("Hors connexion · dernière version reçue").assertDoesNotExist()
         rule.onNodeWithTag(TAG_MENUS_EMPTY).assertDoesNotExist()
         rule.runOnIdle { ui = ui.copy(error = "Menus indisponibles.") }
         rule.onNodeWithText("Menus indisponibles.").assertExists()

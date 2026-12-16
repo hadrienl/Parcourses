@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,6 +100,9 @@ fun MenusView(
 ) {
     // Jours passés de la semaine en cours : repliés par défaut, et de nouveau après un changement de semaine.
     var showsPast by rememberSaveable(menus.week.toString()) { mutableStateOf(false) }
+    val list = rememberLazyListState()
+    // Une erreur s'affiche en tête : y remonter, sinon une action lancée du bas de l'écran échoue sans rien dire.
+    LaunchedEffect(menus.error) { if (menus.error != null) list.scrollToItem(0) }
     KitchenTheme {
         Scaffold(
             containerColor = Kitchen.colors.canvas,
@@ -106,6 +111,7 @@ fun MenusView(
         ) { padding ->
             LazyColumn(
                 Modifier.fillMaxSize().padding(padding).testTag(TAG_MENUS_WEEK),
+                state = list,
                 contentPadding =
                     PaddingValues(start = TicketDimens.spaceM, end = TicketDimens.spaceM, bottom = TicketDimens.spaceM),
                 verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
@@ -143,7 +149,7 @@ private fun LazyListScope.notices(
     // arrive ensuite s'insérerait au-dessus, hors de l'écran.
     item(key = "notices") {
         Column {
-            if (menus.offline) Notice("Hors connexion · dernière version reçue")
+            if (menus.offline && menus.hasSnapshot) Notice("Hors connexion · dernière version reçue")
             menus.error?.let { message ->
                 Notice(message)
                 TextButton(onClick = onRetry) { Text("Réessayer", color = Kitchen.colors.accent) }

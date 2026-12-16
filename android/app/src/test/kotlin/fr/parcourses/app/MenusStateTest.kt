@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.model.MenuBatch
@@ -66,12 +68,21 @@ class MenusStateTest {
         var account = Uuid.random()
         var isOffline = false
 
+        /** Actions menées à bien ; [gate] retient leur réponse. */
+        val done = mutableListOf<String>()
+        var gate: CompletableDeferred<Unit>? = null
+
         override suspend fun currentAccountId(): Uuid = account
 
         override suspend fun menusRequest(
             action: String,
             arguments: JsonObject,
-        ): JsonObject = if (isOffline) throw RemoteError.Network() else snapshot
+        ): JsonObject {
+            if (isOffline) throw RemoteError.Network()
+            gate?.await()
+            done += action
+            return snapshot
+        }
     }
 
     private val gateway = MenusGateway(snapshot)
@@ -256,6 +267,22 @@ class MenusStateTest {
                 .single()
                 .recipe.totalTime,
         )
+    }
+
+    /** Confirmer ferme le dialogue : l'envoi, plus lent, ne doit pas être annulé avec lui. */
+    @Test
+    fun confirmingTheShoppingOutlivesItsDialog() {
+        val gate = CompletableDeferred<Unit>()
+        gateway.gate = gate
+        val state = MenusState(gateway, preferences(), {})
+        state.completing = MenuBatch("b", "cal", "l", "2026-12-07", "2026-12-13")
+        rule.setContent { MenuDialogs(state, tomorrow) {} }
+        rule.onNodeWithText("Achats terminés").performClick()
+        rule.waitForIdle()
+        assertNull(state.completing)
+        assertEquals(emptyList<String>(), gateway.done)
+        gate.complete(Unit)
+        rule.waitUntil { "shopping_complete" in gateway.done }
     }
 
     /** Reconnexion : un état neuf, donc sans les plats d'avant, et des rappels à reprogrammer. */
