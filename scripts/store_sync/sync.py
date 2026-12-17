@@ -88,13 +88,35 @@ def fresh(timestamp):
         return False
 
 
-def read_response(response, dest):
+# Erreurs qui rendent tout travail inutile (disque plein ou en lecture seule, mémoire) : elles restent fatales, y
+# compris pendant un téléchargement (jamais prises pour une panne réseau).
+FATAL_ERRNOS = {errno.ENOSPC, errno.EDQUOT, errno.EROFS}
+
+# Échéance dure de toute la préparation (horloge monotone), posée par prepare() : requêtes, attentes, téléchargements et
+# nouvelles tentatives s'y arrêtent avec « deadline_exceeded », pour que apply et le signalement aient le temps de passer.
+_run_deadline = None
+
+
+def set_run_deadline(at):
+    global _run_deadline
+    _run_deadline = at
+
+
+def check_deadline(deadline=None, extra=0.0):
+    """Lève deadline_exceeded si l'échéance (ou l'échéance globale) est passée, ou le sera après ``extra`` secondes."""
+    deadline = deadline if deadline is not None else _run_deadline
+    if deadline is not None and time.monotonic() + extra > deadline:
+        raise SyncError("deadline_exceeded")
+
+
+def read_response(response, dest, deadline=None):
     if dest is None:
         return response.read()
     sha = hashlib.sha256()
     md5 = hashlib.md5(usedforsecurity=False)
     with Path(dest).open("wb") as out:
         while chunk := response.read(1024 * 1024):
+            check_deadline(deadline)
             out.write(chunk)
             sha.update(chunk)
             md5.update(chunk)
@@ -141,7 +163,7 @@ def reset_downloads_pause():
         _pause_until = 0.0
 
 
-def wait_downloads_pause(sleeper):
+def wait_downloads_pause(sleeper, deadline=None):
     # La pause peut être prolongée pendant l'attente (un autre fil reçoit un nouveau Retry-After) : on la relit après
     # chaque attente. Le nombre de tours est borné pour qu'un « sleeper » factice ne boucle pas.
     for _ in range(20):
@@ -149,6 +171,7 @@ def wait_downloads_pause(sleeper):
             wait = _pause_until - time.monotonic()
         if wait <= 0:
             return
+        check_deadline(deadline, wait)
         sleeper(wait)
 
 
@@ -162,27 +185,35 @@ def request(
     sleeper=time.sleep,
     attempts=3,
     max_delay=120,
+    deadline=None,
 ):
     """Trois essais par défaut, seulement transport/429/5xx ; aucun corps d'erreur affiché.
 
     Attente croissante (5, 10, 20, 40 s… avec gigue), Retry-After toujours respecté : jamais de reprise avant lui,
-    abandon s'il demande plus de ``max_delay`` secondes."""
+    abandon s'il demande plus de ``max_delay`` secondes. ``deadline`` (horloge monotone, sinon l'échéance de la
+    préparation) borne les essais, les attentes et la lecture : au-delà, ``deadline_exceeded``. Un disque plein est
+    fatal, jamais une panne réseau."""
     shared = urllib.parse.urlparse(url).hostname == GEOFABRIK
     for attempt in range(attempts):
+        check_deadline(deadline)
         if shared:
-            wait_downloads_pause(sleeper)
+            wait_downloads_pause(sleeper, deadline)
         try:
             req = urllib.request.Request(
                 url, data=data, headers={"User-Agent": USER_AGENT, **(headers or {})}
             )
             with urllib.request.urlopen(req, timeout=timeout) as response:
-                return read_response(response, dest)
+                return read_response(response, dest, deadline)
         except urllib.error.HTTPError as error:
             delay = http_retry_delay(error, attempt, attempts, max_delay)
-        except (OSError, http.client.IncompleteRead):
+        except (OSError, http.client.IncompleteRead) as error:
+            if isinstance(error, OSError) and error.errno in FATAL_ERRNOS:
+                raise
             if attempt == attempts - 1:
                 raise SyncError("network_exhausted") from None
             delay = 5 * 2**attempt + random.random()
+        # Une attente qui dépasserait l'échéance est inutile : on s'arrête tout de suite.
+        check_deadline(deadline, delay)
         if shared:
             hold_downloads(delay)
         sleeper(delay)
@@ -324,8 +355,8 @@ def load_boundary(relation, cache):
 
 # Relations OSM des frontières de l'outre-mer, relevées dans les instantanés réussis des 6 et 7 décembre 2026
 # (champ boundary_relation de chaque territoire) : la préparation ne dépend plus d'une requête Overpass commune à
-# 13 territoires. `prepare --verify-boundaries` les recoupe avec Overpass (code ISO, niveau administratif) sans bloquer
-# l'import courant.
+# 13 territoires. `prepare --verify-boundaries` (désactivé par défaut) les recoupe avec Overpass (code ISO, niveau
+# administratif) et fait échouer la préparation en cas de divergence : on ne corrige jamais en silence.
 BOUNDARY_RELATIONS = {
     "GP": 1401835,
     "GF": 1260551,
@@ -633,13 +664,14 @@ def published_md5(url):
     return expected
 
 
-def download_pbf(url, work, sleeper=time.sleep):
+def download_pbf(url, work, sleeper=time.sleep, deadline=None):
     if urllib.parse.urlparse(url).hostname != GEOFABRIK:
         raise SyncError("untrusted_source")
     path = work / "source.osm.pbf"
     for attempt in range(PBF_ATTEMPTS):
+        check_deadline(deadline)
         expected_md5 = published_md5(url)
-        source_hash, received_md5 = geofabrik(url, dest=path, timeout=300)
+        source_hash, received_md5 = geofabrik(url, dest=path, timeout=300, deadline=deadline)
         if received_md5 != expected_md5:
             # Publié entre-temps ? La somme actuelle vaut pour le fichier reçu si elle lui correspond.
             expected_md5 = published_md5(url)
@@ -647,7 +679,9 @@ def download_pbf(url, work, sleeper=time.sleep):
             break
         if attempt == PBF_ATTEMPTS - 1:
             raise SyncError("pbf_checksum_mismatch")
+        check_deadline(deadline, 30 * 2**attempt)
         sleeper(30 * 2**attempt)
+    check_deadline(deadline)
     rows, timestamp, rejected = pbf_rows(path, work)
     return rows, timestamp, rejected, source_hash
 
@@ -709,8 +743,17 @@ def prepare_territory(code, locations, date, output, ids):
 # Téléchargements Geofabrik en parallèle : deux à la fois, pas plus (service gratuit). Les petits territoires passent
 # par Overpass, un autre service : ils restent traités un par un, après les extraits Geofabrik.
 DOWNLOAD_WORKERS = 2
-# Au plus trois territoires peuvent manquer à un import : au-delà, on n'importe rien (voir report_missing).
+# Plafonds de territoires manquants : au plus trois extraits Geofabrik (--max-missing 3). Les cinq petits territoires
+# Overpass peuvent tous manquer (Overpass en panne ne doit pas bloquer les 30 autres). Sans l'option (0), un seul
+# territoire manquant refuse l'import. Au-delà du plafond, on n'importe rien (voir report_missing).
 MAX_MISSING_TERRITORIES = 3
+
+
+def exceeds_missing_limit(codes, max_missing):
+    codes = list(codes)
+    if not max_missing:
+        return bool(codes)
+    return len([code for code in codes if code not in SMALL]) > max_missing
 
 
 def report_missing(codes, errors=None):
@@ -726,13 +769,11 @@ def report_missing(codes, errors=None):
             out.write(f"missing={','.join(codes)}\n")
 
 
-# Budget de temps de la préparation : au-delà, les territoires non commencés sont marqués manquants (le job dure au
-# plus 240 min : il reste de quoi appliquer et signaler). Un territoire déjà commencé finit (au plus ~30 min de plus).
+# Budget de temps de la préparation : au-delà, les territoires non commencés sont marqués manquants. Échéance dure :
+# un territoire commencé est lui aussi interrompu (deadline_exceeded). Le job dure au plus 240 min : il reste 40 min
+# pour apply, l'archivage et le signalement.
 PREPARE_BUDGET_MINUTES = 150
-# Erreurs qui rendent tout travail inutile (disque plein ou en lecture seule, mémoire) : elles restent fatales.
-FATAL_ERRNOS = {errno.ENOSPC, errno.EDQUOT, errno.EROFS}
-
-
+PREPARE_HARD_DEADLINE_MINUTES = 200
 def territory_failure(error):
     """Code stable d'un échec propre à un territoire ; relève ce qui doit arrêter toute la préparation."""
     if isinstance(error, SyncError):
@@ -757,7 +798,14 @@ def territory_failure(error):
     return "unexpected_error"
 
 
-def prepare(
+def prepare(*args, **options):
+    try:
+        return _prepare(*args, **options)
+    finally:
+        set_run_deadline(None)  # l'échéance ne vaut que pour la préparation (apply parle à Supabase)
+
+
+def _prepare(
     output,
     selection=None,
     date=None,
@@ -765,6 +813,7 @@ def prepare(
     budget_minutes=PREPARE_BUDGET_MINUTES,
     verify=False,
     clock=time.monotonic,
+    hard_minutes=PREPARE_HARD_DEADLINE_MINUTES,
 ):
     """Prépare le snapshot. Un territoire en échec garde ses données précédentes en base (l'import ne ferme ni
     n'efface rien) : jusqu'à ``max_missing`` échecs on importe les autres et on le signale ; au-delà, rien."""
@@ -784,6 +833,7 @@ def prepare(
     _ids_cache = None
     reset_downloads_pause()
     started = clock()
+    set_run_deadline(time.monotonic() + hard_minutes * 60)
     if verify:
         verify_boundaries()
     if any(code in REGIONS for code in selected):
@@ -823,7 +873,7 @@ def prepare(
     # Toujours signalé, même si l'import est refusé : l'étape finale du workflow doit savoir ce qui manque.
     if errors:
         report_missing(errors, errors)
-    if len(errors) > max_missing:
+    if exceeds_missing_limit(errors, max_missing):
         raise SyncError(
             "preparation_partial" if not max_missing else "preparation_too_many_missing"
         )
@@ -929,7 +979,9 @@ def missing_territories(manifest):
 def apply(path, client=None, max_missing=None):
     manifest, chunks = read_snapshot(path)
     # Avant tout appel : trop de territoires absents ne s'importe pas (None : seul le serveur contrôle).
-    if max_missing is not None and len(missing_territories(manifest)) > max_missing:
+    if max_missing is not None and exceeds_missing_limit(
+        missing_territories(manifest), max_missing
+    ):
         raise SyncError("too_many_missing_territories")
     client = client or Client()
     owner = str(uuid.uuid4())
@@ -974,6 +1026,9 @@ def main():
     prep.add_argument("--max-missing", type=int, default=0, choices=range(0, 6))
     prep.add_argument("--budget-minutes", type=int, default=PREPARE_BUDGET_MINUTES)
     prep.add_argument(
+        "--hard-deadline-minutes", type=int, default=PREPARE_HARD_DEADLINE_MINUTES
+    )
+    prep.add_argument(
         "--verify-boundaries",
         action="store_true",
         help="Recoupe les relations de frontières en dur avec Overpass (échoue en cas de divergence)",
@@ -992,6 +1047,7 @@ def main():
                 args.max_missing,
                 args.budget_minutes,
                 args.verify_boundaries,
+                hard_minutes=args.hard_deadline_minutes,
             )
         elif args.command == "apply":
             result = apply(args.snapshot, max_missing=args.max_missing)

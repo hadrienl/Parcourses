@@ -583,8 +583,8 @@ class PartialImportTests(unittest.TestCase):
 TERRITORY_IDS = {code: 1000 + i for i, code in enumerate(sync.TERRITORIES)}
 
 
-class FollowUpTests(unittest.TestCase):
-    """Isolation des erreurs imprévues, frontières, budget de temps, pause partagée, messages du workflow."""
+class StoreSyncFixture(unittest.TestCase):
+    """Dossier de préparation privé, sources factices et appel de prepare() sans réseau (aucun test ici)."""
 
     def setUp(self):
         sync.SNAPSHOT_TEMP_ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -622,6 +622,10 @@ class FollowUpTests(unittest.TestCase):
             sync, "request", return_value=b'{"features":[]}'
         ), patch.object(sync, "prepare_territory", side_effect=run):
             sync.prepare(self.root, selection=selection, max_missing=max_missing, **options)
+
+
+class FollowUpTests(StoreSyncFixture):
+    """Isolation des erreurs imprévues, frontières, budget de temps, pause partagée, messages du workflow."""
 
     # 1. Une erreur imprévue sur un territoire ne fait pas échouer toute la préparation.
     def test_unexpected_error_on_one_territory_is_isolated_with_a_stable_code(self):
@@ -727,7 +731,7 @@ class FollowUpTests(unittest.TestCase):
         self.assertEqual(list(errors.values()), ["time_budget_exceeded"] * 2)
         self.assertEqual(len(errors), 2, "trois territoires faits dans le budget, deux marqués manquants")
         self.assertEqual(self.output.read_text(), "missing=" + ",".join(sorted(errors)) + "\n")
-        # Au-delà de la limite : refus, mais le signalement a quand même été écrit.
+        # Les petits territoires Overpass ne comptent pas dans le plafond : même avec --max-missing 1, pas de refus.
         self.output.unlink()
         now[0] = 0.0
         shutil.rmtree(self.root)
@@ -735,11 +739,10 @@ class FollowUpTests(unittest.TestCase):
         with patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.output)}), patch.object(
             sync, "request", return_value=b'{"features":[]}'
         ), patch.object(sync, "prepare_territory", side_effect=run):
-            with self.assertRaisesRegex(sync.SyncError, "^preparation_too_many_missing$"):
-                sync.prepare(
-                    self.root, selection=list(sync.SMALL), max_missing=1,
-                    budget_minutes=150, clock=lambda: now[0],
-                )
+            sync.prepare(
+                self.root, selection=list(sync.SMALL), max_missing=1,
+                budget_minutes=150, clock=lambda: now[0],
+            )
         self.assertTrue(self.output.read_text().startswith("missing="))
 
     def test_budget_is_well_under_the_job_timeout(self):
@@ -785,15 +788,245 @@ class FollowUpTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("::error title=Import partiel::", out)
         self.assertIn("limousin,taaf", summary)
-        for mode, outcome in (("apply", "failure"), ("apply", "skipped")):
-            code, out, summary = self.run_report_step(mode, outcome)
-            self.assertEqual(code, 1)
-            self.assertIn("::error title=Aucun import::", out)
-            self.assertNotIn("Import partiel", out + summary)
+        # apply a échoué en route : des lots ont pu être écrits et sont conservés.
+        code, out, summary = self.run_report_step("apply", "failure")
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=Import interrompu::", out)
+        self.assertIn("lots déjà confirmés", summary)
+        self.assertIn("resume_run", summary)
+        self.assertNotIn("rien n’a été importé", out + summary)
+        # apply ignoré (préparation refusée) : rien n'a été écrit.
+        code, out, summary = self.run_report_step("apply", "skipped")
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=Aucun import::", out)
+        self.assertNotIn("Import partiel", out + summary)
         code, out, summary = self.run_report_step("dry-run", "skipped")
         self.assertEqual(code, 1)
-        self.assertIn("::error title=Dry-run, aucun import::", out)
+        self.assertIn("::error title=Dry-run sans import::", out)
         self.assertNotIn("Import partiel", out + summary)
+
+    def test_report_titles_have_no_comma_which_would_truncate_the_annotation(self):
+        for mode, outcome in (("apply", "success"), ("apply", "failure"), ("apply", "skipped"), ("dry-run", "skipped")):
+            _, out, _ = self.run_report_step(mode, outcome)
+            title = re.search(r"::error title=([^:]*)::", out).group(1)
+            self.assertNotIn(",", title, title)
 
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/stores-sync.yml"
+
+
+class CapsDeadlineDiskTests(StoreSyncFixture):
+    """Plafonds séparés Overpass / Geofabrik, échéance dure, disque plein."""
+
+    def clock(self):
+        fake = {"now": 1000.0}
+        patcher = patch.object(sync.time, "monotonic", lambda: fake["now"])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return fake
+
+    # 1. Plafonds séparés.
+    def test_every_overpass_territory_may_be_missing_without_blocking_the_others(self):
+        down = {code: sync.SyncError("http_502_exhausted") for code in sync.SMALL}
+        self.prepare(down, max_missing=sync.MAX_MISSING_TERRITORIES)
+        manifest, _ = sync.read_snapshot(self.root / "snapshot.json")
+        self.assertEqual(len(manifest["sources"]), len(sync.TERRITORIES) - 5)
+        self.assertEqual(self.output.read_text(), "missing=" + ",".join(sorted(sync.SMALL)) + "\n")
+
+        calls = []
+
+        class Client:
+            def rpc(self, name, args=None):
+                calls.append(name)
+                if name == "store_sync_begin":
+                    return {"id": "run", "status": "running", "next_batch": 0}
+                if name == "store_sync_batch":
+                    return args["p_batch"] + 1
+                return {"status": "partial"}
+
+        argv = ["sync.py", "apply", str(self.root / "snapshot.json"), "--max-missing", "3"]
+        out = self.root / "apply-output"
+        with patch.object(sync, "Client", Client), patch.dict(
+            os.environ, {"GITHUB_OUTPUT": str(out)}
+        ), patch("sys.argv", argv):
+            self.assertEqual(sync.main(), 0, "l'import partiel reste « partial », sans échec du CLI")
+        self.assertEqual(out.read_text(), "missing=" + ",".join(sorted(sync.SMALL)) + "\n")
+        self.assertIn("store_sync_finish", calls)
+
+    def test_geofabrik_cap_stays_three_even_with_overpass_down(self):
+        regions = sync.REGIONS
+        down = {code: sync.SyncError("http_502_exhausted") for code in sync.SMALL}
+        self.prepare({**down, **{c: IndexError("x") for c in regions[:3]}}, max_missing=3)
+        shutil.rmtree(self.root)  # sinon les territoires déjà préparés seraient réutilisés
+        self.root.mkdir(mode=0o700)
+        with self.assertRaisesRegex(sync.SyncError, "^preparation_too_many_missing$"):
+            self.prepare({**down, **{c: IndexError("x") for c in regions[:4]}}, max_missing=3)
+        self.assertTrue(self.output.read_text().startswith("missing="))
+
+    def test_default_strict_mode_still_refuses_a_single_overpass_failure(self):
+        with self.assertRaisesRegex(sync.SyncError, "^preparation_partial$"):
+            self.prepare({"taaf": sync.SyncError("http_502_exhausted")}, max_missing=0)
+
+    def test_apply_refuses_four_missing_regions_but_accepts_five_missing_overpass_territories(self):
+        self.assertFalse(sync.exceeds_missing_limit(list(sync.SMALL), 3))
+        self.assertFalse(sync.exceeds_missing_limit(["limousin", "taaf", "clipperton"], 3))
+        self.assertTrue(sync.exceeds_missing_limit(sync.REGIONS[:4], 3))
+        self.assertTrue(sync.exceeds_missing_limit(["taaf"], 0))
+        self.assertFalse(sync.exceeds_missing_limit([], 0))
+
+    # 2. Échéance dure.
+    def test_retry_after_beyond_the_deadline_is_not_slept(self):
+        error = urllib.error.HTTPError(
+            "https://download.geofabrik.de/x", 503, "", {"Retry-After": "600"}, None
+        )
+        sleeps = []
+        with patch("urllib.request.urlopen", side_effect=error) as call:
+            with self.assertRaisesRegex(sync.SyncError, "^deadline_exceeded$"):
+                sync.request(
+                    "https://download.geofabrik.de/x",
+                    sleeper=sleeps.append,
+                    attempts=5,
+                    max_delay=600,
+                    deadline=time.monotonic() + 100,
+                )
+        self.assertEqual(call.call_count, 1)
+        self.assertEqual(sleeps, [])
+
+    def test_backoff_stops_at_the_deadline(self):
+        fake = self.clock()
+        error = urllib.error.HTTPError("https://example.test", 502, "", {}, None)
+        sleeps = []
+
+        def sleeper(delay):
+            sleeps.append(delay)
+            fake["now"] += delay
+
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaisesRegex(sync.SyncError, "^deadline_exceeded$"):
+                sync.request(
+                    "https://example.test", sleeper=sleeper, attempts=6, deadline=fake["now"] + 12
+                )
+        self.assertEqual(len(sleeps), 1, sleeps)
+        self.assertLessEqual(fake["now"], 1000.0 + 12)
+
+    def test_a_download_in_progress_is_cut_at_the_deadline(self):
+        fake = self.clock()
+
+        class Response:
+            reads = 0
+
+            def read(self, size):
+                self.reads += 1
+                fake["now"] += 60  # une minute par bloc
+                return b"x" * 10 if self.reads < 100 else b""
+
+        response = Response()
+        with tempfile.TemporaryDirectory() as work:
+            with self.assertRaisesRegex(sync.SyncError, "^deadline_exceeded$"):
+                sync.read_response(response, Path(work) / "f", deadline=fake["now"] + 300)
+        self.assertLessEqual(response.reads, 6)
+
+    def test_wrong_md5_loop_cannot_run_past_the_deadline(self):
+        fake = self.clock()
+        good, bad = "a" * 32, "b" * 32
+        downloads, waits = [], []
+
+        def request(url, **options):
+            if url.endswith(".md5"):
+                return good.encode()
+            downloads.append(url)
+            fake["now"] += 60 * 60  # une heure par téléchargement
+            return "hash", bad
+
+        def sleeper(delay):
+            waits.append(delay)
+            fake["now"] += delay
+
+        start = fake["now"]
+        with tempfile.TemporaryDirectory() as work, patch.object(sync, "request", request):
+            with self.assertRaisesRegex(sync.SyncError, "^deadline_exceeded$"):
+                sync.download_pbf(
+                    GEOFABRIK_PBF, Path(work), sleeper=sleeper, deadline=start + 100 * 60
+                )
+        self.assertLessEqual(len(downloads), 2, "trois heures de téléchargements simulées sans échéance")
+
+    def test_prepare_marks_a_stuck_territory_and_clears_the_deadline_afterwards(self):
+        fake = self.clock()
+        error = urllib.error.HTTPError(
+            "https://download.geofabrik.de/x", 503, "", {"Retry-After": "600"}, None
+        )
+
+        def stuck(code, locations, date, output, ids):
+            if code == "limousin":
+                with patch("urllib.request.urlopen", side_effect=error):
+                    sync.request(
+                        "https://download.geofabrik.de/x",
+                        sleeper=lambda d: fake.__setitem__("now", fake["now"] + d),
+                        attempts=5,
+                        max_delay=600,
+                    )
+            sync.save_json(output / f"{code}.json", self.source(code))
+            return ids
+
+        real_request = sync.request
+
+        def routed(url, **options):
+            if url.endswith("index-v1.json"):
+                return b'{"features":[]}'
+            return real_request(url, **options)
+
+        with patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.output)}), patch.object(
+            sync, "request", routed
+        ), patch.object(sync, "prepare_territory", side_effect=stuck):
+            sync.prepare(self.root, selection=["limousin", "corse"], max_missing=3, hard_minutes=15)
+        errors = json.loads((self.root / "preparation.json").read_bytes())["errors"]
+        self.assertEqual(errors, {"limousin": "deadline_exceeded"})
+        self.assertIsNone(sync._run_deadline, "échéance de préparation laissée active")
+        self.assertLessEqual(fake["now"], 1000.0 + 15 * 60)
+
+    def test_hard_deadline_leaves_time_for_apply_and_reporting(self):
+        timeout = int(re.search(r"timeout-minutes: (\d+)", WORKFLOW.read_text()).group(1))
+        self.assertLessEqual(sync.PREPARE_HARD_DEADLINE_MINUTES + 30, timeout)
+        self.assertGreater(sync.PREPARE_HARD_DEADLINE_MINUTES, sync.PREPARE_BUDGET_MINUTES)
+
+    # 4. Disque plein : fatal, pas une panne réseau.
+    def test_full_disk_during_a_download_is_fatal_and_not_retried(self):
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self, size):
+                return b"x"
+
+        sleeps = []
+        with tempfile.TemporaryDirectory() as work, patch(
+            "urllib.request.urlopen", return_value=Response()
+        ) as call, patch.object(
+            sync, "read_response", side_effect=OSError(errno.ENOSPC, "No space left on device")
+        ):
+            with self.assertRaises(OSError) as raised:
+                sync.request(
+                    "https://download.geofabrik.de/x", dest=Path(work) / "f", sleeper=sleeps.append
+                )
+        self.assertEqual(raised.exception.errno, errno.ENOSPC)
+        self.assertEqual(call.call_count, 1)
+        self.assertEqual(sleeps, [])
+
+    def test_other_io_errors_during_a_download_are_still_retried(self):
+        with patch("urllib.request.urlopen", side_effect=OSError(errno.ECONNRESET, "reset")) as call:
+            with self.assertRaisesRegex(sync.SyncError, "^network_exhausted$"):
+                sync.request("https://example.test", sleeper=lambda _: None)
+        self.assertEqual(call.call_count, 3)
+
+    def test_full_disk_in_a_download_stops_the_whole_preparation(self):
+        def fill(code, locations, date, output, ids):
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        with patch.object(sync, "request", return_value=b'{"features":[]}'), patch.object(
+            sync, "prepare_territory", side_effect=fill
+        ):
+            with self.assertRaises(OSError):
+                sync.prepare(self.root, selection=["limousin"], max_missing=5)
