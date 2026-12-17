@@ -16,8 +16,12 @@ qu'une frontière et une aire OSM existent et que la réponse soit complète.
 
 Les limites administratives OSM proviennent de `polygons.openstreetmap.fr`, résolution complète,
 avec empreinte conservée. La relation 1403916 couvre la France métropolitaine (Corse incluse).
-Les frontières outre-mer sont résolues par code ISO, en retenant le niveau administratif
-le plus élevé (plus petit nombre), qui doit être unique. Les composants imbriqués d'un
+Les relations des frontières outre-mer (13, par code ISO) sont inscrites dans `sync.py`
+(`BOUNDARY_RELATIONS`, relevées dans les instantanés réussis des 6 et 7 décembre 2026) : la
+préparation ne dépend plus d'une requête Overpass commune à tous ces territoires.
+`prepare --verify-boundaries` les recoupe avec Overpass (code ISO, niveau administratif le plus
+élevé, unique) et échoue en cas de divergence ; l'échec de cette requête est mémorisé, jamais
+répété par territoire. Les composants imbriqués d'un
 MultiPolygon sont unis géométriquement ; une géométrie non polygonale ou irréparable bloque
 le territoire. Cette restriction écarte les magasins des pays voisins inclus dans les buffers
 Geofabrik. Le manifeste compte aussi les exclusions hors frontière.
@@ -44,7 +48,8 @@ python3.12 -m venv /tmp/parcourses-stores
 /tmp/parcourses-stores/bin/python scripts/store_sync/sync.py prepare --output snapshot
 ```
 
-La préparation est un dry-run sans identifiant Supabase. Elle télécharge successivement des
+La préparation est un dry-run sans identifiant Supabase. Elle télécharge, deux à la fois au
+plus (Geofabrik est un service gratuit), puis les cinq petits territoires Overpass un par un, des
 PBF datés de deux jours avant la date UTC courante, compare leur MD5 publié et calcule le
 SHA-256. Pyosmium filtre les magasins et leurs références en streaming avant de construire
 les centres d'emprise des nodes, ways et relations (y compris les relations `site`). Le disque
@@ -60,6 +65,19 @@ retente les invalides/manquantes. `--date=YYMMDD` fixe une date et `--territory=
 limite une investigation. Pour un instantané national, relancer sans `--territory` : le
 fichier `snapshot.json` est assemblé à partir de tous les territoires valides. Une erreur de
 préparation provoque une sortie 1 ; le workflow n'applique alors aucun lot.
+
+Par défaut un seul territoire en échec suffit à refuser l'instantané. Le workflow passe
+`--max-missing 3` à `prepare` et à `apply` : jusqu'à trois territoires peuvent manquer. Ils
+gardent leurs magasins tels quels (l'import n'écrit que des insertions et mises à jour, jamais
+de fermeture ni de suppression), les autres sont importés, `finish` termine en `partial`, et
+l'étape « Signaler les territoires non mis à jour » fait échouer la run exprès, avec la liste.
+Au-delà de trois, `prepare` échoue et `apply` refuse avant tout appel, mais la liste est quand
+même signalée. Un échec propre à un territoire (y compris une erreur imprévue : code stable
+`extraction_invalid`, `network_error`, `io_error`, `geometry_error` ou `unexpected_error`, sans
+message du serveur) ne fait pas échouer les autres ; disque plein, disque en lecture seule et
+mémoire épuisée restent fatals. Un budget de temps de préparation (`--budget-minutes`, 150 par
+défaut) marque `time_budget_exceeded` les territoires non commencés au-delà ; un territoire déjà
+commencé se termine.
 
 Les anomalies détaillées sont dans `preparation.json` et les fichiers de territoire.
 Un changement d'algorithme de normalisation exige un nouveau dossier de préparation : les
@@ -92,7 +110,8 @@ Workflow `.github/workflows/stores-sync.yml`, actif **sur main seulement après 
 - `resume_run` : identifiant numérique d'une exécution Actions précédente possédant
   l'artefact `stores-snapshot`. Reprend les mêmes lignes, jamais un `latest` différent.
 - Concurrence unique pour tous les modes ; aucune annulation d'un import en cours.
-  Timeout 180 minutes ; artefacts conservés 30 jours. Une reprise doit intervenir tant que
+  Timeout 240 minutes (préparation limitée à 150 minutes, voir plus haut) ; artefacts conservés
+  30 jours. Une reprise doit intervenir tant que
   les sources ont moins de sept jours, sinon préparer un nouvel instantané.
 
 Créer l’Environment **`stores-production`**, limité par une règle GitHub externe au YAML à la
@@ -146,8 +165,11 @@ un simple mode apply. Examiner la cause et proposer un changement revu si le fil
 la couverture doit évoluer.
 
 Les erreurs HTTP n'affichent pas le corps de réponse. Seuls réseau, 429 et 5xx sont retentés
-(trois essais maximum, backoff et Retry-After respecté). Une attente demandée supérieure
-à 120 secondes interrompt le travail plutôt que de marteler la source. Aucun changement
+(trois essais par défaut, cinq pour Geofabrik, six pour Overpass ; attente croissante de 5 à
+80 s et Retry-After respecté, la pause étant partagée entre les téléchargements parallèles et
+relue après chaque attente). Une attente demandée supérieure à 120 secondes (600 pour Geofabrik)
+interrompt le travail plutôt que de marteler la source. Une somme MD5 en désaccord est relue puis
+le fichier et sa somme sont retéléchargés (trois essais) avant refus. Aucun changement
 agressif de serveur Overpass. Un 401/403 exige de contrôler la configuration du secret ;
 un 404 RPC exige de contrôler le déploiement de la migration.
 
@@ -310,8 +332,9 @@ Ce nouveau dry-run revalide les sources fraîches de l’artefact et ne réextra
 manquantes ou invalides. Conserver son **nouvel ID** après succès pour l’application.
 Une reprise en `mode=apply` conserve au contraire l’instantané immuable sans extraction.
 **N’appliquer que le nouvel artefact complet :** les RPC autorisent un import partiel et peuvent
-en écrire les lots ; `finish` le marque ensuite `partial` et le CLI échoue, sans renouveler
-le succès national. La base ne constitue donc pas un refus avant écriture d’un mauvais ID.
+en écrire les lots ; `finish` le marque ensuite `partial` : le CLI n'échoue que si `--max-missing`
+est dépassé ou absent, et la run Actions est rouge dans tous les cas, sans renouveler le succès
+national. La base ne constitue donc pas un refus avant écriture d’un mauvais ID.
 Ne jamais fabriquer une source vide pour contourner une panne.
 
 Examiner `snapshot/review-ID_DRY_RUN/preparation.json` et les 35 sources du manifeste, les compteurs/rejets,

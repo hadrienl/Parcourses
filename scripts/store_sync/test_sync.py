@@ -1,8 +1,13 @@
 """Tests sans base distante : données invalides, instantanés, reprises et retries."""
 
+import errno
+import http.client
 import io
 import json
 import os
+import re
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import threading
@@ -576,3 +581,219 @@ class PartialImportTests(unittest.TestCase):
 
 
 TERRITORY_IDS = {code: 1000 + i for i, code in enumerate(sync.TERRITORIES)}
+
+
+class FollowUpTests(unittest.TestCase):
+    """Isolation des erreurs imprévues, frontières, budget de temps, pause partagée, messages du workflow."""
+
+    def setUp(self):
+        sync.SNAPSHOT_TEMP_ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.temp = tempfile.TemporaryDirectory(dir=sync.SNAPSHOT_TEMP_ROOT)
+        self.root = Path(self.temp.name)
+        self.addCleanup(self.temp.cleanup)
+        sync.reset_downloads_pause()
+        self.addCleanup(sync.reset_downloads_pause)
+        self.timestamp = sync.now().isoformat()
+        self.output = self.root / "github-output"
+
+    def source(self, code):
+        rows = [
+            {
+                **sync.normalize("node", TERRITORY_IDS[code], {"shop": "supermarket"}, 43, 1),
+                "territory": code,
+                "source_at": self.timestamp,
+            }
+        ]
+        return dict(
+            code=code, count=1, rejected=0, source_at=self.timestamp,
+            empty_verified=False, sha256=sync.digest(rows), rows=rows,
+        )
+
+    def prepare(self, failures=None, selection=None, max_missing=5, **options):
+        failures = failures or {}
+
+        def run(code, locations, date, output, ids):
+            if code in failures:
+                raise failures[code]
+            sync.save_json(output / f"{code}.json", self.source(code))
+            return ids
+
+        with patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.output)}), patch.object(
+            sync, "request", return_value=b'{"features":[]}'
+        ), patch.object(sync, "prepare_territory", side_effect=run):
+            sync.prepare(self.root, selection=selection, max_missing=max_missing, **options)
+
+    # 1. Une erreur imprévue sur un territoire ne fait pas échouer toute la préparation.
+    def test_unexpected_error_on_one_territory_is_isolated_with_a_stable_code(self):
+        from shapely.errors import GEOSException
+
+        failures = {
+            "limousin": IndexError("secret-md5-vide"),
+            "picardie": http.client.BadStatusLine("secret-ligne"),
+            "lorraine": GEOSException("secret-geometrie"),
+            "centre": OSError(errno.EIO, "secret-chemin /home/runner/x"),
+            "alsace": ZeroDivisionError("secret"),
+        }
+        self.prepare(failures)
+        errors = json.loads((self.root / "preparation.json").read_bytes())["errors"]
+        self.assertEqual(
+            errors,
+            {
+                "limousin": "extraction_invalid",
+                "picardie": "network_error",
+                "lorraine": "geometry_error",
+                "centre": "io_error",
+                "alsace": "unexpected_error",
+            },
+        )
+        self.assertNotIn("secret", json.dumps(errors))
+        manifest, _ = sync.read_snapshot(self.root / "snapshot.json")
+        self.assertEqual(len(manifest["sources"]), len(sync.TERRITORIES) - 5)
+        self.assertEqual(self.output.read_text(), "missing=alsace,centre,limousin,lorraine,picardie\n")
+
+    def test_the_limit_still_applies_to_unexpected_errors(self):
+        with self.assertRaisesRegex(sync.SyncError, "^preparation_too_many_missing$"):
+            self.prepare({c: IndexError("x") for c in sync.REGIONS[:4]}, max_missing=3)
+
+    def test_full_disk_stays_fatal(self):
+        with self.assertRaises(OSError) as raised:
+            self.prepare({"limousin": OSError(errno.ENOSPC, "No space left on device")})
+        self.assertEqual(raised.exception.errno, errno.ENOSPC)
+
+    def test_empty_published_checksum_is_a_stable_error_not_an_index_error(self):
+        with patch.object(sync, "request", return_value=b""), tempfile.TemporaryDirectory() as work:
+            with self.assertRaisesRegex(sync.SyncError, "^invalid_source_checksum$"):
+                sync.download_pbf(GEOFABRIK_PBF, Path(work), sleeper=lambda _: None)
+
+    # 2. Frontières : plus de requête Overpass commune, et un échec est mémorisé.
+    def test_boundaries_are_built_in_and_prepare_makes_no_overpass_request(self):
+        isos = set((sync.PBF_OVERSEAS | sync.SMALL).values())
+        self.assertEqual(set(sync.BOUNDARY_RELATIONS), isos)
+        seen = {}
+
+        def extract(code, relation, url, output):
+            seen[code] = relation
+            return {**self.source(code), "outside": 0}
+
+        with patch.object(sync, "overpass", side_effect=AssertionError("Overpass sollicité")), patch.object(
+            sync, "extract_source", side_effect=extract
+        ):
+            for code in list(sync.PBF_OVERSEAS) + list(sync.SMALL):
+                sync.prepare_territory(code, {c: f"https://download.geofabrik.de/{c}-latest.osm.pbf" for c in sync.PBF_OVERSEAS}, "261214", self.root, None)
+        self.assertEqual(seen["guadeloupe"], 1401835)
+        self.assertEqual(seen["clipperton"], 2573009)
+        self.assertEqual(len(set(seen.values())), 13)
+
+    def test_failed_boundary_lookup_is_remembered(self):
+        sync._ids_cache = None
+        self.addCleanup(setattr, sync, "_ids_cache", None)
+        with patch.object(sync, "overpass", side_effect=sync.SyncError("http_502_exhausted")) as call:
+            for _ in range(13):
+                with self.assertRaisesRegex(sync.SyncError, "^http_502_exhausted$"):
+                    sync.shared_boundary_ids()
+        self.assertEqual(call.call_count, 1)
+
+    def test_verify_boundaries_flags_a_changed_relation_and_is_off_by_default(self):
+        sync._ids_cache = None
+        self.addCleanup(setattr, sync, "_ids_cache", None)
+        same = dict(sync.BOUNDARY_RELATIONS)
+        with patch.object(sync, "boundary_ids", return_value=same):
+            sync.verify_boundaries()
+        sync._ids_cache = None
+        with patch.object(sync, "boundary_ids", return_value={**same, "GP": 1}):
+            with self.assertRaisesRegex(sync.SyncError, "^boundary_relation_changed$"):
+                sync.verify_boundaries()
+        sync._ids_cache = None
+        with patch.object(sync, "boundary_ids", side_effect=AssertionError("non demandé")):
+            self.prepare(selection=["corse"])
+
+    # 3. Budget de temps global.
+    def test_time_budget_marks_remaining_territories_missing_and_still_reports(self):
+        now = [0.0]
+
+        def run(code, locations, date, output, ids):
+            now[0] += 60 * 60  # une heure par territoire
+            sync.save_json(output / f"{code}.json", self.source(code))
+            return ids
+
+        with patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.output)}), patch.object(
+            sync, "request", return_value=b'{"features":[]}'
+        ), patch.object(sync, "prepare_territory", side_effect=run):
+            sync.prepare(
+                self.root, selection=list(sync.SMALL), max_missing=5,
+                budget_minutes=150, clock=lambda: now[0],
+            )
+        errors = json.loads((self.root / "preparation.json").read_bytes())["errors"]
+        self.assertEqual(list(errors.values()), ["time_budget_exceeded"] * 2)
+        self.assertEqual(len(errors), 2, "trois territoires faits dans le budget, deux marqués manquants")
+        self.assertEqual(self.output.read_text(), "missing=" + ",".join(sorted(errors)) + "\n")
+        # Au-delà de la limite : refus, mais le signalement a quand même été écrit.
+        self.output.unlink()
+        now[0] = 0.0
+        shutil.rmtree(self.root)
+        self.root.mkdir(mode=0o700)
+        with patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.output)}), patch.object(
+            sync, "request", return_value=b'{"features":[]}'
+        ), patch.object(sync, "prepare_territory", side_effect=run):
+            with self.assertRaisesRegex(sync.SyncError, "^preparation_too_many_missing$"):
+                sync.prepare(
+                    self.root, selection=list(sync.SMALL), max_missing=1,
+                    budget_minutes=150, clock=lambda: now[0],
+                )
+        self.assertTrue(self.output.read_text().startswith("missing="))
+
+    def test_budget_is_well_under_the_job_timeout(self):
+        timeout = int(re.search(r"timeout-minutes: (\d+)", WORKFLOW.read_text()).group(1))
+        self.assertLessEqual(sync.PREPARE_BUDGET_MINUTES + 60, timeout)
+        self.assertGreater(sync.PREPARE_BUDGET_MINUTES, 0)
+
+    # 5. La pause partagée est relue après l'attente.
+    def test_shared_pause_is_rechecked_after_waiting(self):
+        clock = [1000.0]
+        waits = []
+
+        def sleeper(delay):
+            waits.append(delay)
+            clock[0] += delay
+            if len(waits) == 1:
+                sync.hold_downloads(7)  # un autre fil reçoit un nouveau Retry-After pendant l'attente
+
+        with patch.object(sync.time, "monotonic", lambda: clock[0]):
+            sync.hold_downloads(10)
+            sync.wait_downloads_pause(sleeper)
+        self.assertEqual(waits, [10, 7])
+
+    # 5. Messages de l'étape de signalement du workflow.
+    def run_report_step(self, mode, apply_outcome):
+        text = WORKFLOW.read_text()
+        start = text.index("      - name: Signaler les territoires non mis à jour")
+        step = text[start : text.index("      - name:", start + 10)]
+        script = step.split("        run: |\n", 1)[1]
+        script = "\n".join(line[10:] for line in script.splitlines())
+        summary = self.root / "summary"
+        summary.unlink(missing_ok=True)
+        env = {
+            **os.environ, "MODE": mode, "APPLY_OUTCOME": apply_outcome,
+            "MISSING_PREPARE": "limousin,taaf", "MISSING_APPLY": "",
+            "GITHUB_STEP_SUMMARY": str(summary),
+        }
+        done = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
+        return done.returncode, done.stdout, summary.read_text()
+
+    def test_report_step_only_says_partial_import_when_apply_succeeded(self):
+        code, out, summary = self.run_report_step("apply", "success")
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=Import partiel::", out)
+        self.assertIn("limousin,taaf", summary)
+        for mode, outcome in (("apply", "failure"), ("apply", "skipped")):
+            code, out, summary = self.run_report_step(mode, outcome)
+            self.assertEqual(code, 1)
+            self.assertIn("::error title=Aucun import::", out)
+            self.assertNotIn("Import partiel", out + summary)
+        code, out, summary = self.run_report_step("dry-run", "skipped")
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=Dry-run, aucun import::", out)
+        self.assertNotIn("Import partiel", out + summary)
+
+
+WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/stores-sync.yml"

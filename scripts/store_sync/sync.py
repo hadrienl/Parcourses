@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+import errno
 import hashlib
 import http.client
 import json
@@ -141,9 +142,13 @@ def reset_downloads_pause():
 
 
 def wait_downloads_pause(sleeper):
-    with _PAUSE_LOCK:
-        wait = _pause_until - time.monotonic()
-    if wait > 0:
+    # La pause peut être prolongée pendant l'attente (un autre fil reçoit un nouveau Retry-After) : on la relit après
+    # chaque attente. Le nombre de tours est borné pour qu'un « sleeper » factice ne boucle pas.
+    for _ in range(20):
+        with _PAUSE_LOCK:
+            wait = _pause_until - time.monotonic()
+        if wait <= 0:
+            return
         sleeper(wait)
 
 
@@ -317,17 +322,51 @@ def load_boundary(relation, cache):
     return geometry, hashlib.sha256(raw).hexdigest()
 
 
+# Relations OSM des frontières de l'outre-mer, relevées dans les instantanés réussis des 6 et 7 décembre 2026
+# (champ boundary_relation de chaque territoire) : la préparation ne dépend plus d'une requête Overpass commune à
+# 13 territoires. `prepare --verify-boundaries` les recoupe avec Overpass (code ISO, niveau administratif) sans bloquer
+# l'import courant.
+BOUNDARY_RELATIONS = {
+    "GP": 1401835,
+    "GF": 1260551,
+    "MQ": 1891495,
+    "YT": 1259885,
+    "RE": 1785276,
+    "NC": 3407643,
+    "PF": 3412620,
+    "WF": 3412448,
+    "PM": 3406826,
+    "MF": 1891583,
+    "BL": 537967,
+    "TF": 2186658,
+    "FR-CP": 2573009,
+}
 _IDS_LOCK = threading.Lock()
 _ids_cache = None
 
 
 def shared_boundary_ids():
-    """Identifiants de frontières, demandés une seule fois à Overpass même depuis plusieurs fils."""
+    """Frontières résolues par Overpass une seule fois ; un échec est mémorisé (pas de nouvelle rafale de requêtes)."""
     global _ids_cache
     with _IDS_LOCK:
         if _ids_cache is None:
-            _ids_cache = boundary_ids()
-        return _ids_cache
+            try:
+                _ids_cache = ("ok", boundary_ids())
+            except SyncError as error:
+                _ids_cache = ("error", str(error))
+        state, value = _ids_cache
+        if state == "error":
+            raise SyncError(value)
+        return value
+
+
+def verify_boundaries():
+    """Recoupe les relations en dur avec Overpass ; une divergence est signalée, jamais corrigée en silence."""
+    found = shared_boundary_ids()
+    changed = sorted(iso for iso, relation in BOUNDARY_RELATIONS.items() if found.get(iso) != relation)
+    if changed:
+        print(f"::warning title=Frontières OSM à revoir::{','.join(changed)}", flush=True)
+        raise SyncError("boundary_relation_changed")
 
 
 def boundary_ids():
@@ -587,7 +626,8 @@ def geofabrik(url, **options):
 
 
 def published_md5(url):
-    expected = geofabrik(url + ".md5").decode().split()[0]
+    fields = geofabrik(url + ".md5").decode(errors="replace").split()
+    expected = fields[0] if fields else ""
     if not re.fullmatch(r"[0-9a-f]{32}", expected):
         raise SyncError("invalid_source_checksum")
     return expected
@@ -645,7 +685,7 @@ def prepare_territory(code, locations, date, output, ids):
         relation = 1403916  # France métropolitaine (inclut Corse).
     else:
         if ids is None:
-            ids = shared_boundary_ids()
+            ids = BOUNDARY_RELATIONS
         iso = (PBF_OVERSEAS | SMALL)[code]
         if iso not in ids:
             raise SyncError(f"boundary_missing_or_ambiguous_{iso}")
@@ -686,7 +726,46 @@ def report_missing(codes, errors=None):
             out.write(f"missing={','.join(codes)}\n")
 
 
-def prepare(output, selection=None, date=None, max_missing=0):
+# Budget de temps de la préparation : au-delà, les territoires non commencés sont marqués manquants (le job dure au
+# plus 240 min : il reste de quoi appliquer et signaler). Un territoire déjà commencé finit (au plus ~30 min de plus).
+PREPARE_BUDGET_MINUTES = 150
+# Erreurs qui rendent tout travail inutile (disque plein ou en lecture seule, mémoire) : elles restent fatales.
+FATAL_ERRNOS = {errno.ENOSPC, errno.EDQUOT, errno.EROFS}
+
+
+def territory_failure(error):
+    """Code stable d'un échec propre à un territoire ; relève ce qui doit arrêter toute la préparation."""
+    if isinstance(error, SyncError):
+        return str(error)
+    if isinstance(error, MemoryError) or (
+        isinstance(error, OSError) and error.errno in FATAL_ERRNOS
+    ):
+        raise error
+    if isinstance(error, http.client.HTTPException):
+        return "network_error"
+    if isinstance(error, OSError):
+        return "io_error"
+    try:
+        from shapely.errors import ShapelyError
+
+        if isinstance(error, ShapelyError):
+            return "geometry_error"
+    except ImportError:
+        pass
+    if isinstance(error, (ValueError, KeyError, IndexError, TypeError, RuntimeError)):
+        return "extraction_invalid"
+    return "unexpected_error"
+
+
+def prepare(
+    output,
+    selection=None,
+    date=None,
+    max_missing=0,
+    budget_minutes=PREPARE_BUDGET_MINUTES,
+    verify=False,
+    clock=time.monotonic,
+):
     """Prépare le snapshot. Un territoire en échec garde ses données précédentes en base (l'import ne ferme ni
     n'efface rien) : jusqu'à ``max_missing`` échecs on importe les autres et on le signale ; au-delà, rien."""
     global _ids_cache
@@ -704,6 +783,9 @@ def prepare(output, selection=None, date=None, max_missing=0):
     }
     _ids_cache = None
     reset_downloads_pause()
+    started = clock()
+    if verify:
+        verify_boundaries()
     if any(code in REGIONS for code in selected):
         # Polygone de la France métropolitaine, mis en cache avant les fils ; un échec est repris par chaque territoire.
         try:
@@ -715,11 +797,16 @@ def prepare(output, selection=None, date=None, max_missing=0):
         try:
             if cached_source(output / f"{code}.json", code):
                 return None
+            if clock() - started > budget_minutes * 60:
+                print(f"prepare {code}: time_budget_exceeded", flush=True)
+                return "time_budget_exceeded"
             prepare_territory(code, locations, date, output, None)
             return None
-        except (SyncError, ValueError, KeyError, RuntimeError) as error:
-            reason = str(error) if isinstance(error, SyncError) else "extraction_invalid"
-            print(f"prepare {code}: {reason}", flush=True)
+        except Exception as error:
+            # Un échec imprévu reste celui du territoire (code stable, jamais le message) ; disque plein : fatal.
+            reason = territory_failure(error)
+            suffix = "" if isinstance(error, SyncError) else f" ({type(error).__name__})"
+            print(f"prepare {code}: {reason}{suffix}", flush=True)
             return reason
 
     results = {}
@@ -733,12 +820,13 @@ def prepare(output, selection=None, date=None, max_missing=0):
     errors = {code: results[code] for code in selected if results.get(code)}
     save_json(output / "preparation.json", {"errors": errors, "expected": TERRITORIES})
     assemble(output, selected)
+    # Toujours signalé, même si l'import est refusé : l'étape finale du workflow doit savoir ce qui manque.
+    if errors:
+        report_missing(errors, errors)
     if len(errors) > max_missing:
         raise SyncError(
             "preparation_partial" if not max_missing else "preparation_too_many_missing"
         )
-    if errors:
-        report_missing(errors, errors)
 
 
 def assemble(output, selected):
@@ -884,6 +972,12 @@ def main():
     prep.add_argument("--territory", action="append", choices=TERRITORIES)
     prep.add_argument("--date", help="YYMMDD, deux jours avant aujourd'hui par défaut")
     prep.add_argument("--max-missing", type=int, default=0, choices=range(0, 6))
+    prep.add_argument("--budget-minutes", type=int, default=PREPARE_BUDGET_MINUTES)
+    prep.add_argument(
+        "--verify-boundaries",
+        action="store_true",
+        help="Recoupe les relations de frontières en dur avec Overpass (échoue en cas de divergence)",
+    )
     app = sub.add_parser("apply", help="Application explicite du snapshot validé")
     app.add_argument("snapshot", type=Path)
     app.add_argument("--max-missing", type=int, default=0, choices=range(0, 6))
@@ -891,7 +985,14 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "prepare":
-            prepare(args.output, args.territory, args.date, args.max_missing)
+            prepare(
+                args.output,
+                args.territory,
+                args.date,
+                args.max_missing,
+                args.budget_minutes,
+                args.verify_boundaries,
+            )
         elif args.command == "apply":
             result = apply(args.snapshot, max_missing=args.max_missing)
             missing = missing_territories(read_snapshot(args.snapshot)[0])

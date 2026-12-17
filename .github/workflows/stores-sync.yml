@@ -93,18 +93,30 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.STORES_SYNC_SECRET_KEY }}
         run: python scripts/store_sync/sync.py apply snapshot/snapshot.json --max-missing 3
       # Jusqu'à 3 territoires peuvent manquer : leurs magasins gardent leurs données précédentes (l'import n'efface ni
-      # ne ferme rien) et les autres sont importés. La run est alors rouge exprès : rien ne doit passer inaperçu, et le
-      # contrôle quotidien ci-dessous (9 jours sans import national complet) reste l'alerte de fond.
+      # ne ferme rien) et les autres sont importés. La run est rouge exprès : rien ne doit passer inaperçu, et le
+      # contrôle quotidien ci-dessous (9 jours sans import national complet) reste l'alerte de fond. Le message dit ce
+      # qui s'est réellement passé : import partiel seulement si apply a réussi.
       - name: Signaler les territoires non mis à jour
         if: always() && (steps.prepare.outputs.missing != '' || steps.apply.outputs.missing != '')
         env:
           MISSING_PREPARE: ${{ steps.prepare.outputs.missing }}
           MISSING_APPLY: ${{ steps.apply.outputs.missing }}
+          APPLY_OUTCOME: ${{ steps.apply.outcome }}
         run: |
           missing="${MISSING_APPLY:-$MISSING_PREPARE}"
-          echo "## Territoires non mis à jour : ${missing}" >> "$GITHUB_STEP_SUMMARY"
-          echo 'Leurs magasins gardent les données du dernier import réussi ; aucune fermeture ni suppression.' >> "$GITHUB_STEP_SUMMARY"
-          echo "::error title=Import partiel::Territoires non mis à jour : ${missing}"
+          if [ "$MODE" = apply ] && [ "$APPLY_OUTCOME" = success ]; then
+            title='Import partiel'
+            detail='Les autres territoires ont été importés ; ceux-ci gardent les données du dernier import réussi.'
+          elif [ "$MODE" = apply ]; then
+            title='Aucun import'
+            detail='Trop de territoires manquants ou application échouée : rien n’a été importé, toutes les données restent celles du dernier import réussi.'
+          else
+            title='Dry-run, aucun import'
+            detail='Territoires non préparés lors de cette simulation ; rien n’a été écrit en base.'
+          fi
+          echo "## ${title} : territoires non mis à jour : ${missing}" >> "$GITHUB_STEP_SUMMARY"
+          echo "${detail} Aucune fermeture ni suppression de magasin." >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=${title}::Territoires non mis à jour : ${missing}"
           exit 1
       - name: Contrôler le dernier succès national
         if: env.MODE == 'health'
