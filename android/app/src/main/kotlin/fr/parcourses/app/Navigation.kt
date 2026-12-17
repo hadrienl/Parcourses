@@ -464,63 +464,6 @@ fun ParcoursesNavHost(
     TabsDisplay(navigation, invitations.invitations.size, onBack = { navigation.back(container) }, entries)
 }
 
-/**
- * Écran du sommet : la racine d'Aujourd'hui, puis la pile de l'onglet choisi, puis les écrans communs. Les piles des
- * onglets restent décorées, affichées ou non : chacune garde ses modèles, son défilement et sa saisie.
- */
-@Composable
-private fun TabsDisplay(
-    navigation: AppNavigation,
-    invitations: Int,
-    onBack: () -> Unit,
-    entries: (NavKey) -> NavEntry<NavKey>,
-) {
-    val tabs = AppTab.entries.associateWith { tab -> key(tab) { decorated(navigation.stack(tab), tab, entries) } }
-    val overlay = decorated(navigation.overlay, null, entries)
-    val shown =
-        buildList {
-            addAll(tabs.getValue(AppTab.Today))
-            if (navigation.tab != AppTab.Today) addAll(tabs.getValue(navigation.tab))
-            addAll(overlay)
-        }
-    RootTabs(navigation, invitations) {
-        NavDisplay(
-            entries = shown,
-            onBack = onBack,
-            // Changer d'onglet n'est pas un mouvement dans une pile : l'écran est remplacé sur place.
-            transitionSpec = { if (switchesTab()) instant else defaultTransitionSpec<NavKey>()() },
-            popTransitionSpec = { if (switchesTab()) instant else defaultPopTransitionSpec<NavKey>()() },
-        )
-    }
-}
-
-@Composable
-private fun decorated(
-    stack: List<NavKey>,
-    tab: AppTab?,
-    entries: (NavKey) -> NavEntry<NavKey>,
-): List<NavEntry<NavKey>> =
-    rememberDecoratedNavEntries(
-        stack,
-        listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
-    ) { key ->
-        val entry = entries(key)
-        val metadata = if (tab == null) entry.metadata else entry.metadata + (TAB_OF_ENTRY to tab)
-        NavEntry(key, entry.contentKey, metadata) {
-            if (scrollsUnderTabs(key)) entry.Content() else Box(Modifier.aboveTabs()) { entry.Content() }
-        }
-    }
-
-private fun AnimatedContentTransitionScope<Scene<NavKey>>.switchesTab(): Boolean {
-    val from = initialState.entries.last().metadata[TAB_OF_ENTRY]
-    val to = targetState.entries.last().metadata[TAB_OF_ENTRY]
-    return from != null && to != null && from != to
-}
-
-private val instant get() = EnterTransition.None togetherWith ExitTransition.None
-private const val TAB_OF_ENTRY = "tab"
-private const val SIGN_IN_ENTRY = "sign-in"
-
 /** « Vos données » (#68) : dans À propos pour un compte anonyme, dans la vue Compte pour un compte e-mail. */
 @Composable
 internal fun accountDeletionViewModel(container: AppContainer): AccountDeletionViewModel =
@@ -560,3 +503,6 @@ private val NotStuck: StateFlow<Boolean> = MutableStateFlow(false)
 
 /** Sans Supabase, pas de compte e-mail : rien à déconnecter. */
 private val NoSignOut: StateFlow<AccountSignOutState> = MutableStateFlow(AccountSignOutState.Idle)
+
+/** Un seul écran « Se connecter », quelle que soit sa raison. */
+private const val SIGN_IN_ENTRY = "sign-in"

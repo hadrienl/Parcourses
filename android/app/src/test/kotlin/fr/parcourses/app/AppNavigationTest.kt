@@ -332,3 +332,6 @@ class AppNavigationTest {
 
     // endregion
 }
+
+/** La barre se voit tant qu'aucun écran ne la recouvre. */
+private val AppNavigation.showsTabBar: Boolean get() = overlay.isEmpty() && underTabs == stack(tab).size

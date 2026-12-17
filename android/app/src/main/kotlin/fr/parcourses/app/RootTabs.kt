@@ -1,5 +1,6 @@
 package fr.parcourses.app
 
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -37,32 +38,32 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenIcons
 import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.LocalTabBarInsets
 
 /**
- * Racine (#212) : l'écran affiché, puis la barre des quatre onglets. La barre se retire en magasin, sous les écrans
- * communs et quand le clavier est ouvert ([keyboard]) ; l'écran garde alors sa composition, donc sa saisie et son
- * focus. Elle est posée par-dessus : un écran qui défile dessous ([scrollsUnderTabs]) lit sa place dans
- * [LocalTabBarInsets], les autres s'arrêtent au-dessus ([aboveTabs]).
+ * Racine (#212) : l'écran affiché, puis la barre des quatre onglets. La barre se retire quand le clavier est ouvert
+ * ([keyboard]) ; l'écran garde alors sa composition, donc sa saisie et son focus. Elle est posée par-dessus : un écran
+ * qui défile dessous ([scrollsUnderTabs]) lit sa place dans [LocalTabBarInsets], les autres s'arrêtent au-dessus
+ * ([aboveTabs]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RootTabs(
     navigation: AppNavigation,
     invitations: Int,
-    keyboard: Boolean = WindowInsets.isImeVisible,
+    keyboard: Boolean = WindowInsets.isImeVisible && isSettled(),
     content: @Composable () -> Unit,
 ) {
-    val bar = navigation.showsTabBar && !keyboard
     Scaffold(
         containerColor = Color.Transparent,
         contentColor = LocalContentColor.current,
         contentWindowInsets = WindowInsets(),
         bottomBar = {
-            if (bar) {
+            if (!keyboard) {
                 RootTabBar(navigation.tab, invitations, floating = scrollsUnderTabs(navigation.current)) {
                     navigation.select(it)
                 }
@@ -74,6 +75,13 @@ internal fun RootTabs(
             content = content,
         )
     }
+}
+
+/** Faux pendant qu'un écran se pose sur les onglets ou s'en va : le clavier est alors le sien, pas celui du fond. */
+@Composable
+private fun isSettled(): Boolean {
+    val transition = LocalNavAnimatedContentScope.current.transition
+    return transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
 }
 
 /** Écrans déjà passés à `FloatingBarsScaffold` : leur contenu défile sous la barre d'onglets. */

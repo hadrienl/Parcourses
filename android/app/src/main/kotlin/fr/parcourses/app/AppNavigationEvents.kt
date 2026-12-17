@@ -32,14 +32,9 @@ internal fun AppNavigation.present(route: NavKey) {
     }
 }
 
-/**
- * Barre absente en magasin (choix du magasin, mode courses, résumé), pendant le partage et sous les écrans communs. Une
- * recette la couvre d'elle-même.
- */
-internal val AppNavigation.showsTabBar: Boolean
-    get() =
-        overlay.isEmpty() &&
-            (tab != AppTab.Lists || lists.none { it.isShopping || it is Route.StorePicker || it is Route.ShareList })
+/** Nombre d'écrans de l'onglet ouvert restés sous la barre d'onglets ; les suivants la recouvrent ([coversTabs]). */
+internal val AppNavigation.underTabs: Int
+    get() = stack(tab).let { stack -> stack.indexOfFirst(NavKey::coversTabs).let { if (it < 0) stack.size else it } }
 
 private val NavKey.isShopping get() = this is Route.Shopping || this is Route.ShoppingSummary
 
