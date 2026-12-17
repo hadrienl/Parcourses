@@ -188,5 +188,5 @@ body.oauth { display: flex; flex-direction: column; min-height: 100vh; min-heigh
 }
 
 /* Écran « demande de l'agent plus valable » : respiration entre le titre et les paragraphes. */
-#refused h2 { margin-top: 1.25rem; }
-#refused p { margin: 0 0 .75rem; }
+#refused h2, #retry h2 { margin-top: 1.25rem; }
+#refused p, #retry p { margin: 0 0 .75rem; }

@@ -27,32 +27,61 @@
  }
  const buttons=enabled=>document.querySelectorAll('button').forEach(b=>{b.disabled=!enabled||(expired&&b.id==='approve');});
  // Erreur en français (le texte du serveur n'est jamais repris) ; le type dit quel écran afficher.
- function failure(path,status,data) {const {kind,message}=flow.describeError(path,status,data),error=new Error(message);error.kind=kind;return error;}
- async function api(path,body,method=body?'POST':'GET') {
+ function failure(path,status,data,action) {const {kind,message}=flow.describeError(path,status,data,action),error=new Error(message);error.kind=kind;return error;}
+ // Réponse 200 sans les champs attendus : message français, et on peut réessayer.
+ function malformed() {const error=new Error(flow.MALFORMED);error.kind='unavailable';return error;}
+ async function api(path,body,method=body?'POST':'GET',action) {
   let response;
   try{response=await fetch(url+path,{method,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});}
-  catch{throw failure(path,0,{});}
+  catch{throw failure(path,0,{},action);}
   const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw failure(path,response.status,data);
+  if(!response.ok)throw failure(path,response.status,data,action);
   return data;
  }
- async function rpc(action,args={}) {return api('/rest/v1/rpc/menus_execute',{p_action:action,p_args:{...args,request_id:crypto.randomUUID()}});}
+ async function rpc(action,args={}) {return api('/rest/v1/rpc/menus_execute',{p_action:action,p_args:{...args,request_id:crypto.randomUUID()}},'POST',action);}
  // Erreur d'envoi du code : affichée juste sous le bouton (role=alert), pas seulement dans la ligne d'état en haut.
  const sendError=alertIn('send-error');
+ // Un bouton désactivé ne prend pas le focus : celui du bouton « Réessayer » est donné quand la requête est finie.
+ let focusAfter=null;
  async function guarded(fn,showError=say) {
   if(requesting){return;}
   const from=document.activeElement;
   requesting=true;buttons(false);
-  try{await fn();}catch(e){if(e.kind==='authorization')refused();else showError(e.message);}finally{requesting=false;buttons(true);restoreFocus(from);}
+  try{await fn();}catch(e){
+   if(e.kind==='authorization')refused(e.message);
+   else if(e.kind==='session')sessionLost(e.message);
+   // Erreur de programmation ou donnée inattendue (TypeError…) : jamais son texte anglais.
+   else showError(e instanceof TypeError||e instanceof RangeError?flow.GENERIC:e.message);
+  }finally{requesting=false;buttons(true);if(focusAfter){const target=focusAfter;focusAfter=null;target.focus();}restoreFocus(from);}
  }
  // Demande de l'agent inutilisable alors que la personne est déjà connectée : un écran à part (et non l'étape du code,
  // qui laisserait croire qu'il faut ressaisir un code). Le titre prend le focus et le lecteur d'écran le lit.
- function refused() {
+ function refused(message) {
   clearInterval(timer);token='';
-  q('login').hidden=true;q('consent').hidden=true;q('refused').hidden=false;
+  q('login').hidden=true;q('consent').hidden=true;q('retry').hidden=true;q('refused').hidden=false;
+  q('refused-text').textContent=message;
   step(0);say('');announce('');q('refused-title').focus();
  }
- function signedIn(session) {token=session.access_token;email=session.user?.email||email;flow.saveSession(store,{...session,email},Date.now());q('account').textContent='Connecté avec '+(email||'votre compte Parcourses')+'.';}
+ // Service injoignable ou indisponible après un code accepté : la session est ouverte, on ne redemande pas de code.
+ // Le focus va au bouton, dont la description est le message (annoncé une seule fois).
+ function unavailable(message) {
+  clearInterval(timer);
+  q('login').hidden=true;q('consent').hidden=true;q('refused').hidden=true;q('retry').hidden=false;
+  q('retry-text').textContent=message;
+  step(0);say('');announce('');focusAfter=q('retry-button');
+ }
+ // Session plus valable : retour à l'identification, avec le message sous le bouton d'envoi.
+ function sessionLost(message) {
+  flow.clearSession(store);clearInterval(timer);
+  token='';details=null;expired=false;
+  q('consent').hidden=true;q('retry').hidden=true;q('refused').hidden=true;q('login').hidden=false;q('verify').hidden=true;codeError('');
+  step(1);say('Identifiez-vous avec l’adresse de votre compte Parcourses.');
+  if(email)q('email').value=email;
+  sendError(message);q('email').focus();
+ }
+ function signedIn(session) {
+  if(!session||typeof session.access_token!=='string'||!session.access_token||typeof session.refresh_token!=='string')throw malformed();
+  token=session.access_token;email=session.user?.email||email;flow.saveSession(store,{...session,email},Date.now());q('account').textContent='Connecté avec '+(email||'votre compte Parcourses')+'.';}
  // Recalculé au clic : un onglet en arrière-plan peut retarder le minuteur.
  const isExpired=()=>expired||(details&&flow.loopbackRemainingMs(details.redirect_uri,startedAt,Date.now())===0);
  function redirect(value) {
@@ -78,9 +107,12 @@
  }
  async function consent(moveFocus=false) {
   details=await api('/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId));
+  if(!details||typeof details!=='object')throw malformed();
   if(details.redirect_url){redirect(details.redirect_url);return;}
-  const calendars=(await rpc('calendars_list')).calendars;
-  q('login').hidden=true;q('consent').hidden=false;step(3);consentError('');
+  if(!details.client||typeof details.client!=='object'||typeof details.redirect_uri!=='string')throw malformed();
+  const calendars=(await rpc('calendars_list'))?.calendars;
+  if(!Array.isArray(calendars)||calendars.some(cal=>!cal||typeof cal.id!=='string'||typeof cal.name!=='string'))throw malformed();
+  q('login').hidden=true;q('retry').hidden=true;q('consent').hidden=false;step(3);consentError('');
   q('client').textContent=(details.client.client_name||details.client.name||'Cet agent')+' demande un accès';
   q('target').textContent='Retour vers '+flow.redirectHost(details.redirect_uri)+'.';
   q('scopes').textContent='Informations d’identité demandées : '+(details.scope||'aucune');
@@ -110,17 +142,22 @@
   watchDeadline();
   if(moveFocus)q('client').focus();
  }
+ // Service injoignable ou indisponible : écran avec « Réessayer », qui relance seulement cette étape (la session est
+ // ouverte : ni nouveau code ni nouvelle vérification). Les autres erreurs remontent à guarded.
+ async function loadConsent(moveFocus) {
+  try{await consent(moveFocus);}
+  catch(e){if(e.kind==='network'||e.kind==='unavailable'){unavailable(e.message);return;}throw e;}
+ }
  // Reprise de la session d'une tentative précédente ; en cas d'échec, retour au code e-mail.
  async function resume() {
   const saved=flow.loadSession(store,Date.now());
   if(!saved)return;
   email=saved.email||'';
   let session;
-  try{session=await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:saved.refresh_token});}
+  try{session=await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:saved.refresh_token});signedIn(session);}
   catch{flow.clearSession(store);return;}
-  signedIn(session);
   // Une erreur ici (autorisation expirée, service indisponible) est affichée sans effacer la session.
-  await consent(true);
+  await loadConsent(true);
  }
  for(const id of ['email-form','verify'])q(id).addEventListener('submit',e=>e.preventDefault());
  q('send').addEventListener('click',()=>guarded(async()=>{sendError('');q('verify').hidden=true;q('code').value='';codeError('');step(1);say('Identifiez-vous avec l’adresse de votre compte Parcourses.');email=q('email').value.trim();if(!q('email').checkValidity()||!email)throw new Error('Saisissez une adresse e-mail valide.');await api('/auth/v1/otp',{email,create_user:false});q('verify').hidden=false;step(2);say('Si ce compte peut se connecter, un code a été envoyé.');q('code').focus();},sendError));
@@ -128,9 +165,10 @@
  // (session pourtant ouverte) va dans la ligne d'état, comme à la reprise.
  q('check').addEventListener('click',()=>guarded(async()=>{
   codeError('');let session;
-  try{session=await api('/auth/v1/verify',{email,token:q('code').value.trim(),type:'email'});}catch(e){codeError(e.message);return;}
-  q('code').value='';signedIn(session);await consent(true);
+  try{session=await api('/auth/v1/verify',{email,token:q('code').value.trim(),type:'email'});signedIn(session);}catch(e){codeError(e.message);return;}
+  q('code').value='';await loadConsent(true);
  }));
+ q('retry-button').addEventListener('click',()=>guarded(()=>loadConsent(true)));
  q('approve').addEventListener('click',()=>guarded(async()=>{
   consentError('');
   if(isExpired())throw new Error('Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent.');
@@ -144,7 +182,7 @@
  q('logout').addEventListener('click',()=>guarded(async()=>{
   flow.clearSession(store);clearInterval(timer);
   await api('/auth/v1/logout?scope=local',{}).catch(()=>{});
-  token='';email='';details=null;expired=false;q('consent').hidden=true;q('login').hidden=false;q('verify').hidden=true;sendError('');codeError('');step(1);say('Identifiez-vous avec l’adresse de votre compte Parcourses.');q('email').focus();
+  token='';email='';details=null;expired=false;q('consent').hidden=true;q('retry').hidden=true;q('login').hidden=false;q('verify').hidden=true;sendError('');codeError('');step(1);say('Identifiez-vous avec l’adresse de votre compte Parcourses.');q('email').focus();
  }));
  if(!authorizationId){q('login').hidden=true;step(0);say('Ouvrez cette page depuis la connexion du connecteur MCP Parcourses dans votre agent.');}
  else void guarded(resume);
