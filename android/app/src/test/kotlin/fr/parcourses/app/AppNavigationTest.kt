@@ -28,6 +28,7 @@ internal fun newNavigation(): AppNavigation =
             AppTab.Menus to mutableListOf<NavKey>(Route.Menus("2026-12-07")),
             AppTab.Recipes to mutableListOf<NavKey>(Route.Recipes()),
             AppTab.Lists to mutableListOf<NavKey>(Route.Lists),
+            AppTab.Account to mutableListOf<NavKey>(Route.Account),
         ),
         mutableListOf(),
     )
@@ -126,13 +127,32 @@ class AppNavigationTest {
     @Test
     fun backGoesUpThenToToday() {
         navigation.openList("a")
-        navigation.present(Route.About)
-        navigation.present(Route.About)
+        navigation.present(Route.SignIn)
+        navigation.present(Route.SignIn)
         assertEquals(1, navigation.overlay.size)
         navigation.back()
         assertEquals("a", (navigation.current as Route.ListDetail).listId)
         navigation.back()
         assertEquals(Route.Lists, navigation.current)
+        navigation.back()
+        assertEquals(Route.Today, navigation.current)
+    }
+
+    /** Compte (#233) : la pastille y mène à la racine ; À propos s'y pose une fois, barre visible, et y attend. */
+    @Test
+    fun accountKeepsAboutInItsOwnStack() {
+        navigation.openAbout()
+        assertEquals(Route.Today, navigation.current)
+        navigation.openAccount()
+        repeat(2) { navigation.openAbout() }
+        assertEquals(listOf("Account", "About"), names(AppTab.Account))
+        assertTrue(navigation.showsTabBar)
+        navigation.select(AppTab.Menus)
+        navigation.select(AppTab.Account)
+        assertEquals(Route.About, navigation.current)
+        navigation.select(AppTab.Menus)
+        navigation.openAccount()
+        assertEquals(Route.Account, navigation.current)
         navigation.back()
         assertEquals(Route.Today, navigation.current)
     }
@@ -161,10 +181,11 @@ class AppNavigationTest {
         assertNull(navigation.recipe)
         assertEquals(listOf("a"), listIds())
 
-        navigation.present(Route.Account)
+        navigation.openAccount()
+        navigation.openAbout()
         navigation.closeAccountRoutes(today)
         assertEquals(listOf("Lists"), names(AppTab.Lists))
-        // L'écran Compte porte le voile de la déconnexion : il se ferme à la fin.
+        // L'onglet Compte reste affiché sous le voile ; tout repart sur Aujourd'hui à la fin.
         assertEquals(Route.Account, navigation.current)
         navigation.reset(today)
         assertEquals(Route.Today, navigation.current)
@@ -217,7 +238,7 @@ class AppNavigationTest {
         navigation.select(AppTab.Menus)
         assertFalse(navigation.showsInvitations)
         navigation.select(AppTab.Today)
-        navigation.present(Route.About)
+        navigation.present(Route.SignIn)
         assertFalse(navigation.showsInvitations)
     }
 
@@ -225,7 +246,7 @@ class AppNavigationTest {
     @Test
     fun aLiveUpdateLinkShowsTheShop() {
         navigation.cook(dish("2026-12-10"))
-        navigation.present(Route.About)
+        navigation.present(Route.SignIn)
         navigation.openLinkedShopping(visit)
         assertTrue(navigation.current is Route.Shopping)
         assertNull(navigation.recipe)

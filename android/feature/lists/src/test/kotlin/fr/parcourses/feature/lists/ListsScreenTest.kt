@@ -65,8 +65,6 @@ class ListsScreenTest {
 
     private fun show(
         state: ListsUiState,
-        onAbout: (() -> Unit)? = null,
-        aboutNeedsAttention: Boolean = false,
         home: HomeUi = HomeUi(now = evening),
         role: ListsRole = ListsRole.Today,
         fontScale: Float = 1f,
@@ -83,7 +81,6 @@ class ListsScreenTest {
                         onDelete = { deleted += it },
                         onDismissError = { dismissed++ },
                         role = role,
-                        chrome = RootChrome(onAbout = onAbout, aboutNeedsAttention = aboutNeedsAttention),
                         home = home,
                     )
                 }
@@ -245,29 +242,6 @@ class ListsScreenTest {
     }
 
     @Test
-    fun aboutCarriesABadgeOnlyWhenItNeedsAttention() {
-        var needsAttention by mutableStateOf(false)
-        rule.setContent {
-            ParcoursesTheme {
-                ListsScreen(
-                    state = ListsUiState(isLoaded = true),
-                    onOpen = {},
-                    onCreate = {},
-                    onRename = { _, _ -> },
-                    onDelete = {},
-                    onDismissError = {},
-                    chrome = RootChrome(onAbout = {}, aboutNeedsAttention = needsAttention),
-                )
-            }
-        }
-        rule.onNodeWithTag(TAG_ABOUT_BADGE, useUnmergedTree = true).assertDoesNotExist()
-        rule.onNodeWithContentDescription("À propos").assertExists()
-        needsAttention = true
-        rule.onNodeWithTag(TAG_ABOUT_BADGE, useUnmergedTree = true).assertExists()
-        rule.onNodeWithContentDescription("À propos, action requise").assertExists()
-    }
-
-    @Test
     fun anAnonymousAccountOffersToSignInAndALostSessionAsksToReconnect() {
         var account by mutableStateOf(ListsAccountUi())
         var signIns = 0
@@ -281,7 +255,7 @@ class ListsScreenTest {
                     onRename = { _, _ -> },
                     onDelete = {},
                     onDismissError = {},
-                    chrome = RootChrome(account, onAbout = {}),
+                    chrome = RootChrome(account),
                 )
             }
         }
@@ -328,7 +302,7 @@ class ListsScreenTest {
                     onRename = { _, _ -> },
                     onDelete = {},
                     onDismissError = {},
-                    chrome = RootChrome(account(), onAbout = {}),
+                    chrome = RootChrome(account()),
                 )
             }
         }

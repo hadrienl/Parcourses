@@ -1,5 +1,6 @@
 package fr.parcourses.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -23,9 +25,12 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -33,11 +38,12 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.CapsText
+import fr.parcourses.core.designsystem.Kitchen
+import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.OsmAttribution
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketSheet
-import fr.parcourses.core.designsystem.TicketType
+import fr.parcourses.core.designsystem.type
 
 /** Politique de confidentialité publiée sur le site (#87, lot 87.8), la même pour tous les builds. */
 const val PRIVACY_POLICY_URL = "https://parcourses.hadrien.eu/confidentialite/"
@@ -52,8 +58,9 @@ const val DELETION_REQUEST_URI = "mailto:parcourses@hadrien.eu?subject=Supprimer
 const val DELETION_REQUEST_SUBJECT = "Supprimer mes données"
 
 /**
- * « À propos » (iOS : `AboutView`, lot 9.12) : d'où viennent les magasins (OpenStreetMap, ODbL), ce que l'app
- * enregistre et pourquoi, la police embarquée et la version. Mêmes textes qu'iOS.
+ * « À propos », ouvert depuis l'onglet Compte (iOS : `AboutView`, lot 9.12, au thème Marché) : d'où viennent les
+ * magasins (OpenStreetMap, ODbL), ce que l'app enregistre et pourquoi, la police embarquée et la version. Mêmes textes
+ * qu'iOS.
  *
  * La section « Session » n'apparaît que si la clé de session reste illisible (#51, Android seulement). Le compte a son
  * écran (#108, [AccountScreen]) : la section « Vos données » (#68), sous « Confidentialité », ne reste ici que pour un
@@ -74,15 +81,14 @@ fun AboutScreen(
     accountDeletion: AccountDeletionUiState = AccountDeletionUiState(),
     accountDeletionActions: AccountDeletionActions = AccountDeletionActions(),
     isEmailAccount: Boolean = false,
-) {
-    val colors = Ticket.colors
+) = KitchenTheme {
     Scaffold(
         modifier = modifier,
-        containerColor = colors.desk,
+        containerColor = Kitchen.colors.canvas,
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.desk),
-                title = { Text(stringResource(R.string.about_title)) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Kitchen.colors.canvas),
+                title = { Text(stringResource(R.string.about_title), Modifier.semantics { heading() }) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -94,32 +100,34 @@ fun AboutScreen(
             )
         },
     ) { padding ->
-        TicketSheet(Modifier.padding(padding)) {
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = TicketDimens.spaceM),
-                verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
-            ) {
-                if (sessionReset.visible) {
-                    InfoSection(stringResource(R.string.about_session_title)) {
-                        SessionResetContent(sessionReset, sessionResetActions, isEmailAccount)
-                    }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = TicketDimens.spaceS),
+            verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceM),
+        ) {
+            if (sessionReset.visible) {
+                InfoSection(stringResource(R.string.about_session_title)) {
+                    SessionResetContent(sessionReset, sessionResetActions, isEmailAccount)
                 }
-                InfoSection(stringResource(R.string.about_data_title)) {
-                    InfoParagraph(stringResource(R.string.about_data_body))
-                    OsmAttribution(textAlign = TextAlign.Start)
+            }
+            InfoSection(stringResource(R.string.about_data_title)) {
+                InfoParagraph(stringResource(R.string.about_data_body))
+                OsmAttribution(textAlign = TextAlign.Start)
+            }
+            PrivacySection(localOnly = accountDeletion.localOnly, isEmailAccount = isEmailAccount)
+            if (!isEmailAccount) {
+                InfoSection(stringResource(R.string.about_account_title)) {
+                    AccountDeletionContent(accountDeletion, accountDeletionActions)
                 }
-                PrivacySection(localOnly = accountDeletion.localOnly, isEmailAccount = isEmailAccount)
-                if (!isEmailAccount) {
-                    InfoSection(stringResource(R.string.about_account_title)) {
-                        AccountDeletionContent(accountDeletion, accountDeletionActions)
-                    }
-                }
-                InfoSection(stringResource(R.string.about_font_title)) {
-                    InfoParagraph(stringResource(R.string.about_font_body))
-                }
-                InfoSection(stringResource(R.string.about_version_title)) {
-                    InfoParagraph(version)
-                }
+            }
+            InfoSection(stringResource(R.string.about_font_title)) {
+                InfoParagraph(stringResource(R.string.about_font_body))
+            }
+            InfoSection(stringResource(R.string.about_version_title)) {
+                InfoParagraph(version)
             }
         }
     }
@@ -164,18 +172,29 @@ internal fun InfoSection(
     Column(verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs)) {
         CapsText(
             title,
-            style = TicketType.aisle,
+            style = Ticket.type.aisle,
             color = Ticket.colors.inkMuted,
             heading = true,
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(
-                        horizontal = TicketDimens.spaceM,
-                    ).padding(top = TicketDimens.spaceS),
+                    .padding(horizontal = TicketDimens.spaceL),
         )
-        content()
+        InfoCard(content)
     }
+}
+
+/** Carte Marché d'un écran d'information (`kitchenRow` d'iOS). */
+@Composable
+internal fun InfoCard(content: @Composable () -> Unit) {
+    Column(
+        Modifier
+            .padding(horizontal = TicketDimens.spaceM)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Kitchen.Radius.card))
+            .background(Kitchen.colors.card)
+            .padding(vertical = TicketDimens.spaceXs),
+    ) { content() }
 }
 
 @Composable

@@ -31,7 +31,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlin.time.Clock
 
-/** Les quatre onglets de bout en bout dans l'app, build sans Supabase donc sans compte (#212). */
+/** Les cinq onglets de bout en bout dans l'app, build sans Supabase donc sans compte (#212). */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class, qualifiers = "w360dp-h740dp-xxhdpi")
 class AppTabsTest {
@@ -122,10 +122,25 @@ class AppTabsTest {
             tab(tab).performClick()
             rule.onNodeWithTag("menusSignedOut").assertIsDisplayed()
             rule.onNodeWithTag("menusSignIn").assertDoesNotExist()
-            rule.onNodeWithContentDescription("À propos").performClick()
-            rule.onNodeWithTag(TAG_ROOT_TABS).assertDoesNotExist()
-            Espresso.pressBack()
-            tab(tab).assertIsSelected()
         }
+    }
+
+    /** Compte (#233), sans serveur : À propos seul, dans la pile de l'onglet, gardé à la rotation et ailleurs. */
+    @Test
+    fun accountLeadsToAboutAndBack() {
+        rule.onNodeWithContentDescription("À propos").assertDoesNotExist()
+        tab(AppTab.Account).performClick()
+        rule.onNodeWithTag(TAG_ACCOUNT_SIGN_IN).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_ACCOUNT_ABOUT).performClick()
+        rule.onNodeWithText("Confidentialité").assertIsDisplayed()
+        restoration.emulateSavedInstanceStateRestore()
+        tab(AppTab.Account).assertIsSelected()
+        tab(AppTab.Lists).performClick()
+        tab(AppTab.Account).performClick()
+        rule.onNodeWithText("Confidentialité").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Retour").performClick()
+        rule.onNodeWithTag(TAG_ACCOUNT_ABOUT).assertIsDisplayed()
+        Espresso.pressBack()
+        tab(AppTab.Today).assertIsSelected()
     }
 }

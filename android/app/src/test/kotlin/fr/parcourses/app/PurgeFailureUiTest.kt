@@ -266,7 +266,7 @@ class PurgeFailureUiTest {
         rule.setContent {
             ParcoursesTheme {
                 val state by model.state.collectAsState()
-                AccountScreen(account = state, accountActions = model.actions, onBack = {})
+                AccountScreen(account = state, accountActions = model.actions)
             }
         }
     }
@@ -278,7 +278,6 @@ class PurgeFailureUiTest {
             AccountViewModel(
                 session = session,
                 signOut = null,
-                onSignIn = {},
                 onRetrySwitch = { scope.launch { replay.run() } },
             )
         showAccount(model)
@@ -314,7 +313,7 @@ class PurgeFailureUiTest {
     @Test
     fun noBannerWithoutAPendingSwitch() {
         repeat(3) { session.purgeFailed(PurgeFailure(PurgeOperation.SignOut, PurgeStep.Store)) }
-        showAccount(AccountViewModel(session = session, signOut = null, onSignIn = {}))
+        showAccount(AccountViewModel(session = session, signOut = null))
         rule.waitForIdle()
         rule.onNodeWithTag(TAG_SWITCH_BLOCKED).assertDoesNotExist()
     }
@@ -332,7 +331,7 @@ class PurgeFailureUiTest {
     private fun showBlockedSwitch() {
         val failure = PurgeFailure(PurgeOperation.Switch, PurgeStep.Store)
         rule.setContent {
-            ParcoursesTheme { AccountScreen(account = email.copy(switchBlocked = failure), AccountActions(), {}) }
+            ParcoursesTheme { AccountScreen(account = email.copy(switchBlocked = failure), AccountActions()) }
         }
     }
 

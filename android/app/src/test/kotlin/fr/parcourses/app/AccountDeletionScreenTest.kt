@@ -10,7 +10,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -68,7 +67,8 @@ class AccountDeletionScreenTest {
         // La liste arrive de Room, sur un autre fil.
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Courses de la semaine").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Courses de la semaine").assertIsDisplayed()
-        rule.onNodeWithContentDescription("À propos").performClick()
+        rule.onNodeWithTag("$TAG_ROOT_TAB.${AppTab.Account.name}").performClick()
+        rule.onNodeWithTag(TAG_ACCOUNT_ABOUT).performClick()
         rule.onNodeWithTag(TAG_ACCOUNT_DELETE).performScrollTo()
     }
 

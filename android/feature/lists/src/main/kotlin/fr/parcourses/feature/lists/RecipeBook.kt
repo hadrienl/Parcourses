@@ -189,7 +189,7 @@ private fun RecipeBookTopBar(chrome: RootChrome) {
     TopAppBar(
         colors = kitchenBarColors(),
         title = { Text("Recettes", style = Kitchen.Type.dishName, modifier = Modifier.semantics { heading() }) },
-        actions = { RootChromeActions(chrome) },
+        actions = { AccountButton(chrome.account) },
     )
 }
 

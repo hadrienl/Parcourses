@@ -11,6 +11,17 @@ internal fun AppNavigation.openList(listId: String) = openInLists(Route.ListDeta
 /** Invitations reçues, dans l'onglet Listes. */
 internal fun AppNavigation.openInvitations() = openInLists(Route.Invitations)
 
+/** Pastille du compte, en tête des autres onglets : l'onglet Compte, à sa racine. */
+internal fun AppNavigation.openAccount() {
+    if (tab != AppTab.Account) select(AppTab.Account)
+    while (stack(AppTab.Account).size > 1) stack(AppTab.Account).removeAt(stack(AppTab.Account).lastIndex)
+}
+
+/** « À propos », dans l'onglet Compte. Un double appui ne l'empile pas deux fois. */
+internal fun AppNavigation.openAbout() {
+    if (current == Route.Account) stack(AppTab.Account).add(Route.About)
+}
+
 /** Pose [route] par-dessus les onglets, une seule fois même sur un double appui. */
 internal fun AppNavigation.present(route: NavKey) {
     if (overlay.lastOrNull() != route) overlay.add(route)

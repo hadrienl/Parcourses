@@ -40,7 +40,7 @@ import fr.parcourses.core.designsystem.KitchenIcons
 import fr.parcourses.core.designsystem.KitchenTheme
 
 /**
- * Racine (#212) : l'écran affiché, puis la barre des quatre onglets. La barre se retire en magasin, sous les écrans
+ * Racine (#212) : l'écran affiché, puis la barre des cinq onglets. La barre se retire en magasin, sous les écrans
  * communs et quand le clavier est ouvert ([keyboard]) ; l'écran garde alors sa composition, donc sa saisie et son
  * focus.
  */
@@ -49,6 +49,7 @@ import fr.parcourses.core.designsystem.KitchenTheme
 internal fun RootTabs(
     navigation: AppNavigation,
     invitations: Int,
+    accountNeedsAttention: Boolean = false,
     keyboard: Boolean = WindowInsets.isImeVisible,
     content: @Composable () -> Unit,
 ) {
@@ -57,15 +58,19 @@ internal fun RootTabs(
         // La barre occupe déjà la zone système du bas : les écrans ne la réservent pas une seconde fois.
         val consumed = if (bar) WindowInsets.navigationBars.only(WindowInsetsSides.Bottom) else WindowInsets()
         Box(Modifier.weight(1f).consumeWindowInsets(consumed)) { content() }
-        if (bar) RootTabBar(navigation.tab, invitations, navigation::select)
+        if (bar) RootTabBar(navigation.tab, invitations, accountNeedsAttention, navigation::select)
     }
 }
 
-/** Barre des quatre onglets. [invitations] : pastille de l'onglet Listes. */
+/**
+ * Barre des cinq onglets. [invitations] : pastille de l'onglet Listes. [accountNeedsAttention] : point sur l'onglet
+ * Compte, où À propos propose une action (session illisible, #51).
+ */
 @Composable
 internal fun RootTabBar(
     selected: AppTab,
     invitations: Int,
+    accountNeedsAttention: Boolean = false,
     onSelect: (AppTab) -> Unit,
 ) = KitchenTheme {
     val colors = Kitchen.colors
@@ -81,15 +86,20 @@ internal fun RootTabBar(
         val labels = labelDensity(maxWidth)
         NavigationBar(containerColor = colors.card) {
             AppTab.entries.forEach { tab ->
-                val count = if (tab == AppTab.Lists) invitations else 0
+                val badge =
+                    when (tab) {
+                        AppTab.Lists -> TabBadge.Count(invitations).takeIf { invitations > 0 }
+                        AppTab.Account -> TabBadge.Attention.takeIf { accountNeedsAttention }
+                        else -> null
+                    }
                 NavigationBarItem(
                     selected = tab == selected,
                     onClick = { onSelect(tab) },
-                    icon = { TabIcon(tab, count, labels) },
+                    icon = { TabIcon(tab, badge, labels) },
                     label = {
                         CompositionLocalProvider(
                             LocalDensity provides labels,
-                        ) { TabLabel(tab, tab == selected, count) }
+                        ) { TabLabel(tab, tab == selected, badge) }
                     },
                     colors = itemColors,
                     modifier = Modifier.testTag("$TAG_ROOT_TAB.${tab.name}"),
@@ -99,18 +109,36 @@ internal fun RootTabBar(
     }
 }
 
+private sealed interface TabBadge {
+    data class Count(
+        val value: Int,
+    ) : TabBadge
+
+    data object Attention : TabBadge
+}
+
 /** Icône et sa pastille, dont le texte suit la même échelle que les libellés : plus grand, il cacherait l'icône. */
 @Composable
 private fun TabIcon(
     tab: AppTab,
-    invitations: Int,
+    badge: TabBadge?,
     labels: Density,
 ) = BadgedBox(
     badge = {
-        if (invitations > 0) {
-            CompositionLocalProvider(LocalDensity provides labels) {
-                Badge(containerColor = Kitchen.colors.accent, contentColor = Kitchen.colors.onAccent) {
-                    Text("$invitations")
+        when (badge) {
+            null -> {
+                Unit
+            }
+
+            TabBadge.Attention -> {
+                Badge(containerColor = Kitchen.colors.accent)
+            }
+
+            is TabBadge.Count -> {
+                CompositionLocalProvider(LocalDensity provides labels) {
+                    Badge(containerColor = Kitchen.colors.accent, contentColor = Kitchen.colors.onAccent) {
+                        Text("${badge.value}")
+                    }
                 }
             }
         }
@@ -123,15 +151,15 @@ private fun TabIcon(
 private fun TabLabel(
     tab: AppTab,
     selected: Boolean,
-    invitations: Int,
+    badge: TabBadge?,
 ) {
     val title = stringResource(tab.title)
     // Material masque l'icône à TalkBack quand un libellé est affiché : la pastille se lit avec le libellé.
     val spoken =
-        if (invitations == 0) {
-            title
-        } else {
-            "$title, ${pluralStringResource(R.plurals.tab_invitations, invitations, invitations)}"
+        when (badge) {
+            null -> title
+            TabBadge.Attention -> stringResource(R.string.needs_attention, title)
+            is TabBadge.Count -> "$title, ${pluralStringResource(R.plurals.tab_invitations, badge.value, badge.value)}"
         }
     Text(
         title,
@@ -143,8 +171,8 @@ private fun TabLabel(
 }
 
 /**
- * Échelle du texte des libellés : celle de l'appareil, réduite si le plus long ne tient pas en entier dans un quart de
- * la barre. La même pour les quatre.
+ * Échelle du texte des libellés : celle de l'appareil, réduite si le plus long ne tient pas en entier dans sa part
+ * de la barre. La même pour tous.
  */
 @Composable
 private fun labelDensity(width: Dp): Density {
@@ -166,6 +194,7 @@ private val AppTab.title
             AppTab.Menus -> R.string.tab_menus
             AppTab.Recipes -> R.string.tab_recipes
             AppTab.Lists -> R.string.tab_lists
+            AppTab.Account -> R.string.account_title
         }
 
 private val AppTab.icon: Painter
@@ -175,13 +204,14 @@ private val AppTab.icon: Painter
             AppTab.Menus -> KitchenIcons.menus
             AppTab.Recipes -> KitchenIcons.recipes
             AppTab.Lists -> KitchenIcons.lists
+            AppTab.Account -> KitchenIcons.account
         }
 
 /** Mesuré en gras, sa forme la plus large : choisir un onglet ne change pas la taille des libellés. */
 private val labelStyle = Kitchen.Type.chip.copy(fontSize = 12.sp, lineHeight = 16.sp)
 
-/** Écart entre deux onglets de Material (8 dp), et autant d'air au bord de l'écran. */
-private val LABEL_MARGIN = 16.dp
+/** Écart entre deux onglets (8 dp) et un peu d'air au bord. À cinq sur 360 dp, « Aujourd'hui » garde sa taille. */
+private val LABEL_MARGIN = 10.dp
 
 internal const val TAG_ROOT_TABS = "rootTabs"
 internal const val TAG_ROOT_TAB = "rootTab"

@@ -6,6 +6,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -90,7 +91,7 @@ fun ParcoursesNavHost(
     CookingRecipe(navigation, menus)
     // Après la recette et l'écran Menus : la dernière fenêtre ouverte passe au-dessus.
     StoppedTimersDialog(menus)
-    // Clé de session illisible : pastille sur À propos, qui propose de réinitialiser la session (#51).
+    // Clé de session illisible : point sur l'onglet Compte, dont À propos propose de réinitialiser la session (#51).
     val sessionStuckFlow = remember(container) { container.sessionMaintenance?.isSessionStorageStuck ?: NotStuck }
 
     // Purge en échec au moins 3 fois (#129) : l'alerte de la déconnexion propose de libérer de l'espace et d'écrire.
@@ -174,7 +175,7 @@ fun ParcoursesNavHost(
     )
 
     val sessionStuck by sessionStuckFlow.collectAsState()
-    val chrome = rememberRootChrome(container, navigation, signOut, sessionStuck)
+    val chrome = rememberRootChrome(container, navigation, signOut)
     val signedOut = chrome.account.entry !is AccountEntry.Account
     // Un seul modèle : accueil, Listes, écran des invitations et pastille de l'onglet montrent les mêmes.
     val invitationsModel = invitationsViewModel(container)
@@ -231,7 +232,7 @@ fun ParcoursesNavHost(
                 val kind by container.accountKind.kind.collectAsState()
                 AboutScreen(
                     version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                    onBack = { navigation.dismiss(Route.About) },
+                    onBack = { if (navigation.current == Route.About) navigation.back() },
                     sessionReset = resetState,
                     sessionResetActions = reset.actions,
                     accountDeletion = deletionState,
@@ -242,10 +243,6 @@ fun ParcoursesNavHost(
                 )
             }
             entry<Route.Account> {
-                val kind by container.accountKind.kind.collectAsState()
-                // Un compte anonyme n'a pas d'écran Compte : déconnexion réussie, données supprimées, ou pile
-                // restaurée après coup. Retour à l'onglet.
-                LaunchedEffect(kind) { if (kind != AccountKind.Email) navigation.overlay.remove(Route.Account) }
                 val deletionModel = accountDeletionViewModel(container)
                 val deletionState by deletionModel.state.collectAsState()
                 val accountModel: AccountViewModel =
@@ -256,17 +253,32 @@ fun ParcoursesNavHost(
                                     AccountViewModel(
                                         session = container.accountSession.takeIf { container.gateway != null },
                                         signOut = container.accountSignOut,
-                                        onSignIn = { navigation.present(Route.SignIn) },
                                         onRetrySwitch = container::retryAccountSwitch,
                                     )
                                 }
                             },
                     )
                 val accountState by accountModel.state.collectAsState()
+                LaunchedEffect(accountModel) { accountModel.refresh() }
+                DisposableEffect(accountModel) {
+                    onDispose {
+                        // Pas à la rotation : l'écran est encore le dernier ouvert.
+                        if (navigation.current != Route.Account) {
+                            accountModel.leave()
+                            deletionModel.actions.onDismiss()
+                        }
+                    }
+                }
                 AccountScreen(
                     account = accountState,
-                    accountActions = accountModel.actions,
-                    onBack = { navigation.dismiss(Route.Account) },
+                    accountActions = accountModel.actions.copy(onSignIn = { navigation.present(Route.SignIn) }),
+                    links =
+                        AccountLinks(
+                            signIn = container.gateway != null,
+                            signInEnabled = chrome.account.entryEnabled,
+                            aboutNeedsAttention = sessionStuck,
+                            onAbout = navigation::openAbout,
+                        ),
                     accountDeletion = deletionState,
                     accountDeletionActions = deletionModel.actions,
                 )
@@ -469,17 +481,18 @@ fun ParcoursesNavHost(
                 ShoppingSummaryRoute(summary = key.summary, onClose = { lists.popIfTop(key.slot) })
             }
         }
-    TabsDisplay(navigation, invitations.invitations.size, entries)
+    TabsDisplay(navigation, invitations.invitations.size, sessionStuck, entries)
 }
 
 /**
- * Écran du sommet : la racine d'Aujourd'hui, puis la pile de l'onglet choisi, puis les écrans communs. Les quatre piles
- * restent décorées, affichées ou non : chacune garde ses modèles, son défilement et sa saisie.
+ * Écran du sommet : la racine d'Aujourd'hui, puis la pile de l'onglet choisi, puis les écrans communs. Les piles des
+ * onglets restent décorées, affichées ou non : chacune garde ses modèles, son défilement et sa saisie.
  */
 @Composable
 private fun TabsDisplay(
     navigation: AppNavigation,
     invitations: Int,
+    accountNeedsAttention: Boolean,
     entries: (NavKey) -> NavEntry<NavKey>,
 ) {
     val tabs = AppTab.entries.associateWith { tab -> key(tab) { decorated(navigation.stack(tab), tab, entries) } }
@@ -490,7 +503,7 @@ private fun TabsDisplay(
             if (navigation.tab != AppTab.Today) addAll(tabs.getValue(navigation.tab))
             addAll(overlay)
         }
-    RootTabs(navigation, invitations) {
+    RootTabs(navigation, invitations, accountNeedsAttention) {
         NavDisplay(
             entries = shown,
             onBack = navigation::back,
@@ -525,7 +538,7 @@ private fun AnimatedContentTransitionScope<Scene<NavKey>>.switchesTab(): Boolean
 private val instant get() = EnterTransition.None togetherWith ExitTransition.None
 private const val TAB_OF_ENTRY = "tab"
 
-/** « Vos données » (#68) : dans À propos pour un compte anonyme, dans l'écran Compte pour un compte e-mail. */
+/** « Vos données » (#68) : dans À propos pour un compte anonyme, dans l'onglet Compte pour un compte e-mail. */
 @Composable
 private fun accountDeletionViewModel(container: AppContainer): AccountDeletionViewModel =
     viewModel(

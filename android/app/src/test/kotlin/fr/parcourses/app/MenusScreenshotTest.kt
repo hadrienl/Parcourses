@@ -149,7 +149,7 @@ class MenusScreenshotTest {
             MenusView(
                 empty.copy(snapshot = MenuSnapshot(), signedOut = true),
                 MenusActions(),
-                RootChrome(ListsAccountUi(AccountEntry.SignIn), onAbout = {}),
+                RootChrome(ListsAccountUi(AccountEntry.SignIn)),
             )
         }
 

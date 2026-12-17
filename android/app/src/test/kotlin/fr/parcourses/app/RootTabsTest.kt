@@ -39,7 +39,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Barre des quatre onglets (#212) : sélection, pastille, grand texte, clavier. */
+/** Barre des cinq onglets (#212, #233) : sélection, pastille, grand texte, clavier. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application::class, qualifiers = "w360dp-h740dp-xxhdpi")
@@ -63,17 +63,42 @@ class RootTabsTest {
         rule.onNodeWithContentDescription("Listes, 2 invitations").assertExists()
     }
 
-    /** À 200 % sur un téléphone étroit, aucun libellé n'est coupé, et les quatre gardent la même taille. */
+    /** Session illisible (#51) : l'onglet Compte le dit, puisqu'À propos n'est plus en tête des écrans. */
+    @Test
+    fun theAccountTabSaysWhenItNeedsAttention() {
+        var attention by mutableStateOf(false)
+        rule.setContent { ParcoursesTheme { RootTabs(navigation, 0, attention, keyboard = false) {} } }
+        rule.onNodeWithContentDescription("Compte").assertExists()
+        attention = true
+        rule.onNodeWithContentDescription("Compte, action requise").assertExists()
+    }
+
+    /** À cinq sur 360 dp, les libellés gardent leur taille normale. */
+    @Test
+    fun fiveLabelsKeepTheirSizeOnACommonPhone() {
+        rule.setContent { ParcoursesTheme { RootTabBar(AppTab.Today, invitations = 0) {} } }
+        val results = mutableListOf<TextLayoutResult>()
+        val node = rule.onNodeWithText("Aujourd'hui", useUnmergedTree = true).fetchSemanticsNode()
+        node.config[SemanticsActions.GetTextLayoutResult].action!!(results)
+        assertEquals(
+            1f,
+            results
+                .single()
+                .layoutInput.density.fontScale,
+        )
+    }
+
+    /** À 200 % sur un téléphone étroit, aucun libellé n'est coupé, et tous gardent la même taille. */
     @Test
     @Config(qualifiers = "w320dp-h640dp-xxhdpi")
-    fun largeTextKeepsTheFourLabelsWhole() {
+    fun largeTextKeepsEveryLabelWhole() {
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
                 ParcoursesTheme { RootTabBar(AppTab.Today, invitations = 0) {} }
             }
         }
         val sizes =
-            listOf("Aujourd'hui", "Menus", "Recettes", "Listes").map { label ->
+            listOf("Aujourd'hui", "Menus", "Recettes", "Listes", "Compte").map { label ->
                 val results = mutableListOf<TextLayoutResult>()
                 val node = rule.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
                 node.config[SemanticsActions.GetTextLayoutResult].action!!(results)

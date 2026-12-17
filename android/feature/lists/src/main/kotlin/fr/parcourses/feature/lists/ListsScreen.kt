@@ -270,7 +270,7 @@ private fun ListsTopBar(
                 )
             }
         },
-        actions = { RootChromeActions(chrome) },
+        actions = { AccountButton(chrome.account) },
     )
 }
 

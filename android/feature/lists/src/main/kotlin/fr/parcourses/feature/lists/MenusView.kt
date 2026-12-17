@@ -252,7 +252,7 @@ private fun MenusTopBar(
         colors = kitchenBarColors(),
         title = { Text("Mes menus", style = Kitchen.Type.dishName) },
         actions = {
-            RootChromeActions(chrome)
+            AccountButton(chrome.account)
             // Sans compte, ces actions échoueraient toutes.
             if (menus.signedOut) return@TopAppBar
             var expanded by remember { mutableStateOf(false) }

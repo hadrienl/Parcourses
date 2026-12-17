@@ -33,7 +33,7 @@ import fr.parcourses.feature.lists.RootChrome
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-// Racines des onglets Aujourd'hui et Listes, et ce que les quatre racines partagent (#212).
+// Racines des onglets Aujourd'hui et Listes, et ce que les racines partagent (#212).
 
 /** Aujourd'hui : en-tête du jour, menus, courses en cours et listes. Tout s'ouvre dans l'onglet concerné. */
 @Composable
@@ -122,16 +122,15 @@ internal fun ListsTab(
 }
 
 /**
- * Compte et À propos des quatre racines. Compte, toujours visible avec un serveur (#108) : « Se connecter » ou
- * pastille. Déconnexion en attente de purge : le bouton reste, désactivé, et seul « Réessayer » est proposé (voile de
- * la déconnexion) ; se reconnecter ouvrirait un compte que la purge effacerait.
+ * Compte, en tête des quatre premières racines, toujours visible avec un serveur (#108) : « Se connecter » ou pastille,
+ * qui mène à l'onglet Compte. Déconnexion en attente de purge : le bouton reste, désactivé, et seul
+ * « Réessayer » est proposé (voile de la déconnexion) ; se reconnecter ouvrirait un compte que la purge effacerait.
  */
 @Composable
 internal fun rememberRootChrome(
     container: AppContainer,
     navigation: AppNavigation,
     signOut: AccountSignOutState,
-    sessionStuck: Boolean,
 ): RootChrome {
     val account by container.accountSession.state.collectAsState(container.accountSession.current)
     // Prénom relu quand un compte e-mail ne le connaît pas encore (lancement, connexion, changement de compte). Un
@@ -150,11 +149,9 @@ internal fun rememberRootChrome(
                 needsSignIn = account.needsSignIn && free,
                 unsentChanges = unsent,
                 onSignIn = { navigation.present(Route.SignIn) },
-                onAccount = { navigation.present(Route.Account) },
+                onAccount = navigation::openAccount,
                 onContinueWithoutAccount = container::continueWithoutAccount,
             ),
-        onAbout = { navigation.present(Route.About) },
-        aboutNeedsAttention = sessionStuck,
     )
 }
 
