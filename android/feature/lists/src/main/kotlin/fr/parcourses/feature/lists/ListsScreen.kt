@@ -1,7 +1,7 @@
 package fr.parcourses.feature.lists
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -30,21 +30,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.data.sharing.AccessChange
+import fr.parcourses.core.data.sharing.RoleCapabilities
 import fr.parcourses.core.data.sharing.SharingDecisions
 import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenTheme
+import fr.parcourses.core.designsystem.SwipeAction
+import fr.parcourses.core.designsystem.SwipeLane
+import fr.parcourses.core.designsystem.SwipeLanes
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.model.ListRole
 import fr.parcourses.core.model.MenuEntry
@@ -324,11 +337,17 @@ private fun ListDialogs(
     }
 }
 
+/**
+ * Ligne de « Mes listes ». Comme sur iOS, ses actions (supprimer, renommer, quitter, selon mon rôle) passent par le
+ * balayage vers le début de ligne et par l'appui long, qui ouvre leur menu ; TalkBack les propose aussi, et au clavier,
+ * Suppr supprime et la touche Menu ouvre le menu.
+ */
 @Composable
 internal fun ListRow(
     list: ListSummary,
     shape: Shape,
     divider: Boolean,
+    lanes: SwipeLanes,
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
@@ -339,6 +358,7 @@ internal fun ListRow(
     val subtitle = subtitle(list)
     val capabilities = SharingDecisions.roleCapabilities(list.role)
     val rowLabel = rowLabel(list, subtitle)
+    val actions = listActions(capabilities, onRename, onDelete, onLeave)
     Column(
         Modifier
             .fillMaxWidth()
@@ -347,49 +367,112 @@ internal fun ListRow(
             .background(colors.card),
     ) {
         if (divider) HorizontalDivider(Modifier.padding(start = TicketDimens.spaceM), color = colors.divider)
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 64.dp)
-                    .clickable(onClick = onOpen)
-                    .padding(start = TicketDimens.spaceM),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                Modifier
-                    .weight(1f)
-                    .padding(vertical = TicketDimens.spaceXs)
-                    .then(
-                        if (rowLabel != null) {
-                            Modifier.clearAndSetSemantics { contentDescription = rowLabel }
-                        } else {
-                            Modifier
-                        },
-                    ),
-            ) {
-                Text(list.name, style = Kitchen.Type.dishName, color = colors.ink)
-                Text(subtitle, style = Kitchen.Type.meta, color = colors.inkMuted)
-                if (list.isShared) SharingRowBadges(list)
-            }
-            Box {
-                val actions = stringResource(R.string.lists_more_actions, list.name)
-                IconButton(
-                    onClick = { menuOpen = true },
-                    modifier = Modifier.semantics { contentDescription = actions },
+        Box {
+            SwipeLane(list.id, lanes, actions, labelColor = colors.inkMuted) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .background(colors.card)
+                            .heightIn(min = 64.dp)
+                            // Avant la cible de focus : la touche arrive à la ligne qui a le focus.
+                            .onKeyEvent { rowKey(it, capabilities.canDeleteList, onDelete) { menuOpen = true } }
+                            .combinedClickable(
+                                onLongClick = {
+                                    lanes.close()
+                                    menuOpen = actions.isNotEmpty()
+                                },
+                                hapticFeedbackEnabled = true,
+                                // Une ligne ouverte se referme d'abord, comme sur iOS.
+                                onClick = { if (!lanes.close()) onOpen() },
+                            ).semantics {
+                                customActions =
+                                    actions.map { CustomAccessibilityAction(it.label) { it.perform().let { true } } }
+                            }.padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Default.MoreVert, contentDescription = null, tint = colors.inkMuted)
+                    ListRowText(list, subtitle, rowLabel)
                 }
-                ListRowMenu(
-                    expanded = menuOpen,
-                    capabilities = capabilities,
-                    onDismiss = { menuOpen = false },
-                    onRename = onRename,
-                    onDelete = onDelete,
-                    onLeave = onLeave,
-                )
             }
+            ListRowMenu(
+                expanded = menuOpen,
+                capabilities = capabilities,
+                onDismiss = { menuOpen = false },
+                onRename = onRename,
+                onDelete = onDelete,
+                onLeave = onLeave,
+            )
         }
+    }
+}
+
+/** Nom, sous-titre et badges ; une liste partagée se lit d'un seul libellé ([rowLabel]). */
+@Composable
+private fun ListRowText(
+    list: ListSummary,
+    subtitle: String,
+    rowLabel: String?,
+) {
+    val colors = Kitchen.colors
+    val label = if (rowLabel != null) Modifier.clearAndSetSemantics { contentDescription = rowLabel } else Modifier
+    Column(label) {
+        Text(list.name, style = Kitchen.Type.dishName, color = colors.ink)
+        Text(subtitle, style = Kitchen.Type.meta, color = colors.inkMuted)
+        if (list.isShared) SharingRowBadges(list)
+    }
+}
+
+/** Actions du balayage, dans l'ordre d'iOS : la première au bord de l'écran. */
+@Composable
+private fun listActions(
+    capabilities: RoleCapabilities,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    onLeave: () -> Unit,
+): List<SwipeAction> {
+    val colors = Kitchen.colors
+    return buildList {
+        if (capabilities.canDeleteList) {
+            add(
+                SwipeAction(
+                    stringResource(R.string.lists_delete),
+                    Icons.Default.Delete,
+                    colors.accent,
+                    colors.onAccent,
+                    onDelete,
+                ),
+            )
+        }
+        if (capabilities.canRenameList) {
+            add(
+                SwipeAction(
+                    stringResource(R.string.lists_rename),
+                    Icons.Default.Edit,
+                    colors.inkMuted,
+                    colors.card,
+                    onRename,
+                ),
+            )
+        }
+        if (capabilities.canLeave) {
+            val leave = stringResource(R.string.lists_leave)
+            add(SwipeAction(leave, Icons.AutoMirrored.Filled.ExitToApp, colors.accent, colors.onAccent, onLeave))
+        }
+    }
+}
+
+/** Clavier : Suppr (ou retour arrière) supprime la liste si mon rôle le permet, la touche Menu ouvre le menu. */
+private fun rowKey(
+    event: KeyEvent,
+    canDelete: Boolean,
+    onDelete: () -> Unit,
+    onMenu: () -> Unit,
+): Boolean {
+    if (event.type != KeyEventType.KeyUp) return false
+    return when {
+        canDelete && (event.key == Key.Delete || event.key == Key.Backspace) -> true.also { onDelete() }
+        event.key == Key.Menu || (event.isShiftPressed && event.key == Key.F10) -> true.also { onMenu() }
+        else -> false
     }
 }
 

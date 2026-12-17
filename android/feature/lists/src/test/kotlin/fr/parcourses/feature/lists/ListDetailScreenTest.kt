@@ -87,7 +87,7 @@ class ListDetailScreenTest : ListsTest() {
     }
 
     @Test
-    fun deletionIsAnAccessibilityActionAndAButton() {
+    fun deletionIsAnAccessibilityAction() {
         show(ListDetailUiState(name = "Semaine", sections = sections, isLoaded = true))
         val actions =
             rule

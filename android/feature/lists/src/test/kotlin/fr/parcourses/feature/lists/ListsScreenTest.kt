@@ -4,11 +4,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
@@ -26,13 +31,17 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -90,6 +99,10 @@ class ListsScreenTest {
 
     /** L'accueil place son en-tête et ses cartes au-dessus des listes (#226) : défilement jusqu'au nœud. */
     private fun scrollTo(matcher: SemanticsMatcher) = rule.onNodeWithTag(TAG_LISTS).performScrollToNode(matcher)
+
+    /** Appui long sur une ligne : le menu de ses actions, comme le menu contextuel d'iOS. */
+    private fun openMenu(id: String) =
+        rule.onNodeWithTag("$TAG_LIST_ROW.$id", useUnmergedTree = true).performTouchInput { longClick() }
 
     /** Dégage le bas de la liste du bouton fixe, sous lequel elle défile : un nœud « visible » peut y être caché. */
     private fun clearOfTheButton() {
@@ -192,9 +205,9 @@ class ListsScreenTest {
     @Test
     fun renamingStartsFromTheCurrentName() {
         show(ListsUiState(lists = lists, isLoaded = true))
-        scrollTo(hasContentDescription("Actions pour Semaine"))
+        scrollTo(hasTestTag("$TAG_LIST_ROW.a"))
         clearOfTheButton()
-        rule.onNodeWithContentDescription("Actions pour Semaine").performClick()
+        openMenu("a")
         rule.onNodeWithText("Renommer").performClick()
         rule.onNodeWithText("Renommer la liste").assertExists()
         rule.onNodeWithTag(TAG_NAME_FIELD).assertTextContains("Semaine")
@@ -203,19 +216,42 @@ class ListsScreenTest {
         assertEquals(listOf("a" to "Semaine 2"), renamed)
     }
 
+    /** Sans balayage : TalkBack propose les actions de la ligne ; au clavier, Suppr supprime et Menu ouvre le menu. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun listActionsWorkWithoutSwiping() {
+        var mode: InputModeManager? = null
+        rule.setContent {
+            mode = LocalInputModeManager.current
+            ParcoursesTheme {
+                ListsScreen(ListsUiState(lists = lists, isLoaded = true), {}, {}, { _, _ -> }, { deleted += it }, {})
+            }
+        }
+        val semaine = rule.onNodeWithText("Semaine")
+        val actions = semaine.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Supprimer", "Renommer"), actions.map { it.label })
+        rule.runOnIdle { mode?.requestInputMode(InputMode.Keyboard) }
+        semaine.performSemanticsAction(SemanticsActions.RequestFocus)
+        semaine.performKeyInput { pressKey(Key.Delete) }
+        assertEquals(listOf("a"), deleted)
+        rule.onNodeWithText("Renommer").assertDoesNotExist()
+        semaine.performKeyInput { pressKey(Key.Menu) }
+        rule.onNodeWithText("Renommer").assertExists()
+    }
+
     /** #213 : « Supprimer » supprime tout de suite, sans confirmation, une liste à soi seul comme une liste partagée. */
     @Test
     fun deletingIsImmediate() {
         val shared = ListSummary("f", "Famille", remaining = 1, total = 1, sharedWith = listOf("Léa"))
         show(ListsUiState(lists = lists.take(2) + shared, isLoaded = true))
-        scrollTo(hasContentDescription("Actions pour Week-end"))
-        rule.onNodeWithContentDescription("Actions pour Week-end").performClick()
+        scrollTo(hasTestTag("$TAG_LIST_ROW.b"))
+        openMenu("b")
         rule.onNodeWithText("Supprimer").performClick()
         assertEquals(listOf("b"), deleted)
         rule.onNodeWithText("Supprimer cette liste et ses articles ?").assertDoesNotExist()
 
-        scrollTo(hasContentDescription("Actions pour Famille"))
-        rule.onNodeWithContentDescription("Actions pour Famille").performClick()
+        scrollTo(hasTestTag("$TAG_LIST_ROW.f"))
+        openMenu("f")
         rule.onNodeWithText("Supprimer").performClick()
         assertEquals(listOf("b", "f"), deleted)
         rule.onNodeWithText("Supprimer « Famille » ?").assertDoesNotExist()
@@ -237,8 +273,8 @@ class ListsScreenTest {
                 ListsScreen(state, {}, {}, { id, name -> renamed += id to name }, { deleted += it }, {})
             }
         }
-        scrollTo(hasContentDescription("Actions pour Week-end"))
-        rule.onNodeWithContentDescription("Actions pour Week-end").performClick()
+        scrollTo(hasTestTag("$TAG_LIST_ROW.b"))
+        openMenu("b")
         rule.onNodeWithText("Renommer").performClick()
         rule.onNodeWithText("Renommer la liste").assertExists()
         // Reprise de compte : la liste revient sous un autre identifiant.

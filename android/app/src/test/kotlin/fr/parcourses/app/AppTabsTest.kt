@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -94,7 +96,8 @@ class AppTabsTest {
         openListFromToday()
         tab(AppTab.Today).performClick()
         rule.onNodeWithTag("lists").performScrollToNode(hasText("Semaine"))
-        rule.onNodeWithContentDescription("Actions pour Semaine").performClick()
+        // Appui long : le menu de la liste, comme le menu contextuel d'iOS.
+        rule.onNodeWithText("Semaine").performTouchInput { longClick() }
         rule.onNodeWithText("Supprimer").performClick()
         waitForText("Aucune liste")
         tab(AppTab.Lists).performClick()
