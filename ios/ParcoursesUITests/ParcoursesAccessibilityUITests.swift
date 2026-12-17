@@ -40,7 +40,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let modal: Bool
     /// Parcours lancé en AX5 : le texte est déjà à sa plus grande taille, l'audit le mesure tel qu'il est affiché.
     let launchedAtLargestSize: Bool
-    let accountListHotSizing: Bool
     let keyboard: CGRect?
     let navigationBar: CGRect?
     /// Haut du dock au premier plan, halo du verre compris. `nil` quand une feuille le recouvre : tout le contenu de
@@ -87,7 +86,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         (name.hasPrefix("articles-restants") && app.buttons["keepRemaining"].exists)
         || (name.hasPrefix("recette-liste") && app.descendants(matching: .any)["recipeUse"].exists)
       let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
-      accountListHotSizing = major == 27 && (name == "a-propos" || name.hasPrefix("onglet-compte"))
       remainingSheetVeilsList =
         modal && mediumSheetIsShown && !launchedAtLargestSize
         && (major >= 27 || (major == 18 && name.hasPrefix("recette-liste")))
@@ -177,15 +175,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
     {
       return .known("1 bis bouton OK de feuille, iOS 27")
-    }
-    // 1 ter. Faux « partially unsupported » de l’audit à chaud des List de Compte/À propos sur iOS 27.
-    // Mesure système réelle (simctl content_size, app ouverte, 14/12/2026) : e-mail 86 → 210,5 pt ;
-    // paragraphe de confidentialité 226,5 → 1 705,5 pt. Les cellules sont recréées pendant la transition.
-    // Le test testAccountTextsGrowAtLargestSize compare les tailles au lancement ; les audits AX5 gardent .all.
-    if screen.accountListHotSizing, !screen.launchedAtLargestSize, issue.auditType == .dynamicType,
-      issue.compactDescription.localizedCaseInsensitiveContains("partially unsupported")
-    {
-      return .known("1 ter mesure à chaud des List du compte, iOS 27")
     }
     guard let element = issue.element else {
       // Problèmes sans élément localisé (iOS 18 surtout, qui ne relie pas le nœud SwiftUI à un élément XCUI).
