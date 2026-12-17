@@ -1,15 +1,13 @@
 package fr.parcourses.feature.lists
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -23,7 +21,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -41,12 +38,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.HomeSectionTitle
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenButton
 import fr.parcourses.core.designsystem.KitchenIcons
 import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.TicketDimens
+import fr.parcourses.core.designsystem.floatingBarInsets
+import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.model.MenuBatch
 import fr.parcourses.core.model.MenuCalendar
 import fr.parcourses.core.model.MenuEntry
@@ -113,16 +113,17 @@ fun MenusView(
     // Une erreur s'affiche en tête : y remonter, sinon une action lancée du bas de l'écran échoue sans rien dire.
     LaunchedEffect(menus.error, menus.errorCount) { if (menus.error != null) list.scrollToItem(0) }
     KitchenTheme {
-        Scaffold(
-            containerColor = Kitchen.colors.canvas,
-            topBar = { MenusTopBar(menus, actions, chrome) },
+        FloatingBarsScaffold(
+            color = Kitchen.colors.canvas,
+            scroll = list,
+            topBar = {
+                Column {
+                    MenusTopBar(menus, actions, chrome)
+                    RootChromeBanner(chrome.account)
+                }
+            },
             bottomBar = { if (menus.calendar != null) ShoppingButton(menus, actions.onShopping) },
-        ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                RootChromeBanner(chrome.account)
-                MenusWeek(menus, actions, chrome.account, list)
-            }
-        }
+        ) { padding -> MenusWeek(menus, actions, chrome.account, list, padding) }
     }
 }
 
@@ -133,14 +134,14 @@ private fun MenusWeek(
     actions: MenusActions,
     account: ListsAccountUi,
     list: LazyListState,
+    bars: PaddingValues,
 ) {
     // Jours passés de la semaine en cours : repliés par défaut, et de nouveau après un changement de semaine.
     var showsPast by rememberSaveable(menus.week.toString()) { mutableStateOf(false) }
     LazyColumn(
         Modifier.fillMaxSize().testTag(TAG_MENUS_WEEK),
         state = list,
-        contentPadding =
-            PaddingValues(start = TicketDimens.spaceM, end = TicketDimens.spaceM, bottom = TicketDimens.spaceM),
+        contentPadding = bars.withMargins(horizontal = TicketDimens.spaceM, bottom = TicketDimens.spaceM),
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
     ) {
         notices(menus, actions.onRetry)
@@ -280,7 +281,7 @@ private fun MenusTopBar(
     )
 }
 
-/** « Faire les courses » : bouton plein dans la zone du pouce, sur un pied opaque couleur du fond. */
+/** « Faire les courses » : bouton plein dans la zone du pouce, posé sur la semaine qui défile dessous. */
 @Composable
 private fun ShoppingButton(
     menus: MenusUi,
@@ -289,8 +290,7 @@ private fun ShoppingButton(
     Box(
         Modifier
             .fillMaxWidth()
-            .background(Kitchen.colors.canvas)
-            .navigationBarsPadding()
+            .windowInsetsPadding(floatingBarInsets)
             .padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
     ) {
         KitchenButton(

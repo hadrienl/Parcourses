@@ -21,6 +21,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
+        // Navigation à trois boutons : chaque écran pose déjà son fond derrière eux, sans le voile du système.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null && relayToOwnTask(intent)) return
         // Sans état sauvegardé : lancement à froid, la seule occasion de reprendre une visite restée ouverte.

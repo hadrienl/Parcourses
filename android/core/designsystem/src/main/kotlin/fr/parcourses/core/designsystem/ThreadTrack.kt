@@ -121,6 +121,9 @@ class ThreadTrackState internal constructor() {
     internal var listTop by mutableFloatStateOf(0f)
     internal var listHeight by mutableFloatStateOf(0f)
 
+    /** Marge avant la première ligne (px) : les positions de la liste partent d'elle, pas du bord. Non observé. */
+    internal var leading = 0f
+
     /** La partie parcourue coule de [flowFrom] vers la perle suivante ([flowProgress] de 0 à 1). */
     internal var flowFrom = Float.NaN
     internal var flowProgress by mutableFloatStateOf(1f)
@@ -200,7 +203,11 @@ fun Modifier.threadTrack(
     return onLayoutRectChanged(throttleMillis = 0, debounceMillis = 0) { bounds ->
         state.listTop = bounds.positionInRoot.y.toFloat()
         state.listHeight = bounds.height.toFloat()
-    }.drawBehind { drawThreadTrack(state, listState.layoutInfo, path, look) }
+    }.drawBehind {
+        val info = listState.layoutInfo
+        state.leading = info.beforeContentPadding.toFloat()
+        drawThreadTrack(state, info, path, look)
+    }
 }
 
 /** Couleurs, épaisseur et motif du trait. */
@@ -285,7 +292,8 @@ private fun DrawScope.itemCenter(
     item: LazyListItemInfo,
 ): Float {
     val scale = if (state.listHeight > 0f) size.height / state.listHeight else 1f
-    return state.centers[item.key]?.let { (it - state.listTop) * scale } ?: (item.offset + item.size / 2f)
+    return state.centers[item.key]?.let { (it - state.listTop) * scale }
+        ?: (state.leading + item.offset + item.size / 2f)
 }
 
 /** Place du marqueur de l'arrêt [position] : visible, au-dessus ou au-dessous de l'écran, ou absent. */

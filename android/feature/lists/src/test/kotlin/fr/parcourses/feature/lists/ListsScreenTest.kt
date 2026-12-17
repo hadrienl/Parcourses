@@ -32,6 +32,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -88,6 +90,12 @@ class ListsScreenTest {
 
     /** L'accueil place son en-tête et ses cartes au-dessus des listes (#226) : défilement jusqu'au nœud. */
     private fun scrollTo(matcher: SemanticsMatcher) = rule.onNodeWithTag(TAG_LISTS).performScrollToNode(matcher)
+
+    /** Dégage le bas de la liste du bouton fixe, sous lequel elle défile : un nœud « visible » peut y être caché. */
+    private fun clearOfTheButton() {
+        rule.onNodeWithTag(TAG_LISTS).performTouchInput { swipeUp(startY = centerY, endY = centerY - 150.dp.toPx()) }
+        rule.waitForIdle()
+    }
 
     /** Mercredi 9 décembre 2026, 19 h. */
     private val evening = LocalDateTime.of(2026, 12, 9, 19, 0)
@@ -185,6 +193,7 @@ class ListsScreenTest {
     fun renamingStartsFromTheCurrentName() {
         show(ListsUiState(lists = lists, isLoaded = true))
         scrollTo(hasContentDescription("Actions pour Semaine"))
+        clearOfTheButton()
         rule.onNodeWithContentDescription("Actions pour Semaine").performClick()
         rule.onNodeWithText("Renommer").performClick()
         rule.onNodeWithText("Renommer la liste").assertExists()
@@ -464,6 +473,7 @@ class ListsScreenTest {
         scrollTo(hasTestTag(TAG_WEEK_STRIP))
         rule.onNodeWithContentDescription("samedi 12 décembre, Curry").assertExists()
         rule.onNodeWithContentDescription("mercredi 9 décembre, aujourd'hui, aucun plat").assertExists()
+        clearOfTheButton()
         rule.onNodeWithTag("$TAG_WEEK_DAY.2026-12-12").performClick()
         assertEquals(listOf("2026-12-12"), days)
     }

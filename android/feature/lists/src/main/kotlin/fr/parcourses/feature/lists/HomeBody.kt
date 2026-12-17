@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -32,6 +33,7 @@ import fr.parcourses.core.designsystem.KitchenButton
 import fr.parcourses.core.designsystem.KitchenButtonKind
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.kitchenCard
+import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.model.RecipeStart
 import java.time.LocalDateTime
 
@@ -59,16 +61,15 @@ internal fun HomeBody(
     /** « Se connecter » de l'état vide ; `null` avec un compte, sans serveur ou pendant une déconnexion. */
     onSignIn: (() -> Unit)?,
     hasInvitations: Boolean,
+    scroll: LazyListState,
+    /** Place des barres, sous lesquelles la liste défile. */
+    bars: PaddingValues,
 ) {
     val now = home?.now ?: LocalDateTime.now()
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag(TAG_LISTS),
-        contentPadding =
-            PaddingValues(
-                start = TicketDimens.spaceM,
-                end = TicketDimens.spaceM,
-                bottom = TicketDimens.spaceM,
-            ),
+        state = scroll,
+        contentPadding = bars.withMargins(horizontal = TicketDimens.spaceM, bottom = TicketDimens.spaceM),
     ) {
         if (home != null) {
             item(key = "header", contentType = "header") {

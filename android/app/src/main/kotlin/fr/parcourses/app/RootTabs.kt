@@ -1,27 +1,24 @@
 package fr.parcourses.app
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -35,33 +32,55 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenIcons
 import fr.parcourses.core.designsystem.KitchenTheme
+import fr.parcourses.core.designsystem.LocalTabBarInsets
 
 /**
- * Racine (#212) : l'écran affiché, puis la barre des quatre onglets. La barre se retire en magasin, sous les écrans
- * communs et quand le clavier est ouvert ([keyboard]) ; l'écran garde alors sa composition, donc sa saisie et son
- * focus.
+ * Racine (#212) : l'écran affiché, puis la barre des quatre onglets. La barre se retire quand le clavier est ouvert
+ * ([keyboard]) ; l'écran garde alors sa composition, donc sa saisie et son focus. Elle est posée par-dessus : les
+ * écrans défilent dessous et lisent sa place dans [LocalTabBarInsets].
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RootTabs(
     navigation: AppNavigation,
     invitations: Int,
-    keyboard: Boolean = WindowInsets.isImeVisible,
+    keyboard: Boolean = WindowInsets.isImeVisible && isSettled(),
     content: @Composable () -> Unit,
 ) {
-    val bar = navigation.showsTabBar && !keyboard
-    Column(Modifier.fillMaxSize()) {
-        // La barre occupe déjà la zone système du bas : les écrans ne la réservent pas une seconde fois.
-        val consumed = if (bar) WindowInsets.navigationBars.only(WindowInsetsSides.Bottom) else WindowInsets()
-        Box(Modifier.weight(1f).consumeWindowInsets(consumed)) { content() }
-        if (bar) RootTabBar(navigation.tab, invitations, navigation::select)
+    Scaffold(
+        containerColor = Color.Transparent,
+        contentColor = LocalContentColor.current,
+        contentWindowInsets = WindowInsets(),
+        bottomBar = {
+            if (!keyboard) {
+                RootTabBar(navigation.tab, invitations) {
+                    navigation.select(it)
+                }
+            }
+        },
+    ) { padding ->
+        CompositionLocalProvider(
+            LocalTabBarInsets provides WindowInsets(bottom = padding.calculateBottomPadding()),
+            content = content,
+        )
     }
 }
 
-/** Barre des quatre onglets. [invitations] : pastille de l'onglet Listes. */
+/** Faux pendant qu'un écran se pose sur les onglets ou s'en va : le clavier est alors le sien, pas celui du fond. */
+@Composable
+private fun isSettled(): Boolean {
+    val transition = LocalNavAnimatedContentScope.current.transition
+    return transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
+}
+
+/**
+ * Barre des quatre onglets. [invitations] : pastille de l'onglet Listes. Sans fond : l'écran qui défile dessous
+ * pose le sien ; les libellés sont à l'encre, seule lisible sur tous les contenus.
+ */
 @Composable
 internal fun RootTabBar(
     selected: AppTab,
@@ -74,12 +93,12 @@ internal fun RootTabBar(
             selectedIconColor = colors.onAccentContainer,
             selectedTextColor = colors.ink,
             indicatorColor = colors.accentContainer,
-            unselectedIconColor = colors.inkMuted,
-            unselectedTextColor = colors.inkMuted,
+            unselectedIconColor = colors.ink,
+            unselectedTextColor = colors.ink,
         )
     BoxWithConstraints(Modifier.testTag(TAG_ROOT_TABS)) {
         val labels = labelDensity(maxWidth)
-        NavigationBar(containerColor = colors.card) {
+        NavigationBar(containerColor = Color.Transparent) {
             AppTab.entries.forEach { tab ->
                 val count = if (tab == AppTab.Lists) invitations else 0
                 NavigationBarItem(

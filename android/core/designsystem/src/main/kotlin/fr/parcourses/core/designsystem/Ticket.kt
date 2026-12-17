@@ -4,11 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -54,19 +52,10 @@ object ThreadLayout {
 
 /** Le ticket : une feuille de papier posée sur le bureau, coins hauts arrondis. */
 @Composable
-fun TicketSheet(
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    Box(
-        modifier
-            .fillMaxSize()
-            .padding(horizontal = TicketDimens.ticketMargin)
-            .clip(RoundedCornerShape(topStart = TicketDimens.radius, topEnd = TicketDimens.radius))
-            .background(Ticket.colors.paper),
-        content = content,
-    )
-}
+fun Modifier.ticketSheet(): Modifier =
+    padding(horizontal = TicketDimens.ticketMargin)
+        .clip(RoundedCornerShape(topStart = TicketDimens.radius, topEnd = TicketDimens.radius))
+        .background(Ticket.colors.paper)
 
 /**
  * Texte affiché en capitales (titres du ticket, rayons) mais lu dans sa casse d'origine : TalkBack épellerait un mot

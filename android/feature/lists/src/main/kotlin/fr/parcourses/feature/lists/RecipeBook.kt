@@ -12,15 +12,17 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -33,7 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.DishThumbnail
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenChip
 import fr.parcourses.core.designsystem.KitchenChipKind
@@ -66,8 +68,10 @@ import fr.parcourses.core.designsystem.KitchenIllustration
 import fr.parcourses.core.designsystem.KitchenIllustrations
 import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.TicketDimens
+import fr.parcourses.core.designsystem.floatingBarInsets
 import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.designsystem.kitchenCard
+import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.model.MenuEntry
 
 /** Largeur visée d'une carte : deux colonnes sur téléphone, plus sur un écran large. */
@@ -123,31 +127,32 @@ fun RecipeBook(
         list.requestScrollToItem(0)
     }
     KitchenTheme {
-        Scaffold(containerColor = Kitchen.colors.canvas, topBar = { RecipeBookTopBar(chrome) }) { padding ->
-            // Au-dessus du clavier : les derniers résultats d'une recherche restent lisibles.
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .consumeWindowInsets(padding)
-                    .imePadding(),
-            ) {
-                RootChromeBanner(chrome.account)
-                if (menus.signedOut) {
-                    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = TicketDimens.spaceM)) {
-                        MenusSignedOut(BOOK_SIGNED_OUT, chrome.account)
-                    }
-                    return@Column
+        val page = rememberScrollState()
+        val waitsForCooked = filter == RecipeBookFilter.Cooked && !searching && !menus.cookedReady
+        val showsGrid = !menus.signedOut && menus.hasSnapshot && !waitsForCooked
+        FloatingBarsScaffold(
+            color = Kitchen.colors.canvas,
+            scroll = if (showsGrid) list else page,
+            topBar = {
+                Column {
+                    RecipeBookTopBar(chrome)
+                    RootChromeBanner(chrome.account)
+                    // Hors de la liste : défilée, la recherche reste sous la main.
+                    if (!menus.signedOut) RecipeSearchField(query, onQuery)
                 }
-                // Hors de la liste : défilée, la recherche reste sous la main.
-                RecipeSearchField(query, onQuery)
-                val header = @Composable { BookHeader(menus, searching, filter, thisWeek, onFilter) }
-                val waitsForCooked = filter == RecipeBookFilter.Cooked && !searching && !menus.cookedReady
-                if (menus.hasSnapshot && !waitsForCooked) {
-                    RecipeGrid(shown, menus, list, onOpen, header) { EmptyBook(all = all.isEmpty()) }
-                } else {
-                    // Menus relus après une rotation : mesurée vide, la grille perdrait sa position.
-                    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = TicketDimens.spaceM)) {
+            },
+            // Au-dessus du clavier : les derniers résultats d'une recherche restent lisibles.
+            bottomBar = { Spacer(Modifier.windowInsetsBottomHeight(floatingBarInsets.union(WindowInsets.ime))) },
+        ) { padding ->
+            val header = @Composable { BookHeader(menus, searching, filter, thisWeek, onFilter) }
+            if (showsGrid) {
+                RecipeGrid(shown, menus, list, padding, onOpen, header) { EmptyBook(all = all.isEmpty()) }
+            } else {
+                // Menus relus après une rotation : mesurée vide, la grille perdrait sa position.
+                Column(Modifier.verticalScroll(page).padding(padding.withMargins(TicketDimens.spaceM))) {
+                    if (menus.signedOut) {
+                        MenusSignedOut(BOOK_SIGNED_OUT, chrome.account)
+                    } else {
                         header()
                         if (menus.error == null) MenusLoading()
                     }
@@ -163,6 +168,7 @@ private fun RecipeGrid(
     shown: List<RecipeBookItem>,
     menus: MenusUi,
     list: LazyListState,
+    bars: PaddingValues,
     onOpen: (MenuEntry) -> Unit,
     header: @Composable () -> Unit,
     empty: @Composable () -> Unit,
@@ -174,8 +180,7 @@ private fun RecipeGrid(
     LazyColumn(
         Modifier.fillMaxSize().testTag(TAG_RECIPE_BOOK),
         state = list,
-        contentPadding =
-            PaddingValues(start = TicketDimens.spaceM, end = TicketDimens.spaceM, bottom = TicketDimens.spaceM),
+        contentPadding = bars.withMargins(horizontal = TicketDimens.spaceM, bottom = TicketDimens.spaceM),
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
     ) {
         item(key = "filters") { header() }

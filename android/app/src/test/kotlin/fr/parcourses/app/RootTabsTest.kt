@@ -3,6 +3,8 @@ package fr.parcourses.app
 import android.app.Application
 import android.content.ComponentName
 import android.view.WindowManager
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.parcourses.core.designsystem.LocalTabBarInsets
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -116,5 +119,23 @@ class RootTabsTest {
         keyboard = false
         rule.onNodeWithTag(TAG_ROOT_TABS).assertExists()
         rule.onNodeWithTag("field").assertIsFocused().assertTextContains("riz")
+    }
+
+    /** Les écrans vont jusqu'en bas, derrière la barre, et reçoivent sa place pour en dégager leur contenu. */
+    @Test
+    fun screensRunUnderTheBar() {
+        var reserved = 0
+        rule.setContent {
+            ParcoursesTheme {
+                RootTabs(navigation, invitations = 0, keyboard = false) {
+                    reserved = LocalTabBarInsets.current.getBottom(LocalDensity.current)
+                    Box(Modifier.fillMaxSize().testTag("under"))
+                }
+            }
+        }
+
+        fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        assertEquals(bounds(TAG_ROOT_TABS).bottom, bounds("under").bottom)
+        assertEquals(bounds(TAG_ROOT_TABS).height, reserved.toFloat())
     }
 }

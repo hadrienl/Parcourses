@@ -1,6 +1,7 @@
 package fr.parcourses.feature.lists
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Email
@@ -18,11 +20,12 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +35,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -44,10 +48,12 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.rememberAnnouncer
+import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.network.dto.ReceivedInvitation
 import kotlinx.coroutines.delay
 
@@ -78,12 +84,14 @@ fun ReceivedInvitationsScreen(
                 pluralStringResource(R.plurals.inv_entry, count, count)
             }
         val liveResult = readResult(state, title, accountEmail, announce)
-        Scaffold(
+        val list = rememberLazyListState()
+        FloatingBarsScaffold(
+            color = Ticket.colors.desk,
+            scroll = list,
             modifier = modifier,
-            containerColor = Ticket.colors.desk,
             topBar = {
                 TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Ticket.colors.desk),
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     title = {
                         Text(
                             title,
@@ -105,12 +113,12 @@ fun ReceivedInvitationsScreen(
                 )
             },
         ) { padding ->
-            PullToRefreshBox(
-                isRefreshing = state.isReading,
-                onRefresh = onRefresh,
-                modifier = Modifier.fillMaxSize().padding(padding),
-            ) {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = TicketDimens.spaceL)) {
+            RefreshBox(state.isReading, onRefresh, padding) {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    state = list,
+                    contentPadding = padding.withMargins(bottom = TicketDimens.spaceL),
+                ) {
                     items(state.invitations, key = { it.id.toString() }) { invitation ->
                         InvitationItem(invitation, state, onAccept, onDecline, stringResource(R.string.inv_sheet))
                     }
@@ -120,6 +128,32 @@ fun ReceivedInvitationsScreen(
             }
         }
     }
+}
+
+/** Tirer pour relire : la liste passe sous la barre du haut ; l'indicateur, lui, sort de dessous. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RefreshBox(
+    isReading: Boolean,
+    onRefresh: () -> Unit,
+    bars: PaddingValues,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val pull = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isReading,
+        onRefresh = onRefresh,
+        state = pull,
+        modifier = Modifier.fillMaxSize(),
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pull,
+                isRefreshing = isReading,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = bars.calculateTopPadding()),
+            )
+        },
+        content = content,
+    )
 }
 
 /**

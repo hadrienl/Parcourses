@@ -29,6 +29,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.designsystem.ParcoursesTheme
@@ -180,15 +182,14 @@ class RecipeBookTest {
         }
         filter(RecipeBookFilter.All).performClick()
         rule.onNodeWithTag(TAG_RECIPE_BOOK).performScrollToIndex(6)
-        card("r20").assertIsDisplayed()
+        val top = card("r20").assertIsDisplayed().getUnclippedBoundsInRoot().top
         width = 1000.dp
         restoration.emulateSavedInstanceStateRestore()
         card("r20").assertIsDisplayed()
         width = 360.dp
         restoration.emulateSavedInstanceStateRestore()
         // Retour à la même rangée, pas à celle de « r18 », première de la sienne à quatre colonnes.
-        card("r20").assertIsDisplayed()
-        card("r18").assertIsNotDisplayed()
+        card("r20").getUnclippedBoundsInRoot().top.assertIsEqualTo(top, "r20")
     }
 
     /** En fin de liste, la rangée demandée ne peut pas monter en haut : la recette retenue ne change pas pour autant. */
@@ -245,7 +246,12 @@ class RecipeBookTest {
             ParcoursesTheme { RecipeBook(ui, onOpen = {}) }
         }
         filter(RecipeBookFilter.All).performClick()
-        val before = rule.onNodeWithTag(TAG_RECIPE_BOOK).getUnclippedBoundsInRoot().bottom
+        // La liste va jusqu'en bas, derrière le clavier ; sa fin, elle, doit s'en dégager.
+        val lastCard = {
+            rule.onNodeWithTag(TAG_RECIPE_BOOK).performTouchInput { repeat(LONG_SWIPES) { swipeUp() } }
+            card("r29").getUnclippedBoundsInRoot().bottom
+        }
+        val before = lastCard()
         val keyboard = with(rule.density) { KEYBOARD.roundToPx() }
         rule.runOnIdle {
             val type = WindowInsets.Type.ime()
@@ -253,11 +259,13 @@ class RecipeBookTest {
             view.dispatchApplyWindowInsets(insets.build())
         }
         rule.waitForIdle()
-        val after = rule.onNodeWithTag(TAG_RECIPE_BOOK).getUnclippedBoundsInRoot().bottom
-        (before - after).assertIsEqualTo(KEYBOARD, "clavier")
+        (before - lastCard()).assertIsEqualTo(KEYBOARD, "clavier")
     }
 
     private companion object {
         val KEYBOARD = 150.dp
+
+        /** Assez de glissements pour atteindre la fin du carnet, d'où qu'on parte. */
+        const val LONG_SWIPES = 12
     }
 }

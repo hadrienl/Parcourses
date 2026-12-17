@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fenêtre, sous Compose. Son fond se voit au lancement et pendant le fondu entre deux écrans : même couleur que
+         `Kitchen.colors.canvas`, en clair comme en sombre (`WindowThemeTest`). -->
+    <style name="Theme.Parcourses" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_canvas</item>
+    </style>
+</resources>

@@ -71,7 +71,6 @@ import fr.parcourses.core.designsystem.MemberStack
 import fr.parcourses.core.designsystem.SharingBadge
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketSheet
 import fr.parcourses.core.designsystem.TicketType
 import fr.parcourses.core.model.ListRole
 import kotlinx.coroutines.delay

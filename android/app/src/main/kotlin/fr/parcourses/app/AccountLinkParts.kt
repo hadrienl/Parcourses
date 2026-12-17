@@ -75,7 +75,6 @@ import fr.parcourses.core.data.account.AccountLinkState
 import fr.parcourses.core.designsystem.MonoFamily
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketSheet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
