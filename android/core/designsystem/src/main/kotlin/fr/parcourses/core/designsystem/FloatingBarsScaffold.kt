@@ -70,8 +70,8 @@ fun FloatingBarsScaffold(
 ) {
     val backdrop = rememberBackdrop(color)
     val between = isTouchExploring()
-    val above = edgePresence(scroll, ScreenEdge.Top, enabled = !between)
-    val below = edgePresence(scroll, ScreenEdge.Bottom, enabled = !between)
+    val above = rememberEdgePresence(scroll, ScreenEdge.Top, enabled = !between)
+    val below = rememberEdgePresence(scroll, ScreenEdge.Bottom, enabled = !between)
     val insets = floatingBarInsets
     val covered = insets.union(WindowInsets.ime)
     Scaffold(
