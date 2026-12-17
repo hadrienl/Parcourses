@@ -68,6 +68,7 @@
     <string name="common_error_title">Erreur</string>
     <string name="common_error_message">L\'opération a échoué : %1$s</string>
     <!-- Accueil « Aujourd'hui » (#202, Android #226). -->
+    <string name="home_recipes">Carnet de recettes</string>
     <string name="home_menus">Menus</string>
     <string name="home_open_menus">Ouvrir les menus</string>
     <string name="home_week">Cette semaine</string>

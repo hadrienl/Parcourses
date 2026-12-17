@@ -63,6 +63,8 @@ data class MenusUi(
     val today: LocalDate,
     /** Plats dont toutes les étapes sont cochées sur ce téléphone (« Cuisiné »). */
     val cooked: Set<String> = emptySet(),
+    /** [cooked] lu pour les menus affichés : sinon, « Déjà cuisinées » attend au lieu de paraître vide. */
+    val cookedReady: Boolean = true,
     val photosReady: Boolean = true,
     /** Menus reçus au moins une fois, ou relus dans le cache : sinon, ni état vide, ni semaine, ni soirée libre. */
     val hasSnapshot: Boolean = true,
@@ -82,6 +84,8 @@ class MenusActions(
     val onWeek: (LocalDate) -> Unit = {},
     val onCalendar: (String) -> Unit = {},
     val onDay: (String) -> Unit = {},
+    /** Carnet de recettes. */
+    val onRecipes: () -> Unit = {},
     val onCook: (MenuEntry) -> Unit = {},
     val onCreate: () -> Unit = {},
     val onShare: () -> Unit = {},
@@ -228,6 +232,12 @@ private fun MenusTopBar(
         title = { Text("Mes menus", style = Kitchen.Type.dishName) },
         navigationIcon = { BackButton(actions.onBack) },
         actions = {
+            // Accès provisoire : le carnet aura son onglet, comme sur iOS (PR D).
+            if (menus.calendar != null) {
+                IconButton(onClick = actions.onRecipes, modifier = Modifier.testTag(TAG_MENUS_RECIPES)) {
+                    Icon(KitchenIcons.recipes, contentDescription = "Carnet de recettes")
+                }
+            }
             var expanded by remember { mutableStateOf(false) }
             val choose = { action: () -> Unit ->
                 {
@@ -297,5 +307,6 @@ internal fun Notice(text: String) {
 internal const val TAG_MENUS_LOADING = "menusLoading"
 
 internal const val TAG_MENUS_WEEK = "menusWeek"
+internal const val TAG_MENUS_RECIPES = "menusRecipes"
 internal const val TAG_MENUS_ACTIONS = "menusActions"
 internal const val TAG_MENUS_SHOPPING = "menusShopping"

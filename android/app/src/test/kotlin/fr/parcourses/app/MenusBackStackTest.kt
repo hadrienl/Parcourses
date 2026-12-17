@@ -18,6 +18,7 @@ class MenusBackStackTest {
             when (it) {
                 is Route.Menus -> "week ${it.week}"
                 is Route.MenuDay -> "day ${it.day}"
+                is Route.Recipes -> "recipes"
                 is Route.ListDetail -> "list ${it.listId}"
                 else -> it.toString()
             }
@@ -69,9 +70,30 @@ class MenusBackStackTest {
         assertFalse(stack(Route.Lists).openListFromMenus("a"))
     }
 
+    /** Le carnet se pose sur l'écran d'où il est demandé, une seule fois. */
+    @Test
+    fun theRecipeBookReturnsWhereItWasOpened() {
+        for (below in listOf(listOf(Route.Lists), listOf(Route.Lists, Route.Menus("2026-12-07")))) {
+            val stack = below.toMutableList<NavKey>()
+            assertTrue(stack.openRecipes())
+            assertFalse(stack.openRecipes())
+            assertFalse(stack.openMenus(today))
+            assertTrue(stack.popIfTop((stack.last() as Route.Recipes).slot))
+            assertEquals(below, stack)
+        }
+        assertFalse(stack(Route.Lists, Route.About).openRecipes())
+    }
+
     @Test
     fun signingOutClosesTheMenus() {
-        val stack = stack(Route.Lists, Route.Menus("2026-12-07"), Route.MenuDay("2026-12-09"), Route.Account)
+        val stack =
+            stack(
+                Route.Lists,
+                Route.Menus("2026-12-07"),
+                Route.MenuDay("2026-12-09"),
+                Route.Recipes(),
+                Route.Account,
+            )
         stack.closeMenus()
         assertEquals(listOf("Lists", "Account"), stack.names())
     }

@@ -104,7 +104,8 @@ fun ParcoursesNavHost(
         if (entry == null) {
             LaunchedEffect(id) { cooking = null }
         } else {
-            RecipeDetailSheet(entry, menus.progress) { cooking = null }
+            val kitchen = menus.kitchen(id, backStack.lastOrNull(), LocalDate.now()) { cooking = it }
+            RecipeDetailSheet(entry, menus.progress, kitchen) { cooking = null }
         }
     }
     // Après la recette et l'écran Menus : la dernière fenêtre ouverte passe au-dessus.
@@ -278,6 +279,7 @@ fun ParcoursesNavHost(
                                         onDay = { day ->
                                             backStack.openMenuDay(day)
                                         },
+                                        onRecipes = { backStack.openRecipes() },
                                     )
                                 } else {
                                     null
@@ -316,6 +318,7 @@ fun ParcoursesNavHost(
                         MenusNavigation(
                             onBack = { backStack.popIfTop(key.slot) },
                             onDay = { day -> backStack.openMenuDay(day) },
+                            onRecipes = { backStack.openRecipes() },
                             onCook = { id -> cooking = id },
                             onOpenList = { id -> backStack.openListFromMenus(id) },
                         ),
@@ -325,6 +328,13 @@ fun ParcoursesNavHost(
                     MenuDayRoute(
                         menus,
                         key.day,
+                        onBack = { backStack.popIfTop(key.slot) },
+                        onCook = { id -> cooking = id },
+                    )
+                }
+                entry<Route.Recipes>(clazzContentKey = { it.slot }) { key ->
+                    RecipesRoute(
+                        menus,
                         onBack = { backStack.popIfTop(key.slot) },
                         onCook = { id -> cooking = id },
                     )

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.designsystem.HomeSectionTitle
 import fr.parcourses.core.designsystem.Kitchen
+import fr.parcourses.core.designsystem.KitchenButton
+import fr.parcourses.core.designsystem.KitchenButtonKind
+import fr.parcourses.core.designsystem.KitchenIcons
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.kitchenCard
 import fr.parcourses.core.model.RecipeStart
@@ -188,10 +192,20 @@ private fun LazyListScope.homeMenus(
             modifier = blockSpacing.kitchenCard().padding(horizontal = TicketDimens.spaceXs),
         )
     }
+    // Accès provisoire : le carnet aura son onglet, comme sur iOS (PR D).
+    item(key = "recipes", contentType = "recipes") {
+        KitchenButton(
+            stringResource(R.string.home_recipes),
+            onClick = menus.onRecipes,
+            kind = KitchenButtonKind.Tonal,
+            icon = KitchenIcons.recipes,
+            modifier = blockSpacing.fillMaxWidth().testTag(TAG_HOME_RECIPES),
+        )
+    }
 }
 
-/** Forme d'une ligne dans la carte des listes : coins arrondis en tête et en pied de carte seulement. */
-private fun cardSegment(
+/** Forme d'une ligne dans une carte de plusieurs lignes : coins arrondis en tête et en pied de carte seulement. */
+internal fun cardSegment(
     first: Boolean,
     last: Boolean,
 ): Shape {

@@ -2,6 +2,7 @@ package fr.parcourses.feature.lists
 
 import fr.parcourses.core.model.MenuEntry
 import fr.parcourses.core.model.MenuRecipe
+import fr.parcourses.core.model.MenuSnapshot
 import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.model.RecipeTimes
 import org.junit.Assert.assertEquals
@@ -134,5 +135,25 @@ class MenuPresentationTest {
         assertEquals("Bœuf mariné", ahead.lines.single().entryId)
         assertNull(RecipeStart.banner(thursday, thursday.plusDays(1), starts))
         assertNull(RecipeStart.banner(thursday.plusDays(1), thursday, starts))
+    }
+
+    /** Plat suivant de la fin de recette : même calendrier, ordre du calendrier ; surtitre selon le jour. */
+    @Test
+    fun nextDishFollowsTheCalendar() {
+        val tonight = entry("Soupe")
+        val dessert = entry("Crème").copy(position = 1)
+        val tomorrow = entry("Gratin", "2026-12-11")
+        val later = entry("Tarte", "2026-12-14")
+        val other = entry("Ailleurs").copy(position = 2, calendarId = "autre")
+        val snapshot = MenuSnapshot(entries = listOf(later, tomorrow, other, dessert, tonight))
+        assertEquals(dessert, MenuWeek.next(after = tonight, snapshot, thursday))
+        assertEquals(tomorrow, MenuWeek.next(after = dessert, snapshot, thursday))
+        assertNull(MenuWeek.next(after = later, snapshot, thursday))
+        // Recette d'hier cuisinée en retard : pas de plat déjà passé.
+        assertEquals(tomorrow, MenuWeek.next(after = tonight, snapshot, thursday.plusDays(1)))
+        assertEquals("Aujourd'hui", MenuWeek.upNextTitle(dessert, thursday))
+        assertEquals("Demain soir", MenuWeek.upNextTitle(tomorrow, thursday))
+        assertEquals("Lundi 14", MenuWeek.upNextTitle(later, thursday))
+        assertEquals("Aujourd'hui", MenuWeek.upNextTitle(tomorrow, thursday.plusDays(1)))
     }
 }

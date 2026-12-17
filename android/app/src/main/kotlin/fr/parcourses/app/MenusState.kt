@@ -134,7 +134,7 @@ internal class MenusState(
             if (value != null) errorCount++
         }
 
-    /** Calendrier créé ou rejoint, choisi dès qu'un instantané le contient : [selectedId] reste parmi ceux reçus. */
+    /** Calendrier créé, choisi dès qu'un instantané le contient : [selectedId] reste parmi ceux reçus. */
     private var awaitedId by mutableStateOf<String?>(null)
 
     /** Premier calendrier créé, pas encore relu : ce n'est pas « aucun calendrier », qui inviterait à un doublon. */
@@ -158,6 +158,10 @@ internal class MenusState(
 
     /** Plats cuisinés sur ce téléphone (#184). */
     var cooked by mutableStateOf(emptySet<String>())
+        private set
+
+    /** [cooked] a été lu pour des menus reçus ou relus dans le cache, et non avant leur arrivée. */
+    var cookedReady by mutableStateOf(false)
         private set
 
     /** Rappels déjà programmés (#225) : on ne reprogramme que si le calendrier les change. */
@@ -283,6 +287,7 @@ internal class MenusState(
             photosReady = false
             snapshot = cached
             hasSnapshot = cached.isNotEmpty()
+            cookedReady = false
             awaitedId = null
             selectedId = calendars.firstOrNull()?.text("id").orEmpty()
         }
@@ -306,7 +311,9 @@ internal class MenusState(
     /** Relit les plats cuisinés : après une relecture, et à la fermeture d'une recette. */
     suspend fun refreshCooked() {
         val entries = entries
+        val loaded = hasSnapshot
         cooked = withContext(io) { progress.cookedEntryIds(entries) }
+        cookedReady = loaded
     }
 
     /** Notifications « à lancer la veille » de tous les calendriers, reprogrammées seulement si elles changent. */
