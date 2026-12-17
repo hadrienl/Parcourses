@@ -147,7 +147,7 @@ class MenusScreenshotTest {
     fun signedOutLarge() =
         capture("menus-signed-out-200", fontScale = 2f) {
             MenusView(
-                empty.copy(signedOut = true),
+                empty.copy(snapshot = MenuSnapshot(), signedOut = true),
                 MenusActions(),
                 RootChrome(ListsAccountUi(AccountEntry.SignIn), onAbout = {}),
             )

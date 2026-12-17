@@ -85,11 +85,7 @@ internal fun RootTabBar(
                 NavigationBarItem(
                     selected = tab == selected,
                     onClick = { onSelect(tab) },
-                    icon = {
-                        BadgedBox(badge = { if (count > 0) Badge { Text("$count") } }) {
-                            Icon(tab.icon, contentDescription = null)
-                        }
-                    },
+                    icon = { TabIcon(tab, count, labels) },
                     label = {
                         CompositionLocalProvider(
                             LocalDensity provides labels,
@@ -101,6 +97,26 @@ internal fun RootTabBar(
             }
         }
     }
+}
+
+/** Icône et sa pastille, dont le texte suit la même échelle que les libellés : plus grand, il cacherait l'icône. */
+@Composable
+private fun TabIcon(
+    tab: AppTab,
+    invitations: Int,
+    labels: Density,
+) = BadgedBox(
+    badge = {
+        if (invitations > 0) {
+            CompositionLocalProvider(LocalDensity provides labels) {
+                Badge(containerColor = Kitchen.colors.accent, contentColor = Kitchen.colors.onAccent) {
+                    Text("$invitations")
+                }
+            }
+        }
+    },
+) {
+    Icon(tab.icon, contentDescription = null)
 }
 
 @Composable
@@ -164,8 +180,8 @@ private val AppTab.icon: Painter
 /** Mesuré en gras, sa forme la plus large : choisir un onglet ne change pas la taille des libellés. */
 private val labelStyle = Kitchen.Type.chip.copy(fontSize = 12.sp, lineHeight = 16.sp)
 
-/** Écart entre deux onglets de Material (8 dp), et un peu d'air. */
-private val LABEL_MARGIN = 10.dp
+/** Écart entre deux onglets de Material (8 dp), et autant d'air au bord de l'écran. */
+private val LABEL_MARGIN = 16.dp
 
 internal const val TAG_ROOT_TABS = "rootTabs"
 internal const val TAG_ROOT_TAB = "rootTab"
