@@ -42,13 +42,14 @@
  // Erreur d'envoi du code : affichée juste sous le bouton (role=alert), pas seulement dans la ligne d'état en haut.
  const sendError=alertIn('send-error');
  // Un bouton désactivé ne prend pas le focus : celui du bouton « Réessayer » est donné quand la requête est finie.
- let focusAfter=null;
+ let focusAfter=null,retryStep=null;
  async function guarded(fn,showError=say) {
   if(requesting){return;}
   const from=document.activeElement;
   requesting=true;buttons(false);
   try{await fn();}catch(e){
    if(e.kind==='authorization')refused(e.message);
+   else if(e.kind==='suspended')suspended(e.message);
    else if(e.kind==='session')sessionLost(e.message);
    // Erreur de programmation ou donnée inattendue (TypeError…) : jamais son texte anglais.
    else showError(e instanceof TypeError||e instanceof RangeError?flow.GENERIC:e.message);
@@ -62,13 +63,22 @@
   q('refused-text').textContent=message;
   step(0);say('');announce('');q('refused-title').focus();
  }
- // Service injoignable ou indisponible après un code accepté : la session est ouverte, on ne redemande pas de code.
- // Le focus va au bouton, dont la description est le message (annoncé une seule fois).
- function unavailable(message) {
-  clearInterval(timer);
+ // Service injoignable ou indisponible (après un code accepté, ou à la reprise de la session) : la session est conservée,
+ // on ne redemande pas de code. « Réessayer » relance l'étape qui a échoué (again). Le focus va au bouton, dont la
+ // description est le message (annoncé une seule fois).
+ function unavailable(message,again) {
+  retryStep=again;clearInterval(timer);
   q('login').hidden=true;q('consent').hidden=true;q('refused').hidden=true;q('retry').hidden=false;
   q('retry-text').textContent=message;
   step(0);say('');announce('');focusAfter=q('retry-button');
+ }
+ // Compte suspendu : rien à ressaisir ni à réessayer. La session enregistrée est effacée et le formulaire d'adresse
+ // e-mail n'est pas laissé seul sous le message.
+ function suspended(message) {
+  flow.clearSession(store);clearInterval(timer);token='';details=null;
+  q('login').hidden=true;q('consent').hidden=true;q('retry').hidden=true;q('refused').hidden=true;q('suspended').hidden=false;
+  q('suspended-text').textContent=message;
+  step(0);say('');announce('');q('suspended-title').focus();
  }
  // Session plus valable : retour à l'identification, avec le message sous le bouton d'envoi.
  function sessionLost(message) {
@@ -86,6 +96,8 @@
  const isExpired=()=>expired||(details&&flow.loopbackRemainingMs(details.redirect_uri,startedAt,Date.now())===0);
  function redirect(value) {
   if(!flow.isAllowedRedirect(value))throw new Error('Adresse de retour non prise en charge.');
+  // Aucun écran d'erreur ni formulaire encore affiché pendant le départ vers l'agent (reprise, ou après « Réessayer »).
+  q('retry').hidden=true;q('login').hidden=true;
   clearInterval(timer);token='';location.assign(new URL(value).href);
  }
  // Retour 127.0.0.1 : l'agent ferme son récepteur après environ 5 minutes. Passé ce délai, on ne l'envoie pas vers une page morte.
@@ -146,29 +158,41 @@
  // ouverte : ni nouveau code ni nouvelle vérification). Les autres erreurs remontent à guarded.
  async function loadConsent(moveFocus) {
   try{await consent(moveFocus);}
-  catch(e){if(e.kind==='network'||e.kind==='unavailable'){unavailable(e.message);return;}throw e;}
+  catch(e){if(e.kind==='network'||e.kind==='unavailable'){unavailable(e.message,()=>loadConsent(true));return;}throw e;}
  }
- // Reprise de la session d'une tentative précédente ; en cas d'échec, retour au code e-mail.
- async function resume() {
+ // Reprise de la session d'une tentative précédente. La session n'est effacée que sur un vrai refus du serveur (4xx hors
+ // 429) : coupure réseau, 429 ou 5xx gardent la session et proposent « Réessayer », qui refait ce rafraîchissement.
+ // Compte suspendu : écran dédié (guarded). Une erreur de l'écran d'accord qui suit passe par loadConsent.
+ async function resume(retrying=false) {
   const saved=flow.loadSession(store,Date.now());
-  if(!saved)return;
+  if(!saved){
+   // Session trop ancienne au moment de réessayer : retour à l'identification, avec le motif.
+   if(retrying)sessionLost(flow.describeError('/auth/v1/token',400,{}).message);
+   return;
+  }
   email=saved.email||'';
   let session;
   try{session=await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:saved.refresh_token});signedIn(session);}
-  catch{flow.clearSession(store);return;}
-  // Une erreur ici (autorisation expirée, service indisponible) est affichée sans effacer la session.
+  catch(e){
+   if(e.kind==='network'||e.kind==='unavailable'){unavailable(e.message,()=>resume(true));return;}
+   if(e.kind==='suspended')throw e;
+   // Vrai refus : session effacée. Au premier passage le formulaire est déjà là ; après « Réessayer » on y revient.
+   if(retrying){sessionLost(e.message);return;}
+   flow.clearSession(store);return;
+  }
   await loadConsent(true);
  }
  for(const id of ['email-form','verify'])q(id).addEventListener('submit',e=>e.preventDefault());
  q('send').addEventListener('click',()=>guarded(async()=>{sendError('');q('verify').hidden=true;q('code').value='';codeError('');step(1);say('Identifiez-vous avec l’adresse de votre compte Parcourses.');email=q('email').value.trim();if(!q('email').checkValidity()||!email)throw new Error('Saisissez une adresse e-mail valide.');await api('/auth/v1/otp',{email,create_user:false});q('verify').hidden=false;step(2);say('Si ce compte peut se connecter, un code a été envoyé.');q('code').focus();},sendError));
- // Seul l'échec de la vérification du code s'affiche sous le champ du code ; une erreur de l'écran d'accord qui suit
- // (session pourtant ouverte) va dans la ligne d'état, comme à la reprise.
+ // Seul l'échec de la vérification du code s'affiche sous le champ du code (sauf compte suspendu : écran dédié). Une
+ // erreur de l'écran d'accord qui suit (session pourtant ouverte) passe par loadConsent : « Réessayer », retour à
+ // l'identification ou écran « demande refusée » selon sa nature.
  q('check').addEventListener('click',()=>guarded(async()=>{
   codeError('');let session;
-  try{session=await api('/auth/v1/verify',{email,token:q('code').value.trim(),type:'email'});signedIn(session);}catch(e){codeError(e.message);return;}
+  try{session=await api('/auth/v1/verify',{email,token:q('code').value.trim(),type:'email'});signedIn(session);}catch(e){if(e.kind==='suspended')throw e;codeError(e.message);return;}
   q('code').value='';await loadConsent(true);
  }));
- q('retry-button').addEventListener('click',()=>guarded(()=>loadConsent(true)));
+ q('retry-button').addEventListener('click',()=>guarded(()=>retryStep()));
  q('approve').addEventListener('click',()=>guarded(async()=>{
   consentError('');
   if(isExpired())throw new Error('Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent.');
