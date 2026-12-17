@@ -3,8 +3,10 @@ package fr.parcourses.feature.storepicker
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -98,7 +100,8 @@ fun StorePickerScreen(
             },
             bottomBar = { Attribution() },
         ) { padding ->
-            TicketSheet(Modifier.padding(padding)) {
+            // Au-dessus du clavier : en paysage, il cacherait le champ de recherche.
+            TicketSheet(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
                 LazyColumn(
                     contentPadding = PaddingValues(top = TicketDimens.spaceXs, bottom = TicketDimens.spaceL),
                     modifier = Modifier.fillMaxWidth(),

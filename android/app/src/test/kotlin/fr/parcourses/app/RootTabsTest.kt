@@ -1,6 +1,8 @@
 package fr.parcourses.app
 
 import android.app.Application
+import android.content.ComponentName
+import android.view.WindowManager
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -33,6 +35,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -80,6 +83,17 @@ class RootTabsTest {
                 layout.layoutInput.density.fontScale
             }
         assertEquals(1, sizes.distinct().size)
+    }
+
+    /** Sans `adjustResize`, Android fait glisser la fenêtre au clavier : le retour et le titre sortent de l'écran. */
+    @Test
+    fun theKeyboardNeverPansTheWindow() {
+        val app = RuntimeEnvironment.getApplication()
+        val info = app.packageManager.getActivityInfo(ComponentName(app, MainActivity::class.java), 0)
+        assertEquals(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
+            info.softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST,
+        )
     }
 
     /** Clavier ouvert : la barre se retire, la saisie et le focus restent. */

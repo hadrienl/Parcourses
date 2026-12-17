@@ -1,6 +1,5 @@
 package fr.parcourses.app
 
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,8 +53,8 @@ internal fun CookingRecipe(
     val entry = id?.let(menus::entryJson)
     if (id != null && entry != null) {
         val kitchen = menus.kitchen(id, navigation.tab, LocalDate.now()) { navigation.recipe = it }
-        val list = rememberSaveable(id, saver = LazyListState.Saver) { LazyListState() }
-        RecipeDetailSheet(entry, menus.progress, kitchen.copy(list = list)) { navigation.recipe = null }
+        val place = rememberSaveable(id, saver = RecipePlace.Saver) { RecipePlace() }
+        RecipeDetailSheet(entry, menus.progress, kitchen.copy(place = place)) { navigation.recipe = null }
     } else if (id != null && menus.hasSnapshot) {
         // Sans instantané (activité recréée), les menus se relisent : la recette revient avec eux.
         LaunchedEffect(id) {

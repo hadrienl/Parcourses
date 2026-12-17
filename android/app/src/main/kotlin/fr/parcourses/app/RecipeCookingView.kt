@@ -25,6 +25,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,7 +68,7 @@ private const val UNDO_MILLIS = 5_000L
 /**
  * Ce que la recette en cuisine reçoit de l'écran qui l'ouvre : plat suivant du calendrier ([upNext]), ouvert par
  * [onOpen] à la place de celui-ci, et libellé du retour. [photosReady] : photos des ingrédients décodées.
- * [list] : défilement de la recette, gardé hors de la feuille, dont la fenêtre ne se sauvegarde pas avec l'écran.
+ * [place] : défilement gardé à la rotation.
  */
 internal data class RecipeKitchen(
     val upNext: MenuEntry? = null,
@@ -75,7 +76,7 @@ internal data class RecipeKitchen(
     val photosReady: Boolean = false,
     val backTitle: String = "Retour au menu",
     val onOpen: (MenuEntry) -> Unit = {},
-    val list: LazyListState? = null,
+    val place: RecipePlace? = null,
 )
 
 /**
@@ -94,7 +95,9 @@ internal fun RecipeCookingView(
     val cooking = remember(recipe.entryId, recipe.revision, store) { RecipeCooking(recipe, store) }
     KeepScreenOn(enabled = !cooking.finished)
     // Plat suivant ouvert à la place de celui-ci : la liste repart du haut.
-    val listState = kitchen.list ?: remember(recipe.entryId) { LazyListState() }
+    val place = kitchen.place ?: remember(recipe.entryId) { RecipePlace() }
+    val listState = place.list
+    LaunchedEffect(place, cooking) { place.follow { cooking.current?.let(recipe::stepItemIndex) } }
     val snackbar = remember(recipe.entryId) { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val restart = rememberRestart(cooking, snackbar, scope)
