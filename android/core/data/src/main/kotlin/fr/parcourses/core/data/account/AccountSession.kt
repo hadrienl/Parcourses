@@ -66,15 +66,24 @@ class AccountSession(
     )
 
     val state: Flow<AccountState> =
-        combine(kind.kind, profile, waitsForSession) { current, known, waiting ->
-            val email = current == AccountKind.Email
-            AccountState(
-                kind = current,
-                email = known.email.takeIf { email },
-                displayName = known.displayName.takeIf { email },
-                needsSignIn = email && waiting,
-            )
-        }
+        combine(kind.kind, profile, waitsForSession, ::stateOf)
+
+    /** Premier état des écrans, connu sans attendre [state] : un compte connecté n'y passe jamais pour anonyme. */
+    val current: AccountState get() = stateOf(kind.kind.value, profile.value, waiting = false)
+
+    private fun stateOf(
+        current: AccountKind,
+        known: Profile,
+        waiting: Boolean,
+    ): AccountState {
+        val email = current == AccountKind.Email
+        return AccountState(
+            kind = current,
+            email = known.email.takeIf { email },
+            displayName = known.displayName.takeIf { email },
+            needsSignIn = email && waiting,
+        )
+    }
 
     /** Relit l'adresse (localement) et le prénom (serveur). Un échec garde ce qui était connu. */
     suspend fun refresh() {

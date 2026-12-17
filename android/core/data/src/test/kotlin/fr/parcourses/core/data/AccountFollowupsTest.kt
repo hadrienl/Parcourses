@@ -79,8 +79,10 @@ class AccountFollowupsTest : DataTest() {
             assertEquals(1, db.lists().getAll().size)
             engine.drain(pull = true)
             engine.drain(pull = true)
-            val state = AccountSession(guarded, kind, engine.waitsForSession).state.first()
-            assertTrue(state.needsSignIn)
+            val session = AccountSession(guarded, kind, engine.waitsForSession)
+            assertTrue(session.state.first().needsSignIn)
+            // Premier état, sans attendre : un compte e-mail n'y passe pas pour anonyme.
+            assertEquals(AccountKind.Email, session.current.kind)
             assertTrue(gateway.callsOf("ensureSession").isEmpty())
         }
 

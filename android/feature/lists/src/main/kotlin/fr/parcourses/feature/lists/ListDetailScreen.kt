@@ -519,7 +519,8 @@ private fun Dock(
     onStartShopping: (() -> Unit)?,
 ) {
     val focus = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(false) }
+    // Gardé quand on change d'onglet : au retour, le clavier ne cache pas la barre.
+    var focused by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(focusOnStart) {
         if (focusOnStart && !focused) {
             focus.requestFocus()

@@ -198,4 +198,17 @@
     <string name="recipe_start_permission_text">Certains plats se lancent la veille : marinade, pâte qui lève, repos au frais. Parcourses peut vous le rappeler à 18 h, la veille.</string>
     <string name="recipe_start_permission_allow">Autoriser</string>
     <string name="recipe_start_permission_later">Pas maintenant</string>
+
+    <!-- Barre d'onglets (#212) -->
+    <string name="tab_today">Aujourd\'hui</string>
+    <string name="tab_menus">Menus</string>
+    <string name="tab_recipes">Recettes</string>
+    <string name="tab_lists">Listes</string>
+    <plurals name="tab_invitations">
+        <item quantity="one">%d invitation</item>
+        <item quantity="many">%d invitations</item>
+        <item quantity="other">%d invitations</item>
+    </plurals>
+    <string name="recipe_gone_title">Cette recette n\'est plus au menu</string>
+    <string name="recipe_gone_text">Elle a été retirée du calendrier depuis un autre appareil.</string>
 </resources>
