@@ -2,8 +2,11 @@
 
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import patch
 import urllib.error
@@ -298,3 +301,278 @@ class PathTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+GEOFABRIK_PBF = "https://download.geofabrik.de/europe/france/limousin-261214.osm.pbf"
+
+
+class RobustRetryTests(unittest.TestCase):
+    def setUp(self):
+        sync.reset_downloads_pause()
+        self.addCleanup(sync.reset_downloads_pause)
+
+    def test_502_backoff_grows_and_overpass_gets_six_attempts(self):
+        error = urllib.error.HTTPError("https://example.test", 502, "", {}, None)
+        delays = []
+        with patch("urllib.request.urlopen", side_effect=error) as call:
+            with self.assertRaisesRegex(sync.SyncError, "^http_502_exhausted$"):
+                sync.request(
+                    "https://example.test", sleeper=delays.append, attempts=5
+                )
+        self.assertEqual(call.call_count, 5)
+        self.assertEqual(len(delays), 4)
+        self.assertTrue(all(a < b for a, b in zip(delays, delays[1:])), delays)
+        with patch("urllib.request.urlopen", side_effect=error) as call:
+            with self.assertRaisesRegex(sync.SyncError, "exhausted"):
+                sync.overpass("q", sleeper=lambda _: None)
+        self.assertEqual(call.call_count, sync.OVERPASS_ATTEMPTS)
+        self.assertEqual(sync.OVERPASS_ATTEMPTS, 6)
+
+    def test_retry_after_is_never_undercut_and_too_long_is_abandoned(self):
+        error = urllib.error.HTTPError(
+            "https://example.test", 429, "", {"Retry-After": "90"}, None
+        )
+        delays = []
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaises(sync.SyncError):
+                sync.request("https://example.test", sleeper=delays.append, attempts=3)
+        self.assertEqual(delays, [90, 90], "jamais de reprise avant Retry-After")
+        long = urllib.error.HTTPError(
+            "https://example.test", 429, "", {"Retry-After": "900"}, None
+        )
+        with patch("urllib.request.urlopen", side_effect=long) as call:
+            with self.assertRaisesRegex(sync.SyncError, "^http_429_exhausted$"):
+                sync.request("https://example.test", sleeper=lambda _: None)
+            self.assertEqual(call.call_count, 1)
+
+    def test_geofabrik_allows_a_longer_retry_after_and_pauses_other_downloads(self):
+        error = urllib.error.HTTPError(
+            "https://download.geofabrik.de/x", 429, "", {"Retry-After": "300"}, None
+        )
+        ok = io.BytesIO(b"fin")
+        ok.__enter__ = lambda self: self
+        ok.__exit__ = lambda self, *a: None
+        delays = []
+        with patch("urllib.request.urlopen", side_effect=[error, ok]):
+            self.assertEqual(
+                sync.request(
+                    "https://download.geofabrik.de/x",
+                    sleeper=delays.append,
+                    max_delay=sync.GEOFABRIK_MAX_DELAY,
+                ),
+                b"fin",
+            )
+        self.assertEqual(delays[0], 300)
+        # Un autre téléchargement lancé pendant la pause attend lui aussi avant sa première requête.
+        pauses = []
+        with patch("urllib.request.urlopen", return_value=io.BytesIO(b"x")) as call:
+            call.return_value.__enter__ = lambda self: self
+            call.return_value.__exit__ = lambda self, *a: None
+            sync.request("https://download.geofabrik.de/y", sleeper=pauses.append)
+        self.assertTrue(pauses and 0 < pauses[0] <= 300, pauses)
+
+    def test_checksum_published_in_between_is_reread_without_downloading_again(self):
+        old, new = "a" * 32, "b" * 32
+        md5_values = iter([old, new])
+        pbf_calls = []
+
+        def fake(url, **options):
+            if url.endswith(".md5"):
+                return next(md5_values).encode()
+            pbf_calls.append(url)
+            return "hash", new
+
+        with tempfile.TemporaryDirectory() as work, patch.object(
+            sync, "request", fake
+        ), patch.object(sync, "pbf_rows", return_value=([], "t", 0)):
+            sync.download_pbf(GEOFABRIK_PBF, Path(work), sleeper=lambda _: None)
+        self.assertEqual(len(pbf_calls), 1)
+
+    def test_checksum_mismatch_downloads_file_and_md5_again_with_growing_wait(self):
+        good, bad = "a" * 32, "c" * 32
+        urls, waits = [], []
+        received = iter([bad, bad, good])
+
+        def fake(url, **options):
+            urls.append(url.rsplit("/", 1)[1])
+            if url.endswith(".md5"):
+                return good.encode()
+            return "hash", next(received)
+
+        with tempfile.TemporaryDirectory() as work, patch.object(
+            sync, "request", fake
+        ), patch.object(sync, "pbf_rows", return_value=([], "t", 0)):
+            sync.download_pbf(GEOFABRIK_PBF, Path(work), sleeper=waits.append)
+        # Chaque essai relit la somme publiée, puis le fichier ; la somme est relue aussi après un désaccord.
+        self.assertEqual(urls.count("limousin-261214.osm.pbf"), 3)
+        self.assertGreaterEqual(urls.count("limousin-261214.osm.pbf.md5"), 3)
+        self.assertEqual(len(waits), 2)
+        self.assertLess(waits[0], waits[1])
+        # Toujours faux : refus, aucune donnée acceptée.
+        with tempfile.TemporaryDirectory() as work, patch.object(
+            sync, "request", lambda url, **o: good.encode() if url.endswith(".md5") else ("h", bad)
+        ), patch.object(sync, "pbf_rows") as parse:
+            with self.assertRaisesRegex(sync.SyncError, "^pbf_checksum_mismatch$"):
+                sync.download_pbf(GEOFABRIK_PBF, Path(work), sleeper=lambda _: None)
+            parse.assert_not_called()
+
+
+class PartialImportTests(unittest.TestCase):
+    def setUp(self):
+        sync.SNAPSHOT_TEMP_ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.temp = tempfile.TemporaryDirectory(dir=sync.SNAPSHOT_TEMP_ROOT)
+        self.root = Path(self.temp.name)
+        self.addCleanup(self.temp.cleanup)
+        sync.reset_downloads_pause()
+        self.timestamp = sync.now().isoformat()
+
+    def source(self, code, osm_id):
+        rows = [
+            {
+                **sync.normalize("node", osm_id, {"shop": "supermarket"}, 43, 1),
+                "territory": code,
+                "source_at": self.timestamp,
+            }
+        ]
+        return dict(
+            code=code,
+            count=1,
+            rejected=0,
+            source_at=self.timestamp,
+            empty_verified=False,
+            sha256=sync.digest(rows),
+            rows=rows,
+        )
+
+    def fake_territory(self, failing):
+        def run(code, locations, date, output, ids):
+            if code in failing:
+                raise sync.SyncError("http_502_exhausted")
+            sync.save_json(output / f"{code}.json", self.source(code, TERRITORY_IDS[code]))
+            return ids
+
+        return run
+
+    def prepare(self, failing, max_missing):
+        with patch.object(sync, "request", return_value=b'{"features":[]}'), patch.object(
+            sync, "prepare_territory", side_effect=self.fake_territory(failing)
+        ):
+            sync.prepare(self.root, max_missing=max_missing)
+
+    def test_missing_territory_is_reported_others_are_imported_and_nothing_else_is_sent(self):
+        out = self.root / "github-output"
+        with patch.dict(os.environ, {"GITHUB_OUTPUT": str(out)}):
+            self.prepare({"limousin"}, sync.MAX_MISSING_TERRITORIES)
+        self.assertEqual(out.read_text(), "missing=limousin\n")
+        preparation = json.loads((self.root / "preparation.json").read_bytes())
+        self.assertEqual(preparation["errors"], {"limousin": "http_502_exhausted"})
+        manifest, batches = sync.read_snapshot(self.root / "snapshot.json")
+        codes = [s["code"] for s in manifest["sources"]]
+        self.assertNotIn("limousin", codes)
+        self.assertEqual(len(codes), len(sync.TERRITORIES) - 1)
+        self.assertEqual(sum(map(len, batches)), len(sync.TERRITORIES) - 1)
+        # Aucune ligne, aucun code du territoire manquant n'est envoyé : ses magasins restent tels quels en base.
+        calls = []
+
+        class Client:
+            def rpc(self, name, args):
+                calls.append((name, args))
+                if name == "store_sync_begin":
+                    return {"id": "run", "status": "running", "next_batch": 0}
+                if name == "store_sync_batch":
+                    return args["p_batch"] + 1
+                return {"status": "partial"}
+
+        result = sync.apply(
+            self.root / "snapshot.json", Client(), max_missing=sync.MAX_MISSING_TERRITORIES
+        )
+        self.assertEqual(result["status"], "partial")
+        sent = json.dumps(calls)
+        self.assertNotIn("limousin", sent)
+        self.assertEqual({c[0] for c in calls}, {"store_sync_begin", "store_sync_batch", "store_sync_finish"})
+        # Pas de RPC qui supprimerait, fermerait ou masquerait quoi que ce soit.
+        self.assertFalse([c for c in calls if "delete" in c[0] or "close" in c[0] or "hide" in c[0]])
+
+    def test_too_many_missing_territories_import_nothing(self):
+        failing = set(sync.TERRITORIES[:4])
+        with self.assertRaisesRegex(sync.SyncError, "^preparation_too_many_missing$"):
+            self.prepare(failing, sync.MAX_MISSING_TERRITORIES)
+
+        class Client:
+            def rpc(self, *a):
+                raise AssertionError("aucun appel attendu")
+
+        with self.assertRaisesRegex(sync.SyncError, "^too_many_missing_territories$"):
+            sync.apply(
+                self.root / "snapshot.json",
+                Client(),
+                max_missing=sync.MAX_MISSING_TERRITORIES,
+            )
+
+    def test_default_stays_strict_without_the_option(self):
+        with self.assertRaisesRegex(sync.SyncError, "^preparation_partial$"):
+            self.prepare({"limousin"}, 0)
+
+    def test_cli_partial_import_exits_ok_and_flags_missing_complete_one_is_silent(self):
+        self.prepare({"limousin"}, sync.MAX_MISSING_TERRITORIES)
+        out = self.root / "out"
+
+        class Client:
+            status = "partial"
+
+            def rpc(self, name, args=None):
+                if name == "store_sync_begin":
+                    return {"id": "run", "status": "running", "next_batch": 0}
+                if name == "store_sync_batch":
+                    return args["p_batch"] + 1
+                return {"status": self.status}
+
+        argv = ["sync.py", "apply", str(self.root / "snapshot.json"), "--max-missing", "3"]
+        with patch.object(sync, "Client", Client), patch.dict(
+            os.environ, {"GITHUB_OUTPUT": str(out)}
+        ), patch("sys.argv", argv):
+            self.assertEqual(sync.main(), 0)
+        self.assertEqual(out.read_text(), "missing=limousin\n")
+        # Sans l'option, le même snapshot partiel est refusé avant tout appel.
+        with patch.object(sync, "Client", Client), patch("sys.argv", argv[:3]):
+            self.assertEqual(sync.main(), 1)
+
+    def test_downloads_run_two_at_a_time_and_overpass_territories_afterwards(self):
+        lock = threading.Lock()
+        state = {"now": 0, "max": 0, "small_while_busy": False, "small_seen": False}
+
+        def run(code, locations, date, output, ids):
+            small = code in sync.SMALL
+            with lock:
+                state["now"] += 1
+                state["max"] = max(state["max"], state["now"])
+                if small:
+                    state["small_seen"] = True
+                    state["small_while_busy"] |= state["now"] > 1
+                elif state["small_seen"]:
+                    state["small_while_busy"] = True
+            time.sleep(0.01)
+            sync.save_json(output / f"{code}.json", self.source(code, TERRITORY_IDS[code]))
+            with lock:
+                state["now"] -= 1
+            return ids
+
+        with patch.object(sync, "request", return_value=b'{"features":[]}'), patch.object(
+            sync, "prepare_territory", side_effect=run
+        ):
+            sync.prepare(self.root)
+        self.assertEqual(state["max"], 2)
+        self.assertEqual(sync.DOWNLOAD_WORKERS, 2)
+        self.assertFalse(state["small_while_busy"], "Overpass sollicité en parallèle ou avant la fin")
+
+    def test_daily_health_threshold_is_unchanged_and_partial_imports_do_not_count(self):
+        sql = Path(__file__).resolve().parents[2].joinpath(
+            "supabase/migrations/20261206100028_france_stores_sync.sql"
+        ).read_text()
+        health = sql[sql.index("function public.store_sync_health") :]
+        self.assertIn("interval '9 days'", health)
+        self.assertIn("where status = 'succeeded'", health)
+        self.assertNotIn("partial", health.split("$$;")[0])
+
+
+TERRITORY_IDS = {code: 1000 + i for i, code in enumerate(sync.TERRITORIES)}
