@@ -1136,7 +1136,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     audit(app, "compte-changement-bloque\(suffix)", modal: true)
 
     let signOut = app.buttons["signOut"]
-    reveal(signOut, in: app)
+    // Bouton entier à l'écran : en AX5, il ne dépassait que de 14 pt en bas et l'appui tombait à 7 pt du bord, sur la
+    // barre d'accueil du système (iOS 18.6, run 49944679547), alors que XCUI le juge « hittable ».
+    reveal(signOut, in: app, betweenBars: true)
     let confirm = app.alerts.buttons.matching(identifier: "confirmSignOut").firstMatch
     tap(signOut, until: confirm)
     // Appui perdu constaté sur « confirmSignOut » (CI iOS latest sur 40b1752 : alerte « Se déconnecter ? » encore
