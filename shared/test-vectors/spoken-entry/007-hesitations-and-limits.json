@@ -130,6 +130,16 @@
         "300 yaourts",
         "200 baguettes des bidulos"
       ]
+    },
+    {
+      "name": "hésitation entre deux nombres : pas de milliers réunis",
+      "input": {
+        "text": "2 euh 500 g de riz",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 500 g de riz"
+      ]
     }
   ]
 }

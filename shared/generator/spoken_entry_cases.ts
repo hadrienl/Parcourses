@@ -2,6 +2,7 @@
 // 101 : chaque mot des listes de spoken-entry.fr.json dans une phrase où il change le résultat.
 // 102 : bornes des règles (dernier mot, plus grand nombre lu, mot collé…).
 // 103 : phrases aléatoires à graine fixe, souvent absurdes, pour comparer les versions entre elles.
+// 104 : de même, avec surtout des quantités placées avant ou après le nom.
 
 import rules from "../categories/spoken-entry.fr.json" with { type: "json" };
 import { SpokenEntrySplitter } from "../reference/spoken_entry.ts";
@@ -16,6 +17,7 @@ interface SpokenEntryFile {
 }
 
 const RANDOM_PHRASES = 1500;
+const QUANTITY_PHRASES = 600;
 const MAX_PIECES = 14;
 
 const title = (word: string) => word[0].toUpperCase() + word.slice(1);
@@ -36,6 +38,7 @@ const TEMPLATES: Record<string, ((word: string) => string)[]> = {
   prepositions: [(w) => `du pain ${w} le lait`, (w) => `du pain ${w} prendre demain`],
   complements: [(w) => `du lait de la ${w} pain`],
   blends: [(w) => `une pizza quatre ${w}s jambon`],
+  capacities: [(w) => `des ${w}s trucmuche 50 litres`],
   expressions: [(w) => `du ${w} et du pain`],
   half: [(w) => `une ${w} bouteille de vin`, (w) => `un litre et ${w} de lait`],
   quarter: [(w) => `trois ${w} de litre de lait`],
@@ -109,6 +112,14 @@ const PIECES = [
   ),
   ..."tu peux|que j'achète|prendre|à la liste|s'il te plaît|sans|à|aujourd'hui|’".split("|"),
 ];
+const QUANTITY_PIECES = [
+  ..."lait|pain|riz|œufs|pommes|poires|crème|farine|viande|sacs poubelle|bidulos|fromages".split(
+    "|",
+  ),
+  ..."1 kg|2 kg|deux litres|2 l|3 L|500 g|un paquet|une boîte|trois|deux ou trois kilos".split("|"),
+  ..."1 kg|2 l|un kilo et demi|trois quarts de litre|deux paquets|1|L".split("|"),
+  ..."du|de la|de l'|de|d'|des|la|l'|et|euh|,|merci|s'il te plaît|de la marque|faut".split("|"),
+];
 const KNOWN_LABELS = [
   [],
   [],
@@ -117,13 +128,17 @@ const KNOWN_LABELS = [
   ["deux pommes", "deux kilos"],
 ];
 
-function randomPhrases(): { text: string; knownLabels: string[] }[] {
-  const rng = new Prng(166);
+function randomPhrases(
+  seed: number,
+  count: number,
+  pieces: string[],
+): { text: string; knownLabels: string[] }[] {
+  const rng = new Prng(seed);
   const phrases = new Map<string, string[]>();
-  while (phrases.size < RANDOM_PHRASES) {
+  while (phrases.size < count) {
     let text = "";
     for (let n = rng.int(2, MAX_PIECES); n > 0; n--) {
-      const piece = PIECES[rng.int(0, PIECES.length - 1)];
+      const piece = pieces[rng.int(0, pieces.length - 1)];
       text += piece + (piece.endsWith("'") || rng.chance(5) ? "" : " ");
     }
     phrases.set(text, KNOWN_LABELS[rng.int(0, KNOWN_LABELS.length - 1)]);
@@ -167,7 +182,18 @@ export function spokenEntryFiles(): SpokenEntryFile[] {
     file(
       "103-generated-random-phrases",
       "Généré : phrases aléatoires à graine fixe. Les attendus sont ceux de la référence, sans jugement.",
-      randomPhrases().map((p, i) => ({ name: `phrase ${i + 1}`, ...p })),
+      randomPhrases(166, RANDOM_PHRASES, PIECES).map((p, i) => ({
+        name: `phrase ${i + 1}`,
+        ...p,
+      })),
+    ),
+    file(
+      "104-generated-quantities",
+      "Généré : phrases aléatoires à graine fixe, surtout des quantités. Attendus de la référence, sans jugement.",
+      randomPhrases(1662, QUANTITY_PHRASES, QUANTITY_PIECES).map((p, i) => ({
+        name: `phrase ${i + 1}`,
+        ...p,
+      })),
     ),
   ];
 }

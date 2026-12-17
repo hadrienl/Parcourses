@@ -133,6 +133,16 @@
       "expected": [
         "yaourt La Laitière"
       ]
+    },
+    {
+      "name": "mot seulement proche du dictionnaire : pas de coupe",
+      "input": {
+        "text": "du lait du chocolt",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait du chocolt"
+      ]
     }
   ]
 }

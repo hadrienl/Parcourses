@@ -16,7 +16,8 @@ sur une fonction inconnue.
 
 - `0xx` : écrits à la main, attendus compris. Ce sont eux qui disent ce qui est juste.
 - `1xx` : générés par `shared/generator/spoken_entry_cases.ts` (`deno task generate`) et figés, attendus tirés de la
-  référence : chaque mot des listes (`101`), bornes des règles (`102`), phrases aléatoires (`103`). Ils servent à
+  référence : chaque mot des listes (`101`), bornes des règles (`102`), phrases aléatoires (`103`, et `104`
+  surtout faites de quantités). Ils servent à
   comparer les versions ; certaines phrases n'ont pas de sens. Un changement de leurs attendus se relit dans la PR.
 
 Un test de la référence retire chaque mot des listes, un par un, et échoue si aucun vecteur ne le voit.
@@ -27,7 +28,7 @@ Un test de la référence retire chaque mot des listes, un par un, et échoue si
 
 1. **Mots.** On coupe sur `,` `;` `.` `!` `?` `:` `…`, les puces et les retours à la ligne, sauf dans un nombre
    décimal (« 1,5 »). La comparaison se fait sur `normalizeText` ; le libellé garde la casse et les accents dictés.
-   « Dés » n'est pas « des ». « La » ou « Merci » avec une majuscule en cours de phrase font partie d'un nom.
+   « Dés » n'est pas « des » ; « l' » est un article, « l » ou « L » seul un litre. « La » ou « Merci » avec une majuscule en cours de phrase font partie d'un nom.
 2. **Hésitations** (« euh ») retirées. Un morceau resté sans nom (« trois, euh, yaourts ») se rattache au suivant.
 3. **Expressions connues** repérées, au singulier près : leurs mots ne sont ni coupés, ni retirés.
    Un libellé réduit à une quantité (« deux kilos ») est ignoré.
@@ -35,12 +36,15 @@ Un test de la référence retire chaque mot des listes, un par un, et échoue si
    article (« du mets chinois »), une préposition (« du lait à prendre ») ou « que ».
    « Vingt et un » et « un kilo et demi » ne sont pas coupés.
 5. **Sans virgule ni « et »** : coupe devant un article (`du`, `de la`, `des`, `un`, `le`…), une quantité ou après une
-   hésitation, seulement si le dictionnaire reconnaît un produit **des deux côtés**.
+   hésitation, seulement si le dictionnaire reconnaît un produit **des deux côtés**. Une quantité suivie d'un article
+   (`du`, `de la`, `de l'`) va avec ce qui précède ; suivie de `de` ou d'un nom, avec ce qui suit, sauf si chaque
+   quantité est dite après son nom jusqu'au bout (« pommes 1 kg poires 2 kg »).
 6. **Tête et queue** retirées : demandes, articles, « aussi », « s'il te plaît »… Une demande est un besoin (« il me
    faut », « on a besoin ») ou un verbe avec ce qui l'entoure (« tu peux m'ajouter », « achète-moi »).
 7. **Quantité** en tête, ou en queue si elle a une unité (« lait deux litres ») : nombres en lettres jusqu'à 999 999,
    « 1 000 », douzaines, demis, quarts devant une mesure, unités abrégées. Les contenants (« paquets ») restent dits,
-   accordés : pluriel à partir de 2.
+   accordés : pluriel à partir de 2. Après une unité, « de », « de la » et « de l' » sont retirés. Une mesure après un
+   nom de la liste `capacities` (« sacs poubelle 50 litres ») est une contenance : elle reste dans le nom.
 8. **Doublons** de la phrase fusionnés si le nom est le même à la casse et au pluriel près, **accents compris** :
    « pâtes » et « pâté » restent deux articles.
 
@@ -60,7 +64,9 @@ Un test de la référence retire chaque mot des listes, un par un, et échoue si
 | « deux yaourts et trois yaourts » | `5 yaourts` | même unité : on additionne ; le document dit seulement de fusionner |
 | « un kilo de pommes et trois pommes » | deux saisies | unités différentes : additionner serait faux |
 | « deux kilos » | `deux kilos` | pas de nom : gardé tel quel |
-| « du lait deux litres du pain » | `2 l lait`, `pain` | la quantité est suivie d'un article, pas de « de » |
+| « du lait deux litres du pain », « du lait deux litres de la crème » | `2 l lait`, puis `pain` ou `crème` | la quantité est suivie d'un article, pas de « de » |
+| « pommes 1 kg poires 2 kg » / « pommes 1 kg poires » | `1 kg pommes`, `2 kg poires` / `pommes`, `1 kg poires` | la dernière quantité, sans nom après elle, montre l'ordre |
+| « il ne faut pas de lait » | gardé tel quel | une négation n'est pas une demande |
 | « trois quarts de baguette » | `trois quarts de baguette` | un quart ne se calcule que devant une mesure |
 | « du lait et du pain merci » / « des chocolats Merci » | formule retirée / marque gardée | la majuscule en cours de phrase |
 

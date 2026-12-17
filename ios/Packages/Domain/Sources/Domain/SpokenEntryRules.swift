@@ -30,6 +30,8 @@ public struct SpokenEntryRules: Sendable, Decodable {
   public let complements: Set<String>
   /// Noms de mélanges (« quatre fromages »), au singulier.
   public let blends: Set<String>
+  /// Objets dont la mesure est une contenance (« sacs poubelle 50 litres »), au singulier.
+  public let capacities: Set<String>
   /// Expressions jamais coupées.
   public let expressions: [String]
   public let half: Set<String>
@@ -43,7 +45,8 @@ public struct SpokenEntryRules: Sendable, Decodable {
   public let containers: Set<String>
 
   enum CodingKeys: String, CodingKey {
-    case fillers, connectors, needs, verbs, closers, articles, prepositions, complements, blends, expressions, half
+    case fillers, connectors, needs, verbs, closers, articles, prepositions, complements, blends, capacities
+    case expressions, half
     case quarter, numbers, tens, collectives, measures, containers
     case verbPrefixes = "verb_prefixes"
     case verbSuffixes = "verb_suffixes"

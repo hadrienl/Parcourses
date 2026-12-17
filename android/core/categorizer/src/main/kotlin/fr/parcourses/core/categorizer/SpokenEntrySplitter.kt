@@ -100,16 +100,24 @@ class SpokenEntrySplitter(
 
     /** Vrai si le morceau n'a qu'une quantité ou des articles : il manque le nom de l'article. */
     private fun isNameless(tokens: List<SpokenToken>): Boolean {
-        val head = head(Piece(tokens, BooleanArray(tokens.size)), 0, tokens.size)
+        val piece = Piece(tokens, BooleanArray(tokens.size))
+        val head = head(piece, 0, tokens.size)
         val next = head.quantity?.end ?: head.start
-        return skipPartitive(tokens, next, tokens.size) >= tokens.size
+        return skipPartitive(piece, next, tokens.size, head.quantity) >= tokens.size
     }
 
+    /** Début du nom après une quantité : « de », et « de la », « de l' » après une unité (« un kilo de la viande »). */
     private fun skipPartitive(
-        tokens: List<SpokenToken>,
+        piece: Piece,
         i: Int,
         end: Int,
-    ): Int = i + if (quantities.isPartitive(tokens, i, end)) 1 else 0
+        quantity: SpokenQuantity?,
+    ): Int {
+        if (!quantities.isPartitive(piece.tokens, i, end)) return i
+        val next = i + 1
+        val hasArticle = next < end && !piece.covered[next] && piece.tokens[next].norm in PARTITIVE_ARTICLES
+        return if (hasArticle && quantity?.unit != null) next + 1 else next
+    }
 
     /** Mots pris dans une expression ou un libellé connu, comparés au singulier et sans accent. */
     private fun cover(
@@ -219,11 +227,13 @@ class SpokenEntrySplitter(
     ): Boolean {
         val tokens = piece.tokens
         val after = marker(piece, i)
-        if ((after == i && !tokens[i].pause) || tokens[i - 1].norm in rules.prepositions) return false
-        val name = skipPartitive(tokens, after, tokens.size)
+        val opens = after > i || tokens[i].pause || followsQuantity(piece, start, i)
+        if (!opens || tokens[i - 1].norm in rules.prepositions) return false
+        val quantity = quantities.read(tokens, i, tokens.size)
+        val name = skipPartitive(piece, after, tokens.size, quantity)
         return name < tokens.size &&
             tokens[name].stem !in rules.complements &&
-            !(name == after && isWithPrevious(piece, i, name)) &&
+            !(quantity != null && isWithPrevious(piece, start, i, name)) &&
             // « frites, euh, surgelées » : après une simple pause, un modificateur seul n'est pas un article.
             !(after == i && classifier.classify(tokens[i].text).match == MatchKind.Override) &&
             // Le côté droit d'abord : il est court, le gauche peut être toute la phrase.
@@ -232,16 +242,65 @@ class SpokenEntrySplitter(
     }
 
     /**
-     * Quantité en [i] qui va avec ce qui précède : mélange (« pizza quatre fromages », « jus trois fruits »), ou
-     * quantité suivie d'un autre article (« du lait deux litres du pain »).
+     * Quantité en [i] qui va avec ce qui précède : mélange (« pizza quatre fromages », « jus trois fruits »), quantité
+     * suivie d'un autre article (« du lait deux litres du pain », « … de la crème ») ou dite après son nom.
      */
     private fun isWithPrevious(
         piece: Piece,
+        start: Int,
         i: Int,
         name: Int,
+    ): Boolean {
+        val after = marker(piece, i)
+        val isBlend = name == after && piece.tokens[name].stem in rules.blends
+        return isBlend || marker(piece, after) > after || isAfterName(piece, start, i)
+    }
+
+    /**
+     * « pommes 1 kg poires 2 kg » : vrai si le morceau commence par un nom et si, à partir de la quantité en [i],
+     * chaque quantité est dite après son nom. « pommes 1 kg poires » : faux, rien ne le montre.
+     */
+    private fun isAfterName(
+        piece: Piece,
+        start: Int,
+        i: Int,
+    ): Boolean {
+        val tokens = piece.tokens
+        var at = i
+        var isLast = false
+        var isValid = head(piece, start, i).quantity == null
+        while (isValid && !isLast) {
+            val next = if (at < tokens.size && !piece.covered[at]) unitEnd(tokens, at) else null
+            isLast = next != null && endsName(piece, next)
+            isValid = isLast || (next != null && !quantities.isPartitive(tokens, next, tokens.size))
+            if (next != null && !isLast) at = nameEnd(piece, next)
+        }
+        return isValid
+    }
+
+    /** Fin de la quantité avec unité lue en [i] ; `null` sinon. */
+    private fun unitEnd(
+        tokens: List<SpokenToken>,
+        i: Int,
+    ): Int? = quantities.read(tokens, i, tokens.size)?.takeIf { it.unit != null }?.end
+
+    /** Vrai si aucun nom ne commence en [i] : fin, mot de liaison, formule de fin ou nouvel article. */
+    private fun endsName(
+        piece: Piece,
+        i: Int,
     ): Boolean =
-        quantities.read(piece.tokens, i, piece.tokens.size) != null &&
-            (piece.tokens[name].stem in rules.blends || marker(piece, name) > name)
+        i >= piece.tokens.size || piece.tokens[i].norm in rules.connectors ||
+            piece.tokens.phraseLength(closers, i) > 0 || marker(piece, i) > i
+
+    /** « poires » de « pommes 1 kg poires 2 kg » : vrai juste après une quantité dite après son nom. */
+    private fun followsQuantity(
+        piece: Piece,
+        start: Int,
+        i: Int,
+    ): Boolean =
+        (maxOf(start + 1, i - MAX_TRAILING_WORDS) until i)
+            .firstOrNull { quantities.read(piece.tokens, it, piece.tokens.size)?.end == i }
+            ?.let { isAfterName(piece, start, it) } ?: false
 
     /** Fin du nom qui commence en [name] : mot de liaison, pause ou marqueur suivant. */
     private fun nameEnd(
@@ -294,13 +353,12 @@ class SpokenEntrySplitter(
         piece: Piece,
         chunk: IntRange,
     ): Entry? {
-        val tokens = piece.tokens
         val end = withoutClosers(piece, chunk)
         val head = head(piece, chunk.first, end)
         return when {
             head.start >= end -> null
             head.quantity == null -> withTrailingQuantity(piece, head.start, end)
-            else -> withQuantity(tokens, head.start, head.quantity, end)
+            else -> withQuantity(piece, head.start, head.quantity, end)
         }
     }
 
@@ -314,12 +372,13 @@ class SpokenEntrySplitter(
     }
 
     private fun withQuantity(
-        tokens: List<SpokenToken>,
+        piece: Piece,
         start: Int,
         quantity: SpokenQuantity,
         end: Int,
     ): Entry {
-        val name = skipPartitive(tokens, quantity.end, end)
+        val tokens = piece.tokens
+        val name = skipPartitive(piece, quantity.end, end, quantity)
         // Une quantité sans nom (« deux kilos ») reste telle quelle : rien n'est perdu.
         return if (name >= end) named(tokens.subList(start, end), null) else named(tokens.subList(name, end), quantity)
     }
@@ -351,22 +410,31 @@ class SpokenEntrySplitter(
             !(i > from && isArticle(piece.tokens, i - 1))
     }
 
-    /** « lait deux litres », « pommes 2 kg » : quantité avec unité, dite après le nom. */
+    /**
+     * « lait deux litres », « pommes 2 kg », « riz un paquet » : quantité avec unité, dite après le nom.
+     * « sacs poubelle 50 litres » : une contenance, qui reste dans le nom.
+     */
     private fun trailingQuantity(
         piece: Piece,
         start: Int,
         end: Int,
     ): Head? =
-        (maxOf(start + 1, end - MAX_TRAILING_WORDS) until end).firstNotNullOfOrNull { i ->
-            if (piece.covered[i] || piece.tokens[i - 1].norm in rules.prepositions) {
-                null
-            } else {
-                quantities
-                    .read(piece.tokens, i, end)
-                    ?.takeIf { it.unit != null && it.end == end }
-                    ?.let { Head(i, it) }
-            }
-        }
+        (maxOf(start + 1, end - MAX_TRAILING_WORDS) until end)
+            .firstNotNullOfOrNull { i ->
+                if (piece.covered[i] || piece.tokens[i - 1].norm in rules.prepositions) {
+                    null
+                } else {
+                    quantities
+                        .read(piece.tokens, i, end, isTrailing = true)
+                        ?.takeIf { it.unit != null && it.end == end }
+                        ?.let { Head(i, it) }
+                }
+            }?.takeUnless { isCapacity(piece.tokens.subList(start, it.start), it.quantity?.unit) }
+
+    private fun isCapacity(
+        name: List<SpokenToken>,
+        unit: String?,
+    ): Boolean = unit != null && quantities.isMeasure(unit) && name.any { it.stem in rules.capacities }
 
     /** Même article dit deux fois : une seule saisie. Même unité : les quantités s'ajoutent. */
     private fun merge(
@@ -409,6 +477,9 @@ class SpokenEntrySplitter(
 
         /** Au plus autant de mots dans une quantité placée après le nom. */
         const val MAX_TRAILING_WORDS = 8
+
+        /** Articles retirés après « de » : « un kilo de la viande », « deux litres de l'eau ». */
+        val PARTITIVE_ARTICLES = setOf("la", "l'")
 
         /** Expressions en mots, de la plus longue à la plus courte. */
         fun phrases(list: List<String>): List<List<String>> = list.map { it.split(' ') }.sortedByDescending { it.size }

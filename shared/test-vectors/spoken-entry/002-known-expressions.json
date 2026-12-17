@@ -136,6 +136,55 @@
       "expected": [
         "crème fraîche et ciboulette"
       ]
+    },
+    {
+      "name": "« et » dans un libellé connu : pas de coupe",
+      "input": {
+        "text": "du pain et lait et du beurre",
+        "knownLabels": [
+          "Pain et lait"
+        ]
+      },
+      "expected": [
+        "pain et lait",
+        "beurre"
+      ]
+    },
+    {
+      "name": "verbe dans un libellé connu : pas de coupe",
+      "input": {
+        "text": "pain mets lait",
+        "knownLabels": [
+          "Pain mets lait"
+        ]
+      },
+      "expected": [
+        "pain mets lait"
+      ]
+    },
+    {
+      "name": "formule de fin dans un libellé connu : gardée",
+      "input": {
+        "text": "du vin sur la liste",
+        "knownLabels": [
+          "Vin sur la liste"
+        ]
+      },
+      "expected": [
+        "vin sur la liste"
+      ]
+    },
+    {
+      "name": "article d'un libellé connu après une quantité : gardé",
+      "input": {
+        "text": "deux paquets de la vache qui rit",
+        "knownLabels": [
+          "La vache qui rit"
+        ]
+      },
+      "expected": [
+        "2 paquets la vache qui rit"
+      ]
     }
   ]
 }

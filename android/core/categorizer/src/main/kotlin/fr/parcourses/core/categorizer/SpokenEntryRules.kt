@@ -36,6 +36,8 @@ data class SpokenEntryRules(
     val complements: Set<String>,
     /** Noms de mélanges (« quatre fromages »), au singulier. */
     val blends: Set<String>,
+    /** Objets dont la mesure est une contenance (« sacs poubelle 50 litres »), au singulier. */
+    val capacities: Set<String>,
     /** Expressions jamais coupées. */
     val expressions: List<String>,
     val half: Set<String>,
@@ -66,6 +68,7 @@ internal fun JsonObject.toSpokenEntryRules(): SpokenEntryRules =
         prepositions = stringSet("prepositions"),
         complements = stringSet("complements"),
         blends = stringSet("blends"),
+        capacities = stringSet("capacities"),
         expressions = stringList("expressions"),
         half = stringSet("half"),
         quarter = stringSet("quarter"),

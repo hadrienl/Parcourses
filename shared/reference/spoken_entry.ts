@@ -19,7 +19,10 @@ interface Token {
   /** Ce qui le relie au précédent : espace, trait d'union, rien après « l' ». */
   sep: string;
   text: string;
-  /** Forme comparée aux listes de mots ; vide pour un nom propre (« La Laitière ») ou « dés ». */
+  /**
+   * Forme comparée aux listes de mots ; vide pour un nom propre (« La Laitière ») ou « dés ». L'article élidé
+   * garde son apostrophe (`l'`) : « l » seul est l'abréviation de « litre ».
+   */
   norm: string;
   /** Au singulier, sans accent : reconnaît les expressions connues. */
   stem: string;
@@ -158,8 +161,11 @@ class QuantityReader {
     this.containers = new Set(rules.containers);
   }
 
-  /** Quantité en `i`. « Un » et « une » n'en sont une que devant une unité, « ou », « douzaine ». */
-  read(tokens: Token[], i: number, end: number): SpokenQuantity | null {
+  /**
+   * Quantité en `i`. « Un » et « une » n'en sont une que devant une unité, « ou », « douzaine ».
+   * `isTrailing` : elle suit le nom, « un paquet » final compte donc (« du riz un paquet »).
+   */
+  read(tokens: Token[], i: number, end: number, isTrailing = false): SpokenQuantity | null {
     const first = this.number(tokens, i, end);
     // « une demi-douzaine », « un demi-litre », « demi-litre ».
     const h = first?.article ? first.end : i;
@@ -171,7 +177,7 @@ class QuantityReader {
     }
     if (i + 1 < end && this.quarter.has(tokens[i + 1].norm)) return this.quarters(tokens, i, end);
     if (first === null) return null;
-    return this.range(tokens, first, end) ?? this.counted(tokens, first, end);
+    return this.range(tokens, first, end) ?? this.counted(tokens, first, end, isTrailing);
   }
 
   /** « trois quarts de litre », « un quart de litre » ; `null` sans mesure : « un quart de brie ». */
@@ -200,7 +206,12 @@ class QuantityReader {
   }
 
   /** « deux », « deux kilos », « un kilo et demi », « deux douzaines et demie ». */
-  private counted(tokens: Token[], first: SpokenNumber, end: number): SpokenQuantity | null {
+  private counted(
+    tokens: Token[],
+    first: SpokenNumber,
+    end: number,
+    isTrailing: boolean,
+  ): SpokenQuantity | null {
     const { value, end: i } = first;
     const group = this.collective(tokens, i, end);
     if (group !== undefined) {
@@ -217,7 +228,7 @@ class QuantityReader {
     }
     // « une boîte à œufs », « un pack familial » : un nom, pas une quantité.
     const isName = first.article && this.containers.has(tokens[i].norm) &&
-      !this.isPartitive(tokens, i + 1, end);
+      !this.isPartitive(tokens, i + 1, end) && !(isTrailing && i + 1 === end);
     return isName ? null : { value, other: null, unit, end: i + 1 };
   }
 
@@ -356,13 +367,18 @@ class QuantityReader {
       this.isPartitive(tokens, i + 2, tokens.length);
   }
 
+  /** Vrai pour une mesure (« l »), faux pour un contenant (« paquet »). */
+  isMeasure(unit: string): boolean {
+    return !this.containers.has(normalizeText(unit));
+  }
+
   /** « 2 paquets », « 1 paquet », « 2 ou 3 kg » : contenant accordé. */
   format({ value, other, unit }: SpokenQuantity): string {
     const number = other === null
       ? formatNumber(value)
       : `${formatNumber(value)} ou ${formatNumber(other)}`;
     if (unit === null) return number;
-    const isPlural = (other ?? value) >= 2 * ONE && this.containers.has(normalizeText(unit));
+    const isPlural = (other ?? value) >= 2 * ONE && !this.isMeasure(unit);
     return `${number} ${unit}${isPlural ? "s" : ""}`;
   }
 }
@@ -375,6 +391,7 @@ export class SpokenEntrySplitter {
   private readonly prepositions: Set<string>;
   private readonly complements: Set<string>;
   private readonly blends: Set<string>;
+  private readonly capacities: Set<string>;
   private readonly titleNames: Set<string>;
   private readonly needs: string[][];
   private readonly verbs: string[][];
@@ -396,6 +413,7 @@ export class SpokenEntrySplitter {
     this.prepositions = new Set(rules.prepositions);
     this.complements = new Set(rules.complements);
     this.blends = new Set(rules.blends);
+    this.capacities = new Set(rules.capacities);
     this.titleNames = new Set(rules.title_names);
     this.needs = phrases(rules.needs);
     this.verbs = phrases(rules.verbs);
@@ -467,7 +485,9 @@ export class SpokenEntrySplitter {
   }
 
   private token(text: string, sep: string, isFirst: boolean): Token {
-    const norm = normalizeText(text);
+    const letters = normalizeText(text);
+    const isElided = letters === "l" && [...text].some((c) => APOSTROPHES.has(c));
+    const norm = isElided ? "l'" : letters;
     // « dés » n'est pas « des » ; « La Laitière » ou « Merci », en cours de phrase, sont des noms.
     const isName = (!isFirst && this.titleNames.has(norm) && isTitleCase(text)) ||
       (isAccented(text) && this.articles.some((a) => a.length === 1 && a[0] === norm));
@@ -475,7 +495,7 @@ export class SpokenEntrySplitter {
       sep,
       text,
       norm: isName ? "" : norm,
-      stem: norm === "" ? text : singularize(norm),
+      stem: letters === "" ? text : singularize(letters),
       key: keyOf(text),
       pause: false,
     };
@@ -529,15 +549,26 @@ export class SpokenEntrySplitter {
     return phraseAt(this.articles, tokens, i, i + 1) > 0;
   }
 
-  private skipPartitive(tokens: Token[], i: number, end: number): number {
-    return i + (this.quantities.isPartitive(tokens, i, end) ? 1 : 0);
+  /** Début du nom après une quantité : « de », et « de la », « de l' » après une unité (« un kilo de la viande »). */
+  private skipPartitive(
+    tokens: Token[],
+    covered: boolean[],
+    i: number,
+    end: number,
+    quantity: SpokenQuantity | null,
+  ): number {
+    if (!this.quantities.isPartitive(tokens, i, end)) return i;
+    const next = i + 1;
+    const hasArticle = next < end && !covered[next] && /^l(a|')$/.test(tokens[next].norm);
+    return hasArticle && quantity !== null && quantity.unit !== null ? next + 1 : next;
   }
 
   /** Vrai si le morceau n'a qu'une quantité ou des articles : il manque le nom de l'article. */
   private isNameless(tokens: Token[]): boolean {
     const none = tokens.map(() => false);
     const { start, quantity } = this.head(tokens, none, 0, tokens.length);
-    return this.skipPartitive(tokens, quantity?.end ?? start, tokens.length) >= tokens.length;
+    const end = tokens.length;
+    return this.skipPartitive(tokens, none, quantity?.end ?? start, end, quantity) >= end;
   }
 
   /** Mots pris dans une expression ou un libellé connu, comparés au singulier et sans accent. */
@@ -627,25 +658,66 @@ export class SpokenEntrySplitter {
    */
   private startsItem(tokens: Token[], covered: boolean[], start: number, i: number): boolean {
     const after = this.marker(tokens, covered, i);
-    if (after === i && !tokens[i].pause) return false;
     if (this.prepositions.has(tokens[i - 1].norm)) return false;
-    const name = this.skipPartitive(tokens, after, tokens.length);
+    if (after === i && !tokens[i].pause && !this.followsQuantity(tokens, covered, start, i)) {
+      return false;
+    }
+    const quantity = this.quantities.read(tokens, i, tokens.length);
+    const name = this.skipPartitive(tokens, covered, after, tokens.length, quantity);
     if (name >= tokens.length || this.complements.has(tokens[name].stem)) return false;
-    if (this.quantities.read(tokens, i, tokens.length) && name === after) {
+    if (quantity) {
       // « pizza quatre fromages », « jus trois fruits » : un mélange, pas un second article.
-      if (this.blends.has(tokens[name].stem)) return false;
-      // « du lait deux litres du pain » : la quantité va avec ce qui précède.
-      if (this.marker(tokens, covered, name) > name) return false;
+      if (name === after && this.blends.has(tokens[name].stem)) return false;
+      // « du lait deux litres du pain », « … de la crème » : la quantité va avec ce qui précède.
+      if (this.marker(tokens, covered, after) > after) return false;
+      if (this.isAfterName(tokens, covered, start, i)) return false;
     }
     // « frites, euh, surgelées » : après une simple pause, un modificateur seul n'est pas un article.
     if (after === i && this.classifier.classify(tokens[i].text).match === "override") return false;
+    const end = this.nameEnd(tokens, covered, name);
+    // Le côté droit d'abord : il est court, le gauche peut être toute la phrase.
+    return this.isProduct(tokens.slice(name, end)) && this.isProduct(tokens.slice(start, i));
+  }
+
+  /** Fin du nom qui commence en `name` : mot de liaison, pause ou marqueur suivant. */
+  private nameEnd(tokens: Token[], covered: boolean[], name: number): number {
     let end = name + 1;
     while (
       end < tokens.length && !this.connectors.has(tokens[end].norm) && !tokens[end].pause &&
       this.marker(tokens, covered, end) === end
     ) end++;
-    // Le côté droit d'abord : il est court, le gauche peut être toute la phrase.
-    return this.isProduct(tokens.slice(name, end)) && this.isProduct(tokens.slice(start, i));
+    return end;
+  }
+
+  /**
+   * « pommes 1 kg poires 2 kg » : vrai si le morceau commence par un nom et si, à partir de la quantité en `i`,
+   * chaque quantité est dite après son nom. « pommes 1 kg poires » : faux, rien ne le montre.
+   */
+  private isAfterName(tokens: Token[], covered: boolean[], start: number, i: number): boolean {
+    if (this.head(tokens, covered, start, i).quantity !== null) return false;
+    let at = i;
+    while (at < tokens.length) {
+      const quantity = covered[at] ? null : this.quantities.read(tokens, at, tokens.length);
+      if (quantity === null || quantity.unit === null) return false;
+      const next = quantity.end;
+      if (
+        next >= tokens.length || this.connectors.has(tokens[next].norm) ||
+        phraseAt(this.closers, tokens, next) > 0 || this.marker(tokens, covered, next) > next
+      ) return true;
+      if (this.quantities.isPartitive(tokens, next, tokens.length)) return false;
+      at = this.nameEnd(tokens, covered, next);
+    }
+    return false;
+  }
+
+  /** « poires » de « pommes 1 kg poires 2 kg » : vrai juste après une quantité dite après son nom. */
+  private followsQuantity(tokens: Token[], covered: boolean[], start: number, i: number): boolean {
+    for (let k = Math.max(start + 1, i - MAX_TRAILING_WORDS); k < i; k++) {
+      if (this.quantities.read(tokens, k, tokens.length)?.end === i) {
+        return this.isAfterName(tokens, covered, start, k);
+      }
+    }
+    return false;
   }
 
   private isProduct(tokens: Token[]): boolean {
@@ -695,7 +767,7 @@ export class SpokenEntrySplitter {
       const trailing = this.trailingQuantity(tokens, covered, start, end);
       return trailing ? named(start, trailing.start, trailing.quantity) : named(start, end, null);
     }
-    const name = this.skipPartitive(tokens, quantity.end, end);
+    const name = this.skipPartitive(tokens, covered, quantity.end, end, quantity);
     // Une quantité sans nom (« deux kilos ») reste telle quelle : rien n'est perdu.
     return name >= end ? named(start, end, null) : named(name, end, quantity);
   }
@@ -714,7 +786,10 @@ export class SpokenEntrySplitter {
     }
   }
 
-  /** « lait deux litres », « pommes 2 kg » : quantité avec unité, dite après le nom. */
+  /**
+   * « lait deux litres », « pommes 2 kg », « riz un paquet » : quantité avec unité, dite après le nom.
+   * « sacs poubelle 50 litres » : une contenance, qui reste dans le nom.
+   */
   private trailingQuantity(
     tokens: Token[],
     covered: boolean[],
@@ -723,9 +798,11 @@ export class SpokenEntrySplitter {
   ): { start: number; quantity: SpokenQuantity } | null {
     for (let i = Math.max(start + 1, end - MAX_TRAILING_WORDS); i < end; i++) {
       if (covered[i] || this.prepositions.has(tokens[i - 1].norm)) continue;
-      const quantity = this.quantities.read(tokens, i, end);
+      const quantity = this.quantities.read(tokens, i, end, true);
       if (quantity !== null && quantity.unit !== null && quantity.end === end) {
-        return { start: i, quantity };
+        const isCapacity = this.quantities.isMeasure(quantity.unit) &&
+          tokens.slice(start, i).some((t) => this.capacities.has(t.stem));
+        return isCapacity ? null : { start: i, quantity };
       }
     }
     return null;

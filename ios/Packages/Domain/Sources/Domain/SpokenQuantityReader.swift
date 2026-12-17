@@ -41,7 +41,8 @@ struct SpokenQuantityReader: Sendable {
   private static let twenties: Set<String> = ["vingt", "vingts"]
 
   /// Quantité en `i`. « Un » et « une » n'en sont une que devant une unité, « ou », « douzaine ».
-  func read(_ tokens: [SpokenToken], _ i: Int, _ end: Int) -> SpokenQuantity? {
+  /// `isTrailing` : elle suit le nom, « un paquet » final compte donc (« du riz un paquet »).
+  func read(_ tokens: [SpokenToken], _ i: Int, _ end: Int, isTrailing: Bool = false) -> SpokenQuantity? {
     let first = number(tokens, i, end)
     // « une demi-douzaine », « un demi-litre », « demi-litre ».
     let h = first.map { $0.article ? $0.end : i } ?? i
@@ -51,7 +52,7 @@ struct SpokenQuantityReader: Sendable {
     }
     if i + 1 < end && rules.quarter.contains(tokens[i + 1].norm) { return quarters(tokens, i, end) }
     guard let first else { return nil }
-    return range(tokens, first, end) ?? counted(tokens, first, end)
+    return range(tokens, first, end) ?? counted(tokens, first, end, isTrailing: isTrailing)
   }
 
   /// « trois quarts de litre », « un quart de litre » ; `nil` sans mesure : « un quart de brie ».
@@ -76,7 +77,7 @@ struct SpokenQuantityReader: Sendable {
   }
 
   /// « deux », « deux kilos », « un kilo et demi », « deux douzaines et demie ».
-  private func counted(_ tokens: [SpokenToken], _ first: Number, _ end: Int) -> SpokenQuantity? {
+  private func counted(_ tokens: [SpokenToken], _ first: Number, _ end: Int, isTrailing: Bool) -> SpokenQuantity? {
     let i = first.end
     if let group = collective(tokens, i, end) {
       return isAndHalf(tokens, i + 1, end)
@@ -88,7 +89,9 @@ struct SpokenQuantityReader: Sendable {
     }
     if isAndHalf(tokens, i + 1, end) { return SpokenQuantity(value: first.value + Self.half, unit: unit, end: i + 3) }
     // « une boîte à œufs », « un pack familial » : un nom, pas une quantité.
-    let isName = first.article && rules.containers.contains(tokens[i].norm) && !isPartitive(tokens, i + 1, end)
+    let isName =
+      first.article && rules.containers.contains(tokens[i].norm) && !isPartitive(tokens, i + 1, end)
+      && !(isTrailing && i + 1 == end)
     return isName ? nil : SpokenQuantity(value: first.value, unit: unit, end: i + 1)
   }
 
@@ -227,12 +230,14 @@ struct SpokenQuantityReader: Sendable {
       || i + 2 >= tokens.count || isPartitive(tokens, i + 2, tokens.count)
   }
 
+  /// Vrai pour une mesure (« l »), faux pour un contenant (« paquet »).
+  func isMeasure(_ unit: String) -> Bool { !rules.containers.contains(normalizer.normalizeText(unit)) }
+
   /// « 2 paquets », « 1 paquet », « 2 ou 3 kg » : contenant accordé.
   func format(_ quantity: SpokenQuantity) -> String {
     let number = format(quantity.value) + (quantity.other.map { " ou \(format($0))" } ?? "")
     guard let unit = quantity.unit else { return number }
-    let isPlural =
-      (quantity.other ?? quantity.value) >= 2 * Self.one && rules.containers.contains(normalizer.normalizeText(unit))
+    let isPlural = (quantity.other ?? quantity.value) >= 2 * Self.one && !isMeasure(unit)
     return "\(number) \(unit)" + (isPlural ? "s" : "")
   }
 

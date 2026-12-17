@@ -7,7 +7,10 @@ internal data class SpokenToken(
     /** Ce qui le relie au précédent : espace, trait d'union, rien après « l' ». */
     val separator: String,
     val text: String,
-    /** Forme comparée aux listes de mots ; vide pour un nom propre (« La Laitière ») ou « dés ». */
+    /**
+     * Forme comparée aux listes de mots ; vide pour un nom propre (« La Laitière ») ou « dés ». L'article élidé garde
+     * son apostrophe (`l'`) : « l » seul est l'abréviation de « litre ».
+     */
     val norm: String,
     /** Au singulier, sans accent : reconnaît les expressions connues. */
     val stem: String,
@@ -123,7 +126,8 @@ internal class SpokenEntryTokenizer(
         separator: String,
         isFirst: Boolean,
     ): SpokenToken {
-        val norm = normalizer.normalizeText(text)
+        val plain = normalizer.normalizeText(text)
+        val norm = if (plain == "l" && text.any { it in APOSTROPHES }) "l'" else plain
         val letters = normalizer.accentedLetters(text)
         // « dés » n'est pas « des » ; « La Laitière » ou « Merci », en cours de phrase, sont des noms.
         val isProperName = !isFirst && norm in rules.titleNames && isTitleCase(text)
@@ -132,7 +136,7 @@ internal class SpokenEntryTokenizer(
             separator = separator,
             text = text,
             norm = if (isProperName || isAccentedArticle) "" else norm,
-            stem = if (norm.isEmpty()) text else normalizer.singularize(norm),
+            stem = if (plain.isEmpty()) text else normalizer.singularize(plain),
             // Un mot sans lettre ni chiffre (émoji) garde son texte : il ne doit pas se confondre avec un autre.
             key = if (letters.isEmpty()) text else normalizer.singularize(letters),
         )

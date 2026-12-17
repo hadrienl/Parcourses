@@ -34,20 +34,37 @@ internal class SpokenQuantityReader(
         val article: Boolean = false,
     )
 
-    /** Quantité en [i]. « Un » et « une » n'en sont une que devant une unité, « ou », « douzaine ». */
+    /**
+     * Quantité en [i]. « Un » et « une » n'en sont une que devant une unité, « ou », « douzaine ». [isTrailing] : elle
+     * suit le nom, « un paquet » final compte donc (« du riz un paquet »).
+     */
     fun read(
         tokens: List<SpokenToken>,
         i: Int,
         end: Int,
+        isTrailing: Boolean = false,
     ): SpokenQuantity? {
         val first = readNumber(tokens, i, end)
         // « une demi-douzaine », « un demi-litre », « demi-litre ».
         val half = if (first?.article == true) first.end else i
         return when {
-            isHalf(tokens, half, end) -> readHalf(tokens, half + 1, end)
-            i + 1 < end && tokens[i + 1].norm in rules.quarter -> readQuarters(tokens, i, end)
-            first == null -> null
-            else -> readRange(tokens, first, end) ?: readCollective(tokens, first, end) ?: readUnit(tokens, first, end)
+            isHalf(tokens, half, end) -> {
+                readHalf(tokens, half + 1, end)
+            }
+
+            i + 1 < end && tokens[i + 1].norm in rules.quarter -> {
+                readQuarters(tokens, i, end)
+            }
+
+            first == null -> {
+                null
+            }
+
+            else -> {
+                readRange(tokens, first, end)
+                    ?: readCollective(tokens, first, end)
+                    ?: readUnit(tokens, first, end, isTrailing)
+            }
         }
     }
 
@@ -110,16 +127,18 @@ internal class SpokenQuantityReader(
         tokens: List<SpokenToken>,
         first: Number,
         end: Int,
+        isTrailing: Boolean,
     ): SpokenQuantity? {
         val i = first.end
         val unit = unit(tokens, i, end)
+        val isCounted = isPartitive(tokens, i + 1, end) || (isTrailing && i + 1 == end)
         return when {
             unit == null -> SpokenQuantity(first.value, i).takeUnless { first.article || first.value > MAX_BARE_VALUE }
 
             isAndHalf(tokens, i + 1, end) -> SpokenQuantity(first.value + HALF, i + 1 + 2, unit)
 
             // « une boîte à œufs », « un pack familial » : un nom, pas une quantité.
-            first.article && tokens[i].norm in rules.containers && !isPartitive(tokens, i + 1, end) -> null
+            first.article && tokens[i].norm in rules.containers && !isCounted -> null
 
             else -> SpokenQuantity(first.value, i + 1, unit)
         }
@@ -306,12 +325,14 @@ internal class SpokenQuantityReader(
             (isHalf && (isCounted || i + 2 >= tokens.size || isPartitive(tokens, i + 2, tokens.size)))
     }
 
+    /** Vrai pour une mesure (« l »), faux pour un contenant (« paquet »). */
+    fun isMeasure(unit: String): Boolean = normalizer.normalizeText(unit) !in rules.containers
+
     /** « 2 paquets », « 1 paquet », « 2 ou 3 kg » : contenant accordé. */
     fun format(quantity: SpokenQuantity): String {
         val number = format(quantity.value) + quantity.other?.let { " ou ${format(it)}" }.orEmpty()
         val unit = quantity.unit ?: return number
-        val isPlural =
-            (quantity.other ?: quantity.value) >= 2 * ONE && normalizer.normalizeText(unit) in rules.containers
+        val isPlural = (quantity.other ?: quantity.value) >= 2 * ONE && !isMeasure(unit)
         return "$number $unit" + if (isPlural) "s" else ""
     }
 

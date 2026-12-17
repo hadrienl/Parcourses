@@ -335,6 +335,78 @@
         "lait",
         "La Vache qui rit"
       ]
+    },
+    {
+      "name": "« faut » sans « il »",
+      "input": {
+        "text": "faut du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait"
+      ]
+    },
+    {
+      "name": "« faut acheter »",
+      "input": {
+        "text": "faut acheter du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain"
+      ]
+    },
+    {
+      "name": "« il y a plus de »",
+      "input": {
+        "text": "il y a plus de lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait"
+      ]
+    },
+    {
+      "name": "« pense à prendre »",
+      "input": {
+        "text": "pense à prendre du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain"
+      ]
+    },
+    {
+      "name": "« pense à »",
+      "input": {
+        "text": "pense à du pain et à l'ail",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain",
+        "à l'ail"
+      ]
+    },
+    {
+      "name": "« il ne faut pas » : une négation, pas une demande",
+      "input": {
+        "text": "il ne faut pas de lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "il ne faut pas de lait"
+      ]
+    },
+    {
+      "name": "« bloc note » : un nom, pas le verbe noter",
+      "input": {
+        "text": "un bloc note et du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "bloc note",
+        "pain"
+      ]
     }
   ]
 }

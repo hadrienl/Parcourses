@@ -5,7 +5,8 @@ struct SpokenToken: Sendable {
   /// Ce qui le relie au précédent : espace, trait d'union, rien après « l' ».
   var separator: String
   let text: String
-  /// Forme comparée aux listes de mots ; vide pour un nom propre (« La Laitière ») ou « dés ».
+  /// Forme comparée aux listes de mots ; vide pour un nom propre (« La Laitière ») ou « dés ». L'article élidé garde
+  /// son apostrophe (`l'`) : « l » seul est l'abréviation de « litre ».
   let norm: String
   /// Au singulier, sans accent : reconnaît les expressions connues.
   let stem: String
@@ -117,14 +118,16 @@ struct SpokenEntryTokenizer: Sendable {
   }
 
   private func token(_ text: String, separator: String, isFirst: Bool) -> SpokenToken {
-    let norm = normalizer.normalizeText(text)
+    let plain = normalizer.normalizeText(text)
+    let isElided = plain == "l" && text.unicodeScalars.contains(where: Self.apostrophes.contains)
+    let norm = isElided ? "l'" : plain
     let letters = normalizer.accentedLetters(text)
     // « dés » n'est pas « des » ; « La Laitière » ou « Merci », en cours de phrase, sont des noms.
     let isName =
       (!isFirst && titleNames.contains(norm) && isTitleCase(text)) || (articles.contains(norm) && isAccented(letters))
     return SpokenToken(
       separator: separator, text: text, norm: isName ? "" : norm,
-      stem: norm.isEmpty ? text : normalizer.singularize(norm),
+      stem: plain.isEmpty ? text : normalizer.singularize(plain),
       // Un mot sans lettre ni chiffre (émoji) garde son texte : il ne doit pas se confondre avec un autre.
       key: letters.isEmpty ? text : normalizer.singularize(letters))
   }

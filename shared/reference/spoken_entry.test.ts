@@ -18,7 +18,8 @@ runVectors("SpokenEntrySplitter", DIR, {
 
 Deno.test("les mots des règles sont déjà normalisés et sans doublon", () => {
   for (const [list, words] of wordLists()) {
-    for (const word of words) assertEquals(normalizeText(word), word);
+    // L'article élidé garde son apostrophe : « l » seul est l'abréviation de « litre ».
+    for (const word of words) assertEquals(normalizeText(word), word.replace(/l'$/, "l"));
     assertEquals(new Set(words).size, words.length, list);
   }
 });

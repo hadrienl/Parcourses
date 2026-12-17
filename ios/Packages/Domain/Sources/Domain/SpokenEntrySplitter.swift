@@ -81,8 +81,14 @@ public struct SpokenEntrySplitter: Sendable {
     tokens.phraseLength(articles, at: i, end: i + 1) > 0
   }
 
-  private func skipPartitive(_ tokens: [SpokenToken], _ i: Int, _ end: Int) -> Int {
-    i + (quantities.isPartitive(tokens, i, end) ? 1 : 0)
+  /// Début du nom après une quantité : « de », et « de la », « de l' » après une unité (« un kilo de la viande »).
+  private func skipPartitive(
+    _ tokens: [SpokenToken], _ covered: [Bool], _ i: Int, _ end: Int, _ quantity: SpokenQuantity?
+  ) -> Int {
+    guard quantities.isPartitive(tokens, i, end) else { return i }
+    let next = i + 1
+    let hasArticle = next < end && !covered[next] && ["la", "l'"].contains(tokens[next].norm)
+    return hasArticle && quantity?.unit != nil ? next + 1 : next
   }
 }
 
@@ -114,8 +120,10 @@ extension SpokenEntrySplitter {
 
   /// Vrai si le morceau n'a qu'une quantité ou des articles : il manque le nom de l'article.
   private func isNameless(_ tokens: [SpokenToken]) -> Bool {
-    let head = head(tokens, [Bool](repeating: false, count: tokens.count), 0, tokens.count)
-    return skipPartitive(tokens, head.quantity?.end ?? head.start, tokens.count) >= tokens.count
+    let none = [Bool](repeating: false, count: tokens.count)
+    let head = head(tokens, none, 0, tokens.count)
+    let next = head.quantity?.end ?? head.start
+    return skipPartitive(tokens, none, next, tokens.count, head.quantity) >= tokens.count
   }
 
   /// Mots pris dans une expression ou un libellé connu, comparés au singulier et sans accent.
@@ -198,23 +206,61 @@ extension SpokenEntrySplitter {
   /// hésitation, si le dictionnaire reconnaît un produit des deux côtés.
   private func startsItem(_ tokens: [SpokenToken], _ covered: [Bool], _ start: Int, _ i: Int) -> Bool {
     let after = marker(tokens, covered, i)
-    if (after == i && !tokens[i].pause) || rules.prepositions.contains(tokens[i - 1].norm) { return false }
-    let name = skipPartitive(tokens, after, tokens.count)
+    if rules.prepositions.contains(tokens[i - 1].norm) { return false }
+    if after == i && !tokens[i].pause && !followsQuantity(tokens, covered, start, i) { return false }
+    let quantity = quantities.read(tokens, i, tokens.count)
+    let name = skipPartitive(tokens, covered, after, tokens.count, quantity)
     if name >= tokens.count || rules.complements.contains(tokens[name].stem) { return false }
-    if name == after && quantities.read(tokens, i, tokens.count) != nil {
+    if quantity != nil {
       // « pizza quatre fromages », « jus trois fruits » : un mélange, pas un second article.
-      if rules.blends.contains(tokens[name].stem) { return false }
-      // « du lait deux litres du pain » : la quantité va avec ce qui précède.
-      if marker(tokens, covered, name) > name { return false }
+      if name == after && rules.blends.contains(tokens[name].stem) { return false }
+      // « du lait deux litres du pain », « … de la crème » : la quantité va avec ce qui précède.
+      if marker(tokens, covered, after) > after || isAfterName(tokens, covered, start, i) { return false }
     }
     // « frites, euh, surgelées » : après une simple pause, un modificateur seul n'est pas un article.
     if after == i && classifier.classify(tokens[i].text).match == .override { return false }
+    // Le côté droit d'abord : il est court, le gauche peut être toute la phrase.
+    return isProduct(tokens[name..<nameEnd(tokens, covered, name)]) && isProduct(tokens[start..<i])
+  }
+
+  /// Fin du nom qui commence en `name` : mot de liaison, pause ou marqueur suivant.
+  private func nameEnd(_ tokens: [SpokenToken], _ covered: [Bool], _ name: Int) -> Int {
     var end = name + 1
     while end < tokens.count && !rules.connectors.contains(tokens[end].norm) && !tokens[end].pause
       && marker(tokens, covered, end) == end
     { end += 1 }
-    // Le côté droit d'abord : il est court, le gauche peut être toute la phrase.
-    return isProduct(tokens[name..<end]) && isProduct(tokens[start..<i])
+    return end
+  }
+
+  /// « pommes 1 kg poires 2 kg » : vrai si le morceau commence par un nom et si, à partir de la quantité en `i`, chaque
+  /// quantité est dite après son nom. « pommes 1 kg poires » : faux, rien ne le montre.
+  private func isAfterName(_ tokens: [SpokenToken], _ covered: [Bool], _ start: Int, _ i: Int) -> Bool {
+    if head(tokens, covered, start, i).quantity != nil { return false }
+    var at = i
+    while at < tokens.count {
+      guard !covered[at], let quantity = quantities.read(tokens, at, tokens.count), quantity.unit != nil else {
+        return false
+      }
+      let next = quantity.end
+      if next >= tokens.count || rules.connectors.contains(tokens[next].norm)
+        || tokens.phraseLength(closers, at: next, end: tokens.count) > 0 || marker(tokens, covered, next) > next
+      {
+        return true
+      }
+      if quantities.isPartitive(tokens, next, tokens.count) { return false }
+      at = nameEnd(tokens, covered, next)
+    }
+    return false
+  }
+
+  /// « poires » de « pommes 1 kg poires 2 kg » : vrai juste après une quantité dite après son nom.
+  private func followsQuantity(_ tokens: [SpokenToken], _ covered: [Bool], _ start: Int, _ i: Int) -> Bool {
+    var k = max(start + 1, i - Self.maxTrailingWords)
+    while k < i {
+      if quantities.read(tokens, k, tokens.count)?.end == i { return isAfterName(tokens, covered, start, k) }
+      k += 1
+    }
+    return false
   }
 
   private func isProduct(_ tokens: ArraySlice<SpokenToken>) -> Bool {
@@ -264,7 +310,7 @@ extension SpokenEntrySplitter {
       }
       return named(start..<end, nil)
     }
-    let name = skipPartitive(tokens, quantity.end, end)
+    let name = skipPartitive(tokens, covered, quantity.end, end, quantity)
     // Une quantité sans nom (« deux kilos ») reste telle quelle : rien n'est perdu.
     return name >= end ? named(start..<end, nil) : named(name..<end, quantity)
   }
@@ -282,16 +328,19 @@ extension SpokenEntrySplitter {
     return end
   }
 
-  /// « lait deux litres », « pommes 2 kg » : quantité avec unité, dite après le nom.
+  /// « lait deux litres », « pommes 2 kg », « riz un paquet » : quantité avec unité, dite après le nom. « sacs poubelle
+  /// 50 litres » : une contenance, qui reste dans le nom.
   private func trailingQuantity(
     _ tokens: [SpokenToken], _ covered: [Bool], _ start: Int, _ end: Int
   ) -> (start: Int, quantity: SpokenQuantity)? {
     var i = max(start + 1, end - Self.maxTrailingWords)
     while i < end {
-      if !covered[i], !rules.prepositions.contains(tokens[i - 1].norm), let quantity = quantities.read(tokens, i, end),
-        quantity.unit != nil, quantity.end == end
+      if !covered[i], !rules.prepositions.contains(tokens[i - 1].norm),
+        let quantity = quantities.read(tokens, i, end, isTrailing: true), let unit = quantity.unit, quantity.end == end
       {
-        return (i, quantity)
+        let isCapacity =
+          quantities.isMeasure(unit) && tokens[start..<i].contains { rules.capacities.contains($0.stem) }
+        return isCapacity ? nil : (i, quantity)
       }
       i += 1
     }
