@@ -108,6 +108,7 @@ import fr.parcourses.core.designsystem.pressScale
 import fr.parcourses.core.designsystem.rememberThreadTrackState
 import fr.parcourses.core.designsystem.threadTrack
 import fr.parcourses.core.designsystem.type
+import fr.parcourses.core.designsystem.withMargins
 import kotlinx.coroutines.launch
 import fr.parcourses.core.designsystem.R as DesignR
 
@@ -375,11 +376,7 @@ private fun Sections(
             // L'écran Liste n'anime pas ses lignes : le trait change dans la même image qu'elles.
             Modifier.fillMaxSize().threadTrack(track, listState, path, animated = false).testTag(TAG_ITEMS),
             state = listState,
-            contentPadding =
-                PaddingValues(
-                    top = bars.calculateTopPadding(),
-                    bottom = bars.calculateBottomPadding() + TicketDimens.spaceL,
-                ),
+            contentPadding = bars.withMargins(bottom = TicketDimens.spaceL),
         ) {
             item(key = "notices", contentType = "notices") { notices() }
             item(key = "header", contentType = "header") {

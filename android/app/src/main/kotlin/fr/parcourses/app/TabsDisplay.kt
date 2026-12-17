@@ -119,7 +119,7 @@ private fun decorated(
         NavEntry(key, entry.contentKey, if (tab == null) motion else motion + (TAB_OF_ENTRY to tab)) {
             // Calque à soi : l'écran qui glisse est déplacé tel quel, sans être redessiné à chaque image.
             val layer = Modifier.graphicsLayer()
-            Box(if (scrollsUnderTabs(key)) layer else layer.aboveTabs(), propagateMinConstraints = true) {
+            Box(layer, propagateMinConstraints = true) {
                 entry.Content()
             }
         }

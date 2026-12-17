@@ -31,9 +31,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.parcourses.core.designsystem.LocalTabBarInsets
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -121,22 +121,21 @@ class RootTabsTest {
         rule.onNodeWithTag("field").assertIsFocused().assertTextContains("riz")
     }
 
-    /** Un écran passé aux barres flottantes va jusqu'en bas ; les autres s'arrêtent au-dessus des onglets. */
+    /** Les écrans vont jusqu'en bas, derrière la barre, et reçoivent sa place pour en dégager leur contenu. */
     @Test
-    fun onlyConvertedScreensRunUnderTheBar() {
+    fun screensRunUnderTheBar() {
+        var reserved = 0
         rule.setContent {
             ParcoursesTheme {
                 RootTabs(navigation, invitations = 0, keyboard = false) {
+                    reserved = LocalTabBarInsets.current.getBottom(LocalDensity.current)
                     Box(Modifier.fillMaxSize().testTag("under"))
-                    Box(Modifier.aboveTabs().fillMaxSize().testTag("above"))
                 }
             }
         }
 
         fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
         assertEquals(bounds(TAG_ROOT_TABS).bottom, bounds("under").bottom)
-        assertEquals(bounds(TAG_ROOT_TABS).top, bounds("above").bottom)
-        assertTrue(scrollsUnderTabs(Route.Today))
-        assertFalse(scrollsUnderTabs(Route.Account))
+        assertEquals(bounds(TAG_ROOT_TABS).height, reserved.toFloat())
     }
 }

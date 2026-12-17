@@ -1,11 +1,13 @@
 package fr.parcourses.feature.shopping
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
@@ -14,7 +16,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -28,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -35,6 +37,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import fr.parcourses.core.designsystem.Bead
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.LocalThreadTrack
 import fr.parcourses.core.designsystem.OsmAttribution
@@ -43,10 +46,11 @@ import fr.parcourses.core.designsystem.ThreadStyle
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.TicketMotion
-import fr.parcourses.core.designsystem.TicketSheet
+import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.designsystem.rememberAnnouncer
 import fr.parcourses.core.designsystem.rememberThreadTrackState
 import fr.parcourses.core.designsystem.threadTrack
+import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.feature.shopping.recipes.RecipeMenu
 import fr.parcourses.feature.shopping.recipes.recipeMenu
 import kotlinx.coroutines.delay
@@ -91,12 +95,17 @@ internal fun ShoppingContent(
     // Région polie (API 36+) : seulement pendant l'annonce, sinon chaque changement du titre serait relu.
     val liveTitle = reorderText.takeIf { announce == null }
     val colors = Ticket.colors
-    Scaffold(
+    val list = rememberLazyListState()
+    FloatingBarsScaffold(
+        color = colors.desk,
+        scroll = list,
         modifier = modifier,
-        containerColor = colors.desk,
+        // « Tout est pris » est un texte sans fond ; la saisie et « Terminer » ont le leur. En très grand texte, ils
+        // sont empilés : des bouts de lignes se liraient entre eux.
+        bottomFloats = !state.isEverythingChecked && !isLargeText(),
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.desk),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 title = {
                     Text(
                         state.name,
@@ -128,8 +137,9 @@ internal fun ShoppingContent(
             )
         },
     ) { padding ->
-        TicketSheet(Modifier.padding(padding)) {
-            ShoppingList(state, actions)
+        // Même papier que le fond : le ticket va de bord à bord, sans coins qui couperaient la liste sous la barre.
+        Box(Modifier.fillMaxSize().padding(horizontal = TicketDimens.ticketMargin)) {
+            ShoppingList(state, actions, list, padding)
         }
     }
     ShoppingOverlays(state, actions, showsRemaining, onCancelRemaining = { showsRemaining = false })
@@ -228,8 +238,9 @@ private class ThreadView(
 internal fun ShoppingList(
     state: ShoppingUiState,
     actions: ShoppingActions,
+    listState: LazyListState = rememberLazyListState(),
+    bars: PaddingValues = PaddingValues(),
 ) {
-    val listState = rememberLazyListState()
     var basketExpanded by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(listState) { snapshotFlow { listState.isScrollInProgress }.collect(actions.onScrolling) }
     // L'ordre réellement affiché fait foi (un instantané refusé retombe dans l'ordre générique), pas la confiance.
@@ -247,7 +258,7 @@ internal fun ShoppingList(
         LazyColumn(
             Modifier.fillMaxSize().threadTrack(track, listState, view.path).testTag(TAG_ITEMS),
             state = listState,
-            contentPadding = PaddingValues(bottom = TicketDimens.spaceL),
+            contentPadding = bars.withMargins(bottom = TicketDimens.spaceL),
         ) {
             item(key = "header", contentType = "header") { Header(state) }
             if (state.showsRecipeTip) {

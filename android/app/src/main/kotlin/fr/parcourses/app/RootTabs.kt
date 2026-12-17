@@ -4,12 +4,7 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -37,7 +32,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenIcons
@@ -46,9 +40,8 @@ import fr.parcourses.core.designsystem.LocalTabBarInsets
 
 /**
  * Racine (#212) : l'écran affiché, puis la barre des quatre onglets. La barre se retire quand le clavier est ouvert
- * ([keyboard]) ; l'écran garde alors sa composition, donc sa saisie et son focus. Elle est posée par-dessus : un écran
- * qui défile dessous ([scrollsUnderTabs]) lit sa place dans [LocalTabBarInsets], les autres s'arrêtent au-dessus
- * ([aboveTabs]).
+ * ([keyboard]) ; l'écran garde alors sa composition, donc sa saisie et son focus. Elle est posée par-dessus : les
+ * écrans défilent dessous et lisent sa place dans [LocalTabBarInsets].
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -64,7 +57,7 @@ internal fun RootTabs(
         contentWindowInsets = WindowInsets(),
         bottomBar = {
             if (!keyboard) {
-                RootTabBar(navigation.tab, invitations, floating = scrollsUnderTabs(navigation.current)) {
+                RootTabBar(navigation.tab, invitations) {
                     navigation.select(it)
                 }
             }
@@ -84,32 +77,14 @@ private fun isSettled(): Boolean {
     return transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
 }
 
-/** Écrans déjà passés à `FloatingBarsScaffold` : leur contenu défile sous la barre d'onglets. */
-internal fun scrollsUnderTabs(route: NavKey?): Boolean =
-    route == Route.Today || route == Route.Lists || route is Route.ListDetail
-
-/** Place un écran au-dessus de la barre d'onglets, qui occupe déjà la zone système du bas. */
-@Composable
-internal fun Modifier.aboveTabs(): Modifier {
-    val tabs = LocalTabBarInsets.current
-    return windowInsetsPadding(tabs).consumeWindowInsets(
-        if (tabs.getBottom(LocalDensity.current) > 0) {
-            WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
-        } else {
-            WindowInsets()
-        },
-    )
-}
-
 /**
- * Barre des quatre onglets. [invitations] : pastille de l'onglet Listes. [floating] : sans fond, l'écran qui défile
- * dessous pose le sien ; les libellés passent à l'encre, seule lisible sur tous les contenus.
+ * Barre des quatre onglets. [invitations] : pastille de l'onglet Listes. Sans fond : l'écran qui défile dessous
+ * pose le sien ; les libellés sont à l'encre, seule lisible sur tous les contenus.
  */
 @Composable
 internal fun RootTabBar(
     selected: AppTab,
     invitations: Int,
-    floating: Boolean = false,
     onSelect: (AppTab) -> Unit,
 ) = KitchenTheme {
     val colors = Kitchen.colors
@@ -118,12 +93,12 @@ internal fun RootTabBar(
             selectedIconColor = colors.onAccentContainer,
             selectedTextColor = colors.ink,
             indicatorColor = colors.accentContainer,
-            unselectedIconColor = if (floating) colors.ink else colors.inkMuted,
-            unselectedTextColor = if (floating) colors.ink else colors.inkMuted,
+            unselectedIconColor = colors.ink,
+            unselectedTextColor = colors.ink,
         )
     BoxWithConstraints(Modifier.testTag(TAG_ROOT_TABS)) {
         val labels = labelDensity(maxWidth)
-        NavigationBar(containerColor = if (floating) Color.Transparent else colors.card) {
+        NavigationBar(containerColor = Color.Transparent) {
             AppTab.entries.forEach { tab ->
                 val count = if (tab == AppTab.Lists) invitations else 0
                 NavigationBarItem(

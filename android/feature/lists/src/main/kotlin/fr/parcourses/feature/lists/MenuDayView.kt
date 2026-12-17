@@ -3,7 +3,6 @@ package fr.parcourses.feature.lists
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -19,7 +19,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -40,12 +39,14 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenIllustration
 import fr.parcourses.core.designsystem.KitchenIllustrations
 import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.isLargeText
+import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.model.MenuEntry
 import fr.parcourses.core.model.RecipeStart
 
@@ -66,19 +67,16 @@ fun MenuDayView(
     val menuDay = MenuWeek.menuDay(date, menus.snapshot.entries, menus.calendarId, menus.today)
     val move = { days: Long -> shown = HomeSummary.dayString(date.plusDays(days)) }
     KitchenTheme {
-        Scaffold(
-            containerColor = Kitchen.colors.canvas,
+        val list = rememberLazyListState()
+        FloatingBarsScaffold(
+            color = Kitchen.colors.canvas,
+            scroll = list,
             topBar = { MenuDayTopBar(MenuWeek.dayTitle(date), onBack, move) },
         ) { padding ->
             LazyColumn(
-                Modifier.fillMaxSize().padding(padding).testTag(TAG_MENU_DAY),
-                contentPadding =
-                    PaddingValues(
-                        start = TicketDimens.spaceM,
-                        end = TicketDimens.spaceM,
-                        top = TicketDimens.spaceXs,
-                        bottom = TicketDimens.spaceM,
-                    ),
+                Modifier.fillMaxSize().testTag(TAG_MENU_DAY),
+                state = list,
+                contentPadding = padding.withMargins(TicketDimens.spaceM, TicketDimens.spaceXs, TicketDimens.spaceM),
                 verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
             ) {
                 item(key = "header") { MenuDayHeader(menuDay, loaded = menus.hasSnapshot) }
@@ -130,13 +128,13 @@ private fun MenuDayTopBar(
     )
 }
 
-/** Barre de la cuisine : couleur du fond, icônes à l'encre. */
+/** Barre de la cuisine, posée sur le contenu qui défile : sans fond, icônes à l'encre. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun kitchenBarColors(floating: Boolean = false) =
+internal fun kitchenBarColors() =
     TopAppBarDefaults.topAppBarColors(
-        containerColor = if (floating) Color.Transparent else Kitchen.colors.canvas,
-        scrolledContainerColor = if (floating) Color.Transparent else Kitchen.colors.canvas,
+        containerColor = Color.Transparent,
+        scrolledContainerColor = Color.Transparent,
         titleContentColor = Kitchen.colors.ink,
         navigationIconContentColor = Kitchen.colors.ink,
         actionIconContentColor = Kitchen.colors.ink,

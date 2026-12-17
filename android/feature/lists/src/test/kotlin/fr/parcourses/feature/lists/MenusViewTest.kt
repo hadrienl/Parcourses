@@ -188,10 +188,10 @@ class MenusViewTest {
     fun preparedShoppingOpensItsListOrIsDeclaredDone() {
         show()
         scrollTo(hasText("Du 7 au 13 décembre"))
-        scrollTo(hasText("Ouvrir la liste"))
+        // Fin de la semaine : tout se dégage du bouton « Faire les courses », posé par-dessus la liste.
+        scrollTo(hasText("Achats terminés"))
         rule.onNodeWithText("Ouvrir la liste").performClick()
         rule.onNodeWithText("Déclarer les achats terminés").performClick()
-        scrollTo(hasText("Achats terminés"))
         rule.onNodeWithText("Du 14 au 20 décembre").assertDoesNotExist()
         assertEquals(listOf("list list", "complete open"), events)
     }

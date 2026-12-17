@@ -2,60 +2,45 @@ package fr.parcourses.feature.lists
 
 import android.content.ClipData
 import android.content.ClipDescription
-import android.content.Intent
 import android.os.Build
 import android.os.PersistableBundle
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -67,24 +52,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -92,20 +71,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.parcourses.core.data.sharing.InviteErrorKind
-import fr.parcourses.core.data.sharing.SharingDecisions
-import fr.parcourses.core.designsystem.AvatarSize
 import fr.parcourses.core.designsystem.CapsText
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.ListSurface
-import fr.parcourses.core.designsystem.MemberAvatar
-import fr.parcourses.core.designsystem.NoticeCard
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.isLargeText
+import fr.parcourses.core.designsystem.floatingBarInsets
 import fr.parcourses.core.designsystem.type
+import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.model.ListRole
 import fr.parcourses.core.network.dto.ListParticipant
 import fr.parcourses.core.network.dto.PendingInvitation
-import kotlin.time.Instant
 
 /** Feuille « Partager la liste » branchée sur son modèle. [onLeft] : la personne a quitté la liste. */
 @Composable
@@ -202,13 +178,17 @@ fun ShareListScreen(
         }
         var sheet by remember { mutableStateOf<ShareSheet?>(null) }
         val owner = state.showsOwnerSheet
-        Scaffold(
+        val list = rememberLazyListState()
+        FloatingBarsScaffold(
+            color = colors.paper,
+            scroll = list,
             modifier = modifier,
-            containerColor = colors.paper,
+            // Au-dessus du clavier : en paysage ou en grand texte, il cacherait l'adresse.
+            bottomBar = { Spacer(Modifier.windowInsetsBottomHeight(floatingBarInsets.union(WindowInsets.ime))) },
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
                 TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.paper),
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     title = {
                         Text(
                             stringResource(if (owner) R.string.share_title else R.string.members_title),
@@ -234,7 +214,7 @@ fun ShareListScreen(
                 }
 
                 else -> {
-                    ShareContent(state, email, actions, owner, padding) { sheet = it }
+                    ShareContent(state, email, actions, owner, list, padding) { sheet = it }
                 }
             }
         }
@@ -278,24 +258,14 @@ private fun ShareContent(
     email: TextFieldState,
     actions: ShareListActions,
     owner: Boolean,
-    padding: PaddingValues,
+    list: LazyListState,
+    bars: PaddingValues,
     onSheet: (ShareSheet) -> Unit,
 ) {
     LazyColumn(
-        // Au-dessus du clavier : en paysage ou en grand texte, il cacherait l'adresse.
-        Modifier
-            .fillMaxSize()
-            .padding(padding)
-            .consumeWindowInsets(padding)
-            .imePadding()
-            .testTag(TAG_SHARE_LIST),
-        contentPadding =
-            PaddingValues(
-                start = TicketDimens.spaceM,
-                end = TicketDimens.spaceM,
-                top = TicketDimens.spaceXs,
-                bottom = TicketDimens.spaceL,
-            ),
+        Modifier.fillMaxSize().testTag(TAG_SHARE_LIST),
+        state = list,
+        contentPadding = bars.withMargins(TicketDimens.spaceM, TicketDimens.spaceXs, TicketDimens.spaceL),
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
     ) {
         item(key = "name") {

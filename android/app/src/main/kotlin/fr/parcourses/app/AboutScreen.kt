@@ -18,7 +18,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -26,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.CapsText
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.OsmAttribution
@@ -82,12 +83,14 @@ fun AboutScreen(
     accountDeletionActions: AccountDeletionActions = AccountDeletionActions(),
     isEmailAccount: Boolean = false,
 ) = KitchenTheme {
-    Scaffold(
+    val scroll = rememberScrollState()
+    FloatingBarsScaffold(
+        color = Kitchen.colors.canvas,
+        scroll = scroll,
         modifier = modifier,
-        containerColor = Kitchen.colors.canvas,
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Kitchen.colors.canvas),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 title = { Text(stringResource(R.string.about_title), Modifier.semantics { heading() }) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -103,8 +106,8 @@ fun AboutScreen(
         Column(
             Modifier
                 .fillMaxSize()
+                .verticalScroll(scroll)
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
                 .padding(vertical = TicketDimens.spaceS),
             verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceM),
         ) {

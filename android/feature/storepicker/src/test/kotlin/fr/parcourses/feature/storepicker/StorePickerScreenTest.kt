@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.unit.Density
@@ -111,10 +112,13 @@ class StorePickerScreenTest {
                 }
             }
         }
-        val list = rule.onNode(hasScrollToNodeAction()).getBoundsInRoot()
+        // La liste va jusqu'en bas, derrière le clavier ; sa fin, elle, doit s'en dégager.
+        val end = "La liste suivra l'ordre générique des rayons."
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(end))
+        val last = rule.onNodeWithText(end).getBoundsInRoot()
         assertTrue(
-            "$list",
-            list.bottom <= rule
+            "$last",
+            last.bottom <= rule
                 .onAllNodes(isRoot())
                 .onFirst()
                 .getBoundsInRoot()

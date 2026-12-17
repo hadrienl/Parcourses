@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +36,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
@@ -43,6 +47,22 @@ val LocalTabBarInsets = compositionLocalOf { WindowInsets() }
 /** Bas réservé à une barre flottante : zone système ou barre d'onglets, la plus haute des deux. */
 val floatingBarInsets: WindowInsets
     @Composable get() = WindowInsets.navigationBars.union(LocalTabBarInsets.current)
+
+/** Marges d'une liste qui défile sous les barres : la place des barres, plus celles de l'écran. */
+@Composable
+fun PaddingValues.withMargins(
+    horizontal: Dp = 0.dp,
+    top: Dp = 0.dp,
+    bottom: Dp = 0.dp,
+): PaddingValues {
+    val direction = LocalLayoutDirection.current
+    return PaddingValues(
+        start = calculateStartPadding(direction) + horizontal,
+        end = calculateEndPadding(direction) + horizontal,
+        top = calculateTopPadding() + top,
+        bottom = calculateBottomPadding() + bottom,
+    )
+}
 
 /**
  * Écran dont le contenu défile sous les barres, comme sur iOS (`floatingActionBar`, barre de navigation) : il va de

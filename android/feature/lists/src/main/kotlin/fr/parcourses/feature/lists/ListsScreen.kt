@@ -265,7 +265,7 @@ private fun ListsTopBar(
     chrome: RootChrome,
 ) {
     TopAppBar(
-        colors = kitchenBarColors(floating = true),
+        colors = kitchenBarColors(),
         title = {
             if (role == ListsRole.Lists) {
                 Text(

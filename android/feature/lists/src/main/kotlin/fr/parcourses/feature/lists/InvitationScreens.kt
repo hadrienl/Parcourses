@@ -22,7 +22,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -35,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.parcourses.core.data.sharing.AcceptOutcome
 import fr.parcourses.core.data.sharing.InvitationCardState
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.NoticeCard
 import fr.parcourses.core.designsystem.Ticket
@@ -75,12 +76,14 @@ fun InvitationLinkScreen(
     onDecline: () -> Unit = {},
 ) {
     ListSurface {
-        Scaffold(
+        val scroll = rememberScrollState()
+        FloatingBarsScaffold(
+            color = Ticket.colors.paper,
+            scroll = scroll,
             modifier = modifier,
-            containerColor = Ticket.colors.paper,
             topBar = {
                 TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Ticket.colors.paper),
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     title = { Text(stringResource(R.string.inv_sheet), modifier = Modifier.semantics { heading() }) },
                     navigationIcon = {
                         IconButton(onClick = onClose, modifier = Modifier.testTag(TAG_INVITATION_CLOSE)) {
@@ -93,8 +96,8 @@ fun InvitationLinkScreen(
             Column(
                 Modifier
                     .fillMaxSize()
+                    .verticalScroll(scroll)
                     .padding(padding)
-                    .verticalScroll(rememberScrollState())
                     .padding(TicketDimens.spaceM),
                 verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
             ) {

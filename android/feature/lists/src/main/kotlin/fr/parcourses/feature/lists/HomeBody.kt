@@ -33,6 +33,7 @@ import fr.parcourses.core.designsystem.KitchenButton
 import fr.parcourses.core.designsystem.KitchenButtonKind
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.kitchenCard
+import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.model.RecipeStart
 import java.time.LocalDateTime
 
@@ -68,7 +69,7 @@ internal fun HomeBody(
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag(TAG_LISTS),
         state = scroll,
-        contentPadding = homePadding(bars),
+        contentPadding = bars.withMargins(horizontal = TicketDimens.spaceM, bottom = TicketDimens.spaceM),
     ) {
         if (home != null) {
             item(key = "header", contentType = "header") {
@@ -123,14 +124,6 @@ internal fun HomeBody(
         }
     }
 }
-
-private fun homePadding(bars: PaddingValues) =
-    PaddingValues(
-        start = TicketDimens.spaceM,
-        end = TicketDimens.spaceM,
-        top = bars.calculateTopPadding(),
-        bottom = bars.calculateBottomPadding() + TicketDimens.spaceM,
-    )
 
 /** Section « Courses en cours » : la liste à reprendre. */
 private fun LazyListScope.currentShopping(
