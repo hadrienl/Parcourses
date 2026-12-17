@@ -5,6 +5,15 @@ import XCTest
 /// l'audit agrandit le texte, et leur liste recrée les cellules.
 nonisolated enum AccountTextScreen: Hashable {
   case account, aboutEmail, aboutAnonymous
+
+  /// Liste de l'écran : celles des autres onglets, et Compte sous À propos, restent dans l'arbre d'accessibilité.
+  var list: String { self == .account ? "accountContent" : "aboutContent" }
+
+  /// Textes qui doivent avoir été mesurés, partie de la clé « identifiant|libellé » : un texte propre à l'écran, et le
+  /// dernier de la liste, qui prouve qu'elle a été parcourue jusqu'au bout.
+  var required: [String] {
+    self == .account ? ["|Adresse e-mail", "|À propos"] : ["aboutPrivacyDetails|", "|Version"]
+  }
 }
 
 /// Textes d'une liste parcourue en entier, à une taille de texte fixée au lancement.
@@ -34,12 +43,21 @@ nonisolated struct TextGrowth {
   /// que 1,4 fois en hauteur mais 2,8 fois en largeur.
   private static let minimumGrowth: CGFloat = 1.8
 
-  init(standard: TextMeasures, largest: TextMeasures) {
+  /// Nombre de textes mesurés.
+  let count: Int
+
+  init(_ screen: AccountTextScreen, standard: TextMeasures, largest: TextMeasures) {
     var failures: [String] = []
     var pushedOut: Set<String> = []
     if !standard.isComplete { failures.append("liste non parcourue en entier à la taille par défaut") }
     if !largest.isComplete { failures.append("liste non parcourue en entier en AX5") }
-    for key in Set(standard.texts.keys).union(largest.texts.keys).sorted() {
+    let keys = Set(standard.texts.keys).union(largest.texts.keys).sorted()
+    count = keys.count
+    let row = largest.texts.values.map(\.size.width).max() ?? 0
+    for required in screen.required where !keys.contains(where: { $0.contains(required) }) {
+      failures.append("« \(required) » : texte attendu absent de la liste « \(screen.list) »")
+    }
+    for key in keys {
       guard let before = standard.texts[key], let after = largest.texts[key] else {
         failures.append("« \(key) » : mesuré à une seule des deux tailles")
         continue
@@ -48,7 +66,7 @@ nonisolated struct TextGrowth {
       if growth < Self.minimumGrowth {
         failures.append("« \(after.label) » : ne grandit pas, surface × \(String(format: "%.2f", growth))")
       }
-      let needed = Self.minimumHeight(after.label, width: after.size.width)
+      let needed = Self.minimumHeight(after, row: row)
       if after.size.height < needed {
         failures.append("« \(after.label) » : rogné en AX5, \(after.size.height) pt pour \(needed) pt au moins")
       }
@@ -60,16 +78,46 @@ nonisolated struct TextGrowth {
     self.pushedOut = pushedOut.subtracting(visible)
   }
 
-  /// Hauteur qu'il faut au moins à ce texte en AX5, dans la plus petite police de ces écrans (`footnote`) : en dessous,
-  /// il est rogné, quelle que soit sa police. Un rognage faible d'un texte plus grand peut passer : c'est l'audit du
-  /// texte rogné qui le voit, sur les textes qu'il sait situer.
-  private static func minimumHeight(_ text: String, width: CGFloat) -> CGFloat {
+  /// Textes plus petits que le corps de texte, par début de libellé : titres d'une valeur, note sous l'adresse, et
+  /// en-têtes de section (en `body` sur iOS 27, plus petits avant).
+  private static let footnotes = [
+    "Adresse e-mail", "Prénom", "Votre adresse ne sert qu'à vous connecter", "Données cartographiques",
+    "Confidentialité", "Vos données",
+  ]
+
+  /// Éléments « titre, valeur » dont le cadre réunit les deux textes, l'un sous l'autre en AX5. Leur hauteur minimale
+  /// est la somme des deux, sans quoi l'un, qui grandit, cacherait l'autre, à taille fixe. L'adresse et le prénom
+  /// exposent leurs deux textes sur iOS 27.2 : ils ne sont ici qu'au cas où un autre iOS ne le ferait pas.
+  private static let titled = ["Version, ", "Adresse e-mail, ", "Prénom, "]
+
+  /// Marges d'une ligne (`kitchenRow()`), comprises dans le cadre d'un texte qui en occupe toute la largeur.
+  private static let rowMargins: CGFloat = 32
+
+  /// Hauteur qu'il faut au moins à ce texte en AX5, dans une ligne de largeur `row` : en dessous, il est rogné. Le
+  /// calcul tombe à 1 pt près sur les paragraphes d'iOS 27.2, hors marges verticales (16 pt). Tolérance : 10 %, et au
+  /// plus une demi-ligne, pour qu'une ligne perdue dans un long paragraphe se voie.
+  private static func minimumHeight(_ text: TextMeasures.Text, row: CGFloat) -> CGFloat {
+    let width = min(text.size.width, row - rowMargins)
+    let style = { (label: String) -> UIFont.TextStyle in
+      footnotes.contains { label.hasPrefix($0) } ? .footnote : .body
+    }
+    var needed = height(text.label, style(text.label), width: width)
+    if let title = titled.first(where: text.label.hasPrefix) {
+      let name = String(title.dropLast(2))
+      needed =
+        height(name, style(name), width: width)
+        + height(String(text.label.dropFirst(title.count)), .body, width: width)
+    }
+    return (needed - min(needed * 0.1, height("A", style(text.label), width: width) / 2)).rounded(.down)
+  }
+
+  private static func height(_ text: String, _ style: UIFont.TextStyle, width: CGFloat) -> CGFloat {
     let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
-    let font = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traits)
-    let bounds = (text as NSString).boundingRect(
+    let font = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
+    return (text as NSString).boundingRect(
       with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin],
-      attributes: [.font: font], context: nil)
-    return (bounds.height * 0.9).rounded(.down)
+      attributes: [.font: font], context: nil
+    ).height
   }
 }
 
@@ -86,16 +134,16 @@ extension ParcoursesUITestCase {
       if screen != .account { openAbout(app) }
       // L'écran poussé finit d'arriver : ses cadres bougent sinon.
       Thread.sleep(forTimeInterval: 1)
-      return measureTexts(in: app)
+      return measureTexts(in: app, list: screen.list)
     }
-    return TextGrowth(standard: measures[0], largest: measures[1])
+    return TextGrowth(screen, standard: measures[0], largest: measures[1])
   }
 
-  /// Parcourt la liste au premier plan, du haut vers le bas, et relève tous ses textes.
+  /// Parcourt la liste de l'écran, du haut vers le bas, et relève tous ses textes.
   @MainActor
-  private func measureTexts(in app: XCUIApplication) -> TextMeasures {
+  private func measureTexts(in app: XCUIApplication, list identifier: String) -> TextMeasures {
     var measures = TextMeasures()
-    let list = app.collectionViews.firstMatch
+    let list = app.collectionViews[identifier].firstMatch
     guard list.waitForExistence(timeout: 15) else { return measures }
     let screen = app.frame
     let top = app.navigationBars.firstMatch.frame.maxY
@@ -106,6 +154,7 @@ extension ParcoursesUITestCase {
         .withOffset(CGVector(dx: screen.midX, dy: top + (bottom - top) * share))
     }
     var previous: [String: CGRect] = [:]
+    var still = 0
     for step in 0..<60 {
       guard let root = try? list.snapshot() else { return measures }
       var seen: [String: CGRect] = [:]
@@ -119,8 +168,9 @@ extension ParcoursesUITestCase {
         measures.texts[key] = TextMeasures.Text(label: node.label, size: size)
       }
       if step == 0 { measures.firstScreen = Set(seen.keys) }
-      // Plus rien ne bouge : fin de la liste.
-      if seen == previous {
+      // Plus rien ne bouge après deux glissés de suite : fin de la liste. Un seul pourrait s'être perdu.
+      still = seen == previous ? still + 1 : 0
+      if still == 2 {
         measures.isComplete = !seen.isEmpty
         return measures
       }
@@ -132,11 +182,12 @@ extension ParcoursesUITestCase {
   }
 
   /// Éléments de texte les plus profonds : le texte d'un bouton plutôt que le bouton, dont la hauteur minimale ou le
-  /// pictogramme cacheraient un texte à taille fixe.
+  /// pictogramme cacheraient un texte à taille fixe. Tout élément qui a un libellé compte, quel que soit son type, sauf
+  /// les images et la barre de défilement, étroite.
   private static func deepestTexts(_ node: XCUIElementSnapshot) -> [XCUIElementSnapshot] {
     let inner = node.children.flatMap(deepestTexts)
     if !inner.isEmpty { return inner }
-    let isText = [.staticText, .button, .link].contains(node.elementType)
+    let isText = node.elementType == .other ? node.frame.width > 44 : node.elementType != .image
     return isText && !node.label.isEmpty ? [node] : []
   }
 }

@@ -110,8 +110,8 @@ Les audits à chaud des `List` Compte/À propos signalent « partially unsupport
 fait grandir les vues sans relancer l’app : ligne e-mail de 86 à 210,5 pt et paragraphe de confidentialité de 226,5 à
 1 705,5 pt (mesure du 14 décembre). Les cellules sont recréées pendant la transition. L’exception d’audit posée
 alors pour iOS 27 (règle « 1 ter ») est supprimée le 17 décembre 2026 : elle cachait aussi un texte coupé à une ligne.
-À la place, le test mesure lui-même tous les textes de ces écrans, à la taille normale puis en AX5, sur iOS 18 comme
-sur iOS 27 (`TextGrowth.swift`, voir `ios/README.md`). `testAccountTextsGrowAtLargestSize` reste.
+À la place, quand l’audit signale un texte de ces écrans, le test mesure lui-même tous ceux de leur liste, à la taille
+normale puis en AX5, sur iOS 18 comme sur iOS 27 (`TextGrowth.swift` ; limites dans `ios/README.md`). `testAccountTextsGrowAtLargestSize` reste.
 
 ### Compte Marché après retour sur iPhone (14 décembre)
 

@@ -552,10 +552,12 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       growth = known
     } else {
       growth = measureTextGrowth(texts)
-      Self.textGrowth[texts] = growth
+      // Un échec n'est pas gardé : un glissé perdu ne condamne pas les tests suivants.
+      if growth.failures.isEmpty { Self.textGrowth[texts] = growth }
       // La mesure a relancé l'app : la suite du parcours retrouve la sienne.
       app.launch()
     }
+    log("\(growth.count) texte(s) mesuré(s), \(growth.failures.count) échec(s)")
     for failure in growth.failures { log("échec : \(failure)") }
     return problems.compactMap { problem in
       let isCandidate = candidates.contains { $0.message == problem.message }
