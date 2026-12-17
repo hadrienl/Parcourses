@@ -102,6 +102,13 @@
           <p class="hint">Si cela se reproduit, <a href="mailto:parcourses@hadrien.eu">contactez-nous</a>.</p>
         </section>
 
+        <!-- Compte suspendu : ni code ni « Réessayer » ne servent. Le texte vient de flow.js ; le focus va au titre. -->
+        <section id="suspended" aria-labelledby="suspended-title" hidden>
+          <h2 id="suspended-title" tabindex="-1">Connexion impossible</h2>
+          <p id="suspended-text"></p>
+          <p class="hint">Si vous pensez que c’est une erreur, <a href="mailto:parcourses@hadrien.eu">contactez-nous</a>.</p>
+        </section>
+
         <!-- Service injoignable après un code accepté : on ne redemande pas de code. Le focus va au bouton. -->
         <section id="retry" aria-labelledby="retry-title" hidden>
           <h2 id="retry-title">Impossible de continuer pour l’instant</h2>

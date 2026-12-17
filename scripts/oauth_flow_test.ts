@@ -199,6 +199,9 @@ const descendants = (n: { children?: Node[] }): Node[] =>
 async function runPage(
   options: {
     refreshStatus?: number;
+    refreshPlan?: (number | "offline")[];
+    refreshBody?: unknown;
+    detailsBodyAt?: Record<number, unknown>;
     authorizationStatus?: number;
     otp?: { status: number; body: unknown } | "offline";
     verifyStatus?: number;
@@ -234,6 +237,7 @@ async function runPage(
         "consent",
         "refused",
         "retry",
+        "suspended",
         "deadline",
         "send-error",
       ]
@@ -279,6 +283,7 @@ async function runPage(
   }, now - 60000);
   const calls: string[] = [];
   let authorizationCalls = 0;
+  let refreshCalls = 0;
   const rpcs: { p_action: string; p_args: Record<string, unknown> }[] = [];
   const assigned: string[] = [];
   const intervals: (() => void)[] = [];
@@ -324,23 +329,30 @@ async function runPage(
     let status = 200;
     let body: unknown = {};
     if (path.startsWith("/auth/v1/token?grant_type=refresh_token")) {
-      status = options.refreshStatus ?? 200;
+      const refreshPlanned = options.refreshPlan?.[
+        Math.min(refreshCalls++, options.refreshPlan.length - 1)
+      ];
+      if (refreshPlanned === "offline") {
+        return Promise.reject(new TypeError("Failed to fetch"));
+      }
+      status = refreshPlanned ?? options.refreshStatus ?? 200;
       body = status === 200
         ? {
           access_token: "neuf",
           refresh_token: "suivant",
           user: { email: "cuisine@example.invalid" },
         }
-        : { msg: "Invalid Refresh Token" };
+        : options.refreshBody ?? { msg: "Invalid Refresh Token" };
     } else if (path === "/auth/v1/oauth/authorizations/auth1") {
       const plan = options.authorizationPlan;
-      const planned = plan?.[Math.min(authorizationCalls++, plan.length - 1)];
+      const callNo = authorizationCalls++;
+      const planned = plan?.[Math.min(callNo, plan.length - 1)];
       if (planned === "offline") {
         return Promise.reject(new TypeError("Failed to fetch"));
       }
       status = planned ?? options.authorizationStatus ?? 200;
       body = status === 200
-        ? options.detailsBody ?? {
+        ? options.detailsBodyAt?.[callNo] ?? options.detailsBody ?? {
           authorization_id: "auth1",
           redirect_uri: codex,
           client: { id: "c1", name: "codex" },
@@ -877,7 +889,7 @@ Deno.test("Describe : session, droit retiré, compte suspendu, 429 et 5xx", () =
     error_code: "user_banned",
     msg: "User is banned",
   });
-  assertEquals(banned.kind, "other");
+  assertEquals(banned.kind, "suspended");
   assert(banned.message.includes("suspendu"), banned.message);
   assert(!banned.message.includes("code est faux"), banned.message);
   assertEquals(flow.describeError(rpc, 429, {}).kind, "unavailable");
@@ -1127,19 +1139,246 @@ Deno.test("Réponse 200 mal formée : message français, jamais d’erreur JavaS
   }
 });
 
-Deno.test("Compte suspendu : message dédié sous le champ du code, pas « code faux »", async () => {
+Deno.test("Compte suspendu au code : écran dédié, ni « code faux » ni formulaire seul", async () => {
   await runPage(
     {
       refreshStatus: 400,
       verifyStatus: 403,
       verifyErrorBody: { error_code: "user_banned", msg: "User is banned" },
     },
-    async ({ els, el }) => {
+    async (page) => {
+      page.el("code").value = "123456";
+      page.els.check.listeners.click();
+      await settle();
+      assertSuspendedScreen(page);
+    },
+  );
+});
+
+// ---- Suivi de #261 : reprise de session, redirection, session_not_found, compte suspendu -------------------------
+const BANNED = { error_code: "user_banned", msg: "User is banned" };
+function assertSuspendedScreen(
+  { els, focused, store }: {
+    els: Record<string, El>;
+    focused: string[];
+    store: MemoryStorage;
+  },
+) {
+  assertEquals(els.suspended.hidden, false);
+  assert(els["suspended-text"].textContent.includes("suspendu"));
+  assertEquals(
+    els["suspended-text"].textContent,
+    flow.describeError("/auth/v1/verify", 403, BANNED).message,
+    "une seule source",
+  );
+  assertEquals(
+    els.login.hidden,
+    true,
+    "formulaire d’adresse e-mail laissé seul",
+  );
+  assertEquals(els.consent.hidden, true);
+  assertEquals(els.retry.hidden, true);
+  assertEquals(store.getItem(flow.SESSION_KEY), null, "session enregistrée");
+  assertEquals(focused.at(-1), "suspended-title");
+  assertEquals(els.progress.hidden, true);
+  assertEquals(els["code-error"]?.textContent ?? "", "");
+}
+
+for (
+  const [name, plan, text] of [
+    ["coupure réseau", ["offline", 200], "injoignable"],
+    ["erreur 503", [503, 200], "indisponible"],
+    ["limite 429", [429, 200], "Trop de tentatives"],
+  ] as const
+) {
+  Deno.test(`Reprise de session, ${name} : session gardée, Réessayer sans nouveau code`, async () => {
+    await runPage(
+      { refreshPlan: [...plan], calendars: CALENDARS },
+      async ({ els, calls, store, focused }) => {
+        assertEquals(els.retry.hidden, false);
+        assertEquals(
+          els.login.hidden,
+          true,
+          "formulaire e-mail encore affiché",
+        );
+        assertEquals(els.consent.hidden, true);
+        assert(
+          els["retry-text"].textContent.includes(text),
+          els["retry-text"].textContent,
+        );
+        assertEquals(focused.at(-1), "retry-button");
+        assert(
+          store.getItem(flow.SESSION_KEY),
+          "session effacée sur une panne",
+        );
+        assertEquals(
+          JSON.parse(store.getItem(flow.SESSION_KEY)!).refresh_token,
+          "ancien",
+        );
+        els["retry-button"].listeners.click();
+        await settle();
+        assertEquals(els.retry.hidden, true);
+        assertEquals(els.consent.hidden, false);
+        assert(!calls.some((c) => c.includes("/otp") || c.includes("/verify")));
+        assertEquals(
+          calls.filter((c) => c.includes("grant_type=refresh_token")).length,
+          2,
+        );
+      },
+    );
+  });
+}
+
+Deno.test("Reprise de session : seul un vrai refus (4xx hors 429) efface la session", async () => {
+  for (const status of [400, 401, 403]) {
+    await runPage({ refreshStatus: status }, ({ els, store }) => {
+      assertEquals(store.getItem(flow.SESSION_KEY), null, `refus ${status}`);
+      assertEquals(
+        els.login?.hidden ?? false,
+        false,
+        "formulaire e-mail masqué",
+      );
+      assertEquals(els.retry?.hidden ?? true, true);
+    });
+  }
+});
+
+Deno.test("Réessayer la reprise : nouvel échec, l’écran reste ; refus, retour à l’identification ; session trop vieille, idem", async () => {
+  await runPage({ refreshPlan: [503, 503, 200] }, async ({ els }) => {
+    els["retry-button"].listeners.click();
+    await settle();
+    assertEquals(els.retry.hidden, false);
+    assertEquals(els["retry-button"].disabled, false);
+    els["retry-button"].listeners.click();
+    await settle();
+    assertEquals(els.retry.hidden, true);
+  });
+  await runPage(
+    { refreshPlan: [503, 400] },
+    async ({ els, store, focused }) => {
+      els["retry-button"].listeners.click();
+      await settle();
+      assertEquals(els.login.hidden, false);
+      assertEquals(els.retry.hidden, true);
+      assertEquals(store.getItem(flow.SESSION_KEY), null);
+      assert(els["send-error"].textContent.includes("session a expiré"));
+      assertEquals(focused.at(-1), "email");
+    },
+  );
+  await runPage({ refreshPlan: ["offline"] }, async ({ els, tick }) => {
+    tick(31 * 60000);
+    els["retry-button"].listeners.click();
+    await settle();
+    assertEquals(els.login.hidden, false);
+    assertEquals(els.retry.hidden, true);
+    assert(els["send-error"].textContent.includes("session a expiré"));
+  });
+});
+
+Deno.test("Redirection directe : écran « Réessayer » et formulaire masqués avant le départ", async () => {
+  const redirect = {
+    redirect_url: "https://claude.ai/api/mcp/auth_callback?code=y",
+  };
+  // Reprise : l'autorisation est déjà traitée, retour immédiat.
+  await runPage({ detailsBody: redirect }, ({ els, assigned }) => {
+    assertEquals(assigned, [redirect.redirect_url]);
+    assertEquals(els.login.hidden, true);
+    assertEquals(els.retry.hidden, true);
+  });
+  // Après « Réessayer » : l'écran d'erreur ne reste pas affiché pendant la redirection.
+  await runPage(
+    { authorizationPlan: [503, 200], detailsBodyAt: { 1: redirect } },
+    async ({ els, assigned }) => {
+      assertEquals(els.retry.hidden, false);
+      els["retry-button"].listeners.click();
+      await settle();
+      assertEquals(assigned, [redirect.redirect_url]);
+      assertEquals(els.retry.hidden, true);
+      assertEquals(els.login.hidden, true);
+    },
+  );
+});
+
+Deno.test("403 session_not_found : session perdue (identification), jamais « demande refusée » ni droit retiré", async () => {
+  for (const code of ["session_not_found", "session_expired"]) {
+    const body = {
+      error_code: code,
+      msg: "Session from session_id claim in JWT does not exist",
+    };
+    assertEquals(
+      flow.describeError("/auth/v1/oauth/authorizations/a", 403, body).kind,
+      "session",
+    );
+    assertEquals(
+      flow.describeError("/rest/v1/rpc/menus_execute", 403, body, "agent_grant")
+        .kind,
+      "session",
+    );
+    assertEquals(
+      flow.describeError(
+        "/rest/v1/rpc/menus_execute",
+        403,
+        body,
+        "calendars_list",
+      ).kind,
+      "session",
+    );
+  }
+  // Toujours un refus de la demande pour un 403 sans code de session, et un droit retiré pour agent_grant.
+  assertEquals(
+    flow.describeError("/auth/v1/oauth/authorizations/a", 403, {
+      error_code: "validation_failed",
+    }).kind,
+    "authorization",
+  );
+  assertEquals(
+    flow.describeError("/rest/v1/rpc/menus_execute", 403, {}, "agent_grant")
+      .kind,
+    "other",
+  );
+  await runPage(
+    {
+      refreshStatus: 400,
+      authorizationStatus: 403,
+      authorizationBody: { error_code: "session_not_found", msg: "x" },
+    },
+    async ({ els, el, store, focused }) => {
       el("code").value = "123456";
       els.check.listeners.click();
       await settle();
-      assert(els["code-error"].textContent.includes("suspendu"));
-      assert(!els["code-error"].textContent.includes("faux"));
+      assertEquals(els.refused.hidden, true);
+      assertEquals(els.login.hidden, false);
+      assertEquals(store.getItem(flow.SESSION_KEY), null);
+      assertEquals(focused.at(-1), "email");
     },
   );
+});
+
+Deno.test("Compte suspendu à la reprise : session effacée, écran dédié, pas de formulaire seul", async () => {
+  await runPage(
+    { refreshStatus: 403, refreshBody: BANNED },
+    (page) => {
+      assertSuspendedScreen(page);
+    },
+  );
+  await runPage(
+    { refreshStatus: 400, refreshBody: BANNED },
+    (page) => {
+      assertSuspendedScreen(page);
+    },
+  );
+});
+
+Deno.test("Commentaires et HTML : plus de texte périmé, écran « compte suspendu » avec contact", async () => {
+  const js = await Deno.readTextFile("site/oauth/oauth.js");
+  assert(!js.includes("comme à la reprise"), "commentaire périmé");
+  assert(
+    !js.includes("en cas d'échec, retour au code e-mail"),
+    "commentaire périmé",
+  );
+  const html = await Deno.readTextFile("site/oauth/index.html");
+  const start = html.indexOf('<section id="suspended"');
+  const section = html.slice(start, html.indexOf("</section>", start));
+  assert(section.includes('href="mailto:parcourses@hadrien.eu"'));
+  assert(section.includes('id="suspended-text"'));
 });

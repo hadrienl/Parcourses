@@ -116,8 +116,10 @@
   const UNAVAILABLE = "Le service Parcourses est indisponible. Réessayez dans un instant.";
   const MALFORMED = "La réponse du service Parcourses est inattendue. Réessayez dans un instant.";
   const GENERIC = "La demande n’a pas abouti. Réessayez.";
+  // Session disparue côté serveur (déconnexion, révocation, durée dépassée) : 403 avec l'un de ces codes.
+  const SESSION_CODES = new Set(["session_not_found", "session_expired"]);
   const SESSION_LOST = "Votre session n’est plus valable. Recevez un nouveau code pour vous reconnecter.";
-  const SUSPENDED = "Ce compte est suspendu : il ne peut pas se connecter pour le moment. Contactez-nous si vous pensez que c’est une erreur.";
+  const SUSPENDED = "Ce compte est suspendu : il ne peut pas se connecter pour le moment.";
   const GRANT_REFUSED = "Vous n’avez plus le droit de partager l’un des calendriers cochés. Décochez-le ou rechargez la page, puis réessayez.";
   // Seule source de ce texte : l'écran « Cette demande n'est plus valable » l'affiche tel quel.
   const AUTHORIZATION_REFUSED =
@@ -126,7 +128,7 @@
   function describeError(path, status, data, action) {
     const where = String(path);
     const code = data?.error_code ?? "";
-    if (code === "user_banned") return { kind: "other", message: SUSPENDED };
+    if (code === "user_banned") return { kind: "suspended", message: SUSPENDED };
     if (where.startsWith("/auth/v1/otp")) {
       let message;
       if (status === 0) {
@@ -147,6 +149,8 @@
       return { kind: "unavailable", message: "Trop de tentatives pour le moment. Patientez un peu, puis réessayez." };
     }
     if (status >= 500) return { kind: "unavailable", message: UNAVAILABLE };
+    const dataRoute = where.startsWith(AUTHORIZATION_PATH) || where.startsWith("/rest/v1/rpc/");
+    if (dataRoute && SESSION_CODES.has(code)) return { kind: "session", message: SESSION_LOST };
     if (where.startsWith(AUTHORIZATION_PATH) && status >= 400) {
       if (status === 401 || code === "bad_jwt") return { kind: "session", message: SESSION_LOST };
       return { kind: "authorization", message: AUTHORIZATION_REFUSED };
