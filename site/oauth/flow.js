@@ -101,28 +101,61 @@
     return Math.floor(seconds / 60) + ":" +
       String(seconds % 60).padStart(2, "0");
   }
-  // Message d'une réponse en erreur de Supabase (status 0 : réseau injoignable). Pour l'envoi du code e-mail, message
-  // en français par code GoTrue (comme l'app, AccountLink.swift) ; ailleurs, le message du serveur comme auparavant.
-  function errorMessage(path, status, data) {
-    const detail = data?.msg || data?.message || data?.error_description || "";
-    if (!String(path).startsWith("/auth/v1/otp")) {
-      return detail || "La demande n’a pas abouti. Réessayez.";
-    }
+  // Erreur d'une réponse de Supabase (status 0 : réseau injoignable), toujours décrite en français : le texte du
+  // serveur (anglais, technique) n'est jamais affiché. Le type dit à la page quoi faire :
+  //  - "authorization" : la demande de l'agent (identifiant inconnu ou expiré, déjà traitée, origine refusée) est
+  //    inutilisable ; la personne est déjà connectée, un nouveau code ne servirait à rien : écran dédié ;
+  //  - "code" : code e-mail faux ou expiré ; "network" : service injoignable ; "other" : le reste.
+  // Codes de Supabase Auth (supabase/auth, internal/api/oauthserver/authorize.go) : oauth_authorization_not_found
+  // (introuvable, expirée, autre utilisateur, client inconnu : 404) ; validation_failed (déjà traitée, origine
+  // « unauthorized request origin » : 400) ; bad_jwt (403). Tout 4xx sur ces routes revient au même pour la personne.
+  const AUTHORIZATION_PATH = "/auth/v1/oauth/authorizations/";
+  const UNREACHABLE = "Le service Parcourses est injoignable. Vérifiez votre connexion, puis réessayez.";
+  const AUTHORIZATION_REFUSED =
+    "La demande de votre agent n’est plus valable ou a été refusée. Relancez la connexion depuis votre agent (ChatGPT, Claude ou Codex) : vous resterez connecté ici, sans nouveau code.";
+  function describeError(path, status, data) {
+    const where = String(path);
     const code = data?.error_code ?? "";
-    if (status === 0) {
-      return "Le code n’a pas pu être envoyé : le service Parcourses est injoignable. Vérifiez votre connexion, puis réessayez.";
+    if (where.startsWith("/auth/v1/otp")) {
+      let message;
+      if (status === 0) {
+        message = "Le code n’a pas pu être envoyé : le service Parcourses est injoignable. Vérifiez votre connexion, puis réessayez.";
+      } else if (code === "otp_disabled" || code === "signup_disabled" || code === "user_not_found") {
+        message = "Aucun compte Parcourses n’utilise cette adresse. Vérifiez la saisie, puis réessayez.";
+      } else if (code === "email_address_invalid" || code === "validation_failed" || code === "email_address_not_authorized") {
+        message = "Cette adresse ne semble pas valide. Vérifiez la saisie, puis réessayez.";
+      } else if (status === 429 || String(code).startsWith("over_")) {
+        message = "Trop de demandes de code pour le moment. Réessayez un peu plus tard, ou utilisez le dernier code reçu.";
+      } else {
+        message = "Le code n’a pas pu être envoyé. Réessayez.";
+      }
+      return { kind: status === 0 ? "network" : "other", message };
     }
-    if (code === "otp_disabled" || code === "signup_disabled" || code === "user_not_found") {
-      return "Aucun compte Parcourses n’utilise cette adresse. Vérifiez la saisie, puis réessayez.";
+    if (status === 0) return { kind: "network", message: UNREACHABLE };
+    if (where.startsWith(AUTHORIZATION_PATH) && status >= 400 && status < 500 && status !== 429) {
+      return { kind: "authorization", message: AUTHORIZATION_REFUSED };
     }
-    if (code === "email_address_invalid" || code === "validation_failed" || code === "email_address_not_authorized") {
-      return "Cette adresse ne semble pas valide. Vérifiez la saisie, puis réessayez.";
+    if (status === 429) {
+      return { kind: "other", message: "Trop de tentatives pour le moment. Patientez un peu, puis réessayez." };
     }
-    if (status === 429 || String(code).startsWith("over_")) {
-      return "Trop de demandes de code pour le moment. Réessayez un peu plus tard, ou utilisez le dernier code reçu.";
+    if (where.startsWith("/auth/v1/verify")) {
+      if (status >= 500) {
+        return { kind: "other", message: "Le service Parcourses est indisponible. Réessayez dans un instant." };
+      }
+      return { kind: "code", message: "Ce code est faux ou a expiré. Vérifiez-le, ou demandez un nouveau code." };
     }
-    return "Le code n’a pas pu être envoyé" + (detail ? " (" + detail + ")" : "") + ". Réessayez.";
+    if (where.startsWith("/auth/v1/token")) {
+      return { kind: "other", message: "Votre session a expiré. Recevez un nouveau code pour vous reconnecter." };
+    }
+    if (status >= 500) {
+      return { kind: "other", message: "Le service Parcourses est indisponible. Réessayez dans un instant." };
+    }
+    if (status === 401 || status === 403) {
+      return { kind: "other", message: "Votre session n’est plus valable. Utilisez « Changer de compte » pour vous reconnecter." };
+    }
+    return { kind: "other", message: "La demande n’a pas abouti. Réessayez." };
   }
+  const errorMessage = (path, status, data) => describeError(path, status, data).message;
   // Droits proposés pour un calendrier selon le rôle de l'utilisateur, le premier étant celui choisi par défaut.
   // L'écriture est proposée d'abord, mais seulement au propriétaire et aux éditeurs : un lecteur (ou un rôle inconnu)
   // ne peut accorder que la lecture. Le serveur recoupe de toute façon le consentement avec le rôle à chaque appel.
@@ -144,6 +177,7 @@
   globalThis.ParcoursesOAuthFlow = {
     calendarRights,
     errorMessage,
+    describeError,
     LOOPBACK_WINDOW_MS,
     SESSION_MAX_AGE_MS,
     SESSION_KEY,

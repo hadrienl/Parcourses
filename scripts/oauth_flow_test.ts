@@ -202,6 +202,9 @@ async function runPage(
     authorizationStatus?: number;
     otp?: { status: number; body: unknown } | "offline";
     verifyStatus?: number;
+    authorizationBody?: unknown;
+    consentStatus?: number;
+    consentBody?: unknown;
     calendars?: { id: string; name: string; role?: string }[];
   },
   check: (page: {
@@ -212,13 +215,16 @@ async function runPage(
     assigned: string[];
     store: MemoryStorage;
     tick: (ms: number) => void;
+    focused: string[];
   }) => Promise<void> | void,
 ) {
   const els: Record<string, El> = {};
+  const focused: string[] = [];
   const el = (id: string): El => {
     els[id] ??= {
       id,
-      hidden: ["verify", "consent", "deadline", "send-error"].includes(id),
+      hidden: ["verify", "consent", "refused", "deadline", "send-error"]
+        .includes(id),
       textContent: "",
       value: "",
       disabled: false,
@@ -237,7 +243,9 @@ async function runPage(
         }
       },
       // Focus déplacé par la page d'une étape à l'autre (accessibilité) ; sans effet ici.
-      focus() {},
+      focus() {
+        focused.push(id);
+      },
       querySelectorAll(sel: string) {
         return sel === "input:checked"
           ? descendants(this as { children?: Node[] }).filter((d) =>
@@ -318,7 +326,12 @@ async function runPage(
           client: { id: "c1", name: "codex" },
           scope: "openid",
         }
-        : { msg: "authorization not found" };
+        : options.authorizationBody ?? { msg: "authorization not found" };
+    } else if (path === "/auth/v1/oauth/authorizations/auth1/consent") {
+      status = options.consentStatus ?? 200;
+      body = status === 200
+        ? { redirect_url: "https://claude.ai/api/mcp/auth_callback?code=x" }
+        : options.consentBody ?? { msg: "authorization not found" };
     } else if (path === "/auth/v1/otp") {
       if (options.otp === "offline") {
         return Promise.reject(new TypeError("Failed to fetch"));
@@ -356,6 +369,7 @@ async function runPage(
       rpcs,
       assigned,
       store,
+      focused,
       tick: (ms) => {
         now += ms;
         intervals.at(-1)?.();
@@ -413,7 +427,8 @@ Deno.test("Page : session refusée par Supabase, retour au code e-mail", async (
 
 Deno.test("Page : erreur de consentement affichée, session conservée", async () => {
   await runPage({ authorizationStatus: 404 }, ({ els, store }) => {
-    assertEquals(els.status.textContent, "authorization not found");
+    assertEquals(els.refused.hidden, false);
+    assertEquals(els.status.textContent, "");
     assertEquals(
       JSON.parse(store.getItem(flow.SESSION_KEY)!).refresh_token,
       "suivant",
@@ -445,16 +460,10 @@ Deno.test("Envoi du code : messages en français selon la réponse de Supabase",
     }).startsWith("Trop de demandes de code pour le moment."),
   );
   assert(flow.errorMessage("/auth/v1/otp", 0, {}).includes("injoignable"));
+  // Le texte du serveur n'est plus jamais repris.
   assertEquals(
     flow.errorMessage("/auth/v1/otp", 500, { msg: "boom" }),
-    "Le code n’a pas pu être envoyé (boom). Réessayez.",
-  );
-  // Hors envoi du code : comportement inchangé.
-  assertEquals(
-    flow.errorMessage("/auth/v1/oauth/authorizations/a", 404, {
-      msg: "authorization not found",
-    }),
-    "authorization not found",
+    "Le code n’a pas pu être envoyé. Réessayez.",
   );
 });
 
@@ -545,7 +554,7 @@ Deno.test("Code accepté puis accord en erreur : message dans la ligne d’état
       el("code").value = "123456";
       els.check.listeners.click();
       await settle();
-      assertEquals(els.status.textContent, "authorization not found");
+      assertEquals(els.refused.hidden, false);
       assertEquals(els["code-error"]?.textContent ?? "", "");
       assertEquals(
         JSON.parse(store.getItem(flow.SESSION_KEY)!).refresh_token,
@@ -566,7 +575,7 @@ Deno.test("Code refusé : message sous le champ du code, ligne d’état inchang
       await settle();
       assertEquals(
         els["code-error"].textContent,
-        "Token has expired or is invalid",
+        "Ce code est faux ou a expiré. Vérifiez-le, ou demandez un nouveau code.",
       );
       assertEquals(els["code-error"].hidden, false);
       assertEquals(els.status.textContent, before);
@@ -645,4 +654,168 @@ Deno.test("Page : lecture seule choisie, accord sans écriture", async () => {
       writable: false,
     }]);
   });
+});
+
+// Réponses de Supabase Auth (supabase/auth, internal/api/oauthserver/authorize.go) : tout est refusé en français.
+const ENGLISH =
+  /[Tt]oken|authorization|origin|request|invalid|expired|not found|unauthorized|boom|JWT/;
+Deno.test("Erreurs : jamais de texte du serveur, type « authorization » pour la demande de l’agent", () => {
+  const refusals: [number, unknown][] = [
+    [404, {
+      error_code: "oauth_authorization_not_found",
+      msg: "authorization not found",
+    }],
+    [400, {
+      error_code: "validation_failed",
+      msg: "unauthorized request origin",
+    }],
+    [400, {
+      error_code: "validation_failed",
+      msg: "authorization request is no longer pending",
+    }],
+    [403, { error_code: "bad_jwt", msg: "authentication required" }],
+  ];
+  for (
+    const path of [
+      "/auth/v1/oauth/authorizations/a1",
+      "/auth/v1/oauth/authorizations/a1/consent",
+    ]
+  ) {
+    for (const [status, data] of refusals) {
+      const e = flow.describeError(path, status, data);
+      assertEquals(
+        e.kind,
+        "authorization",
+        `${status} ${JSON.stringify(data)}`,
+      );
+      assert(
+        e.message.includes("n’est plus valable ou a été refusée"),
+        e.message,
+      );
+      assert(
+        e.message.includes("Relancez la connexion depuis votre agent"),
+        e.message,
+      );
+      assert(!ENGLISH.test(e.message), e.message);
+    }
+  }
+  // Service en panne ou injoignable : ce n'est pas une demande refusée.
+  assertEquals(
+    flow.describeError("/auth/v1/oauth/authorizations/a1", 502, {}).kind,
+    "other",
+  );
+  assertEquals(
+    flow.describeError("/auth/v1/oauth/authorizations/a1", 0, {}).kind,
+    "network",
+  );
+  const cases: [string, number, unknown, string][] = [
+    ["/auth/v1/verify", 403, {
+      error_code: "otp_expired",
+      msg: "Token has expired or is invalid",
+    }, "code"],
+    ["/auth/v1/verify", 422, {
+      error_code: "validation_failed",
+      msg: "Invalid email format",
+    }, "code"],
+    ["/auth/v1/verify", 500, { msg: "boom" }, "other"],
+    ["/auth/v1/token?grant_type=refresh_token", 400, {
+      error_code: "refresh_token_not_found",
+      msg: "Invalid Refresh Token: Refresh Token Not Found",
+    }, "other"],
+    ["/rest/v1/rpc/menus_execute", 401, { message: "JWT expired" }, "other"],
+    ["/rest/v1/rpc/menus_execute", 400, { message: "invalid input" }, "other"],
+    ["/rest/v1/rpc/menus_execute", 500, { message: "boom" }, "other"],
+    ["/auth/v1/verify", 429, {
+      error_code: "over_request_rate_limit",
+      msg: "Too many",
+    }, "other"],
+    ["/auth/v1/verify", 0, {}, "network"],
+    ["/rest/v1/rpc/menus_execute", 0, {}, "network"],
+  ];
+  for (const [path, status, data, kind] of cases) {
+    const e = flow.describeError(path, status, data);
+    assertEquals(e.kind, kind, `${path} ${status}`);
+    assert(
+      e.message.length > 0 && !ENGLISH.test(e.message),
+      `${path} ${status} : ${e.message}`,
+    );
+  }
+});
+
+// Cas signalé : code e-mail valide, puis le serveur refuse la demande d'autorisation (origine refusée).
+const ORIGIN_REFUSED = {
+  error_code: "validation_failed",
+  msg: "unauthorized request origin",
+};
+function assertRefusedScreen(
+  { els, focused, store }: {
+    els: Record<string, El>;
+    focused: string[];
+    store: MemoryStorage;
+  },
+) {
+  assertEquals(els.refused.hidden, false);
+  assertEquals(
+    els.login.hidden,
+    true,
+    "formulaire d’identification encore visible",
+  );
+  assertEquals(els.verify.hidden, true, "champ du code encore visible");
+  assertEquals(els.consent.hidden, true);
+  assertEquals(els["code-error"]?.textContent ?? "", "");
+  assertEquals(els.status.textContent, "");
+  assert(
+    !ENGLISH.test(els.status.textContent + els["code-error"]?.textContent),
+  );
+  assertEquals(focused.at(-1), "refused-title", "le focus doit aller au titre");
+  assertEquals(els.progress.hidden, true, "étapes affichées");
+  assert(
+    store.getItem(flow.SESSION_KEY),
+    "session perdue : il faudrait un nouveau code",
+  );
+}
+Deno.test("Code valide puis demande refusée par le serveur : écran dédié, pas de retour au code", async () => {
+  await runPage(
+    {
+      refreshStatus: 400,
+      authorizationStatus: 400,
+      authorizationBody: ORIGIN_REFUSED,
+    },
+    async (page) => {
+      page.el("code").value = "123456";
+      page.els.check.listeners.click();
+      await settle();
+      assertRefusedScreen(page);
+      assertEquals(page.els.check.disabled, false);
+    },
+  );
+});
+Deno.test("Reprise de session puis demande expirée : même écran", async () => {
+  await runPage({
+    authorizationStatus: 404,
+    authorizationBody: {
+      error_code: "oauth_authorization_not_found",
+      msg: "authorization not found",
+    },
+  }, (page) => {
+    assertRefusedScreen(page);
+  });
+});
+Deno.test("Accord refusé par le serveur après affichage : même écran", async () => {
+  await runPage(
+    {
+      calendars: [{ id: "c1", name: "Famille", role: "owner" }],
+      consentStatus: 404,
+    },
+    async (page) => {
+      const box = (page.els.calendars.children as Node[])[0].querySelector(
+        "input",
+      )!;
+      box.checked = true;
+      page.els.approve.listeners.click();
+      await settle();
+      assertRefusedScreen(page);
+      assertEquals(page.assigned, []);
+    },
+  );
 });

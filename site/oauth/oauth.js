@@ -26,12 +26,14 @@
   if(from&&from!==document.body&&(!now||now===document.body)&&!from.closest('[hidden]'))from.focus();
  }
  const buttons=enabled=>document.querySelectorAll('button').forEach(b=>{b.disabled=!enabled||(expired&&b.id==='approve');});
+ // Erreur en français (le texte du serveur n'est jamais repris) ; le type dit quel écran afficher.
+ function failure(path,status,data) {const {kind,message}=flow.describeError(path,status,data),error=new Error(message);error.kind=kind;return error;}
  async function api(path,body,method=body?'POST':'GET') {
   let response;
   try{response=await fetch(url+path,{method,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});}
-  catch{throw new Error(flow.errorMessage(path,0,{}));}
+  catch{throw failure(path,0,{});}
   const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(flow.errorMessage(path,response.status,data));
+  if(!response.ok)throw failure(path,response.status,data);
   return data;
  }
  async function rpc(action,args={}) {return api('/rest/v1/rpc/menus_execute',{p_action:action,p_args:{...args,request_id:crypto.randomUUID()}});}
@@ -41,7 +43,14 @@
   if(requesting){return;}
   const from=document.activeElement;
   requesting=true;buttons(false);
-  try{await fn();}catch(e){showError(e.message);}finally{requesting=false;buttons(true);restoreFocus(from);}
+  try{await fn();}catch(e){if(e.kind==='authorization')refused();else showError(e.message);}finally{requesting=false;buttons(true);restoreFocus(from);}
+ }
+ // Demande de l'agent inutilisable alors que la personne est déjà connectée : un écran à part (et non l'étape du code,
+ // qui laisserait croire qu'il faut ressaisir un code). Le titre prend le focus et le lecteur d'écran le lit.
+ function refused() {
+  clearInterval(timer);token='';
+  q('login').hidden=true;q('consent').hidden=true;q('refused').hidden=false;
+  step(0);say('');announce('');q('refused-title').focus();
  }
  function signedIn(session) {token=session.access_token;email=session.user?.email||email;flow.saveSession(store,{...session,email},Date.now());q('account').textContent='Connecté avec '+(email||'votre compte Parcourses')+'.';}
  // Recalculé au clic : un onglet en arrière-plan peut retarder le minuteur.

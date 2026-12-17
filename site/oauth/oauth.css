@@ -186,3 +186,7 @@ body.oauth { display: flex; flex-direction: column; min-height: 100vh; min-heigh
   .alert::before { forced-color-adjust: none; background: CanvasText; color: Canvas; }
   .thread::after, .thread.at-2 li:nth-child(1)::before, .thread.at-3 li:nth-child(-n+2)::before { background: Highlight; }
 }
+
+/* Écran « demande de l'agent plus valable » : respiration entre le titre et les paragraphes. */
+#refused h2 { margin-top: 1.25rem; }
+#refused p { margin: 0 0 .75rem; }
