@@ -37,15 +37,31 @@ nonisolated final class TextMeasureTests: XCTestCase {
     XCTAssertGreaterThan(try measure([("Les articles que vous cochez.", 0xF3EDE4)], on: Self.night).ratio, 10)
   }
 
+  /// Vrais textes, aux deux échelles d'écran : à l'échelle 2, l'anticrénelage remplit le creux des petites lettres.
+  func testRealTextsAtBothScales() throws {
+    for scale: CGFloat in [2, 3] {
+      for text in [
+        "Vous pouvez effacer vos listes, vos visites et votre compte (adresse e-mail et prénom), sur cet appareil.",
+        "Seule votre position GPS n'est pas conservée : elle sert une seule fois à trouver le magasin où vous êtes.",
+        "© contributeurs OpenStreetMap (ODbL)",
+      ] {
+        let contrast = try measure([(text, Self.ink)], scale: scale)
+        XCTAssertEqual(contrast.ratio, 15.8, accuracy: 0.3, "\(text) à l'échelle \(scale)")
+      }
+      let pale = try measure([("Les articles que vous ", Self.ink), ("cochez", 0x9A938B)], scale: scale)
+      XCTAssertLessThan(pale.ratio, TextContrast.minimum)
+    }
+  }
+
   func testPaleTextInLightAndDark() throws {
     XCTAssertLessThan(try measure([("Les articles que vous cochez.", 0xB5AEA6)]).ratio, TextContrast.minimum)
     XCTAssertLessThan(
       try measure([("Les articles que vous cochez.", 0x5A544E)], on: Self.night).ratio, TextContrast.minimum)
   }
 
-  /// Un seul mot pâle, dans un long paragraphe, puis à peine visible.
+  /// Un seul mot pâle, dans un long paragraphe, puis presque de la couleur du fond.
   func testASinglePaleWordCounts() throws {
-    for pale: UInt32 in [0x9A938B, 0xF6F3EE] {
+    for pale: UInt32 in [0x9A938B, 0xF6F3EE, 0xFCFAF5, 0xFFFDF7] {
       let contrast = try measure([
         ("Les articles que vous cochez et les magasins où vous faites vos ", Self.ink), ("courses", pale),
         (" restent privés, sur cet appareil comme sur nos serveurs.", Self.ink),
@@ -91,10 +107,10 @@ nonisolated final class TextMeasureTests: XCTestCase {
 
   private func measure(
     _ runs: [(String, UInt32)], on background: UInt32 = paper, origin: CGPoint = CGPoint(x: 16, y: 12),
-    behind: (CGRect) -> Void = { _ in }
+    scale: CGFloat = 3, behind: (CGRect) -> Void = { _ in }
   ) throws -> TextContrast {
     let format = UIGraphicsImageRendererFormat()
-    format.scale = 3
+    format.scale = scale
     format.preferredRange = .standard
     let rect = CGRect(x: 0, y: 0, width: 372, height: 120)
     let text = NSMutableAttributedString()
@@ -108,7 +124,7 @@ nonisolated final class TextMeasureTests: XCTestCase {
       behind(rect)
       text.draw(in: CGRect(origin: origin, size: CGSize(width: 340, height: 100)))
     }
-    return try TextContrast(XCTUnwrap(image.cgImage), em: 51)
+    return try TextContrast(XCTUnwrap(image.cgImage), em: 17 * scale)
   }
 
   private static func color(_ hex: UInt32) -> UIColor {

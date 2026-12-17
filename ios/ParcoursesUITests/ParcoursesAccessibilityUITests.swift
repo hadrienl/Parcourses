@@ -583,7 +583,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       let verdict: String
       do {
         let (label, contrast) = try measureContrast(
-          of: problem.element, in: app, list: list, largestSize: state.launchedAtLargestSize)
+          of: problem.element, in: app, list: list, largestSize: state.launchedAtLargestSize,
+          reported: (problem.type, problem.identifier, problem.size))
         verdict = "« \(label) » : \(contrast.summary)"
         if contrast.ratio >= TextContrast.minimum {
           NSLog("%@", "AUDIT-CONTRASTE[\(screen)] levé par la mesure : \(verdict) — \(problem.message)")

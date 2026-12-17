@@ -45,16 +45,19 @@ nonisolated struct TextContrast {
       throw Unreliable(description: "pas de fond uni")
     }
     let background = fond.key
-    let isInk = pixels.map { Self.distance($0, background) > Self.tolerance }
+    // Le moindre écart avec le fond compte : un mot presque de sa couleur doit être vu, et jugé trop pâle.
+    let isInk = pixels.map { $0 != background }
     let ratios = Dictionary(uniqueKeysWithValues: counts.keys.map { ($0, Self.ratio($0, background)) })
 
-    // Côté du plus grand carré plein : un trait de lettre est fin. Un second fond, une image ou un dégradé ne l'est pas.
+    // Côté du plus grand carré d'une même couleur : un trait de lettre est fin. Un second fond ou un dégradé ne l'est
+    // pas. L'anticrénelage, qui remplit le creux des petites lettres, change de couleur à chaque pixel.
     var squares = [Int](repeating: 0, count: pixels.count)
     var largest = 0
     for index in pixels.indices where isInk[index] {
-      let isInside = index >= width && index % width > 0
-      squares[index] =
-        isInside ? 1 + min(squares[index - 1], squares[index - width], squares[index - width - 1]) : 1
+      let isFlat =
+        index >= width && index % width > 0 && Self.distance(pixels[index], pixels[index - 1]) <= Self.tolerance
+        && Self.distance(pixels[index], pixels[index - width]) <= Self.tolerance
+      squares[index] = isFlat ? 1 + min(squares[index - 1], squares[index - width], squares[index - width - 1]) : 1
       largest = max(largest, squares[index])
     }
     guard Double(largest) <= em * Self.thickestStroke else {
@@ -69,12 +72,14 @@ nonisolated struct TextContrast {
       var glyph = [start]
       isSeen[start] = true
       var next = 0
+      var (left, right, top, bottom) = (width, 0, height, 0)
       while next < glyph.count {
         let (x, y) = (glyph[next] % width, glyph[next] / width)
         next += 1
         guard x > 0, y > 0, x < width - 1, y < height - 1 else {
           throw Unreliable(description: "texte coupé ou recouvert au bord du cadre")
         }
+        (left, right, top, bottom) = (min(left, x), max(right, x), min(top, y), max(bottom, y))
         for dy in -1...1 {
           for dx in -1...1 {
             let neighbour = (y + dy) * width + x + dx
@@ -83,6 +88,9 @@ nonisolated struct TextContrast {
             glyph.append(neighbour)
           }
         }
+      }
+      guard Double(max(right - left, bottom - top)) <= em * Self.largestGlyph else {
+        throw Unreliable(description: "forme de \(right - left) × \(bottom - top) px : image ou filet")
       }
       glyphs += 1
       // Cœur du trait : les pixels les plus éloignés du fond ; l'anticrénelage est entre les deux. Le dixième le plus
@@ -98,8 +106,10 @@ nonisolated struct TextContrast {
     self.glyphs = glyphs
   }
 
-  /// Écart par composante au-delà duquel un pixel n'est plus du fond.
+  /// Écart par composante, entre deux pixels voisins, d'un aplat ou d'un dégradé.
   private static let tolerance = 3
+  /// Plus grande forme admise, en part de la taille de police : quelques lettres qui se touchent.
+  private static let largestGlyph = 3.0
   /// Trait le plus épais admis, en part de la taille de police : 0,09 pour le texte courant, 0,15 en gras.
   private static let thickestStroke = 0.3
 
@@ -133,12 +143,17 @@ extension ParcoursesUITestCase {
   /// cette liste, s'il n'est pas entièrement visible, ou si l'écran bouge pendant la capture.
   @MainActor
   func measureContrast(
-    of element: XCUIElement?, in app: XCUIApplication, list: String, largestSize: Bool
+    of element: XCUIElement?, in app: XCUIApplication, list: String, largestSize: Bool,
+    reported: (type: XCUIElement.ElementType?, identifier: String, size: CGSize)
   ) throws -> (label: String, contrast: TextContrast) {
     guard let element else { throw TextContrast.Unreliable(description: "aucun élément désigné") }
     var moved = TextContrast.Unreliable(description: "l'écran bouge")
     for _ in 0..<3 {
       let text = try element.snapshot()
+      // L'élément est relu après l'audit : ce doit être celui du signalement.
+      guard text.elementType == reported.type, text.identifier == reported.identifier,
+        abs(text.frame.width - reported.size.width) <= 1, abs(text.frame.height - reported.size.height) <= 1
+      else { throw TextContrast.Unreliable(description: "ce n'est plus l'élément signalé") }
       let before = try app.snapshot()
       let shot = XCUIScreen.main.screenshot().image
       let after = try app.snapshot()
