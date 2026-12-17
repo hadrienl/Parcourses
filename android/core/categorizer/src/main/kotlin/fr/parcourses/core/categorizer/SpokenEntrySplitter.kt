@@ -139,7 +139,7 @@ class SpokenEntrySplitter(
     /**
      * Longueur de la formule d'appel en [i] ; 0 sinon. Besoin (« il me faut ») ou verbe, avec ce qui l'entoure (« tu
      * peux m'ajouter », « achète-moi »), l'un après l'autre (« il faut que j'achète »). Suivie de « pas », ce n'est pas
-     * une demande (« faut pas de lait »).
+     * une demande (« faut pas de lait ») ; « faut pas mal de lait » en est une.
      */
     private fun openerLength(
         tokens: List<SpokenToken>,
@@ -150,10 +150,17 @@ class SpokenEntrySplitter(
         while (true) {
             val need = tokens.phraseLength(needs, stop, end)
             val length = if (need > 0) need else verbLength(tokens, stop, end)
-            if (length == 0) return if (stop < end && tokens[stop].norm in rules.negations) 0 else stop - i
+            if (length == 0) return if (isNegation(tokens, stop, end)) 0 else stop - i
             stop += length
         }
     }
+
+    /** « pas » en [i], sauf dans un article (« pas mal de »). */
+    private fun isNegation(
+        tokens: List<SpokenToken>,
+        i: Int,
+        end: Int,
+    ): Boolean = i < end && tokens[i].norm in rules.negations && tokens.phraseLength(articles, i, end) == 0
 
     /** « ajoute », « tu peux m'ajouter », « achète-moi » ; 0 sans verbe. */
     private fun verbLength(

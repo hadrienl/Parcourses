@@ -71,7 +71,8 @@ Un test de la référence retire chaque mot des listes, un par un, et échoue si
 | « trois quarts de baguette » | `trois quarts de baguette` | un quart ne se calcule que devant une mesure |
 | « du lait et du pain merci » / « des chocolats Merci » | formule retirée / marque gardée | la majuscule en cours de phrase |
 
-Limites connues : « œufs 12 lait 2 l » donne `œufs` et `12 lait 2 l`, car un nombre sans unité peut aussi ouvrir
+Limites connues : un adjectif employé comme produit (« pâtes 500 g râpé ») rejoint le nom qui précède ;
+« du pain faut pas de lait » et « du post-it note du lait » donnent un seul article ; « œufs 12 lait 2 l » donne `œufs` et `12 lait 2 l`, car un nombre sans unité peut aussi ouvrir
 l'article suivant (« pain 3 yaourts 500 g ») ; « jus, euh, orange » donne deux articles ; « la vache qui rit », sans majuscule ou en début
 de phrase, perd son « la » si le libellé n'est pas connu ; « 1 664 bière », avec une espace, sera lu « 1 » par la
 saisie rapide ; « deux-trois pommes », avec un trait d'union, reste tel quel.

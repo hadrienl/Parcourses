@@ -390,6 +390,38 @@
         "lait",
         "2 l jus beurre 250 g"
       ]
+    },
+    {
+      "name": "adjectif après la quantité : moulu",
+      "input": {
+        "text": "café 250 g moulu et du sucre",
+        "knownLabels": []
+      },
+      "expected": [
+        "250 g café moulu",
+        "sucre"
+      ]
+    },
+    {
+      "name": "adjectif après la quantité : gazeuse, au pluriel",
+      "input": {
+        "text": "eau 6 bouteilles gazeuses pain 2 paquets",
+        "knownLabels": []
+      },
+      "expected": [
+        "6 bouteilles eau gazeuses",
+        "2 paquets pain"
+      ]
+    },
+    {
+      "name": "adjectif après la quantité : gazeux",
+      "input": {
+        "text": "soda 2 l gazeux",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l soda gazeux"
+      ]
     }
   ]
 }

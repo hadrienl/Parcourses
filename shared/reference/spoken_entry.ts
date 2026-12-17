@@ -592,7 +592,7 @@ export class SpokenEntrySplitter {
   /**
    * Longueur de la formule d'appel en `i` ; 0 sinon. Besoin (« il me faut ») ou verbe, avec ce qui
    * l'entoure (« tu peux m'ajouter », « achète-moi »), l'un après l'autre (« il faut que j'achète »).
-   * Suivie de « pas », ce n'est pas une demande (« faut pas de lait »).
+   * Suivie de « pas », ce n'est pas une demande (« faut pas de lait ») ; « faut pas mal de lait » en est une.
    */
   private openerAt(tokens: Token[], i: number, end = tokens.length): number {
     let stop = i;
@@ -605,12 +605,18 @@ export class SpokenEntrySplitter {
           next += prefix;
         }
         const verb = phraseAt(this.verbs, tokens, next, end);
-        if (verb === 0) return stop < end && this.negations.has(tokens[stop].norm) ? 0 : stop - i;
+        if (verb === 0) return this.isNegation(tokens, stop, end) ? 0 : stop - i;
         next += verb;
         next += phraseAt(this.verbSuffixes, tokens, next, end);
       }
       stop = next;
     }
+  }
+
+  /** « pas » en `i`, sauf dans un article (« pas mal de »). */
+  private isNegation(tokens: Token[], i: number, end: number): boolean {
+    return i < end && this.negations.has(tokens[i].norm) &&
+      phraseAt(this.articles, tokens, i, end) === 0;
   }
 
   /** Bornes des articles d'un morceau : sur « et », « puis », une nouvelle formule d'appel, ou un article. */

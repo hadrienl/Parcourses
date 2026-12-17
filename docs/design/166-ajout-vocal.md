@@ -207,18 +207,18 @@ Nouvelle fonction de modèle `submit(entries:)` (iOS `ListDetailModel` / `Shoppi
 `addItem`, sous le verrou d'écriture existant (`writes` sur Android). Une seule annonce d'accessibilité à la fin.
 Une transaction par article suffit (l'outbox est déjà atomique par article) ; la synchro est réveillée une fois.
 
-**Fusion avec la liste, à traiter dans les lots 3 et 4.** `entryMergeTarget` (`shared/reference/quantity.ts`) ne
-compare que `normalizedName` : la nouvelle quantité **remplace** l'ancienne. Or le découpage garde exprès deux saisies
-pour « un kilo de pommes et trois pommes » : la seconde effacerait le kilo. Même risque entre « pâtes » et « pâté »,
-dont la forme normalisée est la même. Règle à adopter pour `submit(entries:)` :
+**Fusion avec la liste.** Le découpage garde exprès deux saisies pour « un kilo de pommes et trois pommes » ; la
+seconde ne doit pas effacer le kilo, ni « pâté » viser « pâtes ». Règles :
 
-1. les saisies d'une même phrase ne fusionnent jamais entre elles : la cible se cherche parmi les articles présents
-   **avant** la phrase, et un article ne sert de cible qu'une fois ;
-2. la cible doit avoir le même nom **accents compris** (clé de doublon du découpage) ;
-3. la quantité n'est remplacée que si l'article n'en a pas ou si elle a la **même unité** ; sinon, on ajoute un article.
-
-La saisie au clavier a déjà le même défaut (« 1 kg pommes », puis « 3 pommes »). Appliquer les règles 2 et 3 à
-`entryMergeTarget` lui-même, avec ses vecteurs `quantity/005`, corrigerait les deux ; c'est la solution conseillée.
+1. **À faire dans les lots 3 et 4**, pour `submit(entries:)` : les saisies d'une même phrase ne fusionnent jamais
+   entre elles ; la cible se cherche parmi les articles présents **avant** la phrase, et un article ne sert de cible
+   qu'une fois.
+2. **Fait** dans `entryMergeTarget` (`shared/reference/quantity.ts`, vecteurs `quantity/005`), donc aussi pour la
+   saisie au clavier : la cible a le même nom **accents compris** (`normalizeAccented` : casse, pluriel et mots vides
+   ignorés, quantités du libellé gardées). Une saisie sans accent (« 2 creme ») vise le seul nom de la liste qui n'en
+   diffère que par les accents ; s'il y en a deux (« pâtes », « pâté »), on ajoute un article.
+3. **Fait** aussi : la quantité n'est remplacée que si l'article n'en a pas, ou une quantité vide, ou la **même unité**
+   (« kilo » vaut « kg », « centilitre » vaut « cl ») ; sinon, on ajoute un article.
 
 ## 7. Interface
 

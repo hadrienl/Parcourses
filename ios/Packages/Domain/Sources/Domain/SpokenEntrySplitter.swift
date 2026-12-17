@@ -143,7 +143,7 @@ extension SpokenEntrySplitter {
 
   /// Longueur de la formule d'appel en `i` ; 0 sinon. Besoin (« il me faut ») ou verbe, avec ce qui l'entoure (« tu
   /// peux m'ajouter », « achète-moi »), l'un après l'autre (« il faut que j'achète »). Suivie de « pas », ce n'est pas
-  /// une demande (« faut pas de lait »).
+  /// une demande (« faut pas de lait ») ; « faut pas mal de lait » en est une.
   private func openerLength(_ tokens: [SpokenToken], _ i: Int, _ end: Int) -> Int {
     var stop = i
     while true {
@@ -155,12 +155,17 @@ extension SpokenEntrySplitter {
           next += prefix
         }
         let verb = tokens.phraseLength(verbs, at: next, end: end)
-        if verb == 0 { return stop < end && rules.negations.contains(tokens[stop].norm) ? 0 : stop - i }
+        if verb == 0 { return isNegation(tokens, stop, end) ? 0 : stop - i }
         next += verb
         next += tokens.phraseLength(verbSuffixes, at: next, end: end)
       }
       stop = next
     }
+  }
+
+  /// « pas » en `i`, sauf dans un article (« pas mal de »).
+  private func isNegation(_ tokens: [SpokenToken], _ i: Int, _ end: Int) -> Bool {
+    i < end && rules.negations.contains(tokens[i].norm) && tokens.phraseLength(articles, at: i, end: end) == 0
   }
 
   /// Bornes des articles d'un morceau : sur « et », « puis », une nouvelle formule d'appel, ou un article.

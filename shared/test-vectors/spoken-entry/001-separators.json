@@ -449,6 +449,16 @@
         "post-it note",
         "lait"
       ]
+    },
+    {
+      "name": "« faut pas mal de » : une demande",
+      "input": {
+        "text": "faut pas mal de lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait"
+      ]
     }
   ]
 }
