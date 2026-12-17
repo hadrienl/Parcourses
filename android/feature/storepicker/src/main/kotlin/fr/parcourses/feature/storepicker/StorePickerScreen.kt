@@ -91,6 +91,8 @@ fun StorePickerScreen(
             color = colors.desk,
             scroll = list,
             modifier = modifier,
+            // Pas de bande floutée en bas, comme `opaqueBottomBar` sur iOS : le texte dessous serait illisible.
+            bottomEdge = false,
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),

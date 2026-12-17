@@ -71,7 +71,8 @@ fun PaddingValues.withMargins(
  * [content] reçoit la place des barres, à donner en `contentPadding` à la liste de [scroll] : son premier et son
  * dernier élément se dégagent entièrement. [bottomBar] porte ses propres fonds (boutons, saisie) et réserve
  * [floatingBarInsets] ; avec [bottomFloats] à faux, la bande est pleine sur toute sa hauteur, pour un texte posé à même
- * l'écran.
+ * l'écran. Avec [bottomEdge] à faux, aucune bande en bas, comme `opaqueBottomBar` sur iOS (choix du magasin ;
+ * le mode courses attend un dock en verre d'un seul tenant) : le flou rendait illisible le texte qui passe dessous.
  *
  * Le focus du clavier s'arrête hors des barres ([BarsBringIntoView]). TalkBack, lui, tient pour visible un élément
  * caché par une barre : pendant l'exploration au toucher, le contenu reste entre les barres.
@@ -85,13 +86,14 @@ fun FloatingBarsScaffold(
     modifier: Modifier = Modifier,
     bottomBar: @Composable () -> Unit = {},
     bottomFloats: Boolean = true,
+    bottomEdge: Boolean = true,
     snackbarHost: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val backdrop = rememberBackdrop(color)
     val between = isTouchExploring()
     val above = rememberEdgePresence(scroll, ScreenEdge.Top, enabled = !between)
-    val below = rememberEdgePresence(scroll, ScreenEdge.Bottom, enabled = !between)
+    val below = rememberEdgePresence(scroll, ScreenEdge.Bottom, enabled = !between && bottomEdge)
     val insets = floatingBarInsets
     val covered = insets.union(WindowInsets.ime)
     Scaffold(
