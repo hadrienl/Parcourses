@@ -14,6 +14,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -165,24 +167,31 @@ internal fun Modifier.edgeStrip(
         if (shown > 0f) {
             val (solid, fade) = extent()
             val height = solid + fade
-            val area = IntSize(ceil(size.width).toInt(), ceil(height).toInt())
+            // Toute la bande est composée en petit, puis agrandie : elle n'a que des formes douces.
+            val small = Size(size.width / REDUCTION, height / REDUCTION)
+            val area = IntSize(ceil(small.width).toInt(), ceil(small.height).toInt())
             if (area.width <= 0 || area.height <= 0) return@drawBehind
             val top = if (edge == ScreenEdge.Top) 0f else size.height - height
             val material = backdrop.material
             if (material.blurred) {
                 val inContent = if (edge == ScreenEdge.Top) 0f else backdrop.layer.size.height - height
                 blurred.clip = true
-                blurred.renderEffect = blurEffect(BLUR.toPx())
-                blurred.record(area) { translate(top = -inContent) { drawLayer(backdrop.layer) } }
+                blurred.renderEffect = blurEffect(BLUR.toPx() / REDUCTION)
+                blurred.record(area) {
+                    drawRect(material.color)
+                    scale(1f / REDUCTION, pivot = Offset.Zero) {
+                        translate(top = -inContent) { drawLayer(backdrop.layer) }
+                    }
+                }
             }
             strip.compositingStrategy = CompositingStrategy.Offscreen
             strip.alpha = shown
             strip.record(area) {
                 if (material.blurred) drawLayer(blurred)
                 drawRect(material.color, alpha = material.tint)
-                drawRect(edgeMask(edge, solid, size), blendMode = BlendMode.DstIn)
+                drawRect(edgeMask(edge, solid / REDUCTION, small), blendMode = BlendMode.DstIn)
             }
-            translate(top = top) { drawLayer(strip) }
+            translate(top = top) { scale(REDUCTION, pivot = Offset.Zero) { drawLayer(strip) } }
         }
     }
 }
@@ -214,4 +223,7 @@ private fun edgeMask(
 
 private val FADE_CURVE = listOf(0f to 1f, 0.25f to 0.84f, 0.5f to 0.5f, 0.75f to 0.16f, 1f to 0f)
 private val BLUR = 20.dp
+
+/** Les bandes sont calculées sur une image réduite d'autant dans chaque sens : même aspect, bien moins de travail. */
+private const val REDUCTION = 4f
 private const val PRESENCE_MS = 150
