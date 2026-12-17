@@ -96,4 +96,38 @@ public struct LabelNormalizer: Sendable {
     let suffix = String(String.UnicodeScalarView(scalars[i...]))
     return suffix.isEmpty || rules.units.contains(suffix)
   }
+
+  /// Nom d'un article à la casse, au pluriel et aux mots vides près, **accents gardés** (#166) : « pâte » et « pâté »
+  /// restent distincts. Contrairement à `normalize`, les quantités du libellé restent aussi (« coca 33cl » n'est pas
+  /// « coca 1,5l »). Un mot vide accentué est gardé (« dés » n'est pas « des »), sauf « à ». Un libellé sans aucun mot
+  /// (émoji) est rendu tel quel, sans ses blancs de bord.
+  public func normalizeAccented(_ raw: String) -> String {
+    var text = raw.lowercased(with: Locale(identifier: "en_US_POSIX"))
+    for (from, to) in ligatures { text = text.replacingOccurrences(of: from, with: to, options: .literal) }
+    let isMark = { (s: Unicode.Scalar) in (0x0300...0x036F).contains(s.value) }
+    let isLetter = { (s: Unicode.Scalar) in ("a"..."z").contains(s) || ("0"..."9").contains(s) }
+    let words = text.decomposedStringWithCanonicalMapping.unicodeScalars
+      .split { !isLetter($0) && !isMark($0) }
+      .compactMap { word -> String? in
+        // Chaque lettre avec ses accents ; un accent sans lettre est ignoré.
+        var letters: [[Unicode.Scalar]] = []
+        for scalar in word {
+          if isLetter(scalar) {
+            letters.append([scalar])
+          } else if !letters.isEmpty {
+            letters[letters.count - 1].append(scalar)
+          }
+        }
+        let base = Array(letters.map { $0[0] })
+        let plain = String(String.UnicodeScalarView(base))
+        if plain.isEmpty { return nil }
+        if rules.stopwords.contains(plain) && (letters.allSatisfy { $0.count == 1 } || plain == "a") { return nil }
+        // Le singulier se calcule sans accent ; ce qu'il garde du mot reprend les siens.
+        let stem = Array(singularize(plain).unicodeScalars)
+        let kept = zip(stem, base).prefix { $0 == $1 }.count
+        return String(String.UnicodeScalarView(letters.prefix(kept).joined() + stem.dropFirst(kept)))
+      }
+    if words.isEmpty { return raw.trimmingCharacters(in: .whitespacesAndNewlines) }
+    return words.joined(separator: " ").precomposedStringWithCanonicalMapping
+  }
 }

@@ -344,6 +344,8 @@ struct AnalyzedEntry: Equatable {
 struct EntryAnalyzer {
   private let parser: QuickEntryParser
   private let classifier: CategoryClassifier
+  /// Normaliseur du classifieur, pour comparer des libellés avec les mêmes règles.
+  var normalizer: LabelNormalizer { classifier.normalizer }
 
   init() throws {
     parser = try QuickEntryParser()

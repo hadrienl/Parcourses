@@ -173,6 +173,27 @@ class ShoppingItemEditTest : ShoppingTest() {
             assertEquals(order, state.labels())
         }
 
+    /** Autre unité : un second article, la première quantité est gardée (#166). */
+    @Test
+    fun anEntryWithAnotherUnitIsAdded() =
+        runTest(main) {
+            val (listId, items) = groceries()
+            val model = model(listId)
+            started(model)
+
+            model.input.setTextAndPlaceCursorAtEnd("1 kg pommes")
+            model.submit()
+            runCurrent()
+            model.input.setTextAndPlaceCursorAtEnd("3 pommes")
+            model.submit()
+            runCurrent()
+
+            val stored = lists.items(listId)
+            assertEquals(4, stored.size)
+            assertEquals("1 kg", stored.first { it.id == items[2].id }.quantity)
+            assertEquals("3", stored.last().quantity)
+        }
+
     @Test
     fun aNotFoundItemIsAValidTarget() =
         runTest(main) {

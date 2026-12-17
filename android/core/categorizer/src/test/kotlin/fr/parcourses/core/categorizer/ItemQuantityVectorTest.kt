@@ -16,6 +16,8 @@ import java.io.File
 
 // Vecteurs de shared/test-vectors/quantity/ (#110), lus directement dans le dépôt, sans copie.
 class ItemQuantityVectorTest {
+    private val normalizer = LabelNormalizer()
+
     private val dir =
         File(
             requireNotNull(System.getProperty("parcourses.quantityVectors")) { "parcourses.quantityVectors absent" },
@@ -108,13 +110,15 @@ class ItemQuantityVectorTest {
                 val item = it.jsonObject
                 QuantityItem(
                     id = item.getValue("id").jsonPrimitive.content,
-                    normalizedName = item.getValue("normalizedName").jsonPrimitive.content,
+                    label = item.getValue("label").jsonPrimitive.content,
+                    quantity = item.string("quantity"),
                     checked = item.getValue("checked").jsonPrimitive.boolean,
                 )
             }
         return ItemQuantity.entryMergeTarget(
-            QuantityEntry(entry.getValue("normalizedName").jsonPrimitive.content, entry.string("quantity")),
+            QuantityEntry(entry.getValue("label").jsonPrimitive.content, entry.string("quantity")),
             items,
+            normalizer,
         )
     }
 

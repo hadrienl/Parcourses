@@ -71,6 +71,13 @@ struct ItemEdit: Equatable {
   }
 }
 
+extension ListItem {
+  /// Article vu par la règle de fusion de la saisie rapide (`ItemQuantity.entryMergeTarget`).
+  var mergeCandidate: ItemQuantity.MergeCandidate<UUID> {
+    ItemQuantity.MergeCandidate(id: id, label: label, quantity: quantity, checked: checkedAt != nil)
+  }
+}
+
 extension ListRepository {
   /// Enregistre le panneau sur l'article **actuel** : un libellé changé est reclassé comme à l'ajout (forme normalisée
   /// et rayon), sans en extraire de quantité ; un champ inchangé garde la valeur actuelle, même venue d'ailleurs.

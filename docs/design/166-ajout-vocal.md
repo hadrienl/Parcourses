@@ -41,8 +41,8 @@ Le chemin est le même sur les deux plateformes, et il est entièrement local ju
      Les deux ports sont testés chacun de leur côté ; **pas de vecteurs partagés** pour ce parseur.
    - `CategoryClassifier.classify` donne le rayon : mots-clés et expressions, correction d'une faute, repli sur
      `other`. Dictionnaire embarqué venu de `shared/categories/`, vecteurs `shared/test-vectors/categorize/`.
-2. **Règle de fusion** `ItemQuantity.entryMergeTarget` : un article non coché de même nom normalisé reçoit la
-   quantité au lieu d'être dupliqué.
+2. **Règle de fusion** `ItemQuantity.entryMergeTarget` : un article non coché de même nom, accents compris,
+   reçoit la quantité au lieu d'être dupliqué, s'il n'en a pas ou si elle a la même unité.
 3. **Écriture** : `addItem` (SwiftData `SwiftDataRepositories.swift:125`, Room `RoomListRepository.kt:130`) insère
    l'article et sa ligne d'outbox dans la même transaction, puis `onEnqueue()` réveille la synchro (`SyncEngine` iOS,
    `ListSyncWorker` Android).

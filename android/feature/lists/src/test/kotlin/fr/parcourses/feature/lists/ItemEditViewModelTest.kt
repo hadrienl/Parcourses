@@ -39,6 +39,32 @@ class ItemEditViewModelTest : ListsTest() {
             assertEquals("lait", stored.label)
         }
 
+    /** Rien ne se perd (#166) : ni le kilo déjà noté, ni un produit dont le nom ne diffère que par les accents. */
+    @Test
+    fun anEntryWithAnotherUnitOrOtherAccentsIsAdded() =
+        runBlocking {
+            val id = lists.createList("Courses", clock).id
+            lists.addItem(id, "pommes", "pomme", "1 kg", null, "produce", clock)
+            lists.addItem(id, "pâtes", "pate", null, null, "grocery", clock)
+            val model = detailModel(id)
+            model.uiState.await { it.isLoaded && it.rows().size == 2 }
+
+            model.type("3 pommes")
+            model.submit()
+            model.uiState.await { it.rows().size == 3 }
+            model.type("2 pâté")
+            model.submit()
+            model.uiState.await { it.rows().size == 4 }
+            model.type("5 pommes")
+            model.submit()
+            model.uiState.await { state -> state.rows().any { it.quantity == "5" } }
+
+            assertEquals(
+                listOf("pommes" to "1 kg", "pâtes" to null, "pommes" to "5", "pâté" to "2"),
+                lists.items(id).map { it.label to it.quantity },
+            )
+        }
+
     @Test
     fun anEntryWithoutQuantityOrOnACheckedItemIsAdded() =
         runBlocking {

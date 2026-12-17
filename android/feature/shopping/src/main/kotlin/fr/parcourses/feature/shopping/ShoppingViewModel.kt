@@ -598,7 +598,7 @@ class ShoppingViewModel(
         actDurably {
             val entry = deps.analyzer.analyze(input.text.toString())
             if (entry.label.isEmpty()) return@actDurably
-            if (mergeQuantity(entry.normalizedName, entry.quantity)) return@actDurably
+            if (mergeQuantity(entry.label, entry.quantity)) return@actDurably
             var added: String? = null
             val succeeded =
                 perform {
@@ -636,15 +636,16 @@ class ShoppingViewModel(
      * Faux : aucun article visé, ou échec montré à la personne ; la saisie s'ajoute alors ou reste dans le champ.
      */
     private suspend fun mergeQuantity(
-        normalizedName: String,
+        label: String,
         quantity: String?,
     ): Boolean {
         // Sans quantité, rien à fusionner : `entryMergeTarget` renvoie `null`, la liste n'est pas relue.
         val items = if (quantity == null) emptyList() else attempt { deps.lists.items(listId) }.orEmpty()
         val id =
             ItemQuantity.entryMergeTarget(
-                QuantityEntry(normalizedName, quantity),
-                items.map { QuantityItem(it.id, it.normalizedName, it.checkedAt != null) },
+                QuantityEntry(label, quantity),
+                items.map { QuantityItem(it.id, it.label, it.quantity, it.checkedAt != null) },
+                deps.analyzer.normalizer,
             ) ?: return false
         val target = items.first { it.id == id }
         val succeeded =

@@ -5,6 +5,8 @@
 // La quantité reste un texte libre (« 2 », « 500 g », « 6x33cl », « un peu »). Le − / + agit sur le
 // nombre en tête, s'il y en a un ; le reste (unité, « x33cl ») est gardé tel quel.
 
+import { normalizeAccented, normalizeText, singularize } from "./normalize.ts";
+
 /** Unités des raccourcis du panneau de l'article. */
 export type QuantityUnit = "g" | "kg" | "l";
 
@@ -106,18 +108,44 @@ export function quantityInput(input: { text: string }): string | null {
   return [...collapsed].slice(0, MAX_QUANTITY_LENGTH).join("").trimEnd();
 }
 
+/** Écritures d'une même unité, au singulier et sans accent. « 2x » compte comme « 2 ». */
+const UNIT_SYNONYMS: Record<string, string> = {
+  x: "",
+  gr: "g",
+  gramme: "g",
+  kilo: "kg",
+  kilogramme: "kg",
+  litre: "l",
+};
+
 /**
- * Saisie rapide sur un article déjà dans la liste (#110, point 4) : une saisie qui porte une
- * quantité met à jour le premier article non coché de même forme normalisée, dans l'ordre de la
- * liste, au lieu d'ajouter un doublon. Renvoie son identifiant ; `null` : la saisie s'ajoute.
+ * Unité d'une quantité, pour savoir si deux quantités se remplacent : ce qui suit le nombre, à la casse,
+ * aux accents et au pluriel près. « 2 » n'a pas d'unité. Sans nombre en tête (« un peu »), tout le texte.
+ */
+function unitKey(quantity: string): string {
+  const parsed = parse(quantity);
+  if (!parsed) return `= ${normalizeText(quantity) || quantity}`;
+  const unit = normalizeText(parsed.rest).split(" ").map((w) => singularize(w)).join(" ");
+  if (unit === "") return parsed.rest;
+  return UNIT_SYNONYMS[unit] ?? unit;
+}
+
+/**
+ * Saisie rapide sur un article déjà dans la liste (#110, point 4 ; #166) : une saisie qui porte une
+ * quantité met à jour un article non coché au lieu d'ajouter un doublon, si rien ne se perd. Même nom,
+ * accents compris, casse et pluriel ignorés ; et même unité, ou article sans quantité. L'article de même
+ * unité passe avant celui sans quantité, puis l'ordre de la liste décide. Renvoie son identifiant ;
+ * `null` : la saisie s'ajoute.
  */
 export function entryMergeTarget(input: {
-  entry: { normalizedName: string; quantity: string | null };
-  items: { id: string; normalizedName: string; checked: boolean }[];
+  entry: { label: string; quantity: string | null };
+  items: { id: string; label: string; quantity: string | null; checked: boolean }[];
 }): string | null {
   if (input.entry.quantity === null) return null;
-  const target = input.items.find((item) =>
-    !item.checked && item.normalizedName === input.entry.normalizedName
-  );
+  const name = normalizeAccented(input.entry.label);
+  const unit = unitKey(input.entry.quantity);
+  const same = input.items.filter((i) => !i.checked && normalizeAccented(i.label) === name);
+  const target = same.find((i) => i.quantity !== null && unitKey(i.quantity) === unit) ??
+    same.find((i) => i.quantity === null);
   return target?.id ?? null;
 }

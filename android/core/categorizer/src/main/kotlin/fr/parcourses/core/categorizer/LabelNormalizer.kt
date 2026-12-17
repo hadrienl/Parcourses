@@ -7,6 +7,8 @@ import java.util.Locale
 private val DIACRITICS = Regex("[\\u0300-\\u036f]")
 private val NON_LETTER = Regex("[^a-z0-9\\u0300-\\u036f]")
 private val NON_ALPHANUMERIC = Regex("[^a-z0-9]+")
+private val WORD_BREAK = Regex("[^a-z0-9\\u0300-\\u036f]+")
+private val ACCENTED_LETTER = Regex("[a-z0-9][\\u0300-\\u036f]*")
 private val COMPOSED_QUANTITY = Regex("^[0-9]*x[0-9]+[a-z]*$")
 private val NUMBER_WITH_SUFFIX = Regex("^[0-9]+([a-z]*)$")
 private val SILENT_X_SUFFIXES = listOf("eux", "aux", "oux")
@@ -66,6 +68,32 @@ class LabelNormalizer(
             token.endsWith("s") && token.length >= MIN_LENGTH_TO_DROP_S -> token.dropLast(1)
             else -> token
         }
+
+    /**
+     * Nom d'un article à la casse, au pluriel et aux mots vides près, **accents gardés** (#166) : « pâte » et « pâté »
+     * restent distincts. Contrairement à [normalize], les quantités du libellé restent aussi (« coca 33cl » n'est pas
+     * « coca 1,5l »). Un mot vide accentué est gardé (« dés » n'est pas « des »), sauf « à ». Un libellé sans aucun mot
+     * (émoji) est rendu tel quel, sans ses blancs de bord.
+     */
+    fun normalizeAccented(raw: String): String {
+        val text = ligatures.fold(raw.lowercase(Locale.ROOT)) { text, (from, to) -> text.replace(from, to) }
+        val words = Normalizer.normalize(text, Normalizer.Form.NFD).split(WORD_BREAK).mapNotNull(::accentedStem)
+        if (words.isEmpty()) return raw.trim()
+        return Normalizer.normalize(words.joinToString(" "), Normalizer.Form.NFC)
+    }
+
+    /** Singulier d'un mot décomposé (NFD), avec ses accents ; `null` pour un mot vide. */
+    private fun accentedStem(word: String): String? {
+        // Chaque lettre avec ses accents.
+        val letters = ACCENTED_LETTER.findAll(word).map { it.value }.toList()
+        val base = letters.joinToString("") { it.take(1) }
+        val isStopword = base in rules.stopwords && (letters.all { it.length == 1 } || base == "a")
+        if (base.isEmpty() || isStopword) return null
+        // Le singulier se calcule sans accent ; ce qu'il garde du mot reprend les siens.
+        val stem = singularize(base)
+        val kept = stem.commonPrefixWith(base).length
+        return letters.take(kept).joinToString("") + stem.drop(kept)
+    }
 
     /** Vrai pour un nombre, une unité, un nombre collé à une unité (`2kg`) ou `x6`, `6x33cl`. */
     private fun isQuantity(token: String): Boolean =

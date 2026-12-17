@@ -443,8 +443,9 @@ class ListDetailViewModel(
             if (entry.mergesQuantity) {
                 ItemQuantity
                     .entryMergeTarget(
-                        QuantityEntry(entry.normalizedName, entry.quantity),
-                        items.map { QuantityItem(it.id, it.normalizedName, it.checkedAt != null) },
+                        QuantityEntry(entry.label, entry.quantity),
+                        items.map { QuantityItem(it.id, it.label, it.quantity, it.checkedAt != null) },
+                        analyzer.normalizer,
                     )?.let { id -> items.first { it.id == id } }
             } else {
                 null

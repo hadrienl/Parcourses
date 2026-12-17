@@ -1,25 +1,27 @@
 {
   "id": "005-entry-merge-target",
   "function": "entryMergeTarget",
-  "description": "Saisie rapide sur un article déjà dans la liste (#110, point 4) : une saisie qui porte une quantité (« lait x3 ») met à jour la quantité du premier article non coché de même forme normalisée, dans l'ordre de la liste (position), au lieu d'ajouter un doublon. Le libellé de l'article ne change pas. Renvoie son identifiant ; null : la saisie s'ajoute comme avant.",
+  "description": "Saisie rapide sur un article déjà dans la liste (#110, point 4 ; #166) : une saisie qui porte une quantité (« lait x3 ») met à jour un article non coché au lieu d'ajouter un doublon, si rien ne se perd. Même nom, accents compris, casse et pluriel ignorés ; et même unité, ou article sans quantité. L'article de même unité passe avant celui sans quantité, puis l'ordre de la liste (position) décide. Le libellé de l'article ne change pas. Renvoie son identifiant ; null : la saisie s'ajoute.",
   "format_version": 1,
   "cases": [
     {
       "name": "même article non coché",
       "input": {
         "entry": {
-          "normalizedName": "lait",
+          "label": "lait",
           "quantity": "3"
         },
         "items": [
           {
             "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-            "normalizedName": "pomme",
+            "label": "pomme",
+            "quantity": null,
             "checked": false
           },
           {
             "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-            "normalizedName": "lait",
+            "label": "lait",
+            "quantity": null,
             "checked": false
           }
         ]
@@ -30,13 +32,14 @@
       "name": "saisie sans quantité : ajout",
       "input": {
         "entry": {
-          "normalizedName": "lait",
+          "label": "lait",
           "quantity": null
         },
         "items": [
           {
             "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-            "normalizedName": "lait",
+            "label": "lait",
+            "quantity": null,
             "checked": false
           }
         ]
@@ -47,13 +50,14 @@
       "name": "article coché : ajout",
       "input": {
         "entry": {
-          "normalizedName": "lait",
+          "label": "lait",
           "quantity": "3"
         },
         "items": [
           {
             "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-            "normalizedName": "lait",
+            "label": "lait",
+            "quantity": null,
             "checked": true
           }
         ]
@@ -64,18 +68,20 @@
       "name": "le coché est sauté",
       "input": {
         "entry": {
-          "normalizedName": "lait",
+          "label": "lait",
           "quantity": "2"
         },
         "items": [
           {
             "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-            "normalizedName": "lait",
+            "label": "lait",
+            "quantity": null,
             "checked": true
           },
           {
             "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-            "normalizedName": "lait",
+            "label": "lait",
+            "quantity": null,
             "checked": false
           }
         ]
@@ -86,18 +92,20 @@
       "name": "deux non cochés : le premier",
       "input": {
         "entry": {
-          "normalizedName": "lait",
+          "label": "lait",
           "quantity": "2"
         },
         "items": [
           {
             "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-            "normalizedName": "lait",
+            "label": "lait",
+            "quantity": null,
             "checked": false
           },
           {
             "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-            "normalizedName": "lait",
+            "label": "lait",
+            "quantity": null,
             "checked": false
           }
         ]
@@ -108,13 +116,14 @@
       "name": "autre forme : ajout",
       "input": {
         "entry": {
-          "normalizedName": "lait amande",
+          "label": "lait amande",
           "quantity": "2"
         },
         "items": [
           {
             "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-            "normalizedName": "lait",
+            "label": "lait",
+            "quantity": null,
             "checked": false
           }
         ]
@@ -125,10 +134,586 @@
       "name": "liste vide : ajout",
       "input": {
         "entry": {
-          "normalizedName": "lait",
+          "label": "lait",
           "quantity": "2"
         },
         "items": []
+      },
+      "expected": null
+    },
+    {
+      "name": "« 3 pommes » après « 1 kg pommes » : ajout, le kilo est gardé",
+      "input": {
+        "entry": {
+          "label": "pommes",
+          "quantity": "3"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pommes",
+            "quantity": "1 kg",
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "« 1 kg pommes » après « 3 pommes » : ajout",
+      "input": {
+        "entry": {
+          "label": "pommes",
+          "quantity": "1 kg"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pommes",
+            "quantity": "3",
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "même unité : remplacée",
+      "input": {
+        "entry": {
+          "label": "pommes",
+          "quantity": "2 kg"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pommes",
+            "quantity": "1 kg",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "sans unité des deux côtés : remplacée",
+      "input": {
+        "entry": {
+          "label": "pommes",
+          "quantity": "5"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pommes",
+            "quantity": "3",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "g et kg : deux unités, ajout",
+      "input": {
+        "entry": {
+          "label": "pommes",
+          "quantity": "500 g"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pommes",
+            "quantity": "1 kg",
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "unité collée, casse ignorée",
+      "input": {
+        "entry": {
+          "label": "farine",
+          "quantity": "500 G"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "farine",
+            "quantity": "250g",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "« 2 kilos » et « 1 kg » : même unité",
+      "input": {
+        "entry": {
+          "label": "pommes",
+          "quantity": "2 kilos"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pommes",
+            "quantity": "1 kg",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "« litres » et « l » : même unité",
+      "input": {
+        "entry": {
+          "label": "lait",
+          "quantity": "2 litres"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "lait",
+            "quantity": "1,5 l",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "« grammes » et « gr » : même unité",
+      "input": {
+        "entry": {
+          "label": "riz",
+          "quantity": "200 grammes"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "riz",
+            "quantity": "100 gr",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "« 2x » compte comme « 2 »",
+      "input": {
+        "entry": {
+          "label": "lait",
+          "quantity": "2x"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "lait",
+            "quantity": "3",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "contenant au pluriel et sans accent : même unité",
+      "input": {
+        "entry": {
+          "label": "thon",
+          "quantity": "3 boites"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "thon",
+            "quantity": "1 boîte",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "contenants différents : ajout",
+      "input": {
+        "entry": {
+          "label": "lait",
+          "quantity": "2 bouteilles"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "lait",
+            "quantity": "2 packs",
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "« 6x33cl » et « 12x33cl » : même unité",
+      "input": {
+        "entry": {
+          "label": "bière",
+          "quantity": "12x33cl"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "bière",
+            "quantity": "6x33cl",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "« 6x33cl » et « 6x25cl » : ajout",
+      "input": {
+        "entry": {
+          "label": "bière",
+          "quantity": "6x25cl"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "bière",
+            "quantity": "6x33cl",
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "quantité libre sans nombre : ajout",
+      "input": {
+        "entry": {
+          "label": "sel",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "sel",
+            "quantity": "un peu",
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "même quantité libre : remplacée",
+      "input": {
+        "entry": {
+          "label": "sel",
+          "quantity": "Un peu"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "sel",
+            "quantity": "un peu",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "l'article de même unité passe avant celui sans quantité",
+      "input": {
+        "entry": {
+          "label": "pommes",
+          "quantity": "5"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pommes",
+            "quantity": null,
+            "checked": false
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "pommes",
+            "quantity": "1 kg",
+            "checked": false
+          },
+          {
+            "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            "label": "pommes",
+            "quantity": "3",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+    },
+    {
+      "name": "sans même unité, l'article sans quantité",
+      "input": {
+        "entry": {
+          "label": "pommes",
+          "quantity": "5"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pommes",
+            "quantity": "1 kg",
+            "checked": false
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "pommes",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    },
+    {
+      "name": "« pâté » n'est pas « pâtes » : ajout",
+      "input": {
+        "entry": {
+          "label": "pâté",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pâtes",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "« pâtes » après « pâté » et « pâte » : accents compris, pluriel ignoré",
+      "input": {
+        "entry": {
+          "label": "pâtes",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pâté",
+            "quantity": null,
+            "checked": false
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "pâte",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    },
+    {
+      "name": "sans accent et avec : ajout",
+      "input": {
+        "entry": {
+          "label": "creme",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "crème",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "casse, pluriel et mots vides ignorés",
+      "input": {
+        "entry": {
+          "label": "pommes de terre",
+          "quantity": "2 kg"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "Pomme terre",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "accents composés ou non : même nom",
+      "input": {
+        "entry": {
+          "label": "pâté",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "Pâté",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "ligature",
+      "input": {
+        "entry": {
+          "label": "oeufs",
+          "quantity": "12"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "Œuf",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "« légume végétal » et « légumes végétaux » : même nom",
+      "input": {
+        "entry": {
+          "label": "légumes végétaux",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "légume végétal",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "« dés » n'est pas « des » : ajout",
+      "input": {
+        "entry": {
+          "label": "dés de jambon",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "jambon",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "« à » est un mot vide",
+      "input": {
+        "entry": {
+          "label": "yaourt à la fraise",
+          "quantity": "4"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "yaourts fraise",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "libellés sans lettre : comparés tels quels",
+      "input": {
+        "entry": {
+          "label": "🎉",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "😀",
+            "quantity": null,
+            "checked": false
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "🎉",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    },
+    {
+      "name": "contenance dans le libellé : « coca 33cl » n'est pas « coca 1,5l »",
+      "input": {
+        "entry": {
+          "label": "coca 33cl",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "coca 1,5l",
+            "quantity": null,
+            "checked": false
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "Coca 33cl",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    },
+    {
+      "name": "taux dans le libellé : « yaourt 0 % » n'est pas « yaourt 5 % »",
+      "input": {
+        "entry": {
+          "label": "yaourt 0 %",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "yaourt 5 %",
+            "quantity": null,
+            "checked": false
+          }
+        ]
       },
       "expected": null
     }

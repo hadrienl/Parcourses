@@ -15,16 +15,17 @@ enum class QuantityUnit(
     }
 }
 
-/** Saisie rapide vue par [ItemQuantity.entryMergeTarget] : sa forme normalisée et sa quantité. */
+/** Saisie rapide vue par [ItemQuantity.entryMergeTarget] : son libellé et sa quantité. */
 data class QuantityEntry(
-    val normalizedName: String,
+    val label: String,
     val quantity: String?,
 )
 
 /** Article de la liste vu par [ItemQuantity.entryMergeTarget]. */
 data class QuantityItem(
     val id: String,
-    val normalizedName: String,
+    val label: String,
+    val quantity: String?,
     val checked: Boolean,
 )
 
@@ -116,16 +117,43 @@ object ItemQuantity {
     }
 
     /**
-     * Saisie rapide sur un article déjà dans la liste (#110, point 4) : une saisie qui porte une quantité met à jour le
-     * premier article non coché de même forme normalisée, dans l'ordre de la liste ([items] triés par `position`), au
-     * lieu d'ajouter un doublon. Renvoie son identifiant ; `null` : la saisie s'ajoute.
+     * Saisie rapide sur un article déjà dans la liste (#110, point 4 ; #166) : une saisie qui porte une quantité met à
+     * jour un article non coché au lieu d'ajouter un doublon, si rien ne se perd. Même nom, accents compris, casse et
+     * pluriel ignorés ; et même unité, ou article sans quantité. L'article de même unité passe avant celui sans
+     * quantité, puis l'ordre de la liste décide ([items] triés par `position`). Renvoie son identifiant ; `null` : la
+     * saisie s'ajoute.
      */
     fun entryMergeTarget(
         entry: QuantityEntry,
         items: List<QuantityItem>,
+        normalizer: LabelNormalizer,
     ): String? {
         if (entry.quantity == null) return null
-        return items.firstOrNull { !it.checked && it.normalizedName == entry.normalizedName }?.id
+        val name = normalizer.normalizeAccented(entry.label)
+        val unit = unitKey(entry.quantity, normalizer)
+        val same = items.filter { !it.checked && normalizer.normalizeAccented(it.label) == name }
+        val target =
+            same.firstOrNull { it.quantity != null && unitKey(it.quantity, normalizer) == unit }
+                ?: same.firstOrNull { it.quantity == null }
+        return target?.id
+    }
+
+    /** Écritures d'une même unité, au singulier et sans accent. « 2x » compte comme « 2 ». */
+    private val UNIT_SYNONYMS =
+        mapOf("x" to "", "gr" to "g", "gramme" to "g", "kilo" to "kg", "kilogramme" to "kg", "litre" to "l")
+
+    /**
+     * Unité d'une quantité, pour savoir si deux quantités se remplacent : ce qui suit le nombre, à la casse, aux
+     * accents et au pluriel près. « 2 » n'a pas d'unité. Sans nombre en tête (« un peu »), tout le texte.
+     */
+    private fun unitKey(
+        quantity: String,
+        normalizer: LabelNormalizer,
+    ): String {
+        val parsed = parse(quantity) ?: return "= " + normalizer.normalizeText(quantity).ifEmpty { quantity }
+        val words = normalizer.normalizeText(parsed.rest).split(' ')
+        val unit = words.joinToString(" ", transform = normalizer::singularize)
+        return if (unit.isEmpty()) parsed.rest else UNIT_SYNONYMS[unit] ?: unit
     }
 
     // region Analyse

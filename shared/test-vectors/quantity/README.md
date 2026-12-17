@@ -26,4 +26,7 @@ Points d'attention communs :
   regex ne suivent pas ces règles par défaut : ne pas s'y fier.
 - **Calcul en entiers** à l'échelle des décimales tapées, jamais en flottants.
 - `quantityInput` coupe à 50 **points de code** (`char_length` de Postgres), pas à 50 unités UTF-16 ni graphèmes.
-- `entryMergeTarget` reçoit les articles **dans l'ordre de la liste** (`position`).
+- `entryMergeTarget` reçoit les articles **dans l'ordre de la liste** (`position`), avec leur libellé et leur quantité.
+  Une saisie ne remplace une quantité que si rien ne se perd (#166) : même nom (`normalizeAccented` : **accents compris**,
+  casse, pluriel et mots vides ignorés, quantités du libellé gardées), et même unité ou article sans quantité. Sinon, elle s'ajoute : « 3 pommes »
+  ne remplace pas « 1 kg », « pâté » n'est pas « pâtes ». « kilo » vaut « kg », mais « g » et « kg » sont deux unités.
