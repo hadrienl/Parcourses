@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -29,9 +28,6 @@ import androidx.compose.ui.unit.dp
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.designsystem.HomeSectionTitle
 import fr.parcourses.core.designsystem.Kitchen
-import fr.parcourses.core.designsystem.KitchenButton
-import fr.parcourses.core.designsystem.KitchenButtonKind
-import fr.parcourses.core.designsystem.KitchenIcons
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.kitchenCard
 import fr.parcourses.core.model.RecipeStart
@@ -47,13 +43,13 @@ private val blockSpacing = Modifier.padding(top = TicketDimens.spaceS)
 private val sectionSpacing = Modifier.padding(top = TicketDimens.spaceS + TicketDimens.spaceXs)
 
 /**
- * Défilement unique : en-tête, menus, courses en cours, puis les listes en carte. Rien des listes avant la première
- * lecture (ni état vide, ni carte).
+ * Défilement unique : en-tête, menus, courses en cours, puis les listes en carte ; les listes seules sans [home]. Rien
+ * des listes avant la première lecture (ni état vide, ni carte).
  */
 @Composable
 internal fun HomeBody(
     state: ListsUiState,
-    home: HomeUi,
+    home: HomeUi?,
     onOpen: (String) -> Unit,
     onDialog: (ListDialog) -> Unit,
     onDelete: (String) -> Unit,
@@ -61,8 +57,7 @@ internal fun HomeBody(
     canSignIn: Boolean,
     hasInvitations: Boolean,
 ) {
-    val now = home.now ?: LocalDateTime.now()
-    val current = HomeSummary.currentShopping(state.lists).takeIf { state.isLoaded }
+    val now = home?.now ?: LocalDateTime.now()
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag(TAG_LISTS),
         contentPadding =
@@ -72,12 +67,16 @@ internal fun HomeBody(
                 bottom = TicketDimens.spaceM,
             ),
     ) {
-        item(key = "header", contentType = "header") { HomeHeader(now, Modifier.padding(top = TicketDimens.spaceXs)) }
-        home.menus?.let { menus -> homeMenus(menus, now) }
-        if (current != null) currentShopping(current, onOpen)
-        item(key = "listsTitle", contentType = "title") {
-            HomeSectionTitle(stringResource(R.string.lists_title), sectionSpacing)
-            Spacer(Modifier.height(TicketDimens.spaceS))
+        if (home != null) {
+            item(key = "header", contentType = "header") {
+                HomeHeader(now, Modifier.padding(top = TicketDimens.spaceXs))
+            }
+            home.menus?.let { menus -> homeMenus(menus, now) }
+            HomeSummary.currentShopping(state.lists)?.takeIf { state.isLoaded }?.let { currentShopping(it, onOpen) }
+            item(key = "listsTitle", contentType = "title") {
+                HomeSectionTitle(stringResource(R.string.lists_title), sectionSpacing)
+                Spacer(Modifier.height(TicketDimens.spaceS))
+            }
         }
         // Sans invitation, pas d'élément vide : il doublerait l'espace sous le titre.
         if (hasInvitations) {
@@ -190,16 +189,6 @@ private fun LazyListScope.homeMenus(
             onDay = menus.onDay,
             photosReady = menus.photosReady,
             modifier = blockSpacing.kitchenCard().padding(horizontal = TicketDimens.spaceXs),
-        )
-    }
-    // Accès provisoire : le carnet aura son onglet, comme sur iOS (PR D).
-    item(key = "recipes", contentType = "recipes") {
-        KitchenButton(
-            stringResource(R.string.home_recipes),
-            onClick = menus.onRecipes,
-            kind = KitchenButtonKind.Tonal,
-            icon = KitchenIcons.recipes,
-            modifier = blockSpacing.fillMaxWidth().testTag(TAG_HOME_RECIPES),
         )
     }
 }

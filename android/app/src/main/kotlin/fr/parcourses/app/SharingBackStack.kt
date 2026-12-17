@@ -24,20 +24,3 @@ internal fun MutableList<NavKey>.closeList(listId: String) {
     }
     if (isEmpty()) add(Route.Lists)
 }
-
-/**
- * Une liste à ouvrir après une invitation acceptée : au-dessus de « Mes listes », les écrans d'invitation retirés.
- */
-internal fun MutableList<NavKey>.openAcceptedList(listId: String) {
-    removeAll { it is Route.Invitation || it == Route.Invitations }
-    if (none { it is Route.ListDetail && it.listId == listId }) add(Route.ListDetail(listId))
-}
-
-/**
- * Ouvre l'invitation du dernier lien reçu : l'écran d'un lien précédent quitte la pile, un écran neuf lit le nouveau
- * jeton. Une connexion en cours la fera ouvrir à sa fin.
- */
-internal fun MutableList<NavKey>.openInvitation() {
-    removeAll { it is Route.Invitation }
-    add(Route.Invitation())
-}

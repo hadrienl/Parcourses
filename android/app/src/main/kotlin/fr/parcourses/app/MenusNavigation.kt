@@ -1,69 +1,34 @@
 package fr.parcourses.app
 
-import androidx.navigation3.runtime.NavKey
-import fr.parcourses.feature.lists.HomeSummary
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.feature.lists.MenuWeek
 import java.time.LocalDate
 
 /** Sorties de l'écran Menus. */
 internal class MenusNavigation(
-    val onBack: () -> Unit,
     val onDay: (String) -> Unit,
-    val onRecipes: () -> Unit,
     /** Ouvre la recette du plat, par son identifiant. */
     val onCook: (String) -> Unit,
     val onOpenList: (String) -> Unit,
 )
 
-// Écrans des menus dans la pile (#226). Mêmes règles qu'iOS (`AppNavigation`).
-
-/** « Menus » depuis l'accueil : la semaine de [today]. Rien si l'accueil n'est plus au sommet (double appui). */
-internal fun MutableList<NavKey>.openMenus(today: LocalDate): Boolean {
-    if (lastOrNull() != Route.Lists) return false
-    add(Route.Menus(HomeSummary.dayString(MenuWeek.start(of = today))))
-    return true
-}
-
 /**
- * Ouvre le jour [day] : depuis l'accueil, posé sur sa semaine, donc Retour ramène à cette semaine ; depuis l'écran
- * Menus, par-dessus la semaine affichée. Rien depuis un autre écran.
- */
-internal fun MutableList<NavKey>.openMenuDay(day: String): Boolean {
-    val date = MenuWeek.date(day)
-    if (date != null && lastOrNull() == Route.Lists) openMenus(date)
-    val opens = date != null && lastOrNull() is Route.Menus
-    if (opens) add(Route.MenuDay(day))
-    return opens
-}
-
-/** Carnet de recettes, depuis l'accueil ou l'écran Menus ; Retour y ramène. Rien depuis un autre écran. */
-internal fun MutableList<NavKey>.openRecipes(): Boolean {
-    val opens = lastOrNull().let { it == Route.Lists || it is Route.Menus }
-    if (opens) add(Route.Recipes())
-    return opens
-}
-
-/** Liste ouverte depuis l'écran Menus : elle prend sa place, Retour ramène à l'accueil. */
-internal fun MutableList<NavKey>.openListFromMenus(listId: String): Boolean {
-    if (lastOrNull() !is Route.Menus) return false
-    closeMenus()
-    add(Route.ListDetail(listId))
-    return true
-}
-
-/** Déconnexion, données supprimées : les écrans des menus quittent la pile. */
-internal fun MutableList<NavKey>.closeMenus() {
-    removeAll { it is Route.Menus || it is Route.MenuDay || it is Route.Recipes }
-    if (isEmpty()) add(Route.Lists)
-}
-
-/**
- * Recette [id] en cuisine, ouverte depuis l'écran [from] : plat suivant du même calendrier, libellé du retour, et
+ * Recette [id] en cuisine, ouverte dans l'onglet [from] : plat suivant du même calendrier, libellé du retour, et
  * ouverture du plat suivant par [open].
  */
 internal fun MenusState.kitchen(
     id: String,
-    from: NavKey?,
+    from: AppTab,
     today: LocalDate,
     open: (String) -> Unit,
 ) = RecipeKitchen(
@@ -71,10 +36,45 @@ internal fun MenusState.kitchen(
     today = today,
     photosReady = photosReady,
     backTitle =
-        when (from) {
-            is Route.Menus, is Route.MenuDay -> "Retour au menu"
-            is Route.Recipes -> "Retour au carnet"
-            else -> "Retour à l'accueil"
-        },
+        if (from == AppTab.Recipes) "Retour au carnet" else "Retour au menu",
     onOpen = { open(it.id) },
 )
+
+/** Recette ouverte en cuisine, par-dessus les onglets. Retirée du calendrier entre-temps : elle se ferme et le dit. */
+@Composable
+internal fun CookingRecipe(
+    navigation: AppNavigation,
+    menus: MenusState,
+) {
+    val id = navigation.recipe
+    // Recette refermée : ses coches ont pu changer « Cuisiné ».
+    LaunchedEffect(id, menus) { if (id == null) menus.refreshCooked() }
+    var gone by rememberSaveable { mutableStateOf(false) }
+    val entry = id?.let(menus::entryJson)
+    if (id != null && entry != null) {
+        val kitchen = menus.kitchen(id, navigation.tab, LocalDate.now()) { navigation.recipe = it }
+        val place = rememberSaveable(id, saver = RecipePlace.Saver) { RecipePlace() }
+        RecipeDetailSheet(entry, menus.progress, kitchen.copy(place = place)) { navigation.recipe = null }
+    } else if (id != null && menus.hasSnapshot) {
+        // Sans instantané (activité recréée), les menus se relisent : la recette revient avec eux.
+        LaunchedEffect(id) {
+            navigation.recipe = null
+            gone = true
+        }
+    }
+    if (gone) RecipeGoneDialog { gone = false }
+}
+
+/** Recette ouverte, puis retirée du calendrier ailleurs : la feuille se ferme, ce message dit pourquoi. */
+@Composable
+internal fun RecipeGoneDialog(onClose: () -> Unit) =
+    KitchenTheme {
+        AlertDialog(
+            onDismissRequest = onClose,
+            title = { Text(stringResource(R.string.recipe_gone_title)) },
+            text = { Text(stringResource(R.string.recipe_gone_text)) },
+            confirmButton = {
+                TextButton(onClick = onClose) { Text(stringResource(R.string.recipe_timer_stopped_ok)) }
+            },
+        )
+    }

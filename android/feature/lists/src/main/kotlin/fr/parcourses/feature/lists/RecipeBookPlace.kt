@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 
 /**
  * Garde la première recette visible du carnet quand le nombre de colonnes change (rotation, fenêtre élargie). La liste
@@ -37,6 +38,8 @@ internal fun KeepFirstRecipe(
                 .orEmpty()
                 .map { it.id }
         }
+            // Place de départ : en fin de liste, bornée, elle peut montrer une autre rangée. Seul un défilement compte.
+            .drop(1)
             // Déjà dans la première rangée : gardée, pour retrouver la même place en revenant à l'autre largeur.
             .collect { row -> if (recipe !in row) recipe = row.firstOrNull() }
     }

@@ -12,10 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -24,7 +20,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +37,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,18 +51,26 @@ import fr.parcourses.core.model.ListRole
 import fr.parcourses.core.model.MenuEntry
 import java.time.LocalDateTime
 
+/** Rôle de l'écran des listes dans la racine à onglets (#212). Mêmes noms qu'iOS. */
+enum class ListsRole {
+    /** Onglet Aujourd'hui : en-tête du jour, menus, courses en cours, puis les listes. */
+    Today,
+
+    /** Onglet Listes : le répertoire complet. */
+    Lists,
+}
+
 /** Écran Listes branché sur son [ListsViewModel]. */
 @Composable
 fun ListsRoute(
     viewModel: ListsViewModel,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onAbout: (() -> Unit)? = null,
-    onMenus: (() -> Unit)? = null,
-    aboutNeedsAttention: Boolean = false,
-    account: ListsAccountUi = ListsAccountUi(),
+    role: ListsRole = ListsRole.Today,
+    chrome: RootChrome = RootChrome(),
     invitations: ListsInvitationsUi = ListsInvitationsUi(),
     home: HomeUi = HomeUi(),
+    onRemoved: (String) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ListsScreen(
@@ -74,15 +78,13 @@ fun ListsRoute(
         onOpen = onOpen,
         onCreate = { name -> viewModel.create(name, onCreated = onOpen) },
         onRename = viewModel::rename,
-        onDelete = viewModel::delete,
+        onDelete = { id -> viewModel.delete(id, onRemoved) },
         onDismissError = viewModel::dismissError,
         modifier = modifier,
-        onAbout = onAbout,
-        onMenus = onMenus,
-        aboutNeedsAttention = aboutNeedsAttention,
-        account = account,
+        role = role,
+        chrome = chrome,
         invitations = invitations,
-        onLeave = viewModel::leave,
+        onLeave = { id -> viewModel.leave(id, onRemoved) },
         home = home,
     )
 }
@@ -110,7 +112,6 @@ data class HomeMenusUi(
     val onCook: (MenuEntry) -> Unit = {},
     val onMenus: () -> Unit = {},
     val onDay: (String) -> Unit = {},
-    val onRecipes: () -> Unit = {},
 )
 
 /**
@@ -192,8 +193,8 @@ private fun List<Any?>.toList(): ListSummary =
     )
 
 /**
- * Écran Listes : état vide, création, renommage, suppression. Sans état propre hors dialogues. [onAbout] ouvre
- * « À propos » (attribution des données et confidentialité).
+ * Racine des onglets Aujourd'hui et Listes (#212) : état vide, création, renommage, suppression. Sans état propre hors
+ * dialogues. [home] ne sert qu'à Aujourd'hui.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -205,16 +206,13 @@ fun ListsScreen(
     onDelete: (String) -> Unit,
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
-    onAbout: (() -> Unit)? = null,
-    onMenus: (() -> Unit)? = null,
-    aboutNeedsAttention: Boolean = false,
-    account: ListsAccountUi = ListsAccountUi(),
+    role: ListsRole = ListsRole.Today,
+    chrome: RootChrome = RootChrome(),
     invitations: ListsInvitationsUi = ListsInvitationsUi(),
     onLeave: (String) -> Unit = {},
     home: HomeUi = HomeUi(),
 ) {
     var dialog by rememberSaveable(stateSaver = ListDialogSaver) { mutableStateOf<ListDialog?>(null) }
-    var confirmingAnonymous by rememberSaveable { mutableStateOf(false) }
     // Reprise de compte : la liste visée par un dialogue a changé d'identifiant ou disparu, il se ferme.
     LaunchedEffect(state.lists, state.isLoaded) {
         val target = dialog?.target
@@ -226,35 +224,23 @@ fun ListsScreen(
             modifier = modifier,
             containerColor = Kitchen.colors.canvas,
             snackbarHost = { SnackbarHost(snackbar) },
-            topBar = { ListsTopBar(onAbout, aboutNeedsAttention, account, onMenus) },
+            topBar = { ListsTopBar(role, chrome) },
             bottomBar = { ListsCreateButton { dialog = ListDialog.Create } },
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                if (account.needsSignIn) {
-                    SessionLostBanner(onReconnect = account.onSignIn, onAnonymous = { confirmingAnonymous = true })
-                }
+                RootChromeBanner(chrome.account)
                 HomeBody(
                     state = state,
-                    home = home,
+                    home = home.takeIf { role == ListsRole.Today },
                     onOpen = onOpen,
                     onDialog = { dialog = it },
                     onDelete = onDelete,
                     top = { InvitationsEntry(invitations) },
-                    canSignIn = account.canSignIn,
+                    canSignIn = chrome.account.canSignIn,
                     hasInvitations = invitations.state.invitations.isNotEmpty(),
                 )
             }
         }
-    }
-    if (confirmingAnonymous && account.needsSignIn) {
-        ContinueWithoutAccountDialog(
-            unsentChanges = account.unsentChanges,
-            onConfirm = {
-                confirmingAnonymous = false
-                account.onContinueWithoutAccount()
-            },
-            onDismiss = { confirmingAnonymous = false },
-        )
     }
     ListDialogs(
         dialog = dialog,
@@ -266,42 +252,25 @@ fun ListsScreen(
     state.errorDetail?.let { ErrorDialog(it, onDismissError) }
 }
 
-/** Barre du haut de l'accueil : sans titre (l'en-tête du jour le remplace), compte, menus et À propos. */
+/** Barre du haut : sans titre sur l'accueil (l'en-tête du jour le remplace), « Mes listes » sinon. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ListsTopBar(
-    onAbout: (() -> Unit)?,
-    needsAttention: Boolean,
-    account: ListsAccountUi,
-    onMenus: (() -> Unit)?,
+    role: ListsRole,
+    chrome: RootChrome,
 ) {
-    val colors = Kitchen.colors
     TopAppBar(
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = colors.canvas,
-                actionIconContentColor = colors.ink,
-            ),
-        title = {},
-        actions = {
-            // Toujours visible avec un serveur (#108), avant ⓘ.
-            AccountButton(account)
-            if (onMenus != null) {
-                IconButton(onClick = onMenus, modifier = Modifier.testTag(TAG_MENUS_BUTTON)) {
-                    Icon(Icons.Outlined.DateRange, contentDescription = stringResource(R.string.home_menus))
-                }
-            }
-            if (onAbout != null) {
-                IconButton(onClick = onAbout, modifier = Modifier.testTag(TAG_ABOUT)) {
-                    // Pastille : À propos propose une action (session illisible, #51).
-                    val label =
-                        stringResource(if (needsAttention) R.string.lists_about_attention else R.string.lists_about)
-                    BadgedBox(badge = { if (needsAttention) Badge(Modifier.testTag(TAG_ABOUT_BADGE)) }) {
-                        Icon(Icons.Outlined.Info, contentDescription = label)
-                    }
-                }
+        colors = kitchenBarColors(),
+        title = {
+            if (role == ListsRole.Lists) {
+                Text(
+                    stringResource(R.string.lists_title),
+                    style = Kitchen.Type.dishName,
+                    modifier = Modifier.semantics { heading() },
+                )
             }
         },
+        actions = { RootChromeActions(chrome) },
     )
 }
 
@@ -433,7 +402,6 @@ internal const val TAG_ABOUT = "about"
 internal const val TAG_ABOUT_BADGE = "about-badge"
 internal const val TAG_LISTS = "lists"
 internal const val TAG_LIST_ROW = "listRow"
-internal const val TAG_MENUS_BUTTON = "menusCalendar"
 internal const val TAG_NAME_FIELD = "nameField"
 internal const val TAG_CONFIRM_NAME = "confirmName"
 internal const val TAG_LEAVE_LIST = "leaveList"

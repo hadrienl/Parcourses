@@ -1,12 +1,11 @@
 package fr.parcourses.app
 
-import androidx.navigation3.runtime.NavKey
 import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Reprise d'une visite restée ouverte, **une fois par processus** et seulement au lancement à froid de l'activité.
  * Une recréation (rotation, thème, taille du texte, pliage) recompose `ParcoursesNavHost` et relance ses effets :
- * sans ce verrou, l'app réempilerait d'elle-même la liste puis le mode courses par-dessus l'écran Listes.
+ * sans ce verrou, l'app réempilerait d'elle-même la liste puis le mode courses par-dessus l'écran ouvert.
  *
  * Une recherche interrompue avant sa fin (recréation pendant la lecture de la visite, dans les toutes premières
  * millisecondes) ne compte pas : la composition suivante la reprend, même sans être un lancement à froid (#54, M2).
@@ -34,10 +33,10 @@ class LaunchResume {
 }
 
 /**
- * Reprise au lancement : ne lit la visite ([find]) que si [gate] l'autorise, puis l'empile sur une pile neuve.
+ * Reprise au lancement : ne lit la visite ([find]) que si [gate] l'autorise, puis l'ouvre sur une navigation neuve.
  * Renvoie `true` si le mode courses a été rouvert.
  */
-internal suspend fun MutableList<NavKey>.resumeOnLaunch(
+internal suspend fun AppNavigation.resumeOnLaunch(
     gate: LaunchResume,
     coldStart: Boolean,
     find: suspend () -> ResumableVisit?,

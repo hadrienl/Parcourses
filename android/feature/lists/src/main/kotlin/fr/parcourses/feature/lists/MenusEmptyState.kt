@@ -84,6 +84,41 @@ fun MenusEmptyState(
     }
 }
 
+/** Onglets Menus et Recettes sans compte e-mail (#212) : ce qu'ils apportent, et « Se connecter ». */
+@Composable
+internal fun MenusSignedOut(
+    text: String,
+    account: ListsAccountUi,
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = TicketDimens.spaceL).testTag(TAG_MENUS_SIGNED_OUT),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceM),
+    ) {
+        KitchenIllustration(KitchenIllustrations.EmptyCalendar, Modifier.width(Kitchen.Metrics.emptyCalendar))
+        Text(
+            "Votre semaine en un coup d'œil",
+            style = Kitchen.Type.screenTitle,
+            color = Kitchen.colors.ink,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().semantics { heading() },
+        )
+        Text(
+            text,
+            style = Kitchen.Type.meta,
+            color = Kitchen.colors.inkMuted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (account.canSignIn) {
+            KitchenButton("Se connecter", account.onSignIn, Modifier.fillMaxWidth().testTag(TAG_MENUS_SIGN_IN))
+        }
+    }
+}
+
+internal const val TAG_MENUS_SIGNED_OUT = "menusSignedOut"
+internal const val TAG_MENUS_SIGN_IN = "menusSignIn"
+
 @Composable
 private fun Steps() {
     if (LocalDensity.current.fontScale > STEPS_IN_COLUMN_SCALE) {

@@ -78,7 +78,7 @@ class RecipeBookTest {
     private fun show(menus: MenusUi = ui) {
         ui = menus
         rule.setContent {
-            ParcoursesTheme { RecipeBook(ui, onBack = { events += "back" }, onOpen = { events += it.id }) }
+            ParcoursesTheme { RecipeBook(ui, onOpen = { events += it.id }) }
         }
     }
 
@@ -106,8 +106,7 @@ class RecipeBookTest {
         // Le dernier jour prévu s'ouvre, pas celui d'aujourd'hui.
         filter(RecipeBookFilter.Cooked).performClick()
         card("gratin").performClick()
-        rule.onNodeWithContentDescription("Retour").performClick()
-        assertEquals(listOf("gratin2", "back"), events)
+        assertEquals(listOf("gratin2"), events)
     }
 
     /** Filtre « Cette semaine » choisi : la recherche trouve aussi la recette de janvier. */
@@ -155,7 +154,7 @@ class RecipeBookTest {
     fun thePositionSurvivesARotationUntilAnotherFilterIsChosen() {
         val restoration = StateRestorationTester(rule)
         ui = longBook
-        restoration.setContent { ParcoursesTheme { RecipeBook(ui, onBack = {}, onOpen = {}) } }
+        restoration.setContent { ParcoursesTheme { RecipeBook(ui, onOpen = {}) } }
         filter(RecipeBookFilter.All).performClick()
         rule.onNodeWithTag(TAG_RECIPE_BOOK).performScrollToNode(hasTestTag("$TAG_RECIPE_CARD.r25"))
         card("r25").assertIsDisplayed()
@@ -177,7 +176,7 @@ class RecipeBookTest {
         restoration.setContent {
             // Largeur relue à la recréation seulement, comme à la rotation.
             val shown = remember { width }
-            ParcoursesTheme { Box(Modifier.width(shown)) { RecipeBook(ui, onBack = {}, onOpen = {}) } }
+            ParcoursesTheme { Box(Modifier.width(shown)) { RecipeBook(ui, onOpen = {}) } }
         }
         filter(RecipeBookFilter.All).performClick()
         rule.onNodeWithTag(TAG_RECIPE_BOOK).performScrollToIndex(6)
@@ -189,6 +188,29 @@ class RecipeBookTest {
         restoration.emulateSavedInstanceStateRestore()
         // Retour à la même rangée, pas à celle de « r18 », première de la sienne à quatre colonnes.
         card("r20").assertIsDisplayed()
+        card("r18").assertIsNotDisplayed()
+    }
+
+    /** En fin de liste, la rangée demandée ne peut pas monter en haut : la recette retenue ne change pas pour autant. */
+    @Test
+    @Config(qualifiers = "w1000dp-h1000dp")
+    fun theLastRowsStayAfterARotationAndBack() {
+        val restoration = StateRestorationTester(rule)
+        var width = 360.dp
+        ui = longBook
+        restoration.setContent {
+            val shown = remember { width }
+            ParcoursesTheme { Box(Modifier.width(shown)) { RecipeBook(ui, onOpen = {}) } }
+        }
+        filter(RecipeBookFilter.All).performClick()
+        rule.onNodeWithTag(TAG_RECIPE_BOOK).performScrollToIndex(10)
+        card("r18").assertIsNotDisplayed()
+        width = 1000.dp
+        restoration.emulateSavedInstanceStateRestore()
+        card("r18").assertIsDisplayed()
+        width = 360.dp
+        restoration.emulateSavedInstanceStateRestore()
+        card("r29").assertIsDisplayed()
         card("r18").assertIsNotDisplayed()
     }
 
@@ -204,7 +226,7 @@ class RecipeBookTest {
                         .toSet(),
             )
         ui = cooked
-        restoration.setContent { ParcoursesTheme { RecipeBook(ui, onBack = {}, onOpen = {}) } }
+        restoration.setContent { ParcoursesTheme { RecipeBook(ui, onOpen = {}) } }
         filter(RecipeBookFilter.Cooked).performClick()
         rule.onNodeWithTag(TAG_RECIPE_BOOK).performScrollToNode(hasTestTag("$TAG_RECIPE_CARD.r25"))
         rule.runOnIdle { ui = cooked.copy(cooked = emptySet(), cookedReady = false) }
@@ -220,7 +242,7 @@ class RecipeBookTest {
         ui = longBook
         rule.setContent {
             view = LocalView.current
-            ParcoursesTheme { RecipeBook(ui, onBack = {}, onOpen = {}) }
+            ParcoursesTheme { RecipeBook(ui, onOpen = {}) }
         }
         filter(RecipeBookFilter.All).performClick()
         val before = rule.onNodeWithTag(TAG_RECIPE_BOOK).getUnclippedBoundsInRoot().bottom
