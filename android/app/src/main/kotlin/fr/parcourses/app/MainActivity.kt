@@ -8,6 +8,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -18,6 +20,9 @@ import fr.parcourses.core.designsystem.ParcoursesTheme
 @OptIn(ExperimentalComposeUiApi::class)
 class MainActivity : ComponentActivity() {
     private val container get() = (application as ParcoursesApp).container
+
+    /** La visite ouverte est à reprendre. Gardé par une recréation faite avant l'ouverture de la base (#226). */
+    private var resumesVisit = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -30,12 +35,18 @@ class MainActivity : ComponentActivity() {
         // Une recréation garde l'intention du lancement : le lien n'est suivi qu'une fois. Lancée par la Live Update,
         // l'app ouvre la pile du lien (`[Lists, Shopping]`) et non celle de la reprise au lancement.
         val linked = coldStart && offerLink(intent)
+        resumesVisit = savedInstanceState?.getBoolean(KEY_RESUMES_VISIT) ?: !linked
         setContent {
             ParcoursesTheme {
                 // Les `testTag` deviennent des identifiants de ressource : UI Automator (Baseline Profile,
                 // Macrobenchmark) les retrouve sur l'APK minifié. Les dialogues, fenêtres à part, n'en héritent pas.
                 Box(Modifier.semantics { testTagsAsResourceId = true }) {
-                    ParcoursesNavHost(container, coldStart = coldStart && !linked)
+                    val storage by container.storage.state.collectAsState()
+                    when (val state = storage) {
+                        StorageState.Opening -> StorageOpeningView()
+                        StorageState.Ready -> ParcoursesNavHost(container, coldStart = resumesVisit)
+                        is StorageState.Failed -> StoreFailureView(state, onRetry = container::retryStorage)
+                    }
                 }
             }
         }
@@ -47,6 +58,11 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         offerLink(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_RESUMES_VISIT, resumesVisit && !container.storage.isReady)
     }
 
     override fun onStart() {
@@ -103,5 +119,9 @@ class MainActivity : ComponentActivity() {
         val visitId = AppLinkIntents.shoppingVisit(intent)
         visitId?.let(container::offerShoppingLink)
         return visitId != null
+    }
+
+    private companion object {
+        const val KEY_RESUMES_VISIT = "resumes-visit"
     }
 }

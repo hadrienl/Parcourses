@@ -52,6 +52,7 @@ class AboutLeaveTest {
     }
 
     private fun openConfirmation() {
+        await("lists-account")
         rule.onNodeWithTag("lists-account").performClick()
         rule.onNodeWithTag(TAG_ACCOUNT_ABOUT).performClick()
         rule.onNodeWithTag(TAG_ACCOUNT_DELETE).performScrollTo().performClick()

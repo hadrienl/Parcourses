@@ -56,14 +56,17 @@ class ListSyncWorkerTest : DataTest() {
     private val scheduler = RecordingScheduler()
     private val engine by lazy { SyncEngine(gateway, db, InMemorySyncCursors(), classify, dependencies) }
 
-    private fun worker(pull: Boolean): ListenableWorker =
+    private fun worker(
+        pull: Boolean,
+        isStorageReady: suspend () -> Boolean = { true },
+    ): ListenableWorker =
         TestListenableWorkerBuilder<ListSyncWorker>(ApplicationProvider.getApplicationContext<Context>())
             .setInputData(
                 androidx.work.Data
                     .Builder()
                     .putBoolean(ListSyncWorker.KEY_PULL, pull)
                     .build(),
-            ).setWorkerFactory(SyncWorkerFactory({ engine }, scheduler))
+            ).setWorkerFactory(SyncWorkerFactory({ engine }, scheduler, isStorageReady))
             .build()
 
     @Test
@@ -99,6 +102,20 @@ class ListSyncWorkerTest : DataTest() {
 
             assertEquals(ListenableWorker.Result.success(), result)
             assertEquals(1, scheduler.wakes.size)
+        }
+
+    @Test
+    fun anUnreadableDatabaseStopsThePassWithoutFailureNorWake() =
+        runBlocking {
+            RoomListRepository(db).createList("Courses", now)
+
+            val worker = worker(pull = true, isStorageReady = { false })
+            val result = worker.startWork().get()
+
+            assertEquals(ListenableWorker.Result.success(), result)
+            assertEquals(listOf(worker.id), scheduler.started)
+            assertTrue(gateway.callsOf("saveList").isEmpty())
+            assertTrue(scheduler.wakes.isEmpty())
         }
 
     @Test

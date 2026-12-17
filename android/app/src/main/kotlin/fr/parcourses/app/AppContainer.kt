@@ -57,6 +57,7 @@ import fr.parcourses.core.data.sync.SyncEngine
 import fr.parcourses.core.data.sync.WorkManagerSyncScheduler
 import fr.parcourses.core.database.ParcoursesDatabase
 import fr.parcourses.core.database.ParcoursesDatabaseFactory
+import fr.parcourses.core.database.open
 import fr.parcourses.core.location.LocationProvider
 import fr.parcourses.core.location.SystemLocationProvider
 import fr.parcourses.core.model.ListRole
@@ -149,6 +150,14 @@ class AppContainer(
     private val openDatabase: (Context) -> ParcoursesDatabase = { ParcoursesDatabaseFactory.create(it, IO) },
 ) {
     val database: ParcoursesDatabase by lazy { openDatabase(context) }
+
+    /** Ouverture de la base, une fois par processus : les écrans et les travaux de fond l'attendent (#226). */
+    val storage = LocalStorage { withContext(IO) { database.open() } }
+
+    /** « Réessayer » de l'écran d'échec : le lancement, resté en attente dans [start], reprend si la base s'ouvre. */
+    fun retryStorage() {
+        maintenanceScope.launch { storage.retry() }
+    }
 
     /** Drapeau durable de « Supprimer mes données » (#68) : tant qu'il existe, ni synchronisation ni compte créé. */
     val deletionFlag: AccountDeletionFlag by lazy { SharedPreferencesAccountDeletionFlag(context) }
@@ -490,10 +499,22 @@ class AppContainer(
     }
 
     /**
-     * Lancement : catégories, connexion anonyme, puis synchronisation (en tâche de fond). Si une suppression des
-     * données a été interrompue (drapeau présent), ni synchronisation ni connexion : elle reprend d'abord.
+     * Lancement : la base d'abord. Tant qu'elle ne s'ouvre pas, rien d'autre ne démarre (ni connexion, ni
+     * synchronisation, ni reprise d'une suppression).
      */
     fun start(scope: CoroutineScope) {
+        scope.launch {
+            storage.open()
+            storage.awaitReady()
+            startReady(scope)
+        }
+    }
+
+    /**
+     * Catégories, connexion anonyme, puis synchronisation (en tâche de fond). Si une suppression des données a été
+     * interrompue (drapeau présent), ni synchronisation ni connexion : elle reprend d'abord.
+     */
+    private fun startReady(scope: CoroutineScope) {
         // Une liste retirée qui revient (réinvitation acceptée) n'a plus de message « n'est plus partagée ».
         scope.launch {
             lists.observeSummaries().collect { all ->
@@ -820,6 +841,8 @@ class AppContainer(
     }
 
     fun onForeground() {
+        // Base pas encore ouverte : le lancement demandera lui-même une descente.
+        if (!storage.isReady) return
         coordinator?.requestSync(pull = true)
     }
 

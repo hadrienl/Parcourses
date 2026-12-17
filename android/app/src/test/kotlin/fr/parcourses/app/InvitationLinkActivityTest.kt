@@ -168,6 +168,8 @@ class InvitationLinkActivityTest {
     fun aLinkReplayedFromRecentAppsOpensNoInvitation() {
         val replayed = delivered(first).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
         ActivityScenario.launch<MainActivity>(replayed).use {
+            // Base ouverte et accueil affiché : sans cette attente, l'absence d'invitation ne prouverait rien.
+            rule.waitUntil(5_000) { rule.onAllNodesWithTag("lists-account").fetchSemanticsNodes().isNotEmpty() }
             rule.waitForIdle()
             assertEquals(0, invitationScreens())
             assertNull(container.pendingInvitation.value)
