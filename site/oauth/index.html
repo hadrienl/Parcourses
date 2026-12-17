@@ -95,6 +95,20 @@
           <p class="hint">Vous pourrez révoquer cet accès depuis « Agents autorisés » dans les menus de l’app.</p>
         </section>
 
+        <!-- Le texte vient de flow.js (une seule source) ; le focus va au titre. -->
+        <section id="refused" aria-labelledby="refused-title" hidden>
+          <h2 id="refused-title" tabindex="-1">Cette demande n’est plus valable</h2>
+          <p id="refused-text"></p>
+          <p class="hint">Si cela se reproduit, <a href="mailto:parcourses@hadrien.eu">contactez-nous</a>.</p>
+        </section>
+
+        <!-- Service injoignable après un code accepté : on ne redemande pas de code. Le focus va au bouton. -->
+        <section id="retry" aria-labelledby="retry-title" hidden>
+          <h2 id="retry-title">Impossible de continuer pour l’instant</h2>
+          <p id="retry-text"></p>
+          <button id="retry-button" class="btn primary" type="button" aria-describedby="retry-text">Réessayer</button>
+        </section>
+
         <!-- Annonces ponctuelles aux lecteurs d'écran (le compte à rebours, lui, n'est pas annoncé chaque seconde). -->
         <p id="announce" class="sr-only" aria-live="polite"></p>
       </div>
