@@ -48,10 +48,10 @@ python3.12 -m venv /tmp/parcourses-stores
 /tmp/parcourses-stores/bin/python scripts/store_sync/sync.py prepare --output snapshot
 ```
 
-La préparation est un dry-run sans identifiant Supabase. Elle télécharge, deux à la fois au
-plus (Geofabrik est un service gratuit), puis les cinq petits territoires Overpass un par un, des
-PBF datés de deux jours avant la date UTC courante, compare leur MD5 publié et calcule le
-SHA-256. Pyosmium filtre les magasins et leurs références en streaming avant de construire
+La préparation est un dry-run sans identifiant Supabase. Elle télécharge les PBF Geofabrik datés
+de deux jours avant la date UTC courante, deux à la fois au plus (service gratuit), compare leur
+MD5 publié et calcule le SHA-256 ; elle interroge ensuite les cinq petits territoires Overpass,
+un par un. Pyosmium filtre les magasins et leurs références en streaming avant de construire
 les centres d'emprise des nodes, ways et relations (y compris les relations `site`). Le disque
 et la mémoire dépendent de la plus grosse région, pas de la France entière.
 
@@ -67,17 +67,26 @@ fichier `snapshot.json` est assemblé à partir de tous les territoires valides.
 préparation provoque une sortie 1 ; le workflow n'applique alors aucun lot.
 
 Par défaut un seul territoire en échec suffit à refuser l'instantané. Le workflow passe
-`--max-missing 3` à `prepare` et à `apply` : jusqu'à trois territoires peuvent manquer. Ils
-gardent leurs magasins tels quels (l'import n'écrit que des insertions et mises à jour, jamais
+`--max-missing 3` à `prepare` et à `apply` : jusqu'à trois extraits Geofabrik peuvent manquer, et
+les cinq petits territoires Overpass peuvent tous manquer (une panne d'Overpass ne bloque pas les
+trente autres ; ce plafond Overpass n'est pas réglable). Les territoires manquants gardent leurs magasins tels quels (l'import n'écrit que des insertions et mises à jour, jamais
 de fermeture ni de suppression), les autres sont importés, `finish` termine en `partial`, et
 l'étape « Signaler les territoires non mis à jour » fait échouer la run exprès, avec la liste.
-Au-delà de trois, `prepare` échoue et `apply` refuse avant tout appel, mais la liste est quand
-même signalée. Un échec propre à un territoire (y compris une erreur imprévue : code stable
+Au-delà de trois extraits Geofabrik manquants, `prepare` échoue et `apply` refuse avant tout
+appel, mais la liste est quand même signalée. Un échec propre à un territoire (y compris une erreur imprévue : code stable
 `extraction_invalid`, `network_error`, `io_error`, `geometry_error` ou `unexpected_error`, sans
 message du serveur) ne fait pas échouer les autres ; disque plein, disque en lecture seule et
 mémoire épuisée restent fatals. Un budget de temps de préparation (`--budget-minutes`, 150 par
-défaut) marque `time_budget_exceeded` les territoires non commencés au-delà ; un territoire déjà
-commencé se termine.
+défaut) marque `time_budget_exceeded` les territoires non commencés au-delà. Une échéance dure
+(`--hard-deadline-minutes`, 200 par défaut, pour un job de 240) borne aussi les territoires déjà
+commencés : requêtes, nouvelles tentatives, attentes (Retry-After compris), téléchargements et
+retéléchargements s'y arrêtent avec `deadline_exceeded`, ce qui laisse le temps d'appliquer, d'archiver
+et de signaler. Un disque plein pendant un téléchargement est fatal, jamais traité comme une panne
+réseau.
+
+Si `apply` échoue en route, les lots déjà confirmés par le serveur restent écrits (insertions et
+mises à jour seulement) : la run dit « Import interrompu » ; relancer en mode `apply` avec
+`resume_run` pour terminer avec le même manifeste.
 
 Les anomalies détaillées sont dans `preparation.json` et les fichiers de territoire.
 Un changement d'algorithme de normalisation exige un nouveau dossier de préparation : les

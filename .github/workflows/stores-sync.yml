@@ -107,11 +107,15 @@ jobs:
           if [ "$MODE" = apply ] && [ "$APPLY_OUTCOME" = success ]; then
             title='Import partiel'
             detail='Les autres territoires ont été importés ; ceux-ci gardent les données du dernier import réussi.'
+          elif [ "$MODE" = apply ] && [ "$APPLY_OUTCOME" = failure ]; then
+            # Les lots déjà confirmés par le serveur restent écrits (insertions et mises à jour seulement).
+            title='Import interrompu'
+            detail='L’application a échoué en route : les lots déjà confirmés sont conservés ; relancer en mode apply avec resume_run pour terminer.'
           elif [ "$MODE" = apply ]; then
             title='Aucun import'
-            detail='Trop de territoires manquants ou application échouée : rien n’a été importé, toutes les données restent celles du dernier import réussi.'
+            detail='Trop de territoires manquants : rien n’a été importé, toutes les données restent celles du dernier import réussi.'
           else
-            title='Dry-run, aucun import'
+            title='Dry-run sans import'
             detail='Territoires non préparés lors de cette simulation ; rien n’a été écrit en base.'
           fi
           echo "## ${title} : territoires non mis à jour : ${missing}" >> "$GITHUB_STEP_SUMMARY"
