@@ -149,6 +149,8 @@ fun AccountLinkScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     context: SignInContext = SignInContext.SignIn,
+    /** Le jeton de l'invitation n'est plus en mémoire : le lien est à rouvrir après la connexion. */
+    invitationLost: Boolean = false,
 ) {
     val colors = Ticket.colors
     val phase = state.link.phase
@@ -182,7 +184,7 @@ fun AccountLinkScreen(
                 verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
             ) {
                 when (phase) {
-                    AccountLinkPhase.EnterEmail -> EmailStep(state.link, actions, context)
+                    AccountLinkPhase.EnterEmail -> EmailStep(state.link, actions, context, invitationLost)
                     AccountLinkPhase.EnterCode -> CodeStep(state, actions)
                     AccountLinkPhase.Merging -> MergingStep(state.link, actions)
                     AccountLinkPhase.Done -> DoneStep(state.link, onClose)
@@ -209,7 +211,10 @@ private fun Body(text: String) {
 
 /** Pourquoi se connecter : mêmes textes qu'iOS, selon ce que la personne venait de demander. */
 @Composable
-private fun SignInReason(context: SignInContext) {
+private fun SignInReason(
+    context: SignInContext,
+    invitationLost: Boolean,
+) {
     val share = context == SignInContext.Share
     Title(stringResource(if (share) R.string.link_title_share else R.string.link_title))
     Body(stringResource(if (share) R.string.link_body_share else R.string.link_body))
@@ -219,7 +224,11 @@ private fun SignInReason(context: SignInContext) {
             horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
         ) {
             Icon(Icons.Default.Email, contentDescription = null, tint = Ticket.colors.ink)
-            Body(stringResource(R.string.link_body_invitation))
+            Body(
+                stringResource(
+                    if (invitationLost) R.string.link_body_invitation_lost else R.string.link_body_invitation,
+                ),
+            )
         }
     }
 }
@@ -229,6 +238,7 @@ private fun EmailStep(
     state: AccountLinkState,
     actions: AccountLinkActions,
     context: SignInContext,
+    invitationLost: Boolean,
 ) {
     var email by rememberSaveable { mutableStateOf(state.email) }
     var name by rememberSaveable { mutableStateOf("") }
@@ -239,7 +249,7 @@ private fun EmailStep(
     val send = {
         if (canSend) actions.onRequestCode(email, name.takeIf { state.asksDisplayName && it.isNotBlank() })
     }
-    SignInReason(context)
+    SignInReason(context, invitationLost)
     OutlinedTextField(
         value = email,
         onValueChange = {

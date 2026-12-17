@@ -1,6 +1,5 @@
 package fr.parcourses.feature.shopping
 
-import android.os.Build
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -24,13 +23,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -47,6 +44,7 @@ import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.TicketMotion
 import fr.parcourses.core.designsystem.TicketSheet
+import fr.parcourses.core.designsystem.rememberAnnouncer
 import fr.parcourses.core.designsystem.rememberThreadTrackState
 import fr.parcourses.core.designsystem.threadTrack
 import fr.parcourses.feature.shopping.recipes.RecipeMenu
@@ -74,26 +72,6 @@ fun ShoppingScreen(
             ShoppingSummaryScreen(summary, actions.onClose, modifier, announcesPane = false)
         } else {
             ShoppingContent(state, input, actions, announce, modifier)
-        }
-    }
-}
-
-/**
- * Annonce polie sans nœud dédié : `announceForAccessibility` jusqu'à l'API 35. Elle est dépréciée à partir de
- * l'API 36, qui recommande une région « live » : on rend alors `null` et l'écran pose une région polie sur son titre,
- * toujours affiché, le temps de l'annonce. Aucun des deux ne déplace le focus de TalkBack.
- */
-@Composable
-fun rememberAnnouncer(): ((String) -> Unit)? {
-    val view = LocalView.current
-    return remember(view) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) {
-            { text: String ->
-                @Suppress("DEPRECATION") // Déprécié à partir de l'API 36 seulement, jamais appelé au-delà.
-                view.announceForAccessibility(text)
-            }
-        } else {
-            null
         }
     }
 }

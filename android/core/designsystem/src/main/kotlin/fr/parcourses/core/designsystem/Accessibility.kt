@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import androidx.core.content.ContextCompat
 
@@ -107,3 +108,23 @@ fun rememberHighContrast(): Boolean {
 
 private fun isHighContrast(manager: UiModeManager): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && manager.contrast > 0f
+
+/**
+ * Annonce polie sans nœud dédié : `announceForAccessibility` jusqu'à l'API 35. Elle est dépréciée à partir de
+ * l'API 36, qui recommande une région « live » : on rend alors `null` et l'écran pose une région polie sur son titre,
+ * toujours affiché, le temps de l'annonce. Aucun des deux ne déplace le focus de TalkBack.
+ */
+@Composable
+fun rememberAnnouncer(): ((String) -> Unit)? {
+    val view = LocalView.current
+    return remember(view) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) {
+            { text: String ->
+                @Suppress("DEPRECATION") // Déprécié à partir de l'API 36 seulement, jamais appelé au-delà.
+                view.announceForAccessibility(text)
+            }
+        } else {
+            null
+        }
+    }
+}

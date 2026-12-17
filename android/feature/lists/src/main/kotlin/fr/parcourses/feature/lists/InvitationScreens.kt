@@ -54,6 +54,7 @@ import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.NoticeCard
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
+import kotlin.uuid.Uuid
 
 // Invitation ouverte par son lien (#87 §1.3, maquette §5).
 
@@ -163,6 +164,7 @@ private fun AcceptableInvitation(
         accepting = state.accepting || state.card == InvitationCardState.AlreadyMember,
         onAccept = onAccept,
         onDecline = { confirming = true }.takeIf { state.canDecline },
+        declining = state.declining,
     )
     state.error?.let { InvitationErrorText(it) }
     if (confirming) {
@@ -208,18 +210,22 @@ private fun ClosedInvitation(
     onClose: () -> Unit,
 ) {
     val text =
-        when (state.card) {
-            InvitationCardState.Expired -> stringResource(R.string.inv_expired, inviterOf(state))
-            InvitationCardState.Used -> stringResource(R.string.inv_used)
-            InvitationCardState.RateLimited -> stringResource(R.string.inv_rate_limited)
-            else -> stringResource(R.string.inv_invalid)
-        }
+        if (state.missing) stringResource(R.string.inv_missing) else closedText(state)
     FinalState(text)
     FilledTonalButton(
         onClick = onClose,
         modifier = Modifier.fillMaxWidth().heightIn(min = TicketDimens.primaryAction),
     ) { Text(stringResource(R.string.sharing_close)) }
 }
+
+@Composable
+private fun closedText(state: InvitationLinkUiState): String =
+    when (state.card) {
+        InvitationCardState.Expired -> stringResource(R.string.inv_expired, inviterOf(state))
+        InvitationCardState.Used -> stringResource(R.string.inv_used)
+        InvitationCardState.RateLimited -> stringResource(R.string.inv_rate_limited)
+        else -> stringResource(R.string.inv_invalid)
+    }
 
 /** Prénom de qui invite ; sans prénom, « Quelqu'un ». */
 @Composable
@@ -287,7 +293,7 @@ fun InvitationLinkRoute(
     onOpenList: (String) -> Unit,
     onSwitchAccount: () -> Unit,
     onClose: () -> Unit,
-    onDeclined: () -> Unit = onClose,
+    onDeclined: (Uuid) -> Unit = { onClose() },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -302,7 +308,7 @@ fun InvitationLinkRoute(
             onOpenList(it)
         }
     }
-    LaunchedEffect(state.declined) { if (state.declined) onDeclined() }
+    LaunchedEffect(state.declined) { state.declined?.let(onDeclined) }
     InvitationLinkScreen(
         state,
         viewModel::accept,

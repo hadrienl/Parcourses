@@ -111,7 +111,7 @@ class InvitationScreensTest {
         // Première lecture en cours, puis en échec : on ne dit pas « aucune invitation ».
         rule.onNodeWithTag(TAG_INVITATIONS_EMPTY).assertDoesNotExist()
         rule.onNodeWithTag(TAG_INVITATIONS_UNREAD).assertDoesNotExist()
-        state = InvitationsUiState()
+        state = InvitationsUiState(readFailed = true)
         rule.onNodeWithTag(TAG_INVITATIONS_UNREAD).assertIsDisplayed()
         rule.onNodeWithText("Réessayer").performClick()
         state = InvitationsUiState(isLoaded = true)

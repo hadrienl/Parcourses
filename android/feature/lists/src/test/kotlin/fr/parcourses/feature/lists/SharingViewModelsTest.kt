@@ -11,6 +11,7 @@ import fr.parcourses.core.network.dto.InvitationAcceptance
 import fr.parcourses.core.network.dto.InvitationPreview
 import fr.parcourses.core.network.dto.ReceivedInvitation
 import fr.parcourses.core.network.dto.SentInvitation
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -272,6 +273,133 @@ class SharingViewModelsTest : ListsTest() {
         assertTrue(service.calls.contains("decline:${invitation.id}"))
     }
 
+    /** Refus visible pendant l'envoi ; une relecture partie avant ne ramène pas la carte. */
+    @Test
+    fun aRefusalIsShownThenTheCardStaysAway() {
+        service.received = listOf(invitation)
+        val model = tracked { InvitationsViewModel(service, flowOf(true)) }
+        model.uiState.await { it.invitations.isNotEmpty() }
+        val slowRead = CompletableDeferred<Unit>()
+        service.gate = slowRead
+        model.refresh()
+        val refusal = CompletableDeferred<Unit>()
+        service.gate = refusal
+        model.decline(invitation)
+        assertEquals(invitation.id.toString(), model.uiState.value.declining)
+        model.accept(invitation)
+        assertTrue(service.calls.none { it.startsWith("accept") })
+        refusal.complete(Unit)
+        val declined = model.uiState.await { it.declining == null }
+        assertTrue(declined.invitations.isEmpty())
+        slowRead.complete(Unit)
+        val read = model.uiState.await { !it.loading }
+        assertTrue(read.invitations.isEmpty())
+        // Renvoyée plus tard, la même invitation se revoit.
+        service.gate = null
+        model.refresh()
+        assertEquals(listOf(invitation), model.uiState.await { it.invitations.isNotEmpty() }.invitations)
+    }
+
+    /** Refusée depuis son lien : sa carte part sans attendre le serveur. */
+    @Test
+    fun anInvitationDeclinedByItsLinkLeavesAtOnce() {
+        service.received = listOf(invitation)
+        val model = tracked { InvitationsViewModel(service, flowOf(true)) }
+        model.uiState.await { it.invitations.isNotEmpty() }
+        val calls = service.calls.size
+        model.invitationDeclined(invitation.id)
+        assertTrue(
+            model.uiState.value.invitations
+                .isEmpty(),
+        )
+        assertEquals(calls, service.calls.size)
+    }
+
+    /** Réponses arrivées après une déconnexion, ou sous un autre compte : ignorées. */
+    @Test
+    fun anAnswerForAnotherAccountIsIgnored() {
+        service.received = listOf(invitation)
+        val email = MutableStateFlow(true)
+        val ids = MutableStateFlow<String?>("anne")
+        val late = CompletableDeferred<Unit>()
+        service.gate = late
+        val model = tracked { InvitationsViewModel(service, email, accountIds = ids) }
+        assertTrue(model.uiState.value.loading)
+        email.value = false
+        assertFalse(model.uiState.await { !it.loading }.isLoaded)
+        // Anonyme : rien n'est demandé.
+        val calls = service.calls.size
+        model.reload()
+        assertEquals(calls, service.calls.size)
+
+        service.received = emptyList()
+        service.gate = null
+        email.value = true
+        assertTrue(
+            model.uiState
+                .await { it.isLoaded }
+                .invitations
+                .isEmpty(),
+        )
+        late.complete(Unit)
+        assertTrue(
+            model.uiState.value.invitations
+                .isEmpty(),
+        )
+
+        // Anne vers Bruno sans repasser par un compte anonyme.
+        service.received = listOf(invitation)
+        model.reload()
+        model.uiState.await { it.invitations.isNotEmpty() }
+        service.gate = CompletableDeferred()
+        ids.value = "bruno"
+        assertTrue(
+            model.uiState
+                .await { !it.isLoaded }
+                .invitations
+                .isEmpty(),
+        )
+    }
+
+    /** L'indicateur attend la dernière des relectures ; une réponse plus ancienne ne remplace pas la plus récente. */
+    @Test
+    fun twoReadsKeepTheIndicatorAndTheLatestAnswer() {
+        val model = tracked { InvitationsViewModel(service, flowOf(true)) }
+        model.uiState.await { it.isLoaded }
+        val silent = CompletableDeferred<Unit>()
+        service.gate = silent
+        model.reload()
+        assertFalse(model.uiState.value.refreshing)
+        service.received = listOf(invitation)
+        val asked = CompletableDeferred<Unit>()
+        service.gate = asked
+        model.refresh()
+        assertTrue(model.uiState.value.refreshing)
+        asked.complete(Unit)
+        val state = model.uiState.await { !it.refreshing }
+        assertEquals(listOf(invitation), state.invitations)
+        assertTrue(state.loading)
+        silent.complete(Unit)
+        assertEquals(listOf(invitation), model.uiState.await { !it.loading }.invitations)
+    }
+
+    /** Demandée, une relecture en échec se dit ; silencieuse, non. */
+    @Test
+    fun onlyARequestedReadSaysItFailed() {
+        service.received = listOf(invitation)
+        val model = tracked { InvitationsViewModel(service, flowOf(true)) }
+        model.uiState.await { it.isLoaded }
+        service.failure = InviteErrorKind.Offline
+        model.reload()
+        assertFalse(model.uiState.await { !it.loading }.readFailed)
+        service.failure = InviteErrorKind.Offline
+        model.refresh()
+        val state = model.uiState.await { it.readFailed }
+        assertEquals(listOf(invitation), state.invitations)
+        model.refresh()
+        assertFalse(model.uiState.await { !it.readFailed }.refreshing)
+    }
+
     @Test
     fun aLinkForAnotherAddressWarnsFirst() {
         service.preview =
@@ -333,9 +461,18 @@ class SharingViewModelsTest : ListsTest() {
         service.failure = InviteErrorKind.Offline
         model.decline()
         assertEquals(InvitationError.Offline, model.uiState.await { it.error != null }.error)
-        assertFalse(model.uiState.value.declined)
+        assertNull(model.uiState.value.declined)
+        assertFalse(model.uiState.value.declining)
+        val gate = CompletableDeferred<Unit>()
+        service.gate = gate
         model.decline()
-        assertTrue(model.uiState.await { it.declined }.declined)
+        assertTrue(model.uiState.value.declining)
+        // Un second appui, ou « Accepter », n'envoie rien pendant le refus.
+        model.decline()
+        model.accept()
+        gate.complete(Unit)
+        assertEquals(id, model.uiState.await { it.declined != null }.declined)
+        assertTrue(service.calls.none { it.startsWith("accept") })
         assertEquals(2, service.calls.count { it == "decline:$id" })
     }
 

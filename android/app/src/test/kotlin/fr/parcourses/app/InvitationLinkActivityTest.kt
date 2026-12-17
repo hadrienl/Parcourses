@@ -66,7 +66,7 @@ class InvitationLinkActivityTest {
     private fun invitationScreens() = rule.onAllNodesWithTag(TAG_INVITATION_CLOSE).fetchSemanticsNodes().size
 
     private fun awaitInvitation(token: String) {
-        rule.waitUntil(5_000) { container.pendingInvitation == token && invitationScreens() > 0 }
+        rule.waitUntil(5_000) { container.pendingInvitation.value == token && invitationScreens() > 0 }
         rule.waitForIdle()
         // Un seul écran d'invitation : celui du dernier lien.
         assertEquals(1, invitationScreens())
@@ -88,11 +88,11 @@ class InvitationLinkActivityTest {
             // Invitation fermée, puis recréation (rotation, thème) : aucun lien rejoué, aucun écran rouvert.
             rule.onNodeWithTag(TAG_INVITATION_CLOSE).performClick()
             rule.waitUntil(5_000) { invitationScreens() == 0 }
-            assertNull(container.pendingInvitation)
+            assertNull(container.pendingInvitation.value)
             scenario.recreate()
             rule.waitForIdle()
             assertEquals(0, invitationScreens())
-            assertNull(container.pendingInvitation)
+            assertNull(container.pendingInvitation.value)
         }
     }
 
@@ -114,7 +114,7 @@ class InvitationLinkActivityTest {
         val relay = controller.get()
         assertTrue(relay.isFinishing)
         // L'instance relais ne suit pas le lien : l'instance de la tâche de Parcourses s'en charge.
-        assertNull(container.pendingInvitation)
+        assertNull(container.pendingInvitation.value)
         val relayed = checkNotNull(shadowOf(relay).nextStartedActivity)
         // Le composant reçu est gardé (alias des App Links ou MainActivity), avec seulement l'action et l'adresse.
         assertEquals(relay.intent.component, relayed.component)
@@ -149,7 +149,7 @@ class InvitationLinkActivityTest {
 
         assertFalse(activity.isFinishing)
         assertNull(shadowOf(activity).nextStartedActivity)
-        assertEquals(first, container.pendingInvitation)
+        assertEquals(first, container.pendingInvitation.value)
         controller.destroy()
     }
 
@@ -170,7 +170,7 @@ class InvitationLinkActivityTest {
         ActivityScenario.launch<MainActivity>(replayed).use {
             rule.waitForIdle()
             assertEquals(0, invitationScreens())
-            assertNull(container.pendingInvitation)
+            assertNull(container.pendingInvitation.value)
         }
     }
 

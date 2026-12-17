@@ -156,10 +156,12 @@
     <string name="inv_card_a11y">Invitation. %1$s. %2$s, expire le %3$s.</string>
     <string name="inv_accept">Accepter</string>
     <string name="inv_decline">Refuser</string>
+    <string name="inv_declining">Refus…</string>
     <string name="inv_accepting">Ouverture de la liste…</string>
     <string name="inv_expired">Cette invitation a expiré. Demandez à %1$s de vous la renvoyer.</string>
     <string name="inv_used">Cette invitation a déjà été utilisée.</string>
     <string name="inv_invalid">Cette invitation n’est plus valable. Demandez-en une nouvelle à la personne qui vous l’a envoyée.</string>
+    <string name="inv_missing">Rouvrez le lien de l’invitation pour continuer.</string>
     <string name="inv_rate_limited">Trop d’essais. Patientez une minute avant de réessayer.</string>
     <string name="inv_other_title">Cette invitation était pour une autre adresse</string>
     <string name="inv_other_body">Elle a été envoyée à %1$s. Votre compte : %2$s. Si vous acceptez, %3$s verra votre prénom parmi les membres.</string>

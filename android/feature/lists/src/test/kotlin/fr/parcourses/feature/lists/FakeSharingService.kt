@@ -11,6 +11,7 @@ import fr.parcourses.core.network.dto.ListSharing
 import fr.parcourses.core.network.dto.PendingInvitation
 import fr.parcourses.core.network.dto.ReceivedInvitation
 import fr.parcourses.core.network.dto.SentInvitation
+import kotlinx.coroutines.CompletableDeferred
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -43,8 +44,12 @@ class FakeSharingService : SharingService {
     var failure: InviteErrorKind? = null
     val calls = mutableListOf<String>()
 
-    private fun enter(call: String) {
+    /** Réponses retenues tant qu'elle n'est pas terminée ; chaque appel attend celle de son départ. */
+    var gate: CompletableDeferred<Unit>? = null
+
+    private suspend fun enter(call: String) {
         calls += call
+        gate?.await()
         failure?.let {
             failure = null
             throw SharingFailure(it)
@@ -77,8 +82,9 @@ class FakeSharingService : SharingService {
     }
 
     override suspend fun myInvitations(): List<ReceivedInvitation> {
+        val answer = received
         enter("myInvitations")
-        return received
+        return answer
     }
 
     override suspend fun previewInvitation(token: String): InvitationPreview {

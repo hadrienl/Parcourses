@@ -143,6 +143,8 @@ class AppContainer(
     private val context: Context,
     private val config: SupabaseConfig? =
         SupabaseConfig.create(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY),
+    /** Serveur à la place de Supabase, pour les tests du parcours complet. */
+    private val remote: RemoteGateway? = null,
     /** Ouverture de la base : celle de l'app, ou une base en mémoire pour les tests. */
     private val openDatabase: (Context) -> ParcoursesDatabase = { ParcoursesDatabaseFactory.create(it, IO) },
 ) {
@@ -186,7 +188,7 @@ class AppContainer(
      * anonyme recréé pour un compte e-mail (#87).
      */
     val gateway: RemoteGateway? by lazy {
-        supabase?.let { DeletionGuardedGateway(it, deletionFlag, accountKind, signOutFlag) }
+        (remote ?: supabase)?.let { DeletionGuardedGateway(it, deletionFlag, accountKind, signOutFlag) }
     }
 
     /** État de l'attestation d'appareil (#137), par compte : effacé par la purge locale. */
@@ -785,9 +787,8 @@ class AppContainer(
     }
 
     /** Jeton d'une invitation ouverte par son lien : en mémoire seulement, jamais écrit sur le disque (#87 §1.3). */
-    @Volatile
-    var pendingInvitation: String? = null
-        private set
+    val pendingInvitation: StateFlow<String?> get() = invitationToken
+    private val invitationToken = MutableStateFlow<String?>(null)
 
     private val invitationEvents = Channel<String>(Channel.BUFFERED)
 
@@ -795,13 +796,13 @@ class AppContainer(
     val invitationLinkOpenings: Flow<String> = invitationEvents.receiveAsFlow()
 
     fun offerInvitation(token: String) {
-        pendingInvitation = token
+        invitationToken.value = token
         invitationEvents.trySend(token)
     }
 
     /** L'invitation a été traitée (acceptée, refusée, fermée) : le jeton est oublié. */
     fun forgetInvitation() {
-        pendingInvitation = null
+        invitationToken.value = null
     }
 
     /** Action demandée par un compte anonyme, reprise après la connexion (#87 §1.1) : en mémoire seulement. */
