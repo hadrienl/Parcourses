@@ -45,12 +45,15 @@ nonisolated struct TextGrowth {
 
   /// Nombre de textes mesurés.
   let count: Int
+  /// Pour le journal : hauteur en AX5 sur hauteur exigée, et agrandissement de chaque texte.
+  let heights: [String]
 
   init(_ screen: AccountTextScreen, standard: TextMeasures, largest: TextMeasures) {
     var failures: [String] = []
     var pushedOut: Set<String> = []
     if !standard.isComplete { failures.append("liste non parcourue en entier à la taille par défaut") }
     if !largest.isComplete { failures.append("liste non parcourue en entier en AX5") }
+    var heights: [String] = []
     let keys = Set(standard.texts.keys).union(largest.texts.keys).sorted()
     count = keys.count
     let row = largest.texts.values.map(\.size.width).max() ?? 0
@@ -67,6 +70,8 @@ nonisolated struct TextGrowth {
         failures.append("« \(after.label) » : ne grandit pas, surface × \(String(format: "%.2f", growth))")
       }
       let needed = Self.minimumHeight(after, row: row)
+      heights.append(
+        "\(after.label.prefix(24)) \(Int(after.size.height))/\(Int(needed)) ×\(String(format: "%.1f", growth))")
       if after.size.height < needed {
         failures.append("« \(after.label) » : rogné en AX5, \(after.size.height) pt pour \(needed) pt au moins")
       }
@@ -75,15 +80,13 @@ nonisolated struct TextGrowth {
     // Deux textes de même libellé, l'un visible et l'autre non : on ne sait pas lequel l'audit signale.
     let visible = Set(largest.firstScreen.compactMap { largest.texts[$0]?.label })
     self.failures = failures
+    self.heights = heights
     self.pushedOut = pushedOut.subtracting(visible)
   }
 
-  /// Textes plus petits que le corps de texte, par début de libellé : titres d'une valeur, note sous l'adresse, et
-  /// en-têtes de section (en `body` sur iOS 27, plus petits avant).
-  private static let footnotes = [
-    "Adresse e-mail", "Prénom", "Votre adresse ne sert qu'à vous connecter", "Données cartographiques",
-    "Confidentialité", "Vos données",
-  ]
+  /// Textes plus petits que le corps de texte, par début de libellé : titres d'une valeur et note sous l'adresse. Les
+  /// en-têtes de section sont en `body`, en majuscules sur iOS 18 (2 et 3 lignes de `body` en AX5, run 50065413454).
+  private static let footnotes = ["Adresse e-mail", "Prénom", "Votre adresse ne sert qu'à vous connecter"]
 
   /// Éléments « titre, valeur » dont le cadre réunit les deux textes, l'un sous l'autre en AX5. Leur hauteur minimale
   /// est la somme des deux, sans quoi l'un, qui grandit, cacherait l'autre, à taille fixe. L'adresse et le prénom
@@ -96,7 +99,7 @@ nonisolated struct TextGrowth {
   /// Hauteur qu'il faut au moins à ce texte en AX5, dans une ligne de largeur `row` : en dessous, il est rogné. Le
   /// calcul tombe à 1 pt près sur les paragraphes d'iOS 27.2, hors marges verticales (16 pt). Tolérance : 10 %, et au
   /// plus une demi-ligne, pour qu'une ligne perdue dans un long paragraphe se voie.
-  private static func minimumHeight(_ text: TextMeasures.Text, row: CGFloat) -> CGFloat {
+  static func minimumHeight(_ text: TextMeasures.Text, row: CGFloat) -> CGFloat {
     let width = min(text.size.width, row - rowMargins)
     let style = { (label: String) -> UIFont.TextStyle in
       footnotes.contains { label.hasPrefix($0) } ? .footnote : .body
@@ -114,7 +117,18 @@ nonisolated struct TextGrowth {
   private static func height(_ text: String, _ style: UIFont.TextStyle, width: CGFloat) -> CGFloat {
     let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
     let font = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
-    return (text as NSString).boundingRect(
+    let fits = { (word: Substring) in String(word).size(withAttributes: [.font: font]).width <= width }
+    // Comme à l'écran : seul un mot plus long qu'une ligne est coupé, par un trait d'union (« CARTOGRA- PHIQUES »).
+    let words = text.split(separator: " ").flatMap { word in
+      var parts: [Substring] = []
+      var rest = word
+      while !fits(rest), let end = rest.indices.dropFirst().last(where: { fits(rest[..<$0] + "-") }) {
+        parts.append(rest[..<end] + "-")
+        rest = rest[end...]
+      }
+      return parts + [rest]
+    }
+    return (words.joined(separator: " ") as NSString).boundingRect(
       with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin],
       attributes: [.font: font], context: nil
     ).height

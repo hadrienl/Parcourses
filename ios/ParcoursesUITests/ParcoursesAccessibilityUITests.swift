@@ -431,7 +431,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
 
   /// Problème signalé par une passe. L'élément est gardé pour lire son texte une fois l'audit terminé.
   private struct Problem {
-    let message: String
+    var message: String
     let element: XCUIElement?
     let type: XCUIElement.ElementType?
     let identifier: String
@@ -558,6 +558,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       app.launch()
     }
     log("\(growth.count) texte(s) mesuré(s), \(growth.failures.count) échec(s)")
+    log("hauteur/exigée et agrandissement : \(growth.heights.joined(separator: " ; "))")
     for failure in growth.failures { log("échec : \(failure)") }
     return problems.compactMap { problem in
       let isCandidate = candidates.contains { $0.message == problem.message }
@@ -566,6 +567,35 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       log("levé par la mesure : \(problem.message)")
       return nil
     } + growth.failures
+  }
+
+  /// Compte et À propos : sur iOS 18, l'audit signale le contraste d'un long paragraphe immobile dont l'encre est à plus
+  /// de 15:1 (run 50065413454). Le test mesure alors lui-même, aussitôt, la lettre la plus pâle du texte désigné. Le
+  /// signalement n'est levé qu'à 4,5:1 au moins ; il reste bloquant s'il ne désigne pas un texte de la liste,
+  /// entièrement visible, ou si la mesure n'est pas fiable.
+  @MainActor
+  private func confirmContrast(
+    _ problems: [Problem], _ app: XCUIApplication, _ screen: String, list: String, state: Screen
+  ) -> [Problem] {
+    problems.compactMap { problem in
+      guard problem.audit == .contrast else { return problem }
+      var problem = problem
+      let verdict: String
+      do {
+        let (label, contrast) = try measureContrast(
+          of: problem.element, in: app, list: list, largestSize: state.launchedAtLargestSize)
+        verdict = "« \(label) » : \(contrast.summary)"
+        if contrast.ratio >= TextContrast.minimum {
+          NSLog("%@", "AUDIT-CONTRASTE[\(screen)] levé par la mesure : \(verdict) — \(problem.message)")
+          return nil
+        }
+      } catch {
+        verdict = "non mesuré, \(error)"
+      }
+      NSLog("%@", "AUDIT-CONTRASTE[\(screen)] retenu : \(verdict) — \(problem.message)")
+      problem.message += " — mesure : \(verdict)"
+      return problem
+    }
   }
 
   /// Une passe d'audit : problèmes bloquants, exceptions retenues, quota de lignes coupées restant, et temps écoulé
@@ -650,9 +680,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // varie d'une exécution à l'autre.
     var veiledTextQuota = state.alertIsShown ? Int.max : state.itemSheetIsShown || state.remainingSheetVeilsList ? 1 : 0
     for (pass, types) in passes {
-      // La passe précédente vient de remettre la taille du texte : le contraste mesurait un long paragraphe encore en
-      // mouvement (« Contrast failed » sur de l'encre sur papier, iOS 18.6, run 49944679547).
-      if texts != nil, types.contains(.contrast) { Thread.sleep(forTimeInterval: 1) }
       // Une passe qui dépasse son délai est relancée une fois, après une pause, et seulement sur ce code : tout
       // autre échec, ou un second dépassement, fait échouer le test. Les résultats d'un essai expiré sont jetés.
       for attempt in 1...2 {
@@ -668,6 +695,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
             let first = result.firstIssue.map { String(format: ", premier signalement à %.1f s", $0) } ?? ""
             reported = Self.confirmDynamicType(reported, app, screen, state: state, delay: duration() + first)
           }
+          if let texts { reported = confirmContrast(reported, app, screen, list: texts.list, state: state) }
           found += reported
           exceptions += result.exceptions
           cutLineQuota = result.cutLineQuota
