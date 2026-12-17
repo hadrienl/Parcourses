@@ -90,7 +90,7 @@ fun ParcoursesNavHost(
     CookingRecipe(navigation, menus)
     // Après la recette et l'écran Menus : la dernière fenêtre ouverte passe au-dessus.
     StoppedTimersDialog(menus)
-    // Clé de session illisible : pastille sur À propos, qui propose de réinitialiser la session (#51).
+    // Clé de session illisible : point sur la pastille du compte ; À propos propose de réinitialiser la session (#51).
     val sessionStuckFlow = remember(container) { container.sessionMaintenance?.isSessionStorageStuck ?: NotStuck }
 
     // Purge en échec au moins 3 fois (#129) : l'alerte de la déconnexion propose de libérer de l'espace et d'écrire.
@@ -217,35 +217,8 @@ fun ParcoursesNavHost(
             entry<Route.Recipes>(clazzContentKey = { it.slot }) {
                 RecipesRoute(menus, signedOut, chrome, onCook = { id -> navigation.recipe = id })
             }
-            entry<Route.About> {
-                val reset: SessionResetViewModel =
-                    viewModel(
-                        factory =
-                            viewModelFactory {
-                                initializer { SessionResetViewModel(sessionStuckFlow, container::resetSession) }
-                            },
-                    )
-                val resetState by reset.state.collectAsState()
-                val deletionModel = accountDeletionViewModel(container)
-                val deletionState by deletionModel.state.collectAsState()
-                val kind by container.accountKind.kind.collectAsState()
-                AboutScreen(
-                    version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                    onBack = { navigation.dismiss(Route.About) },
-                    sessionReset = resetState,
-                    sessionResetActions = reset.actions,
-                    accountDeletion = deletionState,
-                    accountDeletionActions = deletionModel.actions,
-                    // Compte e-mail : « Vos données » est dans l'écran Compte (#108). Sans serveur, pas d'écran
-                    // Compte : la suppression reste ici, quel que soit le drapeau `account.kind`.
-                    isEmailAccount = container.gateway != null && kind == AccountKind.Email,
-                )
-            }
+            entry<Route.About> { AboutRoute(container, navigation, sessionStuckFlow) }
             entry<Route.Account> {
-                val kind by container.accountKind.kind.collectAsState()
-                // Un compte anonyme n'a pas d'écran Compte : déconnexion réussie, données supprimées, ou pile
-                // restaurée après coup. Retour à l'onglet.
-                LaunchedEffect(kind) { if (kind != AccountKind.Email) navigation.overlay.remove(Route.Account) }
                 val deletionModel = accountDeletionViewModel(container)
                 val deletionState by deletionModel.state.collectAsState()
                 val accountModel: AccountViewModel =
@@ -256,17 +229,28 @@ fun ParcoursesNavHost(
                                     AccountViewModel(
                                         session = container.accountSession.takeIf { container.gateway != null },
                                         signOut = container.accountSignOut,
-                                        onSignIn = { navigation.present(Route.SignIn) },
                                         onRetrySwitch = container::retryAccountSwitch,
                                     )
                                 }
                             },
                     )
                 val accountState by accountModel.state.collectAsState()
+                LaunchedEffect(accountModel) { accountModel.refresh() }
+                OnLeave(navigation, Route.Account) {
+                    accountModel.leave()
+                    deletionModel.actions.onDismiss()
+                }
                 AccountScreen(
                     account = accountState,
-                    accountActions = accountModel.actions,
-                    onBack = { navigation.dismiss(Route.Account) },
+                    accountActions = accountModel.actions.copy(onSignIn = { navigation.present(Route.SignIn) }),
+                    onBack = { if (navigation.current == Route.Account) navigation.back() },
+                    links =
+                        AccountLinks(
+                            signIn = container.gateway != null,
+                            signInEnabled = chrome.account.entryEnabled,
+                            aboutNeedsAttention = sessionStuck,
+                            onAbout = navigation::openAbout,
+                        ),
                     accountDeletion = deletionState,
                     accountDeletionActions = deletionModel.actions,
                 )
@@ -473,8 +457,8 @@ fun ParcoursesNavHost(
 }
 
 /**
- * Écran du sommet : la racine d'Aujourd'hui, puis la pile de l'onglet choisi, puis les écrans communs. Les quatre piles
- * restent décorées, affichées ou non : chacune garde ses modèles, son défilement et sa saisie.
+ * Écran du sommet : la racine d'Aujourd'hui, puis la pile de l'onglet choisi, puis les écrans communs. Les piles des
+ * onglets restent décorées, affichées ou non : chacune garde ses modèles, son défilement et sa saisie.
  */
 @Composable
 private fun TabsDisplay(
@@ -525,9 +509,9 @@ private fun AnimatedContentTransitionScope<Scene<NavKey>>.switchesTab(): Boolean
 private val instant get() = EnterTransition.None togetherWith ExitTransition.None
 private const val TAB_OF_ENTRY = "tab"
 
-/** « Vos données » (#68) : dans À propos pour un compte anonyme, dans l'écran Compte pour un compte e-mail. */
+/** « Vos données » (#68) : dans À propos pour un compte anonyme, dans l'onglet Compte pour un compte e-mail. */
 @Composable
-private fun accountDeletionViewModel(container: AppContainer): AccountDeletionViewModel =
+internal fun accountDeletionViewModel(container: AppContainer): AccountDeletionViewModel =
     viewModel(
         factory =
             viewModelFactory {

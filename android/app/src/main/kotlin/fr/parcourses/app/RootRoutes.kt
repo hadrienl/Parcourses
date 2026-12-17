@@ -33,7 +33,7 @@ import fr.parcourses.feature.lists.RootChrome
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-// Racines des onglets Aujourd'hui et Listes, et ce que les quatre racines partagent (#212).
+// Racines des onglets Aujourd'hui et Listes, et ce que les racines partagent (#212).
 
 /** Aujourd'hui : en-tête du jour, menus, courses en cours et listes. Tout s'ouvre dans l'onglet concerné. */
 @Composable
@@ -122,9 +122,9 @@ internal fun ListsTab(
 }
 
 /**
- * Compte et À propos des quatre racines. Compte, toujours visible avec un serveur (#108) : « Se connecter » ou
- * pastille. Déconnexion en attente de purge : le bouton reste, désactivé, et seul « Réessayer » est proposé (voile de
- * la déconnexion) ; se reconnecter ouvrirait un compte que la purge effacerait.
+ * Pastille du compte, en tête des quatre racines : elle ouvre la vue Compte, avec ou sans compte e-mail ou serveur,
+ * car « À propos » n'est que là. [sessionStuck] : elle porte un point (#51). Déconnexion en attente de purge : les
+ * boutons de connexion sont désactivés ; se reconnecter ouvrirait un compte que la purge effacerait.
  */
 @Composable
 internal fun rememberRootChrome(
@@ -148,13 +148,12 @@ internal fun rememberRootChrome(
                 displayName = account.displayName,
                 entryEnabled = free,
                 needsSignIn = account.needsSignIn && free,
+                needsAttention = sessionStuck,
                 unsentChanges = unsent,
                 onSignIn = { navigation.present(Route.SignIn) },
-                onAccount = { navigation.present(Route.Account) },
+                onAccount = navigation::openAccount,
                 onContinueWithoutAccount = container::continueWithoutAccount,
             ),
-        onAbout = { navigation.present(Route.About) },
-        aboutNeedsAttention = sessionStuck,
     )
 }
 

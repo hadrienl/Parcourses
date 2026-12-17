@@ -77,6 +77,9 @@
     <!-- Écran Compte (#87, lot 87.5 ; #108) : textes des maquettes (design/sharing-v1.html, §9.4). -->
     <string name="account_title">Compte</string>
     <string name="account_back">Retour</string>
+    <string name="account_sign_in">Se connecter</string>
+    <!-- Ligne « À propos », quand une action y est proposée (#51). -->
+    <string name="needs_attention">%1$s, action requise</string>
     <string name="account_session_lost">Reconnectez-vous pour synchroniser.</string>
     <string name="account_reconnect">Se reconnecter</string>
     <string name="account_email">Adresse e-mail</string>

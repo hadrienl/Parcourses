@@ -1,5 +1,6 @@
 package fr.parcourses.app
 
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavKey
 import fr.parcourses.core.data.sync.IdentifierRemap
@@ -29,7 +30,7 @@ internal fun newNavigation(): AppNavigation =
             AppTab.Recipes to mutableListOf<NavKey>(Route.Recipes()),
             AppTab.Lists to mutableListOf<NavKey>(Route.Lists),
         ),
-        mutableListOf(),
+        mutableStateListOf(),
     )
 
 /** Navigation de la racine à onglets (#212). Mêmes cas qu'`AppNavigationTests` d'iOS, puis ceux d'Android. */
@@ -126,8 +127,8 @@ class AppNavigationTest {
     @Test
     fun backGoesUpThenToToday() {
         navigation.openList("a")
-        navigation.present(Route.About)
-        navigation.present(Route.About)
+        navigation.present(Route.SignIn)
+        navigation.present(Route.SignIn)
         assertEquals(1, navigation.overlay.size)
         navigation.back()
         assertEquals("a", (navigation.current as Route.ListDetail).listId)
@@ -135,6 +136,36 @@ class AppNavigationTest {
         assertEquals(Route.Lists, navigation.current)
         navigation.back()
         assertEquals(Route.Today, navigation.current)
+    }
+
+    /** Compte (#226) : par-dessus l'onglet, barre retirée ; À propos s'y pose une fois ; Retour revient à l'onglet. */
+    @Test
+    fun theAccountOpensOverTheTabAndGoesBackToIt() {
+        navigation.openAbout()
+        assertEquals(Route.Today, navigation.current)
+        navigation.select(AppTab.Recipes)
+        repeat(2) { navigation.openAccount() }
+        repeat(2) { navigation.openAbout() }
+        assertEquals(listOf(Route.Account, Route.About), navigation.overlay)
+        assertFalse(navigation.showsTabBar)
+        navigation.back()
+        assertEquals(Route.Account, navigation.current)
+        navigation.back()
+        assertTrue(navigation.current is Route.Recipes)
+        assertTrue(navigation.showsTabBar)
+    }
+
+    /** Lien d'invitation ouvert depuis Compte : refermé, il y ramène ; accepté, la liste n'a rien par-dessus. */
+    @Test
+    fun anInvitationAcceptedOverTheAccountShowsItsList() {
+        navigation.openAccount()
+        navigation.openInvitationLink()
+        navigation.back()
+        assertEquals(Route.Account, navigation.current)
+        navigation.openInvitationLink()
+        navigation.openAcceptedList("a")
+        assertEquals("a", (navigation.current as Route.ListDetail).listId)
+        assertTrue(navigation.showsTabBar)
     }
 
     @Test
@@ -161,11 +192,12 @@ class AppNavigationTest {
         assertNull(navigation.recipe)
         assertEquals(listOf("a"), listIds())
 
-        navigation.present(Route.Account)
+        navigation.openAccount()
+        navigation.openAbout()
         navigation.closeAccountRoutes(today)
         assertEquals(listOf("Lists"), names(AppTab.Lists))
-        // L'écran Compte porte le voile de la déconnexion : il se ferme à la fin.
-        assertEquals(Route.Account, navigation.current)
+        // L'écran reste affiché sous le voile ; tout repart sur Aujourd'hui à la fin.
+        assertEquals(Route.About, navigation.current)
         navigation.reset(today)
         assertEquals(Route.Today, navigation.current)
     }
@@ -217,7 +249,7 @@ class AppNavigationTest {
         navigation.select(AppTab.Menus)
         assertFalse(navigation.showsInvitations)
         navigation.select(AppTab.Today)
-        navigation.present(Route.About)
+        navigation.present(Route.SignIn)
         assertFalse(navigation.showsInvitations)
     }
 
@@ -225,7 +257,7 @@ class AppNavigationTest {
     @Test
     fun aLiveUpdateLinkShowsTheShop() {
         navigation.cook(dish("2026-12-10"))
-        navigation.present(Route.About)
+        navigation.present(Route.SignIn)
         navigation.openLinkedShopping(visit)
         assertTrue(navigation.current is Route.Shopping)
         assertNull(navigation.recipe)

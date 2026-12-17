@@ -181,7 +181,6 @@ data class AccountActions(
 class AccountViewModel(
     private val session: AccountSession?,
     private val signOut: AccountSignOutController?,
-    onSignIn: () -> Unit,
     onRetrySwitch: () -> Unit = {},
 ) : ViewModel() {
     private val confirming = MutableStateFlow(false)
@@ -206,11 +205,11 @@ class AccountViewModel(
                 nameSaveFailed = failed,
                 switchBlocked = blocked,
             )
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, AccountUiState())
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, AccountUiState(session?.current ?: AccountState()))
 
+    /** `onSignIn` vient de l'écran : il navigue, et la navigation ne survit pas à une rotation. */
     val actions =
         AccountActions(
-            onSignIn = onSignIn,
             onSignOutRequest = ::requestSignOut,
             onSignOutConfirm = ::confirmSignOut,
             onSignOutDismiss = ::dismissSignOut,
@@ -223,9 +222,19 @@ class AccountViewModel(
             onRetrySwitch = onRetrySwitch,
         )
 
-    init {
-        // Adresse lue dans la session, prénom relu sur le serveur à l'ouverture de l'écran Compte.
+    /** Adresse lue dans la session, prénom relu sur le serveur, à chaque affichage de l'écran Compte. */
+    fun refresh() {
         viewModelScope.launch { session?.refresh() }
+    }
+
+    /**
+     * Écran recouvert (À propos, lien) ou quitté : son modèle peut lui survivre, mais aucun dialogue n'attend le
+     * retour, et la synchronisation arrêtée pour une déconnexion non confirmée reprend.
+     */
+    fun leave() {
+        editing.value = false
+        dismissSignOut()
+        release()
     }
 
     /** Compte d'abord ce qui n'est pas parti (synchronisation arrêtée), puis ouvre la confirmation. */
@@ -236,7 +245,8 @@ class AccountViewModel(
         controller.prepare(
             onReady = { count ->
                 unsent.value = count
-                confirming.value = true
+                // Écran quitté entre-temps : la synchronisation reprend, la confirmation ne s'ouvre pas au retour.
+                if (prepared.value) confirming.value = true
             },
             // Synchro déjà reprise par `prepare` : rien à abandonner.
             onFailed = { prepared.value = false },

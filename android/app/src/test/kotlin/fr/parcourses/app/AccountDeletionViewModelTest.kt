@@ -24,6 +24,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
@@ -113,6 +114,28 @@ class AccountDeletionViewModelTest {
         model.actions.onRequest()
         assertTrue(model.state.value.confirming)
         assertFalse(model.state.value.visitOpen)
+    }
+
+    /**
+     * Onglet quitté pendant la lecture de la visite : la confirmation ne s'ouvre pas au retour, et se redemande. Fil
+     * principal à file d'attente, comme dans l'app : l'annulation n'y est traitée qu'après le départ.
+     */
+    @Test
+    fun leavingDuringTheReadOpensNothing() {
+        val main = StandardTestDispatcher()
+        Dispatchers.setMain(main)
+        val read = CompletableDeferred<Boolean>()
+        val model = AccountDeletionViewModel(deletion, { read.await() }, { true }, localOnly = false)
+        model.actions.onRequest()
+        main.scheduler.runCurrent()
+        model.actions.onDismiss()
+        main.scheduler.runCurrent()
+        read.complete(true)
+        main.scheduler.runCurrent()
+        assertFalse(model.state.value.confirming)
+        model.actions.onRequest()
+        main.scheduler.runCurrent()
+        assertTrue(model.state.value.confirming)
     }
 
     @Test

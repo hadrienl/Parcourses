@@ -97,7 +97,7 @@ class AccountSignOutViewModelTest {
     /** Mineur 1 : écran quitté pendant la confirmation, la synchro arrêtée par `prepare` reprend. */
     @Test
     fun leavingTheScreenBeforeConfirmingResumesTheSync() {
-        val model = AccountViewModel(session = null, signOut = controller, onSignIn = {})
+        val model = AccountViewModel(session = null, signOut = controller)
         model.actions.onSignOutRequest()
         scope.advanceUntilIdle()
         assertTrue(model.state.value.confirmingSignOut)
@@ -121,7 +121,7 @@ class AccountSignOutViewModelTest {
     @Test
     fun backDuringTheFlushResumesTheSyncAfterThePreparation() {
         flushGate = CompletableDeferred()
-        val model = AccountViewModel(session = null, signOut = controller, onSignIn = {})
+        val model = AccountViewModel(session = null, signOut = controller)
         model.actions.onSignOutRequest()
         scope.runCurrent()
         // Retour pendant l'envoi : la préparation tient le verrou.
@@ -139,7 +139,7 @@ class AccountSignOutViewModelTest {
     @Test
     fun aFailureWhileCountingResumesTheSync() {
         unsentFails = true
-        val model = AccountViewModel(session = null, signOut = controller, onSignIn = {})
+        val model = AccountViewModel(session = null, signOut = controller)
         model.actions.onSignOutRequest()
         scope.advanceUntilIdle()
 
@@ -148,5 +148,29 @@ class AccountSignOutViewModelTest {
         model.release()
         scope.advanceUntilIdle()
         assertEquals(listOf("suspend", "resume"), steps)
+    }
+
+    /** Onglet Compte quitté (#233) : le modèle reste, mais aucune confirmation n'attend le retour. */
+    @Test
+    fun leavingTheTabNeverLeavesAConfirmationBehind() {
+        val model = AccountViewModel(session = null, signOut = controller)
+        model.actions.onEditName()
+        model.actions.onSignOutRequest()
+        scope.advanceUntilIdle()
+        assertTrue(model.state.value.confirmingSignOut)
+        model.leave()
+        scope.advanceUntilIdle()
+        assertTrue(!model.state.value.confirmingSignOut && !model.state.value.editingName)
+        assertEquals(listOf("suspend", "resume"), steps)
+
+        // Quitté pendant l'envoi de la file : la préparation finit après, sans rien ouvrir.
+        flushGate = CompletableDeferred()
+        model.actions.onSignOutRequest()
+        scope.runCurrent()
+        model.leave()
+        flushGate.complete(Unit)
+        scope.advanceUntilIdle()
+        assertTrue(!model.state.value.confirmingSignOut)
+        assertEquals(listOf("suspend", "resume", "suspend", "resume"), steps)
     }
 }

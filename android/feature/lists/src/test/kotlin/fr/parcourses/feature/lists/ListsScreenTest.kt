@@ -11,7 +11,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -27,7 +26,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -65,8 +63,6 @@ class ListsScreenTest {
 
     private fun show(
         state: ListsUiState,
-        onAbout: (() -> Unit)? = null,
-        aboutNeedsAttention: Boolean = false,
         home: HomeUi = HomeUi(now = evening),
         role: ListsRole = ListsRole.Today,
         fontScale: Float = 1f,
@@ -83,7 +79,6 @@ class ListsScreenTest {
                         onDelete = { deleted += it },
                         onDismissError = { dismissed++ },
                         role = role,
-                        chrome = RootChrome(onAbout = onAbout, aboutNeedsAttention = aboutNeedsAttention),
                         home = home,
                     )
                 }
@@ -245,31 +240,9 @@ class ListsScreenTest {
     }
 
     @Test
-    fun aboutCarriesABadgeOnlyWhenItNeedsAttention() {
-        var needsAttention by mutableStateOf(false)
-        rule.setContent {
-            ParcoursesTheme {
-                ListsScreen(
-                    state = ListsUiState(isLoaded = true),
-                    onOpen = {},
-                    onCreate = {},
-                    onRename = { _, _ -> },
-                    onDelete = {},
-                    onDismissError = {},
-                    chrome = RootChrome(onAbout = {}, aboutNeedsAttention = needsAttention),
-                )
-            }
-        }
-        rule.onNodeWithTag(TAG_ABOUT_BADGE, useUnmergedTree = true).assertDoesNotExist()
-        rule.onNodeWithContentDescription("À propos").assertExists()
-        needsAttention = true
-        rule.onNodeWithTag(TAG_ABOUT_BADGE, useUnmergedTree = true).assertExists()
-        rule.onNodeWithContentDescription("À propos, action requise").assertExists()
-    }
-
-    @Test
-    fun anAnonymousAccountOffersToSignInAndALostSessionAsksToReconnect() {
-        var account by mutableStateOf(ListsAccountUi())
+    fun theBadgeAlwaysOpensTheAccountAndALostSessionAsksToReconnect() {
+        var accounts = 0
+        var account by mutableStateOf(ListsAccountUi(onAccount = { accounts++ }))
         var signIns = 0
         var anonymous = 0
         rule.setContent {
@@ -281,19 +254,19 @@ class ListsScreenTest {
                     onRename = { _, _ -> },
                     onDelete = {},
                     onDismissError = {},
-                    chrome = RootChrome(account, onAbout = {}),
+                    chrome = RootChrome(account),
                 )
             }
         }
-        // Sans serveur : pas de bouton compte.
-        rule.onNodeWithTag(TAG_SIGN_IN).assertDoesNotExist()
-        rule.onNodeWithTag(TAG_ACCOUNT).assertDoesNotExist()
+        // Sans serveur aussi, la pastille mène à la vue Compte, donc à À propos.
+        rule.onNodeWithTag(TAG_ACCOUNT).performClick()
+        assertEquals(1, accounts)
         rule.onNodeWithTag(TAG_SESSION_BANNER).assertDoesNotExist()
 
-        // Comme sur iOS, la connexion est dans la barre supérieure (#161).
-        account = ListsAccountUi(entry = AccountEntry.SignIn, onSignIn = { signIns++ })
-        rule.onNodeWithTag(TAG_SIGN_IN).performClick()
-        assertEquals(1, signIns)
+        // Compte anonyme : la même pastille, où la vue Compte propose la connexion.
+        account = ListsAccountUi(entry = AccountEntry.SignIn, onAccount = { accounts++ })
+        rule.onNodeWithTag(TAG_ACCOUNT).assert(hasContentDescription("Compte")).performClick()
+        assertEquals(2, accounts)
 
         // Compte e-mail sans session : bandeau, reconnexion, ou compte anonyme après confirmation.
         account =
@@ -304,12 +277,11 @@ class ListsScreenTest {
                 onSignIn = { signIns++ },
                 onContinueWithoutAccount = { anonymous++ },
             )
-        rule.onNodeWithTag(TAG_SIGN_IN).assertDoesNotExist()
         // La pastille reste, et dit que la session est perdue.
         rule.onNodeWithContentDescription("Compte, Hadrien. Reconnectez-vous pour synchroniser").assertExists()
         rule.onNodeWithText("Reconnectez-vous pour synchroniser.").assertExists()
         rule.onNodeWithTag(TAG_SESSION_RECONNECT).performClick()
-        assertEquals(2, signIns)
+        assertEquals(1, signIns)
         rule.onNodeWithTag(TAG_SESSION_ANONYMOUS).performClick()
         rule.onNodeWithText("Continuer sans compte ?").assertExists()
         assertEquals(0, anonymous)
@@ -328,7 +300,7 @@ class ListsScreenTest {
                     onRename = { _, _ -> },
                     onDelete = {},
                     onDismissError = {},
-                    chrome = RootChrome(account(), onAbout = {}),
+                    chrome = RootChrome(account()),
                 )
             }
         }
@@ -346,7 +318,6 @@ class ListsScreenTest {
                 onAccount = { accounts++ },
             )
         }
-        rule.onNodeWithTag(TAG_SIGN_IN).assertDoesNotExist()
         rule.onNodeWithTag(TAG_ACCOUNT_INITIAL, useUnmergedTree = true).assertExists()
         rule
             .onNodeWithTag(TAG_ACCOUNT)
@@ -375,16 +346,24 @@ class ListsScreenTest {
         rule.onNodeWithTag(TAG_ACCOUNT).assert(hasContentDescription("Compte"))
     }
 
+    /** Déconnexion inachevée : la pastille reste active, À propos n'est que derrière elle. */
     @Test
-    fun theAccountButtonStaysVisibleButDisabledDuringAnUnfinishedSignOut() {
-        var account by mutableStateOf(ListsAccountUi(entry = AccountEntry.Account("H"), entryEnabled = false))
-        showAccount { account }
-        rule.onNodeWithTag(TAG_ACCOUNT).assertIsNotEnabled()
+    fun theAccountButtonStaysActiveDuringAnUnfinishedSignOut() {
+        showAccount { ListsAccountUi(entry = AccountEntry.SignIn, entryEnabled = false) }
+        rule.onNodeWithTag(TAG_ACCOUNT).assertIsEnabled().assertTouchHeightIsEqualTo(48.dp)
+    }
 
-        // Compte redevenu anonyme, purge pas finie : « Se connecter » reste visible, désactivé.
-        account = ListsAccountUi(entry = AccountEntry.SignIn, entryEnabled = false)
-        rule.onNodeWithTag(TAG_SIGN_IN).assertIsNotEnabled()
-        rule.onNodeWithTag(TAG_SIGN_IN).assertHeightIsAtLeast(48.dp)
+    /** Session illisible (#51) : un point sur la pastille, lu avec elle, connecté ou non. */
+    @Test
+    fun theAccountButtonSaysWhenItNeedsAttention() {
+        var account by mutableStateOf(ListsAccountUi())
+        showAccount { account }
+        rule.onNodeWithTag(TAG_ACCOUNT_ATTENTION, useUnmergedTree = true).assertDoesNotExist()
+        account = ListsAccountUi(needsAttention = true)
+        rule.onNodeWithTag(TAG_ACCOUNT_ATTENTION, useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag(TAG_ACCOUNT).assert(hasContentDescription("Compte, action requise"))
+        account = ListsAccountUi(AccountEntry.Account("H"), "Hadrien", needsAttention = true)
+        rule.onNodeWithTag(TAG_ACCOUNT).assert(hasContentDescription("Compte, Hadrien, action requise"))
     }
 
     // region Accueil (#202, Android #226)
@@ -492,9 +471,9 @@ class CompactListsScreenTest {
     val rule = createComposeRule()
 
     @Test
-    fun compactHomeKeepsSignInAndFullWidthCreationSeparateAndActionable() {
-        var signIns = 0
-        var account by mutableStateOf(ListsAccountUi(entry = AccountEntry.SignIn, onSignIn = { signIns++ }))
+    fun compactHomeKeepsTheAccountAndFullWidthCreationSeparateAndActionable() {
+        var accounts = 0
+        var account by mutableStateOf(ListsAccountUi(entry = AccountEntry.SignIn, onAccount = { accounts++ }))
         rule.setContent {
             ParcoursesTheme {
                 ListsScreen(
@@ -508,9 +487,9 @@ class CompactListsScreenTest {
                 )
             }
         }
-        val signIn =
+        val badge =
             rule
-                .onNodeWithTag(TAG_SIGN_IN)
+                .onNodeWithTag(TAG_ACCOUNT)
                 .assertIsDisplayed()
                 .fetchSemanticsNode()
                 .boundsInRoot
@@ -520,15 +499,13 @@ class CompactListsScreenTest {
                 .assertIsDisplayed()
                 .fetchSemanticsNode()
                 .boundsInRoot
-        assertTrue(signIn.bottom <= create.top)
+        assertTrue(badge.bottom <= create.top)
         assertTrue(create.width >= with(rule.density) { 328.dp.toPx() })
-        rule.onAllNodesWithText("Se connecter").assertCountEquals(1)
-        rule.onNodeWithTag(TAG_SIGN_IN).performClick()
-        assertEquals(1, signIns)
+        rule.onNodeWithTag(TAG_ACCOUNT).performClick()
+        assertEquals(1, accounts)
         rule.onNodeWithTag(TAG_NEW_LIST).assertHasClickAction()
 
         account = ListsAccountUi(entry = AccountEntry.Account("H"))
-        rule.onNodeWithTag(TAG_SIGN_IN).assertDoesNotExist()
         rule.onNodeWithTag(TAG_ACCOUNT).assertIsDisplayed()
         rule.onNodeWithText("Créez votre première liste de courses.").assertIsDisplayed()
         rule.onNodeWithTag(TAG_NEW_LIST).assertIsDisplayed()

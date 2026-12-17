@@ -43,6 +43,8 @@ import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -176,7 +178,7 @@ class AccountDeletionViewModel(
 ) : ViewModel() {
     private val confirming = MutableStateFlow(false)
     private val visitOpen = MutableStateFlow(false)
-    private var requesting = false
+    private var request: Job? = null
 
     val state: StateFlow<AccountDeletionUiState> =
         combine(deletion, confirming, visitOpen) { current, isConfirming, open ->
@@ -188,17 +190,16 @@ class AccountDeletionViewModel(
 
     /** Un double appui n'ouvre qu'une confirmation. */
     private fun request() {
-        if (requesting || confirming.value || state.value.running) return
-        requesting = true
-        viewModelScope.launch {
-            try {
+        if (request?.isActive == true || confirming.value || state.value.running) return
+        request =
+            viewModelScope.launch {
                 // Lecture impossible : la confirmation s'ouvre quand même, sans la phrase sur les courses.
-                visitOpen.value = runCatching { hasOpenVisit() }.getOrDefault(false)
+                val open = runCatching { hasOpenVisit() }.getOrDefault(false)
+                // `runCatching` avale l'annulation : écran quitté pendant la lecture, rien ne s'ouvre au retour.
+                ensureActive()
+                visitOpen.value = open
                 confirming.value = true
-            } finally {
-                requesting = false
             }
-        }
     }
 
     /** Un double appui sur « Supprimer » ne lance qu'une suppression. */
@@ -208,6 +209,7 @@ class AccountDeletionViewModel(
     }
 
     private fun dismiss() {
+        request?.cancel()
         confirming.value = false
     }
 }

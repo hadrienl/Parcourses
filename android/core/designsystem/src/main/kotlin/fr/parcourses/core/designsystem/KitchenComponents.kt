@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
@@ -188,6 +189,10 @@ object KitchenIcons {
     /** Liste de l'onglet Listes (`list.bullet` d'iOS). */
     val lists: Painter
         @Composable get() = rememberVectorPainter(Icons.AutoMirrored.Filled.List)
+
+    /** Pastille du compte sans prénom, et « Se connecter » (`person.crop.circle` d'iOS). */
+    val account: Painter
+        @Composable get() = rememberVectorPainter(Icons.Filled.AccountCircle)
 
     /** Poêle de « Cuisiner » (`frying.pan` d'iOS). */
     val cook: Painter

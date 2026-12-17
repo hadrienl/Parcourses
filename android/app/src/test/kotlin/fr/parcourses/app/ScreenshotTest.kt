@@ -453,6 +453,19 @@ class ScreenshotTest {
     @Test
     fun accountLarge() = capture("account-200", fontScale = 2f) { Account() }
 
+    // Compte anonyme (#233) : connexion et À propos ; session illisible, À propos le dit.
+    private val anonymous = AccountLinks(signIn = true, aboutNeedsAttention = true)
+
+    @Test
+    fun accountAnonymousLight() =
+        capture("account-anonymous-light") { AccountScreen(AccountUiState(), AccountActions(), {}, links = anonymous) }
+
+    @Test
+    fun accountAnonymousDark() =
+        capture("account-anonymous-dark", dark = true) {
+            AccountScreen(AccountUiState(), AccountActions(), {}, links = anonymous)
+        }
+
     // Bouton compte toujours visible (#108) : la pastille de l'initiale, une fois connecté.
     private val signedIn = ListsAccountUi(entry = AccountEntry.Account("L"), displayName = "Léa")
 
@@ -469,14 +482,14 @@ class ScreenshotTest {
                 {},
                 {},
                 home = noMenus,
-                chrome = RootChrome(signedIn, onAbout = {}),
+                chrome = RootChrome(signedIn),
             )
         }
 
     @Test
     fun listsAccountDark() =
         capture("lists-account-dark", dark = true) {
-            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus, chrome = RootChrome(signedIn, onAbout = {}))
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus, chrome = RootChrome(signedIn))
         }
 
     @Test
@@ -493,8 +506,7 @@ class ScreenshotTest {
                 home = noMenus,
                 chrome =
                     RootChrome(
-                        ListsAccountUi(AccountEntry.SignIn),
-                        onAbout = {},
+                        ListsAccountUi(AccountEntry.SignIn, needsAttention = true),
                     ),
             )
         }

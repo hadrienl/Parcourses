@@ -21,9 +21,9 @@ enum class AppTab { Today, Menus, Recipes, Lists }
 
 /**
  * Navigation de la racine (#212) : onglet choisi, une pile par onglet, et [overlay], les écrans communs posés
- * par-dessus les onglets (compte, connexion, À propos, lien d'invitation : des feuilles sur iOS). Tout est gardé par
- * `SavedState`. Les piles portent des identifiants, résolus sur les données courantes. Même nom et mêmes contrats
- * qu'iOS.
+ * par-dessus les onglets (compte, À propos, connexion, lien d'invitation : des feuilles ou un onglet sur iOS). Tout
+ * est gardé par `SavedState`. Les piles portent des identifiants, résolus sur les données courantes. Même nom et
+ * mêmes contrats qu'iOS.
  */
 @Stable
 internal class AppNavigation(
