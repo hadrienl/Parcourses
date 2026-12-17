@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import hashlib
 import http.client
@@ -15,6 +16,7 @@ import re
 import sys
 import stat
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -98,10 +100,10 @@ def read_response(response, dest):
     return sha.hexdigest(), md5.hexdigest()
 
 
-def http_retry_delay(error, attempt):
+def http_retry_delay(error, attempt, attempts=3, max_delay=120):
     if error.code != 429 and not 500 <= error.code < 600:
         raise SyncError(f"http_{error.code}") from None
-    if attempt == 2:
+    if attempt == attempts - 1:
         raise SyncError(f"http_{error.code}_exhausted") from None
     retry = error.headers.get("Retry-After", "")
     if retry and not retry.isdigit():
@@ -114,16 +116,56 @@ def http_retry_delay(error, attempt):
     else:
         delay = float(retry) if retry else 5 * 2**attempt + random.random()
     # Ne jamais reprendre avant Retry-After ; abandonner si attente déraisonnable.
-    if delay > 120:
+    if delay > max_delay:
         raise SyncError(f"http_{error.code}_exhausted") from None
     return delay
 
 
+# Geofabrik est un service gratuit : si l'un des téléchargements parallèles reçoit un Retry-After ou un 5xx, les autres
+# patientent aussi (« pause » partagée) au lieu de continuer à le solliciter.
+GEOFABRIK = "download.geofabrik.de"
+_PAUSE_LOCK = threading.Lock()
+_pause_until = 0.0
+
+
+def hold_downloads(delay):
+    global _pause_until
+    with _PAUSE_LOCK:
+        _pause_until = max(_pause_until, time.monotonic() + delay)
+
+
+def reset_downloads_pause():
+    global _pause_until
+    with _PAUSE_LOCK:
+        _pause_until = 0.0
+
+
+def wait_downloads_pause(sleeper):
+    with _PAUSE_LOCK:
+        wait = _pause_until - time.monotonic()
+    if wait > 0:
+        sleeper(wait)
+
+
 def request(
-    url, *, data=None, headers=None, dest=None, timeout=180, sleeper=time.sleep
+    url,
+    *,
+    data=None,
+    headers=None,
+    dest=None,
+    timeout=180,
+    sleeper=time.sleep,
+    attempts=3,
+    max_delay=120,
 ):
-    """Trois essais maximum, seulement transport/429/5xx ; aucun corps d'erreur affiché."""
-    for attempt in range(3):
+    """Trois essais par défaut, seulement transport/429/5xx ; aucun corps d'erreur affiché.
+
+    Attente croissante (5, 10, 20, 40 s… avec gigue), Retry-After toujours respecté : jamais de reprise avant lui,
+    abandon s'il demande plus de ``max_delay`` secondes."""
+    shared = urllib.parse.urlparse(url).hostname == GEOFABRIK
+    for attempt in range(attempts):
+        if shared:
+            wait_downloads_pause(sleeper)
         try:
             req = urllib.request.Request(
                 url, data=data, headers={"User-Agent": USER_AGENT, **(headers or {})}
@@ -131,18 +173,29 @@ def request(
             with urllib.request.urlopen(req, timeout=timeout) as response:
                 return read_response(response, dest)
         except urllib.error.HTTPError as error:
-            delay = http_retry_delay(error, attempt)
+            delay = http_retry_delay(error, attempt, attempts, max_delay)
         except (OSError, http.client.IncompleteRead):
-            if attempt == 2:
+            if attempt == attempts - 1:
                 raise SyncError("network_exhausted") from None
             delay = 5 * 2**attempt + random.random()
+        if shared:
+            hold_downloads(delay)
         sleeper(delay)
     raise SyncError("request_failed")
 
 
-def overpass(query):
+# Overpass renvoie des 502/504 quand il est saturé (7 décembre 2026 : trois petits territoires de suite, trois essais
+# en 20 s). Six essais, attentes 5, 10, 20, 40 puis 80 s.
+OVERPASS_ATTEMPTS = 6
+
+
+def overpass(query, sleeper=time.sleep):
     raw = request(
-        OVERPASS, data=urllib.parse.urlencode({"data": query}).encode(), timeout=150
+        OVERPASS,
+        data=urllib.parse.urlencode({"data": query}).encode(),
+        timeout=150,
+        attempts=OVERPASS_ATTEMPTS,
+        sleeper=sleeper,
     )
     try:
         data = json.loads(raw)
@@ -218,19 +271,29 @@ def unique(rows):
     return [found[key] for key in sorted(found)]
 
 
+_BOUNDARY_LOCK = threading.Lock()
+
+
+def fetch_boundary(relation, cache):
+    """Polygone mis en cache une seule fois, même si plusieurs extractions le demandent en même temps."""
+    path = (cache / f"boundary-{relation}.json").resolve()
+    if not path.is_relative_to(cache.resolve()):
+        raise SyncError("boundary_path_outside_cache")
+    with _BOUNDARY_LOCK:
+        if not path.exists():
+            raw = request(
+                f"https://polygons.openstreetmap.fr/get_geojson.py?id={relation}&params=0"
+            )
+            path.write_bytes(raw)
+    return path
+
+
 def load_boundary(relation, cache):
     from shapely.geometry import shape
     from shapely import make_valid
     from shapely.ops import unary_union
 
-    path = (cache / f"boundary-{relation}.json").resolve()
-    if not path.is_relative_to(cache.resolve()):
-        raise SyncError("boundary_path_outside_cache")
-    if not path.exists():
-        raw = request(
-            f"https://polygons.openstreetmap.fr/get_geojson.py?id={relation}&params=0"
-        )
-        path.write_bytes(raw)
+    path = fetch_boundary(relation, cache)
     raw = path.read_bytes()
     try:
         geometry = shape(json.loads(raw))
@@ -252,6 +315,19 @@ def load_boundary(relation, cache):
     except (ValueError, TypeError, KeyError):
         raise SyncError("invalid_boundary") from None
     return geometry, hashlib.sha256(raw).hexdigest()
+
+
+_IDS_LOCK = threading.Lock()
+_ids_cache = None
+
+
+def shared_boundary_ids():
+    """Identifiants de frontières, demandés une seule fois à Overpass même depuis plusieurs fils."""
+    global _ids_cache
+    with _IDS_LOCK:
+        if _ids_cache is None:
+            _ids_cache = boundary_ids()
+        return _ids_cache
 
 
 def boundary_ids():
@@ -492,16 +568,46 @@ def cached_source(path, code):
     return True
 
 
-def download_pbf(url, work):
-    if urllib.parse.urlparse(url).hostname != "download.geofabrik.de":
-        raise SyncError("untrusted_source")
-    expected_md5 = request(url + ".md5").decode().split()[0]
-    if not re.fullmatch(r"[0-9a-f]{32}", expected_md5):
+# Un téléchargement tronqué, ou un fichier publié entre la lecture de la somme et le téléchargement, donne une MD5
+# différente (14 décembre 2026 : limousin et midi-pyrenees). Sur désaccord : on relit la somme publiée (si elle a
+# changé et correspond au fichier reçu, celui-ci est bon), sinon on retélécharge le fichier ET sa somme, avec une
+# attente croissante. La vérification reste stricte : jamais de fichier accepté sans somme concordante.
+PBF_ATTEMPTS = 3
+GEOFABRIK_ATTEMPTS = 5
+GEOFABRIK_MAX_DELAY = 600
+
+
+def geofabrik(url, **options):
+    return request(
+        url,
+        attempts=GEOFABRIK_ATTEMPTS,
+        max_delay=GEOFABRIK_MAX_DELAY,
+        **options,
+    )
+
+
+def published_md5(url):
+    expected = geofabrik(url + ".md5").decode().split()[0]
+    if not re.fullmatch(r"[0-9a-f]{32}", expected):
         raise SyncError("invalid_source_checksum")
+    return expected
+
+
+def download_pbf(url, work, sleeper=time.sleep):
+    if urllib.parse.urlparse(url).hostname != GEOFABRIK:
+        raise SyncError("untrusted_source")
     path = work / "source.osm.pbf"
-    source_hash, received_md5 = request(url, dest=path, timeout=300)
-    if expected_md5 != received_md5:
-        raise SyncError("pbf_checksum_mismatch")
+    for attempt in range(PBF_ATTEMPTS):
+        expected_md5 = published_md5(url)
+        source_hash, received_md5 = geofabrik(url, dest=path, timeout=300)
+        if received_md5 != expected_md5:
+            # Publié entre-temps ? La somme actuelle vaut pour le fichier reçu si elle lui correspond.
+            expected_md5 = published_md5(url)
+        if received_md5 == expected_md5:
+            break
+        if attempt == PBF_ATTEMPTS - 1:
+            raise SyncError("pbf_checksum_mismatch")
+        sleeper(30 * 2**attempt)
     rows, timestamp, rejected = pbf_rows(path, work)
     return rows, timestamp, rejected, source_hash
 
@@ -539,7 +645,7 @@ def prepare_territory(code, locations, date, output, ids):
         relation = 1403916  # France métropolitaine (inclut Corse).
     else:
         if ids is None:
-            ids = boundary_ids()
+            ids = shared_boundary_ids()
         iso = (PBF_OVERSEAS | SMALL)[code]
         if iso not in ids:
             raise SyncError(f"boundary_missing_or_ambiguous_{iso}")
@@ -560,7 +666,30 @@ def prepare_territory(code, locations, date, output, ids):
     return ids
 
 
-def prepare(output, selection=None, date=None):
+# Téléchargements Geofabrik en parallèle : deux à la fois, pas plus (service gratuit). Les petits territoires passent
+# par Overpass, un autre service : ils restent traités un par un, après les extraits Geofabrik.
+DOWNLOAD_WORKERS = 2
+# Au plus trois territoires peuvent manquer à un import : au-delà, on n'importe rien (voir report_missing).
+MAX_MISSING_TERRITORIES = 3
+
+
+def report_missing(codes, errors=None):
+    """Signal clair, sans secret : annotations GitHub, sortie d'étape pour l'étape finale qui fait échouer la run."""
+    codes = sorted(codes)
+    for code in codes:
+        reason = (errors or {}).get(code, "absent du snapshot")
+        print(f"::warning title=Territoire non mis à jour::{code} : {reason}", flush=True)
+    print(f"store-sync: territoires_non_mis_a_jour {','.join(codes)}", file=sys.stderr)
+    target = os.environ.get("GITHUB_OUTPUT")
+    if target:
+        with open(target, "a", encoding="utf-8") as out:
+            out.write(f"missing={','.join(codes)}\n")
+
+
+def prepare(output, selection=None, date=None, max_missing=0):
+    """Prépare le snapshot. Un territoire en échec garde ses données précédentes en base (l'import ne ferme ni
+    n'efface rien) : jusqu'à ``max_missing`` échecs on importe les autres et on le signale ; au-delà, rien."""
+    global _ids_cache
     output = snapshot_path(output)
     selected = selection or TERRITORIES
     if not set(selected) <= set(TERRITORIES):
@@ -573,21 +702,43 @@ def prepare(output, selection=None, date=None):
     locations = {
         f["properties"]["id"]: f["properties"]["urls"]["pbf"] for f in index["features"]
     }
-    ids, errors = None, {}
-    for code in selected:
+    _ids_cache = None
+    reset_downloads_pause()
+    if any(code in REGIONS for code in selected):
+        # Polygone de la France métropolitaine, mis en cache avant les fils ; un échec est repris par chaque territoire.
+        try:
+            fetch_boundary(1403916, output)
+        except SyncError:
+            pass
+
+    def extract(code):
         try:
             if cached_source(output / f"{code}.json", code):
-                continue
-            ids = prepare_territory(code, locations, date, output, ids)
+                return None
+            prepare_territory(code, locations, date, output, None)
+            return None
         except (SyncError, ValueError, KeyError, RuntimeError) as error:
-            errors[code] = (
-                str(error) if isinstance(error, SyncError) else "extraction_invalid"
-            )
-            print(f"prepare {code}: {errors[code]}", flush=True)
+            reason = str(error) if isinstance(error, SyncError) else "extraction_invalid"
+            print(f"prepare {code}: {reason}", flush=True)
+            return reason
+
+    results = {}
+    downloads = [code for code in selected if code not in SMALL]
+    with ThreadPoolExecutor(max_workers=DOWNLOAD_WORKERS) as pool:
+        for code, reason in zip(downloads, pool.map(extract, downloads)):
+            results[code] = reason
+    for code in selected:
+        if code in SMALL:
+            results[code] = extract(code)
+    errors = {code: results[code] for code in selected if results.get(code)}
     save_json(output / "preparation.json", {"errors": errors, "expected": TERRITORIES})
     assemble(output, selected)
+    if len(errors) > max_missing:
+        raise SyncError(
+            "preparation_partial" if not max_missing else "preparation_too_many_missing"
+        )
     if errors:
-        raise SyncError("preparation_partial")
+        report_missing(errors, errors)
 
 
 def assemble(output, selected):
@@ -683,8 +834,15 @@ class Client:
             raise SyncError("rpc_invalid_response") from None
 
 
-def apply(path, client=None):
+def missing_territories(manifest):
+    return sorted(set(TERRITORIES) - {s["code"] for s in manifest["sources"]})
+
+
+def apply(path, client=None, max_missing=None):
     manifest, chunks = read_snapshot(path)
+    # Avant tout appel : trop de territoires absents ne s'importe pas (None : seul le serveur contrôle).
+    if max_missing is not None and len(missing_territories(manifest)) > max_missing:
+        raise SyncError("too_many_missing_territories")
     client = client or Client()
     owner = str(uuid.uuid4())
     run = client.rpc(
@@ -725,16 +883,22 @@ def main():
     prep.add_argument("--output", type=Path, required=True)
     prep.add_argument("--territory", action="append", choices=TERRITORIES)
     prep.add_argument("--date", help="YYMMDD, deux jours avant aujourd'hui par défaut")
+    prep.add_argument("--max-missing", type=int, default=0, choices=range(0, 6))
     app = sub.add_parser("apply", help="Application explicite du snapshot validé")
     app.add_argument("snapshot", type=Path)
+    app.add_argument("--max-missing", type=int, default=0, choices=range(0, 6))
     sub.add_parser("health", help="Échoue si aucun succès national depuis neuf jours")
     args = parser.parse_args()
     try:
         if args.command == "prepare":
-            prepare(args.output, args.territory, args.date)
+            prepare(args.output, args.territory, args.date, args.max_missing)
         elif args.command == "apply":
-            result = apply(args.snapshot)
-            if result["status"] != "succeeded":
+            result = apply(args.snapshot, max_missing=args.max_missing)
+            missing = missing_territories(read_snapshot(args.snapshot)[0])
+            if result["status"] == "partial" and missing:
+                # Import partiel voulu : les territoires absents gardent leurs données, la run est signalée.
+                report_missing(missing)
+            elif result["status"] != "succeeded":
                 raise SyncError("national_import_incomplete")
         else:
             result = Client().rpc("store_sync_health")
