@@ -17,7 +17,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavKey
 import fr.parcourses.core.data.account.AccountEntry
-import fr.parcourses.core.data.account.AccountState
 import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.data.sharing.InviteErrorKind
 import fr.parcourses.core.data.sharing.SharingFailure
@@ -47,7 +46,7 @@ internal fun TodayRoute(
 ) {
     val email = chrome.account.entry is AccountEntry.Account
     // Menus d'un compte e-mail (un anonyme n'en a pas), relus à chaque retour sur l'écran. Jour affiché relu avec eux :
-    // l'app laissée ouverte la nuit ne reste pas sur la veille.
+    // l'app laissée ouverte la nuit ne reste pas sur la veille. Autre compte : [menus] est neuf, la relecture repart.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(email, menus, lifecycle) {
@@ -108,6 +107,8 @@ internal fun ListsTab(
         home = home,
         chrome = chrome,
         onOpen = { id -> ifShown { navigation.openList(id) } },
+        // Supprimée depuis Aujourd'hui, la liste peut être ouverte dans Listes.
+        onRemoved = { id -> navigation.lists.closeList(id) },
         invitations =
             ListsInvitationsUi(
                 state = received,
@@ -132,7 +133,7 @@ internal fun rememberRootChrome(
     signOut: AccountSignOutState,
     sessionStuck: Boolean,
 ): RootChrome {
-    val account by container.accountSession.state.collectAsState(AccountState())
+    val account by container.accountSession.state.collectAsState(container.accountSession.current)
     // Prénom relu quand un compte e-mail ne le connaît pas encore (lancement, connexion, changement de compte). Un
     // échec garde l'icône personne.
     val missingName = account.kind == AccountKind.Email && account.displayName == null

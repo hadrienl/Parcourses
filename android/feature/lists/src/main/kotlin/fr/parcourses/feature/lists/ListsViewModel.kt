@@ -74,16 +74,28 @@ class ListsViewModel(
         viewModelScope.launch { perform { repository.renameList(identifiers[id], cleaned, now()) } }
     }
 
-    fun delete(id: String) {
-        viewModelScope.launch { perform { repository.deleteList(identifiers[id], now()) } }
+    /** [onRemoved] : liste supprimée, ses écrans ouverts ailleurs se ferment. */
+    fun delete(
+        id: String,
+        onRemoved: (String) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val current = identifiers[id]
+            perform { repository.deleteList(current, now()) }?.let { onRemoved(current) }
+        }
     }
 
     /** « Quitter la liste » (membre) : la liste disparaît de l'appareil. Réseau exigé, rien en file. */
-    fun leave(id: String) {
+    fun leave(
+        id: String,
+        onRemoved: (String) -> Unit = {},
+    ) {
         val remote = sharing ?: return
         viewModelScope.launch {
             try {
-                remote.leaveList(identifiers[id])
+                val current = identifiers[id]
+                remote.leaveList(current)
+                onRemoved(current)
             } catch (e: SharingFailure) {
                 errorDetail.value = sharingError(e)
             }

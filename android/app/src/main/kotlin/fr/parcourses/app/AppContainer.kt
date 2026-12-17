@@ -320,6 +320,20 @@ class AppContainer(
         AccountSession(gateway, accountKind, waitsForSession, PurgeFailureCounter { switchFlag.isPending })
     }
 
+    private val sessionChanges = MutableStateFlow(0)
+
+    /** Identifiant du compte e-mail, pour les écrans qui changent avec lui (menus). Lu sur l'appareil. */
+    val emailAccountId: Flow<String?> by lazy {
+        emailAccountIds(accountKind.kind, sessionChanges) {
+            try {
+                gateway?.storedSessionAccount()?.accountId?.toString()
+            } catch (e: RemoteError) {
+                Log.i(TAG, "Compte de la session non lu : ${e.message}")
+                null
+            }
+        }
+    }
+
     /** Une liaison par écran de connexion ; `null` sans Supabase. */
     fun newAccountLink(): AccountLink? =
         gateway?.let { remote ->
@@ -724,6 +738,7 @@ class AppContainer(
      * temps réel est rouvert pour le compte de la nouvelle session.
      */
     private fun notifySessionChange() {
+        sessionChanges.update { it + 1 }
         coordinator?.sessionDidChange()
         realtime?.sessionChanged()
     }

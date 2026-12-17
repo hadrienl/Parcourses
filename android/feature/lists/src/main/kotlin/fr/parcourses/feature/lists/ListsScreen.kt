@@ -70,6 +70,7 @@ fun ListsRoute(
     chrome: RootChrome = RootChrome(),
     invitations: ListsInvitationsUi = ListsInvitationsUi(),
     home: HomeUi = HomeUi(),
+    onRemoved: (String) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ListsScreen(
@@ -77,13 +78,13 @@ fun ListsRoute(
         onOpen = onOpen,
         onCreate = { name -> viewModel.create(name, onCreated = onOpen) },
         onRename = viewModel::rename,
-        onDelete = viewModel::delete,
+        onDelete = { id -> viewModel.delete(id, onRemoved) },
         onDismissError = viewModel::dismissError,
         modifier = modifier,
         role = role,
         chrome = chrome,
         invitations = invitations,
-        onLeave = viewModel::leave,
+        onLeave = { id -> viewModel.leave(id, onRemoved) },
         home = home,
     )
 }

@@ -67,6 +67,7 @@ private const val UNDO_MILLIS = 5_000L
 /**
  * Ce que la recette en cuisine reçoit de l'écran qui l'ouvre : plat suivant du calendrier ([upNext]), ouvert par
  * [onOpen] à la place de celui-ci, et libellé du retour. [photosReady] : photos des ingrédients décodées.
+ * [list] : défilement de la recette, gardé hors de la feuille, dont la fenêtre ne se sauvegarde pas avec l'écran.
  */
 internal data class RecipeKitchen(
     val upNext: MenuEntry? = null,
@@ -74,6 +75,7 @@ internal data class RecipeKitchen(
     val photosReady: Boolean = false,
     val backTitle: String = "Retour au menu",
     val onOpen: (MenuEntry) -> Unit = {},
+    val list: LazyListState? = null,
 )
 
 /**
@@ -92,7 +94,7 @@ internal fun RecipeCookingView(
     val cooking = remember(recipe.entryId, recipe.revision, store) { RecipeCooking(recipe, store) }
     KeepScreenOn(enabled = !cooking.finished)
     // Plat suivant ouvert à la place de celui-ci : la liste repart du haut.
-    val listState = remember(recipe.entryId) { LazyListState() }
+    val listState = kitchen.list ?: remember(recipe.entryId) { LazyListState() }
     val snackbar = remember(recipe.entryId) { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val restart = rememberRestart(cooking, snackbar, scope)

@@ -3,7 +3,9 @@ package fr.parcourses.app
 import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -85,6 +87,32 @@ class AppTabsTest {
         rule.onNodeWithText("Mes listes").assertIsDisplayed()
         Espresso.pressBack()
         tab(AppTab.Today).assertIsSelected()
+    }
+
+    /** Supprimée depuis Aujourd'hui, une liste ouverte dans Listes n'y laisse pas « Liste introuvable ». */
+    @Test
+    fun aListDeletedFromTodayLeavesItsTab() {
+        openListFromToday()
+        tab(AppTab.Today).performClick()
+        rule.onNodeWithTag("lists").performScrollToNode(hasText("Semaine"))
+        rule.onNodeWithContentDescription("Actions pour Semaine").performClick()
+        rule.onNodeWithText("Supprimer").performClick()
+        waitForText("Aucune liste")
+        tab(AppTab.Lists).performClick()
+        rule.onNodeWithText("Liste introuvable").assertDoesNotExist()
+        rule.onNodeWithText("Mes listes").assertIsDisplayed()
+    }
+
+    /** Liste vide : la saisie prend le focus à l'ouverture, pas au retour d'un autre onglet. */
+    @Test
+    fun theKeyboardStaysClosedWhenReturningToAnEmptyList() {
+        openListFromToday()
+        rule.waitUntil(5_000) { rule.onAllNodes(isFocused() and hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        tab(AppTab.Menus).performClick()
+        tab(AppTab.Lists).performClick()
+        rule.onNodeWithTag("quickEntry").assertIsDisplayed()
+        rule.waitForIdle()
+        rule.onNode(isFocused() and hasSetTextAction()).assertDoesNotExist()
     }
 
     /** Sans compte, Menus et Recettes restent visibles et s'expliquent ; sans serveur, pas de « Se connecter ». */

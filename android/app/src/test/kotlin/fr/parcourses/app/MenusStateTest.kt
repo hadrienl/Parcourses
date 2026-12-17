@@ -71,7 +71,7 @@ class MenusStateTest {
         )
 
     /** Passerelle réduite aux menus : tout autre appel échoue. */
-    private class MenusGateway(
+    internal class MenusGateway(
         var snapshot: JsonObject,
     ) : RemoteGateway by unused {
         var account = Uuid.random()
@@ -724,9 +724,9 @@ class MenusStateTest {
         }
     }
 
-    private companion object {
-        const val FAILED = "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion."
-        val unused: RemoteGateway =
+    internal companion object {
+        private const val FAILED = "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion."
+        private val unused: RemoteGateway =
             Proxy.newProxyInstance(
                 RemoteGateway::class.java.classLoader,
                 arrayOf(RemoteGateway::class.java),

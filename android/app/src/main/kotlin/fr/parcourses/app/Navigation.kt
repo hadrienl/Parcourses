@@ -11,9 +11,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -29,7 +27,6 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultPopTransitionSpec
 import androidx.navigation3.ui.defaultTransitionSpec
 import fr.parcourses.core.data.account.AccountEntry
-import fr.parcourses.core.data.account.AccountState
 import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.data.sync.AccountKind
 import fr.parcourses.core.model.RecipeStart
@@ -71,22 +68,18 @@ fun ParcoursesNavHost(
     val navigation = rememberAppNavigation()
     // Menus partagés par l'accueil, Menus et le carnet : même calendrier choisi, mêmes données (#226).
     val accountKind by container.accountKind.kind.collectAsState()
+    val accountId by container.emailAccountId.collectAsState(null)
+    val switches = followAccount(accountKind, accountId, navigation)
     val menus =
-        rememberMenusState(container.gateway, emailAccount = accountKind == AccountKind.Email) { id ->
+        rememberMenusState(container.gateway, emailAccount = accountKind == AccountKind.Email, switches) { id ->
             container.prepareMenuList(id)
         }
-    // Autre compte : ses menus ne sont pas ceux de l'écran ouvert. Une simple recréation de l'activité n'y touche pas.
-    var seenKind by rememberSaveable { mutableStateOf(accountKind) }
-    LaunchedEffect(accountKind) {
-        if (accountKind != seenKind) navigation.closeMenusRoutes(LocalDate.now())
-        seenKind = accountKind
-    }
     val deletion by container.accountDeletion.state.collectAsState()
     val signOutFlow = remember(container) { container.accountSignOut?.state ?: NoSignOut }
     val signOut by signOutFlow.collectAsState()
     // Rappel « à lancer la veille » : la question vient aussi de l'accueil, qui programme les rappels. Mêmes conditions
     // qu'iOS (`RootView`) : compte e-mail connecté, pas de déconnexion en cours, menus reçus.
-    val rootAccount by container.accountSession.state.collectAsState(AccountState())
+    val rootAccount by container.accountSession.state.collectAsState(container.accountSession.current)
     val canAskReminders =
         rootAccount.kind == AccountKind.Email && !rootAccount.needsSignIn && signOut != AccountSignOutState.Running &&
             deletion != AccountDeletionState.Running
@@ -189,7 +182,8 @@ fun ParcoursesNavHost(
     LaunchedEffect(invitations.openList) {
         invitations.openList?.let { listId ->
             invitationsModel.listOpened()
-            navigation.openAcceptedList(listId)
+            // Réponse lente : partie ailleurs entre-temps, la personne y reste ; la liste l'attend dans Listes.
+            if (navigation.showsInvitations) navigation.openAcceptedList(listId)
         }
     }
     val lists = navigation.lists

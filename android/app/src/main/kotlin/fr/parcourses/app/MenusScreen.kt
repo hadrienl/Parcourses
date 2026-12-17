@@ -145,18 +145,19 @@ private fun menusToday(
 }
 
 /**
- * État des menus partagé par l'accueil et l'écran Menus. Un compte e-mail reconnecté ([emailAccount]) reçoit un état
- * neuf : les plats du compte précédent ne sont pas gardés en mémoire, et les rappels « à lancer la veille », annulés à
- * la déconnexion, sont reprogrammés (#225).
+ * État des menus partagé par l'accueil et l'écran Menus. Un compte e-mail reconnecté ([emailAccount]), ou un autre
+ * compte e-mail ([switches], voir [followAccount]), reçoit un état neuf : les plats du compte précédent ne sont pas
+ * gardés en mémoire, et les rappels « à lancer la veille », annulés à la déconnexion, sont reprogrammés (#225).
  */
 @Composable
 internal fun rememberMenusState(
     gateway: RemoteGateway?,
     emailAccount: Boolean,
+    switches: Int = 0,
     prepareList: suspend (String) -> Unit,
 ): MenusState {
     val context = LocalContext.current
-    return remember(gateway, emailAccount) {
+    return remember(gateway, emailAccount, switches) {
         val app = context.applicationContext
         val density = Density(app)
         MenusState(

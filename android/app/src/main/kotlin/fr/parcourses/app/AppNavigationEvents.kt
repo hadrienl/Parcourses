@@ -32,6 +32,10 @@ internal val AppNavigation.showsTabBar: Boolean
 
 private val NavKey.isShopping get() = this is Route.Shopping || this is Route.ShoppingSummary
 
+/** Écran d'où une invitation reçue s'accepte, sans recette par-dessus. */
+internal val AppNavigation.showsInvitations: Boolean
+    get() = recipe == null && (current == Route.Today || current == Route.Lists || current == Route.Invitations)
+
 /**
  * Liste d'une invitation acceptée : elle s'ouvre dans Listes, les écrans d'invitation fermés. Pendant des courses, elle
  * se pose par-dessus : Retour ramène au magasin.

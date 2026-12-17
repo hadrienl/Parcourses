@@ -205,6 +205,22 @@ class AppNavigationTest {
         assertFalse(navigation.showsTabBar)
     }
 
+    /** Réponse lente : l'invitation acceptée n'arrache pas à la recette ou à l'onglet ouverts entre-temps. */
+    @Test
+    fun anInvitationAcceptedLateIsOnlyFollowedFromWhereItWasAccepted() {
+        assertTrue(navigation.showsInvitations)
+        navigation.openInvitations()
+        assertTrue(navigation.showsInvitations)
+        navigation.recipe = "e1"
+        assertFalse(navigation.showsInvitations)
+        navigation.recipe = null
+        navigation.select(AppTab.Menus)
+        assertFalse(navigation.showsInvitations)
+        navigation.select(AppTab.Today)
+        navigation.present(Route.About)
+        assertFalse(navigation.showsInvitations)
+    }
+
     /** Lien de la Live Update : le magasin, sans rien par-dessus, même depuis un autre onglet. */
     @Test
     fun aLiveUpdateLinkShowsTheShop() {
