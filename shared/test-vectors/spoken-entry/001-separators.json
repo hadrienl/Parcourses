@@ -407,6 +407,48 @@
         "bloc note",
         "pain"
       ]
+    },
+    {
+      "name": "« faut pas » : une négation, pas une demande",
+      "input": {
+        "text": "faut pas de lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "faut pas de lait"
+      ]
+    },
+    {
+      "name": "« il faut pas », après un article",
+      "input": {
+        "text": "du pain et il faut pas de lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain",
+        "il faut pas de lait"
+      ]
+    },
+    {
+      "name": "« n'oublie pas » : une demande",
+      "input": {
+        "text": "n'oublie pas le lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait"
+      ]
+    },
+    {
+      "name": "« post-it note » : un nom, pas le verbe noter",
+      "input": {
+        "text": "des post-it note et du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "post-it note",
+        "lait"
+      ]
     }
   ]
 }

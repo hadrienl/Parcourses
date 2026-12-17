@@ -392,6 +392,9 @@ export class SpokenEntrySplitter {
   private readonly complements: Set<string>;
   private readonly blends: Set<string>;
   private readonly capacities: Set<string>;
+  private readonly negations: Set<string>;
+  /** Adjectifs, en formes au singulier (`stem`). */
+  private readonly modifiers: string[][];
   private readonly titleNames: Set<string>;
   private readonly needs: string[][];
   private readonly verbs: string[][];
@@ -414,6 +417,8 @@ export class SpokenEntrySplitter {
     this.complements = new Set(rules.complements);
     this.blends = new Set(rules.blends);
     this.capacities = new Set(rules.capacities);
+    this.negations = new Set(rules.negations);
+    this.modifiers = phrases(rules.modifiers).map((p) => p.map((w) => singularize(w)));
     this.titleNames = new Set(rules.title_names);
     this.needs = phrases(rules.needs);
     this.verbs = phrases(rules.verbs);
@@ -587,6 +592,7 @@ export class SpokenEntrySplitter {
   /**
    * Longueur de la formule d'appel en `i` ; 0 sinon. Besoin (« il me faut ») ou verbe, avec ce qui
    * l'entoure (« tu peux m'ajouter », « achète-moi »), l'un après l'autre (« il faut que j'achète »).
+   * Suivie de « pas », ce n'est pas une demande (« faut pas de lait »).
    */
   private openerAt(tokens: Token[], i: number, end = tokens.length): number {
     let stop = i;
@@ -599,7 +605,7 @@ export class SpokenEntrySplitter {
           next += prefix;
         }
         const verb = phraseAt(this.verbs, tokens, next, end);
-        if (verb === 0) return stop - i;
+        if (verb === 0) return stop < end && this.negations.has(tokens[stop].norm) ? 0 : stop - i;
         next += verb;
         next += phraseAt(this.verbSuffixes, tokens, next, end);
       }
@@ -679,6 +685,17 @@ export class SpokenEntrySplitter {
     return this.isProduct(tokens.slice(name, end)) && this.isProduct(tokens.slice(start, i));
   }
 
+  /** Fin des adjectifs qui commencent en `i` (« surgelées », « demi-écrémé bio ») ; `i` sinon. */
+  private modifiersEnd(tokens: Token[], covered: boolean[], i: number): number {
+    let end = i;
+    while (end < tokens.length && !covered[end]) {
+      const words = this.modifiers.find((p) => p.every((w, k) => tokens[end + k]?.stem === w));
+      if (words === undefined) break;
+      end += words.length;
+    }
+    return end;
+  }
+
   /** Fin du nom qui commence en `name` : mot de liaison, pause ou marqueur suivant. */
   private nameEnd(tokens: Token[], covered: boolean[], name: number): number {
     let end = name + 1;
@@ -691,7 +708,8 @@ export class SpokenEntrySplitter {
 
   /**
    * « pommes 1 kg poires 2 kg » : vrai si le morceau commence par un nom et si, à partir de la quantité en `i`,
-   * chaque quantité est dite après son nom. « pommes 1 kg poires » : faux, rien ne le montre.
+   * chaque quantité est dite après son nom. « pommes 1 kg poires » : faux, rien ne le montre. Un adjectif juste
+   * après la quantité le montre (« lait 2 l écrémé »).
    */
   private isAfterName(tokens: Token[], covered: boolean[], start: number, i: number): boolean {
     if (this.head(tokens, covered, start, i).quantity !== null) return false;
@@ -702,7 +720,8 @@ export class SpokenEntrySplitter {
       const next = quantity.end;
       if (
         next >= tokens.length || this.connectors.has(tokens[next].norm) ||
-        phraseAt(this.closers, tokens, next) > 0 || this.marker(tokens, covered, next) > next
+        phraseAt(this.closers, tokens, next) > 0 || this.marker(tokens, covered, next) > next ||
+        this.modifiersEnd(tokens, covered, next) > next
       ) return true;
       if (this.quantities.isPartitive(tokens, next, tokens.length)) return false;
       at = this.nameEnd(tokens, covered, next);
@@ -710,10 +729,14 @@ export class SpokenEntrySplitter {
     return false;
   }
 
-  /** « poires » de « pommes 1 kg poires 2 kg » : vrai juste après une quantité dite après son nom. */
+  /**
+   * « poires » de « pommes 1 kg poires 2 kg » : vrai juste après une quantité dite après son nom, et après
+   * l'adjectif qui la suit (« pommes 1 kg bio poires »).
+   */
   private followsQuantity(tokens: Token[], covered: boolean[], start: number, i: number): boolean {
     for (let k = Math.max(start + 1, i - MAX_TRAILING_WORDS); k < i; k++) {
-      if (this.quantities.read(tokens, k, tokens.length)?.end === i) {
+      const quantity = this.quantities.read(tokens, k, tokens.length);
+      if (quantity !== null && this.modifiersEnd(tokens, covered, quantity.end) === i) {
         return this.isAfterName(tokens, covered, start, k);
       }
     }
@@ -758,18 +781,23 @@ export class SpokenEntrySplitter {
     const end = this.withoutClosers(tokens, covered, from, to);
     const { start, quantity } = this.head(tokens, covered, from, end);
     if (start >= end) return null;
-    const named = (first: number, last: number, q: SpokenQuantity | null): Entry => ({
-      key: tokens.slice(first, last).map((t) => t.key).join(" "),
-      label: join(tokens.slice(first, last)),
+    const named = (words: Token[], q: SpokenQuantity | null): Entry => ({
+      key: words.map((t) => t.key).join(" "),
+      label: join(words),
       quantity: q,
     });
     if (quantity === null) {
       const trailing = this.trailingQuantity(tokens, covered, start, end);
-      return trailing ? named(start, trailing.start, trailing.quantity) : named(start, end, null);
+      if (trailing === null) return named(tokens.slice(start, end), null);
+      // « lait 2 l écrémé » : l'adjectif rejoint le nom.
+      const modifiers = tokens.slice(trailing.quantity.end, end);
+      return named([...tokens.slice(start, trailing.start), ...modifiers], trailing.quantity);
     }
     const name = this.skipPartitive(tokens, covered, quantity.end, end, quantity);
     // Une quantité sans nom (« deux kilos ») reste telle quelle : rien n'est perdu.
-    return name >= end ? named(start, end, null) : named(name, end, quantity);
+    return name >= end
+      ? named(tokens.slice(start, end), null)
+      : named(tokens.slice(name, end), quantity);
   }
 
   /** Fin du morceau sans ses formules de fin (« à la liste s'il te plaît merci »). */
@@ -787,7 +815,8 @@ export class SpokenEntrySplitter {
   }
 
   /**
-   * « lait deux litres », « pommes 2 kg », « riz un paquet » : quantité avec unité, dite après le nom.
+   * « lait deux litres », « pommes 2 kg », « riz un paquet », « lait 2 l écrémé » : quantité avec unité, dite
+   * après le nom, seulement suivie d'adjectifs.
    * « sacs poubelle 50 litres » : une contenance, qui reste dans le nom.
    */
   private trailingQuantity(
@@ -799,7 +828,8 @@ export class SpokenEntrySplitter {
     for (let i = Math.max(start + 1, end - MAX_TRAILING_WORDS); i < end; i++) {
       if (covered[i] || this.prepositions.has(tokens[i - 1].norm)) continue;
       const quantity = this.quantities.read(tokens, i, end, true);
-      if (quantity !== null && quantity.unit !== null && quantity.end === end) {
+      if (quantity === null || quantity.unit === null) continue;
+      if (this.modifiersEnd(tokens, covered, quantity.end) === end) {
         const isCapacity = this.quantities.isMeasure(quantity.unit) &&
           tokens.slice(start, i).some((t) => this.capacities.has(t.stem));
         return isCapacity ? null : { start: i, quantity };

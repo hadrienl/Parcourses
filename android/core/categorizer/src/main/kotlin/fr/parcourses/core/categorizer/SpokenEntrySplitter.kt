@@ -27,6 +27,9 @@ class SpokenEntrySplitter(
     private val articles = phrases(rules.articles)
     private val cutArticles = phrases(rules.cutArticles)
 
+    /** Adjectifs, en formes au singulier (`stem`). */
+    private val modifiers = phrases(rules.modifiers).map { it.map(classifier.normalizer::singularize) }
+
     private data class Entry(
         val key: String,
         val label: String,
@@ -135,7 +138,8 @@ class SpokenEntrySplitter(
 
     /**
      * Longueur de la formule d'appel en [i] ; 0 sinon. Besoin (« il me faut ») ou verbe, avec ce qui l'entoure (« tu
-     * peux m'ajouter », « achète-moi »), l'un après l'autre (« il faut que j'achète »).
+     * peux m'ajouter », « achète-moi »), l'un après l'autre (« il faut que j'achète »). Suivie de « pas », ce n'est pas
+     * une demande (« faut pas de lait »).
      */
     private fun openerLength(
         tokens: List<SpokenToken>,
@@ -146,7 +150,7 @@ class SpokenEntrySplitter(
         while (true) {
             val need = tokens.phraseLength(needs, stop, end)
             val length = if (need > 0) need else verbLength(tokens, stop, end)
-            if (length == 0) return stop - i
+            if (length == 0) return if (stop < end && tokens[stop].norm in rules.negations) 0 else stop - i
             stop += length
         }
     }
@@ -258,7 +262,8 @@ class SpokenEntrySplitter(
 
     /**
      * « pommes 1 kg poires 2 kg » : vrai si le morceau commence par un nom et si, à partir de la quantité en [i],
-     * chaque quantité est dite après son nom. « pommes 1 kg poires » : faux, rien ne le montre.
+     * chaque quantité est dite après son nom. « pommes 1 kg poires » : faux, rien ne le montre. Un adjectif juste après
+     * la quantité le montre (« lait 2 l écrémé »).
      */
     private fun isAfterName(
         piece: Piece,
@@ -284,23 +289,42 @@ class SpokenEntrySplitter(
         i: Int,
     ): Int? = quantities.read(tokens, i, tokens.size)?.takeIf { it.unit != null }?.end
 
-    /** Vrai si aucun nom ne commence en [i] : fin, mot de liaison, formule de fin ou nouvel article. */
+    /** Vrai si aucun nom ne commence en [i] : fin, mot de liaison, formule de fin, nouvel article ou adjectif. */
     private fun endsName(
         piece: Piece,
         i: Int,
     ): Boolean =
         i >= piece.tokens.size || piece.tokens[i].norm in rules.connectors ||
-            piece.tokens.phraseLength(closers, i) > 0 || marker(piece, i) > i
+            piece.tokens.phraseLength(closers, i) > 0 || marker(piece, i) > i || modifiersEnd(piece, i) > i
 
-    /** « poires » de « pommes 1 kg poires 2 kg » : vrai juste après une quantité dite après son nom. */
+    /**
+     * « poires » de « pommes 1 kg poires 2 kg » : vrai juste après une quantité dite après son nom, et après l'adjectif
+     * qui la suit (« pommes 1 kg bio poires »).
+     */
     private fun followsQuantity(
         piece: Piece,
         start: Int,
         i: Int,
     ): Boolean =
         (maxOf(start + 1, i - MAX_TRAILING_WORDS) until i)
-            .firstOrNull { quantities.read(piece.tokens, it, piece.tokens.size)?.end == i }
-            ?.let { isAfterName(piece, start, it) } ?: false
+            .firstOrNull { k ->
+                quantities.read(piece.tokens, k, piece.tokens.size)?.let { modifiersEnd(piece, it.end) } == i
+            }?.let { isAfterName(piece, start, it) } ?: false
+
+    /** Fin des adjectifs qui commencent en [i] (« surgelées », « demi-écrémé bio ») ; [i] sinon. */
+    private fun modifiersEnd(
+        piece: Piece,
+        i: Int,
+    ): Int {
+        var end = i
+        while (end < piece.tokens.size && !piece.covered[end]) {
+            end += modifiers
+                .firstOrNull { words ->
+                    words.indices.all { piece.tokens.getOrNull(end + it)?.stem == words[it] }
+                }?.size ?: break
+        }
+        return end
+    }
 
     /** Fin du nom qui commence en [name] : mot de liaison, pause ou marqueur suivant. */
     private fun nameEnd(
@@ -368,7 +392,10 @@ class SpokenEntrySplitter(
         end: Int,
     ): Entry {
         val trailing = trailingQuantity(piece, start, end)
-        return named(piece.tokens.subList(start, trailing?.start ?: end), trailing?.quantity)
+        val quantity = trailing?.quantity ?: return named(piece.tokens.subList(start, end), null)
+        // « lait 2 l écrémé » : l'adjectif rejoint le nom.
+        val modifiers = piece.tokens.subList(quantity.end, end)
+        return named(piece.tokens.subList(start, trailing.start) + modifiers, quantity)
     }
 
     private fun withQuantity(
@@ -411,7 +438,8 @@ class SpokenEntrySplitter(
     }
 
     /**
-     * « lait deux litres », « pommes 2 kg », « riz un paquet » : quantité avec unité, dite après le nom.
+     * « lait deux litres », « pommes 2 kg », « riz un paquet », « lait 2 l écrémé » : quantité avec unité, dite après
+     * le nom, seulement suivie d'adjectifs.
      * « sacs poubelle 50 litres » : une contenance, qui reste dans le nom.
      */
     private fun trailingQuantity(
@@ -426,7 +454,7 @@ class SpokenEntrySplitter(
                 } else {
                     quantities
                         .read(piece.tokens, i, end, isTrailing = true)
-                        ?.takeIf { it.unit != null && it.end == end }
+                        ?.takeIf { it.unit != null && modifiersEnd(piece, it.end) == end }
                         ?.let { Head(i, it) }
                 }
             }?.takeUnless { isCapacity(piece.tokens.subList(start, it.start), it.quantity?.unit) }

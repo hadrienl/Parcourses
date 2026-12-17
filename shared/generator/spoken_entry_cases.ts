@@ -39,6 +39,8 @@ const TEMPLATES: Record<string, ((word: string) => string)[]> = {
   complements: [(w) => `du lait de la ${w} pain`],
   blends: [(w) => `une pizza quatre ${w}s jambon`],
   capacities: [(w) => `des ${w}s trucmuche 50 litres`],
+  modifiers: [(w) => `bidulos 2 l ${w}`],
+  negations: [(w) => `faut ${w} de bidulos`],
   expressions: [(w) => `du ${w} et du pain`],
   half: [(w) => `une ${w} bouteille de vin`, (w) => `un litre et ${w} de lait`],
   quarter: [(w) => `trois ${w} de litre de lait`],
@@ -118,7 +120,8 @@ const QUANTITY_PIECES = [
   ),
   ..."1 kg|2 kg|deux litres|2 l|3 L|500 g|un paquet|une boîte|trois|deux ou trois kilos".split("|"),
   ..."1 kg|2 l|un kilo et demi|trois quarts de litre|deux paquets|1|L".split("|"),
-  ..."du|de la|de l'|de|d'|des|la|l'|et|euh|,|merci|s'il te plaît|de la marque|faut".split("|"),
+  ..."du|de la|de l'|de|d'|des|la|l'|et|euh|,|merci|s'il te plaît|de la marque|faut|bio|écrémé|demi-sel|surgelées|pas"
+    .split("|"),
 ];
 const KNOWN_LABELS = [
   [],

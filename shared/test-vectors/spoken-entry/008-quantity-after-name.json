@@ -272,6 +272,124 @@
       "expected": [
         "2 paquets sacs poubelle 50 litres"
       ]
+    },
+    {
+      "name": "adjectif après la quantité : écrémé",
+      "input": {
+        "text": "lait 2 l écrémé beurre 250 g",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait écrémé",
+        "250 g beurre"
+      ]
+    },
+    {
+      "name": "adjectif après la quantité : surgelées",
+      "input": {
+        "text": "frites 1 kg surgelées pain 2 paquets",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 kg frites surgelées",
+        "2 paquets pain"
+      ]
+    },
+    {
+      "name": "adjectif après la quantité : bio, puis un nom sans quantité",
+      "input": {
+        "text": "pommes 1 kg bio poires",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 kg pommes bio",
+        "poires"
+      ]
+    },
+    {
+      "name": "adjectif après la quantité : entier, puis un article",
+      "input": {
+        "text": "du lait 2 l entier du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait entier",
+        "pain"
+      ]
+    },
+    {
+      "name": "adjectif en deux mots, en fin de phrase",
+      "input": {
+        "text": "du lait deux litres demi-écrémé",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait demi-écrémé"
+      ]
+    },
+    {
+      "name": "deux adjectifs après la quantité",
+      "input": {
+        "text": "lait 2 l demi-écrémé bio et du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait demi-écrémé bio",
+        "pain"
+      ]
+    },
+    {
+      "name": "« et demi », puis un adjectif",
+      "input": {
+        "text": "lait 2 l et demi écrémé",
+        "knownLabels": []
+      },
+      "expected": [
+        "2,5 l lait écrémé"
+      ]
+    },
+    {
+      "name": "adjectif avant la quantité",
+      "input": {
+        "text": "lait entier 2 l beurre 250 g",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait entier",
+        "250 g beurre"
+      ]
+    },
+    {
+      "name": "adjectif après une quantité en tête : rien ne change",
+      "input": {
+        "text": "1 kg surgelé",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 kg surgelé"
+      ]
+    },
+    {
+      "name": "nombre sans unité, puis une contenance : va avec ce qui suit",
+      "input": {
+        "text": "pain 3 yaourts 500 g",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain",
+        "3 yaourts 500 g"
+      ]
+    },
+    {
+      "name": "« de » : la quantité va avec ce qui suit, même si une autre quantité finit la phrase",
+      "input": {
+        "text": "lait 2 l de jus beurre 250 g",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "2 l jus beurre 250 g"
+      ]
     }
   ]
 }

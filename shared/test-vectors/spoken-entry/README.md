@@ -38,7 +38,8 @@ Un test de la référence retire chaque mot des listes, un par un, et échoue si
 5. **Sans virgule ni « et »** : coupe devant un article (`du`, `de la`, `des`, `un`, `le`…), une quantité ou après une
    hésitation, seulement si le dictionnaire reconnaît un produit **des deux côtés**. Une quantité suivie d'un article
    (`du`, `de la`, `de l'`) va avec ce qui précède ; suivie de `de` ou d'un nom, avec ce qui suit, sauf si chaque
-   quantité est dite après son nom jusqu'au bout (« pommes 1 kg poires 2 kg »).
+   quantité est dite après son nom jusqu'au bout (« pommes 1 kg poires 2 kg ») ou si un adjectif la suit
+   (liste `modifiers` : « lait 2 l écrémé » → `2 l lait écrémé`).
 6. **Tête et queue** retirées : demandes, articles, « aussi », « s'il te plaît »… Une demande est un besoin (« il me
    faut », « on a besoin ») ou un verbe avec ce qui l'entoure (« tu peux m'ajouter », « achète-moi »).
 7. **Quantité** en tête, ou en queue si elle a une unité (« lait deux litres ») : nombres en lettres jusqu'à 999 999,
@@ -66,11 +67,12 @@ Un test de la référence retire chaque mot des listes, un par un, et échoue si
 | « deux kilos » | `deux kilos` | pas de nom : gardé tel quel |
 | « du lait deux litres du pain », « du lait deux litres de la crème » | `2 l lait`, puis `pain` ou `crème` | la quantité est suivie d'un article, pas de « de » |
 | « pommes 1 kg poires 2 kg » / « pommes 1 kg poires » | `1 kg pommes`, `2 kg poires` / `pommes`, `1 kg poires` | la dernière quantité, sans nom après elle, montre l'ordre |
-| « il ne faut pas de lait » | gardé tel quel | une négation n'est pas une demande |
+| « il ne faut pas de lait », « faut pas de lait » | gardé tel quel | une négation n'est pas une demande |
 | « trois quarts de baguette » | `trois quarts de baguette` | un quart ne se calcule que devant une mesure |
 | « du lait et du pain merci » / « des chocolats Merci » | formule retirée / marque gardée | la majuscule en cours de phrase |
 
-Limites connues : « jus, euh, orange » donne deux articles ; « la vache qui rit », sans majuscule ou en début
+Limites connues : « œufs 12 lait 2 l » donne `œufs` et `12 lait 2 l`, car un nombre sans unité peut aussi ouvrir
+l'article suivant (« pain 3 yaourts 500 g ») ; « jus, euh, orange » donne deux articles ; « la vache qui rit », sans majuscule ou en début
 de phrase, perd son « la » si le libellé n'est pas connu ; « 1 664 bière », avec une espace, sera lu « 1 » par la
 saisie rapide ; « deux-trois pommes », avec un trait d'union, reste tel quel.
 
