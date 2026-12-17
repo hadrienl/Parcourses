@@ -9,6 +9,7 @@ struct ParcoursesApp: App {
   init() {
     // Astuces TipKit (#110), avant le premier écran.
     ParcoursesTips.configure()
+    RecipeStepNotifications.shared.install()
     #if DEBUG
       // Tests UI de la CI sur le dernier iOS : animations coupées (#188).
       UITestAnimations.configure()

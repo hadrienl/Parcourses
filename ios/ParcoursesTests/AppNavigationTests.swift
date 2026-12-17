@@ -72,12 +72,38 @@ struct AppNavigationTests {
     navigation.openList(list)
     navigation.openDay("2026-12-10")
     navigation.bookRecipe = UUID()
-    navigation.tab = .recipes
-    navigation.tab = .today
-    navigation.tab = .lists
+    navigation.select(.recipes)
+    navigation.select(.today)
+    navigation.select(.lists)
     #expect(navigation.lists == [.list(list)])
     #expect(navigation.menus == [MenuDayRoute(day: "2026-12-10")])
     #expect(navigation.bookRecipe != nil)
+  }
+
+  /// Opération de compte dans l'onglet Compte : ni la barre d'onglets ni un renvoi ne le quittent, aucune pile ne
+  /// change, et un lien d'invitation attend la fin.
+  @Test func accountOperationKeepsTheAccountTab() {
+    let navigation = AppNavigation()
+    let link = OpenedInvitation(token: "jeton")
+    navigation.select(.account)
+    navigation.blocksTabChanges = true
+    #expect(!navigation.select(.today))
+    navigation.openList(UUID())
+    navigation.openInvitations()
+    navigation.openWeek()
+    navigation.cook(Self.entry(day: "2026-12-10"))
+    #expect(navigation.tab == .account)
+    #expect(navigation.lists.isEmpty)
+    #expect(navigation.menus.isEmpty)
+    #expect(navigation.menusRecipe == nil)
+    #expect(navigation.presentable(link) == nil)
+
+    navigation.blocksTabChanges = false
+    #expect(navigation.presentable(link) == link)
+    let list = UUID()
+    navigation.openList(list)
+    #expect(navigation.tab == .lists)
+    #expect(navigation.lists == [.list(list)])
   }
 
   @Test func remapFollowsTheListIdentifier() {

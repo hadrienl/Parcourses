@@ -36,6 +36,29 @@ sealed interface Route : NavKey {
         val slot: String = Uuid.random().toString(),
     ) : Route
 
+    /**
+     * Écran Menus (#226), ouvert sur la semaine du lundi [week] (`yyyy-MM-dd`) ; la semaine choisie ensuite est l'état
+     * de l'écran. [slot] : un par ouverture, donc une semaine et des jours passés neufs.
+     */
+    @Serializable
+    data class Menus(
+        val week: String,
+        val slot: String = Uuid.random().toString(),
+    ) : Route
+
+    /** Vue d'un jour des menus (`yyyy-MM-dd`), posée sur sa semaine. [slot] : comme pour [Menus]. */
+    @Serializable
+    data class MenuDay(
+        val day: String,
+        val slot: String = Uuid.random().toString(),
+    ) : Route
+
+    /** Carnet de recettes (#226), sur l'accueil ou l'écran Menus. [slot] : comme pour [Menus]. */
+    @Serializable
+    data class Recipes(
+        val slot: String = Uuid.random().toString(),
+    ) : Route
+
     /** « Invitations (n) » : les invitations reçues, une carte chacune. */
     @Serializable
     data object Invitations : Route
@@ -107,6 +130,9 @@ internal val routeConfiguration =
                     subclass(Route.Shopping::class)
                     subclass(Route.ShoppingSummary::class)
                     subclass(Route.ShareList::class)
+                    subclass(Route.Menus::class)
+                    subclass(Route.MenuDay::class)
+                    subclass(Route.Recipes::class)
                     subclass(Route.Invitations::class)
                     subclass(Route.Invitation::class)
                 }

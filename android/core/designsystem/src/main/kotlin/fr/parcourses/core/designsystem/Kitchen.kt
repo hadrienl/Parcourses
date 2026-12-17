@@ -135,9 +135,26 @@ object Kitchen {
         /** Bandeau photo d'une carte de la vue jour (`photo.dayCard.bandHeight`). */
         val dayBand = 118.dp
 
+        /** Vignette posée en carreau sur le bandeau, en sombre (iOS : `dayBand` moins `spaceS`). */
+        val dayBandTile = 106.dp
+
         /** Illustrations `freeEvening` et `emptyCalendar` (`illustration.size`). */
         val freeEvening = 40.dp
         val emptyCalendar = 200.dp
+
+        /** Vignette composée de l'en-tête de recette, dans son bandeau (`photo.recipeHeader`). */
+        val recipeHeader = 150.dp
+
+        /** Case d'un ingrédient et numéro d'une étape, qui suivent le texte jusqu'à `checkBoxMax`. */
+        val checkBox = 28.dp
+        val stepNumber = 32.dp
+        val checkBoxMax = 48.dp
+
+        /** Anneau de progression d'un en-tête de section de la recette. */
+        val progressRing = 22.dp
+
+        /** Illustration de la fin de recette (`illustration.size.recipeDone`). */
+        val recipeDone = 220.dp
 
         /** Grand numéro de la vue jour (`type.dayNumber`). */
         val dayNumber = 56.sp
@@ -187,6 +204,12 @@ object Kitchen {
         /** Titre d'écran (« Cette semaine », état vide). */
         val screenTitle =
             TextStyle(fontFamily = family, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, lineHeight = 34.sp)
+
+        /** Titre de la recette, sous son bandeau (`type.recipeTitle`). */
+        val recipeTitle = screenTitle
+
+        /** Ingrédients et étapes de la recette : lus à bout de bras. */
+        val body = TextStyle(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = 17.sp, lineHeight = 24.sp)
 
         /** Libellé d'un bouton de la cuisine. */
         val button = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 22.sp)

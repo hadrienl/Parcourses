@@ -3,8 +3,8 @@ import SwiftUI
 extension View {
   /// Voile « Suppression… » et messages de fin de la suppression du compte (#68 §5.2). Le type du compte supprimé vient
   /// de l'issue, qui le tient du drapeau de suppression (#122) : la purge a déjà remis `account.kind` à zéro.
-  func accountDeletionPresentation(_ deletion: AccountDeletion?) -> some View {
-    modifier(AccountDeletionPresentation(deletion: deletion))
+  func accountDeletionPresentation(_ deletion: AccountDeletion?, isHidden: Bool = false) -> some View {
+    modifier(AccountDeletionPresentation(deletion: deletion, isHidden: isHidden))
   }
 }
 
@@ -64,17 +64,21 @@ private struct AccountDeletionOutcome {
 
 private struct AccountDeletionPresentation: ViewModifier {
   let deletion: AccountDeletion?
+  let isHidden: Bool
   @Environment(\.openURL) private var openURL
   @State private var outcome: AccountDeletionOutcome?
 
   func body(content: Content) -> some View {
     content
       .overlay {
-        if deletion?.status == .deleting { AccountDeletionVeil() }
+        if !isHidden, deletion?.status == .deleting { AccountDeletionVeil() }
       }
       // Chaque issue publiée, même identique à la précédente (« Réessayez dans un instant »), est présentée.
       .onChange(of: deletion?.revision) {
-        outcome = deletion.flatMap { AccountDeletionOutcome($0) }
+        outcome = isHidden ? nil : deletion.flatMap { AccountDeletionOutcome($0) }
+      }
+      .onChange(of: isHidden) { _, hidden in
+        outcome = hidden ? nil : deletion.flatMap { AccountDeletionOutcome($0) }
       }
       .alert(outcome?.title ?? "", isPresented: isPresented, presenting: outcome) { outcome in
         switch outcome.kind {
@@ -150,6 +154,7 @@ struct AccountDeletionResumeView: View {
 /// Section « Vos données » (#68) : dans Compte pour un compte e-mail, dans À propos pour un compte anonyme, qui n'a
 /// pas d'écran Compte (#108). La confirmation est posée sur l'écran par `accountDeletionConfirmation`.
 struct YourDataSection: View {
+  @Environment(\.listSurfaceTheme) private var theme
   let deletion: AccountDeletion
   let isEmailAccount: Bool
   /// Suppression ou déconnexion en cours : rien d'autre ne se lance.
@@ -159,17 +164,23 @@ struct YourDataSection: View {
   var body: some View {
     Section {
       Text(AccountDeletionTexts.yourData(deletesServerData: deletion.deletesServerData, isEmailAccount: isEmailAccount))
+        .fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(theme.ink)
+        .padding(.vertical, Space.xs)
         .accessibilityIdentifier("yourDataDescription")
       Button(role: .destructive, action: onDelete) {
         Text("Supprimer mes données…")
+          .lineLimit(nil)
+          .fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: .infinity, alignment: .leading)
           .touchTarget()
+          .padding(.vertical, Space.xs)
       }
       .disabled(isBlocked)
       .accessibilityHint("Demande une confirmation avant d'effacer")
       .accessibilityIdentifier("deleteMyData")
     } header: {
-      Text("Vos données")
+      Text("Vos données").foregroundStyle(theme.inkMuted)
     }
   }
 }
@@ -234,5 +245,15 @@ extension View {
     } message: {
       Text(message)
     }
+    .onChange(of: isPresented.wrappedValue) { _, shown in
+      if shown {
+        deletion?.isConfirming = true
+      } else {
+        // Après la tâche lancée par « Supprimer », donc une fois le statut passé à `.deleting` : le blocage de l'onglet
+        // Compte ne se lève pas entre les deux.
+        Task { deletion?.isConfirming = false }
+      }
+    }
+    .onDisappear { deletion?.isConfirming = false }
   }
 }

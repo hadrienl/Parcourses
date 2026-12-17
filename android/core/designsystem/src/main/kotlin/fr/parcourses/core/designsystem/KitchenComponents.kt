@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
@@ -175,6 +177,14 @@ object KitchenIcons {
     /** Poêle de « Cuisiner » (`frying.pan` d'iOS). */
     val cook: Painter
         @Composable get() = painterResource(R.drawable.ic_kitchen_cook)
+
+    /** Chariot de « Faire les courses » (`cart` d'iOS). */
+    val shopping: Painter
+        @Composable get() = rememberVectorPainter(Icons.Filled.ShoppingCart)
+
+    /** Livre du carnet de recettes (`book` d'iOS). */
+    val recipes: Painter
+        @Composable get() = painterResource(R.drawable.ic_kitchen_recipes)
 
     /** Lune de « À lancer la veille » (`moon.stars` d'iOS). */
     val startAhead: Painter

@@ -30,16 +30,16 @@ import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.model.RecipeStart
 
 /**
- * Plats à lancer aujourd'hui, au-dessus de la carte du jour (#225). Un appui ouvre la recette. Rien sans plat à lancer.
- * Même nom qu'iOS ; l'écran Menus garde le sien jusqu'à la PR B.
+ * Plats à lancer le jour affiché (#225), sur l'accueil et en tête de la vue jour : « Pour demain : Bœuf mariné, à
+ * lancer ce soir » aujourd'hui, « Pour vendredi : Bœuf mariné » un jour à venir. Un appui ouvre la
+ * recette. Même nom qu'iOS.
  */
 @Composable
 fun RecipeStartBanner(
-    notices: List<RecipeStart.Notice>,
+    banner: RecipeStart.Banner,
     open: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (notices.isEmpty()) return
     val colors = Kitchen.colors
     Column(
         modifier
@@ -61,24 +61,24 @@ fun RecipeStartBanner(
                 modifier = Modifier.size(16.dp),
             )
             Text(
-                "À lancer aujourd'hui",
+                banner.title,
                 style = Kitchen.Type.kicker,
                 color = colors.onSaffronContainer,
                 modifier = Modifier.semantics { heading() },
             )
         }
-        notices.forEach { notice ->
+        banner.lines.forEach { line ->
             Row(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = TicketDimens.touchMin)
-                    .clickable(role = Role.Button, onClickLabel = "Ouvrir la recette") { open(notice.entryId) }
+                    .clickable(role = Role.Button, onClickLabel = "Ouvrir la recette") { open(line.entryId) }
                     .padding(horizontal = TicketDimens.spaceM, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
             ) {
                 Text(
-                    notice.banner,
+                    line.text,
                     style = Kitchen.Type.dishName,
                     color = colors.onSaffronContainer,
                     modifier = Modifier.weight(1f),

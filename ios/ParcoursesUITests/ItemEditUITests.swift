@@ -10,9 +10,8 @@ nonisolated final class ItemEditUITests: ParcoursesUITestCase {
     // Astuces activées et remises à zéro : aucun article encore ajouté.
     let app = launch(reset: true, settings: ["PARCOURSES_TEST_TIPS": "1"])
     XCTAssertTrue(app.staticTexts["Aucune liste"].waitForExistence(timeout: 15))
-    app.buttons["Nouvelle liste"].tap()
     let name = app.alerts.textFields.firstMatch
-    XCTAssertTrue(name.waitForExistence(timeout: 15))
+    tap(app.buttons["newList"], until: name)
     type("Semaine", into: name, app)
     let entry = app.textFields["quickEntry"]
     tap(app.alerts.buttons["Créer"], until: entry)

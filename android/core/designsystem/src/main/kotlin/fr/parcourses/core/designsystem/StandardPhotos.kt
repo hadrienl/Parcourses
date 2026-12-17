@@ -11,7 +11,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +35,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import fr.parcourses.core.categorizer.matchStandardPhoto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.Locale
 
@@ -71,11 +77,21 @@ object StandardPhotoLoader {
         key: String,
         pixels: Int,
     ): ImageBitmap? {
-        // Puissance de 2 la plus grande qui garde au moins `pixels` : 1, 2 ou 4 pour un fichier de 256 px.
+        val sample = sample(pixels)
+        return cachedImage(key, pixels) ?: decode(context, key, sample)?.also { cache.put("$key@$sample", it) }
+    }
+
+    /** Image déjà décodée, sans rien lire ; même nom qu'iOS. */
+    fun cachedImage(
+        key: String,
+        pixels: Int,
+    ): ImageBitmap? = cache.get("$key@${sample(pixels)}")
+
+    /** Puissance de 2 la plus grande qui garde au moins [pixels] : 1, 2 ou 4 pour un fichier de 256 px. */
+    private fun sample(pixels: Int): Int {
         var sample = 1
         while (StandardPhotos.PIXEL_SIDE / (sample * 2) >= pixels.coerceAtLeast(1)) sample *= 2
-        val cacheKey = "$key@$sample"
-        return cache.get(cacheKey) ?: decode(context, key, sample)?.also { cache.put(cacheKey, it) }
+        return sample
     }
 
     private fun decode(
@@ -123,7 +139,10 @@ private val darkPhotoFilter =
         ),
     )
 
-/** Photo standard d'un produit à une taille quelconque. Décorative ; tamisée en sombre. */
+/**
+ * Photo standard d'un produit à une taille quelconque. Décorative ; tamisée en sombre. Absente du cache, elle est
+ * décodée hors du fil principal et sa place reste réservée : rien ne saute.
+ */
 @Composable
 fun StandardPhotoImage(
     key: String,
@@ -132,7 +151,13 @@ fun StandardPhotoImage(
 ) {
     val context = LocalContext.current
     val pixels = with(LocalDensity.current) { side.roundToPx() }
-    val image = remember(key, pixels) { StandardPhotoLoader.image(context, key, pixels) }
+    var loaded by remember(key, pixels) { mutableStateOf(StandardPhotoLoader.cachedImage(key, pixels)) }
+    LaunchedEffect(key, pixels) {
+        if (loaded == null) {
+            loaded = withContext(Dispatchers.Default) { StandardPhotoLoader.image(context, key, pixels) }
+        }
+    }
+    val image = loaded
     if (image == null) {
         Box(modifier.size(side))
         return
@@ -172,7 +197,7 @@ object DishPhotos {
             .toList()
 
     /**
-     * Lit le catalogue et décode les photos des vignettes de l'accueil, à leurs deux tailles. À appeler hors du fil
+     * Lit le catalogue et décode les photos des vignettes de l'accueil et des menus. À appeler hors du fil
      * principal avant d'afficher les plats : la composition trouve alors tout en mémoire.
      */
     fun prepare(
@@ -180,7 +205,15 @@ object DishPhotos {
         density: Density,
         dishes: List<List<String>>,
     ) {
-        val sides = listOf(Kitchen.Metrics.tonight, Kitchen.Metrics.weekStrip)
+        val sides =
+            listOf(
+                Kitchen.Metrics.tonight,
+                Kitchen.Metrics.weekStrip,
+                Kitchen.Metrics.dishCard,
+                Kitchen.Metrics.dishCardMax,
+                Kitchen.Metrics.dayBand,
+                Kitchen.Metrics.dayBandTile,
+            )
         for (photos in dishes.map { photos(it) }) {
             photos.zip(compositeLayouts[photos.size].orEmpty()) { photo, place ->
                 sides.forEach { side ->

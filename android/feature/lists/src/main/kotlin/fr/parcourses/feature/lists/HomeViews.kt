@@ -250,7 +250,7 @@ fun WeekStrip(
 }
 
 /** Photos d'un plat, ou aucune tant qu'elles ne sont pas prêtes : ni catalogue ni décodage pendant la composition. */
-private fun homePhotos(
+internal fun homePhotos(
     dish: MenuEntry,
     ready: Boolean,
 ) = if (ready) DishPhotos.photos(dish.recipe.ingredients) else emptyList()
@@ -317,5 +317,6 @@ internal const val TAG_TONIGHT_COOK = "tonightCook"
 internal const val TAG_TONIGHT_TOMORROW = "tonightTomorrow"
 internal const val TAG_WEEK_STRIP = "weekStrip"
 internal const val TAG_WEEK_DAY = "weekDay"
+internal const val TAG_HOME_RECIPES = "homeRecipes"
 internal const val TAG_HOME_MENUS = "homeMenus"
 internal const val TAG_CURRENT_SHOPPING = "currentShopping"

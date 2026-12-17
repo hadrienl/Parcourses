@@ -2,7 +2,7 @@
 -- forme invalide ou un total trop court un refus.
 begin;
 \ir 00_helpers.psql
-select plan(32);
+select plan(35);
 
 select '{"@context":"https://schema.org","@type":"Recipe","name":"Bœuf mariné","prepTime":"PT20M","cookTime":"PT15M","totalTime":"PT12H35M",
 "recipeYield":{"@type":"QuantitativeValue","value":1,"unitText":"portion"},
@@ -43,6 +43,13 @@ select is((select array_agg(w->>'path' order by w->>'path') from jsonb_array_ele
 select is((select array_agg(w->>'path') from jsonb_array_elements(menus.recipe_warnings(:'marinated'::jsonb-'totalTime')) w),array['totalTime'],'Total seul absent');
 select is((select array_agg(w->>'code') from jsonb_array_elements(menus.recipe_warnings(jsonb_set(:'marinated'::jsonb,'{totalTime}','"PT35M"'))) w),array['wait_not_counted'],'Marinade dans les étapes, absente du total : avertie');
 select matches((select w->>'message' from jsonb_array_elements(menus.recipe_warnings(jsonb_set(:'marinated'::jsonb,'{totalTime}','"PT35M"'))) w),'« mariner »','Message : l''attente citée');
+-- Retour d'usage : 5 min de repos pendant une cuisson, déjà comptées. Le serveur ne peut pas le savoir : il avertit
+-- encore, mais le message ne demande la durée que si elle allonge la recette.
+select jsonb_set(jsonb_set(:'marinated'::jsonb,'{totalTime}','"PT35M"'),'{recipeInstructions,1,text}',
+ '"Pendant la cuisson du riz, laisser reposer la bavette 5 min hors du réfrigérateur."') as parallel \gset
+select is((select array_agg(w->>'code') from jsonb_array_elements(menus.recipe_warnings(:'parallel'::jsonb)) w),array['wait_not_counted'],'Attente pendant une cuisson : avertissement maintenu');
+select matches((select w->>'message' from jsonb_array_elements(menus.recipe_warnings(:'parallel'::jsonb)) w),'seulement si elle allonge vraiment la recette','Message : durée à ajouter seulement si elle allonge la recette');
+select matches((select w->>'message' from jsonb_array_elements(menus.recipe_warnings(:'parallel'::jsonb)) w),'pendant une autre étape .*ne changez rien','Message : rien à changer pour une attente parallèle');
 select is(menus.recipe_warnings(jsonb_set(jsonb_set(:'marinated'::jsonb,'{totalTime}','"PT35M"'),'{recipeInstructions,1,text}','"Saler la bavette de bœuf sur les deux faces avec une pincée de sel fin."')
  #-'{recipeInstructions,2}'),
  '[{"code":"steps_too_few","path":"recipeInstructions","message":"La recette n''a que 2 étapes : une action par étape, dans l''ordre, de la préparation au service."}]'::jsonb,'Sans attente dans les étapes : total égal admis');

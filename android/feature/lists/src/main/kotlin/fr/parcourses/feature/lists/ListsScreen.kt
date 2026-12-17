@@ -110,6 +110,7 @@ data class HomeMenusUi(
     val onCook: (MenuEntry) -> Unit = {},
     val onMenus: () -> Unit = {},
     val onDay: (String) -> Unit = {},
+    val onRecipes: () -> Unit = {},
 )
 
 /**

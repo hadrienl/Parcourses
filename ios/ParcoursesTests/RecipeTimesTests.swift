@@ -34,7 +34,7 @@ struct RecipeTimesTests {
       #expect(object["format_version"] as? Int == 1, "\(file.name)")
       return try #require(object["function"] as? String)
     }
-    #expect(Set(functions) == ["durationText", "recipeTimes", "startsToday", "startReminders"])
+    #expect(Set(functions) == ["durationText", "recipeTimes", "startsToday", "startReminders", "stepDuration"])
   }
 
   @Test(arguments: RecipeTimesVectorFile.all)
@@ -69,6 +69,10 @@ struct RecipeTimesTests {
         "activeMinutes": optional(t.activeMinutes), "startDaysBefore": optional(t.startDaysBefore),
         "startLabel": optional(t.startDaysBefore.map(RecipeStart.startLabel)),
       ]
+    case "stepDuration":
+      return optional(
+        RecipeStepDuration.seconds(
+          timeRequired: input["timeRequired"] as? String, text: input["text"] as? String ?? ""))
     case "startsToday":
       return RecipeStart.startsToday(today: input["today"] as? String ?? "", entries: entries(input)).map(notice)
     default:

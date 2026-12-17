@@ -89,6 +89,78 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     XCTAssertEqual(row(app, id).value as? String, value, id, line: line)
   }
 
+  /// Refuse la demande de notifications, posée une seule fois par installation. Le libellé du refus change avec la
+  /// version d'iOS : on prend le bouton qui n'autorise pas. Sans réponse, XCTest toucherait « Autoriser » de lui-même.
+  @MainActor
+  private func denyNotifications() {
+    let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+    guard alert.waitForExistence(timeout: 5) else { return }
+    alert.buttons.matching(NSPredicate(format: "NOT label IN %@", ["Autoriser", "Allow"])).firstMatch.tap()
+  }
+
+  @MainActor
+  func testTimerBarsReopenOfflineAndUncheckingRemovesOnlyOne() {
+    var app = launch(menus: "timers")
+    openRecipe(app)
+    row(app, "recipe.step.0").tap()
+
+    denyNotifications()
+
+    row(app, "recipe.step.1").tap()
+    app.terminate()
+    app = launch(menus: "timers-offline")
+    openRecipe(app)
+
+    for index in 0...1 {
+      let timer = app.descendants(matching: .any)["recipe.timer.\(index)"]
+      scrollBack(to: timer, in: app)
+      revealInSheet(timer, in: app)
+      XCTAssertTrue(timer.exists)
+      XCTAssertTrue((timer.value as? String)?.contains("minute") == true, timer.debugDescription)
+    }
+
+    row(app, "recipe.step.1").tap()
+    XCTAssertFalse(app.descendants(matching: .any)["recipe.timer.1"].exists)
+    let baking = app.descendants(matching: .any)["recipe.timer.0"]
+    scrollBack(to: baking, in: app)
+    revealInSheet(baking, in: app)
+    XCTAssertTrue(baking.exists)
+    row(app, "recipe.step.0").tap()
+  }
+
+  /// Un proche change les parts et la deuxième étape (#229) : le premier minuteur continue et dit qu'il ne sonnera pas,
+  /// le second s'arrête et l'app le dit.
+  @MainActor
+  func testChangedMealKeepsUnchangedTimerAndAnnouncesTheStoppedOne() {
+    var app = launch(menus: "timers")
+    openRecipe(app)
+    row(app, "recipe.step.0").tap()
+    denyNotifications()
+    row(app, "recipe.step.1").tap()
+    app.terminate()
+
+    app = launch(menus: "timers-changed")
+    openTab("Menus", in: app)
+    let stopped = app.descendants(matching: .any)["recipe.timer.stopped"]
+    XCTAssertTrue(stopped.waitForExistence(timeout: 10))
+    XCTAssertTrue(stopped.label.contains("Spaghetti bolognaise, étape 2"), stopped.label)
+    capture(app, "minuteur-arrete")
+    app.buttons["recipe.timer.stopped.ok"].tap()
+    XCTAssertTrue(stopped.waitForNonExistence(timeout: 5))
+
+    openRecipeFromMenus(app)
+    let baking = app.descendants(matching: .any)["recipe.timer.0"]
+    scrollBack(to: baking, in: app)
+    revealInSheet(baking, in: app)
+    XCTAssertTrue(baking.exists)
+    let alertsOff = app.buttons["recipe.timer.alertsOff.0"]
+    XCTAssertTrue(alertsOff.waitForExistence(timeout: 5))
+    capture(app, "minuteur-notifications-desactivees")
+    XCTAssertFalse(app.descendants(matching: .any)["recipe.timer.1"].exists)
+    row(app, "recipe.step.0").tap()
+    XCTAssertFalse(alertsOff.exists)
+  }
+
   @MainActor
   func testCheckingSurvivesReopenAndRelaunchThenFinishAndReset() {
     var app = launch(menus: "fresh")
