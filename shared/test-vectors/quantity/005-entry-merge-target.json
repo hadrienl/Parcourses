@@ -526,7 +526,7 @@
       "expected": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
     },
     {
-      "name": "sans accent et avec : ajout",
+      "name": "saisie sans accent, un seul nom possible : même article",
       "input": {
         "entry": {
           "label": "creme",
@@ -541,7 +541,7 @@
           }
         ]
       },
-      "expected": null
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
     },
     {
       "name": "casse, pluriel et mots vides ignorés",
@@ -711,6 +711,288 @@
             "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
             "label": "yaourt 5 %",
             "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "saisie sans accent, un seul nom, autre unité : ajout",
+      "input": {
+        "entry": {
+          "label": "creme",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "crème",
+            "quantity": "20 cl",
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "saisie sans accent, un seul nom, plusieurs articles : même unité",
+      "input": {
+        "entry": {
+          "label": "cremes",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "crème",
+            "quantity": "20 cl",
+            "checked": false
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "Crèmes",
+            "quantity": "3",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    },
+    {
+      "name": "saisie sans accent, deux noms possibles : ajout",
+      "input": {
+        "entry": {
+          "label": "pate",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pâtes",
+            "quantity": null,
+            "checked": false
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "pâté",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "saisie sans accent, deux noms possibles dont un coché : ajout",
+      "input": {
+        "entry": {
+          "label": "pate",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pâtes",
+            "quantity": null,
+            "checked": true
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "pâté",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "saisie sans accent, le même nom sans accent passe avant",
+      "input": {
+        "entry": {
+          "label": "pate",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pâté",
+            "quantity": null,
+            "checked": false
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "Pates",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    },
+    {
+      "name": "saisie sans accent, le même nom a une autre unité : ajout",
+      "input": {
+        "entry": {
+          "label": "creme",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "crème",
+            "quantity": null,
+            "checked": false
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "creme",
+            "quantity": "20 cl",
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "saisie avec d'autres accents : ajout",
+      "input": {
+        "entry": {
+          "label": "crêmé",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "crème",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "saisie avec accents, article sans accent : ajout",
+      "input": {
+        "entry": {
+          "label": "crème",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "creme",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "« centilitres » et « cl » : même unité",
+      "input": {
+        "entry": {
+          "label": "crème",
+          "quantity": "20 centilitres"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "crème",
+            "quantity": "10 cl",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "« millilitres » et « ml » : même unité",
+      "input": {
+        "entry": {
+          "label": "crème",
+          "quantity": "200 millilitres"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "crème",
+            "quantity": "100 ml",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "« décilitre » et « dl » : même unité",
+      "input": {
+        "entry": {
+          "label": "crème",
+          "quantity": "2 dl"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "crème",
+            "quantity": "1 décilitre",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "quantité vide de l'article : absente",
+      "input": {
+        "entry": {
+          "label": "lait",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "lait",
+            "quantity": "",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "quantité vide de l'article, faite de blancs : absente",
+      "input": {
+        "entry": {
+          "label": "lait",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "lait",
+            "quantity": "  ",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    },
+    {
+      "name": "quantité vide de la saisie : ajout",
+      "input": {
+        "entry": {
+          "label": "lait",
+          "quantity": ""
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "lait",
+            "quantity": "",
             "checked": false
           }
         ]

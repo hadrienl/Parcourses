@@ -224,6 +224,19 @@ private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     #expect(items.map(\.quantity) == ["1 kg", "5", nil, "2"])
   }
 
+  /// « creme » tapé sans accent vise « crème », seul nom possible ; « pate » ne choisit pas entre « pâtes » et « pâté ».
+  @Test func anEntryTypedWithoutAccentsUpdatesTheOnlyPossibleItem() throws {
+    let h = try Harness()
+    let model = h.detail()
+    for text in ["crème", "2 creme", "pâtes", "pâté", "2 pate"] {
+      model.input = text
+      model.submit()
+    }
+    let items = try h.lists.items(listId: h.listId)
+    #expect(items.map(\.label) == ["crème", "pâtes", "pâté", "pate"])
+    #expect(items.map(\.quantity) == ["2", nil, nil, "2"])
+  }
+
   @Test func anEntryWithoutQuantityOrOnACheckedItemIsAdded() throws {
     let h = try Harness()
     let model = h.detail()

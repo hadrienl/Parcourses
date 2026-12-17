@@ -65,6 +65,21 @@ class ItemEditViewModelTest : ListsTest() {
             )
         }
 
+    /** « creme » tapé sans accent vise « crème », seul nom possible (#166). */
+    @Test
+    fun anEntryTypedWithoutAccentsUpdatesTheOnlyPossibleItem() =
+        runBlocking {
+            val id = lists.createList("Courses", clock).id
+            lists.addItem(id, "crème", "creme", null, null, "dairy", clock)
+            val model = detailModel(id)
+            model.uiState.await { it.isLoaded && it.rows().size == 1 }
+
+            model.type("2 creme")
+            model.submit()
+            model.uiState.await { it.rows().singleOrNull()?.quantity == "2" }
+            assertEquals("crème", lists.items(id).single().label)
+        }
+
     @Test
     fun anEntryWithoutQuantityOrOnACheckedItemIsAdded() =
         runBlocking {

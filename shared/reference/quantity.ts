@@ -116,6 +116,9 @@ const UNIT_SYNONYMS: Record<string, string> = {
   kilo: "kg",
   kilogramme: "kg",
   litre: "l",
+  centilitre: "cl",
+  millilitre: "ml",
+  decilitre: "dl",
 };
 
 /**
@@ -130,22 +133,38 @@ function unitKey(quantity: string): string {
   return UNIT_SYNONYMS[unit] ?? unit;
 }
 
+/** Quantité vide ou faite de blancs : absente. */
+const isEmpty = (quantity: string | null) => quantity === null || quantity.trim() === "";
+
+/**
+ * Nom de la liste que vise la saisie : le même, accents compris. Saisie sans accent (« creme ») : un nom qui
+ * n'en diffère que par les accents convient s'il est le seul ; « pate » ne choisit pas entre « pâte » et « pâté ».
+ */
+function targetName(label: string, names: string[]): string {
+  const name = normalizeAccented(label);
+  if (names.includes(name) || name !== normalizeText(name)) return name;
+  const close = new Set(names.filter((other) => normalizeText(other) === name));
+  return close.size === 1 ? [...close][0] : name;
+}
+
 /**
  * Saisie rapide sur un article déjà dans la liste (#110, point 4 ; #166) : une saisie qui porte une
  * quantité met à jour un article non coché au lieu d'ajouter un doublon, si rien ne se perd. Même nom,
- * accents compris, casse et pluriel ignorés ; et même unité, ou article sans quantité. L'article de même
- * unité passe avant celui sans quantité, puis l'ordre de la liste décide. Renvoie son identifiant ;
- * `null` : la saisie s'ajoute.
+ * accents compris, casse et pluriel ignorés (voir `targetName` pour une saisie sans accent) ; et même unité, ou
+ * article sans quantité. L'article de même unité passe avant celui sans quantité, puis l'ordre de la liste
+ * décide. Renvoie son identifiant ; `null` : la saisie s'ajoute.
  */
 export function entryMergeTarget(input: {
   entry: { label: string; quantity: string | null };
   items: { id: string; label: string; quantity: string | null; checked: boolean }[];
 }): string | null {
-  if (input.entry.quantity === null) return null;
-  const name = normalizeAccented(input.entry.label);
-  const unit = unitKey(input.entry.quantity);
-  const same = input.items.filter((i) => !i.checked && normalizeAccented(i.label) === name);
-  const target = same.find((i) => i.quantity !== null && unitKey(i.quantity) === unit) ??
-    same.find((i) => i.quantity === null);
+  const { label, quantity } = input.entry;
+  if (quantity === null || isEmpty(quantity)) return null;
+  const items = input.items.map((item) => ({ ...item, name: normalizeAccented(item.label) }));
+  const name = targetName(label, items.map((i) => i.name));
+  const same = items.filter((i) => !i.checked && i.name === name);
+  const unit = unitKey(quantity);
+  const target = same.find((i) => !isEmpty(i.quantity) && unitKey(i.quantity!) === unit) ??
+    same.find((i) => isEmpty(i.quantity));
   return target?.id ?? null;
 }
