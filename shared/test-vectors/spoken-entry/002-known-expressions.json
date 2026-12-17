@@ -1,0 +1,117 @@
+{
+  "id": "002-known-expressions",
+  "function": "splitSpokenEntry",
+  "description": "Garde-fou sur « et » : expressions connues et libellés de la liste (§6.1, règle 2).",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "« pain et beurre » : deux articles",
+      "input": {
+        "text": "pain et beurre",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain",
+        "beurre"
+      ]
+    },
+    {
+      "name": "« sel et poivre » : deux articles",
+      "input": {
+        "text": "sel et poivre",
+        "knownLabels": []
+      },
+      "expected": [
+        "sel",
+        "poivre"
+      ]
+    },
+    {
+      "name": "« sel et poivre » déjà dans la liste",
+      "input": {
+        "text": "du sel et poivre et du pain",
+        "knownLabels": [
+          "Sel et poivre"
+        ]
+      },
+      "expected": [
+        "sel et poivre",
+        "pain"
+      ]
+    },
+    {
+      "name": "« crème fraîche et ciboulette » : deux articles",
+      "input": {
+        "text": "crème fraîche et ciboulette",
+        "knownLabels": []
+      },
+      "expected": [
+        "crème fraîche",
+        "ciboulette"
+      ]
+    },
+    {
+      "name": "« crème fraîche et ciboulette » déjà connue",
+      "input": {
+        "text": "de la crème fraîche et ciboulette et du pain",
+        "knownLabels": [
+          "Crème fraîche et ciboulette"
+        ]
+      },
+      "expected": [
+        "crème fraîche et ciboulette",
+        "pain"
+      ]
+    },
+    {
+      "name": "libellé connu au pluriel",
+      "input": {
+        "text": "deux pizzas chèvre et miel et du lait",
+        "knownLabels": [
+          "Pizza chèvre et miel"
+        ]
+      },
+      "expected": [
+        "2 pizzas chèvre et miel",
+        "lait"
+      ]
+    },
+    {
+      "name": "expression du fichier de règles",
+      "input": {
+        "text": "fromage ail et fines herbes et du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "fromage ail et fines herbes",
+        "pain"
+      ]
+    },
+    {
+      "name": "l'article d'un libellé connu est gardé",
+      "input": {
+        "text": "la vache qui rit et du lait",
+        "knownLabels": [
+          "La vache qui rit"
+        ]
+      },
+      "expected": [
+        "la vache qui rit",
+        "lait"
+      ]
+    },
+    {
+      "name": "un libellé connu d'un seul mot ne change rien",
+      "input": {
+        "text": "du lait et du pain",
+        "knownLabels": [
+          "Lait"
+        ]
+      },
+      "expected": [
+        "lait",
+        "pain"
+      ]
+    }
+  ]
+}

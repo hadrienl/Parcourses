@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "locale": "fr",
+  "fillers": ["euh", "euhm", "heu", "hum", "hmm", "hein"],
+  "connectors": ["et", "puis", "ensuite"],
+  "openers": ["ajoute", "ajoutes", "ajoutez", "ajouter", "ajoute moi", "rajoute", "rajoutes", "rajoutez", "rajouter", "rajoute moi", "achete", "achetes", "achetez", "acheter", "mets", "met", "mettez", "mettre", "mets moi", "prends", "prenez", "prendre", "il faut", "il me faut", "il nous faut", "il faudrait", "il me faudrait", "il nous faudrait", "je veux", "je voudrais", "que j achete", "que je prenne", "que tu achetes", "que tu prennes", "qu on achete", "qu on prenne", "j ai besoin de", "j ai besoin d", "on a besoin de", "on a besoin d"],
+  "head_words": ["aussi", "egalement", "avec", "alors", "donc", "ben", "bah", "voila", "merci"],
+  "closers": ["aussi", "egalement", "a la liste", "a ma liste", "a notre liste", "sur la liste", "sur ma liste", "dans la liste", "dans ma liste", "a la liste de courses", "a la liste des courses", "a ma liste de courses", "sur la liste de courses", "sur la liste des courses", "sur ma liste de courses", "dans la liste de courses", "dans la liste des courses", "dans ma liste de courses", "s il te plait", "s il vous plait", "stp", "svp"],
+  "articles": ["du", "de la", "de l", "des", "d", "le", "la", "les", "l", "un", "une", "un peu de", "un peu d"],
+  "cut_articles": ["du", "de la", "de l", "des", "un", "une"],
+  "prepositions": ["de", "d", "a", "au", "aux", "avec", "sans", "pour", "en", "par", "sur", "sous", "dans", "comme", "ou", "x", "chez"],
+  "complements": ["marque", "maison", "ferme", "region", "jour"],
+  "blends": ["fromage", "fruit", "legume", "epice", "cereale", "poivre", "chocolat", "baie", "saison", "agrume", "graine"],
+  "expressions": ["ail et fines herbes", "sel et vinaigre", "quatre quarts"],
+  "half": ["demi", "demie"],
+  "numbers": { "un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9, "dix": 10, "onze": 11, "douze": 12, "treize": 13, "quatorze": 14, "quinze": 15, "seize": 16 },
+  "tens": { "vingt": 20, "trente": 30, "quarante": 40, "cinquante": 50, "soixante": 60, "septante": 70, "huitante": 80, "octante": 80, "nonante": 90 },
+  "collectives": { "dizaine": 10, "dizaines": 10, "douzaine": 12, "douzaines": 12, "quinzaine": 15, "vingtaine": 20 },
+  "measures": { "kilogramme": "kg", "kilogrammes": "kg", "kilo": "kg", "kilos": "kg", "kg": "kg", "gramme": "g", "grammes": "g", "gr": "g", "g": "g", "litre": "l", "litres": "l", "l": "l", "decilitre": "dl", "decilitres": "dl", "dl": "dl", "centilitre": "cl", "centilitres": "cl", "cl": "cl", "millilitre": "ml", "millilitres": "ml", "ml": "ml" },
+  "containers": ["paquet", "paquets", "boite", "boites", "bouteille", "bouteilles", "pack", "packs", "sachet", "sachets", "barquette", "barquettes", "brique", "briques", "canette", "canettes", "lot", "lots"]
+}

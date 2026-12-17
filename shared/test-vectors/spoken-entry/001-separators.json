@@ -1,0 +1,151 @@
+{
+  "id": "001-separators",
+  "function": "splitSpokenEntry",
+  "description": "Nettoyage et découpage sur la ponctuation, « et », « puis » (§6.1, règles 1 et 2).",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "exemple du document",
+      "input": {
+        "text": "Il me faut du lait, trois yaourts nature et un kilo de pommes",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "3 yaourts nature",
+        "1 kg pommes"
+      ]
+    },
+    {
+      "name": "virgules et « et »",
+      "input": {
+        "text": "du lait, du pain et des œufs",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "pain",
+        "œufs"
+      ]
+    },
+    {
+      "name": "point, point-virgule, retour à la ligne, tiret de liste",
+      "input": {
+        "text": "lait entier; beurre doux. crème\n- farine",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait entier",
+        "beurre doux",
+        "crème",
+        "farine"
+      ]
+    },
+    {
+      "name": "« puis » et « aussi »",
+      "input": {
+        "text": "Ajoute-moi du café et puis aussi du thé",
+        "knownLabels": []
+      },
+      "expected": [
+        "café",
+        "thé"
+      ]
+    },
+    {
+      "name": "séparateurs répétés",
+      "input": {
+        "text": "du lait,, , et et du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "pain"
+      ]
+    },
+    {
+      "name": "formule répétée sans séparateur",
+      "input": {
+        "text": "il faut du lait il faut aussi du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "pain"
+      ]
+    },
+    {
+      "name": "formule en queue",
+      "input": {
+        "text": "ajoute du lait à la liste s'il te plaît",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait"
+      ]
+    },
+    {
+      "name": "formule en tête et en queue, apostrophe courbe",
+      "input": {
+        "text": "ajoute à la liste du lait et du pain s’il vous plaît",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "pain"
+      ]
+    },
+    {
+      "name": "« il faut que j'achète »",
+      "input": {
+        "text": "Il faut que j'achète du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait"
+      ]
+    },
+    {
+      "name": "« à prendre » n'ouvre pas une demande",
+      "input": {
+        "text": "du lait à prendre demain",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait à prendre demain"
+      ]
+    },
+    {
+      "name": "la casse dictée est gardée",
+      "input": {
+        "text": "DU LAIT et du Coca-Cola",
+        "knownLabels": []
+      },
+      "expected": [
+        "LAIT",
+        "Coca-Cola"
+      ]
+    },
+    {
+      "name": "« avec » à l'intérieur d'un morceau ne coupe pas",
+      "input": {
+        "text": "du yaourt avec des fruits",
+        "knownLabels": []
+      },
+      "expected": [
+        "yaourt avec des fruits"
+      ]
+    },
+    {
+      "name": "virgule décimale",
+      "input": {
+        "text": "1,5 kg de tomates, 500g de farine",
+        "knownLabels": []
+      },
+      "expected": [
+        "1,5 kg tomates",
+        "500g de farine"
+      ]
+    }
+  ]
+}

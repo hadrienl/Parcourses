@@ -1,0 +1,183 @@
+{
+  "id": "004-units",
+  "function": "splitSpokenEntry",
+  "description": "Unités, demis, contenants et articles en tête (§6.1, règles 3 à 5).",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "« un kilo et demi »",
+      "input": {
+        "text": "un kilo et demi de tomates",
+        "knownLabels": []
+      },
+      "expected": [
+        "1,5 kg tomates"
+      ]
+    },
+    {
+      "name": "« deux kilos et demi », puis un vrai « et »",
+      "input": {
+        "text": "deux kilos et demi de pommes de terre et du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "2,5 kg pommes de terre",
+        "lait"
+      ]
+    },
+    {
+      "name": "« 1 kg et demi »",
+      "input": {
+        "text": "1 kg et demi de tomates",
+        "knownLabels": []
+      },
+      "expected": [
+        "1,5 kg tomates"
+      ]
+    },
+    {
+      "name": "« un demi-litre »",
+      "input": {
+        "text": "un demi-litre de lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "0,5 l lait"
+      ]
+    },
+    {
+      "name": "« un demi kilo »",
+      "input": {
+        "text": "un demi kilo de fraises",
+        "knownLabels": []
+      },
+      "expected": [
+        "0,5 kg fraises"
+      ]
+    },
+    {
+      "name": "« ½ litre »",
+      "input": {
+        "text": "½ litre de crème",
+        "knownLabels": []
+      },
+      "expected": [
+        "0,5 l crème"
+      ]
+    },
+    {
+      "name": "« une demi-baguette » : pas une unité, libellé gardé",
+      "input": {
+        "text": "une demi-baguette",
+        "knownLabels": []
+      },
+      "expected": [
+        "demi-baguette"
+      ]
+    },
+    {
+      "name": "« deux demi-baguettes »",
+      "input": {
+        "text": "deux demi-baguettes",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 demi-baguettes"
+      ]
+    },
+    {
+      "name": "« demi-sel » après « et »",
+      "input": {
+        "text": "du beurre doux et demi-sel",
+        "knownLabels": []
+      },
+      "expected": [
+        "beurre doux",
+        "demi-sel"
+      ]
+    },
+    {
+      "name": "contenant gardé dans la quantité",
+      "input": {
+        "text": "deux paquets de pâtes et une boîte de thon",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 paquets pâtes",
+        "1 boîte thon"
+      ]
+    },
+    {
+      "name": "« une boîte à œufs » : un nom",
+      "input": {
+        "text": "une boîte à œufs",
+        "knownLabels": []
+      },
+      "expected": [
+        "boîte à œufs"
+      ]
+    },
+    {
+      "name": "« un pack familial » : un nom",
+      "input": {
+        "text": "un pack familial de yaourts",
+        "knownLabels": []
+      },
+      "expected": [
+        "pack familial de yaourts"
+      ]
+    },
+    {
+      "name": "quantité sans nom : gardée telle quelle",
+      "input": {
+        "text": "deux kilos",
+        "knownLabels": []
+      },
+      "expected": [
+        "deux kilos"
+      ]
+    },
+    {
+      "name": "unité inconnue : rien n'est perdu",
+      "input": {
+        "text": "une livre de beurre",
+        "knownLabels": []
+      },
+      "expected": [
+        "livre de beurre"
+      ]
+    },
+    {
+      "name": "articles élidés",
+      "input": {
+        "text": "de l'eau gazeuse, l'huile d'olive, d’autres pommes",
+        "knownLabels": []
+      },
+      "expected": [
+        "eau gazeuse",
+        "huile d'olive",
+        "autres pommes"
+      ]
+    },
+    {
+      "name": "« un peu de »",
+      "input": {
+        "text": "un peu de sel",
+        "knownLabels": []
+      },
+      "expected": [
+        "sel"
+      ]
+    },
+    {
+      "name": "contenant inconnu : laissé dans le libellé",
+      "input": {
+        "text": "trois tranches de jambon",
+        "knownLabels": []
+      },
+      "expected": [
+        "3 tranches de jambon"
+      ]
+    }
+  ]
+}

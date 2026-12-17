@@ -93,6 +93,7 @@ object CategoryResources {
             overrides = o.array("overrides").map(::keywordEntry),
         )
     }
+    private val cachedSpokenEntry by lazy { read("spoken-entry.fr").toSpokenEntryRules() }
 
     /** Version de `categories.json` : l'amorçage local n'est rejoué que si elle augmente. */
     fun categoriesVersion(): Int = cachedCategoriesFile.getValue("version").jsonPrimitive.int
@@ -105,6 +106,9 @@ object CategoryResources {
 
     /** Dictionnaire de mots-clés français. Lu une seule fois, puis servi depuis le cache. */
     fun keywordDictionary(): KeywordDictionary = cachedKeywords
+
+    /** Règles du découpage d'une phrase dictée (#166). Lues une seule fois. */
+    fun spokenEntryRules(): SpokenEntryRules = cachedSpokenEntry
 
     private fun read(name: String): JsonObject {
         val path = "$RESOURCE_DIR/$name.json"

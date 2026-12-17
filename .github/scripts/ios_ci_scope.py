@@ -22,7 +22,7 @@ WORKFLOW = ".github/workflows/ios.yml"
 JOBS = ("packages", "lint", "app")
 
 # Vecteurs de test partagés lus par les tests des paquets Swift (Domain, SortEngine).
-PACKAGE_VECTORS = ("sort", "categorize", "quantity", "effective-category", "photos")
+PACKAGE_VECTORS = ("sort", "categorize", "quantity", "effective-category", "photos", "spoken-entry")
 # Vecteurs et contrat copiés dans le bundle de ParcoursesTests (ios/project.yml).
 APP_VECTORS = ("sync", "sharing", "attestation")
 
@@ -173,7 +173,7 @@ CASES = [
     (["ios/fastlane/metadata/fr-FR/description.txt"], {"packages": False, "lint": True, "app": False}),
     (["ios/project.yml"], {"packages": False, "lint": False, "app": True}),
     # Photos standard (#182) : catalogue et vecteurs pour Domain, fichiers de 256 px pour l'app, maîtres ignorés.
-    (["shared/catalog/photos.fr.json", "shared/test-vectors/photos/001.json"],
+    (["shared/catalog/photos.fr.json", "shared/test-vectors/photos/001.json", "shared/test-vectors/spoken-entry/001.json"],
      {"packages": True, "lint": False, "app": False}),
     (["shared/catalog/photos/256/apple.webp"], {"packages": False, "lint": False, "app": True}),
     (["shared/catalog/photos/apple.webp"], {"packages": False, "lint": False, "app": False}),

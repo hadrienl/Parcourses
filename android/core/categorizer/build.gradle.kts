@@ -17,7 +17,12 @@ val quantityVectors = rootProject.layout.projectDirectory.dir("../shared/test-ve
 // Vecteurs des photos standard (#182, #226), même règle.
 val photoVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/photos")
 
+// Vecteurs du découpage d'une phrase dictée (#166), même règle.
+val spokenEntryVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/spoken-entry")
+
 tasks.withType<Test>().configureEach {
+    inputs.dir(spokenEntryVectors).withPropertyName("spokenEntryVectors")
+    systemProperty("parcourses.spokenEntryVectors", spokenEntryVectors.asFile.absolutePath)
     inputs.dir(photoVectors).withPropertyName("photoVectors")
     systemProperty("parcourses.photoVectors", photoVectors.asFile.absolutePath)
     inputs.dir(categorizeVectors).withPropertyName("categorizeVectors")
