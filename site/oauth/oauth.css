@@ -1,3 +1,188 @@
-:root{color-scheme:light dark;--bg:light-dark(#f5f2eb,#171e1b);--ink:light-dark(#26372d,#ecf0e9);--paper:light-dark(#fffef9,#222c26);--accent:light-dark(#316047,#9ac6a0);--error:light-dark(#a3261b,#f08a7e)}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,sans-serif}main{max-width:660px;margin:40px auto;padding:24px}h1{line-height:1.2}a{color:var(--accent)}label{display:block;margin-top:16px}input,button,select{font:inherit;padding:12px;border:1px solid var(--accent);border-radius:8px;color:var(--ink);background:var(--paper)}input[type=email],input[inputmode=numeric]{display:block;width:100%;margin-bottom:16px}button{cursor:pointer;margin:8px 8px 8px 0;min-height:44px}button:disabled{opacity:.5;cursor:default}.calendar{padding:16px 0;border-bottom:1px solid var(--accent)}.calendar label{display:flex;align-items:center;gap:12px}.calendar select{margin-top:8px}#status{display:block;padding:16px 0}[hidden]{display:none!important}
-#deadline{display:block;padding:12px 16px;border-left:4px solid var(--accent);background:var(--paper)}
-#send-error{padding:12px 16px;border-left:4px solid var(--error);background:var(--paper)}
+/* Page de connexion des agents (connecteur MCP, #158). Chargée après /landing.css, dont elle reprend les variables
+   (bureau kraft, ticket papier, encre, fil bleu), l'en-tête, le pied de page et les règles de mouvement réduit.
+   Elle n'ajoute que la feuille du formulaire et une couleur d'erreur, absente de la charte. */
+
+:root {
+  --danger: #A8201A;          /* 6,2:1 sur --danger-bg clair */
+  --danger-bg: #FBE9E5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --danger: #FF9C90;        /* 8,4:1 sur --danger-bg sombre */
+    --danger-bg: #2A1716;
+  }
+}
+
+/* landing.css n'a pas d'élément masqué par script ; ici, [hidden] doit l'emporter sur display. */
+[hidden] { display: none !important; }
+
+/* Mise en page : la feuille de papier au centre du bureau. */
+body.oauth { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.oauth main { flex: 1; padding-top: 0.5rem; padding-bottom: 3rem; }
+.sheet-wrap { max-width: 34rem; margin: 0 auto; }
+.sheet {
+  padding: 1.75rem 1.25rem 2.5rem;
+  background: var(--paper);
+  border-radius: 0.75rem 0.75rem 0 0;
+  /* bord dentelé du bas, comme le ticket de la page d'accueil */
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 0.5rem) no-repeat,
+                conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 1rem 0.5rem repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - 0.5rem) no-repeat,
+        conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 1rem 0.5rem repeat-x;
+}
+@media (min-width: 40rem) {
+  .oauth main { padding-top: 2rem; padding-bottom: 5rem; }
+  .sheet { padding: 2.5rem 2.5rem 3rem; }
+}
+.oauth h1 { font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.25rem); line-height: 1.12; letter-spacing: -0.025em; }
+.oauth h2 { font-size: 1.375rem; line-height: 1.25; letter-spacing: -0.015em; margin-bottom: 1rem; }
+/* Titres et <main> reçoivent le focus par script (étapes, lien d'évitement) : ce ne sont pas des commandes, pas d'anneau. */
+.oauth h2:focus, .oauth main:focus { outline: none; }
+
+/* Étapes : le fil du trajet, trois nœuds. */
+.progress { margin: 1.25rem 0 0.25rem; }
+.step-label { font-family: var(--mono); font-size: 0.8125rem; color: var(--muted); }
+.thread { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 0.75rem; }
+.thread::before, .thread::after {
+  content: ""; position: absolute; top: calc(0.5625rem - 1.5px); left: 0.5625rem; height: 3px; border-radius: 2px;
+}
+.thread::before { right: 0.5625rem; background: var(--idle); }
+.thread::after { width: 0; background: var(--accent); transition: width 0.4s var(--ease); }
+.thread.at-2::after { width: calc(50% - 0.5625rem); }
+.thread.at-3::after { width: calc(100% - 1.125rem); }
+.thread li { position: relative; padding-top: 1.625rem; font-size: 0.8125rem; color: var(--muted); }
+.thread li:nth-child(2) { text-align: center; }
+.thread li:nth-child(3) { text-align: right; }
+.thread li::before {
+  content: ""; position: absolute; top: 0; width: 1.125rem; height: 1.125rem; border-radius: 50%;
+  border: 3px solid var(--idle); background: var(--paper); transition: border-color 0.3s var(--ease), background-color 0.3s var(--ease);
+}
+.thread li:nth-child(1)::before { left: 0; }
+.thread li:nth-child(2)::before { left: calc(50% - 0.5625rem); }
+.thread li:nth-child(3)::before { right: 0; }
+/* nœud passé : plein ; nœud courant : cerclé, libellé en gras */
+.thread.at-2 li:nth-child(1)::before, .thread.at-3 li:nth-child(-n+2)::before { background: var(--accent); border-color: var(--accent); }
+.thread.at-1 li:nth-child(1), .thread.at-2 li:nth-child(2), .thread.at-3 li:nth-child(3) { color: var(--ink); font-weight: 700; }
+.thread.at-1 li:nth-child(1)::before, .thread.at-2 li:nth-child(2)::before, .thread.at-3 li:nth-child(3)::before { border-color: var(--accent); }
+.thread.at-0 { display: none; }
+
+.status { display: block; margin: 1.25rem 0 0; padding-top: 1rem; border-top: 2px dashed var(--edge); font-size: 1.0625rem; }
+.status:empty { display: none; }
+
+/* Formulaires */
+.form { margin-top: 1.5rem; }
+.form + .form { margin-top: 1.75rem; padding-top: 1.5rem; border-top: 1px dotted var(--muted); }
+.oauth label { display: block; font-weight: 600; margin-bottom: 0.375rem; }
+.oauth input[type="email"], #code {
+  display: block; width: 100%; min-height: 3rem; padding: 0.625rem 1rem;
+  font: inherit; font-size: 1.0625rem; color: var(--ink); background: var(--paper);
+  border: 1.5px solid var(--muted); border-radius: 0.75rem;
+}
+#code { font-family: var(--mono); font-size: 1.375rem; letter-spacing: 0.3em; max-width: 14rem; }
+.oauth input:focus-visible, .oauth select:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 2px; border-color: var(--accent);
+}
+.hint { margin-top: 1.25rem; color: var(--muted); font-size: 0.9375rem; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 3rem; padding: 0.625rem 1.375rem; border-radius: 1.5rem;
+  font: inherit; font-weight: 700; text-align: center; cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), opacity 0.15s var(--ease);
+}
+.btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
+.btn.secondary { background: var(--paper); color: var(--ink); border-color: var(--muted); }
+.btn.secondary:hover:not(:disabled) { background: var(--hair); }
+.btn.link {
+  min-height: 2.75rem; padding: 0; border: 0; border-radius: 0.125rem; background: none; color: var(--accent);
+  text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 1px; font-weight: 600;
+}
+.btn:disabled { cursor: progress; opacity: 0.6; }
+.form .btn { margin-top: 1rem; width: 100%; }
+@media (min-width: 40rem) { .form .btn { width: auto; } }
+
+/* Messages d'erreur, sous le bouton qui les déclenche ; l'icône s'ajoute à la couleur. */
+.alert {
+  position: relative; margin-top: 0.75rem; padding: 0.75rem 1rem 0.75rem 2.75rem; border-radius: 0.75rem;
+  background: var(--danger-bg); color: var(--danger); font-weight: 600; border: 1.5px solid currentColor;
+}
+.alert::before {
+  content: "!"; position: absolute; left: 0.875rem; top: 0.8125rem; width: 1.25rem; height: 1.25rem; border-radius: 50%;
+  display: grid; place-items: center; background: var(--danger); color: var(--danger-bg); font-size: 0.8125rem; font-weight: 800; line-height: 1;
+}
+
+/* Écran d'accord */
+#consent { margin-top: 1.75rem; }
+.deadline { margin-bottom: 1.25rem; }
+#deadline {
+  display: block; padding: 0.875rem 1rem; border-radius: 0 0 0.75rem 0.75rem;
+  background: var(--desk); font-size: 0.9375rem; overflow-wrap: anywhere;
+}
+#deadline-bar[hidden] + #deadline { border-radius: 0.75rem; }
+.deadline.expired #deadline { background: var(--danger-bg); color: var(--danger); font-weight: 600; border: 1.5px solid currentColor; border-radius: 0.75rem; }
+/* barre du délai restant : le fil se vide (décorative, le texte donne le temps) */
+#deadline-bar {
+  display: block; width: 100%; height: 0.375rem; border: 0; border-radius: 0.75rem 0.75rem 0 0;
+  -webkit-appearance: none; appearance: none; background: var(--edge); color: var(--accent); overflow: hidden;
+}
+#deadline-bar::-webkit-progress-bar { background: var(--edge); }
+#deadline-bar::-webkit-progress-value { background: var(--accent); transition: width 1s linear; }
+#deadline-bar::-moz-progress-bar { background: var(--accent); }
+
+.lines { margin: 0 0 1.5rem; padding: 0.25rem 0; border-top: 2px dashed var(--edge); border-bottom: 2px dashed var(--edge); }
+.lines li { padding: 0.625rem 0; font-family: var(--mono); font-size: 0.875rem; overflow-wrap: anywhere; }
+.lines li + li { border-top: 1px dotted var(--muted); }
+.lines li:empty { display: none; }
+
+.calendars { margin: 0; padding: 0; border: 0; min-width: 0; }
+.calendars legend { padding: 0; font-weight: 700; font-size: 1.0625rem; }
+.calendars .hint { margin-top: 0.25rem; }
+#calendars { margin-top: 0.75rem; }
+.calendar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.75rem 0; }
+.calendar + .calendar { border-top: 1px dotted var(--muted); }
+.calendar label { flex: 1 1 100%; display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; margin: 0; font-weight: 600; cursor: pointer; }
+/* Case dessinée : les cases natives de WebKit, non cochées, se voient à peine en sombre (1.4.11). */
+.calendar input[type="checkbox"] {
+  flex: none; position: relative; width: 1.5rem; height: 1.5rem; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none; border: 2px solid var(--muted); border-radius: 0.3125rem; background: var(--paper);
+}
+.calendar input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+.calendar input[type="checkbox"]:checked::after {
+  content: ""; position: absolute; left: 0.4375rem; top: 0.1875rem; width: 0.375rem; height: 0.75rem;
+  border: solid var(--on-accent); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
+}
+.calendar input[type="checkbox"]:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.calendar select {
+  flex: 0 1 auto; max-width: calc(100% - 2.25rem); margin-left: 2.25rem; min-height: 2.75rem; padding: 0.5rem 0.75rem;
+  font: inherit; font-size: 0.9375rem; color: var(--ink); background: var(--paper);
+  border: 1.5px solid var(--muted); border-radius: 0.625rem;
+  /* menu dessiné (WebKit ignore la hauteur d'un menu natif) ; chevron en dégradés, la CSP refusant les images data: */
+  -webkit-appearance: none; appearance: none; padding-right: 2.5rem;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 1.125rem center, right 0.75rem center;
+  background-size: 0.375rem 0.375rem; background-repeat: no-repeat;
+}
+
+.calendar .right { flex: 1 1 100%; margin: 0 0 0 2.25rem; font-size: 0.9375rem; color: var(--muted); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+.actions .btn { flex: 1 1 auto; }
+.actions .primary { flex-grow: 2; }
+.account {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem;
+  margin-top: 1.75rem; padding-top: 1rem; border-top: 2px dashed var(--edge); font-size: 0.9375rem;
+}
+.account p { overflow-wrap: anywhere; }
+.account p:empty { display: none; }
+
+@media (forced-colors: active) {
+  .calendar input[type="checkbox"] { border-color: CanvasText; }
+  .calendar input[type="checkbox"]:checked { background: Highlight; }
+  .calendar input[type="checkbox"]:checked::after { border-color: HighlightText; }
+  .alert, #deadline, .lines { border: 1px solid CanvasText; }
+  .alert::before { forced-color-adjust: none; background: CanvasText; color: Canvas; }
+  .thread::after, .thread.at-2 li:nth-child(1)::before, .thread.at-3 li:nth-child(-n+2)::before { background: Highlight; }
+}

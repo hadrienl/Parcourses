@@ -123,7 +123,26 @@
     }
     return "Le code n’a pas pu être envoyé" + (detail ? " (" + detail + ")" : "") + ". Réessayez.";
   }
+  // Droits proposés pour un calendrier selon le rôle de l'utilisateur, le premier étant celui choisi par défaut.
+  // L'écriture est proposée d'abord, mais seulement au propriétaire et aux éditeurs : un lecteur (ou un rôle inconnu)
+  // ne peut accorder que la lecture. Le serveur recoupe de toute façon le consentement avec le rôle à chaque appel.
+  // Libellé court (lisible dans le menu, même à 320 px) et phrase qui dit ce que l'assistant pourra faire.
+  const CALENDAR_RIGHTS = {
+    write: {
+      label: "Lecture et écriture",
+      effect: "L’assistant pourra consulter, ajouter, modifier et supprimer des menus.",
+    },
+    read: {
+      label: "Lecture seule",
+      effect: "L’assistant pourra seulement consulter les menus.",
+    },
+  };
+  function calendarRights(role) {
+    const keys = role === "owner" || role === "editor" ? ["write", "read"] : ["read"];
+    return keys.map((value) => ({ value, ...CALENDAR_RIGHTS[value] }));
+  }
   globalThis.ParcoursesOAuthFlow = {
+    calendarRights,
     errorMessage,
     LOOPBACK_WINDOW_MS,
     SESSION_MAX_AGE_MS,

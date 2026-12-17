@@ -1,2 +1,116 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://wqqnehsbepwpsjfvdpuh.supabase.co; img-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'"><title>Autoriser un agent · Parcourses</title><link rel="stylesheet" href="oauth.css"><script src="config.js" defer></script><script src="flow.js" defer></script><script src="oauth.js" defer></script></head><body><main><a href="/">Parcourses</a><h1>Connecter votre agent aux menus</h1><output id="status" aria-live="polite">Identifiez-vous avec l’adresse de votre compte Parcourses.</output><section id="login"><label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="email"><button id="send">Recevoir un code</button><p id="send-error" role="alert" hidden></p><div id="verify" hidden><label for="code">Code reçu par e-mail</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8"><button id="check">Se connecter</button></div><p>Utilisez un compte déjà créé dans l’application. Aucun compte n’est créé sur cette page.</p></section><section id="consent" hidden><h2 id="client"></h2><output id="deadline" aria-live="polite" hidden></output><p id="target"></p><p id="scopes"></p><p>Choisissez les calendriers accessibles. Vos listes de courses et les autres données de votre compte restent hors de cet accès.</p><div id="calendars"></div><button id="approve">Autoriser les calendriers sélectionnés</button><button id="deny">Refuser</button><p><span id="account"></span> <button id="logout" type="button">Changer de compte</button></p><p>Vous pourrez révoquer cet accès depuis « Agents autorisés » dans les menus de l’app.</p></section></main></body></html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://wqqnehsbepwpsjfvdpuh.supabase.co; img-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#E3DCCF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#08090C" media="(prefers-color-scheme: dark)">
+  <title>Autoriser un agent · Parcourses</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <!-- Charte de la page d'accueil (couleurs, typographie, en-tête, pied de page) puis les styles propres à cette page. -->
+  <link rel="stylesheet" href="/landing.css">
+  <link rel="stylesheet" href="/oauth/oauth.css">
+  <script src="/oauth/config.js" defer></script>
+  <script src="/oauth/flow.js" defer></script>
+  <script src="/oauth/oauth.js" defer></script>
+</head>
+<body class="oauth">
+  <a class="skip" href="#contenu">Aller au contenu</a>
+  <header class="site-head">
+    <div class="wrap head-row">
+      <a class="brand" href="/"><img src="/icon.svg" alt="" width="36" height="36"><span>Parcourses</span></a>
+    </div>
+  </header>
+
+  <main id="contenu" class="wrap" tabindex="-1">
+    <div class="paper-shadow sheet-wrap">
+      <div class="sheet">
+        <p class="kicker">Connecteur MCP</p>
+        <h1>Connecter votre agent aux menus</h1>
+
+        <!-- Étapes : le fil bleu avance d'un nœud à l'autre. Le texte « Étape n sur 3 » porte l'information. -->
+        <div class="progress" id="progress">
+          <p class="step-label" id="step-label">Étape 1 sur 3 : adresse e-mail</p>
+          <ol class="thread at-1" id="steps" aria-hidden="true">
+            <li>Adresse</li>
+            <li>Code</li>
+            <li>Accord</li>
+          </ol>
+        </div>
+
+        <output id="status" class="status" aria-live="polite">Identifiez-vous avec l’adresse de votre compte Parcourses.</output>
+
+        <section id="login" aria-label="Identification">
+          <form id="email-form" class="form" novalidate>
+            <label for="email">Adresse e-mail</label>
+            <input id="email" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" enterkeyhint="send" required aria-describedby="login-hint send-error">
+            <p id="send-error" class="alert" role="alert" hidden></p>
+            <button id="send" class="btn primary" type="submit">Recevoir un code</button>
+          </form>
+
+          <form id="verify" class="form" novalidate hidden>
+            <label for="code">Code reçu par e-mail</label>
+            <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" enterkeyhint="done" maxlength="8" required aria-describedby="code-error">
+            <p id="code-error" class="alert" role="alert" hidden></p>
+            <button id="check" class="btn primary" type="submit">Se connecter</button>
+          </form>
+
+          <p id="login-hint" class="hint">Utilisez un compte déjà créé dans l’application. Aucun compte n’est créé sur cette page.</p>
+        </section>
+
+        <section id="consent" aria-labelledby="client" hidden>
+          <h2 id="client" tabindex="-1"></h2>
+
+          <div id="deadline-box" class="deadline">
+            <progress id="deadline-bar" max="285000" value="285000" aria-hidden="true" hidden></progress>
+            <!-- <p> et non <output> : <output> est une région live (rôle status), relue à chaque seconde. -->
+            <p id="deadline" hidden></p>
+          </div>
+
+          <ul class="lines">
+            <li id="target"></li>
+            <li id="scopes"></li>
+          </ul>
+
+          <fieldset class="calendars">
+            <legend>Calendriers</legend>
+            <p class="hint" id="calendars-hint">Cochez les calendriers accessibles. Le droit proposé est la lecture et l’écriture : l’assistant pourra consulter, ajouter, modifier et supprimer des menus. Choisissez « Lecture seule » pour qu’il ne puisse que les consulter. Vos listes de courses et les autres données de votre compte restent hors de cet accès.</p>
+            <div id="calendars"></div>
+          </fieldset>
+
+          <p id="consent-error" class="alert" role="alert" hidden></p>
+          <div class="actions">
+            <button id="approve" class="btn primary" type="button">Autoriser les calendriers sélectionnés</button>
+            <button id="deny" class="btn secondary" type="button">Refuser</button>
+          </div>
+
+          <div class="account">
+            <p id="account"></p>
+            <button id="logout" class="btn link" type="button">Changer de compte</button>
+          </div>
+          <p class="hint">Vous pourrez révoquer cet accès depuis « Agents autorisés » dans les menus de l’app.</p>
+        </section>
+
+        <!-- Annonces ponctuelles aux lecteurs d'écran (le compte à rebours, lui, n'est pas annoncé chaque seconde). -->
+        <p id="announce" class="sr-only" aria-live="polite"></p>
+      </div>
+    </div>
+    <noscript><p class="note">Cette page a besoin de JavaScript pour relier votre agent à votre compte.</p></noscript>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap foot-row">
+      <p class="brand small"><img src="/icon.svg" alt="" width="24" height="24"><span>Parcourses</span></p>
+      <ul>
+        <li><a href="/confidentialite/">Confidentialité</a></li>
+        <li><a href="/supprimer-mes-donnees/">Supprimer mes données</a></li>
+        <li><a href="mailto:parcourses@hadrien.eu">Contact</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>
