@@ -3,6 +3,8 @@ package fr.parcourses.app
 import android.app.Application
 import android.content.ComponentName
 import android.view.WindowManager
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -31,6 +33,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -116,5 +119,24 @@ class RootTabsTest {
         keyboard = false
         rule.onNodeWithTag(TAG_ROOT_TABS).assertExists()
         rule.onNodeWithTag("field").assertIsFocused().assertTextContains("riz")
+    }
+
+    /** Un écran passé aux barres flottantes va jusqu'en bas ; les autres s'arrêtent au-dessus des onglets. */
+    @Test
+    fun onlyConvertedScreensRunUnderTheBar() {
+        rule.setContent {
+            ParcoursesTheme {
+                RootTabs(navigation, invitations = 0, keyboard = false) {
+                    Box(Modifier.fillMaxSize().testTag("under"))
+                    Box(Modifier.aboveTabs().fillMaxSize().testTag("above"))
+                }
+            }
+        }
+
+        fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        assertEquals(bounds(TAG_ROOT_TABS).bottom, bounds("under").bottom)
+        assertEquals(bounds(TAG_ROOT_TABS).top, bounds("above").bottom)
+        assertTrue(scrollsUnderTabs(Route.Today))
+        assertFalse(scrollsUnderTabs(Route.Account))
     }
 }

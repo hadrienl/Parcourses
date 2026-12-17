@@ -1,27 +1,28 @@
 package fr.parcourses.app
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -35,14 +36,17 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation3.runtime.NavKey
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenIcons
 import fr.parcourses.core.designsystem.KitchenTheme
+import fr.parcourses.core.designsystem.LocalTabBarInsets
 
 /**
  * Racine (#212) : l'écran affiché, puis la barre des quatre onglets. La barre se retire en magasin, sous les écrans
  * communs et quand le clavier est ouvert ([keyboard]) ; l'écran garde alors sa composition, donc sa saisie et son
- * focus.
+ * focus. Elle est posée par-dessus : un écran qui défile dessous ([scrollsUnderTabs]) lit sa place dans
+ * [LocalTabBarInsets], les autres s'arrêtent au-dessus ([aboveTabs]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -53,19 +57,51 @@ internal fun RootTabs(
     content: @Composable () -> Unit,
 ) {
     val bar = navigation.showsTabBar && !keyboard
-    Column(Modifier.fillMaxSize()) {
-        // La barre occupe déjà la zone système du bas : les écrans ne la réservent pas une seconde fois.
-        val consumed = if (bar) WindowInsets.navigationBars.only(WindowInsetsSides.Bottom) else WindowInsets()
-        Box(Modifier.weight(1f).consumeWindowInsets(consumed)) { content() }
-        if (bar) RootTabBar(navigation.tab, invitations, navigation::select)
+    Scaffold(
+        containerColor = Color.Transparent,
+        contentColor = LocalContentColor.current,
+        contentWindowInsets = WindowInsets(),
+        bottomBar = {
+            if (bar) {
+                RootTabBar(navigation.tab, invitations, floating = scrollsUnderTabs(navigation.current)) {
+                    navigation.select(it)
+                }
+            }
+        },
+    ) { padding ->
+        CompositionLocalProvider(
+            LocalTabBarInsets provides WindowInsets(bottom = padding.calculateBottomPadding()),
+            content = content,
+        )
     }
 }
 
-/** Barre des quatre onglets. [invitations] : pastille de l'onglet Listes. */
+/** Écrans déjà passés à `FloatingBarsScaffold` : leur contenu défile sous la barre d'onglets. */
+internal fun scrollsUnderTabs(route: NavKey?): Boolean =
+    route == Route.Today || route == Route.Lists || route is Route.ListDetail
+
+/** Place un écran au-dessus de la barre d'onglets, qui occupe déjà la zone système du bas. */
+@Composable
+internal fun Modifier.aboveTabs(): Modifier {
+    val tabs = LocalTabBarInsets.current
+    return windowInsetsPadding(tabs).consumeWindowInsets(
+        if (tabs.getBottom(LocalDensity.current) > 0) {
+            WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+        } else {
+            WindowInsets()
+        },
+    )
+}
+
+/**
+ * Barre des quatre onglets. [invitations] : pastille de l'onglet Listes. [floating] : sans fond, l'écran qui défile
+ * dessous pose le sien ; les libellés passent à l'encre, seule lisible sur tous les contenus.
+ */
 @Composable
 internal fun RootTabBar(
     selected: AppTab,
     invitations: Int,
+    floating: Boolean = false,
     onSelect: (AppTab) -> Unit,
 ) = KitchenTheme {
     val colors = Kitchen.colors
@@ -74,12 +110,12 @@ internal fun RootTabBar(
             selectedIconColor = colors.onAccentContainer,
             selectedTextColor = colors.ink,
             indicatorColor = colors.accentContainer,
-            unselectedIconColor = colors.inkMuted,
-            unselectedTextColor = colors.inkMuted,
+            unselectedIconColor = if (floating) colors.ink else colors.inkMuted,
+            unselectedTextColor = if (floating) colors.ink else colors.inkMuted,
         )
     BoxWithConstraints(Modifier.testTag(TAG_ROOT_TABS)) {
         val labels = labelDensity(maxWidth)
-        NavigationBar(containerColor = colors.card) {
+        NavigationBar(containerColor = if (floating) Color.Transparent else colors.card) {
             AppTab.entries.forEach { tab ->
                 val count = if (tab == AppTab.Lists) invitations else 0
                 NavigationBarItem(

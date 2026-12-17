@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -13,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -504,7 +506,9 @@ private fun decorated(
     ) { key ->
         val entry = entries(key)
         val metadata = if (tab == null) entry.metadata else entry.metadata + (TAB_OF_ENTRY to tab)
-        NavEntry(key, entry.contentKey, metadata) { entry.Content() }
+        NavEntry(key, entry.contentKey, metadata) {
+            if (scrollsUnderTabs(key)) entry.Content() else Box(Modifier.aboveTabs()) { entry.Content() }
+        }
     }
 
 private fun AnimatedContentTransitionScope<Scene<NavKey>>.switchesTab(): Boolean {

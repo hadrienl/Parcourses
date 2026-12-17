@@ -5,18 +5,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -44,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.data.sharing.SharingDecisions
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.TicketDimens
@@ -220,26 +219,32 @@ fun ListsScreen(
     }
     val snackbar = removedListMessage(invitations.removed, invitations.onRemovedShown)
     KitchenTheme {
-        Scaffold(
+        val scroll = rememberLazyListState()
+        FloatingBarsScaffold(
+            color = Kitchen.colors.canvas,
+            scroll = scroll,
             modifier = modifier,
-            containerColor = Kitchen.colors.canvas,
             snackbarHost = { SnackbarHost(snackbar) },
-            topBar = { ListsTopBar(role, chrome) },
+            topBar = {
+                Column {
+                    ListsTopBar(role, chrome)
+                    RootChromeBanner(chrome.account)
+                }
+            },
             bottomBar = { ListsCreateButton { dialog = ListDialog.Create } },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                RootChromeBanner(chrome.account)
-                HomeBody(
-                    state = state,
-                    home = home.takeIf { role == ListsRole.Today },
-                    onOpen = onOpen,
-                    onDialog = { dialog = it },
-                    onDelete = onDelete,
-                    top = { InvitationsEntry(invitations) },
-                    onSignIn = chrome.account.run { onSignIn.takeIf { canSignIn } },
-                    hasInvitations = invitations.state.invitations.isNotEmpty(),
-                )
-            }
+            HomeBody(
+                state = state,
+                home = home.takeIf { role == ListsRole.Today },
+                onOpen = onOpen,
+                onDialog = { dialog = it },
+                onDelete = onDelete,
+                top = { InvitationsEntry(invitations) },
+                onSignIn = chrome.account.run { onSignIn.takeIf { canSignIn } },
+                hasInvitations = invitations.state.invitations.isNotEmpty(),
+                scroll = scroll,
+                bars = padding,
+            )
         }
     }
     ListDialogs(
@@ -260,7 +265,7 @@ private fun ListsTopBar(
     chrome: RootChrome,
 ) {
     TopAppBar(
-        colors = kitchenBarColors(),
+        colors = kitchenBarColors(floating = true),
         title = {
             if (role == ListsRole.Lists) {
                 Text(

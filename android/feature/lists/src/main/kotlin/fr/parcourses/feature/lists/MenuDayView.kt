@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -132,10 +133,10 @@ private fun MenuDayTopBar(
 /** Barre de la cuisine : couleur du fond, icônes à l'encre. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun kitchenBarColors() =
+internal fun kitchenBarColors(floating: Boolean = false) =
     TopAppBarDefaults.topAppBarColors(
-        containerColor = Kitchen.colors.canvas,
-        scrolledContainerColor = Kitchen.colors.canvas,
+        containerColor = if (floating) Color.Transparent else Kitchen.colors.canvas,
+        scrolledContainerColor = if (floating) Color.Transparent else Kitchen.colors.canvas,
         titleContentColor = Kitchen.colors.ink,
         navigationIconContentColor = Kitchen.colors.ink,
         actionIconContentColor = Kitchen.colors.ink,

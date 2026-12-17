@@ -12,13 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -37,7 +37,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -85,6 +84,7 @@ import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.designsystem.AisleLine
 import fr.parcourses.core.designsystem.Bead
 import fr.parcourses.core.designsystem.DockPill
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.ItemEditSheet
 import fr.parcourses.core.designsystem.ItemLine
 import fr.parcourses.core.designsystem.ListSurface
@@ -99,9 +99,9 @@ import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketCheckBox
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.TicketHeader
-import fr.parcourses.core.designsystem.TicketSheet
 import fr.parcourses.core.designsystem.dockFieldColors
 import fr.parcourses.core.designsystem.dockFieldTextStyle
+import fr.parcourses.core.designsystem.floatingBarInsets
 import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.designsystem.laneIndication
 import fr.parcourses.core.designsystem.pressScale
@@ -203,19 +203,24 @@ fun ListDetailScreen(
             }
         }
         val removed = (sharing.notice as? AccessChange.Removed)?.takeIf { state.isMissing }
-        Scaffold(
+        val scroll = rememberLazyListState()
+        FloatingBarsScaffold(
+            color = colors.desk,
+            scroll = scroll,
             modifier = modifier,
-            containerColor = colors.desk,
+            // La note d'un lecteur est un texte sans fond ; la saisie et « Courses » ont le leur.
+            bottomFloats = capabilities.canEditItems,
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
                 DetailTopBar(state, onBack, onShare.takeIf { !state.isMissing })
             },
             bottomBar = { DetailBottomBar(state, input, onSubmit, onSuggestion, onStartShopping) },
         ) { padding ->
-            TicketSheet(Modifier.padding(padding)) {
+            // Même papier que le fond : le ticket va de bord à bord, sans coins qui couperaient la liste sous la barre.
+            Box(Modifier.fillMaxSize().padding(horizontal = TicketDimens.ticketMargin)) {
                 val actions =
                     ItemActions(!capabilities.canEditItems, onToggle, onDelete, onReadOnlyTap, itemEditing.onEdit)
-                DetailContent(state, removed, actions, onAcknowledge, onBack, itemEditing.onDismissTip)
+                DetailContent(state, removed, actions, onAcknowledge, onBack, itemEditing.onDismissTip, scroll, padding)
             }
         }
         state.editing?.let { target ->
@@ -241,7 +246,7 @@ private fun DetailBottomBar(
         }
 
         !capabilities.canEditItems -> {
-            ReadOnlyNote(state.sharing.ownerName, Modifier.windowInsetsPadding(WindowInsets.navigationBars))
+            ReadOnlyNote(state.sharing.ownerName, Modifier.windowInsetsPadding(floatingBarInsets))
         }
 
         else -> {
@@ -266,30 +271,37 @@ private fun DetailContent(
     onAcknowledge: (AccessChange) -> Unit,
     onBack: () -> Unit,
     onDismissTip: () -> Unit,
+    scroll: LazyListState,
+    bars: PaddingValues,
 ) {
     when {
         removed != null -> {
-            RemovedState(removed) {
-                onAcknowledge(removed)
-                onBack()
+            Box(Modifier.padding(bars)) {
+                RemovedState(removed) {
+                    onAcknowledge(removed)
+                    onBack()
+                }
             }
         }
 
         state.isMissing -> {
-            Placeholder(R.string.detail_missing_title, R.string.detail_missing_body)
+            Placeholder(R.string.detail_missing_title, R.string.detail_missing_body, Modifier.padding(bars))
         }
 
         else -> {
-            Column(Modifier.fillMaxSize()) {
-                SharingBanners(state.sharing, onAcknowledge)
-                if (state.showsQuantityTip) QuantityTip(onDismissTip)
-                Box(Modifier.weight(1f)) {
-                    if (state.isLoaded && state.isEmpty) {
-                        Placeholder(R.string.detail_empty_title, R.string.detail_empty_body)
-                    } else {
-                        Sections(state.sections, actions, lastChange = state.sharing.lastChange)
-                    }
+            val notices: @Composable () -> Unit = {
+                Column {
+                    SharingBanners(state.sharing, onAcknowledge)
+                    if (state.showsQuantityTip) QuantityTip(onDismissTip)
                 }
+            }
+            if (state.isLoaded && state.isEmpty) {
+                Column(Modifier.fillMaxSize().padding(bars)) {
+                    notices()
+                    Placeholder(R.string.detail_empty_title, R.string.detail_empty_body)
+                }
+            } else {
+                Sections(state.sections, actions, state.sharing.lastChange, scroll, bars, notices)
             }
         }
     }
@@ -311,9 +323,10 @@ private class ItemActions(
 private fun Placeholder(
     title: Int,
     body: Int,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
+        modifier = modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -332,22 +345,27 @@ private fun Placeholder(
     }
 }
 
-/** Les rayons et leurs articles le long du fil, encore à parcourir : la liste se prépare, rien n'est parcouru. */
+/**
+ * Les rayons et leurs articles le long du fil, encore à parcourir : la liste se prépare, rien n'est parcouru. Les
+ * bandeaux ([notices]) défilent avec elle, comme sur iOS.
+ */
 @Composable
 private fun Sections(
     sections: List<ItemSection>,
     actions: ItemActions,
     lastChange: LastChange?,
+    listState: LazyListState,
+    bars: PaddingValues,
+    notices: @Composable () -> Unit,
 ) {
     val total = sections.sumOf { it.items.size }
     val count = pluralStringResource(R.plurals.detail_item_count, total, total)
-    val listState = rememberLazyListState()
     val track = rememberThreadTrackState()
-    // Les arrêts du fil suivent l'en-tête du ticket et, s'il y en a une, la ligne du dernier changement.
+    // Les arrêts du fil suivent les bandeaux, l'en-tête du ticket et, s'il y en a une, la ligne du dernier changement.
     val path =
         ThreadPath(
             keys = sections.flatMap { section -> listOf(section.threadKey) + section.items.map(ItemRow::id) },
-            startIndex = if (lastChange != null) 2 else 1,
+            startIndex = if (lastChange != null) 3 else 2,
             next = 0,
             style = ThreadStyle.Solid,
         )
@@ -357,8 +375,13 @@ private fun Sections(
             // L'écran Liste n'anime pas ses lignes : le trait change dans la même image qu'elles.
             Modifier.fillMaxSize().threadTrack(track, listState, path, animated = false).testTag(TAG_ITEMS),
             state = listState,
-            contentPadding = PaddingValues(bottom = TicketDimens.spaceL),
+            contentPadding =
+                PaddingValues(
+                    top = bars.calculateTopPadding(),
+                    bottom = bars.calculateBottomPadding() + TicketDimens.spaceL,
+                ),
         ) {
+            item(key = "notices", contentType = "notices") { notices() }
             item(key = "header", contentType = "header") {
                 TicketHeader(
                     title = null,
@@ -530,7 +553,7 @@ private fun Dock(
     val stacked = isLargeText()
     Column(
         Modifier
-            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+            .windowInsetsPadding(floatingBarInsets.union(WindowInsets.ime))
             .padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
     ) {
