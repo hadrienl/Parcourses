@@ -35,8 +35,13 @@ nonisolated struct TextContrast {
       return true
     }
     guard drawn, width > 2, height > 2 else { throw Unreliable(description: "image illisible") }
-    let pixels = (0..<width * height).map { index in
-      UInt32(bytes[index * 4]) << 16 | UInt32(bytes[index * 4 + 1]) << 8 | UInt32(bytes[index * 4 + 2])
+    // Petites étapes typées ici et plus bas : Xcode 26 ne vient pas à bout des mêmes calculs en une expression.
+    var pixels = [UInt32](repeating: 0, count: width * height)
+    for index in pixels.indices {
+      let red = UInt32(bytes[index * 4])
+      let green = UInt32(bytes[index * 4 + 1])
+      let blue = UInt32(bytes[index * 4 + 2])
+      pixels[index] = (red << 16) | (green << 8) | blue
     }
 
     var counts: [UInt32: Int] = [:]
@@ -54,11 +59,17 @@ nonisolated struct TextContrast {
     var squares = [Int](repeating: 0, count: pixels.count)
     var largest = 0
     for index in pixels.indices where isInk[index] {
-      let isFlat =
-        index >= width && index % width > 0 && Self.distance(pixels[index], pixels[index - 1]) <= Self.tolerance
-        && Self.distance(pixels[index], pixels[index - width]) <= Self.tolerance
-      squares[index] = isFlat ? 1 + min(squares[index - 1], squares[index - width], squares[index - width - 1]) : 1
-      largest = max(largest, squares[index])
+      var side = 1
+      if index >= width, index % width > 0 {
+        let (left, above) = (index - 1, index - width)
+        let step = max(Self.distance(pixels[index], pixels[left]), Self.distance(pixels[index], pixels[above]))
+        if step <= Self.tolerance {
+          let smallest: Int = min(squares[left], squares[above], squares[above - 1])
+          side = smallest + 1
+        }
+      }
+      squares[index] = side
+      largest = max(largest, side)
     }
     guard Double(largest) <= em * Self.thickestStroke else {
       throw Unreliable(description: "aplat de \(largest) px : second fond, image ou dégradé")
@@ -113,26 +124,30 @@ nonisolated struct TextContrast {
   /// Trait le plus épais admis, en part de la taille de police : 0,09 pour le texte courant, 0,15 en gras.
   private static let thickestStroke = 0.3
 
-  private static func components(_ pixel: UInt32) -> [Int] {
-    [Int(pixel >> 16 & 255), Int(pixel >> 8 & 255), Int(pixel & 255)]
-  }
-
   private static func distance(_ a: UInt32, _ b: UInt32) -> Int {
-    max(
-      abs(Int(a >> 16 & 255) - Int(b >> 16 & 255)), abs(Int(a >> 8 & 255) - Int(b >> 8 & 255)),
-      abs(Int(a & 255) - Int(b & 255)))
+    let red: Int = abs(Int((a >> 16) & 255) - Int((b >> 16) & 255))
+    let green: Int = abs(Int((a >> 8) & 255) - Int((b >> 8) & 255))
+    let blue: Int = abs(Int(a & 255) - Int(b & 255))
+    return max(red, green, blue)
   }
 
   private static func name(_ pixel: UInt32) -> String { String(format: "#%06X", pixel) }
 
+  /// Part d'une composante dans la luminance relative (WCAG).
+  private static func linear(_ component: UInt32) -> Double {
+    let value = Double(component & 255) / 255
+    return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+  }
+
+  private static func luminance(_ pixel: UInt32) -> Double {
+    let red: Double = 0.2126 * linear(pixel >> 16)
+    let green: Double = 0.7152 * linear(pixel >> 8)
+    let blue: Double = 0.0722 * linear(pixel)
+    return red + green + blue
+  }
+
   /// Rapport de contraste WCAG.
   static func ratio(_ a: UInt32, _ b: UInt32) -> Double {
-    let luminance = { (pixel: UInt32) in
-      zip([0.2126, 0.7152, 0.0722], components(pixel)).reduce(0) { sum, part in
-        let value = Double(part.1) / 255
-        return sum + part.0 * (value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4))
-      }
-    }
     let (first, second) = (luminance(a), luminance(b))
     return (max(first, second) + 0.05) / (min(first, second) + 0.05)
   }
@@ -144,7 +159,7 @@ extension ParcoursesUITestCase {
   @MainActor
   func measureContrast(
     of element: XCUIElement?, in app: XCUIApplication, list: String, largestSize: Bool,
-    reported: (type: XCUIElement.ElementType?, identifier: String, size: CGSize)
+    reported: (type: XCUIElement.ElementType?, identifier: String, frame: CGRect)
   ) throws -> (label: String, contrast: TextContrast) {
     guard let element else { throw TextContrast.Unreliable(description: "aucun élément désigné") }
     var moved = TextContrast.Unreliable(description: "l'écran bouge")
@@ -152,7 +167,8 @@ extension ParcoursesUITestCase {
       let text = try element.snapshot()
       // L'élément est relu après l'audit : ce doit être celui du signalement.
       guard text.elementType == reported.type, text.identifier == reported.identifier,
-        abs(text.frame.width - reported.size.width) <= 1, abs(text.frame.height - reported.size.height) <= 1
+        reported.frame.insetBy(dx: -1, dy: -1).contains(text.frame),
+        text.frame.insetBy(dx: -1, dy: -1).contains(reported.frame)
       else { throw TextContrast.Unreliable(description: "ce n'est plus l'élément signalé") }
       let before = try app.snapshot()
       let shot = XCUIScreen.main.screenshot().image
@@ -197,8 +213,8 @@ extension ParcoursesUITestCase {
       throw TextContrast.Unreliable(description: "\(matches.count) texte(s) de ce libellé dans la liste")
     }
     let frame = matches[0].frame
-    let bars = nodes.filter { $0.elementType == .navigationBar }.map(\.frame.maxY)
-    let tabs = nodes.filter { $0.elementType == .tabBar }.map(\.frame.minY)
+    let bars = nodes.filter { $0.elementType == .navigationBar }.map { $0.frame.maxY }
+    let tabs = nodes.filter { $0.elementType == .tabBar }.map { $0.frame.minY }
     let visible = CGRect(
       x: app.frame.minX, y: bars.max() ?? app.frame.minY, width: app.frame.width,
       height: (tabs.min() ?? app.frame.maxY) - (bars.max() ?? app.frame.minY))
@@ -206,7 +222,7 @@ extension ParcoursesUITestCase {
       throw TextContrast.Unreliable(description: "texte pas entièrement visible")
     }
     let covers: [XCUIElement.ElementType] = [.alert, .sheet, .popover, .keyboard, .menu]
-    let inner = flattened(matches[0]).map(\.frame)
+    let inner = flattened(matches[0]).map { $0.frame }
     let isCovered = nodes.contains { node in
       if covers.contains(node.elementType) { return true }
       // Un autre élément qui a un libellé, posé sur le texte ; ni ses parents, ni la barre de défilement, étroite.

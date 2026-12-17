@@ -435,7 +435,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let element: XCUIElement?
     let type: XCUIElement.ElementType?
     let identifier: String
-    let size: CGSize
+    let frame: CGRect
+    var size: CGSize { frame.size }
     let audit: XCUIAccessibilityAuditType
     var text: String?
 
@@ -450,7 +451,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       self.element = element
       self.type = type
       self.identifier = identifier
-      size = frame.size
+      self.frame = frame
       audit = issue.auditType
     }
 
@@ -584,7 +585,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       do {
         let (label, contrast) = try measureContrast(
           of: problem.element, in: app, list: list, largestSize: state.launchedAtLargestSize,
-          reported: (problem.type, problem.identifier, problem.size))
+          reported: (problem.type, problem.identifier, problem.frame))
         verdict = "« \(label) » : \(contrast.summary)"
         if contrast.ratio >= TextContrast.minimum {
           NSLog("%@", "AUDIT-CONTRASTE[\(screen)] levé par la mesure : \(verdict) — \(problem.message)")
