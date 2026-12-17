@@ -276,12 +276,8 @@ internal fun InvitationItem(
         state.error?.takeIf { it.first == id }?.let { InvitationErrorText(it.second) }
     }
     if (confirming) {
-        val inviter = invitation.inviterName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.inv_someone)
-        ConfirmDialog(
-            title = stringResource(R.string.inv_decline_title),
-            body = stringResource(R.string.inv_decline_body, inviter),
-            confirm = stringResource(R.string.inv_decline),
-            dismiss = stringResource(R.string.common_cancel),
+        DeclineDialog(
+            invitation.inviterName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.inv_someone),
             onConfirm = {
                 confirming = false
                 onDecline(invitation)
@@ -290,6 +286,21 @@ internal fun InvitationItem(
         )
     }
 }
+
+/** « Refuser l'invitation ? » : le refus est définitif. */
+@Composable
+internal fun DeclineDialog(
+    inviter: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) = ConfirmDialog(
+    title = stringResource(R.string.inv_decline_title),
+    body = stringResource(R.string.inv_decline_body, inviter),
+    confirm = stringResource(R.string.inv_decline),
+    dismiss = stringResource(R.string.common_cancel),
+    onConfirm = onConfirm,
+    onDismiss = onDismiss,
+)
 
 /** Ligne « Invitations (n) » de 56 dp, avec les prénoms de ceux qui invitent. */
 @Composable

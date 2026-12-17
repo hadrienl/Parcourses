@@ -492,6 +492,21 @@ class ScreenshotTest {
             ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus, chrome = RootChrome(signedIn))
         }
 
+    /** Aucune liste sans compte : « Se connecter » sous le texte qui le propose. */
+    @Test
+    fun listsEmptySignInLight() =
+        capture("lists-empty-sign-in-light") {
+            ListsScreen(
+                ListsUiState(isLoaded = true),
+                {},
+                {},
+                { _, _ -> },
+                {},
+                {},
+                chrome = RootChrome(ListsAccountUi(AccountEntry.SignIn)),
+            )
+        }
+
     @Test
     fun listsSignInLight() =
         capture("lists-sign-in-light") {
@@ -527,6 +542,24 @@ class ScreenshotTest {
 
     @Test
     fun signInLight() = capture("sign-in-light") { AccountLinkScreen(AccountLinkUiState(), AccountLinkActions(), {}) }
+
+    // Raison de la connexion (#226) : lien d'invitation, partage.
+    @Test
+    fun signInInvitationDark() =
+        capture("sign-in-invitation-dark", dark = true) {
+            AccountLinkScreen(
+                AccountLinkUiState(),
+                AccountLinkActions(),
+                onClose = {},
+                context = SignInContext.Invitation,
+            )
+        }
+
+    @Test
+    fun signInShareLarge() =
+        capture("sign-in-share-200", fontScale = 2f) {
+            AccountLinkScreen(AccountLinkUiState(), AccountLinkActions(), onClose = {}, context = SignInContext.Share)
+        }
 
     @Test
     fun signInCodeDark() =

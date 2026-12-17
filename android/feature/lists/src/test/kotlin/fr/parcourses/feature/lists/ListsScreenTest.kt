@@ -353,6 +353,27 @@ class ListsScreenTest {
         rule.onNodeWithTag(TAG_ACCOUNT).assertIsEnabled().assertTouchHeightIsEqualTo(48.dp)
     }
 
+    /** Aucune liste sans compte : le texte dit de se connecter, le bouton est juste dessous. */
+    @Test
+    fun theEmptyListsOfferToSignInOnlyWhenTheTextSaysSo() {
+        var signIns = 0
+        var account by mutableStateOf(ListsAccountUi(entry = AccountEntry.SignIn, onSignIn = { signIns++ }))
+        showAccount { account }
+        rule.onNodeWithTag(TAG_LISTS_SIGN_IN).assertTextEquals("Se connecter").performClick()
+        assertEquals(1, signIns)
+        rule.onNodeWithText("Vous avez reçu une invitation", substring = true).assertExists()
+
+        for (other in listOf(
+            ListsAccountUi(),
+            ListsAccountUi(entry = AccountEntry.SignIn, entryEnabled = false),
+            ListsAccountUi(entry = AccountEntry.Account("H"), displayName = "Hadrien"),
+        )) {
+            account = other
+            rule.onNodeWithTag(TAG_LISTS_SIGN_IN).assertDoesNotExist()
+            rule.onNodeWithText("Vous avez reçu une invitation", substring = true).assertDoesNotExist()
+        }
+    }
+
     /** Session illisible (#51) : un point sur la pastille, lu avec elle, connecté ou non. */
     @Test
     fun theAccountButtonSaysWhenItNeedsAttention() {

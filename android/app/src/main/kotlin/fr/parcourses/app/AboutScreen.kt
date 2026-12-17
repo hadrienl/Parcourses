@@ -62,9 +62,9 @@ const val DELETION_REQUEST_SUBJECT = "Supprimer mes données"
  * magasins (OpenStreetMap, ODbL), ce que l'app enregistre et pourquoi, la police embarquée et la version. Mêmes textes
  * qu'iOS.
  *
- * La section « Session » n'apparaît que si la clé de session reste illisible (#51, Android seulement). Le compte a son
- * écran (#108, [AccountScreen]) : la section « Vos données » (#68), sous « Confidentialité », ne reste ici que pour un
- * compte anonyme, qui n'a pas d'écran Compte ; [isEmailAccount] la retire.
+ * La section « Session » n'apparaît que si la clé de session reste illisible (#51, Android seulement). La section
+ * « Vos données » (#68), sous « Confidentialité », n'est ici que pour un compte anonyme : avec un compte e-mail
+ * ([isEmailAccount]), elle est dans la vue Compte (#108, [AccountScreen]).
  *
  * Les textes sur les données suivent le type de compte (#87, lot 87.8, iOS : `isEmailAccount`) : identifiant anonyme,
  * ou compte e-mail (adresse et prénom), purgé après 3 ans sans utilisation, pas 365 jours. Le lien vers la politique

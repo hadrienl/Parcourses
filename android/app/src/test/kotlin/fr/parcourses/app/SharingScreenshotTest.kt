@@ -35,6 +35,7 @@ import fr.parcourses.feature.lists.ListsScreen
 import fr.parcourses.feature.lists.ListsUiState
 import fr.parcourses.feature.lists.LocalSharingClock
 import fr.parcourses.feature.lists.MemberChip
+import fr.parcourses.feature.lists.ReceivedInvitationsScreen
 import fr.parcourses.feature.lists.ShareListActions
 import fr.parcourses.feature.lists.ShareListScreen
 import fr.parcourses.feature.lists.ShareListUiState
@@ -287,6 +288,43 @@ class SharingScreenshotTest {
                 {},
                 {},
                 {},
+            )
+        }
+
+    @Test
+    fun invitationLink() =
+        capture("sharing-invitation-link-dark", dark = true) {
+            InvitationLinkScreen(
+                InvitationLinkUiState(
+                    loading = false,
+                    preview =
+                        InvitationPreview(
+                            status = "pending",
+                            invitationId = invitation.id,
+                            listName = "Courses de la semaine",
+                            inviterName = "Hadrien",
+                            role = ListRole.Editor,
+                            emailMatches = true,
+                            expiresAt = now + 7.days,
+                        ),
+                    card = InvitationCardState.Acceptable,
+                ),
+                {},
+                {},
+                {},
+                {},
+            )
+        }
+
+    @Test
+    fun noInvitation() =
+        capture("sharing-invitations-empty-light") {
+            ReceivedInvitationsScreen(
+                InvitationsUiState(isLoaded = true),
+                {},
+                {},
+                onBack = {},
+                accountEmail = "tom@exemple.fr",
             )
         }
 

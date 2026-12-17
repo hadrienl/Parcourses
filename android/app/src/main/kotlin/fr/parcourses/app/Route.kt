@@ -27,9 +27,11 @@ sealed interface Route : NavKey {
     @Serializable
     data object Account : Route
 
-    /** « Se connecter » (#87) : lier une adresse, ou se reconnecter à un compte e-mail. */
+    /** « Se connecter » (#87) : lier une adresse, ou se reconnecter à un compte e-mail. [context] : pourquoi. */
     @Serializable
-    data object SignIn : Route
+    data class SignIn(
+        val context: SignInContext = SignInContext.SignIn,
+    ) : Route
 
     /**
      * « Partager la liste » (propriétaire) ou « Membres » (membre) de [listId] (#87, lot 87.6) : dialogue plein écran.

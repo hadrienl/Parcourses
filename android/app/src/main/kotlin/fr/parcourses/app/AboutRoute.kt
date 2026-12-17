@@ -38,8 +38,8 @@ internal fun AboutRoute(
         sessionResetActions = reset.actions,
         accountDeletion = deletionState,
         accountDeletionActions = deletion.actions,
-        // Compte e-mail : « Vos données » est dans l'écran Compte (#108). Sans serveur, pas d'écran Compte : la
-        // suppression reste ici, quel que soit le drapeau `account.kind`.
+        // Compte e-mail : « Vos données » est dans la vue Compte (#108). Sans serveur, elle ne montre pas de
+        // compte : la suppression reste ici, quel que soit le drapeau `account.kind`.
         isEmailAccount = container.gateway != null && kind == AccountKind.Email,
     )
 }

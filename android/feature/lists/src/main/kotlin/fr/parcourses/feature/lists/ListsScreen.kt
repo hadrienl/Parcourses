@@ -236,7 +236,7 @@ fun ListsScreen(
                     onDialog = { dialog = it },
                     onDelete = onDelete,
                     top = { InvitationsEntry(invitations) },
-                    canSignIn = chrome.account.canSignIn,
+                    onSignIn = chrome.account.run { onSignIn.takeIf { canSignIn } },
                     hasInvitations = invitations.state.invitations.isNotEmpty(),
                 )
             }
@@ -398,6 +398,7 @@ private fun subtitle(list: ListSummary): String =
 
 internal const val TAG_NEW_LIST = "newList"
 internal const val TAG_LISTS = "lists"
+internal const val TAG_LISTS_SIGN_IN = "lists-empty-sign-in"
 internal const val TAG_LIST_ROW = "listRow"
 internal const val TAG_NAME_FIELD = "nameField"
 internal const val TAG_CONFIRM_NAME = "confirmName"

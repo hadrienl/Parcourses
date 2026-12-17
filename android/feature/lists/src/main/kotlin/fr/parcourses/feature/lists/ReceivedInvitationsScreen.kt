@@ -22,6 +22,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.ListSurface
@@ -40,7 +42,10 @@ import fr.parcourses.core.network.dto.ReceivedInvitation
 
 // Invitations reçues (#87 §9.5, maquette §5) et invitation d'un compte anonyme.
 
-/** « Invitations (n) » : une carte par invitation. */
+/**
+ * « Invitations (n) » : une carte par invitation, tirer pour relire. [accountEmail] : adresse citée quand il n'y en a
+ * aucune.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReceivedInvitationsScreen(
@@ -49,9 +54,17 @@ fun ReceivedInvitationsScreen(
     onDecline: (ReceivedInvitation) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onRefresh: () -> Unit = {},
+    accountEmail: String? = null,
 ) {
     ListSurface {
-        val title = pluralStringResource(R.plurals.inv_entry, state.invitations.size, state.invitations.size)
+        val count = state.invitations.size
+        val title =
+            if (count == 0) {
+                stringResource(R.string.inv_title)
+            } else {
+                pluralStringResource(R.plurals.inv_entry, count, count)
+            }
         Scaffold(
             modifier = modifier,
             containerColor = Ticket.colors.desk,
@@ -67,17 +80,67 @@ fun ReceivedInvitationsScreen(
                 )
             },
         ) { padding ->
-            LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(bottom = TicketDimens.spaceL),
+            PullToRefreshBox(
+                isRefreshing = state.refreshing || (state.loading && !state.isLoaded),
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize().padding(padding),
             ) {
-                items(state.invitations, key = { it.id.toString() }) { invitation ->
-                    InvitationItem(invitation, state, onAccept, onDecline, label = stringResource(R.string.inv_sheet))
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = TicketDimens.spaceL)) {
+                    items(state.invitations, key = { it.id.toString() }) { invitation ->
+                        InvitationItem(invitation, state, onAccept, onDecline, stringResource(R.string.inv_sheet))
+                    }
+                    if (count == 0 && state.isLoaded) item { NoInvitation(accountEmail) }
+                    if (count == 0 && !state.isLoaded && !state.loading) item { UnreadInvitations(onRefresh) }
                 }
             }
         }
     }
 }
+
+/** Aucune invitation : celle qu'on attend vise peut-être une autre adresse. Mêmes textes qu'iOS. */
+@Composable
+private fun NoInvitation(email: String?) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(TicketDimens.spaceM)
+            .semantics(mergeDescendants = true) {}
+            .testTag(TAG_INVITATIONS_EMPTY),
+        verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
+    ) {
+        Text(
+            if (email == null) stringResource(R.string.inv_none) else stringResource(R.string.inv_none_for, email),
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+            color = Ticket.colors.ink,
+        )
+        Text(
+            stringResource(R.string.inv_none_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Ticket.colors.inkMuted,
+        )
+    }
+}
+
+/** Aucune lecture n'a abouti : on ne dit pas « aucune invitation ». */
+@Composable
+private fun UnreadInvitations(onRetry: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(TicketDimens.spaceM).testTag(TAG_INVITATIONS_UNREAD),
+        verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
+    ) {
+        Text(
+            stringResource(R.string.inv_unread),
+            style = MaterialTheme.typography.bodyLarge,
+            color = Ticket.colors.ink,
+        )
+        FilledTonalButton(onClick = onRetry, modifier = Modifier.heightIn(min = TicketDimens.touchMin)) {
+            Text(stringResource(R.string.sharing_retry))
+        }
+    }
+}
+
+internal const val TAG_INVITATIONS_EMPTY = "invitations-empty"
+internal const val TAG_INVITATIONS_UNREAD = "invitations-unread"
 
 /** Compte anonyme, « Mes listes » : l'invitation se retrouve après la connexion avec l'adresse qui l'a reçue. */
 @Composable

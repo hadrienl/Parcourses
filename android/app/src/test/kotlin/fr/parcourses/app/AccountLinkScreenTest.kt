@@ -9,7 +9,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -69,6 +72,56 @@ class AccountLinkScreenTest {
         rule.onNodeWithTag(TAG_LINK_SEND).assertIsEnabled().performClick()
         assertEquals(listOf("lea@exemple.fr" to "Léa"), requested)
         rule.onNodeWithTag(TAG_LINK_EMAIL).assert(hasContentType(ContentType.EmailAddress))
+    }
+
+    /** Le texte dit pourquoi la connexion s'ouvre ; le champ de l'adresse est prêt à la saisie. */
+    @Test
+    fun theReasonIsExplainedAndTheAddressHasTheFocus() {
+        var context by mutableStateOf(SignInContext.SignIn)
+        rule.setContent {
+            ParcoursesTheme { AccountLinkScreen(AccountLinkUiState(), actions, onClose = {}, context = context) }
+        }
+        rule.onNodeWithTag(TAG_LINK_EMAIL).assertIsFocused()
+        rule.onNodeWithText("Se connecter").assertExists()
+        rule.onNodeWithTag(TAG_LINK_INVITATION).assertDoesNotExist()
+        context = SignInContext.Share
+        rule.onNodeWithText("Pour partager, liez une adresse e-mail").assertExists()
+        rule.onNodeWithText("Se connecter").assertDoesNotExist()
+        context = SignInContext.Invitation
+        rule.onNodeWithText("Se connecter").assertExists()
+        rule
+            .onNodeWithText("Vous avez ouvert une invitation. Connectez-vous avec l'adresse qui l'a reçue.")
+            .assertExists()
+    }
+
+    /** Une rotation ne reprend pas le focus au prénom ; le code est prêt à la saisie à son tour. */
+    @Test
+    fun theFocusIsTakenOncePerStep() {
+        val restoration = StateRestorationTester(rule)
+        var phase by mutableStateOf(AccountLinkPhase.EnterEmail)
+        restoration.setContent {
+            ParcoursesTheme {
+                AccountLinkScreen(AccountLinkUiState(AccountLinkState(phase = phase)), actions, onClose = {})
+            }
+        }
+        rule.onNodeWithTag(TAG_LINK_NAME).performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        rule.onNodeWithTag(TAG_LINK_EMAIL).assertIsNotFocused()
+        phase = AccountLinkPhase.EnterCode
+        rule.onNodeWithTag(TAG_CODE_FIELD).assertIsFocused()
+        phase = AccountLinkPhase.EnterEmail
+        rule.onNodeWithTag(TAG_LINK_EMAIL).assertIsFocused()
+    }
+
+    /** Code refusé : le champ, désactivé pendant la vérification, se vide et reprend le focus. */
+    @Test
+    fun aRefusedCodeGivesTheFocusBack() {
+        var link by mutableStateOf(AccountLinkState(phase = AccountLinkPhase.EnterCode))
+        show { AccountLinkUiState(link) }
+        link = link.copy(busy = true)
+        rule.onNodeWithTag(TAG_CODE_FIELD).assertIsNotEnabled()
+        link = link.copy(busy = false, error = AccountLinkError.InvalidCode)
+        rule.onNodeWithTag(TAG_CODE_FIELD).assertIsFocused()
     }
 
     @Test

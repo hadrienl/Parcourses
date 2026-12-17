@@ -13,19 +13,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -58,13 +54,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fr.parcourses.core.data.account.AccountLink
@@ -72,7 +66,6 @@ import fr.parcourses.core.data.account.AccountLinkError
 import fr.parcourses.core.data.account.AccountLinkOutcome
 import fr.parcourses.core.data.account.AccountLinkPhase
 import fr.parcourses.core.data.account.AccountLinkState
-import fr.parcourses.core.designsystem.MonoFamily
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.TicketSheet
@@ -155,6 +148,7 @@ fun AccountLinkScreen(
     actions: AccountLinkActions,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    context: SignInContext = SignInContext.SignIn,
 ) {
     val colors = Ticket.colors
     val phase = state.link.phase
@@ -188,7 +182,7 @@ fun AccountLinkScreen(
                 verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
             ) {
                 when (phase) {
-                    AccountLinkPhase.EnterEmail -> EmailStep(state.link, actions)
+                    AccountLinkPhase.EnterEmail -> EmailStep(state.link, actions, context)
                     AccountLinkPhase.EnterCode -> CodeStep(state, actions)
                     AccountLinkPhase.Merging -> MergingStep(state.link, actions)
                     AccountLinkPhase.Done -> DoneStep(state.link, onClose)
@@ -213,10 +207,28 @@ private fun Body(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = Ticket.colors.ink)
 }
 
+/** Pourquoi se connecter : mêmes textes qu'iOS, selon ce que la personne venait de demander. */
+@Composable
+private fun SignInReason(context: SignInContext) {
+    val share = context == SignInContext.Share
+    Title(stringResource(if (share) R.string.link_title_share else R.string.link_title))
+    Body(stringResource(if (share) R.string.link_body_share else R.string.link_body))
+    if (context == SignInContext.Invitation) {
+        Row(
+            Modifier.testTag(TAG_LINK_INVITATION),
+            horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
+        ) {
+            Icon(Icons.Default.Email, contentDescription = null, tint = Ticket.colors.ink)
+            Body(stringResource(R.string.link_body_invitation))
+        }
+    }
+}
+
 @Composable
 private fun EmailStep(
     state: AccountLinkState,
     actions: AccountLinkActions,
+    context: SignInContext,
 ) {
     var email by rememberSaveable { mutableStateOf(state.email) }
     var name by rememberSaveable { mutableStateOf("") }
@@ -227,8 +239,7 @@ private fun EmailStep(
     val send = {
         if (canSend) actions.onRequestCode(email, name.takeIf { state.asksDisplayName && it.isNotBlank() })
     }
-    Title(stringResource(R.string.link_title))
-    Body(stringResource(R.string.link_body))
+    SignInReason(context)
     OutlinedTextField(
         value = email,
         onValueChange = {
@@ -250,6 +261,7 @@ private fun EmailStep(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .stepFocus(rememberInitialFocus())
                 .semantics { contentType = ContentType.EmailAddress }
                 .testTag(TAG_LINK_EMAIL),
     )
@@ -284,7 +296,13 @@ private fun CodeStep(
     val link = state.link
     var code by rememberSaveable { mutableStateOf("") }
     // Code refusé : le champ se vide et garde le focus (maquette).
-    LaunchedEffect(link.error) { if (link.error != null) code = "" }
+    val focus = rememberInitialFocus()
+    LaunchedEffect(link.error) {
+        if (link.error != null) {
+            code = ""
+            focus.requestFocus()
+        }
+    }
     Title(stringResource(R.string.code_title))
     Body(stringResource(R.string.code_sent_to, link.email))
     CodeField(
@@ -298,6 +316,7 @@ private fun CodeStep(
             // Validation automatique au 6ᵉ chiffre, collage compris.
             if (digits.length == AccountLink.CODE_LENGTH) actions.onVerify(digits)
         },
+        modifier = Modifier.stepFocus(focus),
     )
     link.error?.let { ErrorMessage(codeErrorText(it)) }
     if (link.busy) {
@@ -310,14 +329,29 @@ private fun CodeStep(
             Text(stringResource(R.string.code_verifying), color = Ticket.colors.ink)
         }
     }
-    val ready = state.resendIn == 0
+    ResendButton(state.resendIn, enabled = !link.busy) {
+        code = ""
+        actions.onResend()
+    }
+    TextButton(
+        onClick = actions.onChangeEmail,
+        enabled = !link.busy,
+        modifier = Modifier.fillMaxWidth().heightIn(min = TicketDimens.touchMin).testTag(TAG_CODE_CHANGE),
+    ) { Text(stringResource(R.string.code_change), color = Ticket.colors.ink) }
+}
+
+/** « Renvoyer le code », avec son compte à rebours ; annoncé une fois prêt. */
+@Composable
+private fun ResendButton(
+    resendIn: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val ready = resendIn == 0
     val readyText = stringResource(R.string.code_ready)
     OutlinedButton(
-        onClick = {
-            code = ""
-            actions.onResend()
-        },
-        enabled = ready && !link.busy,
+        onClick = onClick,
+        enabled = ready && enabled,
         modifier =
             Modifier
                 .fillMaxWidth()
@@ -331,16 +365,11 @@ private fun CodeStep(
                     R.string.code_resend,
                 )
             } else {
-                stringResource(R.string.code_resend_in, state.resendIn)
+                stringResource(R.string.code_resend_in, resendIn)
             },
             modifier = Modifier.semantics { if (ready) stateDescription = readyText },
         )
     }
-    TextButton(
-        onClick = actions.onChangeEmail,
-        enabled = !link.busy,
-        modifier = Modifier.fillMaxWidth().heightIn(min = TicketDimens.touchMin).testTag(TAG_CODE_CHANGE),
-    ) { Text(stringResource(R.string.code_change), color = Ticket.colors.ink) }
 }
 
 @Composable
@@ -431,6 +460,7 @@ private fun DoneStep(
     }
 }
 
+internal const val TAG_LINK_INVITATION = "link-invitation"
 internal const val TAG_LINK_CLOSE = "link-close"
 internal const val TAG_LINK_UNSENT = "link-unsent"
 internal const val TAG_LINK_RETRY = "link-retry"

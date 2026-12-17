@@ -140,8 +140,7 @@ fun ParcoursesNavHost(
             if (container.accountKind.kind.value == AccountKind.Email) {
                 navigation.openInvitationLink()
             } else {
-                container.afterSignIn = AfterSignIn.Invitation
-                navigation.present(Route.SignIn)
+                navigation.signIn(container, AfterSignIn.Invitation)
             }
         }
     }
@@ -242,7 +241,7 @@ fun ParcoursesNavHost(
                 }
                 AccountScreen(
                     account = accountState,
-                    accountActions = accountModel.actions.copy(onSignIn = { navigation.present(Route.SignIn) }),
+                    accountActions = accountModel.actions.copy(onSignIn = { navigation.signIn(container) }),
                     onBack = { if (navigation.current == Route.Account) navigation.back() },
                     links =
                         AccountLinks(
@@ -255,10 +254,10 @@ fun ParcoursesNavHost(
                     accountDeletionActions = deletionModel.actions,
                 )
             }
-            entry<Route.SignIn> {
+            entry<Route.SignIn> { key ->
                 val link = remember { container.newAccountLink() }
                 val close = {
-                    navigation.dismiss(Route.SignIn)
+                    navigation.dismiss(key)
                     resumeAfterSignIn(container, navigation)
                 }
                 if (link == null) {
@@ -268,7 +267,7 @@ fun ParcoursesNavHost(
                     val model: AccountLinkViewModel =
                         viewModel(factory = viewModelFactory { initializer { AccountLinkViewModel(link) } })
                     val linkState by model.state.collectAsState()
-                    AccountLinkScreen(state = linkState, actions = model.actions, onClose = { close() })
+                    AccountLinkScreen(linkState, model.actions, onClose = { close() }, context = key.context)
                 }
             }
             entry<Route.ListDetail>(clazzContentKey = { it.slot }) { key ->
@@ -308,8 +307,7 @@ fun ParcoursesNavHost(
                             if (container.accountKind.kind.value == AccountKind.Email) {
                                 lists.openShareList(listId)
                             } else {
-                                container.afterSignIn = AfterSignIn.Share(listId)
-                                navigation.present(Route.SignIn)
+                                navigation.signIn(container, AfterSignIn.Share(listId))
                             }
                         }.takeIf { container.gateway != null },
                 )
@@ -356,6 +354,8 @@ fun ParcoursesNavHost(
                     invitations,
                     invitationsModel::accept,
                     invitationsModel::decline,
+                    onRefresh = invitationsModel::refresh,
+                    accountEmail = container.accountSession.current.email,
                     onBack = { if (lists.lastOrNull() == Route.Invitations) lists.removeLastOrNull() },
                 )
             }
@@ -386,11 +386,14 @@ fun ParcoursesNavHost(
                     },
                     // « Changer de compte » : la connexion, puis l'invitation reprend avec le jeton gardé.
                     onSwitchAccount = {
-                        container.afterSignIn = AfterSignIn.Invitation
                         navigation.overlay.removeAll { it is Route.Invitation }
-                        navigation.present(Route.SignIn)
+                        navigation.signIn(container, AfterSignIn.Invitation)
                     },
                     onClose = { close() },
+                    onDeclined = {
+                        invitationsModel.reload()
+                        close()
+                    },
                 )
             }
             entry<Route.StorePicker>(clazzContentKey = { it.slot }) { key ->
@@ -509,7 +512,7 @@ private fun AnimatedContentTransitionScope<Scene<NavKey>>.switchesTab(): Boolean
 private val instant get() = EnterTransition.None togetherWith ExitTransition.None
 private const val TAB_OF_ENTRY = "tab"
 
-/** « Vos données » (#68) : dans À propos pour un compte anonyme, dans l'onglet Compte pour un compte e-mail. */
+/** « Vos données » (#68) : dans À propos pour un compte anonyme, dans la vue Compte pour un compte e-mail. */
 @Composable
 internal fun accountDeletionViewModel(container: AppContainer): AccountDeletionViewModel =
     viewModel(

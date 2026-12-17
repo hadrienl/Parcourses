@@ -44,8 +44,8 @@ import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
 
 /**
- * Compte, vu de l'écran Listes (#87, #108) : bouton compte toujours visible ([entry]), « Se connecter » pour un compte
- * anonyme, pastille de l'initiale qui ouvre l'écran Compte pour un compte e-mail ; bandeau « Reconnectez-vous pour
+ * Compte, vu des onglets (#87, #108, #226) : la pastille, toujours visible, ouvre la vue Compte ; elle porte l'initiale
+ * d'un compte e-mail, une silhouette sinon ([entry]). Bandeau « Reconnectez-vous pour
  * synchroniser » quand un compte e-mail a perdu sa session ([needsSignIn]).
  */
 @Immutable

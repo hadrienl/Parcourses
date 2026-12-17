@@ -322,6 +322,44 @@ class SharingViewModelsTest : ListsTest() {
         assertNull(state.preview)
     }
 
+    /** Refus depuis un lien : seulement à mon adresse ; un échec garde la carte, un refus envoyé ferme l'écran. */
+    @Test
+    fun aLinkForMyAddressCanBeDeclined() {
+        val id = Uuid.random()
+        service.preview =
+            InvitationPreview(status = "pending", invitationId = id, role = ListRole.Editor, emailMatches = true)
+        val model = tracked { InvitationLinkViewModel("t".repeat(43), service) }
+        assertTrue(model.uiState.await { !it.loading }.canDecline)
+        service.failure = InviteErrorKind.Offline
+        model.decline()
+        assertEquals(InvitationError.Offline, model.uiState.await { it.error != null }.error)
+        assertFalse(model.uiState.value.declined)
+        model.decline()
+        assertTrue(model.uiState.await { it.declined }.declined)
+        assertEquals(2, service.calls.count { it == "decline:$id" })
+    }
+
+    @Test
+    fun aLinkForAnotherAddressCannotBeDeclined() {
+        service.preview = InvitationPreview(status = "pending", invitationId = Uuid.random(), emailMatches = false)
+        val model = tracked { InvitationLinkViewModel("t".repeat(43), service) }
+        assertFalse(model.uiState.await { !it.loading }.canDecline)
+        model.decline()
+        assertTrue(service.calls.none { it.startsWith("decline") })
+    }
+
+    /** « Aucune invitation » ne se dit qu'après une lecture réussie ; la relecture demandée se voit, puis s'arrête. */
+    @Test
+    fun anEmptyListIsOnlyKnownOnceRead() {
+        service.failure = InviteErrorKind.Offline
+        val model = tracked { InvitationsViewModel(service, flowOf(true)) }
+        assertFalse(model.uiState.await { !it.loading && service.calls.isNotEmpty() }.isLoaded)
+        model.refresh()
+        val read = model.uiState.await { it.isLoaded && !it.loading }
+        assertFalse(read.refreshing)
+        assertTrue(read.invitations.isEmpty())
+    }
+
     @Test
     fun anExpiredLinkSaysSo() {
         service.preview = InvitationPreview(status = "expired", inviterName = "Hadrien")

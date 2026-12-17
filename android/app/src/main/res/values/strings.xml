@@ -112,6 +112,9 @@
     <string name="link_close">Fermer</string>
     <string name="link_title">Se connecter</string>
     <string name="link_body">Retrouvez vos listes et celles qu\'on partage avec vous.</string>
+    <string name="link_title_share">Pour partager, liez une adresse e-mail</string>
+    <string name="link_body_share">Vos listes restent les vôtres. Les membres verront votre prénom, jamais votre adresse.</string>
+    <string name="link_body_invitation">Vous avez ouvert une invitation. Connectez-vous avec l\'adresse qui l\'a reçue.</string>
     <string name="link_email_label">Adresse e-mail</string>
     <string name="link_email_placeholder">prenom@exemple.fr</string>
     <string name="link_name_label">Prénom</string>

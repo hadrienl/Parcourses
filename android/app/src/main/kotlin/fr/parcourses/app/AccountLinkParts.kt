@@ -98,6 +98,7 @@ internal fun CodeField(
     error: Boolean,
     enabled: Boolean,
     onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val label = stringResource(R.string.code_a11y)
     BasicTextField(
@@ -108,7 +109,7 @@ internal fun CodeField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
         textStyle = TextStyle(color = Color.Transparent),
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .semantics {

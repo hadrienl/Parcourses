@@ -144,6 +144,11 @@
         <item quantity="one">Invitations (%1$d)</item>
         <item quantity="other">Invitations (%1$d)</item>
     </plurals>
+    <string name="inv_title">Invitations</string>
+    <string name="inv_none">Aucune invitation en attente.</string>
+    <string name="inv_none_for">Aucune invitation n’attend %1$s.</string>
+    <string name="inv_none_body">Celle que vous avez reçue vise peut-être une autre adresse : ouvrez le lien de l’e-mail.</string>
+    <string name="inv_unread">Les invitations n’ont pas pu être lues. Vérifiez le réseau, puis réessayez.</string>
     <string name="inv_card">%1$s vous invite à « %2$s »</string>
     <string name="inv_card_other">%1$s vous invite à une liste de courses</string>
     <string name="inv_sheet">Invitation</string>
