@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.designsystem.HomeSectionTitle
 import fr.parcourses.core.designsystem.Kitchen
+import fr.parcourses.core.designsystem.KitchenButton
+import fr.parcourses.core.designsystem.KitchenButtonKind
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.kitchenCard
 import fr.parcourses.core.model.RecipeStart
@@ -54,7 +56,8 @@ internal fun HomeBody(
     onDialog: (ListDialog) -> Unit,
     onDelete: (String) -> Unit,
     top: @Composable () -> Unit,
-    canSignIn: Boolean,
+    /** « Se connecter » de l'état vide ; `null` avec un compte, sans serveur ou pendant une déconnexion. */
+    onSignIn: (() -> Unit)?,
     hasInvitations: Boolean,
 ) {
     val now = home?.now ?: LocalDateTime.now()
@@ -95,7 +98,7 @@ internal fun HomeBody(
                     item(
                         key = "empty",
                         contentType = "empty",
-                    ) { EmptyLists(canSignIn, Modifier.kitchenCard()) }
+                    ) { EmptyLists(onSignIn, Modifier.kitchenCard()) }
                 }
             }
 
@@ -209,7 +212,7 @@ internal fun cardSegment(
 
 @Composable
 private fun EmptyLists(
-    canSignIn: Boolean,
+    onSignIn: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val colors = Kitchen.colors
@@ -224,9 +227,18 @@ private fun EmptyLists(
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            stringResource(if (canSignIn) R.string.lists_empty_body_anonymous else R.string.lists_empty_body),
+            stringResource(if (onSignIn != null) R.string.lists_empty_body_anonymous else R.string.lists_empty_body),
             style = Kitchen.Type.meta,
             color = colors.inkMuted,
         )
+        // Le texte dit de se connecter : le bouton est là, la pastille du haut n'a plus ce libellé.
+        onSignIn?.let {
+            KitchenButton(
+                stringResource(R.string.lists_sign_in),
+                it,
+                Modifier.padding(top = TicketDimens.spaceXs).testTag(TAG_LISTS_SIGN_IN),
+                kind = KitchenButtonKind.Tonal,
+            )
+        }
     }
 }

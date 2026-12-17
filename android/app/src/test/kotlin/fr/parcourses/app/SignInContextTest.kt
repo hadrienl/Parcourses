@@ -1,0 +1,83 @@
+package fr.parcourses.app
+
+import android.app.Application
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.parcourses.core.data.sync.AccountKind
+import fr.parcourses.core.database.ParcoursesDatabaseFactory
+import kotlinx.coroutines.Dispatchers
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/** Raison de « Se connecter » et action reprise ensuite. */
+@RunWith(AndroidJUnit4::class)
+@Config(application = Application::class)
+class SignInContextTest {
+    private val container =
+        AppContainer(RuntimeEnvironment.getApplication(), config = null) { context ->
+            ParcoursesDatabaseFactory.createInMemory(context, Dispatchers.IO, AndroidSQLiteDriver())
+        }
+
+    @After
+    fun tearDown() = container.database.close()
+
+    @Test
+    fun theReasonFollowsWhatTheAccountWanted() {
+        val navigation = newNavigation()
+        navigation.signIn(container, AfterSignIn.Share("liste"))
+        assertEquals(Route.SignIn(SignInContext.Share), navigation.current)
+        assertEquals(AfterSignIn.Share("liste"), container.afterSignIn)
+        navigation.back()
+        navigation.signIn(container, AfterSignIn.Invitation)
+        assertEquals(Route.SignIn(SignInContext.Invitation), navigation.current)
+    }
+
+    /** « Partager » abandonné par Retour : une connexion ordinaire, plus tard, n'ouvre pas le partage. */
+    @Test
+    fun anAbandonedShareIsForgotten() {
+        val navigation = newNavigation()
+        navigation.signIn(container, AfterSignIn.Share("liste"))
+        navigation.back()
+        navigation.signIn(container)
+        assertEquals(Route.SignIn(), navigation.current)
+        assertNull(container.afterSignIn)
+    }
+
+    /** Lien touché pendant que « Se connecter » est ouvert : un seul écran, sa raison change sur place. */
+    @Test
+    fun aLinkReplacesTheReasonOfAnOpenSignIn() {
+        val navigation = newNavigation()
+        navigation.openAccount()
+        navigation.signIn(container)
+        navigation.signIn(container, AfterSignIn.Invitation)
+        assertEquals(listOf(Route.Account, Route.SignIn(SignInContext.Invitation)), navigation.overlay)
+        assertEquals(AfterSignIn.Invitation, container.afterSignIn)
+        // Même sur « Bon retour », compte déjà connecté : la fin de la connexion ouvre l'invitation.
+        container.offerInvitation("jeton")
+        container.accountKind.write(AccountKind.Email)
+        navigation.openInvitationLink(container, signedIn = true)
+        assertEquals(2, navigation.overlay.size)
+        navigation.back(container)
+        assertEquals(2, navigation.overlay.size)
+        assertTrue(navigation.current is Route.Invitation)
+        navigation.back(container)
+        assertEquals(listOf<Any>(Route.Account), navigation.overlay)
+        assertNull(container.pendingInvitation.value)
+    }
+
+    /** Compte e-mail sans session : la carte ne pourrait pas se lire, la connexion passe d'abord. */
+    @Test
+    fun aLinkWithoutASessionSignsInFirst() {
+        val navigation = newNavigation()
+        navigation.recipe = "e1"
+        navigation.openInvitationLink(container, signedIn = false)
+        assertEquals(Route.SignIn(SignInContext.Invitation), navigation.current)
+        assertNull(navigation.recipe)
+    }
+}

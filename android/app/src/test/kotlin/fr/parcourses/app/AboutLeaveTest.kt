@@ -103,7 +103,7 @@ class AboutLeaveTest {
             rule.onNodeWithTag(TAG_SESSION_RESET).performScrollTo().performClick()
             rule.onNodeWithTag(TAG_SESSION_RESET_CONFIRM).assertIsDisplayed()
 
-            rule.runOnIdle { navigation.present(Route.SignIn) }
+            rule.runOnIdle { navigation.present(Route.SignIn()) }
             rule.onNodeWithTag(TAG_SESSION_RESET_CONFIRM).assertDoesNotExist()
             rule.runOnIdle { navigation.back() }
 

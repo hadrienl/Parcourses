@@ -150,7 +150,7 @@ internal fun rememberRootChrome(
                 needsSignIn = account.needsSignIn && free,
                 needsAttention = sessionStuck,
                 unsentChanges = unsent,
-                onSignIn = { navigation.present(Route.SignIn) },
+                onSignIn = { navigation.signIn(container) },
                 onAccount = navigation::openAccount,
                 onContinueWithoutAccount = container::continueWithoutAccount,
             ),

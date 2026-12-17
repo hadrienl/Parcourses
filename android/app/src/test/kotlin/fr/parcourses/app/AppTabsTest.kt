@@ -99,7 +99,11 @@ class AppTabsTest {
         rule.onNodeWithText("Supprimer").performClick()
         waitForText("Aucune liste")
         tab(AppTab.Lists).performClick()
-        rule.onNodeWithText("Liste introuvable").assertDoesNotExist()
+        // L'onglet, hors écran, n'apprend la suppression qu'à son retour : « Liste introuvable » peut passer un instant.
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithText("Liste introuvable").fetchSemanticsNodes().isEmpty() &&
+                rule.onAllNodesWithText("Mes listes").fetchSemanticsNodes().isNotEmpty()
+        }
         rule.onNodeWithText("Mes listes").assertIsDisplayed()
     }
 

@@ -127,8 +127,8 @@ class AppNavigationTest {
     @Test
     fun backGoesUpThenToToday() {
         navigation.openList("a")
-        navigation.present(Route.SignIn)
-        navigation.present(Route.SignIn)
+        navigation.present(Route.SignIn())
+        navigation.present(Route.SignIn())
         assertEquals(1, navigation.overlay.size)
         navigation.back()
         assertEquals("a", (navigation.current as Route.ListDetail).listId)
@@ -212,7 +212,7 @@ class AppNavigationTest {
             assertFalse("$route", navigation.showsTabBar)
             navigation.back()
         }
-        navigation.present(Route.SignIn)
+        navigation.present(Route.SignIn())
         assertFalse(navigation.showsTabBar)
     }
 
@@ -249,7 +249,7 @@ class AppNavigationTest {
         navigation.select(AppTab.Menus)
         assertFalse(navigation.showsInvitations)
         navigation.select(AppTab.Today)
-        navigation.present(Route.SignIn)
+        navigation.present(Route.SignIn())
         assertFalse(navigation.showsInvitations)
     }
 
@@ -257,7 +257,7 @@ class AppNavigationTest {
     @Test
     fun aLiveUpdateLinkShowsTheShop() {
         navigation.cook(dish("2026-12-10"))
-        navigation.present(Route.SignIn)
+        navigation.present(Route.SignIn())
         navigation.openLinkedShopping(visit)
         assertTrue(navigation.current is Route.Shopping)
         assertNull(navigation.recipe)

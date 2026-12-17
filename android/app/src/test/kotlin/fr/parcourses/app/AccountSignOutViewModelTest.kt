@@ -150,9 +150,9 @@ class AccountSignOutViewModelTest {
         assertEquals(listOf("suspend", "resume"), steps)
     }
 
-    /** Onglet Compte quitté (#233) : le modèle reste, mais aucune confirmation n'attend le retour. */
+    /** Vue Compte quittée ou recouverte (#226) : le modèle reste, mais aucune confirmation n'attend le retour. */
     @Test
-    fun leavingTheTabNeverLeavesAConfirmationBehind() {
+    fun leavingTheAccountNeverLeavesAConfirmationBehind() {
         val model = AccountViewModel(session = null, signOut = controller)
         model.actions.onEditName()
         model.actions.onSignOutRequest()

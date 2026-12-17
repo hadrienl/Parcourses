@@ -50,6 +50,7 @@ import fr.parcourses.feature.storepicker.StorePickerViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -134,15 +135,14 @@ fun ParcoursesNavHost(
         }
     }
 
-    // Lien d'invitation (#87) : carte de l'invitation pour un compte e-mail, connexion d'abord pour un anonyme.
+    // Lien d'invitation (#87) : sa carte pour un compte e-mail, connexion d'abord pour un anonyme ou sans session.
     LaunchedEffect(container) {
         container.invitationLinkOpenings.collect {
-            if (container.accountKind.kind.value == AccountKind.Email) {
-                navigation.openInvitationLink()
-            } else {
-                container.afterSignIn = AfterSignIn.Invitation
-                navigation.present(Route.SignIn)
-            }
+            val account = container.accountSession.state.first()
+            navigation.openInvitationLink(
+                container,
+                signedIn = account.kind == AccountKind.Email && !account.needsSignIn,
+            )
         }
     }
 
@@ -242,7 +242,7 @@ fun ParcoursesNavHost(
                 }
                 AccountScreen(
                     account = accountState,
-                    accountActions = accountModel.actions.copy(onSignIn = { navigation.present(Route.SignIn) }),
+                    accountActions = accountModel.actions.copy(onSignIn = { navigation.signIn(container) }),
                     onBack = { if (navigation.current == Route.Account) navigation.back() },
                     links =
                         AccountLinks(
@@ -255,12 +255,10 @@ fun ParcoursesNavHost(
                     accountDeletionActions = deletionModel.actions,
                 )
             }
-            entry<Route.SignIn> {
+            // Une seule connexion à la fois : sa raison peut changer, son modèle et l'étape du code restent.
+            entry<Route.SignIn>(clazzContentKey = { SIGN_IN_ENTRY }) { key ->
                 val link = remember { container.newAccountLink() }
-                val close = {
-                    navigation.dismiss(Route.SignIn)
-                    resumeAfterSignIn(container, navigation)
-                }
+                val close = { navigation.closeSignIn(container) }
                 if (link == null) {
                     // Build sans Supabase : rien à quoi se connecter.
                     LaunchedEffect(Unit) { close() }
@@ -268,7 +266,15 @@ fun ParcoursesNavHost(
                     val model: AccountLinkViewModel =
                         viewModel(factory = viewModelFactory { initializer { AccountLinkViewModel(link) } })
                     val linkState by model.state.collectAsState()
-                    AccountLinkScreen(state = linkState, actions = model.actions, onClose = { close() })
+                    val invitation by container.pendingInvitation.collectAsState()
+                    AccountLinkScreen(
+                        linkState,
+                        model.actions,
+                        onClose = { close() },
+                        context = key.context,
+                        // Processus relancé : la route est restaurée, pas le jeton.
+                        invitationLost = invitation == null,
+                    )
                 }
             }
             entry<Route.ListDetail>(clazzContentKey = { it.slot }) { key ->
@@ -308,8 +314,7 @@ fun ParcoursesNavHost(
                             if (container.accountKind.kind.value == AccountKind.Email) {
                                 lists.openShareList(listId)
                             } else {
-                                container.afterSignIn = AfterSignIn.Share(listId)
-                                navigation.present(Route.SignIn)
+                                navigation.signIn(container, AfterSignIn.Share(listId))
                             }
                         }.takeIf { container.gateway != null },
                 )
@@ -356,6 +361,8 @@ fun ParcoursesNavHost(
                     invitations,
                     invitationsModel::accept,
                     invitationsModel::decline,
+                    onRefresh = invitationsModel::refresh,
+                    accountEmail = container.accountSession.current.email,
                     onBack = { if (lists.lastOrNull() == Route.Invitations) lists.removeLastOrNull() },
                 )
             }
@@ -367,17 +374,13 @@ fun ParcoursesNavHost(
                             viewModelFactory {
                                 initializer {
                                     InvitationLinkViewModel(
-                                        token = container.pendingInvitation,
+                                        token = container.pendingInvitation.value,
                                         service = container.sharing,
                                         accountEmail = { container.gateway?.accountEmail() },
                                     )
                                 }
                             },
                     )
-                val close = {
-                    container.forgetInvitation()
-                    if (navigation.current is Route.Invitation) navigation.overlay.removeLastOrNull()
-                }
                 InvitationLinkRoute(
                     viewModel = model,
                     onOpenList = { listId ->
@@ -386,11 +389,14 @@ fun ParcoursesNavHost(
                     },
                     // « Changer de compte » : la connexion, puis l'invitation reprend avec le jeton gardé.
                     onSwitchAccount = {
-                        container.afterSignIn = AfterSignIn.Invitation
                         navigation.overlay.removeAll { it is Route.Invitation }
-                        navigation.present(Route.SignIn)
+                        navigation.signIn(container, AfterSignIn.Invitation)
                     },
-                    onClose = { close() },
+                    onClose = { navigation.closeInvitation(container) },
+                    onDeclined = { id ->
+                        invitationsModel.invitationDeclined(id)
+                        navigation.closeInvitation(container)
+                    },
                 )
             }
             entry<Route.StorePicker>(clazzContentKey = { it.slot }) { key ->
@@ -453,7 +459,7 @@ fun ParcoursesNavHost(
                 ShoppingSummaryRoute(summary = key.summary, onClose = { lists.popIfTop(key.slot) })
             }
         }
-    TabsDisplay(navigation, invitations.invitations.size, entries)
+    TabsDisplay(navigation, invitations.invitations.size, onBack = { navigation.back(container) }, entries)
 }
 
 /**
@@ -464,6 +470,7 @@ fun ParcoursesNavHost(
 private fun TabsDisplay(
     navigation: AppNavigation,
     invitations: Int,
+    onBack: () -> Unit,
     entries: (NavKey) -> NavEntry<NavKey>,
 ) {
     val tabs = AppTab.entries.associateWith { tab -> key(tab) { decorated(navigation.stack(tab), tab, entries) } }
@@ -477,7 +484,7 @@ private fun TabsDisplay(
     RootTabs(navigation, invitations) {
         NavDisplay(
             entries = shown,
-            onBack = navigation::back,
+            onBack = onBack,
             // Changer d'onglet n'est pas un mouvement dans une pile : l'écran est remplacé sur place.
             transitionSpec = { if (switchesTab()) instant else defaultTransitionSpec<NavKey>()() },
             popTransitionSpec = { if (switchesTab()) instant else defaultPopTransitionSpec<NavKey>()() },
@@ -508,8 +515,9 @@ private fun AnimatedContentTransitionScope<Scene<NavKey>>.switchesTab(): Boolean
 
 private val instant get() = EnterTransition.None togetherWith ExitTransition.None
 private const val TAB_OF_ENTRY = "tab"
+private const val SIGN_IN_ENTRY = "sign-in"
 
-/** « Vos données » (#68) : dans À propos pour un compte anonyme, dans l'onglet Compte pour un compte e-mail. */
+/** « Vos données » (#68) : dans À propos pour un compte anonyme, dans la vue Compte pour un compte e-mail. */
 @Composable
 internal fun accountDeletionViewModel(container: AppContainer): AccountDeletionViewModel =
     viewModel(
@@ -537,27 +545,11 @@ private fun invitationsViewModel(container: AppContainer): InvitationsViewModel 
                         service = container.sharing,
                         isEmailAccount = container.accountKind.kind.map { it == AccountKind.Email },
                         reloads = container.realtime?.invitationReloads ?: emptyFlow(),
+                        accountIds = container.emailAccountId,
                     )
                 }
             },
     )
-
-/**
- * Après « Se connecter » : l'action qu'un compte anonyme avait demandée reprend si la connexion a abouti (compte
- * e-mail) ; sinon elle est oubliée.
- */
-private fun resumeAfterSignIn(
-    container: AppContainer,
-    navigation: AppNavigation,
-) {
-    val pending = container.afterSignIn ?: return
-    container.afterSignIn = null
-    if (container.accountKind.kind.value != AccountKind.Email) return
-    when (pending) {
-        is AfterSignIn.Share -> navigation.lists.openShareList(pending.listId)
-        AfterSignIn.Invitation -> if (container.pendingInvitation != null) navigation.openInvitationLink()
-    }
-}
 
 /** Sans Supabase, pas de session : rien à réinitialiser. */
 private val NotStuck: StateFlow<Boolean> = MutableStateFlow(false)

@@ -19,14 +19,17 @@ internal fun AppNavigation.openAbout() {
     if (current == Route.Account) present(Route.About)
 }
 
-/** Pose [route] par-dessus les onglets, une seule fois même sur un double appui. */
+/**
+ * Pose [route] par-dessus les onglets, une seule fois même sur un double appui. « Se connecter » déjà ouvert est
+ * remplacé sur place par sa nouvelle raison : même écran, l'adresse et l'étape du code restent.
+ */
 internal fun AppNavigation.present(route: NavKey) {
-    if (overlay.lastOrNull() != route) overlay.add(route)
-}
-
-/** Ferme [route] si elle est encore au sommet : un double appui ne ferme pas l'écran du dessous. */
-internal fun AppNavigation.dismiss(route: NavKey) {
-    if (overlay.lastOrNull() == route) overlay.removeAt(overlay.lastIndex)
+    val top = overlay.lastOrNull()
+    when {
+        top == route -> Unit
+        top is Route.SignIn && route is Route.SignIn -> overlay[overlay.lastIndex] = route
+        else -> overlay.add(route)
+    }
 }
 
 /**
