@@ -191,6 +191,29 @@ class RecipeBookTest {
         card("r18").assertIsNotDisplayed()
     }
 
+    /** En fin de liste, la rangée demandée ne peut pas monter en haut : la recette retenue ne change pas pour autant. */
+    @Test
+    @Config(qualifiers = "w1000dp-h1000dp")
+    fun theLastRowsStayAfterARotationAndBack() {
+        val restoration = StateRestorationTester(rule)
+        var width = 360.dp
+        ui = longBook
+        restoration.setContent {
+            val shown = remember { width }
+            ParcoursesTheme { Box(Modifier.width(shown)) { RecipeBook(ui, onOpen = {}) } }
+        }
+        filter(RecipeBookFilter.All).performClick()
+        rule.onNodeWithTag(TAG_RECIPE_BOOK).performScrollToIndex(10)
+        card("r18").assertIsNotDisplayed()
+        width = 1000.dp
+        restoration.emulateSavedInstanceStateRestore()
+        card("r18").assertIsDisplayed()
+        width = 360.dp
+        restoration.emulateSavedInstanceStateRestore()
+        card("r29").assertIsDisplayed()
+        card("r18").assertIsNotDisplayed()
+    }
+
     /** Les coches se lisent après les menus : la grille « Déjà cuisinées » attend, elle ne paraît pas vide. */
     @Test
     fun cookedRecipesKeepTheirPositionWhileTheirChecksAreRead() {
