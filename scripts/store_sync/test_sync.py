@@ -203,6 +203,60 @@ class RequestTests(unittest.TestCase):
             self.assertEqual(call.call_count, 3)
             self.assertEqual(delays, [11, 11])
 
+    def test_overpass_survives_a_long_502_burst_but_stays_bounded(self):
+        error = urllib.error.HTTPError("https://example.test", 502, "", {}, None)
+        ok = io.BytesIO(
+            json.dumps(
+                {"osm3s": {"timestamp_osm_base": "2999-01-01T00:00:00Z"}, "elements": []}
+            ).encode()
+        )
+        ok.__enter__ = lambda self: self
+        ok.__exit__ = lambda self, *a: None
+        delays = []
+        with patch("urllib.request.urlopen", side_effect=[error] * 4 + [ok]) as call:
+            with patch.object(sync, "fresh", return_value=True):
+                data, _, _ = sync.overpass("q", sleeper=delays.append)
+        self.assertEqual(data["elements"], [])
+        self.assertEqual(call.call_count, 5)
+        self.assertEqual(len(delays), 4)
+        # Attentes croissantes, jamais plus de deux minutes.
+        self.assertTrue(all(a < b <= 120 for a, b in zip(delays, delays[1:])), delays)
+        with patch("urllib.request.urlopen", side_effect=error) as call:
+            with self.assertRaisesRegex(sync.SyncError, "^http_502_exhausted$"):
+                sync.overpass("q", sleeper=lambda _: None)
+            self.assertEqual(call.call_count, sync.OVERPASS_ATTEMPTS)
+
+    def test_pbf_checksum_mismatch_is_downloaded_again_then_refused(self):
+        good = "a" * 32
+        bad = "b" * 32
+        calls = []
+
+        def fake_request(url, dest=None, **_):
+            calls.append(url)
+            if url.endswith(".md5"):
+                return (good + "  file").encode()
+            return "hash", (bad if calls.count(url) == 1 else good)
+
+        url = "https://download.geofabrik.de/europe/france/limousin-261214.osm.pbf"
+        with tempfile.TemporaryDirectory() as work, patch.object(
+            sync, "request", fake_request
+        ), patch.object(sync, "pbf_rows", return_value=([], "t", 0)):
+            result = sync.download_pbf(url, Path(work), sleeper=lambda _: None)
+        self.assertEqual(result[3], "hash")
+        self.assertEqual(calls.count(url), 2, "un seul retéléchargement attendu")
+
+        # Toujours faux : refus après trois essais, sans rien accepter.
+        def always_bad(url, dest=None, **_):
+            if url.endswith(".md5"):
+                return good.encode()
+            return "hash", bad
+
+        with tempfile.TemporaryDirectory() as work, patch.object(
+            sync, "request", always_bad
+        ):
+            with self.assertRaisesRegex(sync.SyncError, "^pbf_checksum_mismatch$"):
+                sync.download_pbf(url, Path(work), sleeper=lambda _: None)
+
     def test_wrong_project_refuses_to_send_secret(self):
         with patch.dict(
             "os.environ",

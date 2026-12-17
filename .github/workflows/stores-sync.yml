@@ -32,7 +32,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     environment: stores-production
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    # Le 14 décembre 2026, 17 territoires sur 36 en 180 min : Geofabrik a servi ses extraits trois à quatre fois plus
+    # lentement que le 7 (82 min en tout). Marge pour un jour lent ; le plafond d'un job hébergé est de 360 min.
+    timeout-minutes: 330
     env:
       MODE: ${{ github.event.schedule == '47 9 * * *' && 'health' || inputs.mode || 'apply' }}
     steps:

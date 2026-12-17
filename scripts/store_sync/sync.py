@@ -98,10 +98,10 @@ def read_response(response, dest):
     return sha.hexdigest(), md5.hexdigest()
 
 
-def http_retry_delay(error, attempt):
+def http_retry_delay(error, attempt, attempts=3):
     if error.code != 429 and not 500 <= error.code < 600:
         raise SyncError(f"http_{error.code}") from None
-    if attempt == 2:
+    if attempt == attempts - 1:
         raise SyncError(f"http_{error.code}_exhausted") from None
     retry = error.headers.get("Retry-After", "")
     if retry and not retry.isdigit():
@@ -120,10 +120,17 @@ def http_retry_delay(error, attempt):
 
 
 def request(
-    url, *, data=None, headers=None, dest=None, timeout=180, sleeper=time.sleep
+    url,
+    *,
+    data=None,
+    headers=None,
+    dest=None,
+    timeout=180,
+    sleeper=time.sleep,
+    attempts=3,
 ):
-    """Trois essais maximum, seulement transport/429/5xx ; aucun corps d'erreur affiché."""
-    for attempt in range(3):
+    """Trois essais par défaut, seulement transport/429/5xx ; aucun corps d'erreur affiché."""
+    for attempt in range(attempts):
         try:
             req = urllib.request.Request(
                 url, data=data, headers={"User-Agent": USER_AGENT, **(headers or {})}
@@ -131,18 +138,27 @@ def request(
             with urllib.request.urlopen(req, timeout=timeout) as response:
                 return read_response(response, dest)
         except urllib.error.HTTPError as error:
-            delay = http_retry_delay(error, attempt)
+            delay = http_retry_delay(error, attempt, attempts)
         except (OSError, http.client.IncompleteRead):
-            if attempt == 2:
+            if attempt == attempts - 1:
                 raise SyncError("network_exhausted") from None
             delay = 5 * 2**attempt + random.random()
         sleeper(delay)
     raise SyncError("request_failed")
 
 
-def overpass(query):
+# Overpass renvoie des 502/504 quand il est saturé (7 décembre 2026 : trois petits territoires de suite, trois essais
+# en 20 s, snapshot partiel et import hebdomadaire perdu). Six essais, attentes 5, 10, 20, 40 puis 80 s (~155 s).
+OVERPASS_ATTEMPTS = 6
+
+
+def overpass(query, sleeper=time.sleep):
     raw = request(
-        OVERPASS, data=urllib.parse.urlencode({"data": query}).encode(), timeout=150
+        OVERPASS,
+        data=urllib.parse.urlencode({"data": query}).encode(),
+        timeout=150,
+        attempts=OVERPASS_ATTEMPTS,
+        sleeper=sleeper,
     )
     try:
         data = json.loads(raw)
@@ -492,16 +508,25 @@ def cached_source(path, code):
     return True
 
 
-def download_pbf(url, work):
+# Un téléchargement tronqué ou servi par un miroir en retard donne une somme MD5 différente (14 décembre 2026 :
+# limousin et midi-pyrenees). On retélécharge, en relisant aussi la somme attendue ; la vérification reste stricte.
+PBF_ATTEMPTS = 3
+
+
+def download_pbf(url, work, sleeper=time.sleep):
     if urllib.parse.urlparse(url).hostname != "download.geofabrik.de":
         raise SyncError("untrusted_source")
-    expected_md5 = request(url + ".md5").decode().split()[0]
-    if not re.fullmatch(r"[0-9a-f]{32}", expected_md5):
-        raise SyncError("invalid_source_checksum")
     path = work / "source.osm.pbf"
-    source_hash, received_md5 = request(url, dest=path, timeout=300)
-    if expected_md5 != received_md5:
-        raise SyncError("pbf_checksum_mismatch")
+    for attempt in range(PBF_ATTEMPTS):
+        expected_md5 = request(url + ".md5").decode().split()[0]
+        if not re.fullmatch(r"[0-9a-f]{32}", expected_md5):
+            raise SyncError("invalid_source_checksum")
+        source_hash, received_md5 = request(url, dest=path, timeout=300)
+        if expected_md5 == received_md5:
+            break
+        if attempt == PBF_ATTEMPTS - 1:
+            raise SyncError("pbf_checksum_mismatch")
+        sleeper(30 * (attempt + 1))
     rows, timestamp, rejected = pbf_rows(path, work)
     return rows, timestamp, rejected, source_hash
 
