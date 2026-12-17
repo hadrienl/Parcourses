@@ -6,7 +6,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -218,30 +217,7 @@ fun ParcoursesNavHost(
             entry<Route.Recipes>(clazzContentKey = { it.slot }) {
                 RecipesRoute(menus, signedOut, chrome, onCook = { id -> navigation.recipe = id })
             }
-            entry<Route.About> {
-                val reset: SessionResetViewModel =
-                    viewModel(
-                        factory =
-                            viewModelFactory {
-                                initializer { SessionResetViewModel(sessionStuckFlow, container::resetSession) }
-                            },
-                    )
-                val resetState by reset.state.collectAsState()
-                val deletionModel = accountDeletionViewModel(container)
-                val deletionState by deletionModel.state.collectAsState()
-                val kind by container.accountKind.kind.collectAsState()
-                AboutScreen(
-                    version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                    onBack = { if (navigation.current == Route.About) navigation.back() },
-                    sessionReset = resetState,
-                    sessionResetActions = reset.actions,
-                    accountDeletion = deletionState,
-                    accountDeletionActions = deletionModel.actions,
-                    // Compte e-mail : « Vos données » est dans l'écran Compte (#108). Sans serveur, pas d'écran
-                    // Compte : la suppression reste ici, quel que soit le drapeau `account.kind`.
-                    isEmailAccount = container.gateway != null && kind == AccountKind.Email,
-                )
-            }
+            entry<Route.About> { AboutRoute(container, navigation, sessionStuckFlow) }
             entry<Route.Account> {
                 val deletionModel = accountDeletionViewModel(container)
                 val deletionState by deletionModel.state.collectAsState()
@@ -260,14 +236,9 @@ fun ParcoursesNavHost(
                     )
                 val accountState by accountModel.state.collectAsState()
                 LaunchedEffect(accountModel) { accountModel.refresh() }
-                DisposableEffect(accountModel) {
-                    onDispose {
-                        // Pas à la rotation : l'écran est encore le dernier ouvert.
-                        if (navigation.current != Route.Account) {
-                            accountModel.leave()
-                            deletionModel.actions.onDismiss()
-                        }
-                    }
+                OnLeave(navigation, Route.Account) {
+                    accountModel.leave()
+                    deletionModel.actions.onDismiss()
                 }
                 AccountScreen(
                     account = accountState,
@@ -540,7 +511,7 @@ private const val TAB_OF_ENTRY = "tab"
 
 /** « Vos données » (#68) : dans À propos pour un compte anonyme, dans l'onglet Compte pour un compte e-mail. */
 @Composable
-private fun accountDeletionViewModel(container: AppContainer): AccountDeletionViewModel =
+internal fun accountDeletionViewModel(container: AppContainer): AccountDeletionViewModel =
     viewModel(
         factory =
             viewModelFactory {

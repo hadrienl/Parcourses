@@ -398,8 +398,6 @@ private fun subtitle(list: ListSummary): String =
 
 internal const val TAG_NEW_LIST = "newList"
 internal const val TAG_SIGN_IN = "lists-sign-in"
-internal const val TAG_ABOUT = "about"
-internal const val TAG_ABOUT_BADGE = "about-badge"
 internal const val TAG_LISTS = "lists"
 internal const val TAG_LIST_ROW = "listRow"
 internal const val TAG_NAME_FIELD = "nameField"
