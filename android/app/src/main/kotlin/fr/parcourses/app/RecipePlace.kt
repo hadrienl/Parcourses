@@ -1,8 +1,12 @@
 package fr.parcourses.app
 
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.filterNotNull
 
 /**
  * Place dans une recette ouverte, gardée hors de la feuille, dont la fenêtre ne se sauvegarde pas avec l'écran.
@@ -13,6 +17,27 @@ internal class RecipePlace(
     val list: LazyListState = LazyListState(),
     var stepShown: Boolean = false,
 ) {
+    /** Étape à ramener : une seule fois, à la recréation. Une recette modifiée ensuite ne fait pas défiler. */
+    private var returning by mutableStateOf(stepShown)
+
+    /**
+     * Ramène l'étape en cours [step] (index de ligne, `null` sans étape) si elle était à l'écran avant la recréation.
+     * Un geste pendant ce temps l'interrompt : la personne garde la main.
+     */
+    suspend fun bringBack(step: Int?) {
+        if (!returning) return
+        try {
+            step?.let { list.bringIntoView(it, reducedMotion = true) }
+        } finally {
+            returning = false
+        }
+    }
+
+    /** Note si l'étape en cours [step] est à l'écran, une fois le retour fini ou interrompu. */
+    suspend fun follow(step: () -> Int?) {
+        snapshotFlow { if (returning) null else list.showsWhole(step()) }.filterNotNull().collect { stepShown = it }
+    }
+
     companion object {
         val Saver =
             listSaver<RecipePlace, Any>(
@@ -22,12 +47,6 @@ internal class RecipePlace(
                 },
             )
     }
-}
-
-/** Ramène l'étape en cours [step] (index de ligne, `null` sans étape) si elle était à l'écran, puis la suit. */
-internal suspend fun RecipePlace.follow(step: () -> Int?) {
-    if (stepShown) step()?.let { list.bringIntoView(it, reducedMotion = true) }
-    snapshotFlow { list.showsWhole(step()) }.collect { stepShown = it }
 }
 
 /** La ligne [index] est entière à l'écran ; plus haute que lui, elle le remplit. */

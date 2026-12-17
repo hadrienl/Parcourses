@@ -97,6 +97,7 @@ internal fun RecipeCookingView(
     // Plat suivant ouvert à la place de celui-ci : la liste repart du haut.
     val place = kitchen.place ?: remember(recipe.entryId) { RecipePlace() }
     val listState = place.list
+    LaunchedEffect(place) { place.bringBack(cooking.current?.let(recipe::stepItemIndex)) }
     LaunchedEffect(place, cooking) { place.follow { cooking.current?.let(recipe::stepItemIndex) } }
     val snackbar = remember(recipe.entryId) { SnackbarHostState() }
     val scope = rememberCoroutineScope()
