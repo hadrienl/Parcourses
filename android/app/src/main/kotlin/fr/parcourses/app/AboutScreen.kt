@@ -58,7 +58,7 @@ const val DELETION_REQUEST_URI = "mailto:parcourses@hadrien.eu?subject=Supprimer
 const val DELETION_REQUEST_SUBJECT = "Supprimer mes données"
 
 /**
- * « À propos », ouvert depuis l'onglet Compte (iOS : `AboutView`, lot 9.12, au thème Marché) : d'où viennent les
+ * « À propos », ouvert depuis la vue Compte (iOS : `AboutView`, lot 9.12, au thème Marché) : d'où viennent les
  * magasins (OpenStreetMap, ODbL), ce que l'app enregistre et pourquoi, la police embarquée et la version. Mêmes textes
  * qu'iOS.
  *

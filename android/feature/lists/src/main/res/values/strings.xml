@@ -19,6 +19,8 @@
     <!-- Bouton compte d'un compte e-mail (#108), libellés lus par TalkBack -->
     <string name="lists_account">Compte</string>
     <string name="lists_account_named">Compte, %1$s</string>
+    <!-- Point sur la pastille : À propos propose une action (#51). -->
+    <string name="lists_account_attention">%1$s, action requise</string>
     <string name="lists_account_reconnect">%1$s. Reconnectez-vous pour synchroniser</string>
     <!-- Action lue après « Appuyez deux fois pour » (iOS : indication « Ouvre votre compte ») -->
     <string name="lists_account_hint">ouvrir votre compte</string>

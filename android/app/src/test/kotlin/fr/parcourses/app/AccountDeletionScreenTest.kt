@@ -67,7 +67,7 @@ class AccountDeletionScreenTest {
         // La liste arrive de Room, sur un autre fil.
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Courses de la semaine").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Courses de la semaine").assertIsDisplayed()
-        rule.onNodeWithTag("$TAG_ROOT_TAB.${AppTab.Account.name}").performClick()
+        rule.onNodeWithTag("lists-account").performClick()
         rule.onNodeWithTag(TAG_ACCOUNT_ABOUT).performClick()
         rule.onNodeWithTag(TAG_ACCOUNT_DELETE).performScrollTo()
     }

@@ -52,7 +52,7 @@ class PurgeFailureScreenshotTest {
 
     @Composable
     private fun ThirdFailure() {
-        AccountScreen(email, AccountActions())
+        AccountScreen(email, AccountActions(), {})
         AccountSignOutOverlay(
             AccountSignOutState.Failed(AccountSignOutError.Unknown),
             onAcknowledge = {},
@@ -63,7 +63,7 @@ class PurgeFailureScreenshotTest {
     @Composable
     private fun SwitchBlocked() {
         val failure = PurgeFailure(PurgeOperation.Switch, PurgeStep.Store)
-        AccountScreen(email.copy(switchBlocked = failure), AccountActions())
+        AccountScreen(email.copy(switchBlocked = failure), AccountActions(), {})
     }
 
     @Test

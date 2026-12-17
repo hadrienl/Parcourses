@@ -27,7 +27,7 @@ import fr.parcourses.core.designsystem.KitchenIcons
 import fr.parcourses.core.designsystem.TicketDimens
 
 /**
- * Ce que l'onglet Compte ouvre (#233). [signIn] : un serveur existe, un compte anonyme peut se connecter ;
+ * Ce que la vue Compte ouvre (#233). [signIn] : un serveur existe, un compte anonyme peut se connecter ;
  * [signInEnabled] faux tant qu'une déconnexion attend sa purge (seul « Réessayer » est proposé).
  * [aboutNeedsAttention] : À propos propose une action (session illisible, #51).
  */

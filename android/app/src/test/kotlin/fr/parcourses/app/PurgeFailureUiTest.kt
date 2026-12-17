@@ -266,7 +266,7 @@ class PurgeFailureUiTest {
         rule.setContent {
             ParcoursesTheme {
                 val state by model.state.collectAsState()
-                AccountScreen(account = state, accountActions = model.actions)
+                AccountScreen(account = state, accountActions = model.actions, onBack = {})
             }
         }
     }
@@ -331,7 +331,7 @@ class PurgeFailureUiTest {
     private fun showBlockedSwitch() {
         val failure = PurgeFailure(PurgeOperation.Switch, PurgeStep.Store)
         rule.setContent {
-            ParcoursesTheme { AccountScreen(account = email.copy(switchBlocked = failure), AccountActions()) }
+            ParcoursesTheme { AccountScreen(account = email.copy(switchBlocked = failure), AccountActions(), {}) }
         }
     }
 

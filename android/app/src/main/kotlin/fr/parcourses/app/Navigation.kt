@@ -90,7 +90,7 @@ fun ParcoursesNavHost(
     CookingRecipe(navigation, menus)
     // Après la recette et l'écran Menus : la dernière fenêtre ouverte passe au-dessus.
     StoppedTimersDialog(menus)
-    // Clé de session illisible : point sur l'onglet Compte, dont À propos propose de réinitialiser la session (#51).
+    // Clé de session illisible : point sur la pastille du compte ; À propos propose de réinitialiser la session (#51).
     val sessionStuckFlow = remember(container) { container.sessionMaintenance?.isSessionStorageStuck ?: NotStuck }
 
     // Purge en échec au moins 3 fois (#129) : l'alerte de la déconnexion propose de libérer de l'espace et d'écrire.
@@ -174,7 +174,7 @@ fun ParcoursesNavHost(
     )
 
     val sessionStuck by sessionStuckFlow.collectAsState()
-    val chrome = rememberRootChrome(container, navigation, signOut)
+    val chrome = rememberRootChrome(container, navigation, signOut, sessionStuck)
     val signedOut = chrome.account.entry !is AccountEntry.Account
     // Un seul modèle : accueil, Listes, écran des invitations et pastille de l'onglet montrent les mêmes.
     val invitationsModel = invitationsViewModel(container)
@@ -243,6 +243,7 @@ fun ParcoursesNavHost(
                 AccountScreen(
                     account = accountState,
                     accountActions = accountModel.actions.copy(onSignIn = { navigation.present(Route.SignIn) }),
+                    onBack = { if (navigation.current == Route.Account) navigation.back() },
                     links =
                         AccountLinks(
                             signIn = container.gateway != null,
@@ -452,7 +453,7 @@ fun ParcoursesNavHost(
                 ShoppingSummaryRoute(summary = key.summary, onClose = { lists.popIfTop(key.slot) })
             }
         }
-    TabsDisplay(navigation, invitations.invitations.size, sessionStuck, entries)
+    TabsDisplay(navigation, invitations.invitations.size, entries)
 }
 
 /**
@@ -463,7 +464,6 @@ fun ParcoursesNavHost(
 private fun TabsDisplay(
     navigation: AppNavigation,
     invitations: Int,
-    accountNeedsAttention: Boolean,
     entries: (NavKey) -> NavEntry<NavKey>,
 ) {
     val tabs = AppTab.entries.associateWith { tab -> key(tab) { decorated(navigation.stack(tab), tab, entries) } }
@@ -474,7 +474,7 @@ private fun TabsDisplay(
             if (navigation.tab != AppTab.Today) addAll(tabs.getValue(navigation.tab))
             addAll(overlay)
         }
-    RootTabs(navigation, invitations, accountNeedsAttention) {
+    RootTabs(navigation, invitations) {
         NavDisplay(
             entries = shown,
             onBack = navigation::back,

@@ -122,15 +122,16 @@ internal fun ListsTab(
 }
 
 /**
- * Compte, en tête des quatre premières racines, toujours visible avec un serveur (#108) : « Se connecter » ou pastille,
- * qui mène à l'onglet Compte. Déconnexion en attente de purge : le bouton reste, désactivé, et seul
- * « Réessayer » est proposé (voile de la déconnexion) ; se reconnecter ouvrirait un compte que la purge effacerait.
+ * Pastille du compte, en tête des quatre racines : elle ouvre la vue Compte, avec ou sans compte e-mail ou serveur,
+ * car « À propos » n'est que là. [sessionStuck] : elle porte un point (#51). Déconnexion en attente de purge : les
+ * boutons de connexion sont désactivés ; se reconnecter ouvrirait un compte que la purge effacerait.
  */
 @Composable
 internal fun rememberRootChrome(
     container: AppContainer,
     navigation: AppNavigation,
     signOut: AccountSignOutState,
+    sessionStuck: Boolean,
 ): RootChrome {
     val account by container.accountSession.state.collectAsState(container.accountSession.current)
     // Prénom relu quand un compte e-mail ne le connaît pas encore (lancement, connexion, changement de compte). Un
@@ -147,6 +148,7 @@ internal fun rememberRootChrome(
                 displayName = account.displayName,
                 entryEnabled = free,
                 needsSignIn = account.needsSignIn && free,
+                needsAttention = sessionStuck,
                 unsentChanges = unsent,
                 onSignIn = { navigation.present(Route.SignIn) },
                 onAccount = navigation::openAccount,

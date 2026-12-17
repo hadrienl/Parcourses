@@ -7,7 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
-/** Compte, en tête de la racine des quatre premiers onglets (#212). Même nom qu'iOS. */
+/** Compte, en tête de la racine de chaque onglet (#212). Même nom qu'iOS. */
 @Immutable
 data class RootChrome(
     val account: ListsAccountUi = ListsAccountUi(),

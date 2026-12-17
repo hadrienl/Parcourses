@@ -190,7 +190,7 @@ object KitchenIcons {
     val lists: Painter
         @Composable get() = rememberVectorPainter(Icons.AutoMirrored.Filled.List)
 
-    /** Personne de l'onglet Compte (`person.crop.circle` d'iOS). */
+    /** Pastille du compte sans prénom, et « Se connecter » (`person.crop.circle` d'iOS). */
     val account: Painter
         @Composable get() = rememberVectorPainter(Icons.Filled.AccountCircle)
 

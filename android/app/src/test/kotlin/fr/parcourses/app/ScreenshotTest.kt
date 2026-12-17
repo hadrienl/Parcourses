@@ -442,7 +442,7 @@ class ScreenshotTest {
 
     // Écran Compte (#108) : adresse, prénom, déconnexion, « Vos données ».
     @Composable
-    private fun Account() = AccountScreen(emailAccount, AccountActions())
+    private fun Account() = AccountScreen(emailAccount, AccountActions(), {})
 
     @Test
     fun accountLight() = capture("account-light") { Account() }
@@ -458,12 +458,12 @@ class ScreenshotTest {
 
     @Test
     fun accountAnonymousLight() =
-        capture("account-anonymous-light") { AccountScreen(AccountUiState(), AccountActions(), links = anonymous) }
+        capture("account-anonymous-light") { AccountScreen(AccountUiState(), AccountActions(), {}, links = anonymous) }
 
     @Test
     fun accountAnonymousDark() =
         capture("account-anonymous-dark", dark = true) {
-            AccountScreen(AccountUiState(), AccountActions(), links = anonymous)
+            AccountScreen(AccountUiState(), AccountActions(), {}, links = anonymous)
         }
 
     // Bouton compte toujours visible (#108) : la pastille de l'initiale, une fois connecté.
@@ -506,7 +506,7 @@ class ScreenshotTest {
                 home = noMenus,
                 chrome =
                     RootChrome(
-                        ListsAccountUi(AccountEntry.SignIn),
+                        ListsAccountUi(AccountEntry.SignIn, needsAttention = true),
                     ),
             )
         }

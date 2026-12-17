@@ -73,6 +73,7 @@ class AccountScreenTest {
                             onSignOutRequest = { calls += "signOut" },
                             onEditName = { calls += "name" },
                         ),
+                    onBack = { calls += "back" },
                     links = AccountLinks(onAbout = { calls += "about" }),
                     accountDeletionActions = AccountDeletionActions(onRequest = { calls += "delete" }),
                 )
@@ -108,7 +109,11 @@ class AccountScreenTest {
             .performScrollTo()
             .assertHeightIsAtLeast(56.dp)
             .performClick()
-        assertEquals(listOf("name", "signOut", "delete", "about"), calls)
+        rule
+            .onNodeWithTag(TAG_ACCOUNT_BACK)
+            .assert(hasContentDescription(text(R.string.account_back)))
+            .performClick()
+        assertEquals(listOf("name", "signOut", "delete", "about", "back"), calls)
         // Déjà connecté : rien à connecter.
         rule.onNodeWithTag(TAG_ACCOUNT_SIGN_IN).assertDoesNotExist()
         // Pas de reconnexion tant que la session est là.
@@ -123,6 +128,7 @@ class AccountScreenTest {
                 AccountScreen(
                     account = email.copy(account = email.account.copy(needsSignIn = true)),
                     accountActions = AccountActions(onSignIn = { signIns++ }),
+                    onBack = {},
                 )
             }
         }
@@ -140,7 +146,7 @@ class AccountScreenTest {
     @Test
     fun aSignOutInProgressDisablesTheButtonAndTheDialogsAskFirst() {
         var state by mutableStateOf(email.copy(signingOut = true))
-        rule.setContent { ParcoursesTheme { AccountScreen(account = state, accountActions = AccountActions()) } }
+        rule.setContent { ParcoursesTheme { AccountScreen(account = state, accountActions = AccountActions(), {}) } }
         rule.onNodeWithTag(TAG_ACCOUNT_SIGN_OUT).assertIsNotEnabled()
 
         state = email.copy(confirmingSignOut = true, unsentChanges = 2)
@@ -160,6 +166,7 @@ class AccountScreenTest {
                 AccountScreen(
                     account = email.copy(account = email.account.copy(displayName = null)),
                     accountActions = AccountActions(),
+                    onBack = {},
                 )
             }
         }
@@ -217,6 +224,7 @@ class AccountScreenTest {
                 AccountScreen(
                     account = email,
                     accountActions = AccountActions(),
+                    onBack = {},
                     accountDeletion = AccountDeletionUiState(confirming = true),
                 )
             }
@@ -264,6 +272,7 @@ class AccountScreenTest {
                     AccountScreen(
                         account = email,
                         accountActions = AccountActions(),
+                        onBack = {},
                         accountDeletion = deletion,
                         accountDeletionActions = model.actions,
                     )
@@ -298,7 +307,7 @@ class AccountScreenTest {
         var signIns = 0
         rule.setContent {
             ParcoursesTheme {
-                AccountScreen(AccountUiState(), AccountActions(onSignIn = { signIns++ }), links = links)
+                AccountScreen(AccountUiState(), AccountActions(onSignIn = { signIns++ }), {}, links = links)
             }
         }
         rule.onNodeWithTag(TAG_ACCOUNT_SIGN_IN).assertHeightIsAtLeast(56.dp).performClick()

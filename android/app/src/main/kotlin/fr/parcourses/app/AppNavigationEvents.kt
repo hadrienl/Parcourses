@@ -11,15 +11,12 @@ internal fun AppNavigation.openList(listId: String) = openInLists(Route.ListDeta
 /** Invitations reçues, dans l'onglet Listes. */
 internal fun AppNavigation.openInvitations() = openInLists(Route.Invitations)
 
-/** Pastille du compte, en tête des autres onglets : l'onglet Compte, à sa racine. */
-internal fun AppNavigation.openAccount() {
-    if (tab != AppTab.Account) select(AppTab.Account)
-    while (stack(AppTab.Account).size > 1) stack(AppTab.Account).removeAt(stack(AppTab.Account).lastIndex)
-}
+/** Pastille du compte, en tête des onglets : la vue Compte par-dessus. Retour ramène à l'onglet d'où l'on vient. */
+internal fun AppNavigation.openAccount() = present(Route.Account)
 
-/** « À propos », dans l'onglet Compte. Un double appui ne l'empile pas deux fois. */
+/** « À propos », posé sur la vue Compte. Un double appui ne l'empile pas deux fois. */
 internal fun AppNavigation.openAbout() {
-    if (current == Route.Account) stack(AppTab.Account).add(Route.About)
+    if (current == Route.Account) present(Route.About)
 }
 
 /** Pose [route] par-dessus les onglets, une seule fois même sur un double appui. */
@@ -48,11 +45,11 @@ internal val AppNavigation.showsInvitations: Boolean
     get() = recipe == null && (current == Route.Today || current == Route.Lists || current == Route.Invitations)
 
 /**
- * Liste d'une invitation acceptée : elle s'ouvre dans Listes, les écrans d'invitation fermés. Pendant des courses, elle
- * se pose par-dessus : Retour ramène au magasin.
+ * Liste d'une invitation acceptée : elle s'ouvre dans Listes, rien par-dessus (invitation, et vue Compte d'où un lien a
+ * pu l'ouvrir). Pendant des courses, elle se pose sur le magasin : Retour y ramène.
  */
 internal fun AppNavigation.openAcceptedList(listId: String) {
-    overlay.removeAll { it is Route.Invitation }
+    overlay.clear()
     when {
         lists.none { it.isShopping } -> openList(listId)
         lists.none { it is Route.ListDetail && it.listId == listId } -> lists.add(Route.ListDetail(listId))

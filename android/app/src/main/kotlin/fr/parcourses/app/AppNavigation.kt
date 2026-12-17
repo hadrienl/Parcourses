@@ -16,14 +16,14 @@ import fr.parcourses.feature.lists.HomeSummary
 import fr.parcourses.feature.lists.MenuWeek
 import java.time.LocalDate
 
-/** Les cinq destinations de la racine (#212, #233), dans l'ordre de la barre. Noms communs à iOS et Android. */
-enum class AppTab { Today, Menus, Recipes, Lists, Account }
+/** Les quatre destinations de la racine (#212), dans l'ordre de la barre. Noms communs à iOS et Android. */
+enum class AppTab { Today, Menus, Recipes, Lists }
 
 /**
  * Navigation de la racine (#212) : onglet choisi, une pile par onglet, et [overlay], les écrans communs posés
- * par-dessus les onglets (connexion, lien d'invitation : des feuilles sur iOS). Tout est gardé par `SavedState`.
- * Les piles portent des identifiants, résolus sur les données courantes. Même nom et mêmes contrats
- * qu'iOS.
+ * par-dessus les onglets (compte, À propos, connexion, lien d'invitation : des feuilles ou un onglet sur iOS). Tout
+ * est gardé par `SavedState`. Les piles portent des identifiants, résolus sur les données courantes. Même nom et
+ * mêmes contrats qu'iOS.
  */
 @Stable
 internal class AppNavigation(
@@ -112,7 +112,6 @@ internal class AppNavigation(
     fun closeAccountRoutes(today: LocalDate) {
         closeMenusRoutes(today)
         lists.popToRoot()
-        stack(AppTab.Account).popToRoot()
     }
 }
 
@@ -136,19 +135,12 @@ internal fun rememberAppNavigation(): AppNavigation {
     val menus = rememberNavBackStack(routeConfiguration, remember { menusRoot(LocalDate.now()) })
     val recipes = rememberNavBackStack(routeConfiguration, remember { Route.Recipes() })
     val lists = rememberNavBackStack(routeConfiguration, Route.Lists)
-    val account = rememberNavBackStack(routeConfiguration, Route.Account)
     val overlay = rememberNavBackStack(routeConfiguration)
-    return remember(tab, recipe, today, menus, recipes, lists, account, overlay) {
+    return remember(tab, recipe, today, menus, recipes, lists, overlay) {
         AppNavigation(
             tab,
             recipe,
-            mapOf(
-                AppTab.Today to today,
-                AppTab.Menus to menus,
-                AppTab.Recipes to recipes,
-                AppTab.Lists to lists,
-                AppTab.Account to account,
-            ),
+            mapOf(AppTab.Today to today, AppTab.Menus to menus, AppTab.Recipes to recipes, AppTab.Lists to lists),
             overlay,
         )
     }

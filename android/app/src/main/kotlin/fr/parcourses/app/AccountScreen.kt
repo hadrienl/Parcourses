@@ -14,12 +14,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -43,17 +45,19 @@ import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
 
 /**
- * Racine de l'onglet Compte (#233 ; écran Compte de #108, maquette `design/sharing-v1.html` §9.4) ; iOS : `AccountTab`
- * et `AccountView`, au thème Marché. Compte e-mail, dans l'ordre : « Changement de compte inachevé » si un rejeu reste
- * en échec (#129), « Reconnectez-vous » si la session a disparu, adresse, prénom modifiable, note de confidentialité,
- * « Se déconnecter » ([AccountViewModel]), puis « Vos données » (#68, [AccountDeletionViewModel]). Compte anonyme : «
- * Se connecter », absent sans serveur. Pour tous, « À propos » à la fin.
+ * Vue Compte, ouverte par la pastille en tête des onglets (#233 ; écran Compte de #108, maquette
+ * `design/sharing-v1.html` §9.4) ; iOS : `AccountTab` et `AccountView`, au thème Marché. Compte e-mail, dans
+ * l'ordre : « Changement de compte inachevé » si un rejeu reste en échec (#129), « Reconnectez-vous » si la session a
+ * disparu, adresse, prénom modifiable, note de confidentialité, « Se déconnecter » ([AccountViewModel]), puis « Vos
+ * données » (#68, [AccountDeletionViewModel]). Compte anonyme : « Se connecter », absent sans serveur. Pour tous, « À
+ * propos » à la fin.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountScreen(
     account: AccountUiState,
     accountActions: AccountActions,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
     links: AccountLinks = AccountLinks(),
     accountDeletion: AccountDeletionUiState = AccountDeletionUiState(),
@@ -66,6 +70,14 @@ fun AccountScreen(
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Kitchen.colors.canvas),
                 title = { Text(stringResource(R.string.account_title), Modifier.semantics { heading() }) },
+                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag(TAG_ACCOUNT_BACK)) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.account_back),
+                        )
+                    }
+                },
             )
         },
     ) { padding ->
@@ -218,6 +230,7 @@ private fun AccountRow(
     }
 }
 
+internal const val TAG_ACCOUNT_BACK = "account-back"
 internal const val TAG_ACCOUNT_EMAIL = "account-email"
 internal const val TAG_ACCOUNT_NAME = "account-name"
 internal const val TAG_ACCOUNT_SESSION_LOST = "account-session-lost"

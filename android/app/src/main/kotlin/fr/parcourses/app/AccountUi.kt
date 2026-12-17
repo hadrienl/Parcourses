@@ -228,7 +228,7 @@ class AccountViewModel(
     }
 
     /**
-     * Écran quitté (autre onglet, À propos, lien) : le modèle reste avec l'onglet, mais aucun dialogue n'attend le
+     * Écran recouvert (À propos, lien) ou quitté : son modèle peut lui survivre, mais aucun dialogue n'attend le
      * retour, et la synchronisation arrêtée pour une déconnexion non confirmée reprend.
      */
     fun leave() {

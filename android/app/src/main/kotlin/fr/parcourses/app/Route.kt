@@ -19,11 +19,11 @@ sealed interface Route : NavKey {
     @Serializable
     data object Lists : Route
 
-    /** « À propos », dans l'onglet Compte (#233) : attribution des données, confidentialité, version. */
+    /** « À propos », ouvert depuis la vue Compte (#233) : attribution des données, confidentialité, version. */
     @Serializable
     data object About : Route
 
-    /** Racine de l'onglet Compte (#233) : le compte e-mail (#108) ou la connexion, puis « À propos ». */
+    /** Vue Compte, ouverte par la pastille (#233) : le compte e-mail (#108) ou la connexion, puis « À propos ». */
     @Serializable
     data object Account : Route
 

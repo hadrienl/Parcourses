@@ -24,7 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Confirmations d'À propos dans l'activité réelle (#226) : un lien reçu quitte l'onglet, et rien ne se rouvre au
+ * Confirmations d'À propos dans l'activité réelle (#226) : un lien reçu recouvre l'écran, et rien ne se rouvre au
  * retour ; une rotation les garde.
  */
 @RunWith(AndroidJUnit4::class)
@@ -52,7 +52,7 @@ class AboutLeaveTest {
     }
 
     private fun openConfirmation() {
-        rule.onNodeWithTag("$TAG_ROOT_TAB.${AppTab.Account.name}").performClick()
+        rule.onNodeWithTag("lists-account").performClick()
         rule.onNodeWithTag(TAG_ACCOUNT_ABOUT).performClick()
         rule.onNodeWithTag(TAG_ACCOUNT_DELETE).performScrollTo().performClick()
         await(TAG_ACCOUNT_DELETE_CONFIRM)
@@ -67,7 +67,7 @@ class AboutLeaveTest {
             await(TAG_INVITATION_CLOSE)
             rule.onNodeWithTag(TAG_INVITATION_CLOSE).performClick()
 
-            // L'onglet Compte n'a pas bougé : À propos se retrouve dès l'invitation fermée.
+            // À propos attendait dessous : il se retrouve dès l'invitation fermée.
             rule.onNodeWithTag(TAG_ACCOUNT_DELETE).performScrollTo().assertIsDisplayed()
             rule.onNodeWithTag(TAG_ACCOUNT_DELETE_CONFIRM).assertDoesNotExist()
         }
@@ -97,15 +97,15 @@ class AboutLeaveTest {
                 }
             }
             rule.runOnIdle {
-                navigation.select(AppTab.Account)
+                navigation.openAccount()
                 navigation.openAbout()
             }
             rule.onNodeWithTag(TAG_SESSION_RESET).performScrollTo().performClick()
             rule.onNodeWithTag(TAG_SESSION_RESET_CONFIRM).assertIsDisplayed()
 
-            rule.runOnIdle { navigation.select(AppTab.Lists) }
+            rule.runOnIdle { navigation.present(Route.SignIn) }
             rule.onNodeWithTag(TAG_SESSION_RESET_CONFIRM).assertDoesNotExist()
-            rule.runOnIdle { navigation.select(AppTab.Account) }
+            rule.runOnIdle { navigation.back() }
 
             rule.onNodeWithTag(TAG_SESSION_RESET).performScrollTo().assertIsDisplayed()
             rule.onNodeWithTag(TAG_SESSION_RESET_CONFIRM).assertDoesNotExist()
