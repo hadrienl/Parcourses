@@ -305,7 +305,7 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
   /// `beforeShopping` : à faire depuis Mes listes, avant d'ouvrir la liste.
   @MainActor
   func enterShoppingWithRecipes(
-    recipes: String, menus: String? = nil, arguments: [String] = [], dark: Bool = false,
+    recipes: String, menus: String? = nil, arguments: [String] = [], dark: Bool = false, undoSeconds: Int = 60,
     beforeShopping: (XCUIApplication) -> Void = { _ in }
   ) -> XCUIApplication {
     let app = XCUIApplication()
@@ -315,7 +315,7 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     app.launchEnvironment["PARCOURSES_TEST_LOCATION"] = "43.6455,0.5853"
     app.launchEnvironment["PARCOURSES_TEST_STORE"] = "uitests-list-recipes"
     app.launchEnvironment["PARCOURSES_TEST_STORE_RESET"] = "1"
-    app.launchEnvironment["PARCOURSES_TEST_UNDO_SECONDS"] = "60"
+    app.launchEnvironment["PARCOURSES_TEST_UNDO_SECONDS"] = "\(undoSeconds)"
     if dark { app.launchEnvironment["PARCOURSES_TEST_COLOR_SCHEME"] = "dark" }
     app.launchArguments += arguments
     app.launch()
