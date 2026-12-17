@@ -50,7 +50,7 @@ Un test de la référence retire chaque mot des listes, un par un, et échoue si
 | --- | --- | --- |
 | « pain et beurre », « sel et poivre », « crème fraîche et ciboulette » | deux articles ; un seul si le libellé est déjà connu | §6.1, règle 2 : le dictionnaire n'a aucune expression avec « et » |
 | « deux ou trois pommes » | `pommes 2 ou 3`, sans quantité | aucun mot perdu ; en tête, la saisie rapide lirait « 2 » et le libellé « ou 3 pommes » |
-| « quatre ou cinq cents grammes » | `400 ou 500 g` | « cents » vaut pour les deux nombres |
+| « quatre ou cinq cents grammes de farine » | `farine 400 ou 500 g` | « cents » vaut pour les deux nombres |
 | « une demi-baguette » | `demi-baguette` | §6.1 : « demi » vaut 0,5 devant une unité seulement |
 | « un kilo et demi de tomates » | `1,5 kg tomates` | « et demi » suit une unité |
 | « une baguette » / « un paquet de pâtes » | `baguette` / `1 paquet pâtes` | « un » est un nombre devant une unité seulement |
