@@ -6,9 +6,15 @@ public struct SpokenEntryRules: Sendable, Decodable {
   public let fillers: Set<String>
   /// Mots qui séparent deux articles (« et », « puis »).
   public let connectors: Set<String>
-  /// Formules qui ouvrent une demande (« il me faut »), retirées en tête.
-  public let openers: [String]
-  /// Autres mots retirés en tête (« aussi », « avec »).
+  /// Besoins qui ouvrent une demande (« il me faut »), retirés en tête.
+  public let needs: [String]
+  /// Verbes qui ouvrent une demande (« ajoute »), retirés en tête.
+  public let verbs: [String]
+  /// Mots placés avant un verbe (« tu », « peux »), retirés avec lui.
+  public let verbPrefixes: [String]
+  /// Mots placés après un verbe (« achète-moi »), retirés avec lui.
+  public let verbSuffixes: [String]
+  /// Autres mots retirés en tête (« avec », « alors »).
   public let headWords: [String]
   /// Formules retirées en queue (« à la liste »).
   public let closers: [String]
@@ -16,6 +22,8 @@ public struct SpokenEntryRules: Sendable, Decodable {
   public let articles: [String]
   /// Articles qui ouvrent un nouvel article de la liste, sans virgule ni « et ».
   public let cutArticles: [String]
+  /// Mots qui, avec une majuscule en cours de phrase, font partie d'un nom (« La Laitière », « Merci »).
+  public let titleNames: Set<String>
   /// Mots après lesquels on ne coupe jamais.
   public let prepositions: Set<String>
   /// Noms qui complètent le précédent (« de la marque… »).
@@ -25,6 +33,7 @@ public struct SpokenEntryRules: Sendable, Decodable {
   /// Expressions jamais coupées.
   public let expressions: [String]
   public let half: Set<String>
+  public let quarter: Set<String>
   public let numbers: [String: Int]
   public let tens: [String: Int]
   public let collectives: [String: Int]
@@ -34,9 +43,12 @@ public struct SpokenEntryRules: Sendable, Decodable {
   public let containers: Set<String>
 
   enum CodingKeys: String, CodingKey {
-    case fillers, connectors, openers, closers, articles, prepositions, complements, blends, expressions, half
-    case numbers, tens, collectives, measures, containers
+    case fillers, connectors, needs, verbs, closers, articles, prepositions, complements, blends, expressions, half
+    case quarter, numbers, tens, collectives, measures, containers
+    case verbPrefixes = "verb_prefixes"
+    case verbSuffixes = "verb_suffixes"
     case headWords = "head_words"
+    case titleNames = "title_names"
     case cutArticles = "cut_articles"
   }
 }

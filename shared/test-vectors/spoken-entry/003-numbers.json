@@ -222,6 +222,77 @@
         "6x33cl bière",
         "lait x2"
       ]
+    },
+    {
+      "name": "deux mille",
+      "input": {
+        "text": "deux mille grammes de farine",
+        "knownLabels": []
+      },
+      "expected": [
+        "2000 g farine"
+      ]
+    },
+    {
+      "name": "mille cinq cents",
+      "input": {
+        "text": "mille cinq cents grammes de farine",
+        "knownLabels": []
+      },
+      "expected": [
+        "1500 g farine"
+      ]
+    },
+    {
+      "name": "milliers séparés par une espace",
+      "input": {
+        "text": "1 000 g de farine et 2 500 g de sucre",
+        "knownLabels": []
+      },
+      "expected": [
+        "1000 g farine",
+        "2500 g sucre"
+      ]
+    },
+    {
+      "name": "« quatre ou cinq cents »",
+      "input": {
+        "text": "quatre ou cinq cents grammes de farine",
+        "knownLabels": []
+      },
+      "expected": [
+        "farine 400 ou 500 g"
+      ]
+    },
+    {
+      "name": "« deux ou trois mille »",
+      "input": {
+        "text": "deux ou trois mille grammes de farine",
+        "knownLabels": []
+      },
+      "expected": [
+        "farine 2000 ou 3000 g"
+      ]
+    },
+    {
+      "name": "« mille-feuilles » n'est pas un nombre",
+      "input": {
+        "text": "deux mille-feuilles",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 mille-feuilles"
+      ]
+    },
+    {
+      "name": "grande quantité additionnée, sans dépassement",
+      "input": {
+        "text": "999999 kg de farine, 999999 kg de farine, 999999 kg de farine",
+        "knownLabels": []
+      },
+      "expected": [
+        "2999997 kg farine"
+      ]
     }
   ]
 }

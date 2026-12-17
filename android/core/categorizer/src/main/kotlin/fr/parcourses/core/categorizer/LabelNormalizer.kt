@@ -5,6 +5,7 @@ import java.util.Locale
 
 // Échappements obligatoires (shared/README.md) : des caractères combinants littéraux seraient invisibles.
 private val DIACRITICS = Regex("[\\u0300-\\u036f]")
+private val NON_LETTER = Regex("[^a-z0-9\\u0300-\\u036f]")
 private val NON_ALPHANUMERIC = Regex("[^a-z0-9]+")
 private val COMPOSED_QUANTITY = Regex("^[0-9]*x[0-9]+[a-z]*$")
 private val NUMBER_WITH_SUFFIX = Regex("^[0-9]+([a-z]*)$")
@@ -27,16 +28,23 @@ class LabelNormalizer(
      * Forme « texte » : minuscules, ligatures, sans diacritiques, `[a-z0-9]` séparés par une espace.
      * C'est le `normalizedName` utilisé par le tri de repli.
      */
-    fun normalizeText(raw: String): String {
+    fun normalizeText(raw: String): String =
+        decompose(raw)
+            .replace(DIACRITICS, "")
+            .replace(NON_ALPHANUMERIC, " ")
+            .trim()
+
+    /** Lettres et chiffres d'un mot, en minuscules et NFC, **accents gardés** (#166) : « Pâté » → `pâté`. */
+    internal fun accentedLetters(raw: String): String =
+        Normalizer.normalize(decompose(raw).replace(NON_LETTER, ""), Normalizer.Form.NFC)
+
+    /** Minuscules et ligatures, accents séparés des lettres (NFD). */
+    private fun decompose(raw: String): String {
         // Locale.ROOT : le « I » reste « i » sur un appareil en turc.
         // Le remplacement est littéral et précède NFD : « œ » suivi d'un accent combinant est bien remplacé.
         val withoutLigatures =
             ligatures.fold(raw.lowercase(Locale.ROOT)) { text, (from, to) -> text.replace(from, to) }
-        return Normalizer
-            .normalize(withoutLigatures, Normalizer.Form.NFD)
-            .replace(DIACRITICS, "")
-            .replace(NON_ALPHANUMERIC, " ")
-            .trim()
+        return Normalizer.normalize(withoutLigatures, Normalizer.Form.NFD)
     }
 
     /**

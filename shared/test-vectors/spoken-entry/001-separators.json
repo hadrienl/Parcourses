@@ -146,6 +146,195 @@
         "1,5 kg tomates",
         "500g de farine"
       ]
+    },
+    {
+      "name": "« je prends »",
+      "input": {
+        "text": "je prends du lait et du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "pain"
+      ]
+    },
+    {
+      "name": "« tu peux ajouter »",
+      "input": {
+        "text": "tu peux ajouter du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait"
+      ]
+    },
+    {
+      "name": "« est-ce que tu peux m'ajouter »",
+      "input": {
+        "text": "est-ce que tu peux m'ajouter du lait s'il te plaît",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait"
+      ]
+    },
+    {
+      "name": "« il faudra acheter »",
+      "input": {
+        "text": "il faudra acheter du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain"
+      ]
+    },
+    {
+      "name": "« achète-moi »",
+      "input": {
+        "text": "achète-moi du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain"
+      ]
+    },
+    {
+      "name": "« ajoute-nous »",
+      "input": {
+        "text": "ajoute-nous du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain"
+      ]
+    },
+    {
+      "name": "« s'il te plaît merci »",
+      "input": {
+        "text": "des éponges s'il te plaît merci",
+        "knownLabels": []
+      },
+      "expected": [
+        "éponges"
+      ]
+    },
+    {
+      "name": "« on a besoin de… et de… »",
+      "input": {
+        "text": "on a besoin de lait et de pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "pain"
+      ]
+    },
+    {
+      "name": "« n'oublie pas d'acheter »",
+      "input": {
+        "text": "n'oublie pas d'acheter du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait"
+      ]
+    },
+    {
+      "name": "« il faut aussi que j'achète… et qu'on prenne »",
+      "input": {
+        "text": "il faut aussi que j'achète du pain et qu'on prenne du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain",
+        "lait"
+      ]
+    },
+    {
+      "name": "« que tu mets » dans un nom",
+      "input": {
+        "text": "du pain que tu mets au four et du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain que tu mets au four",
+        "lait"
+      ]
+    },
+    {
+      "name": "« merci » en fin de phrase",
+      "input": {
+        "text": "du lait et du pain merci",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "pain"
+      ]
+    },
+    {
+      "name": "« Merci. » seul",
+      "input": {
+        "text": "du lait. Merci.",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait"
+      ]
+    },
+    {
+      "name": "« Merci », la marque",
+      "input": {
+        "text": "des Merci et du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "Merci",
+        "lait"
+      ]
+    },
+    {
+      "name": "« Merci », la marque, après un nom",
+      "input": {
+        "text": "des chocolats Merci et du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "chocolats Merci",
+        "lait"
+      ]
+    },
+    {
+      "name": "« mets » après un article : un nom",
+      "input": {
+        "text": "du mets chinois et du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "mets chinois",
+        "lait"
+      ]
+    },
+    {
+      "name": "« dés » n'est pas « des »",
+      "input": {
+        "text": "des dés de jambon",
+        "knownLabels": []
+      },
+      "expected": [
+        "dés de jambon"
+      ]
+    },
+    {
+      "name": "« La » d'un nom propre est gardé",
+      "input": {
+        "text": "du lait et La Vache qui rit",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "La Vache qui rit"
+      ]
     }
   ]
 }

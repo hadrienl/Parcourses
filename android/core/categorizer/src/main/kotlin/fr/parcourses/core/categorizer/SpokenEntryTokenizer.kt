@@ -1,11 +1,18 @@
 package fr.parcourses.core.categorizer
 
-/** Mot d'une phrase dictée. [separator] : ce qui le relie au précédent (espace, trait d'union, rien après « l' »). */
+import java.util.Locale
+
+/** Mot d'une phrase dictée. */
 internal data class SpokenToken(
+    /** Ce qui le relie au précédent : espace, trait d'union, rien après « l' ». */
     val separator: String,
     val text: String,
+    /** Forme comparée aux listes de mots ; vide pour un nom propre (« La Laitière ») ou « dés ». */
     val norm: String,
+    /** Au singulier, sans accent : reconnaît les expressions connues. */
     val stem: String,
+    /** Au singulier, avec ses accents : « pâte » et « pâté » sont deux articles. */
+    val key: String,
     /** Une hésitation (« euh ») le précède. */
     val pause: Boolean = false,
 )
@@ -41,8 +48,10 @@ internal fun List<SpokenToken>.phraseLength(
 /** Coupe une phrase dictée en morceaux sur la ponctuation, puis en mots. « 1,5 » et « 1.5 » restent entiers. */
 internal class SpokenEntryTokenizer(
     private val normalizer: LabelNormalizer,
-    private val fillers: Set<String>,
+    private val rules: SpokenEntryRules,
 ) {
+    private val fillers = rules.fillers
+
     fun tokenize(text: String): List<SpokenSegment> = Reader(text).read()
 
     private inner class Reader(
@@ -97,7 +106,7 @@ internal class SpokenEntryTokenizer(
             if (word.length == 1 && word[0] in DASHES) {
                 endSegment()
             } else if (word.isNotEmpty()) {
-                tokens += token(word.toString(), separator)
+                tokens += token(word.toString(), separator, isFirst = tokens.isEmpty())
             }
             word.clear()
             separator = nextSeparator
@@ -112,11 +121,27 @@ internal class SpokenEntryTokenizer(
     private fun token(
         text: String,
         separator: String,
+        isFirst: Boolean,
     ): SpokenToken {
         val norm = normalizer.normalizeText(text)
-        // Un mot sans lettre ni chiffre (émoji) garde son texte : il ne doit pas se confondre avec un autre.
-        val stem = if (norm.isEmpty()) text else normalizer.singularize(norm)
-        return SpokenToken(separator, text, norm, stem)
+        val letters = normalizer.accentedLetters(text)
+        // « dés » n'est pas « des » ; « La Laitière » ou « Merci », en cours de phrase, sont des noms.
+        val isProperName = !isFirst && norm in rules.titleNames && isTitleCase(text)
+        val isAccentedArticle = norm in rules.articles && letters.any { it > '\u007F' }
+        return SpokenToken(
+            separator = separator,
+            text = text,
+            norm = if (isProperName || isAccentedArticle) "" else norm,
+            stem = if (norm.isEmpty()) text else normalizer.singularize(norm),
+            // Un mot sans lettre ni chiffre (émoji) garde son texte : il ne doit pas se confondre avec un autre.
+            key = if (letters.isEmpty()) text else normalizer.singularize(letters),
+        )
+    }
+
+    /** « La », « Merci » : une majuscule puis rien d'autre en majuscule. */
+    private fun isTitleCase(text: String): Boolean {
+        val tail = text.drop(1)
+        return text.take(1) != text.take(1).lowercase(Locale.ROOT) && tail == tail.lowercase(Locale.ROOT)
     }
 
     /** Retire les hésitations ; le mot qui suit garde la trace de la pause. */

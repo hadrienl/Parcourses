@@ -5,6 +5,50 @@
   "format_version": 1,
   "cases": [
     {
+      "name": "« pâtes » et « pâté » : deux articles",
+      "input": {
+        "text": "des pâtes, du pâté et du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "pâtes",
+        "pâté",
+        "pain"
+      ]
+    },
+    {
+      "name": "accents composés ou non : un article",
+      "input": {
+        "text": "du pâté et du pâté",
+        "knownLabels": []
+      },
+      "expected": [
+        "pâté"
+      ]
+    },
+    {
+      "name": "casse, pluriel, ligature et apostrophe : un article",
+      "input": {
+        "text": "Œufs, oeufs, œuf, huile d'olive et Huile d’olive",
+        "knownLabels": []
+      },
+      "expected": [
+        "Œufs",
+        "huile d'olive"
+      ]
+    },
+    {
+      "name": "« 2 ou 3 » ne s'additionne pas",
+      "input": {
+        "text": "deux ou trois pommes et deux pommes",
+        "knownLabels": []
+      },
+      "expected": [
+        "pommes 2 ou 3",
+        "2 pommes"
+      ]
+    },
+    {
       "name": "« du lait… et du lait »",
       "input": {
         "text": "du lait, du pain et du lait",

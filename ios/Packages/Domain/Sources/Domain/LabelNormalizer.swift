@@ -44,6 +44,16 @@ public struct LabelNormalizer: Sendable {
     return String(output)
   }
 
+  /// Lettres et chiffres d'un mot, en minuscules et NFC, **accents gardés** (#166) : « Pâté » → `pâté`.
+  func accentedLetters(_ raw: String) -> String {
+    var text = raw.lowercased(with: Locale(identifier: "en_US_POSIX"))
+    for (from, to) in ligatures { text = text.replacingOccurrences(of: from, with: to, options: .literal) }
+    let kept = text.decomposedStringWithCanonicalMapping.unicodeScalars.filter {
+      ("a"..."z").contains($0) || ("0"..."9").contains($0) || (0x0300...0x036F).contains($0.value)
+    }
+    return String(String.UnicodeScalarView(kept)).precomposedStringWithCanonicalMapping
+  }
+
   /// Forme de comparaison avec le dictionnaire : forme texte sans quantités, unités
   /// ni mots vides, chaque mot au singulier.
   public func normalize(_ raw: String) -> String {

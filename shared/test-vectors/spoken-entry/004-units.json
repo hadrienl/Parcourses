@@ -178,6 +178,87 @@
       "expected": [
         "3 tranches de jambon"
       ]
+    },
+    {
+      "name": "« trois quarts de litre »",
+      "input": {
+        "text": "trois quarts de litre de lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "0,75 l lait"
+      ]
+    },
+    {
+      "name": "« un quart de litre »",
+      "input": {
+        "text": "un quart de litre de crème",
+        "knownLabels": []
+      },
+      "expected": [
+        "0,25 l crème"
+      ]
+    },
+    {
+      "name": "« trois quarts » sans mesure : libellé gardé",
+      "input": {
+        "text": "trois quarts de baguette",
+        "knownLabels": []
+      },
+      "expected": [
+        "trois quarts de baguette"
+      ]
+    },
+    {
+      "name": "contenant accordé",
+      "input": {
+        "text": "un paquets de pâtes et deux paquet de riz",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 paquet pâtes",
+        "2 paquets riz"
+      ]
+    },
+    {
+      "name": "moins de deux : singulier",
+      "input": {
+        "text": "une bouteille et demie de vin",
+        "knownLabels": []
+      },
+      "expected": [
+        "1,5 bouteille vin"
+      ]
+    },
+    {
+      "name": "quantité après le nom",
+      "input": {
+        "text": "pommes deux kilos",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 kg pommes"
+      ]
+    },
+    {
+      "name": "quantité sans unité après le nom : laissée",
+      "input": {
+        "text": "pommes deux",
+        "knownLabels": []
+      },
+      "expected": [
+        "pommes deux"
+      ]
+    },
+    {
+      "name": "« baguette et demie »",
+      "input": {
+        "text": "une baguette et demie de pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "baguette et demie de pain"
+      ]
     }
   ]
 }

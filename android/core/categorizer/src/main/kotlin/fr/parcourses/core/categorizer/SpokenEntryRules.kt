@@ -12,9 +12,15 @@ data class SpokenEntryRules(
     val fillers: Set<String>,
     /** Mots qui séparent deux articles (« et », « puis »). */
     val connectors: Set<String>,
-    /** Formules qui ouvrent une demande (« il me faut »), retirées en tête. */
-    val openers: List<String>,
-    /** Autres mots retirés en tête (« aussi », « avec »). */
+    /** Besoins qui ouvrent une demande (« il me faut »), retirés en tête. */
+    val needs: List<String>,
+    /** Verbes qui ouvrent une demande (« ajoute »), retirés en tête. */
+    val verbs: List<String>,
+    /** Mots placés avant un verbe (« tu », « peux »), retirés avec lui. */
+    val verbPrefixes: List<String>,
+    /** Mots placés après un verbe (« achète-moi »), retirés avec lui. */
+    val verbSuffixes: List<String>,
+    /** Autres mots retirés en tête (« avec », « alors »). */
     val headWords: List<String>,
     /** Formules retirées en queue (« à la liste »). */
     val closers: List<String>,
@@ -22,6 +28,8 @@ data class SpokenEntryRules(
     val articles: List<String>,
     /** Articles qui ouvrent un nouvel article de la liste, sans virgule ni « et ». */
     val cutArticles: List<String>,
+    /** Mots qui, avec une majuscule en cours de phrase, font partie d'un nom (« La Laitière », « Merci »). */
+    val titleNames: Set<String>,
     /** Mots après lesquels on ne coupe jamais. */
     val prepositions: Set<String>,
     /** Noms qui complètent le précédent (« de la marque… »). */
@@ -31,6 +39,7 @@ data class SpokenEntryRules(
     /** Expressions jamais coupées. */
     val expressions: List<String>,
     val half: Set<String>,
+    val quarter: Set<String>,
     val numbers: Map<String, Int>,
     val tens: Map<String, Int>,
     val collectives: Map<String, Int>,
@@ -45,16 +54,21 @@ internal fun JsonObject.toSpokenEntryRules(): SpokenEntryRules =
     SpokenEntryRules(
         fillers = stringSet("fillers"),
         connectors = stringSet("connectors"),
-        openers = stringList("openers"),
+        needs = stringList("needs"),
+        verbs = stringList("verbs"),
+        verbPrefixes = stringList("verb_prefixes"),
+        verbSuffixes = stringList("verb_suffixes"),
         headWords = stringList("head_words"),
         closers = stringList("closers"),
         articles = stringList("articles"),
         cutArticles = stringList("cut_articles"),
+        titleNames = stringSet("title_names"),
         prepositions = stringSet("prepositions"),
         complements = stringSet("complements"),
         blends = stringSet("blends"),
         expressions = stringList("expressions"),
         half = stringSet("half"),
+        quarter = stringSet("quarter"),
         numbers = intMap("numbers"),
         tens = intMap("tens"),
         collectives = intMap("collectives"),

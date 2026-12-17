@@ -88,6 +88,51 @@
       "expected": [
         "bidulos du lait"
       ]
+    },
+    {
+      "name": "articles définis",
+      "input": {
+        "text": "le lait le pain les œufs l'huile",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "pain",
+        "œufs",
+        "huile"
+      ]
+    },
+    {
+      "name": "quantité dite après le nom, puis un article",
+      "input": {
+        "text": "du lait deux litres du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait",
+        "pain"
+      ]
+    },
+    {
+      "name": "quantité suivie de « de »",
+      "input": {
+        "text": "du lait deux litres de jus",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "2 l jus"
+      ]
+    },
+    {
+      "name": "nom propre avec « La »",
+      "input": {
+        "text": "du yaourt La Laitière",
+        "knownLabels": []
+      },
+      "expected": [
+        "yaourt La Laitière"
+      ]
     }
   ]
 }

@@ -112,6 +112,30 @@
         "lait",
         "pain"
       ]
+    },
+    {
+      "name": "un libellé connu réduit à une quantité ne change rien",
+      "input": {
+        "text": "deux kilos de pommes",
+        "knownLabels": [
+          "Deux kilos"
+        ]
+      },
+      "expected": [
+        "2 kg pommes"
+      ]
+    },
+    {
+      "name": "libellé connu écrit sans accent",
+      "input": {
+        "text": "de la crème fraîche et ciboulette",
+        "knownLabels": [
+          "Creme fraiche et ciboulette"
+        ]
+      },
+      "expected": [
+        "crème fraîche et ciboulette"
+      ]
     }
   ]
 }
