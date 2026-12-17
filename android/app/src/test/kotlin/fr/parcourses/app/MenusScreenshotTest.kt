@@ -3,6 +3,7 @@ package fr.parcourses.app
 import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import fr.parcourses.core.data.account.AccountEntry
 import fr.parcourses.core.designsystem.DishPhotos
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.core.model.MenuBatch
@@ -23,11 +25,13 @@ import fr.parcourses.core.model.MenuInvitation
 import fr.parcourses.core.model.MenuRecipe
 import fr.parcourses.core.model.MenuSnapshot
 import fr.parcourses.core.model.RecipeTimes
+import fr.parcourses.feature.lists.ListsAccountUi
 import fr.parcourses.feature.lists.MenuDayView
 import fr.parcourses.feature.lists.MenusActions
 import fr.parcourses.feature.lists.MenusUi
 import fr.parcourses.feature.lists.MenusView
 import fr.parcourses.feature.lists.RecipeBook
+import fr.parcourses.feature.lists.RootChrome
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -123,6 +127,32 @@ class MenusScreenshotTest {
     /** Jeudi : soirée libre, et le bœuf de vendredi à lancer. */
     private val freeDay: @Composable () -> Unit = { MenuDayView(week, "2026-12-10", {}, {}) }
 
+    /** Racine à onglets (#212) : l'écran Menus au-dessus de la barre, avec deux invitations de liste. */
+    private val tabs: @Composable () -> Unit = {
+        val navigation = remember { newNavigation().apply { select(AppTab.Menus) } }
+        RootTabs(navigation, invitations = 2, keyboard = false) { view() }
+    }
+
+    @Test
+    fun tabsLight() = capture("root-tabs-light", content = tabs)
+
+    @Test
+    fun tabsDark() = capture("root-tabs-dark", dark = true, content = tabs)
+
+    @Test
+    fun tabsLarge() = capture("root-tabs-200", fontScale = 2f, content = tabs)
+
+    /** Sans compte e-mail : l'onglet dit ce qu'il apporte et propose de se connecter. */
+    @Test
+    fun signedOutLarge() =
+        capture("menus-signed-out-200", fontScale = 2f) {
+            MenusView(
+                empty.copy(signedOut = true),
+                MenusActions(),
+                RootChrome(ListsAccountUi(AccountEntry.SignIn), onAbout = {}),
+            )
+        }
+
     @Test
     fun weekLight() = capture("menus-week-light", content = view)
 
@@ -185,7 +215,7 @@ class MenusScreenshotTest {
     @Config(qualifiers = "w360dp-h780dp-xxhdpi")
     fun emptyNarrow() = capture("menus-empty-360", content = emptyView)
 
-    private val book: @Composable () -> Unit = { RecipeBook(week, {}, {}) }
+    private val book: @Composable () -> Unit = { RecipeBook(week, {}) }
 
     @Test
     fun bookLight() = capture("recipe-book-light", content = book)
@@ -201,7 +231,7 @@ class MenusScreenshotTest {
     fun bookNarrow() = capture("recipe-book-360", content = book)
 
     @Test
-    fun bookEmpty() = capture("recipe-book-empty-light") { RecipeBook(week.copy(snapshot = MenuSnapshot()), {}, {}) }
+    fun bookEmpty() = capture("recipe-book-empty-light") { RecipeBook(week.copy(snapshot = MenuSnapshot()), {}) }
 
     /** Même tolérance que [ScreenshotTest]. */
     private val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f))

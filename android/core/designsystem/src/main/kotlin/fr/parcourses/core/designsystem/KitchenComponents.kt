@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -174,6 +177,18 @@ fun KitchenButton(
 
 /** Icônes des boutons de la cuisine. */
 object KitchenIcons {
+    /** Maison de l'onglet Aujourd'hui (`house` d'iOS). */
+    val today: Painter
+        @Composable get() = rememberVectorPainter(Icons.Filled.Home)
+
+    /** Calendrier de l'onglet Menus (`calendar` d'iOS). */
+    val menus: Painter
+        @Composable get() = rememberVectorPainter(Icons.Filled.DateRange)
+
+    /** Liste de l'onglet Listes (`list.bullet` d'iOS). */
+    val lists: Painter
+        @Composable get() = rememberVectorPainter(Icons.AutoMirrored.Filled.List)
+
     /** Poêle de « Cuisiner » (`frying.pan` d'iOS). */
     val cook: Painter
         @Composable get() = painterResource(R.drawable.ic_kitchen_cook)

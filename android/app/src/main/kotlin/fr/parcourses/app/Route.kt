@@ -11,6 +11,11 @@ import kotlin.uuid.Uuid
 /** Routes de la pile (#10 §8.1). */
 @Serializable
 sealed interface Route : NavKey {
+    /** Racine de l'onglet Aujourd'hui (#212). */
+    @Serializable
+    data object Today : Route
+
+    /** Racine de l'onglet Listes : « Mes listes » (#212). */
     @Serializable
     data object Lists : Route
 
@@ -37,8 +42,8 @@ sealed interface Route : NavKey {
     ) : Route
 
     /**
-     * Écran Menus (#226), ouvert sur la semaine du lundi [week] (`yyyy-MM-dd`) ; la semaine choisie ensuite est l'état
-     * de l'écran. [slot] : un par ouverture, donc une semaine et des jours passés neufs.
+     * Racine de l'onglet Menus (#226), ouverte sur la semaine du lundi [week] (`yyyy-MM-dd`) ; la semaine choisie
+     * ensuite est l'état de l'écran. [slot] : un par ouverture, donc une semaine et des jours passés neufs.
      */
     @Serializable
     data class Menus(
@@ -53,7 +58,7 @@ sealed interface Route : NavKey {
         val slot: String = Uuid.random().toString(),
     ) : Route
 
-    /** Carnet de recettes (#226), sur l'accueil ou l'écran Menus. [slot] : comme pour [Menus]. */
+    /** Racine de l'onglet Recettes : le carnet (#226). [slot] : comme pour [Menus]. */
     @Serializable
     data class Recipes(
         val slot: String = Uuid.random().toString(),
@@ -121,6 +126,7 @@ internal val routeConfiguration =
         serializersModule =
             SerializersModule {
                 polymorphic(NavKey::class) {
+                    subclass(Route.Today::class)
                     subclass(Route.Lists::class)
                     subclass(Route.About::class)
                     subclass(Route.Account::class)

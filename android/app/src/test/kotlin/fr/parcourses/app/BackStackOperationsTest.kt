@@ -5,11 +5,6 @@ import fr.parcourses.core.data.sync.IdentifierRemap
 import fr.parcourses.feature.shopping.RouteKnowledge
 import fr.parcourses.feature.shopping.ShoppingSummary
 import fr.parcourses.feature.storepicker.StorePickerOutcome
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -147,98 +142,6 @@ class ShoppingNavigationTest {
         assertEquals(shopping.slot, moved.slot)
     }
 
-    private val visit = ResumableVisit("a", "s1", "v1")
-
-    @Test
-    fun aColdStartResumesTheOpenVisitOnce() =
-        runTest {
-            val gate = LaunchResume()
-            val stack = stack(Route.Lists)
-            assertTrue(stack.resumeOnLaunch(gate, coldStart = true) { visit })
-            assertEquals(listOf("Lists", "ListDetail", "Shopping"), stack.map { it::class.simpleName })
-        }
-
-    @Test
-    fun aRecreationNeverResumesAgain() =
-        runTest {
-            val gate = LaunchResume()
-            val stack = stack(Route.Lists)
-            stack.resumeOnLaunch(gate, coldStart = true) { visit }
-            // La personne revient à l'écran Listes, puis tourne le téléphone : l'effet de lancement est rejoué.
-            stack.removeAt(stack.lastIndex)
-            stack.removeAt(stack.lastIndex)
-            var looked = false
-            assertFalse(stack.resumeOnLaunch(gate, coldStart = false) { visit.also { looked = true } })
-            // Même un second « lancement à froid » du même processus (activité refermée puis rouverte) ne reprend rien.
-            assertFalse(stack.resumeOnLaunch(gate, coldStart = true) { visit.also { looked = true } })
-            assertEquals(listOf(Route.Lists), stack)
-            assertFalse(looked)
-        }
-
-    @Test
-    fun aRestoredActivityDoesNotResumeEvenOnItsFirstComposition() =
-        runTest {
-            // Mort du processus : nouveau conteneur, mais l'activité revient avec son état et sa pile.
-            val gate = LaunchResume()
-            val stack = stack(Route.Lists)
-            assertFalse(stack.resumeOnLaunch(gate, coldStart = false) { visit })
-            assertEquals(1, stack.size)
-        }
-
-    @Test
-    fun aRecreationDuringTheLookupStillResumes() =
-        runTest {
-            // #54, M2 : rotation pendant la lecture de la visite, dans les premières millisecondes du lancement.
-            val gate = LaunchResume()
-            val stack = stack(Route.Lists)
-            val lookup = launch { stack.resumeOnLaunch(gate, coldStart = true) { awaitCancellation() } }
-            runCurrent()
-            lookup.cancelAndJoin()
-
-            // L'activité recréée n'est pas un lancement à froid, mais la reprise n'a jamais eu lieu.
-            assertTrue(stack.resumeOnLaunch(gate, coldStart = false) { visit })
-            assertEquals(listOf("Lists", "ListDetail", "Shopping"), stack.map { it::class.simpleName })
-            // Et une seule fois.
-            stack.removeAt(stack.lastIndex)
-            stack.removeAt(stack.lastIndex)
-            assertFalse(stack.resumeOnLaunch(gate, coldStart = false) { visit })
-        }
-
-    @Test
-    fun aListOpensOnlyFromTheListsScreen() {
-        val stack = stack(Route.Lists)
-        assertTrue(stack.openListFromLists("a"))
-        // Double appui : l'écran est déjà au sommet.
-        assertFalse(stack.openListFromLists("a"))
-        assertEquals(2, stack.size)
-    }
-
-    @Test
-    fun aListCreatedAfterLeavingTheListsScreenIsNotPushed() {
-        // #54 : la création se termine alors que « À propos », ou une autre liste, est déjà affiché.
-        val about = stack(Route.Lists, Route.About)
-        assertFalse(about.openListFromLists("nouvelle"))
-        assertEquals(listOf(Route.Lists, Route.About), about)
-        val other = stack(Route.Lists, Route.ListDetail("b"))
-        assertFalse(other.openListFromLists("nouvelle"))
-        assertEquals(2, other.size)
-    }
-
-    @Test
-    fun withoutAnOpenVisitNothingIsResumed() =
-        runTest {
-            val stack = stack(Route.Lists)
-            assertFalse(stack.resumeOnLaunch(LaunchResume(), coldStart = true) { null })
-            assertEquals(1, stack.size)
-        }
-
-    @Test
-    fun anOpenVisitIsOnlyPushedOnAFreshStack() {
-        val navigated = stack(Route.Lists, Route.ListDetail("b"))
-        assertFalse(navigated.resumeShopping(visit))
-        assertEquals(2, navigated.size)
-    }
-
     @Test
     fun theEndOfShoppingReplacesItWithTheSummary() {
         val shopping = Route.Shopping("a", "s1")
@@ -315,75 +218,6 @@ class ShoppingNavigationTest {
         assertTrue(stack.openLinkedShopping(linked))
 
         assertEquals(listOf("Lists", "Shopping"), stack.map { it::class.simpleName })
-    }
-
-    // endregion
-
-    // region Suppression des données (#68)
-
-    @Test
-    fun afterADeletionTheStackRestartsOnTheListsAlone() {
-        val stack = stack(Route.Lists, Route.ListDetail("a"), Route.Shopping("a", "s1"))
-        stack.resetToLists()
-        assertEquals(listOf<NavKey>(Route.Lists), stack)
-        stack.resetToLists()
-        assertEquals(listOf<NavKey>(Route.Lists), stack)
-    }
-
-    @Test
-    fun aDeletionClosesTheShoppingModeAndLeavesTheRest() {
-        val stack =
-            stack(Route.Lists, Route.ListDetail("a"), Route.StorePicker("a"), Route.Shopping("a", "s1"), Route.About)
-        stack.closeShopping()
-        assertEquals(listOf("Lists", "ListDetail", "About"), stack.map { it::class.simpleName })
-
-        val linked = stack(Route.Shopping("a", "s1"))
-        linked.closeShopping()
-        assertEquals(listOf<NavKey>(Route.Lists), linked)
-    }
-
-    // endregion
-    // region Compte (#108)
-
-    @Test
-    fun anAnonymousAccountLeavesTheAccountScreen() {
-        // Déconnexion réussie depuis Compte : retour aux listes.
-        val stack = stack(Route.Lists, Route.Account)
-        stack.closeAccount()
-        assertEquals(listOf<NavKey>(Route.Lists), stack)
-
-        // Compte sous un autre écran : seul Compte quitte la pile.
-        val under = stack(Route.Lists, Route.Account, Route.SignIn)
-        under.closeAccount()
-        assertEquals(listOf<NavKey>(Route.Lists, Route.SignIn), under)
-
-        // Pile restaurée sur Compte seul, après coup : les listes.
-        val restored = stack(Route.Account)
-        restored.closeAccount()
-        assertEquals(listOf<NavKey>(Route.Lists), restored)
-
-        // Rien à fermer : la pile ne bouge pas.
-        val about = stack(Route.Lists, Route.About)
-        about.closeAccount()
-        assertEquals(listOf<NavKey>(Route.Lists, Route.About), about)
-    }
-
-    // endregion
-    // region Partage (#87)
-
-    @Test
-    fun aSecondInvitationLinkReplacesTheFirstScreen() {
-        val stack = stack(Route.Lists)
-        stack.openInvitation()
-        val first = stack.last() as Route.Invitation
-        stack.openInvitation()
-        val second = stack.last() as Route.Invitation
-        // Un seul écran d'invitation, neuf : son modèle lit le jeton du second lien.
-        assertEquals(1, stack.count { it is Route.Invitation })
-        assertNotEquals(first.slot, second.slot)
-
-        stack.openAcceptedList("a")
-        assertEquals(listOf<NavKey>(Route.Lists, Route.ListDetail("a", (stack.last() as Route.ListDetail).slot)), stack)
     }
 
     // endregion

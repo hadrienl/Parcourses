@@ -74,6 +74,8 @@ import fr.parcourses.core.model.MenuEntry
 private val CARD_WIDTH = 220.dp
 private const val MIN_COLUMNS = 2
 private val EMPTY_WIDTH = 120.dp
+private const val BOOK_SIGNED_OUT =
+    "Connectez-vous avec votre adresse e-mail : les recettes de vos menus se rangeront ici d'elles-mêmes."
 
 /** Deux rangées fixes, sans défilement horizontal qui cacherait la dernière puce (comme iOS). */
 private val filterRows =
@@ -90,8 +92,8 @@ private val filterRows =
 @Composable
 fun RecipeBook(
     menus: MenusUi,
-    onBack: () -> Unit,
     onOpen: (MenuEntry) -> Unit,
+    chrome: RootChrome = RootChrome(),
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var chosen by rememberSaveable { mutableStateOf<RecipeBookFilter?>(null) }
@@ -121,7 +123,7 @@ fun RecipeBook(
         list.requestScrollToItem(0)
     }
     KitchenTheme {
-        Scaffold(containerColor = Kitchen.colors.canvas, topBar = { RecipeBookTopBar(onBack) }) { padding ->
+        Scaffold(containerColor = Kitchen.colors.canvas, topBar = { RecipeBookTopBar(chrome) }) { padding ->
             // Au-dessus du clavier : les derniers résultats d'une recherche restent lisibles.
             Column(
                 Modifier
@@ -130,6 +132,13 @@ fun RecipeBook(
                     .consumeWindowInsets(padding)
                     .imePadding(),
             ) {
+                RootChromeBanner(chrome.account)
+                if (menus.signedOut) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = TicketDimens.spaceM)) {
+                        MenusSignedOut(BOOK_SIGNED_OUT, chrome.account)
+                    }
+                    return@Column
+                }
                 // Hors de la liste : défilée, la recherche reste sous la main.
                 RecipeSearchField(query, onQuery)
                 val header = @Composable { BookHeader(menus, searching, filter, thisWeek, onFilter) }
@@ -176,11 +185,11 @@ private fun RecipeGrid(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RecipeBookTopBar(onBack: () -> Unit) {
+private fun RecipeBookTopBar(chrome: RootChrome) {
     TopAppBar(
         colors = kitchenBarColors(),
         title = { Text("Recettes", style = Kitchen.Type.dishName, modifier = Modifier.semantics { heading() }) },
-        navigationIcon = { BackButton(onBack) },
+        actions = { RootChromeActions(chrome) },
     )
 }
 

@@ -68,6 +68,7 @@ class ListsScreenTest {
         onAbout: (() -> Unit)? = null,
         aboutNeedsAttention: Boolean = false,
         home: HomeUi = HomeUi(now = evening),
+        role: ListsRole = ListsRole.Today,
         fontScale: Float = 1f,
     ) {
         rule.setContent {
@@ -81,8 +82,8 @@ class ListsScreenTest {
                         onRename = { id, name -> renamed += id to name },
                         onDelete = { deleted += it },
                         onDismissError = { dismissed++ },
-                        onAbout = onAbout,
-                        aboutNeedsAttention = aboutNeedsAttention,
+                        role = role,
+                        chrome = RootChrome(onAbout = onAbout, aboutNeedsAttention = aboutNeedsAttention),
                         home = home,
                     )
                 }
@@ -126,6 +127,22 @@ class ListsScreenTest {
             ListSummary("c", "Vide", remaining = 0, total = 0),
             ListSummary("d", "Un seul", remaining = 1, total = 1),
         )
+
+    /** Onglet Listes (#212) : le répertoire sous son titre, sans en-tête du jour, menus ni courses en cours. */
+    @Test
+    fun theListsTabShowsTheDirectoryAlone() {
+        show(
+            ListsUiState(lists, isLoaded = true),
+            home = menus(dish("e1", "2026-12-09", "Curry")),
+            role = ListsRole.Lists,
+        )
+        rule.onNodeWithText("Mes listes").assertIsDisplayed()
+        rule.onNodeWithText("Curry").assertDoesNotExist()
+        rule.onNodeWithText("Courses en cours").assertDoesNotExist()
+        rule.onNodeWithText("Semaine").performClick()
+        assertEquals(listOf("a"), opened)
+        rule.onNodeWithTag(TAG_NEW_LIST).assertIsDisplayed()
+    }
 
     @Test
     fun nothingIsShownBeforeTheFirstRead() {
@@ -239,8 +256,7 @@ class ListsScreenTest {
                     onRename = { _, _ -> },
                     onDelete = {},
                     onDismissError = {},
-                    onAbout = {},
-                    aboutNeedsAttention = needsAttention,
+                    chrome = RootChrome(onAbout = {}, aboutNeedsAttention = needsAttention),
                 )
             }
         }
@@ -265,8 +281,7 @@ class ListsScreenTest {
                     onRename = { _, _ -> },
                     onDelete = {},
                     onDismissError = {},
-                    onAbout = {},
-                    account = account,
+                    chrome = RootChrome(account, onAbout = {}),
                 )
             }
         }
@@ -313,8 +328,7 @@ class ListsScreenTest {
                     onRename = { _, _ -> },
                     onDelete = {},
                     onDismissError = {},
-                    onAbout = {},
-                    account = account(),
+                    chrome = RootChrome(account(), onAbout = {}),
                 )
             }
         }
@@ -490,7 +504,7 @@ class CompactListsScreenTest {
                     onRename = { _, _ -> },
                     onDelete = {},
                     onDismissError = {},
-                    account = account,
+                    chrome = RootChrome(account),
                 )
             }
         }

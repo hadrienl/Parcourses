@@ -12,7 +12,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.navigation3.runtime.NavKey
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.model.MenuBatch
@@ -22,6 +21,7 @@ import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
 import fr.parcourses.core.network.StoredSessionAccount
+import fr.parcourses.feature.lists.RootChrome
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
@@ -407,16 +407,15 @@ class MenusStateTest {
 
             fun kitchen(
                 id: String,
-                from: NavKey?,
+                from: AppTab,
             ) = state.kitchen(id, from, LocalDate.of(2026, 12, 10)) { opened = it }
-            val first = kitchen("e1", Route.Recipes())
+            val first = kitchen("e1", AppTab.Recipes)
             assertEquals("e2", first.upNext?.id)
             first.onOpen(first.upNext!!)
             assertEquals("e2", opened)
-            assertNull(kitchen("e2", null).upNext)
+            assertNull(kitchen("e2", AppTab.Menus).upNext)
             assertEquals("Retour au carnet", first.backTitle)
-            assertEquals("Retour au menu", kitchen("e1", Route.MenuDay("2026-12-10")).backTitle)
-            assertEquals("Retour à l'accueil", kitchen("e1", Route.Lists).backTitle)
+            assertEquals("Retour au menu", kitchen("e1", AppTab.Menus).backTitle)
         }
 
     @Test
@@ -462,8 +461,24 @@ class MenusStateTest {
         rule.waitUntil { "shopping_complete" in gateway.done }
     }
 
-    private fun route(state: MenusState) =
-        @Composable { MenusRoute(state, "2026-12-07", MenusNavigation({}, {}, {}, {}, {})) }
+    private fun route(
+        state: MenusState,
+        signedOut: Boolean = false,
+    ) = @Composable { MenusRoute(state, "2026-12-07", signedOut, RootChrome(), MenusNavigation({}, {}, {})) }
+
+    /** Onglet Menus sans compte e-mail (#212) : rien n'est demandé au serveur, qui répondrait par une erreur. */
+    @Test
+    fun withoutAnAccountTheServerIsNotAsked() {
+        val state = MenusState(gateway, preferences(), {})
+        var signedOut by mutableStateOf(true)
+        rule.setContent { route(state, signedOut)() }
+        rule.mainClock.advanceTimeBy(2 * MENU_POLL_MILLIS)
+        rule.waitForIdle()
+        assertFalse(state.hasSnapshot)
+        assertNull(state.error)
+        rule.runOnIdle { signedOut = false }
+        rule.waitUntil(5_000) { state.hasSnapshot }
+    }
 
     /** Réseau lent, Retour avant la réponse : l'envoi va au bout. */
     @Test

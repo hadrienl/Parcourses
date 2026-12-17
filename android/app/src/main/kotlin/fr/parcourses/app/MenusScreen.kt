@@ -22,6 +22,7 @@ import fr.parcourses.feature.lists.MenusActions
 import fr.parcourses.feature.lists.MenusUi
 import fr.parcourses.feature.lists.MenusView
 import fr.parcourses.feature.lists.RecipeBook
+import fr.parcourses.feature.lists.RootChrome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -38,9 +39,11 @@ import java.time.LocalDate
 internal fun MenusRoute(
     state: MenusState,
     week: String,
+    signedOut: Boolean,
+    chrome: RootChrome,
     navigation: MenusNavigation,
 ) {
-    val today = menusToday(state)
+    val today = menusToday(state, signedOut)
     DisposableEffect(state) { onDispose { state.left() } }
     val scope = rememberCoroutineScope()
     // Semaine affichée : gardée sous la vue jour et à la rotation.
@@ -51,13 +54,11 @@ internal fun MenusRoute(
         Unit
     }
     MenusView(
-        state.ui(start, today),
+        state.ui(start, today).copy(signedOut = signedOut),
         MenusActions(
-            onBack = navigation.onBack,
             onWeek = { shown = it.toString() },
             onCalendar = state::choose,
             onDay = navigation.onDay,
-            onRecipes = navigation.onRecipes,
             onCook = { navigation.onCook(it.id) },
             onCreate = { state.dialog = "create" },
             onShare = { scope.launch { state.show("share") } },
@@ -72,6 +73,7 @@ internal fun MenusRoute(
                 scope.launch { state.reload() }
             },
         ),
+        chrome,
     )
     MenuDialogs(state, start, navigation.onOpenList)
 }
@@ -92,11 +94,13 @@ internal fun MenuDayRoute(
 @Composable
 internal fun RecipesRoute(
     state: MenusState,
-    onBack: () -> Unit,
+    signedOut: Boolean,
+    chrome: RootChrome,
     onCook: (String) -> Unit,
 ) {
-    val today = menusToday(state)
-    RecipeBook(state.ui(MenuWeek.start(of = today), today), onBack, onOpen = { onCook(it.id) })
+    val today = menusToday(state, signedOut)
+    val menus = state.ui(MenuWeek.start(of = today), today).copy(signedOut = signedOut)
+    RecipeBook(menus, onOpen = { onCook(it.id) }, chrome)
 }
 
 private fun MenusState.ui(
@@ -117,16 +121,22 @@ private fun MenusState.ui(
     errorCount = errorCount,
 )
 
-/** Relit les menus toutes les 3 s tant que l'écran est visible ; rend le jour courant, relu au même rythme. */
+/**
+ * Relit les menus toutes les 3 s tant que l'écran est visible ; rend le jour courant, relu au même rythme.
+ * [signedOut] : sans compte e-mail, rien n'est demandé au serveur.
+ */
 @Composable
-private fun menusToday(state: MenusState): LocalDate {
+private fun menusToday(
+    state: MenusState,
+    signedOut: Boolean = false,
+): LocalDate {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var today by remember { mutableStateOf(LocalDate.now()) }
-    LaunchedEffect(state, lifecycle) {
+    LaunchedEffect(state, lifecycle, signedOut) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 today = LocalDate.now()
-                if (!state.busy) state.reload()
+                if (!state.busy && !signedOut) state.reload()
                 delay(MENU_POLL_MILLIS)
             }
         }

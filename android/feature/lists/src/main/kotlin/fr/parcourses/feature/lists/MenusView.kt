@@ -5,12 +5,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -73,6 +75,8 @@ data class MenusUi(
     val error: String? = null,
     /** Change à chaque erreur, même de texte identique. */
     val errorCount: Int = 0,
+    /** Aucun compte e-mail : les menus demandent de se connecter, rien n'est chargé (#212). */
+    val signedOut: Boolean = false,
 ) {
     val calendar: MenuCalendar? get() = snapshot.calendars.find { it.id == calendarId }
 }
@@ -80,12 +84,9 @@ data class MenusUi(
 /** Actions de l'écran Menus. */
 @Immutable
 class MenusActions(
-    val onBack: () -> Unit = {},
     val onWeek: (LocalDate) -> Unit = {},
     val onCalendar: (String) -> Unit = {},
     val onDay: (String) -> Unit = {},
-    /** Carnet de recettes. */
-    val onRecipes: () -> Unit = {},
     val onCook: (MenuEntry) -> Unit = {},
     val onCreate: () -> Unit = {},
     val onShare: () -> Unit = {},
@@ -106,42 +107,61 @@ class MenusActions(
 fun MenusView(
     menus: MenusUi,
     actions: MenusActions,
+    chrome: RootChrome = RootChrome(),
 ) {
-    // Jours passés de la semaine en cours : repliés par défaut, et de nouveau après un changement de semaine.
-    var showsPast by rememberSaveable(menus.week.toString()) { mutableStateOf(false) }
     val list = rememberLazyListState()
     // Une erreur s'affiche en tête : y remonter, sinon une action lancée du bas de l'écran échoue sans rien dire.
     LaunchedEffect(menus.error, menus.errorCount) { if (menus.error != null) list.scrollToItem(0) }
     KitchenTheme {
         Scaffold(
             containerColor = Kitchen.colors.canvas,
-            topBar = { MenusTopBar(menus, actions) },
+            topBar = { MenusTopBar(menus, actions, chrome) },
             bottomBar = { if (menus.calendar != null) ShoppingButton(menus, actions.onShopping) },
         ) { padding ->
-            LazyColumn(
-                Modifier.fillMaxSize().padding(padding).testTag(TAG_MENUS_WEEK),
-                state = list,
-                contentPadding =
-                    PaddingValues(start = TicketDimens.spaceM, end = TicketDimens.spaceM, bottom = TicketDimens.spaceM),
-                verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
-            ) {
-                notices(menus, actions.onRetry)
-                invitations(menus, actions)
-                when {
-                    menus.calendar != null -> {
-                        week(menus, actions, showsPast, onTogglePast = { showsPast = !showsPast })
-                        batches(menus, actions)
-                    }
+            Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                RootChromeBanner(chrome.account)
+                MenusWeek(menus, actions, chrome.account, list)
+            }
+        }
+    }
+}
 
-                    // Calendrier choisi introuvable : on attend la relecture, sans inviter à en créer un de plus.
-                    menus.hasSnapshot && menus.snapshot.calendars.isEmpty() -> {
-                        item(key = "empty") { MenusEmptyState(actions.onCreate, actions.onAgents) }
-                    }
+/** Contenu défilant de l'écran : avis, invitations, puis la semaine, ou ce qui la remplace. */
+@Composable
+private fun MenusWeek(
+    menus: MenusUi,
+    actions: MenusActions,
+    account: ListsAccountUi,
+    list: LazyListState,
+) {
+    // Jours passés de la semaine en cours : repliés par défaut, et de nouveau après un changement de semaine.
+    var showsPast by rememberSaveable(menus.week.toString()) { mutableStateOf(false) }
+    LazyColumn(
+        Modifier.fillMaxSize().testTag(TAG_MENUS_WEEK),
+        state = list,
+        contentPadding =
+            PaddingValues(start = TicketDimens.spaceM, end = TicketDimens.spaceM, bottom = TicketDimens.spaceM),
+        verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
+    ) {
+        notices(menus, actions.onRetry)
+        invitations(menus, actions)
+        when {
+            menus.signedOut -> {
+                item(key = "signedOut") { MenusSignedOut(MENUS_SIGNED_OUT, account) }
+            }
 
-                    menus.error == null -> {
-                        item(key = "loading") { MenusLoading() }
-                    }
-                }
+            menus.calendar != null -> {
+                week(menus, actions, showsPast, onTogglePast = { showsPast = !showsPast })
+                batches(menus, actions)
+            }
+
+            // Calendrier choisi introuvable : on attend la relecture, sans inviter à en créer un de plus.
+            menus.hasSnapshot && menus.snapshot.calendars.isEmpty() -> {
+                item(key = "empty") { MenusEmptyState(actions.onCreate, actions.onAgents) }
+            }
+
+            menus.error == null -> {
+                item(key = "loading") { MenusLoading() }
             }
         }
     }
@@ -226,18 +246,15 @@ private fun LazyListScope.batches(
 private fun MenusTopBar(
     menus: MenusUi,
     actions: MenusActions,
+    chrome: RootChrome,
 ) {
     TopAppBar(
         colors = kitchenBarColors(),
         title = { Text("Mes menus", style = Kitchen.Type.dishName) },
-        navigationIcon = { BackButton(actions.onBack) },
         actions = {
-            // Accès provisoire : le carnet aura son onglet, comme sur iOS (PR D).
-            if (menus.calendar != null) {
-                IconButton(onClick = actions.onRecipes, modifier = Modifier.testTag(TAG_MENUS_RECIPES)) {
-                    Icon(KitchenIcons.recipes, contentDescription = "Carnet de recettes")
-                }
-            }
+            RootChromeActions(chrome)
+            // Sans compte, ces actions échoueraient toutes.
+            if (menus.signedOut) return@TopAppBar
             var expanded by remember { mutableStateOf(false) }
             val choose = { action: () -> Unit ->
                 {
@@ -304,9 +321,12 @@ internal fun Notice(text: String) {
     )
 }
 
+private const val MENUS_SIGNED_OUT =
+    "Connectez-vous avec votre adresse e-mail pour créer un calendrier, puis laissez votre agent y proposer des " +
+        "recettes."
+
 internal const val TAG_MENUS_LOADING = "menusLoading"
 
 internal const val TAG_MENUS_WEEK = "menusWeek"
-internal const val TAG_MENUS_RECIPES = "menusRecipes"
 internal const val TAG_MENUS_ACTIONS = "menusActions"
 internal const val TAG_MENUS_SHOPPING = "menusShopping"

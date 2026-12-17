@@ -34,6 +34,7 @@ import fr.parcourses.feature.lists.ListDetailUiState
 import fr.parcourses.feature.lists.ListsAccountUi
 import fr.parcourses.feature.lists.ListsScreen
 import fr.parcourses.feature.lists.ListsUiState
+import fr.parcourses.feature.lists.RootChrome
 import fr.parcourses.feature.shopping.RouteKnowledge
 import fr.parcourses.feature.shopping.ShoppingActions
 import fr.parcourses.feature.shopping.ShoppingRow
@@ -259,7 +260,7 @@ class ScreenshotTest {
     @Test
     fun homeLight() =
         capture("home-light") {
-            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onMenus = {}, home = withMenus)
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = withMenus)
         }
 
     @Test
@@ -267,28 +268,28 @@ class ScreenshotTest {
         capture(
             "home-dark",
             dark = true,
-        ) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onMenus = {}, home = withMenus) }
+        ) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = withMenus) }
 
     @Test
     fun homeLarge() =
         capture(
             "home-200",
             fontScale = 2f,
-        ) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onMenus = {}, home = withMenus) }
+        ) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = withMenus) }
 
     /** Petit écran (360 dp), police un peu agrandie : les boutons ne coupent aucun mot. */
     @Test
     @Config(qualifiers = "w360dp-h780dp-xxhdpi")
     fun homeNarrow() =
         capture("home-360", fontScale = 1f) {
-            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onMenus = {}, home = withMenus)
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = withMenus)
         }
 
     @Test
     @Config(qualifiers = "w360dp-h780dp-xxhdpi")
     fun homeNarrowEnlarged() =
         capture("home-360-130", fontScale = 1.3f) {
-            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onMenus = {}, home = withMenus)
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = withMenus)
         }
 
     /** Un plat de demain à lancer ce soir (#225) : bandeau en tête, et rien de prévu aujourd'hui. */
@@ -312,7 +313,7 @@ class ScreenshotTest {
         )
 
     @Composable
-    private fun HomeStart() = ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onMenus = {}, home = startingToday)
+    private fun HomeStart() = ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = startingToday)
 
     @Test
     fun homeStartLight() = capture("home-start-light") { HomeStart() }
@@ -459,19 +460,43 @@ class ScreenshotTest {
     fun listsAccountLight() =
         capture(
             "lists-account-light",
-        ) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus, onAbout = {}, account = signedIn) }
+        ) {
+            ListsScreen(
+                lists,
+                {},
+                {},
+                { _, _ -> },
+                {},
+                {},
+                home = noMenus,
+                chrome = RootChrome(signedIn, onAbout = {}),
+            )
+        }
 
     @Test
     fun listsAccountDark() =
         capture("lists-account-dark", dark = true) {
-            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus, onAbout = {}, account = signedIn)
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus, chrome = RootChrome(signedIn, onAbout = {}))
         }
 
     @Test
     fun listsSignInLight() =
         capture("lists-sign-in-light") {
-            ListsScreen(lists, {
-            }, {}, { _, _ -> }, {}, {}, home = noMenus, onAbout = {}, account = ListsAccountUi(AccountEntry.SignIn))
+            ListsScreen(
+                lists,
+                {
+                },
+                {},
+                { _, _ -> },
+                {},
+                {},
+                home = noMenus,
+                chrome =
+                    RootChrome(
+                        ListsAccountUi(AccountEntry.SignIn),
+                        onAbout = {},
+                    ),
+            )
         }
 
     // À propos d'un compte e-mail : ni compte ni « Vos données », qui sont dans l'écran Compte.
