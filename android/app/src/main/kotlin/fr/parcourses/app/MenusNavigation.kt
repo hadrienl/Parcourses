@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.feature.lists.MenuWeek
 import java.time.LocalDate
 
@@ -60,14 +61,19 @@ internal fun CookingRecipe(
             gone = true
         }
     }
-    if (gone) {
+    if (gone) RecipeGoneDialog { gone = false }
+}
+
+/** Recette ouverte, puis retirée du calendrier ailleurs : la feuille se ferme, ce message dit pourquoi. */
+@Composable
+internal fun RecipeGoneDialog(onClose: () -> Unit) =
+    KitchenTheme {
         AlertDialog(
-            onDismissRequest = { gone = false },
+            onDismissRequest = onClose,
             title = { Text(stringResource(R.string.recipe_gone_title)) },
             text = { Text(stringResource(R.string.recipe_gone_text)) },
             confirmButton = {
-                TextButton(onClick = { gone = false }) { Text(stringResource(R.string.recipe_timer_stopped_ok)) }
+                TextButton(onClick = onClose) { Text(stringResource(R.string.recipe_timer_stopped_ok)) }
             },
         )
     }
-}
