@@ -107,6 +107,8 @@ fun ParcoursesNavHost(
             RecipeDetailSheet(entry, menus.progress) { cooking = null }
         }
     }
+    // Après la recette et l'écran Menus : la dernière fenêtre ouverte passe au-dessus.
+    StoppedTimersDialog(menus)
     // Clé de session illisible : pastille sur À propos, qui propose de réinitialiser la session (#51).
     val sessionStuckFlow = remember(container) { container.sessionMaintenance?.isSessionStorageStuck ?: NotStuck }
 

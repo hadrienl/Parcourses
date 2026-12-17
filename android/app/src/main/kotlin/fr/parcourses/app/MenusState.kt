@@ -13,6 +13,7 @@ import fr.parcourses.core.model.MenuRecipe
 import fr.parcourses.core.model.MenuSnapshot
 import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.model.RecipeTimes
+import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -111,6 +112,7 @@ internal class MenusState(
     private val gateway: RemoteGateway?,
     private val cache: SharedPreferences,
     private val prepareList: suspend (String) -> Unit,
+    notifications: RecipeStepNotifying? = null,
     private val scheduleReminders: (List<RecipeStart.Entry>) -> Unit = {},
     private val preparePhotos: suspend (List<MenuEntry>) -> Unit = {},
     /** Lecture et écriture du cache des menus, JSON compris : jamais sur le fil principal. */
@@ -143,6 +145,9 @@ internal class MenusState(
     var members by mutableStateOf(emptyList<JsonObject>())
     private var accountId = ""
 
+    /** Minuteurs arrêtés par une modification du calendrier (#229), affichés jusqu'à leur lecture. */
+    var stoppedTimers by mutableStateOf(emptyList<RecipeStoppedTimer>())
+
     /** Photos de l'instantané affiché décodées : sinon l'accueil montre l'illustration d'attente. */
     var photosReady by mutableStateOf(false)
         private set
@@ -163,7 +168,7 @@ internal class MenusState(
         get() = snapshot.rows("entries").mapNotNull { RecipeStart.Entry.of(it) }
 
     /** Coches des recettes en cuisine (#184), rangées par compte avec le cache. */
-    val progress = RecipeProgressStore(cache, { accountId })
+    val progress = RecipeProgressStore(cache, { accountId }, notifications = notifications)
     val endpoint: String? get() = gateway?.menusEndpoint
     val calendars
         get() = snapshot.rows("calendars")
@@ -217,27 +222,7 @@ internal class MenusState(
         }
         try {
             val id = gateway.currentAccountId().toString()
-            // Cache lu avant de changer de compte : une relecture annulée pendant la lecture ne perd rien.
-            val cached = if (id == accountId) null else readCache(id)
-            // Une autre relecture a pu aboutir entre-temps : son instantané est plus récent que le cache.
-            if (cached != null && id != accountId) {
-                accountId = id
-                // Autre compte : tout est reprogrammé. Le même compte reconnecté après une purge a un état neuf
-                // (voir `rememberMenusState`), donc tout est reprogrammé aussi.
-                scheduledReminders = null
-                // Affiché sans attendre : une relecture annulée ensuite (compte qui se charge) ne perd pas le cache.
-                photosReady = false
-                snapshot = cached
-                hasSnapshot = cached.isNotEmpty()
-                awaitedId = null
-                selectedId = calendars.firstOrNull()?.text("id").orEmpty()
-            }
-            // Repris ici si la relecture précédente a été annulée avant la fin.
-            if (!photosReady) {
-                refreshCooked()
-                prepareNearPhotos(snapshot)
-                photosReady = true
-            }
+            showAccount(id)
             val asked = awaitedId
             val received = gateway.menusRequest("snapshot", buildJsonObject {})
             prepareNearPhotos(received)
@@ -247,17 +232,65 @@ internal class MenusState(
             hasSnapshot = true
             text?.let { cache.edit().putString(id, it).apply() }
             // Calendrier complet reçu : les repas supprimés perdent leurs coches.
-            progress.prune(snapshot.rows("entries").map { it.text("id") }.toSet())
+            val entries = snapshot.rows("entries").associateBy { it.text("id") }
+            val revisions = entries.mapValues { (_, entry) -> entry.text("revision").toLongOrNull() ?: 1L }
+            // Parts ou date changées : le minuteur d'une étape inchangée continue, les autres sont arrêtés et annoncés.
+            val steps = entries.mapValues { (_, entry) -> RecipeView(entry).steps }
+            stoppedTimers += progress.prune(revisions.keys, revisions, steps)
             refreshCooked()
             scheduleIfChanged()
             offline = false
             if (error == UNAVAILABLE) error = null
         } catch (e: CancellationException) {
             throw e
+        } catch (_: RemoteError.Network) {
+            showStoredAccount()
+            markOffline()
         } catch (_: Exception) {
-            offline = true
-            // Relu toutes les 3 s : l'erreur déjà affichée n'est ni remplacée, ni signalée de nouveau.
-            if (calendars.isEmpty() && error == null) error = UNAVAILABLE
+            markOffline()
+        }
+    }
+
+    /** Sans réseau, le compte gardé sur l'appareil retrouve ses menus et ses minuteurs (#229). */
+    private suspend fun showStoredAccount() {
+        try {
+            gateway?.storedSessionAccount()?.let { showAccount(it.accountId.toString()) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Compte local illisible ou photo en échec : l'app reste hors ligne avec ce qui est déjà affiché.
+        }
+    }
+
+    private fun markOffline() {
+        offline = true
+        // Relu toutes les 3 s : l'erreur déjà affichée n'est ni remplacée, ni signalée de nouveau.
+        if (calendars.isEmpty() && error == null) error = UNAVAILABLE
+    }
+
+    /** Affiche le cache du compte [id] s'il n'est pas déjà affiché, puis prépare ses photos. */
+    private suspend fun showAccount(id: String) {
+        // Cache lu avant de changer de compte : une relecture annulée pendant la lecture ne perd rien.
+        val cached = if (id == accountId) null else readCache(id)
+        // Une autre relecture a pu aboutir entre-temps : son instantané est plus récent que le cache.
+        if (cached != null && id != accountId) {
+            accountId = id
+            stoppedTimers = emptyList()
+            // Autre compte : tout est reprogrammé. Le même compte reconnecté après une purge a un état neuf
+            // (voir `rememberMenusState`), donc tout est reprogrammé aussi.
+            scheduledReminders = null
+            // Affiché sans attendre : une relecture annulée ensuite (compte qui se charge) ne perd pas le cache.
+            photosReady = false
+            snapshot = cached
+            hasSnapshot = cached.isNotEmpty()
+            awaitedId = null
+            selectedId = calendars.firstOrNull()?.text("id").orEmpty()
+        }
+        // Repris ici si la relecture précédente a été annulée avant la fin.
+        if (!photosReady) {
+            refreshCooked()
+            prepareNearPhotos(snapshot)
+            photosReady = true
         }
     }
 

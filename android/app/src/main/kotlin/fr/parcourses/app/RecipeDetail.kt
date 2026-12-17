@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -89,6 +90,8 @@ internal fun recipeStepTag(index: Int) = "recipe_step_$index"
 
 /** Durée du bandeau « Coches effacées · Annuler » (conception §4.2). */
 private const val UNDO_MILLIS = 5_000L
+
+private val TIMER_PADDING = Modifier.padding(horizontal = TicketDimens.spaceXs)
 
 private val UNITS =
     mapOf("GRM" to "g", "KGM" to "kg", "MLT" to "ml", "CLT" to "cl", "LTR" to "l", "C62" to "pièce(s)")
@@ -153,20 +156,30 @@ internal class RecipeCooking(
 ) {
     // Ouvrir la recette relit les coches ; une revision différente les efface.
     var progress by mutableStateOf(
-        store?.progressFor(recipe.entryId, recipe.revision) ?: RecipeProgress(recipe.entryId, recipe.revision),
+        store?.progressFor(recipe.entryId, recipe.revision, recipe.steps)
+            ?: RecipeProgress(recipe.entryId, recipe.revision),
     )
         private set
 
     val current get() = progress.currentStepIndex(recipe.steps.size)
     val finished get() = progress.isFinished(recipe.steps.size)
+    val timersNotify get() = store?.supportsTimerNotifications == true
 
     fun toggleIngredient(index: Int) {
         store?.let { progress = it.toggleIngredient(recipe.entryId, recipe.revision, index) }
     }
 
     /** Coche ou décoche une étape ; rend la ligne à montrer ensuite (nouvelle étape en cours ou carte de fin). */
-    fun toggleStep(index: Int): Int {
-        store?.let { progress = it.toggleStep(recipe.entryId, recipe.revision, index) }
+    fun toggleStep(
+        index: Int,
+        notificationBody: String,
+    ): Int {
+        val step = recipe.steps.getOrNull(index).orEmpty()
+        val duration = RecipeStepDuration.seconds(null, step)
+        store?.let {
+            progress =
+                it.toggleStep(recipe.entryId, recipe.revision, index, duration, recipe.name, notificationBody, step)
+        }
         return current?.let(recipe::stepItemIndex) ?: recipe.finishItemIndex()
     }
 
@@ -224,8 +237,10 @@ internal fun RecipeDetail(
             }
         }
     }
+    val resources = LocalResources.current
     val toggleStep: (Int) -> Unit = { index ->
-        val target = cooking.toggleStep(index)
+        val body = resources.getString(R.string.recipe_timer_notification_body, index + 1, recipe.steps[index])
+        val target = cooking.toggleStep(index, body)
         scope.launch { listState.bringIntoView(target, reducedMotion) }
     }
 
@@ -233,6 +248,9 @@ internal fun RecipeDetail(
         Column {
             RecipeHeader(recipe, cooking.progress, enabled, restart, close)
             HorizontalDivider()
+            if (cookingStore?.supportsTimerNotifications == true) {
+                RecipeTimerNotificationControls(cooking.progress.stepTimers.values)
+            }
             RecipeList(recipe, cooking, enabled, listState, toggleStep, restart, highlighted, lead)
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(TicketDimens.spaceM))
@@ -261,6 +279,7 @@ private fun RecipeList(
     val stepsA11y = stringResource(R.string.recipe_steps_heading_a11y, progress.checkedSteps.size, recipe.steps.size)
     val ingredientsTitle = stringResource(R.string.recipe_ingredients)
     val stepsTitle = stringResource(R.string.recipe_steps)
+    val alertsOff = cooking.timersNotify && !stepAlertsEnabled()
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
@@ -286,15 +305,20 @@ private fun RecipeList(
         if (recipe.steps.isEmpty()) item(key = "none") { Text(stringResource(R.string.recipe_no_steps)) }
         recipe.steps.forEachIndexed { index, text ->
             item(key = "s$index") {
-                StepRow(
-                    number = index + 1,
-                    total = recipe.steps.size,
-                    text = text,
-                    done = enabled && index in progress.checkedSteps,
-                    current = enabled && index == cooking.current,
-                    onToggle = if (enabled) ({ toggleStep(index) }) else null,
-                    modifier = Modifier.testTag(recipeStepTag(index)),
-                )
+                Column {
+                    StepRow(
+                        number = index + 1,
+                        total = recipe.steps.size,
+                        text = text,
+                        done = enabled && index in progress.checkedSteps,
+                        current = enabled && index == cooking.current,
+                        onToggle = if (enabled) ({ toggleStep(index) }) else null,
+                        modifier = Modifier.testTag(recipeStepTag(index)),
+                    )
+                    progress.stepTimers[index]?.takeIf { enabled }?.let { timer ->
+                        RecipeStepTimerBar(timer, index + 1, TIMER_PADDING, alertsOff)
+                    }
+                }
             }
         }
         if (enabled && cooking.finished) item(key = "finished") { FinishedCard(restart) }

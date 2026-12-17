@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -19,6 +20,7 @@ import fr.parcourses.core.model.MenuInvitation
 import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
+import fr.parcourses.core.network.StoredSessionAccount
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
@@ -81,7 +83,15 @@ class MenusStateTest {
         val answers = mutableMapOf<String, JsonObject>()
         var onDone: (String) -> Unit = {}
 
-        override suspend fun currentAccountId(): Uuid = account
+        /** Compte gardé sur l'appareil (#229) : lu quand le serveur ne peut pas confirmer la session. */
+        var stored: StoredSessionAccount? = null
+
+        override suspend fun currentAccountId(): Uuid {
+            if (isOffline && stored != null) throw RemoteError.Network()
+            return account
+        }
+
+        override suspend fun storedSessionAccount(): StoredSessionAccount? = stored
 
         override suspend fun menusRequest(
             action: String,
@@ -197,6 +207,101 @@ class MenusStateTest {
             assertEquals(listOf("e1"), state.entries.map { it.id })
             assertEquals("cal", state.selectedId)
             assertTrue(state.photosReady)
+        }
+
+    /** App rouverte sans réseau, session non confirmée : les menus du compte gardé et leur minuteur reviennent. */
+    @Test
+    fun reopeningOfflineShowsTheStoredAccountAndItsTimer() =
+        runBlocking {
+            gateway.snapshot = meal(revision = 1, servings = 2, step = "Enfourner 45 min.")
+            val online = MenusState(gateway, preferences(), {})
+            online.reload()
+            RecipeCooking(RecipeView(online.entryJson("e1")!!), online.progress).toggleStep(0, "Étape 1 terminée")
+            gateway.isOffline = true
+            gateway.stored = StoredSessionAccount(gateway.account, email = null)
+            val state = MenusState(gateway, preferences(), {})
+            repeat(2) { state.reload() }
+            assertTrue(state.offline)
+            assertTrue(state.hasSnapshot)
+            assertEquals(listOf("e1"), state.entries.map { it.id })
+            assertEquals("cal", state.selectedId)
+            assertEquals(0, state.errorCount)
+            assertEquals(
+                setOf(0),
+                state.progress
+                    .progressFor("e1", 1)
+                    .stepTimers.keys,
+            )
+        }
+
+    /** Hors ligne, une photo en échec ne sort pas de la relecture : elle fermerait l'app. Une annulation, si. */
+    @Test
+    fun aFailureWhileShowingTheStoredAccountStaysOffline() =
+        runBlocking {
+            MenusState(gateway, preferences(), {}).reload()
+            gateway.isOffline = true
+            gateway.stored = StoredSessionAccount(gateway.account, email = null)
+            val state = MenusState(gateway, preferences(), {}, preparePhotos = { error("photo illisible") })
+            state.reload()
+            assertTrue(state.offline)
+            assertEquals(listOf("e1"), state.entries.map { it.id })
+
+            val started = CompletableDeferred<Unit>()
+            val cancelled =
+                MenusState(
+                    gateway,
+                    preferences(),
+                    {},
+                    preparePhotos = {
+                        started.complete(Unit)
+                        awaitCancellation()
+                    },
+                )
+            val reading = launch { cancelled.reload() }
+            started.await()
+            reading.cancelAndJoin()
+            assertFalse(cancelled.offline)
+        }
+
+    private fun meal(
+        revision: Int,
+        servings: Int,
+        step: String,
+    ) = json(
+        """{"calendars":[{"id":"cal","name":"Menus","role":"owner"}],"entries":[{"id":"e1","calendar_id":"cal",
+        "date":"$tomorrow","position":0,"servings":$servings,"revision":$revision,"recipe":{"name":"Gâteau",
+        "recipeIngredient":[],"recipeInstructions":[{"text":"$step"}]}}]}""",
+    )
+
+    /** Un proche change les parts pendant la cuisson, puis l'étape elle-même (#229). */
+    @Test
+    fun changingServingsKeepsTheTimerAndChangingTheStepAnnouncesItsEnd() =
+        runBlocking {
+            preferences().edit().clear().commit()
+            gateway.snapshot = meal(revision = 1, servings = 2, step = "Enfourner 45 min.")
+            val state = MenusState(gateway, preferences(), {})
+            state.reload()
+            RecipeCooking(RecipeView(state.entryJson("e1")!!), state.progress).toggleStep(0, "Étape 1 terminée")
+            val timer =
+                state.progress
+                    .progressFor("e1", 1)
+                    .stepTimers
+                    .getValue(0)
+
+            gateway.snapshot = meal(revision = 2, servings = 4, step = "Enfourner 45 min.")
+            state.reload()
+            assertEquals(emptyList<RecipeStoppedTimer>(), state.stoppedTimers)
+            val reopened = RecipeCooking(RecipeView(state.entryJson("e1")!!), state.progress)
+            assertEquals(mapOf(0 to timer), reopened.progress.stepTimers)
+
+            gateway.snapshot = meal(revision = 3, servings = 4, step = "Enfourner 50 min.")
+            state.reload()
+            assertEquals(listOf(RecipeStoppedTimer(timer.id, "Gâteau", 1, removed = false)), state.stoppedTimers)
+            rule.setContent { StoppedTimersDialog(state) }
+            rule.onNodeWithText("Minuteur arrêté").assertIsDisplayed()
+            rule.onNodeWithText("Gâteau, étape 1 : cette étape a été modifiée.").assertIsDisplayed()
+            rule.onNodeWithText("OK").performClick()
+            assertEquals(emptyList<RecipeStoppedTimer>(), state.stoppedTimers)
         }
 
     /** Le cache est lu hors du fil principal : annulée pendant cette lecture, la relecture suivante le retrouve. */

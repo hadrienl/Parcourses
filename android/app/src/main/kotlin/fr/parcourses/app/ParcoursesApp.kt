@@ -38,6 +38,7 @@ open class ParcoursesApp :
     override fun onCreate() {
         super.onCreate()
         container.start(appScope)
+        RecipeStepNotifications(this).rearmFuture()
         // Canal temps réel du partage (#87 §6.6) : ouvert au premier plan de l'app, fermé en arrière-plan.
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {

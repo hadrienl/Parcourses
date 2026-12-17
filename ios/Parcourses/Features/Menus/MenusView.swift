@@ -529,7 +529,7 @@ extension View {
     ) {
       if let entry = entry() {
         // Vue neuve pour un autre plat : ses coches et son défilement repartent de zéro.
-        content(entry).id(entry.id)
+        content(entry).id(entry.id).stoppedTimersBanner(model)
       }
     }
   }

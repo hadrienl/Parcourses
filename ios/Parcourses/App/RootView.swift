@@ -111,6 +111,7 @@ struct RootView: View {
         AccountTab(isActive: navigation.tab == .account)
       }
     }
+    .stoppedTimersBanner(menus)
     // Onglet choisi à l'accent « Marché » ; les écrans « ticket » (liste, invitations) reprennent le leur.
     .tint(Kitchen.accent)
     .environment(navigation)

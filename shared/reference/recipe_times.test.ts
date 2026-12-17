@@ -8,4 +8,5 @@ runVectors("RecipeTimes", new URL("../test-vectors/recipe-times/", import.meta.u
   recipeTimes: times.recipeTimesVector,
   startsToday: times.startsToday,
   startReminders: times.startReminders,
+  stepDuration: times.stepDuration,
 });

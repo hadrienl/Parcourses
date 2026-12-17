@@ -139,6 +139,7 @@ internal fun rememberMenusState(
             gateway,
             context.getSharedPreferences("menus", 0),
             prepareList,
+            RecipeStepNotifications(app),
             scheduleReminders = { entries -> RecipeStartReminders.schedule(app, entries) },
             preparePhotos = { entries ->
                 withContext(Dispatchers.Default) {

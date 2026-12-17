@@ -27,6 +27,7 @@ struct LocalDataPurge {
   private let keychain: any SecureStore
   private let defaults: UserDefaults
   private let urlCache: URLCache
+  private let timers: any RecipeStepNotifying
   private let seedSource: @MainActor () throws -> CategorySeed
   private let injectedFailure: @MainActor (Step) throws -> Void
 
@@ -34,12 +35,14 @@ struct LocalDataPurge {
   init(
     container: ModelContainer, keychain: any SecureStore = KeychainStore(), defaults: UserDefaults = .standard,
     urlCache: URLCache = .shared, seedSource: @escaping @MainActor () throws -> CategorySeed = CategorySeed.bundled,
+    timers: any RecipeStepNotifying = RecipeStepNotifications.shared,
     injectedFailure: @escaping @MainActor (Step) throws -> Void = { _ in }
   ) {
     self.container = container
     self.keychain = keychain
     self.defaults = defaults
     self.urlCache = urlCache
+    self.timers = timers
     self.seedSource = seedSource
     self.injectedFailure = injectedFailure
   }
@@ -93,6 +96,10 @@ struct LocalDataPurge {
       UserDefaultsAttestationStateStore(defaults: defaults).clear()
       UserDefaultsActivityDismissals.forget(in: defaults)
       for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.") {
+        let prefix = "menus.progress."
+        if key.hasPrefix(prefix), let account = UUID(uuidString: String(key.dropFirst(prefix.count))) {
+          RecipeProgressStore(accountId: account, defaults: defaults, notifications: timers).cancelAllTimers()
+        }
         defaults.removeObject(forKey: key)
       }
       urlCache.removeAllCachedResponses()

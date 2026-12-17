@@ -37,7 +37,8 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
   }
 
   private func entry(
-    id: UUID = UUID(), revision: Int? = 1, ingredients: Int = 3, steps: Int = 3
+    id: UUID = UUID(), revision: Int? = 1, ingredients: Int = 3, steps: Int = 3,
+    instructions: [String]? = nil
   ) -> MenuEntry {
     MenuEntry(
       id: id, calendarId: UUID(), date: "2026-12-09", position: 0, servings: 2,
@@ -46,7 +47,7 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
         recipeIngredient: (0..<ingredients).map {
           MenuIngredient(name: "Ingrédient \($0)", value: 100, unitCode: "GRM")
         },
-        recipeInstructions: (0..<steps).map { MenuStep(text: "Étape \($0)") }),
+        recipeInstructions: (instructions ?? (0..<steps).map { "Étape \($0)" }).map(MenuStep.init(text:))),
       ready: false, shoppingOutdated: false, revision: revision)
   }
 
@@ -142,6 +143,138 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     #expect(reopened.currentStepIndex(stepCount: 3) == 1)
   }
 
+  @Test func timersSurviveReopenAndCancelIndependently() throws {
+    let sink = StepNotificationSpy()
+    let start = Date(timeIntervalSince1970: 1_000)
+    let meal = entry(instructions: ["Enfourner 45 min", "Laisser reposer 10 min", "Servir"])
+    func open(at time: Date) -> RecipeProgressStore {
+      RecipeProgressStore(accountId: account, defaults: defaults, now: { time }, notifications: sink)
+    }
+
+    let baking = try #require(open(at: start).toggleStep(0, in: meal).stepTimers?[0])
+    let later = open(at: start.addingTimeInterval(60))
+    let resting = try #require(later.toggleStep(1, in: meal).stepTimers?[1])
+    let resumed = later.progress(for: meal)
+    #expect(resumed.stepTimers?[0] == baking)
+    #expect(resumed.stepTimers?[1] == resting)
+    #expect(baking.remainingSeconds(at: resting.endsAt) == 2_040)
+    #expect(sink.pending == Set([baking.id, resting.id]))
+
+    #expect(later.toggleStep(1, in: meal).stepTimers == [0: baking])
+    #expect(sink.pending == [baking.id])
+    let replacement = try #require(later.toggleStep(1, in: meal).stepTimers?[1])
+    #expect(replacement.id != resting.id)
+    #expect(later.toggleStep(2, in: meal).checkedSteps == [0, 1, 2])
+
+    let checks = later.reset(meal)
+    #expect(later.progress(for: meal).stepTimers == nil)
+    #expect(sink.pending.isEmpty)
+    later.restore(checks)
+    #expect(later.progress(for: meal).checkedSteps == [0, 1, 2])
+    #expect(later.progress(for: meal).stepTimers == nil)
+    #expect(sink.pending.isEmpty)
+  }
+
+  /// Parts ou date changées par un proche (#229) : le minuteur d'une étape inchangée continue, avec sa coche.
+  @Test func modifiedMealKeepsTheTimersOfUnchangedSteps() throws {
+    let sink = StepNotificationSpy()
+    let start = Date(timeIntervalSince1970: 1_000)
+    let store = RecipeProgressStore(accountId: account, defaults: defaults, now: { start }, notifications: sink)
+    let id = UUID()
+    let steps = ["Enfourner 45 min.", "Laisser reposer 10 min.", "Servir."]
+    let meal = entry(id: id, instructions: steps)
+    store.toggleIngredient(0, in: meal)
+    store.toggleStep(2, in: meal)
+    let baking = try #require(store.toggleStep(0, in: meal).stepTimers?[0])
+    let resting = try #require(store.toggleStep(1, in: meal).stepTimers?[1])
+
+    #expect(store.prune(keeping: [id], revisions: [id: 2], steps: [id: steps]).isEmpty)
+    let moved = store.progress(for: entry(id: id, revision: 2, instructions: steps))
+    #expect(moved.stepTimers == [0: baking, 1: resting])
+    #expect(moved.checkedSteps == [0, 1])
+    #expect(moved.checkedIngredients.isEmpty)
+    #expect(sink.pending == [baking.id, resting.id])
+
+    let edited = [steps[0], "Laisser reposer 20 min.", steps[2]]
+    #expect(
+      store.prune(keeping: [id], revisions: [id: 3], steps: [id: edited]) == [
+        RecipeStoppedTimer(id: resting.id, recipe: meal.recipe.name, stepNumber: 2, removed: false)
+      ])
+    #expect(sink.pending == [baking.id])
+
+    #expect(
+      store.prune(keeping: []) == [
+        RecipeStoppedTimer(id: baking.id, recipe: meal.recipe.name, stepNumber: 1, removed: true)
+      ])
+    #expect(sink.pending.isEmpty)
+    #expect(defaults.data(forKey: RecipeProgressStore.key(accountId: account)) == nil)
+  }
+
+  /// Recette ouverte avant tout nettoyage : même règle que `prune`.
+  @Test func openingAModifiedMealKeepsOnlyTheTimersOfUnchangedSteps() throws {
+    let sink = StepNotificationSpy()
+    let store = RecipeProgressStore(accountId: account, defaults: defaults, notifications: sink)
+    let id = UUID()
+    let meal = entry(id: id, instructions: ["Cuire 1 min", "Reposer 1 min"])
+    let kept = try #require(store.toggleStep(0, in: meal).stepTimers?[0])
+    store.toggleStep(1, in: meal)
+    let opened = store.progress(for: entry(id: id, revision: 2, instructions: ["Cuire 1 min"]))
+    #expect(opened.stepTimers?.mapValues(\.id) == [0: kept.id])
+    #expect(sink.pending == [kept.id])
+  }
+
+  /// Un minuteur déjà terminé n'est pas annoncé comme arrêté ; seuls les minuteurs à venir sont reprogrammés.
+  @Test func expiredTimersAreNeitherAnnouncedNorRearmed() throws {
+    let sink = StepNotificationSpy()
+    let start = Date(timeIntervalSince1970: 1_000)
+    let meal = entry(instructions: ["Cuire 1 min", "Reposer 10 min"])
+    let first = RecipeProgressStore(accountId: account, defaults: defaults, now: { start }, notifications: sink)
+    first.toggleStep(0, in: meal)
+    let resting = try #require(first.toggleStep(1, in: meal).stepTimers?[1])
+    sink.forget()
+    let later = RecipeProgressStore(
+      accountId: account, defaults: defaults, now: { start.addingTimeInterval(120) }, notifications: sink)
+    later.rearmFuture()
+    #expect(sink.pending == [resting.id])
+    #expect(later.prune(keeping: []).map(\.id) == [resting.id])
+  }
+
+  /// Minuteur lancé notifications refusées, app arrêtée, accord donné dans les réglages : la recette rouverte le
+  /// programme, sans avoir vu elle-même le refus.
+  @Test func reopeningAfterPermissionIsGrantedSchedulesTheRunningTimer() async throws {
+    let sink = StepNotificationSpy()
+    let meal = entry(instructions: ["Enfourner 45 min"])
+    let timer = try #require(
+      RecipeProgressStore(accountId: account, defaults: defaults, notifications: sink)
+        .toggleStep(0, in: meal).stepTimers?[0])
+    sink.forget()
+    sink.isOff = true
+    let reopened = RecipeProgressStore(accountId: account, defaults: defaults, notifications: sink)
+    #expect(await reopened.refreshAlerts())
+    #expect(sink.pending.isEmpty)
+    sink.isOff = false
+    #expect(await !reopened.refreshAlerts())
+    #expect(sink.pending == [timer.id])
+  }
+
+  /// Déconnexion ou suppression du compte : les alertes programmées partent avec les coches, pour tous les comptes.
+  @Test func accountPurgeCancelsEveryTimer() throws {
+    let sink = StepNotificationSpy()
+    let other = UUID()
+    for id in [account, other] {
+      RecipeProgressStore(accountId: id, defaults: defaults, notifications: sink)
+        .toggleStep(0, in: entry(instructions: ["Enfourner 45 min"]))
+    }
+    #expect(sink.pending.count == 2)
+    try LocalDataPurge(
+      container: try PersistenceStack.makeContainer(storage: .inMemory), keychain: MemorySecureStore(),
+      defaults: defaults, urlCache: URLCache(memoryCapacity: 1 << 20, diskCapacity: 0), timers: sink
+    ).run()
+    #expect(sink.pending.isEmpty)
+    #expect(defaults.data(forKey: RecipeProgressStore.key(accountId: account)) == nil)
+    #expect(defaults.data(forKey: RecipeProgressStore.key(accountId: other)) == nil)
+  }
+
   @Test func checksBelongToTheMealNotTheRecipe() {
     let monday = entry()
     let tuesday = entry()
@@ -217,5 +350,23 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     #expect(!RecipeDetail.keepsScreenOn(mode: .cooking, isActive: false, isFinished: false))
     #expect(!RecipeDetail.keepsScreenOn(mode: .cooking, isActive: true, isFinished: true))
     #expect(!RecipeDetail.keepsScreenOn(mode: .shopping, isActive: true, isFinished: false))
+  }
+}
+
+@MainActor final class StepNotificationSpy: RecipeStepNotifying {
+  private(set) var pending = Set<UUID>()
+
+  var isOff = false
+
+  func alertsOff() async -> Bool { isOff }
+
+  func forget() { pending = [] }
+
+  func schedule(_ timer: RecipeStepTimer) {
+    pending.insert(timer.id)
+  }
+
+  func cancel(_ ids: [UUID]) {
+    pending.subtract(ids)
   }
 }
