@@ -4,14 +4,19 @@ import android.app.Application
 import android.graphics.Insets
 import android.view.View
 import android.view.WindowInsets
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEqualTo
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
@@ -21,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
@@ -159,6 +165,53 @@ class RecipeBookTest {
         card("r25").assertIsDisplayed()
         rule.onNodeWithTag(TAG_RECIPE_BOOK_SEARCH).performTextInput("r")
         card("r10").assertIsDisplayed()
+    }
+
+    /** Deux colonnes, puis quatre : la rangée de même numéro contient d'autres recettes. */
+    @Test
+    @Config(qualifiers = "w1000dp-h400dp")
+    fun theFirstRecipeStaysWhenTheNumberOfColumnsChanges() {
+        val restoration = StateRestorationTester(rule)
+        var width = 360.dp
+        ui = longBook
+        restoration.setContent {
+            // Largeur relue à la recréation seulement, comme à la rotation.
+            val shown = remember { width }
+            ParcoursesTheme { Box(Modifier.width(shown)) { RecipeBook(ui, onBack = {}, onOpen = {}) } }
+        }
+        filter(RecipeBookFilter.All).performClick()
+        rule.onNodeWithTag(TAG_RECIPE_BOOK).performScrollToIndex(6)
+        card("r20").assertIsDisplayed()
+        width = 1000.dp
+        restoration.emulateSavedInstanceStateRestore()
+        card("r20").assertIsDisplayed()
+        width = 360.dp
+        restoration.emulateSavedInstanceStateRestore()
+        // Retour à la même rangée, pas à celle de « r18 », première de la sienne à quatre colonnes.
+        card("r20").assertIsDisplayed()
+        card("r18").assertIsNotDisplayed()
+    }
+
+    /** Les coches se lisent après les menus : la grille « Déjà cuisinées » attend, elle ne paraît pas vide. */
+    @Test
+    fun cookedRecipesKeepTheirPositionWhileTheirChecksAreRead() {
+        val restoration = StateRestorationTester(rule)
+        val cooked =
+            longBook.copy(
+                cooked =
+                    longBook.snapshot.entries
+                        .map { it.id }
+                        .toSet(),
+            )
+        ui = cooked
+        restoration.setContent { ParcoursesTheme { RecipeBook(ui, onBack = {}, onOpen = {}) } }
+        filter(RecipeBookFilter.Cooked).performClick()
+        rule.onNodeWithTag(TAG_RECIPE_BOOK).performScrollToNode(hasTestTag("$TAG_RECIPE_CARD.r25"))
+        rule.runOnIdle { ui = cooked.copy(cooked = emptySet(), cookedReady = false) }
+        restoration.emulateSavedInstanceStateRestore()
+        rule.onNodeWithTag(TAG_RECIPE_BOOK_EMPTY).assertDoesNotExist()
+        rule.runOnIdle { ui = cooked }
+        card("r25").assertIsDisplayed()
     }
 
     @Test

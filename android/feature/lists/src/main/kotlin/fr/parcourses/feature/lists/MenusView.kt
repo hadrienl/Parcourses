@@ -63,6 +63,8 @@ data class MenusUi(
     val today: LocalDate,
     /** Plats dont toutes les étapes sont cochées sur ce téléphone (« Cuisiné »). */
     val cooked: Set<String> = emptySet(),
+    /** [cooked] lu pour les menus affichés : sinon, « Déjà cuisinées » attend au lieu de paraître vide. */
+    val cookedReady: Boolean = true,
     val photosReady: Boolean = true,
     /** Menus reçus au moins une fois, ou relus dans le cache : sinon, ni état vide, ni semaine, ni soirée libre. */
     val hasSnapshot: Boolean = true,

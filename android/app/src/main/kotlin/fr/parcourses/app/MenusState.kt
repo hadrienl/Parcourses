@@ -160,6 +160,10 @@ internal class MenusState(
     var cooked by mutableStateOf(emptySet<String>())
         private set
 
+    /** [cooked] a été lu pour des menus reçus ou relus dans le cache, et non avant leur arrivée. */
+    var cookedReady by mutableStateOf(false)
+        private set
+
     /** Rappels déjà programmés (#225) : on ne reprogramme que si le calendrier les change. */
     private var scheduledReminders: List<RecipeStart.Reminder>? = null
 
@@ -283,6 +287,7 @@ internal class MenusState(
             photosReady = false
             snapshot = cached
             hasSnapshot = cached.isNotEmpty()
+            cookedReady = false
             awaitedId = null
             selectedId = calendars.firstOrNull()?.text("id").orEmpty()
         }
@@ -306,7 +311,9 @@ internal class MenusState(
     /** Relit les plats cuisinés : après une relecture, et à la fermeture d'une recette. */
     suspend fun refreshCooked() {
         val entries = entries
+        val loaded = hasSnapshot
         cooked = withContext(io) { progress.cookedEntryIds(entries) }
+        cookedReady = loaded
     }
 
     /** Notifications « à lancer la veille » de tous les calendriers, reprogrammées seulement si elles changent. */

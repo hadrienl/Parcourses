@@ -108,6 +108,7 @@ private fun MenusState.ui(
     week = week,
     today = today,
     cooked = cooked,
+    cookedReady = cookedReady,
     photosReady = photosReady,
     hasSnapshot = hasSnapshot && !awaitsFirstCalendar,
     offline = offline,

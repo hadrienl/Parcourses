@@ -375,7 +375,11 @@ class MenusStateTest {
     fun cookedDishesFollowTheirCheckedSteps() =
         runBlocking {
             val state = MenusState(gateway, preferences(), {})
+            // Lu avant les menus : le carnet « Déjà cuisinées » doit encore attendre.
+            state.refreshCooked()
+            assertFalse(state.cookedReady)
             state.reload()
+            assertTrue(state.cookedReady)
             assertEquals(emptySet<String>(), state.cooked)
             state.progress.toggleStep("e1", 3, 0)
             state.refreshCooked()

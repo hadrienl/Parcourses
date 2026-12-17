@@ -133,7 +133,8 @@ fun RecipeBook(
                 // Hors de la liste : défilée, la recherche reste sous la main.
                 RecipeSearchField(query, onQuery)
                 val header = @Composable { BookHeader(menus, searching, filter, thisWeek, onFilter) }
-                if (menus.hasSnapshot) {
+                val waitsForCooked = filter == RecipeBookFilter.Cooked && !searching && !menus.cookedReady
+                if (menus.hasSnapshot && !waitsForCooked) {
                     RecipeGrid(shown, menus, list, onOpen, header) { EmptyBook(all = all.isEmpty()) }
                 } else {
                     // Menus relus après une rotation : mesurée vide, la grille perdrait sa position.
@@ -160,6 +161,7 @@ private fun RecipeGrid(
     val columns = if (isLargeText()) 1 else (maxWidth / CARD_WIDTH).toInt().coerceAtLeast(MIN_COLUMNS)
     val room = maxWidth - TicketDimens.spaceM * 2 - TicketDimens.spaceXs * (columns - 1)
     val photo = if (columns == 1) Kitchen.Metrics.dishCardMax else room / columns - TicketDimens.spaceXs * 2
+    KeepFirstRecipe(shown, columns, list)
     LazyColumn(
         Modifier.fillMaxSize().testTag(TAG_RECIPE_BOOK),
         state = list,
