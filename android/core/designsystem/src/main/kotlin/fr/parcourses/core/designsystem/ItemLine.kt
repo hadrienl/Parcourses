@@ -252,8 +252,8 @@ private fun MeasureScope.placeStacked(
 }
 
 /**
- * Première ligne de base de la ligne : celle du nom placé à [y]. Sans elle, Compose retiendrait la plus haute des lignes
- * de base des enfants, celle de la quantité (plus petite, centrée) quand tout tient sur une ligne.
+ * Première ligne de base de la ligne : celle du nom placé à [y]. Sans elle, Compose retiendrait la plus haute des
+ * lignes de base des enfants, celle de la quantité (plus petite, centrée) quand tout tient sur une ligne.
  */
 private fun nameBaseline(
     name: Placeable,
@@ -292,9 +292,10 @@ private const val MAX_QUANTITY_SHARE = 0.4f
 private const val CAP_HALF_SHARE = 6f / 17f
 
 /**
- * Case ou vignette d'une ligne d'article, centrée sur la première ligne du libellé écrit en [style], comme
- * `alignmentGuide(.firstTextBaseline)` d'iOS : son centre se place une demi-hauteur de capitales au-dessus de la ligne de
- * base. Le libellé s'aligne, lui, par sa première ligne de base ([firstLineText]).
+ * Case, vignette ou marque d'une ligne d'article, centrée sur la première ligne du libellé écrit en [style], comme
+ * `alignmentGuide(.firstTextBaseline)` d'iOS : son centre se place une demi-hauteur de capitales au-dessus de la
+ * ligne de base. Le libellé s'aligne, lui, par sa première ligne de base ([firstLineText]). `alignBy` place ses
+ * enfants en haut de la rangée : la hauteur minimale de la ligne se met autour, pas sur cette rangée.
  */
 @Composable
 fun RowScope.firstLineCenter(style: TextStyle): Modifier {

@@ -18,6 +18,7 @@ import fr.parcourses.core.designsystem.Bead
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.core.designsystem.TAG_ITEM_CHECK
 import fr.parcourses.core.designsystem.TAG_PRODUCT_AISLE
+import fr.parcourses.core.designsystem.TAG_THREAD_GUTTER
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -27,8 +28,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Mode courses : case, vignette et marque « coché par » centrées sur la première ligne du libellé, comme
- * `alignmentGuide(.firstTextBaseline)` d'iOS (demi-hauteur des capitales : 6 pour 17, 7 pour 20).
+ * Mode courses : case, vignette, marque « coché par » et perle du fil centrées sur la première ligne du libellé, comme
+ * `alignmentGuide(.firstTextBaseline)` et `.threadMarker` d'iOS (demi-hauteur des capitales : 6 pour 17, 7 pour 20).
  */
 @RunWith(AndroidJUnit4::class)
 // xxhdpi : un écart d'un pixel à mdpi (1 dp) cacherait celui de la quantité, 1,3 dp.
@@ -65,7 +66,7 @@ class FirstLineAlignmentTest {
     fun aWrappedRowCentersItsCheckPhotoAndMarkOnTheFirstLine() {
         show(ShoppingRow("1", LONG, "2", isChecked = true, aisleId = "bakery", checkedBy = "M"))
         val expected = expectedCenter(LONG, 6.dp)
-        for (tag in listOf(TAG_ITEM_CHECK, "$TAG_PRODUCT_AISLE.bakery", TAG_CHECKED_BY)) {
+        for (tag in listOf(TAG_ITEM_CHECK, "$TAG_PRODUCT_AISLE.bakery", TAG_CHECKED_BY, TAG_THREAD_GUTTER)) {
             assertEquals(tag, expected.value, node(tag).centerY().value, TOLERANCE)
         }
         val text = label(LONG).getUnclippedBoundsInRoot()

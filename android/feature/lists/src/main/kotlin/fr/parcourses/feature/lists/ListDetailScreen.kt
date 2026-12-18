@@ -114,9 +114,12 @@ import fr.parcourses.core.designsystem.firstLineText
 import fr.parcourses.core.designsystem.floatingBarInsets
 import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.designsystem.laneIndication
+import fr.parcourses.core.designsystem.onThreadMarker
 import fr.parcourses.core.designsystem.pressScale
 import fr.parcourses.core.designsystem.rememberSwipeLanes
 import fr.parcourses.core.designsystem.rememberThreadTrackState
+import fr.parcourses.core.designsystem.threadMarker
+import fr.parcourses.core.designsystem.threadMarkerLane
 import fr.parcourses.core.designsystem.threadTrack
 import fr.parcourses.core.designsystem.type
 import fr.parcourses.core.designsystem.withMargins
@@ -505,8 +508,8 @@ private fun ItemRowView(
                 }.padding(start = ThreadLayout.start),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ThreadGutter(row.id) { ThreadBead(bead) }
-        RowLane {
+        ThreadGutter(row.id, onThreadMarker()) { ThreadBead(bead) }
+        RowLane(threadMarkerLane()) {
             SwipeLane(row.id, lanes, listOf(deleteAction(deleteLabel, onDelete))) {
                 // Contenu centré dans le couloir ; dedans, case, vignette et marque d'auteur se centrent sur la première
                 // ligne du libellé, comme iOS. Un `alignBy` place ses enfants en haut : il ne doit pas porter la hauteur
@@ -534,7 +537,7 @@ private fun ItemRowView(
                                         transformOrigin = pressOrigin
                                     }.testTag(TAG_ITEM_CONTENT),
                         ) {
-                            TicketCheckBox(row.isChecked, firstLineCenter(Ticket.type.item))
+                            TicketCheckBox(row.isChecked, firstLineCenter(Ticket.type.item).threadMarker())
                             ItemPhoto(
                                 row.label,
                                 row.categoryId,

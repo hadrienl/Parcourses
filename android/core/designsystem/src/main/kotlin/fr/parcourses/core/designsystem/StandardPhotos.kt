@@ -71,10 +71,10 @@ object StandardPhotos {
     fun aisle(label: String): String = aisles.getOrPut(label) { classifier.classify(label).categoryId }
 
     /**
-     * Lit le catalogue des photos et crée le classifieur des ingrédients (dictionnaire de mots-clés, tables) : à appeler
-     * au lancement, hors du fil principal. Sinon, la première liste ou la première recette ouverte les lit pendant sa
-     * composition, sur le fil principal. Les deux sont paresseux et synchronisés : un écran qui les demande pendant la
-     * lecture attend sa fin, sans la refaire.
+     * Lit le catalogue des photos et crée le classifieur des ingrédients (dictionnaire de mots-clés, tables) : à
+     * appeler au lancement, hors du fil principal. Sinon, la première liste ou la première recette ouverte les lit
+     * pendant sa composition, sur le fil principal. Les deux sont paresseux et synchronisés : un écran qui les demande
+     * pendant la lecture attend sa fin, sans la refaire.
      */
     fun warmUp() {
         StandardPhotoCatalog.default

@@ -53,6 +53,9 @@ import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.firstLineCenter
 import fr.parcourses.core.designsystem.firstLineText
 import fr.parcourses.core.designsystem.lanePress
+import fr.parcourses.core.designsystem.onThreadMarker
+import fr.parcourses.core.designsystem.threadMarker
+import fr.parcourses.core.designsystem.threadMarkerLane
 import fr.parcourses.core.designsystem.type
 import fr.parcourses.feature.shopping.recipes.RecipeMenu
 import fr.parcourses.feature.shopping.recipes.RowStatus
@@ -153,8 +156,8 @@ internal fun ItemRowContent(
                     }.padding(start = ThreadLayout.start),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ThreadGutter(look.threadKey) { ThreadBead(look.bead) }
-            RowLane {
+            ThreadGutter(look.threadKey, onThreadMarker()) { ThreadBead(look.bead) }
+            RowLane(threadMarkerLane()) {
                 SwipeLane(row.id, lanes, swipeActions, onSwiping = actions.onSwiping) {
                     // Contenu centré dans le couloir ; dedans, case, vignette et marque se centrent sur la première
                     // ligne du libellé, comme iOS. Un `alignBy` place ses enfants en haut : il ne doit pas porter la
@@ -183,7 +186,7 @@ internal fun ItemRowContent(
                         Row(Modifier.fillMaxWidth()) {
                             // L'état se lit sans couleur : case pleine et cochée, texte barré.
                             val style = if (look.isNext) Ticket.type.itemNext else Ticket.type.item
-                            TicketCheckBox(row.isChecked, firstLineCenter(style))
+                            TicketCheckBox(row.isChecked, firstLineCenter(style).threadMarker())
                             ItemPhoto(
                                 row.label,
                                 row.aisleId,

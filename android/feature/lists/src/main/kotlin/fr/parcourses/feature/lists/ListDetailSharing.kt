@@ -60,6 +60,9 @@ import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.firstLineCenter
 import fr.parcourses.core.designsystem.firstLineText
 import fr.parcourses.core.designsystem.laneIndication
+import fr.parcourses.core.designsystem.onThreadMarker
+import fr.parcourses.core.designsystem.threadMarker
+import fr.parcourses.core.designsystem.threadMarkerLane
 import fr.parcourses.core.designsystem.type
 import fr.parcourses.core.model.ListRole
 
@@ -157,8 +160,8 @@ internal fun ReadOnlyItemRow(
                 .padding(start = ThreadLayout.start),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ThreadGutter(row.id) { ThreadBead(bead) }
-        RowLane {
+        ThreadGutter(row.id, onThreadMarker()) { ThreadBead(bead) }
+        RowLane(threadMarkerLane()) {
             // Contenu centré dans le couloir ; dedans, coche, vignette et marque d'auteur se centrent sur la première
             // ligne du libellé, comme iOS. Un `alignBy` place ses enfants en haut : il ne doit pas porter la hauteur
             // minimale.
@@ -173,7 +176,7 @@ internal fun ReadOnlyItemRow(
             ) {
                 Row(Modifier.fillMaxWidth()) {
                     Box(
-                        firstLineCenter(Ticket.type.item).size(TicketDimens.checkBox),
+                        firstLineCenter(Ticket.type.item).threadMarker().size(TicketDimens.checkBox),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (row.isChecked) Icon(Icons.Default.Check, contentDescription = null, tint = colors.checked)

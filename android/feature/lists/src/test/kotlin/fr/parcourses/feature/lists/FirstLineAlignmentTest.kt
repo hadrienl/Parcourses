@@ -13,7 +13,8 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,6 +22,7 @@ import fr.parcourses.core.designsystem.Bead
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.core.designsystem.TAG_ITEM_CHECK
 import fr.parcourses.core.designsystem.TAG_PRODUCT_AISLE
+import fr.parcourses.core.designsystem.TAG_THREAD_GUTTER
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -30,8 +32,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Case, vignette et marque d'auteur centrées sur la première ligne du libellé, comme `alignmentGuide(.firstTextBaseline)`
- * d'iOS : leur centre est une demi-hauteur de capitales (6 pour un texte de 17) au-dessus de la ligne de base.
+ * Case, vignette, marque d'auteur et perle du fil centrées sur la première ligne du libellé, comme
+ * `alignmentGuide(.firstTextBaseline)` et `.threadMarker` d'iOS : leur centre est une demi-hauteur de capitales (6 pour
+ * un texte de 17) au-dessus de la ligne de base.
  */
 @RunWith(AndroidJUnit4::class)
 // xxhdpi : un écart d'un pixel à mdpi (1 dp) cacherait celui de la quantité, 1,3 dp.
@@ -63,7 +66,8 @@ class FirstLineAlignmentTest {
             )
         }
 
-    private fun node(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true)
+    // Dernier nœud : la gouttière du titre de rayon précède celle de l'article.
+    private fun node(tag: String) = rule.onAllNodesWithTag(tag, useUnmergedTree = true).onLast()
 
     private fun SemanticsNodeInteraction.centerY(): Dp = getUnclippedBoundsInRoot().let { (it.top + it.bottom) / 2 }
 
@@ -87,13 +91,18 @@ class FirstLineAlignmentTest {
     @Test
     fun aWrappedListRowCentersItsCheckPhotoAndAuthorOnTheFirstLine() {
         showList(ItemRow("1", LONG, "2", "bakery", LONG, isChecked = false, authorMark = "M"))
-        assertOnFirstLine(LONG, TAG_ITEM_CHECK, "$TAG_PRODUCT_AISLE.bakery", TAG_AUTHOR)
+        assertOnFirstLine(LONG, TAG_ITEM_CHECK, "$TAG_PRODUCT_AISLE.bakery", TAG_AUTHOR, TAG_THREAD_GUTTER)
     }
 
     @Test
     fun aWrappedReadOnlyRowCentersItsPhotoAndAuthorOnTheFirstLine() {
-        show { ReadOnlyItemRow(ItemRow("1", LONG, "2", "bakery", LONG, isChecked = true, authorMark = "M"), Bead.Checked) {} }
-        assertOnFirstLine(LONG, "$TAG_PRODUCT_AISLE.bakery", TAG_AUTHOR)
+        show {
+            ReadOnlyItemRow(
+                ItemRow("1", LONG, "2", "bakery", LONG, isChecked = true, authorMark = "M"),
+                Bead.Checked,
+            ) {}
+        }
+        assertOnFirstLine(LONG, "$TAG_PRODUCT_AISLE.bakery", TAG_AUTHOR, TAG_THREAD_GUTTER)
     }
 
     /**
