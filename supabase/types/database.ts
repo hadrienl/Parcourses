@@ -402,6 +402,9 @@ isOneToOne: false
 "menus_execute":
 { Args: { "p_action": string,"p_args"?: Json }; Returns: Json
                            },
+"menus_token_execute":
+{ Args: { "p_action": string,"p_args"?: Json,"p_token": string }; Returns: Json
+                           },
 "moderation_digest":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
