@@ -12,8 +12,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import fr.parcourses.core.designsystem.MarketModal
@@ -43,7 +43,7 @@ internal fun MenuDialogs(
 
 @Composable
 private fun MenuCreate(state: MenusState) {
-    var name by remember { mutableStateOf("Menus du foyer") }
+    var name by rememberSaveable { mutableStateOf("Menus du foyer") }
     val scope = rememberCoroutineScope()
     MarketModal {
         AlertDialog(
@@ -78,8 +78,8 @@ private fun MenuCreate(state: MenusState) {
 
 @Composable
 private fun MenuShare(state: MenusState) {
-    var email by remember { mutableStateOf("") }
-    var viewer by remember { mutableStateOf(false) }
+    var email by rememberSaveable { mutableStateOf("") }
+    var viewer by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     MarketModal {
         AlertDialog(
@@ -142,7 +142,7 @@ private fun MenuPeriod(
     week: LocalDate,
     openList: (String) -> Unit,
 ) {
-    var from by remember {
+    var from by rememberSaveable {
         mutableStateOf(
             state.selected
                 ?.text("suggested_start")
@@ -150,7 +150,7 @@ private fun MenuPeriod(
                 .ifBlank { maxOf(week, LocalDate.now()).toString() },
         )
     }
-    var until by remember {
+    var until by rememberSaveable {
         mutableStateOf(LocalDate.parse(from).plusDays(MENU_WEEK_DAYS).toString())
     }
     val scope = rememberCoroutineScope()
