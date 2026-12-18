@@ -80,18 +80,16 @@ private func run(_ function: String, _ input: JSONValue) -> JSONValue? {
   case "quantityInput":
     return wrap(ItemQuantity.quantityInput(input["text"].string ?? ""))
   case "entryMergeTarget":
-    guard case .array(let items) = input["items"], let name = input["entry"]["normalizedName"].string else {
-      return nil
-    }
+    guard case .array(let items) = input["items"], let label = input["entry"]["label"].string else { return nil }
     let candidates = items.map { item in
-      (
-        id: item["id"].string ?? "", normalizedName: item["normalizedName"].string ?? "",
-        checked: item["checked"] == .bool(true)
-      )
+      ItemQuantity.MergeCandidate(
+        id: item["id"].string ?? "", label: item["label"].string ?? "", quantity: item["quantity"].string,
+        checked: item["checked"] == .bool(true))
     }
     return wrap(
       ItemQuantity.entryMergeTarget(
-        normalizedName: name, quantity: input["entry"]["quantity"].string, items: candidates))
+        label: label, quantity: input["entry"]["quantity"].string, items: candidates,
+        normalizer: classifier.normalizer))
   default:
     return nil
   }

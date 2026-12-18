@@ -4,10 +4,15 @@ import android.app.Application
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -18,15 +23,23 @@ import fr.parcourses.core.data.account.AccountLinkState
 import fr.parcourses.core.data.account.AccountState
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.data.sync.AccountKind
+import fr.parcourses.core.designsystem.DishPhotos
 import fr.parcourses.core.designsystem.ParcoursesTheme
+import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuRecipe
+import fr.parcourses.core.model.RecipeTimes
 import fr.parcourses.core.network.dto.EmailCodePurpose
+import fr.parcourses.feature.lists.HomeMenusUi
+import fr.parcourses.feature.lists.HomeUi
 import fr.parcourses.feature.lists.ItemRow
 import fr.parcourses.feature.lists.ItemSection
 import fr.parcourses.feature.lists.ListDetailScreen
 import fr.parcourses.feature.lists.ListDetailUiState
 import fr.parcourses.feature.lists.ListsAccountUi
+import fr.parcourses.feature.lists.ListsRole
 import fr.parcourses.feature.lists.ListsScreen
 import fr.parcourses.feature.lists.ListsUiState
+import fr.parcourses.feature.lists.RootChrome
 import fr.parcourses.feature.shopping.RouteKnowledge
 import fr.parcourses.feature.shopping.ShoppingActions
 import fr.parcourses.feature.shopping.ShoppingRow
@@ -46,6 +59,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDateTime
 
 /**
  * Captures de référence de la direction B3 (#6) : chaque écran en clair, en sombre et avec la police à 200 %.
@@ -65,8 +79,14 @@ class ScreenshotTest {
         name: String,
         dark: Boolean = false,
         fontScale: Float = 1f,
+        /** Geste fait avant la capture (balayage d'une ligne). */
+        gesture: (() -> Unit)? = null,
         content: @Composable () -> Unit,
     ) {
+        // Photos décodées d'avance, comme dans l'app : sinon la capture dépendrait du décodage en arrière-plan.
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val dishes = listOf(withMenus, startingToday).flatMap { it.menus?.entries.orEmpty() }
+        DishPhotos.prepare(context, Density(context), dishes.map { it.recipe.ingredients })
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
@@ -74,7 +94,18 @@ class ScreenshotTest {
             }
         }
         rule.mainClock.advanceTimeBy(SETTLE_MS)
+        gesture?.let {
+            it()
+            rule.mainClock.advanceTimeBy(SETTLE_MS)
+        }
         rule.onRoot().captureRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
+    }
+
+    /** Balayage vif d'une ligne vers le début de ligne : ses actions apparaissent (comme sur iOS). */
+    private fun swipeOpen(text: String) {
+        rule.onNodeWithText(text).performTouchInput {
+            swipe(Offset(centerX + 40f, centerY), Offset(centerX - 140f, centerY), durationMillis = 150)
+        }
     }
 
     // region Données
@@ -83,7 +114,13 @@ class ScreenshotTest {
         ListsUiState(
             lists =
                 listOf(
-                    ListSummary("1", "Courses de la semaine", remaining = 7, total = 9),
+                    ListSummary(
+                        "1",
+                        "Courses de la semaine",
+                        remaining = 7,
+                        total = 9,
+                        upcoming = listOf("Tomates", "Basilic", "Pâtes"),
+                    ),
                     ListSummary("2", "Apéro samedi", remaining = 0, total = 4),
                     ListSummary("3", "Bricolage", remaining = 0, total = 0),
                 ),
@@ -197,18 +234,126 @@ class ScreenshotTest {
 
     private val summary = ShoppingSummary(12, 18, "Super U · Rennes Cleunay", RouteKnowledge.Learned(82))
 
+    /** Mercredi 9 décembre 2026, 19 h : en-tête fixe, quelle que soit l'heure du test. */
+    private val evening = LocalDateTime.of(2026, 12, 9, 19, 0)
+
+    private val noMenus = HomeUi(now = evening)
+
+    private fun dish(
+        id: String,
+        date: String,
+        name: String,
+        ingredients: List<String>,
+        ready: Boolean = false,
+        position: Int = 0,
+        times: RecipeTimes = RecipeTimes.of("PT15M", "PT20M", null),
+    ) = MenuEntry(id, "cal", date, position, 4.0, MenuRecipe(name, ingredients, times), ready = ready)
+
+    private val withMenus =
+        HomeUi(
+            now = evening,
+            menus =
+                HomeMenusUi(
+                    entries =
+                        listOf(
+                            dish("1", "2026-12-07", "Soupe de potiron", listOf("Potiron", "Oignons", "Crème fraîche")),
+                            dish(
+                                "2",
+                                "2026-12-09",
+                                "Gratin de courgettes",
+                                listOf("Courgettes", "Œufs", "Riz"),
+                                ready = true,
+                            ),
+                            dish("3", "2026-12-09", "Salade verte", listOf("Salade"), position = 1),
+                            dish("4", "2026-12-12", "Curry de pois chiches", listOf("Lait de coco")),
+                        ),
+                    calendarId = "cal",
+                ),
+        )
+
     // endregion
 
     // region Listes
 
     @Test
-    fun listsLight() = capture("lists-light") { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}) }
+    fun homeLight() =
+        capture("home-light") {
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = withMenus)
+        }
 
     @Test
-    fun listsDark() = capture("lists-dark", dark = true) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}) }
+    fun homeDark() =
+        capture(
+            "home-dark",
+            dark = true,
+        ) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = withMenus) }
 
     @Test
-    fun listsLarge() = capture("lists-200", fontScale = 2f) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}) }
+    fun homeLarge() =
+        capture(
+            "home-200",
+            fontScale = 2f,
+        ) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = withMenus) }
+
+    /** Petit écran (360 dp), police un peu agrandie : les boutons ne coupent aucun mot. */
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xxhdpi")
+    fun homeNarrow() =
+        capture("home-360", fontScale = 1f) {
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = withMenus)
+        }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xxhdpi")
+    fun homeNarrowEnlarged() =
+        capture("home-360-130", fontScale = 1.3f) {
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = withMenus)
+        }
+
+    /** Un plat de demain à lancer ce soir (#225) : bandeau en tête, et rien de prévu aujourd'hui. */
+    private val startingToday =
+        HomeUi(
+            now = evening,
+            menus =
+                HomeMenusUi(
+                    entries =
+                        listOf(
+                            dish(
+                                "1",
+                                "2026-12-10",
+                                "Bœuf mariné",
+                                listOf("Bœuf", "Carottes"),
+                                times = RecipeTimes.of("PT20M", "PT15M", "PT12H35M"),
+                            ),
+                        ),
+                    calendarId = "cal",
+                ),
+        )
+
+    @Composable
+    private fun HomeStart() = ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = startingToday)
+
+    @Test
+    fun homeStartLight() = capture("home-start-light") { HomeStart() }
+
+    @Test
+    fun homeStartDark() = capture("home-start-dark", dark = true) { HomeStart() }
+
+    @Test
+    fun homeStartLarge() = capture("home-start-200", fontScale = 2f) { HomeStart() }
+
+    @Test
+    fun listsLight() = capture("lists-light") { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus) }
+
+    @Test
+    fun listsDark() =
+        capture("lists-dark", dark = true) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus) }
+
+    @Test
+    fun listsLarge() =
+        capture("lists-200", fontScale = 2f) {
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus)
+        }
 
     @Composable
     private fun Detail() = ListDetailScreen(detail, TextFieldState(), {}, {}, {}, {}, {}, {}, onStartShopping = {})
@@ -221,6 +366,24 @@ class ScreenshotTest {
 
     @Test
     fun detailLarge() = capture("list-detail-200", fontScale = 2f) { Detail() }
+
+    @Test
+    fun detailSwipedLight() = capture("list-detail-swiped-light", gesture = { swipeOpen("Tomates") }) { Detail() }
+
+    @Test
+    fun detailSwipedLarge() =
+        capture("list-detail-swiped-200", dark = true, fontScale = 2f, gesture = { swipeOpen("Tomates") }) { Detail() }
+
+    @Composable
+    private fun Directory() = ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, role = ListsRole.Lists)
+
+    @Test
+    fun listsSwipedDark() =
+        capture("lists-swiped-dark", dark = true, gesture = { swipeOpen("Courses de la semaine") }) { Directory() }
+
+    @Test
+    fun listsSwipedLarge() =
+        capture("lists-swiped-200", fontScale = 2f, gesture = { swipeOpen("Courses de la semaine") }) { Directory() }
 
     // endregion
 
@@ -326,6 +489,19 @@ class ScreenshotTest {
     @Test
     fun accountLarge() = capture("account-200", fontScale = 2f) { Account() }
 
+    // Compte anonyme (#233) : connexion et À propos ; session illisible, À propos le dit.
+    private val anonymous = AccountLinks(signIn = true, aboutNeedsAttention = true)
+
+    @Test
+    fun accountAnonymousLight() =
+        capture("account-anonymous-light") { AccountScreen(AccountUiState(), AccountActions(), {}, links = anonymous) }
+
+    @Test
+    fun accountAnonymousDark() =
+        capture("account-anonymous-dark", dark = true) {
+            AccountScreen(AccountUiState(), AccountActions(), {}, links = anonymous)
+        }
+
     // Bouton compte toujours visible (#108) : la pastille de l'initiale, une fois connecté.
     private val signedIn = ListsAccountUi(entry = AccountEntry.Account("L"), displayName = "Léa")
 
@@ -333,18 +509,59 @@ class ScreenshotTest {
     fun listsAccountLight() =
         capture(
             "lists-account-light",
-        ) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onAbout = {}, account = signedIn) }
+        ) {
+            ListsScreen(
+                lists,
+                {},
+                {},
+                { _, _ -> },
+                {},
+                {},
+                home = noMenus,
+                chrome = RootChrome(signedIn),
+            )
+        }
 
     @Test
     fun listsAccountDark() =
         capture("lists-account-dark", dark = true) {
-            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onAbout = {}, account = signedIn)
+            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = noMenus, chrome = RootChrome(signedIn))
+        }
+
+    /** Aucune liste sans compte : « Se connecter » sous le texte qui le propose. */
+    @Test
+    fun listsEmptySignInLight() =
+        capture("lists-empty-sign-in-light") {
+            ListsScreen(
+                ListsUiState(isLoaded = true),
+                {},
+                {},
+                { _, _ -> },
+                {},
+                {},
+                chrome = RootChrome(ListsAccountUi(AccountEntry.SignIn)),
+                // Date fixe : l'en-tête affichait le jour du test, la capture changeait chaque jour.
+                home = noMenus,
+            )
         }
 
     @Test
     fun listsSignInLight() =
         capture("lists-sign-in-light") {
-            ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, onAbout = {}, account = ListsAccountUi(AccountEntry.SignIn))
+            ListsScreen(
+                lists,
+                {
+                },
+                {},
+                { _, _ -> },
+                {},
+                {},
+                home = noMenus,
+                chrome =
+                    RootChrome(
+                        ListsAccountUi(AccountEntry.SignIn, needsAttention = true),
+                    ),
+            )
         }
 
     // À propos d'un compte e-mail : ni compte ni « Vos données », qui sont dans l'écran Compte.
@@ -363,6 +580,24 @@ class ScreenshotTest {
 
     @Test
     fun signInLight() = capture("sign-in-light") { AccountLinkScreen(AccountLinkUiState(), AccountLinkActions(), {}) }
+
+    // Raison de la connexion (#226) : lien d'invitation, partage.
+    @Test
+    fun signInInvitationDark() =
+        capture("sign-in-invitation-dark", dark = true) {
+            AccountLinkScreen(
+                AccountLinkUiState(),
+                AccountLinkActions(),
+                onClose = {},
+                context = SignInContext.Invitation,
+            )
+        }
+
+    @Test
+    fun signInShareLarge() =
+        capture("sign-in-share-200", fontScale = 2f) {
+            AccountLinkScreen(AccountLinkUiState(), AccountLinkActions(), onClose = {}, context = SignInContext.Share)
+        }
 
     @Test
     fun signInCodeDark() =
@@ -385,6 +620,20 @@ class ScreenshotTest {
 
     /** L'anticrénelage peut varier d'une machine à l'autre (macOS en local, Linux en CI) : 1 % de pixels tolérés. */
     private val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f))
+
+    /** Base impossible à ouvrir (#226) : clair, sombre, et 200 % après un nouvel essai en échec. */
+    @Test
+    fun storeFailureLight() = capture("store-failure-light") { StoreFailureView(StorageState.Failed(), onRetry = {}) }
+
+    @Test
+    fun storeFailureDark() =
+        capture("store-failure-dark", dark = true) { StoreFailureView(StorageState.Failed(), onRetry = {}) }
+
+    @Test
+    fun storeFailureLargeText() =
+        capture("store-failure-font-200", fontScale = 2f) {
+            StoreFailureView(StorageState.Failed(hasRetried = true), onRetry = {})
+        }
 
     private companion object {
         /** Laisse finir les animations d'apparition (barre « Annuler », fil). */

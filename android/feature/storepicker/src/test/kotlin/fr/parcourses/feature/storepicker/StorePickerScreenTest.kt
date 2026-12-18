@@ -9,21 +9,31 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import org.junit.Assert.assertEquals
@@ -80,6 +90,40 @@ class StorePickerScreenTest {
     fun loadingExplainsWhatIsHappening() {
         show(StorePickerUiState())
         rule.onNodeWithText("Recherche des magasins proches…").assertIsDisplayed()
+    }
+
+    /** Le clavier ne couvre pas la liste : elle s'arrête au-dessus et défile jusqu'au champ. */
+    @Test
+    fun theKeyboardLeavesTheSearchReachable() {
+        // Assez de magasins pour remplir l'écran : une liste courte s'arrêterait d'elle-même avant le clavier.
+        val stores = List(40) { StoreCandidate("$it", "Magasin $it") }
+        val keyboard = 200.dp
+        rule.setContent {
+            val bottom = with(LocalDensity.current) { keyboard.roundToPx() }
+            val insets =
+                WindowInsetsCompat
+                    .Builder()
+                    .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, bottom))
+                    .build()
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
+                ParcoursesTheme {
+                    val state = StorePickerUiState(phase = StorePickerPhase.Precise(null, stores))
+                    StorePickerScreen(state, rememberTextFieldState(), actions)
+                }
+            }
+        }
+        // La liste va jusqu'en bas, derrière le clavier ; sa fin, elle, doit s'en dégager.
+        val end = "La liste suivra l'ordre générique des rayons."
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(end))
+        val last = rule.onNodeWithText(end).getBoundsInRoot()
+        assertTrue(
+            "$last",
+            last.bottom <= rule
+                .onAllNodes(isRoot())
+                .onFirst()
+                .getBoundsInRoot()
+                .bottom - keyboard,
+        )
     }
 
     @Test
@@ -231,6 +275,15 @@ class StorePickerScreenTest {
     fun searchInProgressIsSaid() {
         show(StorePickerUiState(phase = StorePickerPhase.NoStore, search = StoreSearchState.Searching))
         rule.onNodeWithText("Recherche en cours…").assertIsDisplayed()
+    }
+
+    /** Point 11 : pendant la localisation, la sortie sans magasin est déjà offerte, comme sur iOS. */
+    @Test
+    fun aStoreIsNotRequiredWhileLocating() {
+        show(StorePickerUiState(phase = StorePickerPhase.Loading))
+        rule.onNodeWithText("Recherche des magasins proches…").assertIsDisplayed()
+        rule.onNodeWithTag(TAG_WITHOUT_STORE).performClick()
+        assertEquals(listOf("without"), events)
     }
 
     @Test

@@ -11,6 +11,7 @@ import fr.parcourses.feature.shopping.live.ShoppingLiveUpdates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** Racine de l'app : le [container] est unique par processus (une seule connexion anonyme à la fois). */
 open class ParcoursesApp :
@@ -32,25 +33,36 @@ open class ParcoursesApp :
         get() =
             Configuration
                 .Builder()
-                .setWorkerFactory(SyncWorkerFactory(engine = { container.engine }, scheduler = container.scheduler))
-                .build()
+                .setWorkerFactory(
+                    SyncWorkerFactory(
+                        engine = { container.engine },
+                        scheduler = container.scheduler,
+                        isStorageReady = { container.storage.awaitOpened() },
+                    ),
+                ).build()
 
     override fun onCreate() {
         super.onCreate()
         container.start(appScope)
-        // Canal temps réel du partage (#87 §6.6) : ouvert au premier plan de l'app, fermé en arrière-plan.
-        ProcessLifecycleOwner.get().lifecycle.addObserver(
-            object : DefaultLifecycleObserver {
-                override fun onStart(owner: LifecycleOwner) {
-                    container.realtime?.foreground()
-                    container.onProcessForeground()
-                }
-
-                override fun onStop(owner: LifecycleOwner) {
-                    container.realtime?.background()
-                    container.onBackground()
-                }
-            },
-        )
+        RecipeStepNotifications(this).rearmFuture()
+        // Une fois la base ouverte : ajouté au premier plan, l'observateur reçoit aussitôt `onStart`.
+        appScope.launch(Dispatchers.Main) {
+            container.storage.awaitReady()
+            ProcessLifecycleOwner.get().lifecycle.addObserver(foregroundObserver())
+        }
     }
+
+    /** Canal temps réel du partage (#87 §6.6) : ouvert au premier plan de l'app, fermé en arrière-plan. */
+    private fun foregroundObserver() =
+        object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                container.realtime?.foreground()
+                container.onProcessForeground()
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                container.realtime?.background()
+                container.onBackground()
+            }
+        }
 }

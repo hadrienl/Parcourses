@@ -11,20 +11,27 @@ import kotlin.uuid.Uuid
 /** Routes de la pile (#10 §8.1). */
 @Serializable
 sealed interface Route : NavKey {
+    /** Racine de l'onglet Aujourd'hui (#212). */
+    @Serializable
+    data object Today : Route
+
+    /** Racine de l'onglet Listes : « Mes listes » (#212). */
     @Serializable
     data object Lists : Route
 
-    /** « À propos » : attribution des données, confidentialité, version. */
+    /** « À propos », ouvert depuis la vue Compte (#233) : attribution des données, confidentialité, version. */
     @Serializable
     data object About : Route
 
-    /** Écran Compte d'un compte e-mail (#108) : adresse, prénom, déconnexion, suppression des données. */
+    /** Vue Compte, ouverte par la pastille (#233) : le compte e-mail (#108) ou la connexion, puis « À propos ». */
     @Serializable
     data object Account : Route
 
-    /** « Se connecter » (#87) : lier une adresse, ou se reconnecter à un compte e-mail. */
+    /** « Se connecter » (#87) : lier une adresse, ou se reconnecter à un compte e-mail. [context] : pourquoi. */
     @Serializable
-    data object SignIn : Route
+    data class SignIn(
+        val context: SignInContext = SignInContext.SignIn,
+    ) : Route
 
     /**
      * « Partager la liste » (propriétaire) ou « Membres » (membre) de [listId] (#87, lot 87.6) : dialogue plein écran.
@@ -33,6 +40,29 @@ sealed interface Route : NavKey {
     @Serializable
     data class ShareList(
         val listId: String,
+        val slot: String = Uuid.random().toString(),
+    ) : Route
+
+    /**
+     * Racine de l'onglet Menus (#226), ouverte sur la semaine du lundi [week] (`yyyy-MM-dd`) ; la semaine choisie
+     * ensuite est l'état de l'écran. [slot] : un par ouverture, donc une semaine et des jours passés neufs.
+     */
+    @Serializable
+    data class Menus(
+        val week: String,
+        val slot: String = Uuid.random().toString(),
+    ) : Route
+
+    /** Vue d'un jour des menus (`yyyy-MM-dd`), posée sur sa semaine. [slot] : comme pour [Menus]. */
+    @Serializable
+    data class MenuDay(
+        val day: String,
+        val slot: String = Uuid.random().toString(),
+    ) : Route
+
+    /** Racine de l'onglet Recettes : le carnet (#226). [slot] : comme pour [Menus]. */
+    @Serializable
+    data class Recipes(
         val slot: String = Uuid.random().toString(),
     ) : Route
 
@@ -98,6 +128,7 @@ internal val routeConfiguration =
         serializersModule =
             SerializersModule {
                 polymorphic(NavKey::class) {
+                    subclass(Route.Today::class)
                     subclass(Route.Lists::class)
                     subclass(Route.About::class)
                     subclass(Route.Account::class)
@@ -107,6 +138,9 @@ internal val routeConfiguration =
                     subclass(Route.Shopping::class)
                     subclass(Route.ShoppingSummary::class)
                     subclass(Route.ShareList::class)
+                    subclass(Route.Menus::class)
+                    subclass(Route.MenuDay::class)
+                    subclass(Route.Recipes::class)
                     subclass(Route.Invitations::class)
                     subclass(Route.Invitation::class)
                 }

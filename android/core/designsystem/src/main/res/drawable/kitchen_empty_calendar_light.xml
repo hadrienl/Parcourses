@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- kitchen_empty_calendar_light : généré depuis design/illustrations/kitchen-empty-calendar-light.svg (#202, #226). Décoratif. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="170dp"
+    android:height="120dp"
+    android:viewportWidth="170"
+    android:viewportHeight="120">
+    <path
+        android:pathData="M100,12 H148 A8,8 0 0,1 156,20 V74 A8,8 0 0,1 148,82 H100 A8,8 0 0,1 92,74 V20 A8,8 0 0,1 100,12 Z"
+        android:fillColor="#FFFFFDF8" />
+    <path
+        android:pathData="M100,12 H148 A8,8 0 0,1 156,20 V20 A8,8 0 0,1 148,28 H100 A8,8 0 0,1 92,20 V20 A8,8 0 0,1 100,12 Z"
+        android:fillColor="#FFE4572E" />
+    <path
+        android:pathData="M92,20 H156 V28 H92 Z"
+        android:fillColor="#FFE4572E" />
+    <path
+        android:pathData="M101.6,40 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 Z"
+        android:fillColor="#FF7A4E2D" />
+    <path
+        android:pathData="M113.6,40 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 Z"
+        android:fillColor="#FF7A4E2D" />
+    <path
+        android:pathData="M125.6,40 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 Z"
+        android:fillColor="#FF7A4E2D" />
+    <path
+        android:pathData="M137.6,40 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 Z"
+        android:fillColor="#FF7A4E2D" />
+    <path
+        android:pathData="M101.6,52 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 Z"
+        android:fillColor="#FF7A4E2D" />
+    <path
+        android:pathData="M113.6,52 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 Z"
+        android:fillColor="#FF7A4E2D" />
+    <path
+        android:pathData="M125.6,52 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 Z"
+        android:fillColor="#FF7A4E2D" />
+    <path
+        android:pathData="M101.6,64 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 Z"
+        android:fillColor="#FF7A4E2D" />
+    <path
+        android:pathData="M133,64 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 Z"
+        android:fillColor="#FF6BA368" />
+    <path
+        android:pathData="M52 40 c-6 -8 6 -12 0 -20 M68 38 c-6 -8 6 -12 0 -20 M84 40 c-6 -8 6 -10 0 -16"
+        android:strokeColor="#FF7A4E2D"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M26 58 H112 V86 Q112 104 94 104 H44 Q26 104 26 86 Z"
+        android:fillColor="#FFE4572E" />
+    <path
+        android:pathData="M20,62 H26 A4,4 0 0,1 30,66 V66 A4,4 0 0,1 26,70 H20 A4,4 0 0,1 16,66 V66 A4,4 0 0,1 20,62 Z"
+        android:fillColor="#FFC98B4A" />
+    <path
+        android:pathData="M112,62 H118 A4,4 0 0,1 122,66 V66 A4,4 0 0,1 118,70 H112 A4,4 0 0,1 108,66 V66 A4,4 0 0,1 112,62 Z"
+        android:fillColor="#FFC98B4A" />
+    <path
+        android:pathData="M21,56 a48,8 0 1,0 96,0 a48,8 0 1,0 -96,0 Z"
+        android:fillColor="#FFFFFDF8" />
+    <path
+        android:pathData="M66,44 H72 A4,4 0 0,1 76,48 V48 A4,4 0 0,1 72,52 H66 A4,4 0 0,1 62,48 V48 A4,4 0 0,1 66,44 Z"
+        android:fillColor="#FFC98B4A" />
+    <path
+        android:pathData="M128 96 l26 -10 q6 2 2 8 z"
+        android:fillColor="#FFF2B544" />
+    <path
+        android:pathData="M152 86 q6 -8 12 -4 q-4 6 -10 6z"
+        android:fillColor="#FF6BA368" />
+    <group
+        android:rotation="-30"
+        android:pivotX="16"
+        android:pivotY="100">
+        <path
+            android:pathData="M6,100 a10,5 0 1,0 20,0 a10,5 0 1,0 -20,0 Z"
+            android:fillColor="#FF6BA368" />
+    </group>
+</vector>

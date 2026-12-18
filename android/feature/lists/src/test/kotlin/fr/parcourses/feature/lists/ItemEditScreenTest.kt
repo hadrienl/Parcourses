@@ -39,6 +39,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 
 // Écran Liste (#110) : appui long, panneau de l'article, astuce.
 @RunWith(AndroidJUnit4::class)
@@ -289,6 +290,27 @@ class ItemEditScreenTest : ListsTest() {
         rule.onNodeWithTag(TAG_ITEM_EDIT_SAVE).performClick()
         rule.waitForIdle()
         assertEquals(milk.repeat(150) + "x" + milk.repeat(49) to "1".repeat(50), saved.single())
+    }
+
+    /**
+     * Point 15 : un long libellé s'affiche sur plusieurs lignes, comme sur iOS, mais reste une seule ligne : un texte
+     * collé voit ses retours devenir une espace, un retour tapé seul ne fait rien.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // vraie mesure du texte : sans elle, rien ne passe à la ligne
+    fun aLongLabelWrapsButStaysOneLine() {
+        val long = "pâte feuilletée pur beurre ".repeat(4).trim()
+        showSheet(ItemEditTarget("1", long, null))
+        val label = rule.onNodeWithTag(TAG_ITEM_EDIT_LABEL)
+        val oneLine = label.fetchSemanticsNode().size.height
+        label.performTextClearance()
+        label.performTextInput("lait")
+        assertTrue(oneLine > label.fetchSemanticsNode().size.height)
+        label.performTextInput("\n")
+        label.performTextInput(" de\n\nsoja\n")
+        rule.onNodeWithTag(TAG_ITEM_EDIT_SAVE).performClick()
+        rule.waitForIdle()
+        assertEquals("lait de soja", saved.single().first.trim())
     }
 
     @Test

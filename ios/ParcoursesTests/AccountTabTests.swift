@@ -1,0 +1,110 @@
+import SwiftUI
+import Testing
+import UIKit
+
+@testable import Parcourses
+
+/// Onglet Compte dans une vraie fenêtre (#233) : son blocage de la navigation suit l'opération réelle, et c'est lui qui
+/// présente le message de fin.
+@MainActor
+final class AccountTabHost {
+  let navigation = AppNavigation()
+  private let window: UIWindow
+  private var hasAppeared = false
+
+  init(account: AccountSession? = nil, deletion: AccountDeletion? = nil) throws {
+    let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+    window = UIWindow(windowScene: scene)
+    navigation.select(.account)
+    window.rootViewController = UIHostingController(
+      rootView: AccountTab(isActive: true)
+        .environment(navigation).environment(RootChrome()).environment(account).environment(deletion)
+        .onAppear { [weak self] in self?.hasAppeared = true })
+    window.makeKeyAndVisible()
+  }
+
+  /// Premier rendu fait : l'onglet observe désormais l'opération, qui peut commencer.
+  func appears() async -> Bool { await waits { self.hasAppeared } }
+
+  /// Titre de l'alerte présentée.
+  var alertTitle: String? {
+    var controller = window.rootViewController
+    while let next = controller?.presentedViewController { controller = next }
+    return (controller as? UIAlertController)?.title
+  }
+
+  /// Attend un rendu qui remplit `condition`, au plus 10 s.
+  func waits(until condition: () -> Bool) async -> Bool {
+    for _ in 0..<200 {
+      if condition() { return true }
+      try? await Task.sleep(for: .milliseconds(50))
+    }
+    return condition()
+  }
+
+  func close() {
+    window.rootViewController?.dismiss(animated: false)
+    window.isHidden = true
+    window.rootViewController = nil
+  }
+}
+
+@MainActor
+@Suite(.serialized) struct AccountTabTests {
+  /// Suppression réussie : l'onglet reste bloqué tant que le message de fin n'est pas lu, sinon il le perdrait.
+  @Test func deletionHoldsTheTabUntilItsMessageIsRead() async throws {
+    let app = try DeletionHarness()
+    let deletion = app.makeDeletion()
+    let host = try AccountTabHost(deletion: deletion)
+    defer { host.close() }
+    #expect(await host.appears())
+    #expect(!host.navigation.blocksTabChanges)
+
+    await deletion.delete()
+    #expect(deletion.status != .idle)
+    #expect(await host.waits(until: { host.navigation.blocksTabChanges && host.alertTitle != nil }))
+    #expect(!host.navigation.select(.today))
+    host.navigation.openList(UUID())
+    #expect(host.navigation.tab == .account)
+
+    deletion.acknowledge()
+    #expect(await host.waits(until: { !host.navigation.blocksTabChanges }))
+    #expect(host.navigation.select(.today))
+  }
+
+  /// « Supprimer toutes vos données ? » affichée : un lien reçu ne présente pas sa carte par-dessus.
+  @Test func confirmingADeletionHoldsTheTab() async throws {
+    let deletion = try DeletionHarness().makeDeletion()
+    let host = try AccountTabHost(deletion: deletion)
+    defer { host.close() }
+    #expect(await host.appears())
+
+    deletion.isConfirming = true
+    #expect(await host.waits(until: { host.navigation.blocksTabChanges }))
+    #expect(host.navigation.presentable(OpenedInvitation(token: "jeton")) == nil)
+
+    deletion.isConfirming = false
+    #expect(await host.waits(until: { !host.navigation.blocksTabChanges }))
+  }
+
+  /// L'app reconstruite après une suppression garde le lien d'invitation reçu pendant celle-ci.
+  @Test func restartKeepsTheOpenedInvitation() throws {
+    let handler = CheckNextItemRouter.handler
+    defer { CheckNextItemRouter.handler = handler }
+    let defaults = try #require(UserDefaults(suiteName: "tests.restart.\(UUID().uuidString)"))
+    let container = try PersistenceStack.makeContainer(storage: .inMemory)
+    let app = AppModel(
+      environment: try AppEnvironment(container: container),
+      flags: UserDefaultsAccountDeletionFlagStore(defaults: defaults),
+      signOutFlags: UserDefaultsAccountSignOutFlagStore(defaults: defaults))
+    let before = try #require(app.sharing)
+    let link = OpenedInvitation(token: "jeton")
+    before.openedLink = link
+
+    app.restart()
+    #expect(app.generation == 1)
+    let after = try #require(app.sharing)
+    #expect(after !== before)
+    #expect(after.openedLink == link)
+  }
+}

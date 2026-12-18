@@ -1,0 +1,560 @@
+{
+  "id": "005-step-duration",
+  "function": "stepDuration",
+  "description": "Durée en secondes du minuteur d'une étape (#229) : timeRequired positif, sinon une seule durée explicite du texte ; null = coche seule.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "durée structurée prioritaire",
+      "input": {
+        "timeRequired": "PT90S",
+        "text": "Cuire 5 min puis laisser reposer 10 min"
+      },
+      "expected": 90
+    },
+    {
+      "name": "durée structurée nulle : texte lu",
+      "input": {
+        "timeRequired": "PT0M",
+        "text": "Enfourner 45 min"
+      },
+      "expected": 2700
+    },
+    {
+      "name": "durée structurée mal formée : texte lu",
+      "input": {
+        "timeRequired": "PT1M2M",
+        "text": "Repos 10 min"
+      },
+      "expected": 600
+    },
+    {
+      "name": "décimale sans bruit de virgule flottante",
+      "input": {
+        "timeRequired": "PT1.1H",
+        "text": "Mijoter"
+      },
+      "expected": 3960
+    },
+    {
+      "name": "fraction de seconde : seconde supérieure",
+      "input": {
+        "timeRequired": "PT1.2S",
+        "text": "Mijoter"
+      },
+      "expected": 2
+    },
+    {
+      "name": "minutes",
+      "input": {
+        "timeRequired": null,
+        "text": "Enfourner 45 min."
+      },
+      "expected": 2700
+    },
+    {
+      "name": "heures et minutes",
+      "input": {
+        "timeRequired": null,
+        "text": "Attendre 1 h 20 min"
+      },
+      "expected": 4800
+    },
+    {
+      "name": "espaces insécables",
+      "input": {
+        "timeRequired": null,
+        "text": "Attendre 1 h 20 min"
+      },
+      "expected": 4800
+    },
+    {
+      "name": "secondes",
+      "input": {
+        "timeRequired": null,
+        "text": "Saisir 30 secondes de chaque côté"
+      },
+      "expected": 30
+    },
+    {
+      "name": "heures suivies de deux chiffres",
+      "input": {
+        "timeRequired": null,
+        "text": "Laisser mijoter 1 h 30 à feu doux."
+      },
+      "expected": 5400
+    },
+    {
+      "name": "heures collées aux minutes",
+      "input": {
+        "timeRequired": null,
+        "text": "Laisser mijoter 1h30, puis servir."
+      },
+      "expected": 5400
+    },
+    {
+      "name": "heures et minutes collées",
+      "input": {
+        "timeRequired": null,
+        "text": "Laisser mijoter 1h30min."
+      },
+      "expected": 5400
+    },
+    {
+      "name": "heure en toutes lettres suivie de minutes",
+      "input": {
+        "timeRequired": null,
+        "text": "Mijoter 1 heure 05."
+      },
+      "expected": 3900
+    },
+    {
+      "name": "minutes suivies de secondes",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire les œufs 1 min 30."
+      },
+      "expected": 90
+    },
+    {
+      "name": "heures, minutes puis secondes sans unité",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 h 20 min 30"
+      },
+      "expected": 4830
+    },
+    {
+      "name": "température après la durée",
+      "input": {
+        "timeRequired": null,
+        "text": "Enfourner 45 min à 180 °C."
+      },
+      "expected": 2700
+    },
+    {
+      "name": "température avant la durée",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire à 180 °C 45 min."
+      },
+      "expected": 2700
+    },
+    {
+      "name": "température après une durée composée",
+      "input": {
+        "timeRequired": null,
+        "text": "Enfourner 1 h 30 à 180 °C."
+      },
+      "expected": 5400
+    },
+    {
+      "name": "quantité dans la phrase suivante",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 10 min. 30 g de beurre à part."
+      },
+      "expected": 600
+    },
+    {
+      "name": "une heure et demie",
+      "input": {
+        "timeRequired": null,
+        "text": "Laisser lever 1 heure et demie."
+      },
+      "expected": null
+    },
+    {
+      "name": "une heure et quart",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 h et quart"
+      },
+      "expected": null
+    },
+    {
+      "name": "trois quarts d'heure en plus",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 h trois quarts"
+      },
+      "expected": null
+    },
+    {
+      "name": "fraction écrite",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 h 1/2"
+      },
+      "expected": null
+    },
+    {
+      "name": "fraction typographique",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 h ½"
+      },
+      "expected": null
+    },
+    {
+      "name": "un seul chiffre après l'heure",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 h 5"
+      },
+      "expected": null
+    },
+    {
+      "name": "nombre trop grand après l'heure",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 h 75"
+      },
+      "expected": null
+    },
+    {
+      "name": "température collée à la durée",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 h 180 °C"
+      },
+      "expected": null
+    },
+    {
+      "name": "quantité après la durée",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 5 min 30 g de beurre"
+      },
+      "expected": null
+    },
+    {
+      "name": "nombre après des secondes",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 10 s 30"
+      },
+      "expected": null
+    },
+    {
+      "name": "nombre lié par et",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 h et 30"
+      },
+      "expected": null
+    },
+    {
+      "name": "fourchette à tiret, deux unités",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 5min-10min"
+      },
+      "expected": null
+    },
+    {
+      "name": "fourchette à tiret, une unité",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 5-10 min"
+      },
+      "expected": null
+    },
+    {
+      "name": "fourchette à demi-cadratin",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 5 – 10 min"
+      },
+      "expected": null
+    },
+    {
+      "name": "fourchette après une durée composée",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 h 30-2 h"
+      },
+      "expected": null
+    },
+    {
+      "name": "durée composée puis fourchette",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 h 30 à 2 h"
+      },
+      "expected": null
+    },
+    {
+      "name": "durée suivie d'un tiret et d'un chiffre",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 10 min - 15"
+      },
+      "expected": null
+    },
+    {
+      "name": "fourchette en toutes lettres",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 5 à 10 min"
+      },
+      "expected": null
+    },
+    {
+      "name": "deux durées",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 5 min puis laisser reposer 10 min"
+      },
+      "expected": null
+    },
+    {
+      "name": "heure d'horloge",
+      "input": {
+        "timeRequired": null,
+        "text": "Servir à 18 h 30"
+      },
+      "expected": null
+    },
+    {
+      "name": "heure d'horloge approchée",
+      "input": {
+        "timeRequired": null,
+        "text": "Enfourner vers 19 h"
+      },
+      "expected": null
+    },
+    {
+      "name": "durée commencée en lettres",
+      "input": {
+        "timeRequired": null,
+        "text": "Laisser reposer une heure et 10 min"
+      },
+      "expected": null
+    },
+    {
+      "name": "décimale",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1,5 h"
+      },
+      "expected": null
+    },
+    {
+      "name": "durée nulle",
+      "input": {
+        "timeRequired": null,
+        "text": "Repos 0 min"
+      },
+      "expected": null
+    },
+    {
+      "name": "température seule",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire à 180 °C"
+      },
+      "expected": null
+    },
+    {
+      "name": "sans durée",
+      "input": {
+        "timeRequired": null,
+        "text": "Mélanger jusqu’à coloration"
+      },
+      "expected": null
+    },
+    {
+      "name": "espace fine",
+      "input": {
+        "timeRequired": null,
+        "text": "Attendre 1 h 20 min"
+      },
+      "expected": 4800
+    },
+    {
+      "name": "espace fine avant deux chiffres",
+      "input": {
+        "timeRequired": null,
+        "text": "Mijoter 1 h 30"
+      },
+      "expected": 5400
+    },
+    {
+      "name": "heure abrégée avec un point",
+      "input": {
+        "timeRequired": null,
+        "text": "Mijoter 1 h. 30"
+      },
+      "expected": null
+    },
+    {
+      "name": "minute abrégée avec un point",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 min. 30 à feu vif"
+      },
+      "expected": null
+    },
+    {
+      "name": "minutes en lettres après l'heure",
+      "input": {
+        "timeRequired": null,
+        "text": "Mijoter 1 heure trente"
+      },
+      "expected": null
+    },
+    {
+      "name": "fourchette, seconde borne sans unité",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 10 min à 12"
+      },
+      "expected": null
+    },
+    {
+      "name": "alternative sans unité",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 8 min ou 10"
+      },
+      "expected": null
+    },
+    {
+      "name": "alternative entre parenthèses",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 10 min (ou 15)"
+      },
+      "expected": null
+    },
+    {
+      "name": "alternative après une virgule",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 10 min, voire 15"
+      },
+      "expected": null
+    },
+    {
+      "name": "alternative en lettres",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 8 min ou dix"
+      },
+      "expected": null
+    },
+    {
+      "name": "nombre entre parenthèses",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 10 min (15 au four)"
+      },
+      "expected": null
+    },
+    {
+      "name": "fourchette après une durée composée, sans unité",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 h 30 à 2"
+      },
+      "expected": null
+    },
+    {
+      "name": "demie après un point",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 h. et demie"
+      },
+      "expected": null
+    },
+    {
+      "name": "température sans symbole après la durée",
+      "input": {
+        "timeRequired": null,
+        "text": "Enfourner 45 min à 180"
+      },
+      "expected": null
+    },
+    {
+      "name": "température en toutes lettres",
+      "input": {
+        "timeRequired": null,
+        "text": "Enfourner 45 min à 180 degrés"
+      },
+      "expected": 2700
+    },
+    {
+      "name": "fourchette de température",
+      "input": {
+        "timeRequired": null,
+        "text": "Enfourner 45 min à 160-180 °C"
+      },
+      "expected": 2700
+    },
+    {
+      "name": "température entre parenthèses",
+      "input": {
+        "timeRequired": null,
+        "text": "Enfourner 45 min (180 °C)"
+      },
+      "expected": 2700
+    },
+    {
+      "name": "température après un point",
+      "input": {
+        "timeRequired": null,
+        "text": "Enfourner 45 min. À 180 °C, surveiller."
+      },
+      "expected": 2700
+    },
+    {
+      "name": "distance après la durée",
+      "input": {
+        "timeRequired": null,
+        "text": "Griller 5 min à 10 cm du gril"
+      },
+      "expected": 300
+    },
+    {
+      "name": "feu après la durée",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 10 min à feu doux"
+      },
+      "expected": 600
+    },
+    {
+      "name": "un seul chiffre dans la phrase suivante",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 10 min. 2 œufs à part."
+      },
+      "expected": 600
+    },
+    {
+      "name": "cuillères dans la phrase suivante",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 10 min. 10 c. à soupe de lait à part."
+      },
+      "expected": 600
+    },
+    {
+      "name": "suite sans unité",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 10 min, puis 15 à couvert"
+      },
+      "expected": null
+    },
+    {
+      "name": "une heure moins le quart",
+      "input": {
+        "timeRequired": null,
+        "text": "Cuire 1 heure moins le quart"
+      },
+      "expected": null
+    }
+  ]
+}

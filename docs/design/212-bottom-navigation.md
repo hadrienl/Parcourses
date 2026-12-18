@@ -77,3 +77,56 @@ Un écart à la proposition est retenu : **la barre d'onglets est masquée penda
 - La branche locale recette existe ; le carnet n’est pas encore présent dans son arbre suivi. Attendre les commits annoncés par le lot 3 avant intégration de l’onglet Recettes.
 - Les outils de messagerie intersession ont refusé les deux envois (lot 3 : session non chargée ; #213 : writer actif). Les interfaces ci-dessus sont publiées dans #212 pour coordination, sans prise de contrôle de leurs sessions.
 - `RTK.md` référencé dans les instructions utilisateur n’est présent ni dans ce worktree ni à la racine du dépôt. À fournir ou localiser pour appliquer ses éventuelles consignes supplémentaires.
+
+## Suivi après essai sur iPhone : onglet Compte (13 décembre 2026)
+
+Le retour utilisateur demande une cinquième destination utilisateur et le retrait du bouton ⓘ. L’onglet **Compte**
+(`AppTab.account`, symbole `person.crop.circle`) suit Listes : il reprend la vue Compte pour un compte e-mail et donne
+accès à la connexion pour un compte anonyme. Sans serveur, les informations et la gestion locale restent accessibles.
+
+« À propos » est poussé depuis cet onglet : cartographie/ODbL, confidentialité et politique, version, gestion des
+données anonymes. Son bouton OK de feuille disparaît au profit du retour natif vers Compte. Les raccourcis compte et
+connexion en tête des autres onglets sont conservés. Les alertes et voiles restent présentés par un seul hôte actif ;
+les changements d’onglet sont bloqués pendant les opérations qui interdisaient déjà la fermeture de la feuille.
+
+La pile de Compte est conservée entre onglets. Les tests de navigation et de suppression/déconnexion sont adaptés ;
+les audits couvrent le nouvel onglet et la page À propos comme destinations de navigation, avec la limite de mesure à chaud documentée ci-dessous.
+
+### Défilement sous les contrôles (retour visuel du 13 décembre)
+
+Le pied opaque de Menus et des racines Aujourd’hui/Listes est retiré. Le bouton flottant passe en verre teinté
+interactif sur iOS 26+ ; `safeAreaBar` réserve sa place en fin de contenu tout en intégrant l’effet de bord système.
+La saisie de liste suit la même règle. Les barres de navigation et d’onglets restent natives et reçoivent le contenu
+qui défile dessous. iOS 18 garde `safeAreaInset` et le matériau système ; Réduire la transparence et Contraste augmenté
+gardent un aplat lisible. Aucune hauteur de barre d’onglets n’est codée en dur.
+
+La référence est la capture utilisateur Menus sombre, `pasted-20261213-170720-1.jpg`, lue dans cette session.
+Les tests vérifient la dernière carte entièrement au-dessus du bouton, sa position fixe, son appui et l’accès aux
+cinq onglets, en taille normale, AX5 et transparence réduite ; captures avant, pendant et à la fin du défilement.
+
+### Vérification Dynamic Type de Compte et À propos
+
+Les audits à chaud des `List` Compte/À propos signalent « partially unsupported », alors que le réglage système réel
+fait grandir les vues sans relancer l’app : ligne e-mail de 86 à 210,5 pt et paragraphe de confidentialité de 226,5 à
+1 705,5 pt (mesure du 14 décembre). Les cellules sont recréées pendant la transition. L’exception d’audit posée
+alors pour iOS 27 (règle « 1 ter ») est supprimée le 17 décembre 2026 : elle cachait aussi un texte coupé à une ligne.
+À la place, quand l’audit signale un texte de ces écrans, le test mesure lui-même tous ceux de leur liste, à la taille
+normale puis en AX5, sur iOS 18 comme sur iOS 27 (`TextGrowth.swift` ; limites dans `ios/README.md`). `testAccountTextsGrowAtLargestSize` reste.
+
+### Compte Marché après retour sur iPhone (14 décembre)
+
+Le raccourci compte des autres onglets est retiré de leurs préférences de toolbar pendant que Compte est actif ;
+la barre de navigation reste présente et À propos conserve son retour natif. Aucun bouton invisible ou inactif ne
+remplace le raccourci. Les racines e-mail, anonyme et locale sont couvertes après visite des autres onglets.
+
+Compte (onglet et feuille) et À propos réutilisent `marketListSurface`, `ticketBackground` résolu dans ce thème,
+`kitchenRow` et les couleurs Marché. Les actions destructives gardent leur rôle et leurs confirmations ; les opérations
+et données ne changent pas. Le défilement Liquid Glass validé par l’utilisateur est conservé.
+
+### Préparation des parcours CI sous le verre
+
+Le répertoire Listes porte un repère distinct de l’accueil ; les tests recettes/partage ouvrent leurs fixtures dans
+ce répertoire et bornent leurs recherches à ce conteneur. Le placement avant appui tient compte du bouton flottant
+« Nouvelle liste », du dock et des onglets. Une carte AX5 plus haute que la zone libre ne peut pas y tenir entière :
+son centre doit être visible et touchable, ce qui évite l’oscillation du défilement sans masquer les contrôles.
+Le parcours d’accueil place aussi la ligne à cocher au-dessus du clavier et attend le changement d’état effectif.

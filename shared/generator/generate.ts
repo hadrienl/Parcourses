@@ -1,5 +1,6 @@
 // Génère les vecteurs de test partagés à partir des cas et de l'implémentation de référence.
 //   deno task generate   → écrit test-vectors/{sort,categorize,effective-category,learn}/*.json
+//                          et test-vectors/spoken-entry/1*.json
 //   deno task check      → régénère en mémoire et échoue si un fichier diffère ou manque
 
 import { sortItems } from "../reference/sort.ts";
@@ -9,6 +10,7 @@ import { learnVisit } from "../reference/learn.ts";
 import { sortCases } from "./sort_cases.ts";
 import { categorizeGroups, effectiveCategoryGroups } from "./categorize_cases.ts";
 import { learnCases } from "./learn_cases.ts";
+import { spokenEntryFiles } from "./spoken_entry_cases.ts";
 
 const ROOT = new URL("../test-vectors/", import.meta.url);
 export const FORMAT_VERSION = 1;
@@ -118,6 +120,16 @@ export function buildVectors(): Map<string, string> {
     );
   }
 
+  // Découpage d'une phrase dictée (#166) : une phrase par ligne ; les fichiers 0xx sont écrits à la main.
+  for (const f of spokenEntryFiles()) {
+    const { cases, ...head } = f;
+    const lines = cases.map((c) => `    ${JSON.stringify(c)}`).join(",\n");
+    files.set(
+      `spoken-entry/${f.id}.json`,
+      json({ ...head, cases: [] }).replace('"cases": []', () => `"cases": [\n${lines}\n  ]`),
+    );
+  }
+
   if (errors.length > 0) throw new Error("Intentions non respectées :\n" + errors.join("\n"));
   return files;
 }
@@ -142,6 +154,7 @@ async function main() {
     ...await listJson("categorize/"),
     ...await listJson("effective-category/"),
     ...await listJson("learn/"),
+    ...(await listJson("spoken-entry/")).filter((path) => path.startsWith("spoken-entry/1")),
   ];
   const problems: string[] = [];
 

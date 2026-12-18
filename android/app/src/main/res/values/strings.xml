@@ -77,6 +77,9 @@
     <!-- Écran Compte (#87, lot 87.5 ; #108) : textes des maquettes (design/sharing-v1.html, §9.4). -->
     <string name="account_title">Compte</string>
     <string name="account_back">Retour</string>
+    <string name="account_sign_in">Se connecter</string>
+    <!-- Ligne « À propos », quand une action y est proposée (#51). -->
+    <string name="needs_attention">%1$s, action requise</string>
     <string name="account_session_lost">Reconnectez-vous pour synchroniser.</string>
     <string name="account_reconnect">Se reconnecter</string>
     <string name="account_email">Adresse e-mail</string>
@@ -109,6 +112,10 @@
     <string name="link_close">Fermer</string>
     <string name="link_title">Se connecter</string>
     <string name="link_body">Retrouvez vos listes et celles qu\'on partage avec vous.</string>
+    <string name="link_title_share">Pour partager, liez une adresse e-mail</string>
+    <string name="link_body_share">Vos listes restent les vôtres. Les membres verront votre prénom, jamais votre adresse.</string>
+    <string name="link_body_invitation">Vous avez ouvert une invitation. Connectez-vous avec l\'adresse qui l\'a reçue.</string>
+    <string name="link_body_invitation_lost">Connectez-vous avec l\'adresse qui a reçu l\'invitation, puis rouvrez son lien.</string>
     <string name="link_email_label">Adresse e-mail</string>
     <string name="link_email_placeholder">prenom@exemple.fr</string>
     <string name="link_name_label">Prénom</string>
@@ -145,20 +152,12 @@
     <string name="link_linked">Adresse liée. Vos listes sont rattachées à votre compte.</string>
     <string name="link_done_cta">Terminer</string>
     <!-- Recette en cuisine (#184) : mêmes libellés qu'iOS. -->
-    <string name="recipe_current">En cours</string>
     <string name="recipe_step">Étape %1$d</string>
     <string name="recipe_ingredients">Ingrédients</string>
     <string name="recipe_steps">Étapes</string>
-    <string name="recipe_ingredients_count">Ingrédients %1$d/%2$d</string>
-    <string name="recipe_steps_count">Étapes %1$d/%2$d</string>
-    <string name="recipe_section_count">%1$d sur %2$d</string>
     <string name="recipe_ingredients_heading_a11y">Ingrédients, %1$d sur %2$d cochés</string>
     <string name="recipe_steps_heading_a11y">Étapes, %1$d sur %2$d faites</string>
     <string name="recipe_step_a11y">Étape %1$d sur %2$d. %3$s</string>
-    <string name="recipe_current_step_a11y">Étape %1$d sur %2$d, en cours. %3$s</string>
-    <string name="recipe_finished">Recette terminée</string>
-    <string name="recipe_enjoy">Bon appétit !</string>
-    <string name="recipe_finished_note">Les coches restent jusqu’à « Recommencer ».</string>
     <string name="recipe_restart">Recommencer</string>
     <string name="recipe_cleared">Coches effacées</string>
     <string name="recipe_undo">Annuler</string>
@@ -171,11 +170,60 @@
     <string name="recipe_ingredient_consulted">ingrédient consulté</string>
     <string name="recipe_no_steps">Pas d’étape dans cette recette.</string>
     <!-- Rappel « à lancer la veille » (#225) : mêmes libellés qu'iOS. -->
-    <string name="recipe_start_banner_title">À lancer aujourd’hui</string>
     <string name="recipe_start_channel">Plats à lancer la veille</string>
     <string name="recipe_start_channel_description">Rappel à 18 h pour une marinade, une levée ou un repos à commencer la veille.</string>
+    <string name="recipe_timer_channel">Minuteurs de cuisine</string>
+    <string name="recipe_timer_notification_body">Étape %1$d terminée · %2$s</string>
+    <string name="recipe_timer_finished">Terminé</string>
+    <string name="recipe_timer_a11y">Minuteur de l’étape %1$d</string>
+    <string name="recipe_timer_permission_title">Être prévenu à la fin ?</string>
+    <string name="recipe_timer_permission_text">Autorisez les notifications pour être prévenu quand un minuteur se termine, même écran verrouillé.</string>
+    <string name="recipe_timer_exact_late">Les alertes de minuteur peuvent être retardées.</string>
+    <string name="recipe_timer_exact_settings">Ouvrir les réglages des alarmes</string>
+    <string name="recipe_timer_alerts_off">Notifications désactivées · Réglages</string>
+    <plurals name="recipe_timer_stopped_title">
+        <item quantity="one">Minuteur arrêté</item>
+        <item quantity="many">Minuteurs arrêtés</item>
+        <item quantity="other">Minuteurs arrêtés</item>
+    </plurals>
+    <string name="recipe_timer_stopped_changed">%1$s, étape %2$d : cette étape a été modifiée.</string>
+    <string name="recipe_timer_stopped_removed">%1$s, étape %2$d : ce plat n’est plus au menu.</string>
+    <string name="recipe_timer_stopped_ok">OK</string>
+    <plurals name="recipe_timer_hours">
+        <item quantity="one">%d heure</item>
+        <item quantity="other">%d heures</item>
+    </plurals>
+    <plurals name="recipe_timer_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="recipe_timer_seconds">
+        <item quantity="one">%d seconde</item>
+        <item quantity="other">%d secondes</item>
+    </plurals>
     <string name="recipe_start_permission_title">Être prévenu la veille ?</string>
-    <string name="recipe_start_permission_text">Certains plats se lancent la veille : marinade, pâte qui lève, repos au frais. Parcourses peut vous le rappeler à 18 h, la veille.</string>
+    <string name="recipe_start_permission_text">Certains plats se lancent la veille : marinade, pâte qui lève, repos au frais. Parcourses peut vous le rappeler à 18 h, le jour où il faut les lancer.</string>
     <string name="recipe_start_permission_allow">Autoriser</string>
     <string name="recipe_start_permission_later">Pas maintenant</string>
+
+    <!-- Barre d'onglets (#212) -->
+    <string name="tab_today">Aujourd\'hui</string>
+    <string name="tab_menus">Menus</string>
+    <string name="tab_recipes">Recettes</string>
+    <string name="tab_lists">Listes</string>
+    <plurals name="tab_invitations">
+        <item quantity="one">%d invitation</item>
+        <item quantity="many">%d invitations</item>
+        <item quantity="other">%d invitations</item>
+    </plurals>
+    <string name="recipe_gone_title">Cette recette n\'est plus au menu</string>
+    <string name="recipe_gone_text">Elle a été retirée du calendrier depuis un autre appareil.</string>
+
+    <!-- Base locale impossible à ouvrir (`StoreFailureView` d'iOS ; « Réessayer » en plus). -->
+    <string name="store_failure_title">Impossible d’ouvrir vos listes</string>
+    <string name="store_failure_advice">Fermez l’app puis rouvrez-la. Si le problème persiste, redémarrez le téléphone ou installez une version à jour.</string>
+    <string name="store_failure_reassurance">Aucune liste n’a été supprimée.</string>
+    <string name="store_failure_retry">Réessayer</string>
+    <string name="store_failure_retrying">Ouverture…</string>
+    <string name="store_failure_again">Vos listes ne s’ouvrent toujours pas.</string>
 </resources>

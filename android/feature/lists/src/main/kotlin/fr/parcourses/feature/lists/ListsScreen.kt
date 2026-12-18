@@ -1,81 +1,76 @@
 package fr.parcourses.feature.lists
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.data.sharing.AccessChange
+import fr.parcourses.core.data.sharing.RoleCapabilities
 import fr.parcourses.core.data.sharing.SharingDecisions
-import fr.parcourses.core.designsystem.MemberStack
-import fr.parcourses.core.designsystem.SharingBadge
-import fr.parcourses.core.designsystem.Ticket
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
+import fr.parcourses.core.designsystem.Kitchen
+import fr.parcourses.core.designsystem.KitchenTheme
+import fr.parcourses.core.designsystem.SwipeAction
+import fr.parcourses.core.designsystem.SwipeLane
+import fr.parcourses.core.designsystem.SwipeLanes
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketSheet
-import fr.parcourses.core.designsystem.TicketType
 import fr.parcourses.core.model.ListRole
+import fr.parcourses.core.model.MenuEntry
+import java.time.LocalDateTime
+
+/** Rôle de l'écran des listes dans la racine à onglets (#212). Mêmes noms qu'iOS. */
+enum class ListsRole {
+    /** Onglet Aujourd'hui : en-tête du jour, menus, courses en cours, puis les listes. */
+    Today,
+
+    /** Onglet Listes : le répertoire complet. */
+    Lists,
+}
 
 /** Écran Listes branché sur son [ListsViewModel]. */
 @Composable
@@ -83,11 +78,11 @@ fun ListsRoute(
     viewModel: ListsViewModel,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onAbout: (() -> Unit)? = null,
-    onMenus: (() -> Unit)? = null,
-    aboutNeedsAttention: Boolean = false,
-    account: ListsAccountUi = ListsAccountUi(),
+    role: ListsRole = ListsRole.Today,
+    chrome: RootChrome = RootChrome(),
     invitations: ListsInvitationsUi = ListsInvitationsUi(),
+    home: HomeUi = HomeUi(),
+    onRemoved: (String) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ListsScreen(
@@ -95,17 +90,41 @@ fun ListsRoute(
         onOpen = onOpen,
         onCreate = { name -> viewModel.create(name, onCreated = onOpen) },
         onRename = viewModel::rename,
-        onDelete = viewModel::delete,
+        onDelete = { id -> viewModel.delete(id, onRemoved) },
         onDismissError = viewModel::dismissError,
         modifier = modifier,
-        onAbout = onAbout,
-        onMenus = onMenus,
-        aboutNeedsAttention = aboutNeedsAttention,
-        account = account,
+        role = role,
+        chrome = chrome,
         invitations = invitations,
-        onLeave = viewModel::leave,
+        onLeave = { id -> viewModel.leave(id, onRemoved) },
+        home = home,
     )
 }
+
+/**
+ * Accueil « Aujourd'hui » (#202 ; Android #226) : en-tête du jour, menus, courses en cours, puis « Mes listes ».
+ * [now] : heure de l'affichage, fixée par les tests (`null` : maintenant). [menus] : menus d'un compte e-mail qui a au
+ * moins un calendrier ; `null` sinon, et l'accueil commence aux courses.
+ */
+@Immutable
+data class HomeUi(
+    val now: LocalDateTime? = null,
+    val menus: HomeMenusUi? = null,
+)
+
+/**
+ * Menus vus de l'accueil : plats du calendrier choisi et renvois vers la recette, les menus et un jour. Tant que
+ * [photosReady] est faux, les vignettes montrent l'illustration sans photo : rien n'est décodé sur le fil principal.
+ */
+@Immutable
+data class HomeMenusUi(
+    val entries: List<MenuEntry>,
+    val calendarId: String?,
+    val photosReady: Boolean = true,
+    val onCook: (MenuEntry) -> Unit = {},
+    val onMenus: () -> Unit = {},
+    val onDay: (String) -> Unit = {},
+)
 
 /**
  * Partage vu de « Mes listes » (#87, lot 87.6) : invitations reçues, et [removed], une liste qui n'est plus partagée
@@ -122,7 +141,7 @@ data class ListsInvitationsUi(
 )
 
 /** Dialogue ouvert sur l'écran Listes. */
-private sealed interface ListDialog {
+internal sealed interface ListDialog {
     data object Create : ListDialog
 
     data class Rename(
@@ -186,8 +205,8 @@ private fun List<Any?>.toList(): ListSummary =
     )
 
 /**
- * Écran Listes : état vide, création, renommage, suppression. Sans état propre hors dialogues. [onAbout] ouvre
- * « À propos » (attribution des données et confidentialité).
+ * Racine des onglets Aujourd'hui et Listes (#212) : état vide, création, renommage, suppression. Sans état propre hors
+ * dialogues. [home] ne sert qu'à Aujourd'hui.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -199,57 +218,47 @@ fun ListsScreen(
     onDelete: (String) -> Unit,
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
-    onAbout: (() -> Unit)? = null,
-    onMenus: (() -> Unit)? = null,
-    aboutNeedsAttention: Boolean = false,
-    account: ListsAccountUi = ListsAccountUi(),
+    role: ListsRole = ListsRole.Today,
+    chrome: RootChrome = RootChrome(),
     invitations: ListsInvitationsUi = ListsInvitationsUi(),
     onLeave: (String) -> Unit = {},
+    home: HomeUi = HomeUi(),
 ) {
     var dialog by rememberSaveable(stateSaver = ListDialogSaver) { mutableStateOf<ListDialog?>(null) }
-    var confirmingAnonymous by rememberSaveable { mutableStateOf(false) }
     // Reprise de compte : la liste visée par un dialogue a changé d'identifiant ou disparu, il se ferme.
     LaunchedEffect(state.lists, state.isLoaded) {
         val target = dialog?.target
         if (state.isLoaded && target != null && state.lists.none { it.id == target }) dialog = null
     }
-    val colors = Ticket.colors
     val snackbar = removedListMessage(invitations.removed, invitations.onRemovedShown)
-    Scaffold(
-        modifier = modifier,
-        containerColor = colors.desk,
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { ListsTopBar(onAbout, aboutNeedsAttention, account) },
-        bottomBar = { ListsCreateButton { dialog = ListDialog.Create } },
-    ) { padding ->
-        TicketSheet(Modifier.padding(padding).consumeWindowInsets(padding)) {
-            Column(Modifier.fillMaxSize()) {
-                if (onMenus != null) {
-                    TextButton(onClick = onMenus, modifier = Modifier.fillMaxWidth()) { Text("Menus de la semaine") }
+    KitchenTheme {
+        val scroll = rememberLazyListState()
+        FloatingBarsScaffold(
+            color = Kitchen.colors.canvas,
+            scroll = scroll,
+            modifier = modifier,
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                Column {
+                    ListsTopBar(role, chrome)
+                    RootChromeBanner(chrome.account)
                 }
-                if (account.needsSignIn) {
-                    SessionLostBanner(onReconnect = account.onSignIn, onAnonymous = { confirmingAnonymous = true })
-                }
-                ListsBody(
-                    state,
-                    onOpen,
-                    onDialog = { dialog = it },
-                    onDelete = onDelete,
-                    top = { InvitationsEntry(invitations) },
-                    canSignIn = account.canSignIn,
-                )
-            }
-        }
-    }
-    if (confirmingAnonymous && account.needsSignIn) {
-        ContinueWithoutAccountDialog(
-            unsentChanges = account.unsentChanges,
-            onConfirm = {
-                confirmingAnonymous = false
-                account.onContinueWithoutAccount()
             },
-            onDismiss = { confirmingAnonymous = false },
-        )
+            bottomBar = { ListsCreateButton { dialog = ListDialog.Create } },
+        ) { padding ->
+            HomeBody(
+                state = state,
+                home = home.takeIf { role == ListsRole.Today },
+                onOpen = onOpen,
+                onDialog = { dialog = it },
+                onDelete = onDelete,
+                top = { InvitationsEntry(invitations) },
+                onSignIn = chrome.account.run { onSignIn.takeIf { canSignIn } },
+                hasInvitations = invitations.state.invitations.isNotEmpty(),
+                scroll = scroll,
+                bars = padding,
+            )
+        }
     }
     ListDialogs(
         dialog = dialog,
@@ -261,30 +270,25 @@ fun ListsScreen(
     state.errorDetail?.let { ErrorDialog(it, onDismissError) }
 }
 
+/** Barre du haut : sans titre sur l'accueil (l'en-tête du jour le remplace), « Mes listes » sinon. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ListsTopBar(
-    onAbout: (() -> Unit)?,
-    needsAttention: Boolean,
-    account: ListsAccountUi,
+    role: ListsRole,
+    chrome: RootChrome,
 ) {
     TopAppBar(
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = Ticket.colors.desk),
-        title = { Text(stringResource(R.string.lists_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        actions = {
-            // Toujours visible avec un serveur (#108), avant ⓘ.
-            AccountButton(account)
-            if (onAbout != null) {
-                IconButton(onClick = onAbout, modifier = Modifier.testTag(TAG_ABOUT)) {
-                    // Pastille : À propos propose une action (session illisible, #51).
-                    val label =
-                        stringResource(if (needsAttention) R.string.lists_about_attention else R.string.lists_about)
-                    BadgedBox(badge = { if (needsAttention) Badge(Modifier.testTag(TAG_ABOUT_BADGE)) }) {
-                        Icon(Icons.Outlined.Info, contentDescription = label)
-                    }
-                }
+        colors = kitchenBarColors(),
+        title = {
+            if (role == ListsRole.Lists) {
+                Text(
+                    stringResource(R.string.lists_title),
+                    style = Kitchen.Type.dishName,
+                    modifier = Modifier.semantics { heading() },
+                )
             }
         },
+        actions = { AccountButton(chrome.account) },
     )
 }
 
@@ -333,138 +337,69 @@ private fun ListDialogs(
     }
 }
 
+/**
+ * Ligne de « Mes listes ». Comme sur iOS, ses actions (supprimer, renommer, quitter, selon mon rôle) passent par le
+ * balayage vers le début de ligne et par l'appui long, qui ouvre leur menu ; TalkBack les propose aussi, et au clavier,
+ * Suppr supprime et la touche Menu ouvre le menu. Carte « Courses en cours » : [laneId] et [tag] propres, et
+ * [content] à la place du nom et du sous-titre, avec ses propres marges verticales.
+ */
 @Composable
-private fun ListsBody(
-    state: ListsUiState,
-    onOpen: (String) -> Unit,
-    onDialog: (ListDialog) -> Unit,
-    onDelete: (String) -> Unit,
-    top: @Composable () -> Unit = {},
-    canSignIn: Boolean = false,
-) {
-    when {
-        !state.isLoaded -> {
-            Unit
-        }
-
-        state.lists.isEmpty() -> {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val viewportHeight = maxHeight
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    top()
-                    EmptyLists(canSignIn, Modifier.heightIn(min = viewportHeight))
-                }
-            }
-        }
-
-        else -> {
-            ListsContent(
-                lists = state.lists,
-                onOpen = onOpen,
-                onRename = { onDialog(ListDialog.Rename(it)) },
-                // « Supprimer » du menu supprime tout de suite, sans confirmation (#213), comme le balayage sur iOS.
-                onDelete = { onDelete(it.id) },
-                onLeave = { onDialog(ListDialog.Leave(it)) },
-                top = top,
-            )
-        }
-    }
-}
-
-@Composable
-private fun EmptyLists(
-    canSignIn: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth().padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            stringResource(R.string.lists_empty_title),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            stringResource(if (canSignIn) R.string.lists_empty_body_anonymous else R.string.lists_empty_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Ticket.colors.inkMuted,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun ListsContent(
-    lists: List<ListSummary>,
-    onOpen: (String) -> Unit,
-    onRename: (ListSummary) -> Unit,
-    onDelete: (ListSummary) -> Unit,
-    onLeave: (ListSummary) -> Unit,
-    top: @Composable () -> Unit,
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().testTag(TAG_LISTS),
-    ) {
-        item(key = "invitations", contentType = "invitations") { top() }
-        items(lists, key = { it.id }, contentType = { "list" }) { list ->
-            ListRow(
-                list,
-                onOpen = { onOpen(list.id) },
-                onRename = { onRename(list) },
-                onDelete = { onDelete(list) },
-                onLeave = { onLeave(list) },
-            )
-            HorizontalDivider(color = Ticket.colors.paperEdge)
-        }
-    }
-}
-
-@Composable
-private fun ListRow(
+internal fun ListRow(
     list: ListSummary,
+    shape: Shape,
+    divider: Boolean,
+    lanes: SwipeLanes,
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onLeave: () -> Unit,
+    laneId: Any = list.id,
+    tag: String = "$TAG_LIST_ROW.${list.id}",
+    content: (@Composable () -> Unit)? = null,
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
+    val colors = Kitchen.colors
     val subtitle = subtitle(list)
     val capabilities = SharingDecisions.roleCapabilities(list.role)
     val rowLabel = rowLabel(list, subtitle)
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .clickable(onClick = onOpen)
-                .padding(start = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val actions = listActions(capabilities, onRename, onDelete, onLeave)
+    val menuLabel = stringResource(R.string.lists_row_menu)
+    val vertical = if (content == null) TicketDimens.spaceXs else 0.dp
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .testTag(tag)
+            .clip(shape)
+            .background(colors.card),
     ) {
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(vertical = 8.dp)
-                .then(
-                    if (rowLabel !=
-                        null
-                    ) {
-                        Modifier.clearAndSetSemantics { contentDescription = rowLabel }
-                    } else {
-                        Modifier
-                    },
-                ),
-        ) {
-            Text(list.name, style = TicketType.item.copy(fontWeight = FontWeight.Bold), color = Ticket.colors.ink)
-            Text(subtitle, style = TicketType.meta, color = Ticket.colors.inkMuted)
-            if (list.isShared) SharingRowBadges(list)
-        }
+        if (divider) HorizontalDivider(Modifier.padding(start = TicketDimens.spaceM), color = colors.divider)
         Box {
-            val actions = stringResource(R.string.lists_more_actions, list.name)
-            IconButton(onClick = { menuOpen = true }, modifier = Modifier.semantics { contentDescription = actions }) {
-                Icon(Icons.Default.MoreVert, contentDescription = null)
+            SwipeLane(laneId, lanes, actions, labelColor = colors.inkMuted) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .background(colors.card)
+                            .heightIn(min = 64.dp)
+                            // Avant la cible de focus : la touche arrive à la ligne qui a le focus.
+                            .onKeyEvent { rowKey(it, capabilities.canDeleteList, onDelete) { menuOpen = true } }
+                            .combinedClickable(
+                                onLongClick = {
+                                    lanes.close()
+                                    menuOpen = actions.isNotEmpty()
+                                },
+                                onLongClickLabel = menuLabel,
+                                hapticFeedbackEnabled = true,
+                                // Une ligne ouverte se referme d'abord, comme sur iOS.
+                                onClick = { if (!lanes.close()) onOpen() },
+                            ).semantics {
+                                customActions =
+                                    actions.map { CustomAccessibilityAction(it.label) { it.perform().let { true } } }
+                            }.padding(horizontal = TicketDimens.spaceM, vertical = vertical),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (content != null) content() else ListRowText(list, subtitle, rowLabel)
+                }
             }
             ListRowMenu(
                 expanded = menuOpen,
@@ -478,6 +413,79 @@ private fun ListRow(
     }
 }
 
+/** Nom, sous-titre et badges ; une liste partagée se lit d'un seul libellé ([rowLabel]). */
+@Composable
+private fun ListRowText(
+    list: ListSummary,
+    subtitle: String,
+    rowLabel: String?,
+) {
+    val colors = Kitchen.colors
+    val label = if (rowLabel != null) Modifier.clearAndSetSemantics { contentDescription = rowLabel } else Modifier
+    Column(label) {
+        Text(list.name, style = Kitchen.Type.dishName, color = colors.ink)
+        Text(subtitle, style = Kitchen.Type.meta, color = colors.inkMuted)
+        if (list.isShared) SharingRowBadges(list)
+    }
+}
+
+/** Actions du balayage, dans l'ordre d'iOS : la première au bord de l'écran. */
+@Composable
+private fun listActions(
+    capabilities: RoleCapabilities,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    onLeave: () -> Unit,
+): List<SwipeAction> {
+    val colors = Kitchen.colors
+    return buildList {
+        if (capabilities.canDeleteList) {
+            add(
+                SwipeAction(
+                    stringResource(R.string.lists_delete),
+                    Icons.Default.Delete,
+                    colors.accent,
+                    colors.onAccent,
+                    onDelete,
+                ),
+            )
+        }
+        if (capabilities.canRenameList) {
+            add(
+                SwipeAction(
+                    stringResource(R.string.lists_rename),
+                    Icons.Default.Edit,
+                    colors.inkMuted,
+                    colors.card,
+                    onRename,
+                ),
+            )
+        }
+        if (capabilities.canLeave) {
+            val leave = stringResource(R.string.lists_leave)
+            add(SwipeAction(leave, Icons.AutoMirrored.Filled.ExitToApp, colors.accent, colors.onAccent, onLeave))
+        }
+    }
+}
+
+/**
+ * Clavier : Suppr supprime la liste si mon rôle le permet, la touche Menu ouvre le menu. Pas le retour arrière : une
+ * liste entière partirait d'une frappe destinée à un champ.
+ */
+private fun rowKey(
+    event: KeyEvent,
+    canDelete: Boolean,
+    onDelete: () -> Unit,
+    onMenu: () -> Unit,
+): Boolean {
+    if (event.type != KeyEventType.KeyUp) return false
+    return when {
+        canDelete && event.key == Key.Delete -> true.also { onDelete() }
+        event.key == Key.Menu || (event.isShiftPressed && event.key == Key.F10) -> true.also { onMenu() }
+        else -> false
+    }
+}
+
 @Composable
 private fun subtitle(list: ListSummary): String =
     when {
@@ -487,10 +495,9 @@ private fun subtitle(list: ListSummary): String =
     }
 
 internal const val TAG_NEW_LIST = "newList"
-internal const val TAG_SIGN_IN = "lists-sign-in"
-internal const val TAG_ABOUT = "about"
-internal const val TAG_ABOUT_BADGE = "about-badge"
 internal const val TAG_LISTS = "lists"
+internal const val TAG_LISTS_SIGN_IN = "lists-empty-sign-in"
+internal const val TAG_LIST_ROW = "listRow"
 internal const val TAG_NAME_FIELD = "nameField"
 internal const val TAG_CONFIRM_NAME = "confirmName"
 internal const val TAG_LEAVE_LIST = "leaveList"

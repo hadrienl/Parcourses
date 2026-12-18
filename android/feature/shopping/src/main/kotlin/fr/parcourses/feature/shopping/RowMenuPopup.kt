@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.ThreadLayout
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.feature.shopping.recipes.RecipeMenu
@@ -40,19 +41,21 @@ internal fun RowMenuPopup(
     onQuantity: () -> Unit,
     onRecipe: (entryId: String) -> Unit,
 ) {
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        containerColor = Ticket.colors.paper,
-        modifier = Modifier.testTag(TAG_ROW_MENU),
-        offset = DpOffset(ThreadLayout.contentStart, 0.dp),
-    ) {
-        var previousWasAction = false
-        menu.items.forEach { item ->
-            val isAction = item == RowMenuItem.NotFound || item == RowMenuItem.Quantity
-            if (previousWasAction && !isAction) HorizontalDivider()
-            previousWasAction = isAction
-            RowMenuEntry(item, recipes, onNotFound, onQuantity, onRecipe)
+    MarketModal {
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = onDismiss,
+            containerColor = Ticket.colors.paper,
+            modifier = Modifier.testTag(TAG_ROW_MENU),
+            offset = DpOffset(ThreadLayout.contentStart, 0.dp),
+        ) {
+            var previousWasAction = false
+            menu.items.forEach { item ->
+                val isAction = item == RowMenuItem.NotFound || item == RowMenuItem.Quantity
+                if (previousWasAction && !isAction) HorizontalDivider()
+                previousWasAction = isAction
+                RowMenuEntry(item, recipes, onNotFound, onQuantity, onRecipe)
+            }
         }
     }
 }

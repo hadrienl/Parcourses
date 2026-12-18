@@ -23,17 +23,6 @@ internal fun MutableList<NavKey>.applyRemap(remap: IdentifierRemap) {
 private fun Route.ShoppingSummary.remapped(remap: IdentifierRemap) =
     copy(listId = remap[listId], summary = summary.copy(visitId = summary.visitId?.let(remap::get)))
 
-/**
- * Ouvre la liste [listId] depuis l'écran Listes, seulement si celui-ci est au sommet. Un double appui n'empile pas
- * deux fois l'écran, et une liste créée après qu'on a quitté l'écran Listes (« À propos », autre liste ouverte
- * pendant l'écriture) ne s'empile pas par-dessus (#54). Renvoie `true` si la liste a été ouverte.
- */
-internal fun MutableList<NavKey>.openListFromLists(listId: String): Boolean {
-    if (lastOrNull() != Route.Lists) return false
-    add(Route.ListDetail(listId))
-    return true
-}
-
 /** Ouvre le choix du magasin, une seule fois même sur un double appui. */
 internal fun MutableList<NavKey>.openStorePicker(listId: String) {
     if (lastOrNull() !is Route.StorePicker) add(Route.StorePicker(listId))
@@ -64,17 +53,6 @@ internal fun MutableList<NavKey>.openShopping(choice: StoreChoice): Boolean {
     if (top == null || top.listId != choice.listId) return false
     val storeId = (choice.outcome as? StorePickerOutcome.Store)?.id
     add(Route.Shopping(choice.listId, storeId))
-    return true
-}
-
-/**
- * Reprise au lancement d'une visite ouverte : la pile ne contient que l'écran Listes. Sinon (pile restaurée,
- * l'utilisateur a déjà navigué) elle est laissée telle quelle.
- */
-internal fun MutableList<NavKey>.resumeShopping(visit: ResumableVisit): Boolean {
-    if (size != 1 || first() != Route.Lists) return false
-    add(Route.ListDetail(visit.listId))
-    add(Route.Shopping(visit.listId, visit.storeId))
     return true
 }
 
@@ -124,6 +102,9 @@ internal fun MutableList<NavKey>.popIfTop(slot: String): Boolean {
             is Route.ShoppingSummary -> top.slot
             is Route.ListDetail -> top.slot
             is Route.ShareList -> top.slot
+            is Route.Menus -> top.slot
+            is Route.MenuDay -> top.slot
+            is Route.Recipes -> top.slot
             else -> null
         }
     if (topSlot != slot) return false

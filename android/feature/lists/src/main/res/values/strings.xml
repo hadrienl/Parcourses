@@ -11,9 +11,7 @@
     <string name="lists_rename_title">Renommer la liste</string>
     <string name="lists_rename">Renommer</string>
     <string name="lists_delete">Supprimer</string>
-    <string name="lists_about">À propos</string>
-    <string name="lists_about_attention">À propos, action requise</string>
-    <string name="lists_more_actions">Actions pour %1$s</string>
+    <string name="lists_row_menu">Afficher les actions</string>
     <string name="lists_subtitle_empty">Aucun article</string>
     <string name="lists_subtitle_done">Tout est coché</string>
     <!-- Compte (#87) : entrée d'un compte anonyme, session perdue d'un compte e-mail -->
@@ -21,6 +19,8 @@
     <!-- Bouton compte d'un compte e-mail (#108), libellés lus par TalkBack -->
     <string name="lists_account">Compte</string>
     <string name="lists_account_named">Compte, %1$s</string>
+    <!-- Point sur la pastille : À propos propose une action (#51). -->
+    <string name="lists_account_attention">%1$s, action requise</string>
     <string name="lists_account_reconnect">%1$s. Reconnectez-vous pour synchroniser</string>
     <!-- Action lue après « Appuyez deux fois pour » (iOS : indication « Ouvre votre compte ») -->
     <string name="lists_account_hint">ouvrir votre compte</string>
@@ -54,7 +54,11 @@
     <string name="detail_delete_item">Supprimer</string>
     <string name="detail_item_checked">coché</string>
     <string name="detail_item_unchecked">non coché</string>
-    <string name="detail_section_count">%1$s, %2$d articles</string>
+    <!-- « one » couvre 0 et 1 en français, comme `count <= 1` sur iOS. -->
+    <plurals name="detail_section_count">
+        <item quantity="one">%1$s, %2$d article</item>
+        <item quantity="other">%1$s, %2$d articles</item>
+    </plurals>
     <!-- Libellé du compteur du ticket (« ARTICLES 06 »), affiché en capitales. -->
     <string name="detail_total_label">Articles</string>
     <plurals name="detail_item_count">
@@ -67,4 +71,9 @@
     <string name="common_ok">OK</string>
     <string name="common_error_title">Erreur</string>
     <string name="common_error_message">L\'opération a échoué : %1$s</string>
+    <!-- Accueil « Aujourd'hui » (#202, Android #226). -->
+    <string name="home_menus">Menus</string>
+    <string name="home_open_menus">Ouvrir les menus</string>
+    <string name="home_week">Cette semaine</string>
+    <string name="home_current_shopping">Courses en cours</string>
 </resources>

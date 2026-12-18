@@ -31,6 +31,8 @@
     </plurals>
     <string name="sharing_downgrade_plain">%1$s a passé votre accès en lecture seule.</string>
     <string name="sharing_removed_title">« %1$s » n’est plus partagée avec vous</string>
+    <!-- Message de « Mes listes » : la liste a aussi quitté l'appareil (`ListsView.swift`). -->
+    <string name="sharing_removed_from_device">« %1$s » n’est plus partagée avec vous. Elle a été retirée de cet appareil.</string>
     <string name="sharing_removed_body">Elle a été retirée de cet appareil.</string>
     <string name="sharing_removed_back">Retour à mes listes</string>
 
@@ -144,6 +146,11 @@
         <item quantity="one">Invitations (%1$d)</item>
         <item quantity="other">Invitations (%1$d)</item>
     </plurals>
+    <string name="inv_title">Invitations</string>
+    <string name="inv_none">Aucune invitation en attente.</string>
+    <string name="inv_none_for">Aucune invitation n’attend %1$s.</string>
+    <string name="inv_none_body">Celle que vous avez reçue vise peut-être une autre adresse : ouvrez le lien de l’e-mail.</string>
+    <string name="inv_unread">Les invitations n’ont pas pu être lues. Vérifiez le réseau, puis réessayez.</string>
     <string name="inv_card">%1$s vous invite à « %2$s »</string>
     <string name="inv_card_other">%1$s vous invite à une liste de courses</string>
     <string name="inv_sheet">Invitation</string>
@@ -151,10 +158,12 @@
     <string name="inv_card_a11y">Invitation. %1$s. %2$s, expire le %3$s.</string>
     <string name="inv_accept">Accepter</string>
     <string name="inv_decline">Refuser</string>
+    <string name="inv_declining">Refus…</string>
     <string name="inv_accepting">Ouverture de la liste…</string>
     <string name="inv_expired">Cette invitation a expiré. Demandez à %1$s de vous la renvoyer.</string>
     <string name="inv_used">Cette invitation a déjà été utilisée.</string>
     <string name="inv_invalid">Cette invitation n’est plus valable. Demandez-en une nouvelle à la personne qui vous l’a envoyée.</string>
+    <string name="inv_missing">Rouvrez le lien de l’invitation pour continuer.</string>
     <string name="inv_rate_limited">Trop d’essais. Patientez une minute avant de réessayer.</string>
     <string name="inv_other_title">Cette invitation était pour une autre adresse</string>
     <string name="inv_other_body">Elle a été envoyée à %1$s. Votre compte : %2$s. Si vous acceptez, %3$s verra votre prénom parmi les membres.</string>

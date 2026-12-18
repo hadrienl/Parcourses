@@ -74,6 +74,7 @@ class AccountScreenTest {
                             onEditName = { calls += "name" },
                         ),
                     onBack = { calls += "back" },
+                    links = AccountLinks(onAbout = { calls += "about" }),
                     accountDeletionActions = AccountDeletionActions(onRequest = { calls += "delete" }),
                 )
             }
@@ -104,10 +105,17 @@ class AccountScreenTest {
             .assertHeightIsAtLeast(48.dp)
             .performClick()
         rule
+            .onNodeWithTag(TAG_ACCOUNT_ABOUT)
+            .performScrollTo()
+            .assertHeightIsAtLeast(56.dp)
+            .performClick()
+        rule
             .onNodeWithTag(TAG_ACCOUNT_BACK)
             .assert(hasContentDescription(text(R.string.account_back)))
             .performClick()
-        assertEquals(listOf("name", "signOut", "delete", "back"), calls)
+        assertEquals(listOf("name", "signOut", "delete", "about", "back"), calls)
+        // Déjà connecté : rien à connecter.
+        rule.onNodeWithTag(TAG_ACCOUNT_SIGN_IN).assertDoesNotExist()
         // Pas de reconnexion tant que la session est là.
         rule.onNodeWithTag(TAG_ACCOUNT_SESSION_LOST).assertDoesNotExist()
     }
@@ -290,6 +298,33 @@ class AccountScreenTest {
             scope.cancel()
             db.close()
         }
+    }
+
+    /** Compte anonyme : connexion et À propos, sans données de compte ; sans serveur, À propos seul (#233). */
+    @Test
+    fun anAnonymousAccountCanSignInAndReadAbout() {
+        var links by mutableStateOf(AccountLinks(signIn = true))
+        var signIns = 0
+        rule.setContent {
+            ParcoursesTheme {
+                AccountScreen(AccountUiState(), AccountActions(onSignIn = { signIns++ }), {}, links = links)
+            }
+        }
+        rule.onNodeWithTag(TAG_ACCOUNT_SIGN_IN).assertHeightIsAtLeast(56.dp).performClick()
+        assertEquals(1, signIns)
+        rule.onNodeWithTag(TAG_ACCOUNT_EMAIL).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_ACCOUNT_DELETE).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_ACCOUNT_ABOUT_BADGE, useUnmergedTree = true).assertDoesNotExist()
+
+        // Déconnexion en attente de purge : se reconnecter ouvrirait un compte que la purge effacerait.
+        links = AccountLinks(signIn = true, signInEnabled = false, aboutNeedsAttention = true)
+        rule.onNodeWithTag(TAG_ACCOUNT_SIGN_IN).assertIsNotEnabled()
+        rule.onNodeWithTag(TAG_ACCOUNT_ABOUT).assert(hasContentDescription("À propos, action requise"))
+        rule.onNodeWithTag(TAG_ACCOUNT_ABOUT_BADGE, useUnmergedTree = true).assertExists()
+
+        links = AccountLinks()
+        rule.onNodeWithTag(TAG_ACCOUNT_SIGN_IN).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_ACCOUNT_ABOUT).assertIsDisplayed()
     }
 
     private companion object {

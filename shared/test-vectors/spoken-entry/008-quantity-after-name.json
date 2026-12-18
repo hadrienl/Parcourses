@@ -1,0 +1,427 @@
+{
+  "id": "008-quantity-after-name",
+  "function": "splitSpokenEntry",
+  "description": "Quantité dite avant ou après le nom, « l » abrégé de « litre », contenance (§6.1, règles 3 et 4).",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "quantité après le nom, puis « de la »",
+      "input": {
+        "text": "du lait deux litres de la crème",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait",
+        "crème"
+      ]
+    },
+    {
+      "name": "quantité après le nom, puis « de la », au kilo",
+      "input": {
+        "text": "du riz un kilo de la farine",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 kg riz",
+        "farine"
+      ]
+    },
+    {
+      "name": "quantité après le nom, puis « de l' »",
+      "input": {
+        "text": "du beurre 250 g de l'huile",
+        "knownLabels": []
+      },
+      "expected": [
+        "250 g beurre",
+        "huile"
+      ]
+    },
+    {
+      "name": "« de la » après une quantité en tête",
+      "input": {
+        "text": "deux kilos de la viande",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 kg viande"
+      ]
+    },
+    {
+      "name": "« de l' » après une quantité en tête",
+      "input": {
+        "text": "deux litres de l'eau",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l eau"
+      ]
+    },
+    {
+      "name": "« de » seul : la quantité va avec ce qui suit",
+      "input": {
+        "text": "du lait deux litres de crème",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "2 l crème"
+      ]
+    },
+    {
+      "name": "« de la » sans unité : fait partie du nom",
+      "input": {
+        "text": "trois tranches de la viande",
+        "knownLabels": []
+      },
+      "expected": [
+        "3 tranches de la viande"
+      ]
+    },
+    {
+      "name": "« de la marque » : un complément, pas un article",
+      "input": {
+        "text": "du pain deux kilos de la marque Repère",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain deux kilos de la marque Repère"
+      ]
+    },
+    {
+      "name": "« l » : litre, pas article",
+      "input": {
+        "text": "du lait 2 l du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait",
+        "pain"
+      ]
+    },
+    {
+      "name": "« L » majuscule : litre, pas un nom",
+      "input": {
+        "text": "du lait 2 L du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait",
+        "pain"
+      ]
+    },
+    {
+      "name": "« 1 L et demi »",
+      "input": {
+        "text": "1 L et demi de lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "1,5 l lait"
+      ]
+    },
+    {
+      "name": "« L » et « litres » : même unité",
+      "input": {
+        "text": "1 L de lait et 2 litres de lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "3 l lait"
+      ]
+    },
+    {
+      "name": "« l' » : article",
+      "input": {
+        "text": "du pain l'huile",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain",
+        "huile"
+      ]
+    },
+    {
+      "name": "« L' » en cours de phrase : un nom",
+      "input": {
+        "text": "du pain et L'Oréal",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain",
+        "L'Oréal"
+      ]
+    },
+    {
+      "name": "contenant après le nom",
+      "input": {
+        "text": "du riz un paquet du sucre",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 paquet riz",
+        "sucre"
+      ]
+    },
+    {
+      "name": "contenant en fin de phrase",
+      "input": {
+        "text": "du riz un paquet",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 paquet riz"
+      ]
+    },
+    {
+      "name": "contenant suivi de « de »",
+      "input": {
+        "text": "du riz un paquet de sucre",
+        "knownLabels": []
+      },
+      "expected": [
+        "riz",
+        "1 paquet sucre"
+      ]
+    },
+    {
+      "name": "chaque quantité après son nom",
+      "input": {
+        "text": "pommes 1 kg poires 2 kg",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 kg pommes",
+        "2 kg poires"
+      ]
+    },
+    {
+      "name": "chaque quantité après son nom, trois articles",
+      "input": {
+        "text": "pommes 1 kg poires 2 kg bananes 3 kg",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 kg pommes",
+        "2 kg poires",
+        "3 kg bananes"
+      ]
+    },
+    {
+      "name": "chaque quantité après son nom, puis une formule de fin",
+      "input": {
+        "text": "pommes 1 kg poires 2 kg s'il te plaît",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 kg pommes",
+        "2 kg poires"
+      ]
+    },
+    {
+      "name": "chaque quantité après son nom, puis un article",
+      "input": {
+        "text": "pommes 1 kg poires 2 kg du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 kg pommes",
+        "2 kg poires",
+        "pain"
+      ]
+    },
+    {
+      "name": "dernier nom sans quantité : chacune va avec ce qui suit",
+      "input": {
+        "text": "pommes 1 kg poires 2 kg bananes",
+        "knownLabels": []
+      },
+      "expected": [
+        "pommes",
+        "1 kg poires",
+        "2 kg bananes"
+      ]
+    },
+    {
+      "name": "chaque quantité avant son nom",
+      "input": {
+        "text": "1 l lait 2 l jus",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 l lait",
+        "2 l jus"
+      ]
+    },
+    {
+      "name": "contenance : reste dans le nom",
+      "input": {
+        "text": "des sacs poubelle 50 litres",
+        "knownLabels": []
+      },
+      "expected": [
+        "sacs poubelle 50 litres"
+      ]
+    },
+    {
+      "name": "contenance et contenant",
+      "input": {
+        "text": "sacs poubelle 50 litres 2 paquets",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 paquets sacs poubelle 50 litres"
+      ]
+    },
+    {
+      "name": "adjectif après la quantité : écrémé",
+      "input": {
+        "text": "lait 2 l écrémé beurre 250 g",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait écrémé",
+        "250 g beurre"
+      ]
+    },
+    {
+      "name": "adjectif après la quantité : surgelées",
+      "input": {
+        "text": "frites 1 kg surgelées pain 2 paquets",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 kg frites surgelées",
+        "2 paquets pain"
+      ]
+    },
+    {
+      "name": "adjectif après la quantité : bio, puis un nom sans quantité",
+      "input": {
+        "text": "pommes 1 kg bio poires",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 kg pommes bio",
+        "poires"
+      ]
+    },
+    {
+      "name": "adjectif après la quantité : entier, puis un article",
+      "input": {
+        "text": "du lait 2 l entier du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait entier",
+        "pain"
+      ]
+    },
+    {
+      "name": "adjectif en deux mots, en fin de phrase",
+      "input": {
+        "text": "du lait deux litres demi-écrémé",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait demi-écrémé"
+      ]
+    },
+    {
+      "name": "deux adjectifs après la quantité",
+      "input": {
+        "text": "lait 2 l demi-écrémé bio et du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait demi-écrémé bio",
+        "pain"
+      ]
+    },
+    {
+      "name": "« et demi », puis un adjectif",
+      "input": {
+        "text": "lait 2 l et demi écrémé",
+        "knownLabels": []
+      },
+      "expected": [
+        "2,5 l lait écrémé"
+      ]
+    },
+    {
+      "name": "adjectif avant la quantité",
+      "input": {
+        "text": "lait entier 2 l beurre 250 g",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait entier",
+        "250 g beurre"
+      ]
+    },
+    {
+      "name": "adjectif après une quantité en tête : rien ne change",
+      "input": {
+        "text": "1 kg surgelé",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 kg surgelé"
+      ]
+    },
+    {
+      "name": "nombre sans unité, puis une contenance : va avec ce qui suit",
+      "input": {
+        "text": "pain 3 yaourts 500 g",
+        "knownLabels": []
+      },
+      "expected": [
+        "pain",
+        "3 yaourts 500 g"
+      ]
+    },
+    {
+      "name": "« de » : la quantité va avec ce qui suit, même si une autre quantité finit la phrase",
+      "input": {
+        "text": "lait 2 l de jus beurre 250 g",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "2 l jus beurre 250 g"
+      ]
+    },
+    {
+      "name": "adjectif après la quantité : moulu",
+      "input": {
+        "text": "café 250 g moulu et du sucre",
+        "knownLabels": []
+      },
+      "expected": [
+        "250 g café moulu",
+        "sucre"
+      ]
+    },
+    {
+      "name": "adjectif après la quantité : gazeuse, au pluriel",
+      "input": {
+        "text": "eau 6 bouteilles gazeuses pain 2 paquets",
+        "knownLabels": []
+      },
+      "expected": [
+        "6 bouteilles eau gazeuses",
+        "2 paquets pain"
+      ]
+    },
+    {
+      "name": "adjectif après la quantité : gazeux",
+      "input": {
+        "text": "soda 2 l gazeux",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l soda gazeux"
+      ]
+    }
+  ]
+}

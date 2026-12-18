@@ -11,6 +11,11 @@ nonisolated enum RecipeDuration {
   /// Minutes d'une durée, arrondies à la minute supérieure. Lecture tolérante (secondes et décimales des recettes
   /// antérieures à #225) ; `nil` si la valeur manque, est illisible ou dépasse 100 h. `PT0M` vaut 0.
   static func minutes(_ iso: String?) -> Int? {
+    seconds(iso).map { Int(($0 / 60).rounded(.up)) }
+  }
+
+  /// Secondes d'une durée, lues comme `minutes` : base des minuteurs d'étape (#229). `PT0M` vaut 0.
+  static func seconds(_ iso: String?) -> Double? {
     guard let iso, iso.hasPrefix("PT") else { return nil }
     var seconds = 0.0
     var number = ""
@@ -31,8 +36,8 @@ nonisolated enum RecipeDuration {
       units += 1
     }
     guard units > 0, number.isEmpty, seconds <= Double(maxMinutes * 60) else { return nil }
-    // Secondes arrondies au millième avant la minute supérieure : 1.1 × 3600 vaut 3960,0000000000005.
-    return Int(((seconds * 1000).rounded() / 1000 / 60).rounded(.up))
+    // Arrondies au millième, pour la minute ou la seconde supérieure : 1.1 × 3600 vaut 3960,0000000000005.
+    return (seconds * 1000).rounded() / 1000
   }
 
   /// « 35 min », « 1 h », « 1 h 05 ».

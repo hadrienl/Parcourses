@@ -2,11 +2,19 @@ package fr.parcourses.feature.lists
 
 import android.content.ClipDescription
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertAll
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -16,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.data.sharing.AccessChange
+import fr.parcourses.core.data.sharing.InvitationCardState
 import fr.parcourses.core.data.sharing.InviteErrorKind
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.core.model.ListRole
@@ -261,7 +270,9 @@ class SharingScreensTest {
             }
         }
         rule.mainClock.advanceTimeBy(1_000)
-        rule.onNodeWithText("«\u00A0Courses\u00A0» n’est plus partagée avec vous").assertExists()
+        rule
+            .onNodeWithText("«\u00A0Courses\u00A0» n’est plus partagée avec vous. Elle a été retirée de cet appareil.")
+            .assertExists()
         assertTrue(acknowledged.isEmpty())
 
         rule.mainClock.advanceTimeBy(3_500)
@@ -273,5 +284,96 @@ class SharingScreensTest {
         val clip = sensitiveClip("parcourses://invitation#jeton")
         assertEquals("parcourses://invitation#jeton", clip.getItemAt(0).text)
         assertTrue(clip.description.extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
+    }
+
+    /** Fin d'une relecture demandée : le résultat est dit, même s'il n'a rien changé. */
+    @Test
+    fun theResultOfARefreshIsAnnounced() {
+        val said = mutableListOf<String>()
+        var state by mutableStateOf(InvitationsUiState(isLoaded = true))
+        rule.setContent {
+            ParcoursesTheme {
+                ReceivedInvitationsScreen(
+                    state,
+                    {},
+                    {},
+                    {},
+                    accountEmail = "anne@exemple.test",
+                    announce = { said += it },
+                )
+            }
+        }
+        rule.waitForIdle()
+        assertTrue(said.isEmpty())
+
+        fun refresh(result: InvitationsUiState): String {
+            state = state.copy(loading = true, refreshing = true)
+            rule.waitForIdle()
+            state = result
+            rule.waitForIdle()
+            return said.last()
+        }
+        val none = InvitationsUiState(isLoaded = true)
+        assertEquals("Aucune invitation n’attend anne@exemple.test.", refresh(none))
+        refresh(none)
+        assertEquals(2, said.size)
+        assertEquals(
+            "Les invitations n’ont pas pu être lues. Vérifiez le réseau, puis réessayez.",
+            refresh(none.copy(readFailed = true)),
+        )
+        rule.onNodeWithTag(TAG_INVITATIONS_UNREAD).assertExists()
+        rule.onNodeWithTag(TAG_INVITATIONS_EMPTY).assertDoesNotExist()
+        // Relecture silencieuse : rien n'est dit.
+        state = none.copy(loading = true)
+        rule.waitForIdle()
+        state = none
+        rule.waitForIdle()
+        assertEquals(3, said.size)
+    }
+
+    /** API 36 : sans annonce directe, le titre porte le résultat dans une région polie, le temps de le dire. */
+    @Test
+    fun theResultOfARefreshIsCarriedByTheTitle() {
+        rule.mainClock.autoAdvance = false
+        var state by mutableStateOf(InvitationsUiState(isLoaded = true, loading = true, refreshing = true))
+        rule.setContent {
+            ParcoursesTheme { ReceivedInvitationsScreen(state, {}, {}, {}, announce = null) }
+        }
+        val live = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+        rule.onNode(hasText("Invitations") and live).assertDoesNotExist()
+        state = InvitationsUiState(isLoaded = true)
+        rule.mainClock.advanceTimeBy(500)
+        rule
+            .onNode(
+                hasText("Invitations") and live and hasStateDescription("Aucune invitation en attente."),
+            ).assertExists()
+        rule.mainClock.advanceTimeBy(4_000)
+        rule.onNode(hasText("Invitations") and live).assertDoesNotExist()
+    }
+
+    /** Refus en cours : il se voit, et les boutons de toutes les cartes attendent. */
+    @Test
+    fun aRefusalInProgressDisablesTheButtons() {
+        val first = ReceivedInvitation(Uuid.random(), Uuid.random(), "A", "Hadrien", ListRole.Editor, service.now)
+        val second = first.copy(id = Uuid.random(), listName = "B")
+        val state =
+            InvitationsUiState(
+                invitations = listOf(first, second),
+                isLoaded = true,
+                declining = first.id.toString(),
+            )
+        rule.setContent { ParcoursesTheme { ReceivedInvitationsScreen(state, {}, {}, {}) } }
+        rule.onNodeWithText("Refus…").assertExists()
+        for (tag in listOf(TAG_INVITATION_ACCEPT, TAG_INVITATION_DECLINE)) {
+            rule.onAllNodesWithTag(tag).assertCountEquals(2).assertAll(isNotEnabled())
+        }
+    }
+
+    /** Processus relancé : le jeton est perdu, l'invitation reste valable ; le lien est à rouvrir. */
+    @Test
+    fun aRestoredInvitationAsksForItsLink() {
+        val state = InvitationLinkUiState(loading = false, card = InvitationCardState.Invalid, missing = true)
+        rule.setContent { ParcoursesTheme { InvitationLinkScreen(state, {}, {}, {}, {}) } }
+        rule.onNodeWithText("Rouvrez le lien de l’invitation pour continuer.").assertExists()
     }
 }

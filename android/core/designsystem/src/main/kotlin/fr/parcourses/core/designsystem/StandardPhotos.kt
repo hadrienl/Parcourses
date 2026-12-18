@@ -1,0 +1,335 @@
+package fr.parcourses.core.designsystem
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import fr.parcourses.core.categorizer.matchStandardPhoto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.util.Locale
+
+/**
+ * Photos standard des produits (#182), embarquées : `shared/catalog/photos/256/<clé>.webp`, ajouté aux assets du
+ * module. Aucun appel réseau. Mêmes noms qu'iOS (`StandardPhotos`, `StandardPhotoLoader`).
+ */
+object StandardPhotos {
+    /** Côté des fichiers embarqués, en pixels. */
+    const val PIXEL_SIDE = 256
+
+    /** Clé de la photo standard d'un libellé, ou `null` (`matchStandardPhoto`, même règle qu'iOS et Deno). */
+    fun key(label: String): String? = matchStandardPhoto(label)
+
+    /** Nom de l'asset d'une clé. */
+    fun asset(key: String): String = "$key.webp"
+}
+
+/**
+ * Décodage des photos sous-échantillonné à la taille affichée, avec un cache en mémoire indexé par clé et taille.
+ * Décodage synchrone : un fichier de 256 px se lit en quelques millisecondes, et la vignette s'affiche dès la première
+ * image, sans place vide qui saute (les captures de test le voient aussi).
+ */
+object StandardPhotoLoader {
+    // Une vignette de 96 dp en xxhdpi pèse 256 Ko décodée : 16 Mo tiennent un écran de photos et plus.
+    private const val CACHE_BYTES = 16 * 1024 * 1024
+    private val cache =
+        object : LruCache<String, ImageBitmap>(CACHE_BYTES) {
+            override fun sizeOf(
+                key: String,
+                value: ImageBitmap,
+            ) = value.width * value.height * 4
+        }
+
+    /** Image décodée à [pixels] de côté au moins (jamais plus que le fichier), ou `null` si le fichier manque. */
+    fun image(
+        context: Context,
+        key: String,
+        pixels: Int,
+    ): ImageBitmap? {
+        val sample = sample(pixels)
+        return cachedImage(key, pixels) ?: decode(context, key, sample)?.also { cache.put("$key@$sample", it) }
+    }
+
+    /** Image déjà décodée, sans rien lire ; même nom qu'iOS. */
+    fun cachedImage(
+        key: String,
+        pixels: Int,
+    ): ImageBitmap? = cache.get("$key@${sample(pixels)}")
+
+    /** Puissance de 2 la plus grande qui garde au moins [pixels] : 1, 2 ou 4 pour un fichier de 256 px. */
+    private fun sample(pixels: Int): Int {
+        var sample = 1
+        while (StandardPhotos.PIXEL_SIDE / (sample * 2) >= pixels.coerceAtLeast(1)) sample *= 2
+        return sample
+    }
+
+    private fun decode(
+        context: Context,
+        key: String,
+        sample: Int,
+    ): ImageBitmap? =
+        try {
+            context.assets
+                .open(StandardPhotos.asset(key))
+                .use {
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+                }?.asImageBitmap()
+        } catch (_: IOException) {
+            null
+        }
+}
+
+/** Tamisage des photos en sombre (`kitchen.photo.dark` : luminosité −0,1, comme `.brightness(-0.1)` d'iOS). */
+private val darkPhotoFilter =
+    ColorFilter.colorMatrix(
+        ColorMatrix(
+            floatArrayOf(
+                1f,
+                0f,
+                0f,
+                0f,
+                -25.5f,
+                0f,
+                1f,
+                0f,
+                0f,
+                -25.5f,
+                0f,
+                0f,
+                1f,
+                0f,
+                -25.5f,
+                0f,
+                0f,
+                0f,
+                1f,
+                0f,
+            ),
+        ),
+    )
+
+/**
+ * Photo standard d'un produit à une taille quelconque. Décorative ; tamisée en sombre. Absente du cache, elle est
+ * décodée hors du fil principal et sa place reste réservée : rien ne saute.
+ */
+@Composable
+fun StandardPhotoImage(
+    key: String,
+    side: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val pixels = with(LocalDensity.current) { side.roundToPx() }
+    var loaded by remember(key, pixels) { mutableStateOf(StandardPhotoLoader.cachedImage(key, pixels)) }
+    LaunchedEffect(key, pixels) {
+        if (loaded == null) {
+            loaded = withContext(Dispatchers.Default) { StandardPhotoLoader.image(context, key, pixels) }
+        }
+    }
+    val image = loaded
+    if (image == null) {
+        Box(modifier.size(side))
+        return
+    }
+    Image(
+        bitmap = image,
+        contentDescription = null,
+        modifier = modifier.size(side),
+        contentScale = ContentScale.Fit,
+        filterQuality = FilterQuality.High,
+        colorFilter = if (Kitchen.isDark) darkPhotoFilter else null,
+    )
+}
+
+/** Un ingrédient qui a une photo standard : sa clé de photo et son nom. */
+data class DishPhoto(
+    val key: String,
+    val name: String,
+)
+
+/**
+ * Ingrédients d'une recette qui ont une photo standard (#182) : ceux qui composent la vignette du plat
+ * (`kitchen.photo.dishComposite`), dans l'ordre de la recette, sans doublon de photo, au plus trois. Même nom qu'iOS.
+ */
+object DishPhotos {
+    const val LIMIT = 3
+
+    fun photos(
+        ingredients: List<String>,
+        key: (String) -> String? = StandardPhotos::key,
+    ): List<DishPhoto> =
+        ingredients
+            .asSequence()
+            .mapNotNull { name -> key(name)?.let { DishPhoto(it, name) } }
+            .distinctBy { it.key }
+            .take(LIMIT)
+            .toList()
+
+    /**
+     * Lit le catalogue et décode les photos des vignettes de l'accueil et des menus. À appeler hors du fil
+     * principal avant d'afficher les plats : la composition trouve alors tout en mémoire.
+     */
+    fun prepare(
+        context: Context,
+        density: Density,
+        dishes: List<List<String>>,
+    ) {
+        val sides =
+            listOf(
+                Kitchen.Metrics.tonight,
+                Kitchen.Metrics.weekStrip,
+                Kitchen.Metrics.dishCard,
+                Kitchen.Metrics.dishCardMax,
+                Kitchen.Metrics.dayBand,
+                Kitchen.Metrics.dayBandTile,
+            )
+        for (photos in dishes.map { photos(it) }) {
+            photos.zip(compositeLayouts[photos.size].orEmpty()) { photo, place ->
+                sides.forEach { side ->
+                    StandardPhotoLoader.image(context, photo.key, with(density) { (side * place.size).roundToPx() })
+                }
+            }
+        }
+    }
+
+    /** « Ingrédients principaux : courgettes, emmental râpé, œufs » ; `null` sans photo. */
+    fun spoken(photos: List<DishPhoto>): String? =
+        photos
+            .takeIf { it.isNotEmpty() }
+            ?.joinToString(", ", prefix = "Ingrédients principaux : ") { it.name.lowercase(Locale.FRENCH) }
+}
+
+/** Forme de la vignette d'un plat. */
+enum class DishThumbnailShape {
+    Rounded,
+
+    /** Pastille ronde de la bande de la semaine. */
+    Circle,
+}
+
+/** Positions et tailles relatives au côté, de la photo de devant à celle du fond (mêmes valeurs qu'iOS). */
+private data class Place(
+    val x: Float,
+    val y: Float,
+    val size: Float,
+)
+
+/** Cloche `noPhoto`, centrée dans la vignette. */
+private const val NO_PHOTO_SCALE = 0.7f
+
+private val compositeLayouts =
+    mapOf(
+        1 to listOf(Place(0.1f, 0.1f, 0.8f)),
+        2 to listOf(Place(-0.06f, 0.04f, 0.72f), Place(0.46f, 0.44f, 0.62f)),
+        3 to listOf(Place(-0.08f, 0.16f, 0.7f), Place(0.5f, -0.06f, 0.56f), Place(0.46f, 0.52f, 0.56f)),
+    )
+
+/**
+ * Vignette d'un plat (`DishThumbnail`). Il n'existe pas encore de photo de plat : la vignette est composée des
+ * ingrédients principaux qui ont une photo (au plus trois), sans marque dans le coin : l'en-tête de recette le dit en
+ * légende, et le lecteur d'écran l'annonce. Une seule photo est montrée seule ; sans photo, l'illustration `noPhoto`
+ * (cloche) sur `band`. Fond `photoBackdrop`, où les photos se fondent en clair ; il est déjà tamisé en sombre.
+ * [announces] : annonce « Ingrédients principaux : … » ; sinon décorative (la carte porte le nom du plat).
+ */
+@Composable
+fun DishThumbnail(
+    photos: List<DishPhoto>,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    shape: DishThumbnailShape = DishThumbnailShape.Rounded,
+    announces: Boolean = false,
+) {
+    val colors = Kitchen.colors
+    val clip =
+        when (shape) {
+            DishThumbnailShape.Rounded -> RoundedCornerShape(minOf(Kitchen.Radius.photo, size * 0.25f))
+            DishThumbnailShape.Circle -> CircleShape
+        }
+    val label = DishPhotos.spoken(photos) ?: "Pas de photo"
+    Box(
+        modifier
+            .size(size)
+            .clip(clip)
+            .background(if (photos.isEmpty()) colors.band else colors.photoBackdrop)
+            .clearAndSetSemantics {
+                if (announces) {
+                    contentDescription = label
+                    role = Role.Image
+                }
+            },
+    ) {
+        if (photos.isEmpty()) {
+            KitchenIllustration(
+                KitchenIllustrations.NoPhoto,
+                Modifier.align(Alignment.Center).size(size * NO_PHOTO_SCALE),
+            )
+        } else {
+            val places = compositeLayouts[photos.size].orEmpty()
+            // Du fond vers l'avant : la première photo de la recette est dessinée en dernier, devant les autres.
+            photos.zip(places).asReversed().forEach { (photo, place) ->
+                StandardPhotoImage(
+                    photo.key,
+                    size * place.size,
+                    Modifier.offset(size * place.x, size * place.y),
+                )
+            }
+        }
+    }
+}
+
+/** Illustrations de la cuisine (`kitchen.illustration`), en variantes claire et sombre. */
+enum class KitchenIllustrations(
+    internal val light: Int,
+    internal val dark: Int,
+) {
+    Home(R.drawable.kitchen_home_light, R.drawable.kitchen_home_dark),
+    NoPhoto(R.drawable.kitchen_no_photo_light, R.drawable.kitchen_no_photo_dark),
+    FreeEvening(R.drawable.kitchen_free_evening_light, R.drawable.kitchen_free_evening_dark),
+    EmptyCalendar(R.drawable.kitchen_empty_calendar_light, R.drawable.kitchen_empty_calendar_dark),
+    RecipeDone(R.drawable.kitchen_recipe_done_light, R.drawable.kitchen_recipe_done_dark),
+}
+
+/** Illustration décorative, dans la variante du thème (claire ou sombre). */
+@Composable
+fun KitchenIllustration(
+    illustration: KitchenIllustrations,
+    modifier: Modifier = Modifier,
+) {
+    Image(
+        painter = painterResource(if (Kitchen.isDark) illustration.dark else illustration.light),
+        contentDescription = null,
+        modifier = modifier,
+        contentScale = ContentScale.Fit,
+    )
+}

@@ -2,6 +2,7 @@ package fr.parcourses.core.data
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.data.account.AccountDeletionHost
+import fr.parcourses.core.data.account.AccountKindFlag
 import fr.parcourses.core.data.account.AccountLink
 import fr.parcourses.core.data.account.AccountLinkError
 import fr.parcourses.core.data.account.AccountLinkHost
@@ -50,7 +51,22 @@ private const val REVIEW_ADDRESS = "revue-a1b2c3d4@parcourses.hadrien.eu"
 @RunWith(AndroidJUnit4::class)
 class AccountLinkTest : DataTest() {
     private val gateway = fakeGateway()
-    private val kind = InMemoryAccountKindFlag()
+
+    /** Comptes reconnus par la passerelle à chaque écriture du type : ce que verrait une lecture qu'il déclenche. */
+    private val acknowledgedAtKind = mutableListOf<Pair<AccountKind, List<Uuid>>>()
+    private val kind =
+        object : AccountKindFlag {
+            private val inner = InMemoryAccountKindFlag()
+            override val kind get() = inner.kind
+            override val isSet get() = inner.isSet
+
+            override fun write(kind: AccountKind) {
+                acknowledgedAtKind += kind to gateway.acknowledged.toList()
+                inner.write(kind)
+            }
+
+            override fun clear() = inner.clear()
+        }
     private val cursors = InMemorySyncCursors()
     private val guarded by lazy { DeletionGuardedGateway(gateway, InMemoryAccountDeletionFlag(), kind) }
     private val accountDependencies =
@@ -414,6 +430,9 @@ class AccountLinkTest : DataTest() {
             assertTrue(db.lists().getAll().isEmpty())
             assertEquals(AccountKind.Email, kind.kind.value)
             assertEquals(listOf(accountB), gateway.acknowledged.takeLast(1))
+            // #257 : B est reconnu avant que le type repasse à « e-mail ». Ce changement relit les invitations, que la
+            // passerelle refuserait encore pour A (`AccountChanged`), sans nouvel essai.
+            assertEquals(accountB, acknowledgedAtKind.last { it.first == AccountKind.Email }.second.lastOrNull())
             // Compte des données écrit tout de suite après la purge, avant toute passe (suites de la relecture, 3).
             assertEquals(listOf("suspend", "purge", "adopt", "resume"), syncSteps)
             engine.drain(pull = true)

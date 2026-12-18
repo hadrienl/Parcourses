@@ -278,7 +278,6 @@ class PurgeFailureUiTest {
             AccountViewModel(
                 session = session,
                 signOut = null,
-                onSignIn = {},
                 onRetrySwitch = { scope.launch { replay.run() } },
             )
         showAccount(model)
@@ -314,7 +313,7 @@ class PurgeFailureUiTest {
     @Test
     fun noBannerWithoutAPendingSwitch() {
         repeat(3) { session.purgeFailed(PurgeFailure(PurgeOperation.SignOut, PurgeStep.Store)) }
-        showAccount(AccountViewModel(session = session, signOut = null, onSignIn = {}))
+        showAccount(AccountViewModel(session = session, signOut = null))
         rule.waitForIdle()
         rule.onNodeWithTag(TAG_SWITCH_BLOCKED).assertDoesNotExist()
     }

@@ -21,6 +21,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import fr.parcourses.core.designsystem.MarketModal
 
 /** Saisie du nom d'une liste (création, renommage). */
 @Composable
@@ -37,32 +38,34 @@ internal fun NameDialog(
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.lists_name_label)) },
-                singleLine = true,
-                keyboardOptions =
-                    KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Done,
-                    ),
-                modifier = Modifier.focusRequester(focus).testTag(TAG_NAME_FIELD),
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(name.text) },
-                enabled = ListsViewModel.isValid(name.text),
-                modifier = Modifier.testTag(TAG_CONFIRM_NAME),
-            ) { Text(confirmLabel) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
-    )
+    MarketModal {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(title) },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.lists_name_label)) },
+                    singleLine = true,
+                    keyboardOptions =
+                        KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Done,
+                        ),
+                    modifier = Modifier.focusRequester(focus).testTag(TAG_NAME_FIELD),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { onConfirm(name.text) },
+                    enabled = ListsViewModel.isValid(name.text),
+                    modifier = Modifier.testTag(TAG_CONFIRM_NAME),
+                ) { Text(confirmLabel) }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
+        )
+    }
 }
 
 @Composable
@@ -70,10 +73,12 @@ internal fun ErrorDialog(
     detail: String,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.common_error_title)) },
-        text = { Text(stringResource(R.string.common_error_message, detail)) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_ok)) } },
-    )
+    MarketModal {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.common_error_title)) },
+            text = { Text(stringResource(R.string.common_error_message, detail)) },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_ok)) } },
+        )
+    }
 }

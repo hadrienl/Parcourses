@@ -24,29 +24,34 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import fr.parcourses.core.data.sync.AccountKind
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
+import fr.parcourses.core.designsystem.Kitchen
+import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketSheet
 
 /**
- * Écran Compte d'un compte e-mail (#108, maquette `design/sharing-v1.html` §9.4), ouvert par la pastille de l'écran
- * Listes ; iOS : `AccountView`. Dans l'ordre : « Changement de compte inachevé » si un rejeu reste en échec (#129),
- * « Reconnectez-vous » si la session a disparu, adresse, prénom modifiable, note de confidentialité, « Se
- * déconnecter » ([AccountViewModel]), puis « Vos données » (#68, [AccountDeletionViewModel]). Un compte anonyme n'a
- * pas d'écran Compte : la navigation le ferme.
+ * Vue Compte, ouverte par la pastille en tête des onglets (#233 ; écran Compte de #108, maquette
+ * `design/sharing-v1.html` §9.4) ; iOS : `AccountTab` et `AccountView`, au thème Marché. Compte e-mail, dans
+ * l'ordre : « Changement de compte inachevé » si un rejeu reste en échec (#129), « Reconnectez-vous » si la session a
+ * disparu, adresse, prénom modifiable, note de confidentialité, « Se déconnecter » ([AccountViewModel]), puis « Vos
+ * données » (#68, [AccountDeletionViewModel]). Compte anonyme : « Se connecter », absent sans serveur. Pour tous, « À
+ * propos » à la fin.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,17 +60,19 @@ fun AccountScreen(
     accountActions: AccountActions,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    links: AccountLinks = AccountLinks(),
     accountDeletion: AccountDeletionUiState = AccountDeletionUiState(),
     accountDeletionActions: AccountDeletionActions = AccountDeletionActions(),
-) {
-    val colors = Ticket.colors
-    Scaffold(
+) = KitchenTheme {
+    val scroll = rememberScrollState()
+    FloatingBarsScaffold(
+        color = Kitchen.colors.canvas,
+        scroll = scroll,
         modifier = modifier,
-        containerColor = colors.desk,
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.desk),
-                title = { Text(stringResource(R.string.account_title)) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                title = { Text(stringResource(R.string.account_title), Modifier.semantics { heading() }) },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag(TAG_ACCOUNT_BACK)) {
                         Icon(
@@ -77,19 +84,26 @@ fun AccountScreen(
             )
         },
     ) { padding ->
-        TicketSheet(Modifier.padding(padding)) {
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = TicketDimens.spaceM),
-                verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
-            ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .padding(padding)
+                .padding(vertical = TicketDimens.spaceS),
+            verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceM),
+        ) {
+            if (account.account.kind == AccountKind.Email) {
                 // Changement de compte bloqué (#129) : la synchronisation est arrêtée, le plus important d'abord.
                 account.switchBlocked?.let { SwitchBlockedBanner(it, accountActions.onRetrySwitch) }
                 if (account.account.needsSignIn) ReconnectBanner(accountActions.onSignIn)
-                AccountDetails(account, accountActions)
+                InfoCard { AccountDetails(account, accountActions) }
                 InfoSection(stringResource(R.string.about_account_title)) {
                     AccountDeletionContent(accountDeletion, accountDeletionActions, isEmailAccount = true)
                 }
+            } else if (links.signIn) {
+                InfoCard { SignInRow(links.signInEnabled, accountActions.onSignIn) }
             }
+            InfoCard { AboutRow(links.aboutNeedsAttention, links.onAbout) }
         }
     }
     AccountDialogs(account, accountActions)

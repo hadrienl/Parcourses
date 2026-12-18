@@ -27,13 +27,19 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
 
 ## Navigation basse (#212)
 
-- Racine `RootView` (`App/RootView.swift`) : `TabView` à quatre onglets `AppTab` (Aujourd'hui · Menus · Recettes ·
-  Listes), une pile par onglet. `AppNavigation` (`App/AppNavigation.swift`) porte l'onglet choisi, les piles (en
+- Racine `RootView` (`App/RootView.swift`) : `TabView` à cinq onglets `AppTab` (Aujourd'hui · Menus · Recettes ·
+  Listes · Compte), une pile par onglet. `AppNavigation` (`App/AppNavigation.swift`) porte l'onglet choisi, les piles (en
   identifiants) et les renvois de l'accueil : `openList`, `openInvitations`, `openWeek`, `openDay`, `cook`. Un seul
   `MenusModel` pour l'accueil, Menus et le carnet.
-- Choix du magasin, mode courses (plein écran, sans barre d'onglets), carte d'un lien d'invitation, Compte et À propos
-  sont présentés une fois, par la racine. Boutons Compte et À propos en tête de chaque onglet : `rootChrome()`
-  (`App/RootChrome.swift`).
+- Choix du magasin, mode courses (plein écran, sans barre d'onglets), carte d'un lien d'invitation et raccourcis du compte
+  sont présentés une fois par la racine. L’onglet Compte réutilise `AccountView` pour un compte e-mail et donne
+  accès à la connexion sinon ; À propos est poussé dans sa pile, avec tous ses contenus et actions. Le bouton ⓘ
+  disparaît, les raccourcis compte/connexion en tête des autres onglets restent (`RootChrome.swift`).
+- Les actions flottantes d’Aujourd’hui/Listes, de Menus et de la saisie de liste utilisent `floatingActionBar` :
+  `safeAreaBar` sur iOS 26+, `safeAreaInset` sur iOS 18. Aucun aplat ne masque le contenu sous les contrôles ni sous les
+  onglets ; les marges de fin restent calculées par la zone sûre. Actions en verre teinté interactif, matériau sur
+  iOS 18, aplat avec Réduire la transparence ou Contraste augmenté. `FloatingControlsUITests` vérifie la fin de contenu
+  et l’utilisation des contrôles en normal, AX5 et transparence réduite.
 - La recette en cuisine reste une feuille, qui couvre la barre d'onglets ; le clavier la couvre aussi.
 - Conception `docs/design/212-bottom-navigation.md`, maquette `design/212-navigation-basse.html`. Tests
   `AppNavigationTests`, `RootTabsUITests` ; aide `openTab(_:in:)` de `ParcoursesUITestCase`.
@@ -97,11 +103,13 @@ TestFlight, fiche App Store et captures passent par fastlane, depuis `ios/` : `b
 | --- | --- | --- | --- |
 | `packages` | `xcode-27` | 27.x / iOS 27 | aucun |
 | `lint` | `xcode-27` | 27.x / iOS 27 | aucun ; quand l'app change, il vérifie aussi l'hôte des invitations et compile le bundle iPhone Release signé ad hoc |
-| `app (iOS latest, audits)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : audits d'accessibilité, animations coupées (#188) |
+| `app (iOS latest, audits)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : les autres audits d'accessibilité, animations coupées (#188) |
+| `app (iOS latest, recettes)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : `RecipeFromListUITests`, `MenusUITests` et 8 audits cités un par un dans `ios.yml` (`testAuditRecipeFromList…`, `testAuditRecipeDone…` : pas une règle par préfixe, un nouvel audit va dans `audits`), animations coupées (#188) |
 | `app (iOS latest, parcours)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : tous les autres tests, animations coupées (#188) |
-| `app (iOS 18)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6, téléchargé par le job ; audits d'accessibilité hors PR seulement |
+| `app (iOS 18, parcours)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6, téléchargé par le job : tous les tests sauf les audits d'accessibilité |
+| `app (iOS 18, audits)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6, téléchargé par le job : audits d'accessibilité, hors PR seulement |
 
-Sur une PR, `app (iOS 18)` saute les audits d'accessibilité, que `app (iOS latest, audits)` mène à chaque fois. Ils
+Sur une PR, `app (iOS 18, audits)` ne part pas : les jobs `latest` y mènent déjà les audits d'accessibilité. Ils
 tournent sur iOS 18 après chaque fusion sur `main`, chaque nuit (2 h 23 UTC) et à la demande : `gh workflow run iOS
 --ref <branche>`, ou « Run workflow » dans l'onglet Actions.
 
@@ -224,7 +232,7 @@ Le constat n'a pas été reproduit. Aucune étape n'attend 60 s et le message n'
 
 La cause la plus probable reste un état propre au simulateur supprimé : c'est une hypothèse, pas une cause démontrée. Sur la durée mesurée de `testShoppingJourney`, rien n'empêche la CI de passer à iOS 27, que `scripts/simulator.sh latest` prendra dès que le runner le proposera. Suite UI complète en CI sur `xcode-27` (20/11/2026, simulateur iOS 27.2) : 1,27 fois plus lente que sur iOS 26.5, sans attente de 60 s ni message « App animations complete notification not received ». Trois écarts propres à iOS 27, traités :
 
-- L'audit de contraste signale le bouton système « OK » des feuilles À propos, Compte et adresse du support (déjà constaté pendant #108). Son texte est pourtant à 7,9:1 en clair et 4,9:1 en sombre sur les captures : exception « 1 bis » de `ParcoursesAccessibilityUITests`, bornée à ces boutons et à iOS 27.
+- L'audit de contraste signale le bouton système « OK » des feuilles Compte et adresse du support (déjà constaté pendant #108). Son texte est pourtant à 7,9:1 en clair et 4,9:1 en sombre sur les captures : exception « 1 bis » de `ParcoursesAccessibilityUITests`, bornée à ces boutons et à iOS 27.
 - Sur iOS 27.2 seulement (pas sur 27.0), l'audit de la feuille « articles restants », à mi-hauteur, signale un texte non localisé : la liste du mode courses et son compteur, visibles sous le voile, comme pour le panneau de l'article (2 quater). Exception « 2 sexies », bornée à cet écran, à la taille par défaut, à iOS 27 et à un constat.
 - L'alerte « La déconnexion n'a pas abouti. » ne revenait pas toujours après « Réessayer » : une purge qui échoue tout de suite la représentait pendant sa fermeture, ce qu'iOS 27 abandonne. La nouvelle tentative part une seconde après l'appui, et l'alerte reste masquée jusqu'au rendu qui suit son résultat (`SignOutFailurePresentation`).
 
@@ -237,6 +245,13 @@ Si le constat revient :
 ## Accessibilité et confidentialité
 
 - Audit : `ParcoursesAccessibilityUITests` lance `performAccessibilityAudit(for: .all)` sur chaque écran principal, à la taille par défaut, en AX5 et en mode sombre (`PARCOURSES_TEST_COLOR_SCHEME=dark`), en CI avec le reste des tests UI. Les exceptions sont dans `isKnownIssue`, chacune bornée à une situation et justifiée.
+- Dynamic Type (#244) : quand l'app est lente, l'audit signale presque tous les textes d'un écran, qui suivent pourtant la taille choisie. Si cette passe signale des textes, elle est mesurée une seconde fois après 2 s, et un texte n'est levé que s'il a été mesuré de nouveau sans être signalé : sous une exception, introuvable ou hors de l'écran à la seconde mesure, il reste bloquant. Chaque première mesure en échec est journalisée (`AUDIT-SECONDE-MESURE[...]` : écran, textes, délai, puis le sort de chaque texte). Les autres passes ne sont mesurées qu'une fois.
+- Compte et À propos : la taille agrandie par l'audit pousse des textes hors de l'écran, et l'audit les signale alors qu'ils grandissent. Sur un tel signalement, et seulement alors, le test relance l'app à la taille par défaut puis en AX5, parcourt la liste de l'écran (`accountContent` ou `aboutContent`) et en mesure tous les textes (`TextGrowth.swift`). Un signalement de Dynamic Type, ou de texte rogné sans élément localisé, n'est levé que si tous ont été mesurés, grandissent et ont la hauteur qu'il leur faut. Il doit aussi viser un texte sorti de l'écran, ou aucun élément. Journal : `AUDIT-TEXTES[...]`, avec le nombre de textes mesurés. Limites :
+  - sans signalement, rien n'est mesuré : l'audit lancé en AX5 ne signale pas un texte à taille fixe (ceux à la taille par défaut oui), et un texte rogné que l'audit ne signale pas n'est pas vu ;
+  - la hauteur exigée suppose la police du texte : `body`, sauf pour les textes connus comme plus petits (`footnotes`). Un paragraphe ou un en-tête de section qui perd une ligne est vu. La note sous l'adresse et les lignes avec icône (« Se déconnecter », « À propos ») peuvent en perdre une sans l'être : leur cadre comprend l'icône ;
+  - un signalement sans élément localisé peut viser un texte hors de la liste, comme le titre de la barre de navigation : il est levé sans que ce texte ait été mesuré.
+- Compte et À propos, contraste : iOS 18 signale un paragraphe dont l'encre est pourtant à plus de 15:1. Sur un tel signalement, le test mesure aussitôt ce texte sur une capture (`TextContrast.swift`), lettre par lettre, au cœur du trait, et garde la plus pâle. Le signalement n'est levé qu'à 4,5:1 au moins, même pour un grand texte. Il reste bloquant s'il ne désigne pas un texte de la liste, si ce texte n'est pas entièrement visible, s'il est recouvert, si l'écran bouge pendant la capture ou si le fond n'est pas uni. Journal : `AUDIT-CONTRASTE[...]`, avec le contraste mesuré. Limites : un mot exactement de la couleur du fond n'est pas vu. Un signalement reste bloquant, même à tort, sur un texte dont le cadre couvre les coins arrondis d'une section (première ou dernière ligne, comme « Vos données »), et sur un long paragraphe en AX5, jamais entier à l'écran.
+- Les calculs de ces deux mesures ont leurs tests, sans l'app : `TextMeasureTests`.
 - Les problèmes sont réunis puis consignés après l'audit (et journalisés `AUDIT[...]`) : consigner un échec dans le gestionnaire de l'audit le fait bloquer. L'échec est consigné sans pile d'appels, dont la symbolication bloque parfois XCTest en local.
 - Cibles tactiles : minimums constants (44 pt, 48 pt pour les lignes) posés dans le label des boutons (`touchTarget()`, `rowHeight()`), boutons pleins en `prominentButton()`.
 - `PrivacyInfo.xcprivacy` (app et extension) : pas de suivi ; `UserDefaults` `CA92.1` (curseurs de synchro). `PrivacyManifestTests` cherche dans les sources (copiées dans le bundle de test) les API à raison obligatoire et échoue sur toute API non déclarée.

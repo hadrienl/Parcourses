@@ -75,7 +75,6 @@ import fr.parcourses.core.data.account.AccountLinkState
 import fr.parcourses.core.designsystem.MonoFamily
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketSheet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -98,6 +97,7 @@ internal fun CodeField(
     error: Boolean,
     enabled: Boolean,
     onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val label = stringResource(R.string.code_a11y)
     BasicTextField(
@@ -108,7 +108,7 @@ internal fun CodeField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
         textStyle = TextStyle(color = Color.Transparent),
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .semantics {

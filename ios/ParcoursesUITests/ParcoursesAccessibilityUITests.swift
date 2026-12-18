@@ -19,13 +19,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   /// Éléments du dock (saisie, « Terminer », bannière « Annuler », suggestions) : ils restent audités.
   private static let dockIdentifiers: Set<String> = [
     "quickEntry", "shoppingEntry", "finish", "undo", "undoMessage", "allChecked", "suggestion", "addItem",
-    "recipe.previousStep", "recipe.stepDone", "newList",
+    "recipe.previousStep", "recipe.stepDone", "newList", "menusShopping",
   ]
 
   /// Boutons « OK » des feuilles, en `.confirmationAction`, et « Fermer » de la recette (#184), en
   /// `.cancellationAction`, même capsule de verre (exception 1 bis).
   private static let sheetConfirmButtons: Set<String> = [
-    "closeAbout", "closeAccount", "closeSupportAddress", "closeRecipe",
+    "closeAccount", "closeSupportAddress", "closeRecipe",
   ]
 
   /// Titre et salutation de la fin de recette (#202, règle 10).
@@ -341,7 +341,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let candidates =
       [
         "quickEntry", "shoppingEntry", "undoMessage", "allChecked", "recipe.previousStep", "recipe.stepDone",
-        "newList",
+        "newList", "menusShopping",
       ].map {
         app.descendants(matching: .any).matching(identifier: $0).firstMatch
       } + [app.buttons.matching(identifier: "suggestion").firstMatch]
@@ -429,17 +429,189 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     }
   }
 
+  /// Problème signalé par une passe. L'élément est gardé pour lire son texte une fois l'audit terminé.
+  private struct Problem {
+    var message: String
+    let element: XCUIElement?
+    let type: XCUIElement.ElementType?
+    let identifier: String
+    let frame: CGRect
+    var size: CGSize { frame.size }
+    let audit: XCUIAccessibilityAuditType
+    var text: String?
+
+    @MainActor
+    init(_ issue: XCUIAccessibilityAuditIssue, summary: String) {
+      let element = issue.element
+      let type = element?.elementType
+      let identifier = element?.identifier ?? ""
+      let frame = element?.frame ?? .zero
+      let place = type.map { "\($0.rawValue) \(identifier) \(frame)" } ?? "écran"
+      message = "\(summary) [\(place)] — \(issue.detailedDescription)"
+      self.element = element
+      self.type = type
+      self.identifier = identifier
+      self.frame = frame
+      audit = issue.auditType
+    }
+
+    /// Même texte d'une mesure à l'autre. La position ne compte pas : la taille changée à chaud peut laisser la liste
+    /// défilée autrement. Dans le doute, les deux problèmes sont tenus pour le même : élément non localisé, libellé
+    /// illisible, ou libellé différent sur un texte de même taille, qui a pu changer entre les mesures. Ce dernier cas
+    /// est exclu si l'autre libellé était déjà signalé à la première mesure (`firstTexts`) : c'est un autre texte.
+    func matches(_ other: Problem, firstTexts: Set<String>) -> Bool {
+      guard type != nil, other.type != nil else { return true }
+      guard type == other.type, identifier == other.identifier else { return false }
+      guard let text, !text.isEmpty, let otherText = other.text, !otherText.isEmpty else { return true }
+      if text == otherText || !identifier.isEmpty { return true }
+      return !firstTexts.contains(otherText) && abs(size.width - other.size.width) <= 1
+        && abs(size.height - other.size.height) <= 1
+    }
+  }
+
+  /// Pause avant la seconde mesure du Dynamic Type : l'app finit d'appliquer la taille de texte remise en place.
+  private static let confirmationPause: TimeInterval = 2
+
+  /// Seconde mesure de la passe Dynamic Type (#244), une seule, quand la première signale des textes. Quand l'app est
+  /// lente, l'audit signale presque tous les textes d'un écran qui suivent pourtant Dynamic Type ; un texte à taille
+  /// fixe, lui, l'est à chaque mesure. Un texte n'est levé que s'il a été mesuré de nouveau sans être signalé. Il reste
+  /// bloquant s'il est signalé, même sous une exception (le défilement a pu le passer sous la barre de navigation),
+  /// s'il est introuvable ou hors de l'écran, donc non mesuré, ou si la seconde mesure n'aboutit pas.
+  @MainActor
+  private static func confirmDynamicType(
+    _ first: [Problem], _ app: XCUIApplication, _ screen: String, state: Screen, delay: String
+  ) -> [Problem] {
+    // `snapshot()` lève une erreur si l'élément a disparu, là où `label` ferait échouer le test.
+    let read = { (problems: [Problem]) in
+      problems.map { problem in
+        var problem = problem
+        problem.text = (try? problem.element?.snapshot())?.label
+        return problem
+      }
+    }
+    let name = { (problem: Problem) in "« \(problem.text ?? "?") » \(problem.identifier)" }
+    // Par `%@` : un texte de l'app peut contenir « % ».
+    let log = { (message: String) in NSLog("%@", "AUDIT-SECONDE-MESURE[\(screen)] \(message)") }
+    let before = read(first)
+    log("première mesure, \(delay), \(before.count) texte(s) : \(before.map(name).joined(separator: " ; "))")
+    Thread.sleep(forTimeInterval: confirmationPause)
+    let start = Date.now
+    do {
+      let result = try auditPass(
+        app, .dynamicType, screen: state, cutLineQuota: 0, veiledTextQuota: 0, locatesExceptions: true)
+      let duration = String(format: "%.1f s", Date.now.timeIntervalSince(start))
+      for exception in result.exceptions { log("exception à la seconde mesure : \(exception)") }
+      let after = read(result.problems + result.excepted)
+      let firstTexts = Set(before.compactMap(\.text))
+      var confirmed: [Problem] = []
+      for problem in before {
+        let verdict: String
+        if after.contains(where: { problem.matches($0, firstTexts: firstTexts) }) {
+          verdict = "confirmé"
+        } else if let frame = (try? problem.element?.snapshot())?.frame, !frame.isEmpty, frame.maxY > 0,
+          frame.minY < state.bottom
+        {
+          log("levé : \(name(problem)) \(problem.message)")
+          continue
+        } else {
+          verdict = "non mesuré, retenu"
+        }
+        log("\(verdict) : \(name(problem))")
+        confirmed.append(problem)
+      }
+      log(
+        "seconde mesure, \(duration), \(result.problems.count) texte(s), \(result.exceptions.count) exception(s), "
+          + "\(confirmed.count) retenu(s) sur \(before.count)")
+      return confirmed
+    } catch {
+      log("seconde mesure impossible, première mesure retenue : \(error)")
+      return before
+    }
+  }
+
+  /// Mesures des écrans de compte, une par écran et par exécution de la suite : clair, sombre et AX5 ont les mêmes
+  /// textes.
+  @MainActor private static var textGrowth: [AccountTextScreen: TextGrowth] = [:]
+
+  /// Compte et À propos : l'audit signale des textes qui grandissent pourtant, ceux que la taille agrandie à chaud
+  /// pousse hors de l'écran (« Dynamic Type font sizes are partially unsupported », sans élément localisé aussi sur
+  /// iOS 18, où le texte rogné l'est de la même façon ; run 49944679547, et sur iOS 27.2). Le test
+  /// mesure alors lui-même **tous** les textes de l'écran. Un signalement n'est levé que si tous grandissent et ont
+  /// été mesurés, et s'il ne désigne aucun élément, ou un texte sorti de l'écran. Tout le reste est bloquant : contraste,
+  /// texte resté à l'écran, texte rogné localisé, libellé illisible.
+  @MainActor
+  private func confirmByMeasure(
+    _ problems: [Problem], _ app: XCUIApplication, _ screen: String, texts: AccountTextScreen
+  ) -> [String] {
+    let growth: TextGrowth
+    let candidates = problems.filter { problem in
+      problem.audit == .dynamicType || (problem.audit == .textClipped && problem.type == nil)
+    }
+    guard !candidates.isEmpty else { return problems.map(\.message) }
+    let log = { (message: String) in NSLog("%@", "AUDIT-TEXTES[\(screen)] \(message)") }
+    if let known = Self.textGrowth[texts] {
+      growth = known
+    } else {
+      growth = measureTextGrowth(texts)
+      // Un échec n'est pas gardé : un glissé perdu ne condamne pas les tests suivants.
+      if growth.failures.isEmpty { Self.textGrowth[texts] = growth }
+      // La mesure a relancé l'app : la suite du parcours retrouve la sienne.
+      app.launch()
+    }
+    log("\(growth.count) texte(s) mesuré(s), \(growth.failures.count) échec(s)")
+    log("hauteur/exigée et agrandissement : \(growth.heights.joined(separator: " ; "))")
+    for failure in growth.failures { log("échec : \(failure)") }
+    return problems.compactMap { problem in
+      let isCandidate = candidates.contains { $0.message == problem.message }
+      let isPushedOut = problem.type == nil || problem.text.map(growth.pushedOut.contains) ?? false
+      guard isCandidate, isPushedOut, growth.failures.isEmpty else { return problem.message }
+      log("levé par la mesure : \(problem.message)")
+      return nil
+    } + growth.failures
+  }
+
+  /// Compte et À propos : sur iOS 18, l'audit signale le contraste d'un long paragraphe immobile dont l'encre est à plus
+  /// de 15:1 (run 50065413454). Le test mesure alors lui-même, aussitôt, la lettre la plus pâle du texte désigné. Le
+  /// signalement n'est levé qu'à 4,5:1 au moins ; il reste bloquant s'il ne désigne pas un texte de la liste,
+  /// entièrement visible, ou si la mesure n'est pas fiable.
+  @MainActor
+  private func confirmContrast(
+    _ problems: [Problem], _ app: XCUIApplication, _ screen: String, list: String, state: Screen
+  ) -> [Problem] {
+    problems.compactMap { problem in
+      guard problem.audit == .contrast else { return problem }
+      var problem = problem
+      let verdict: String
+      do {
+        let (label, contrast) = try measureContrast(
+          of: problem.element, in: app, list: list, largestSize: state.launchedAtLargestSize,
+          reported: (problem.type, problem.identifier, problem.frame))
+        verdict = "« \(label) » : \(contrast.summary)"
+        if contrast.ratio >= TextContrast.minimum {
+          NSLog("%@", "AUDIT-CONTRASTE[\(screen)] levé par la mesure : \(verdict) — \(problem.message)")
+          return nil
+        }
+      } catch {
+        verdict = "non mesuré, \(error)"
+      }
+      NSLog("%@", "AUDIT-CONTRASTE[\(screen)] retenu : \(verdict) — \(problem.message)")
+      problem.message += " — mesure : \(verdict)"
+      return problem
+    }
+  }
+
   /// Une passe d'audit : problèmes bloquants, exceptions retenues, quota de lignes coupées restant, et temps écoulé
-  /// avant le premier signalement, exception comprise. Au-delà, la passe dure surtout ce que coûte la lecture des
-  /// éléments signalés (0,6 à 0,7 s par texte en CI) : seul ce temps dit si l'audit lui-même a été lent.
+  /// avant le premier signalement, exception comprise. `locatesExceptions` : rend aussi les éléments des exceptions.
   @MainActor
   private static func auditPass(
     _ app: XCUIApplication, _ types: XCUIAccessibilityAuditType, screen: Screen, cutLineQuota: Int,
-    veiledTextQuota: Int
+    veiledTextQuota: Int, locatesExceptions: Bool = false
   ) throws -> (
-    problems: [String], exceptions: [String], cutLineQuota: Int, veiledTextQuota: Int, firstIssue: TimeInterval?
+    problems: [Problem], exceptions: [String], excepted: [Problem], cutLineQuota: Int, veiledTextQuota: Int,
+    firstIssue: TimeInterval?
   ) {
-    var problems: [String] = []
+    var problems: [Problem] = []
+    var excepted: [Problem] = []
     var exceptions: [String] = []
     var quota = cutLineQuota
     var veiled = veiledTextQuota
@@ -452,6 +624,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       switch exception(for: issue, screen: screen) {
       case .known(let reason):
         exceptions.append("\(reason) — \(summary)")
+        if locatesExceptions { excepted.append(Problem(issue, summary: summary)) }
         return true
       case .cutLine where quota > 0:
         quota -= 1
@@ -474,12 +647,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         return true
       case .cutLine, .veiledText, nil:
         // Pas de `label` : le lire résoudrait l'élément pendant l'audit, ce qui le bloque.
-        let element = issue.element.map { "\($0.elementType.rawValue) \($0.identifier) \($0.frame)" } ?? "écran"
-        problems.append("\(summary) [\(element)] — \(issue.detailedDescription)")
+        problems.append(Problem(issue, summary: summary))
         return true
       }
     }
-    return (problems, exceptions, quota, veiled, firstIssue)
+    return (problems, exceptions, excepted, quota, veiled, firstIssue)
   }
 
   /// Audit complet d'un écran. Les problèmes sont réunis puis consignés après l'audit, pas depuis son gestionnaire :
@@ -488,8 +660,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   private func audit(
     _ app: XCUIApplication, _ screen: String, modal: Bool = false,
-    passes: [(name: String, types: XCUIAccessibilityAuditType)] = auditPasses, file: StaticString = #filePath,
-    line: UInt = #line
+    passes: [(name: String, types: XCUIAccessibilityAuditType)] = auditPasses, texts: AccountTextScreen? = nil,
+    file: StaticString = #filePath, line: UInt = #line
   ) {
     // Chauffe d'abord : son audit Dynamic Type remet la taille du texte en place, la pause qui suit laisse la mise en
     // page se stabiliser avant le relevé de l'écran.
@@ -498,7 +670,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     Thread.sleep(forTimeInterval: 1)
     capture(app, "audit-\(screen)")
     let state = Screen(app, name: screen, modal: modal)
-    var problems: [String] = []
+    var found: [Problem] = []
     var exceptions: [String] = []
     // Quota de l'écran, commun au contraste et au texte rogné, qui sont audités dans deux passes différentes.
     // 2 septies : un constat par bord qui traverse une cellule de la recette du mode courses.
@@ -519,14 +691,14 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         do {
           let result = try Self.auditPass(
             app, types, screen: state, cutLineQuota: cutLineQuota, veiledTextQuota: veiledTextQuota)
-          let first = result.firstIssue.map { String(format: ", premier signalement à %.1f s", $0) } ?? ""
-          NSLog("AUDIT-DUREE[\(screen)] \(pass) : \(duration())\(first)")
-          // Diagnostic (run 49609988297, `testAuditMenusDark`) : l'écran tel que la passe le laisse, pour voir si le
-          // texte change encore de taille. Seulement si la passe fait échouer l'audit : les autres ne coûtent rien.
-          if !result.problems.isEmpty {
-            capture(app, "audit-\(screen)-apres-\(pass.replacingOccurrences(of: " ", with: "-"))")
+          NSLog("AUDIT-DUREE[\(screen)] \(pass) : \(duration())")
+          var reported = result.problems
+          if types == .dynamicType, !reported.isEmpty {
+            let first = result.firstIssue.map { String(format: ", premier signalement à %.1f s", $0) } ?? ""
+            reported = Self.confirmDynamicType(reported, app, screen, state: state, delay: duration() + first)
           }
-          problems += result.problems
+          if let texts { reported = confirmContrast(reported, app, screen, list: texts.list, state: state) }
+          found += reported
           exceptions += result.exceptions
           cutLineQuota = result.cutLineQuota
           veiledTextQuota = result.veiledTextQuota
@@ -540,6 +712,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         }
       }
     }
+    let problems = texts.map { confirmByMeasure(found, app, screen, texts: $0) } ?? found.map(\.message)
     // Journal : lisible dans la sortie de xcodebuild même si la consignation de l'échec est lente. Les exceptions
     // y figurent aussi, avec leur règle, pour qu'une exception trop large se voie à la relecture.
     for problem in problems { NSLog("AUDIT[\(screen)] \(problem)") }
@@ -595,7 +768,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.buttons["saveItem"].waitForNonExistence(timeout: 15))
 
     app.navigationBars.buttons.firstMatch.tap()
-    XCTAssertTrue(app.buttons["about"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.navigationBars["Mes listes"].waitForExistence(timeout: 15))
     audit(app, "listes\(suffix)")
   }
 
@@ -617,16 +790,28 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     XCTAssertTrue(
       app.links["aboutOSMLink"].exists || app.buttons["aboutOSMLink"].exists
         || app.staticTexts["Données cartographiques"].exists)
-    audit(app, "a-propos", modal: true)
+    audit(app, "a-propos", texts: .aboutAnonymous)
   }
 
   @MainActor
-  private func openAbout(_ app: XCUIApplication) {
-    let about = app.buttons["about"]
-    XCTAssertTrue(about.waitForExistence(timeout: 15))
-    about.tap()
-    XCTAssertTrue(app.navigationBars["À propos"].waitForExistence(timeout: 15))
+  private func auditAccountTab(arguments: [String] = [], dark: Bool = false) {
+    let app = launch(
+      reset: true, launchArguments: arguments, dark: dark,
+      settings: ["PARCOURSES_TEST_SHARING": "owner"])
+    openTab("Compte", in: app)
+    audit(app, "onglet-compte", texts: .account)
+    openAbout(app)
+    audit(app, "onglet-compte-a-propos", texts: .aboutEmail)
   }
+
+  @MainActor
+  func testAuditAccountTab() { auditAccountTab() }
+
+  @MainActor
+  func testAuditAccountTabDark() { auditAccountTab(dark: true) }
+
+  @MainActor
+  func testAuditAccountTabAX5() { auditAccountTab(arguments: Self.ax5) }
 
   /// Choix du magasin, mode courses, feuille « articles restants » et résumé.
   @MainActor
@@ -681,9 +866,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
 
     let app = launch(
       reset: true, launchArguments: arguments, dark: dark, settings: ["PARCOURSES_TEST_SHARING": "owner"])
-    let list = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Courses de la semaine")).firstMatch
-    XCTAssertTrue(list.waitForExistence(timeout: 15))
-    list.tap()
+    openDirectoryList("Courses de la semaine", in: app)
     let members = app.buttons["listMembers"]
     XCTAssertTrue(members.waitForExistence(timeout: 15))
     // Même état que « liste-remplie » : saisie active, clavier ouvert. Clavier fermé, iOS 18 ne situe pas les éléments
@@ -764,9 +947,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let first = app.switches["recipe.ingredient.0"]
     XCTAssertTrue(first.waitForExistence(timeout: 15))
     first.tap()
-    let step = app.switches["recipe.step.0"]
-    reveal(step, in: app)
-    step.tap()
+    let current = app.switches["recipe.step.1"]
+    tapStep(app.switches["recipe.step.0"], in: app)
     // Retour en haut de la feuille : sur iOS 18, une liste défilée laisse son contenu sous la barre de navigation
     // translucide, et l'audit y mesure des pixels mélangés (« Fermer » et en-tête de section en « Contrast failed », AX5,
     // run 48417395874). Audit complet ici.
@@ -776,9 +958,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // Puce « 2 parts » (un seul élément) : son cadre, pas `isHittable`, que XCUI ne sait pas calculer pour elle en AX5
     // (« Failed to determine hittability »).
     let top = sheet.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "2 parts")).firstMatch
-    let bar = app.navigationBars.firstMatch
+    // Le titre aussi, à la taille par défaut : resté sous la barre, son contraste était mesuré sur des pixels mélangés
+    // (iOS 27.2, en local). En AX5, titre et puces ne tiennent pas toujours ensemble.
+    let title = sheet.staticTexts["Spaghetti bolognaise"].firstMatch
+    let bar = app.navigationBars["Spaghetti bolognaise"]
     let shown = {
       top.exists && top.frame.minY >= bar.frame.maxY && top.frame.maxY <= app.windows.firstMatch.frame.maxY
+        && (arguments == Self.ax5 || (title.exists && title.frame.minY >= bar.frame.maxY))
     }
     for _ in 0..<6 where sheet.exists && !shown() { sheet.swipeDown(velocity: .slow) }
     // Un geste de trop vers le bas ferme la feuille : l'audit passerait alors sur l'écran Menus.
@@ -787,12 +973,48 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // En AX5, l'étape en cours est hors écran en haut de la feuille : second audit, limité au rognage et au Dynamic
     // Type, sur cette étape (numéro et « En cours » ; avant #202, « Étape 2 » et « En cours » rognés sur iOS 18). Le
     // contraste, faussé sous la barre translucide quand la liste est défilée, n'y est pas mesuré.
-    let current = app.switches["recipe.step.1"]
-    reveal(current, in: app)
-    XCTAssertTrue(current.isHittable, "étape en cours hors écran")
+    revealStep(current, in: app)
+    XCTAssertTrue(current.label.contains("en cours"), "étape auditée pas en cours : \(current.label)")
     audit(
       app, "recette-etape-en-cours\(suffix)", modal: true,
       passes: Self.auditPasses.filter { !$0.types.intersection([.dynamicType, .textClipped]).isEmpty })
+    // Étape vraiment touchable : l'appui la coche. Après l'audit, qui la veut en cours.
+    tapStep(current, in: app)
+  }
+
+  /// Partie de l'étape entre la barre de navigation et les boutons « Précédente » / « Étape faite », qui reçoivent les
+  /// touches ; `nil` sous 44 pt de haut. Le cadre, pas `isHittable` : sur iOS 18.6, XCUI n'a pas su le calculer pour
+  /// une étape pourtant entière à l'écran (run 49636399958, tentative 2 : « Failed to determine hittability »).
+  @MainActor
+  private func visiblePart(of step: XCUIElement, in app: XCUIApplication) -> CGRect? {
+    guard step.exists else { return nil }
+    let buttons = [app.buttons["recipe.previousStep"], app.buttons["recipe.stepDone"]].filter(\.exists)
+    let top = app.navigationBars["Spaghetti bolognaise"].frame.maxY
+    let bottom = buttons.map(\.frame.minY).min() ?? app.frame.maxY
+    let part = step.frame.intersection(CGRect(x: 0, y: top, width: app.frame.width, height: max(0, bottom - top)))
+    return part.isNull || part.height < 44 ? nil : part
+  }
+
+  @MainActor
+  @discardableResult
+  private func revealStep(_ step: XCUIElement, in app: XCUIApplication, line: UInt = #line) -> CGRect? {
+    for swipe in 0..<8 {
+      _ = step.waitForExistence(timeout: swipe == 0 ? 5 : 2)
+      if let part = visiblePart(of: step, in: app) { return part }
+      app.swipeUp()
+    }
+    XCTFail("étape introuvable entre les barres après défilement", line: line)
+    return nil
+  }
+
+  /// Appuie au milieu de la partie visible de l'étape et vérifie qu'elle est cochée. Sur iOS 18, l'étape 1 restait sous
+  /// « Étape faite » à la taille par défaut : l'appui ne la cochait pas, et l'audit ne voyait pas la bonne étape.
+  @MainActor
+  private func tapStep(_ step: XCUIElement, in app: XCUIApplication, line: UInt = #line) {
+    guard let part = revealStep(step, in: app, line: line) else { return }
+    app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: part.midX, dy: part.midY)).tap()
+    let checked = expectation(for: NSPredicate(format: "value == %@", "cochée"), evaluatedWith: step)
+    XCTAssertEqual(XCTWaiter().wait(for: [checked], timeout: 5), .completed, "étape non cochée par l'appui", line: line)
   }
 
   /// Fin de recette « Marché » (#202, lot 3) : illustration, bilan, plat suivant, « Retour au menu », « Recommencer ».
@@ -1089,7 +1311,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     audit(app, "compte-changement-bloque\(suffix)", modal: true)
 
     let signOut = app.buttons["signOut"]
-    reveal(signOut, in: app)
+    // Bouton entier à l'écran : en AX5, il ne dépassait que de 14 pt en bas et l'appui tombait à 7 pt du bord, sur la
+    // barre d'accueil du système (iOS 18.6, run 49944679547), alors que XCUI le juge « hittable ».
+    reveal(signOut, in: app, betweenBars: true)
     let confirm = app.alerts.buttons.matching(identifier: "confirmSignOut").firstMatch
     tap(signOut, until: confirm)
     // Appui perdu constaté sur « confirmSignOut » (CI iOS latest sur 40b1752 : alerte « Se déconnecter ? » encore

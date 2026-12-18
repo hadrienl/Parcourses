@@ -80,10 +80,9 @@ struct MenusView: View {
           }
         }
       }
-      .safeAreaInset(edge: .bottom) {
+      .floatingActionBar {
         if !model.snapshot.calendars.isEmpty { shoppingButton }
       }
-      .opaqueBottomBar()
       .refreshable {
         model.error = nil
         await model.load()
@@ -307,6 +306,7 @@ struct MenusView: View {
       .accessibilityIdentifier("menusDay.\(day.id)")
       if day.entries.isEmpty {
         FreeEveningCard(detail: day.isToday ? "Rien de prévu aujourd'hui." : "Rien de prévu ce jour-là.")
+          .accessibilityIdentifier("menusFreeEvening.\(day.id)")
       }
       ForEach(day.entries) { entry in
         Button {
@@ -399,7 +399,7 @@ struct MenusView: View {
     return layout { content() }
   }
 
-  /// « Faire les courses » : bouton plein dans la zone du pouce, sur un pied opaque couleur du fond.
+  /// « Faire les courses » : action flottante ; le contenu continue sous le verre.
   private var shoppingButton: some View {
     Button {
       let today = Calendar.current.startOfDay(for: .now)
@@ -409,13 +409,11 @@ struct MenusView: View {
     } label: {
       KitchenButtonLabel(title: "Faire les courses", systemImage: "cart")
     }
-    .kitchenButton(.primary)
+    .floatingActionButton()
     .disabled(!model.canWrite || model.busy || model.offline)
     .accessibilityIdentifier("menusShopping")
     .padding(.horizontal, Space.m)
     .padding(.vertical, Space.xs)
-    // Fond qui reçoit les touches : un appui à côté du bouton ne doit pas ouvrir la carte cachée sous le pied.
-    .background(Kitchen.canvas.ignoresSafeArea(edges: .bottom))
   }
 
   // MARK: - Actions
@@ -531,7 +529,7 @@ extension View {
     ) {
       if let entry = entry() {
         // Vue neuve pour un autre plat : ses coches et son défilement repartent de zéro.
-        content(entry).id(entry.id)
+        content(entry).id(entry.id).stoppedTimersBanner(model)
       }
     }
   }

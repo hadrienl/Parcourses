@@ -1,0 +1,83 @@
+package fr.parcourses.app
+
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import fr.parcourses.core.designsystem.KitchenTheme
+import fr.parcourses.core.designsystem.MarketModal
+import fr.parcourses.feature.lists.MenuWeek
+import java.time.LocalDate
+
+/** Sorties de l'écran Menus. */
+internal class MenusNavigation(
+    val onDay: (String) -> Unit,
+    /** Ouvre la recette du plat, par son identifiant. */
+    val onCook: (String) -> Unit,
+    val onOpenList: (String) -> Unit,
+)
+
+/**
+ * Recette [id] en cuisine, ouverte dans l'onglet [from] : plat suivant du même calendrier, libellé du retour, et
+ * ouverture du plat suivant par [open].
+ */
+internal fun MenusState.kitchen(
+    id: String,
+    from: AppTab,
+    today: LocalDate,
+    open: (String) -> Unit,
+) = RecipeKitchen(
+    upNext = menus.entries.find { it.id == id }?.let { MenuWeek.next(after = it, menus, today) },
+    today = today,
+    photosReady = photosReady,
+    backTitle =
+        if (from == AppTab.Recipes) "Retour au carnet" else "Retour au menu",
+    onOpen = { open(it.id) },
+)
+
+/** Recette ouverte en cuisine, par-dessus les onglets. Retirée du calendrier entre-temps : elle se ferme et le dit. */
+@Composable
+internal fun CookingRecipe(
+    navigation: AppNavigation,
+    menus: MenusState,
+) {
+    val id = navigation.recipe
+    // Recette refermée : ses coches ont pu changer « Cuisiné ».
+    LaunchedEffect(id, menus) { if (id == null) menus.refreshCooked() }
+    var gone by rememberSaveable { mutableStateOf(false) }
+    val entry = id?.let(menus::entryJson)
+    if (id != null && entry != null) {
+        val kitchen = menus.kitchen(id, navigation.tab, LocalDate.now()) { navigation.recipe = it }
+        val place = rememberSaveable(id, saver = RecipePlace.Saver) { RecipePlace() }
+        RecipeDetailSheet(entry, menus.progress, kitchen.copy(place = place)) { navigation.recipe = null }
+    } else if (id != null && menus.hasSnapshot) {
+        // Sans instantané (activité recréée), les menus se relisent : la recette revient avec eux.
+        LaunchedEffect(id) {
+            navigation.recipe = null
+            gone = true
+        }
+    }
+    if (gone) RecipeGoneDialog { gone = false }
+}
+
+/** Recette ouverte, puis retirée du calendrier ailleurs : la feuille se ferme, ce message dit pourquoi. */
+@Composable
+internal fun RecipeGoneDialog(onClose: () -> Unit) =
+    KitchenTheme {
+        MarketModal {
+            AlertDialog(
+                onDismissRequest = onClose,
+                title = { Text(stringResource(R.string.recipe_gone_title)) },
+                text = { Text(stringResource(R.string.recipe_gone_text)) },
+                confirmButton = {
+                    TextButton(onClick = onClose) { Text(stringResource(R.string.recipe_timer_stopped_ok)) }
+                },
+            )
+        }
+    }

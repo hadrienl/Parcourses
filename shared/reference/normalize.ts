@@ -55,3 +55,29 @@ export function normalize(raw: string, r: NormalizationRules = DEFAULT): string 
     .map((t) => singularize(t, r))
     .join(" ");
 }
+
+/**
+ * Nom d'un article à la casse, au pluriel et aux mots vides près, **accents gardés** : « pâte » et « pâté »
+ * restent distincts. Contrairement à `normalize`, les quantités du libellé restent aussi (« coca 33cl » n'est
+ * pas « coca 1,5l »). Un mot vide accentué est gardé (« dés » n'est pas « des »), sauf « à ». Un libellé sans
+ * aucun mot (émoji) est rendu tel quel, sans ses blancs de bord.
+ */
+export function normalizeAccented(raw: string, r: NormalizationRules = DEFAULT): string {
+  let s = raw.toLowerCase();
+  for (const [from, to] of Object.entries(r.ligatures)) s = s.split(from).join(to);
+  const words: string[] = [];
+  for (const word of s.normalize("NFD").split(/[^a-z0-9\u0300-\u036f]+/)) {
+    // Chaque lettre avec ses accents.
+    const letters = word.match(/[a-z0-9][\u0300-\u036f]*/g) ?? [];
+    const base = letters.map((l) => l[0]).join("");
+    const isPlain = letters.every((l) => l.length === 1);
+    if (base === "") continue;
+    if (r.stopwords.includes(base) && (isPlain || base === "a")) continue;
+    // Le singulier se calcule sans accent ; ce qu'il garde du mot reprend les siens.
+    const stem = singularize(base, r);
+    let kept = 0;
+    while (kept < stem.length && stem[kept] === base[kept]) kept++;
+    words.push(letters.slice(0, kept).join("") + stem.slice(kept));
+  }
+  return words.length === 0 ? raw.trim() : words.join(" ").normalize("NFC");
+}

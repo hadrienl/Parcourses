@@ -57,6 +57,7 @@ import fr.parcourses.core.data.sync.SyncEngine
 import fr.parcourses.core.data.sync.WorkManagerSyncScheduler
 import fr.parcourses.core.database.ParcoursesDatabase
 import fr.parcourses.core.database.ParcoursesDatabaseFactory
+import fr.parcourses.core.database.open
 import fr.parcourses.core.location.LocationProvider
 import fr.parcourses.core.location.SystemLocationProvider
 import fr.parcourses.core.model.ListRole
@@ -143,10 +144,20 @@ class AppContainer(
     private val context: Context,
     private val config: SupabaseConfig? =
         SupabaseConfig.create(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY),
+    /** Serveur à la place de Supabase, pour les tests du parcours complet. */
+    private val remote: RemoteGateway? = null,
     /** Ouverture de la base : celle de l'app, ou une base en mémoire pour les tests. */
     private val openDatabase: (Context) -> ParcoursesDatabase = { ParcoursesDatabaseFactory.create(it, IO) },
 ) {
     val database: ParcoursesDatabase by lazy { openDatabase(context) }
+
+    /** Ouverture de la base, une fois par processus : les écrans et les travaux de fond l'attendent (#226). */
+    val storage = LocalStorage { withContext(IO) { database.open() } }
+
+    /** « Réessayer » de l'écran d'échec : le lancement, resté en attente dans [start], reprend si la base s'ouvre. */
+    fun retryStorage() {
+        maintenanceScope.launch { storage.retry() }
+    }
 
     /** Drapeau durable de « Supprimer mes données » (#68) : tant qu'il existe, ni synchronisation ni compte créé. */
     val deletionFlag: AccountDeletionFlag by lazy { SharedPreferencesAccountDeletionFlag(context) }
@@ -186,7 +197,7 @@ class AppContainer(
      * anonyme recréé pour un compte e-mail (#87).
      */
     val gateway: RemoteGateway? by lazy {
-        supabase?.let { DeletionGuardedGateway(it, deletionFlag, accountKind, signOutFlag) }
+        (remote ?: supabase)?.let { DeletionGuardedGateway(it, deletionFlag, accountKind, signOutFlag) }
     }
 
     /** État de l'attestation d'appareil (#137), par compte : effacé par la purge locale. */
@@ -305,6 +316,10 @@ class AppContainer(
     @OptIn(ExperimentalCoroutinesApi::class)
     val remaps: Flow<IdentifierRemap> = sessionGeneration.flatMapLatest { session.engine?.remaps ?: emptyFlow() }
 
+    /** Descentes réussies du moteur courant, y compris après un [reset] : l'accueil relit alors les menus (#226). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val pulls: Flow<Int> = sessionGeneration.flatMapLatest { session.engine?.pulls ?: flowOf(0) }
+
     /** Session perdue du moteur courant, y compris après un [reset]. */
     @OptIn(ExperimentalCoroutinesApi::class)
     private val waitsForSession: Flow<Boolean> =
@@ -314,6 +329,20 @@ class AppContainer(
     val accountSession: AccountSession by lazy {
         // Le compteur lit le vrai drapeau `account.switch` à chaque échec (#129).
         AccountSession(gateway, accountKind, waitsForSession, PurgeFailureCounter { switchFlag.isPending })
+    }
+
+    private val sessionChanges = MutableStateFlow(0)
+
+    /** Identifiant du compte e-mail, pour les écrans qui changent avec lui (menus). Lu sur l'appareil. */
+    val emailAccountId: Flow<String?> by lazy {
+        emailAccountIds(accountKind.kind, sessionChanges) {
+            try {
+                gateway?.storedSessionAccount()?.accountId?.toString()
+            } catch (e: RemoteError) {
+                Log.i(TAG, "Compte de la session non lu : ${e.message}")
+                null
+            }
+        }
     }
 
     /** Une liaison par écran de connexion ; `null` sans Supabase. */
@@ -470,10 +499,22 @@ class AppContainer(
     }
 
     /**
-     * Lancement : catégories, connexion anonyme, puis synchronisation (en tâche de fond). Si une suppression des
-     * données a été interrompue (drapeau présent), ni synchronisation ni connexion : elle reprend d'abord.
+     * Lancement : la base d'abord. Tant qu'elle ne s'ouvre pas, rien d'autre ne démarre (ni connexion, ni
+     * synchronisation, ni reprise d'une suppression).
      */
     fun start(scope: CoroutineScope) {
+        scope.launch {
+            storage.open()
+            storage.awaitReady()
+            startReady(scope)
+        }
+    }
+
+    /**
+     * Catégories, connexion anonyme, puis synchronisation (en tâche de fond). Si une suppression des données a été
+     * interrompue (drapeau présent), ni synchronisation ni connexion : elle reprend d'abord.
+     */
+    private fun startReady(scope: CoroutineScope) {
         // Une liste retirée qui revient (réinvitation acceptée) n'a plus de message « n'est plus partagée ».
         scope.launch {
             lists.observeSummaries().collect { all ->
@@ -554,13 +595,7 @@ class AppContainer(
             switchFlag = switchFlag,
             attestation = attestationStore,
             purgeMenus = {
-                val cleared =
-                    context
-                        .getSharedPreferences("menus", 0)
-                        .edit()
-                        .clear()
-                        .commit()
-                check(cleared) { "Le cache des menus n’a pas pu être effacé." }
+                RecipeStepNotifications(context).clearMenus()
                 // Rappels « à lancer la veille » (#225) : ils nommaient les plats de ce compte.
                 RecipeStartReminders.cancelAll(context)
                 // Recettes des listes (#181) : rangées avec les menus, effacées avec eux.
@@ -726,6 +761,7 @@ class AppContainer(
      * temps réel est rouvert pour le compte de la nouvelle session.
      */
     private fun notifySessionChange() {
+        sessionChanges.update { it + 1 }
         coordinator?.sessionDidChange()
         realtime?.sessionChanged()
     }
@@ -772,9 +808,8 @@ class AppContainer(
     }
 
     /** Jeton d'une invitation ouverte par son lien : en mémoire seulement, jamais écrit sur le disque (#87 §1.3). */
-    @Volatile
-    var pendingInvitation: String? = null
-        private set
+    val pendingInvitation: StateFlow<String?> get() = invitationToken
+    private val invitationToken = MutableStateFlow<String?>(null)
 
     private val invitationEvents = Channel<String>(Channel.BUFFERED)
 
@@ -782,13 +817,13 @@ class AppContainer(
     val invitationLinkOpenings: Flow<String> = invitationEvents.receiveAsFlow()
 
     fun offerInvitation(token: String) {
-        pendingInvitation = token
+        invitationToken.value = token
         invitationEvents.trySend(token)
     }
 
     /** L'invitation a été traitée (acceptée, refusée, fermée) : le jeton est oublié. */
     fun forgetInvitation() {
-        pendingInvitation = null
+        invitationToken.value = null
     }
 
     /** Action demandée par un compte anonyme, reprise après la connexion (#87 §1.1) : en mémoire seulement. */
@@ -806,6 +841,8 @@ class AppContainer(
     }
 
     fun onForeground() {
+        // Base pas encore ouverte : le lancement demandera lui-même une descente.
+        if (!storage.isReady) return
         coordinator?.requestSync(pull = true)
     }
 

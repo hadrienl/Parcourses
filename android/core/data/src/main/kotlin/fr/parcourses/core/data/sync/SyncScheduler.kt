@@ -169,10 +169,14 @@ class ListSyncWorker(
     private val engine: SyncEngine,
     private val scheduler: SyncScheduler,
     private val clock: () -> Instant = { Clock.System.now() },
+    private val isStorageReady: suspend () -> Boolean = { true },
 ) : CoroutineWorker(context, params) {
     @Suppress("TooGenericExceptionCaught") // jamais d'échec (voir plus haut) : la panne devient un rappel
     override suspend fun doWork(): Result {
         scheduler.runStarted(id)
+        // Base impossible à ouvrir (#226) : rien à envoyer ni à recevoir. La file reste ; le prochain lancement réussi
+        // redemande une passe.
+        if (!isStorageReady()) return Result.success()
         val wake: Instant? =
             try {
                 passes()
@@ -208,6 +212,7 @@ class ListSyncWorker(
 class SyncWorkerFactory(
     private val engine: () -> SyncEngine?,
     private val scheduler: SyncScheduler,
+    private val isStorageReady: suspend () -> Boolean = { true },
 ) : WorkerFactory() {
     @Suppress("ReturnCount")
     override fun createWorker(
@@ -217,7 +222,7 @@ class SyncWorkerFactory(
     ): androidx.work.ListenableWorker? {
         if (workerClassName != ListSyncWorker::class.java.name) return null
         val syncEngine = engine() ?: return null
-        return ListSyncWorker(appContext, workerParameters, syncEngine, scheduler)
+        return ListSyncWorker(appContext, workerParameters, syncEngine, scheduler, isStorageReady = isStorageReady)
     }
 }
 

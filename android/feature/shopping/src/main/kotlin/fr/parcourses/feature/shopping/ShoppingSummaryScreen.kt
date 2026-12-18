@@ -3,17 +3,20 @@ package fr.parcourses.feature.shopping
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,11 +37,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.DashedRule
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.OsmAttribution
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketSheet
 
 /**
  * Écran de fin branché sur la navigation : la vibration de réussite (iOS : `sensoryFeedback(.success)`) ne part
@@ -81,9 +84,12 @@ fun ShoppingSummaryScreen(
         val pane = stringResource(R.string.shopping_summary_pane)
         val contribution = contributionText(summary)
         val colors = Ticket.colors
-        Scaffold(
+        val scroll = rememberScrollState()
+        FloatingBarsScaffold(
+            color = colors.desk,
+            scroll = scroll,
             modifier = if (announcesPane) modifier.semantics { paneTitle = pane } else modifier,
-            containerColor = colors.desk,
+            topBar = { Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars)) },
             bottomBar = {
                 Button(
                     onClick = onClose,
@@ -102,30 +108,29 @@ fun ShoppingSummaryScreen(
                 ) { Text(stringResource(R.string.shopping_summary_close), textAlign = TextAlign.Center) }
             },
         ) { padding ->
-            TicketSheet(Modifier.padding(padding)) {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .heightIn(min = maxHeight)
-                            .padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        SummaryHeadline(summary)
-                        DashedRule()
-                        contribution?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = colors.inkMuted,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.testTag(TAG_CONTRIBUTION),
-                            )
-                        }
-                        if (summary.storeName != null) OsmAttribution()
+            BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = TicketDimens.ticketMargin)) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(scroll)
+                        .heightIn(min = maxHeight)
+                        .padding(padding)
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    SummaryHeadline(summary)
+                    DashedRule()
+                    contribution?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.inkMuted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.testTag(TAG_CONTRIBUTION),
+                        )
                     }
+                    if (summary.storeName != null) OsmAttribution()
                 }
             }
         }

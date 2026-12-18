@@ -3,8 +3,8 @@ package fr.parcourses.feature.lists
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
+import fr.parcourses.core.designsystem.floatingBarInsets
 
 /** La zone basse réserve la hauteur réelle du bouton, comme la safeAreaInset iOS. */
 @Composable
@@ -24,7 +25,7 @@ internal fun ListsCreateButton(onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
+            .windowInsetsPadding(floatingBarInsets)
             .padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
     ) {
         Button(

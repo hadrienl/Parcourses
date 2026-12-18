@@ -2,6 +2,10 @@ package fr.parcourses.feature.lists
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
@@ -32,6 +36,15 @@ class ListDetailScreenTest : ListsTest() {
     private var backs = 0
     private var shopping = 0
 
+    /** Retours haptiques joués, dans l'ordre. */
+    private val haptics = mutableListOf<HapticFeedbackType>()
+    private val recorder =
+        object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                haptics += hapticFeedbackType
+            }
+        }
+
     private val milk = ItemRow("1", "laits demi-écrémé", "2", "dairy", "lait demi ecreme", isChecked = false)
     private val bread = ItemRow("2", "pain", null, "bakery", "pain", isChecked = true)
     private val sections =
@@ -47,17 +60,19 @@ class ListDetailScreenTest : ListsTest() {
     ) {
         rule.setContent {
             ParcoursesTheme {
-                ListDetailScreen(
-                    state = state,
-                    input = input,
-                    onSubmit = { submitted++ },
-                    onSuggestion = { suggested += it.id },
-                    onToggle = { toggled += it.id },
-                    onDelete = { deleted += it.id },
-                    onBack = { backs++ },
-                    onDismissError = {},
-                    onStartShopping = if (withShopping) ({ shopping++ }) else null,
-                )
+                CompositionLocalProvider(LocalHapticFeedback provides recorder) {
+                    ListDetailScreen(
+                        state = state,
+                        input = input,
+                        onSubmit = { submitted++ },
+                        onSuggestion = { suggested += it.id },
+                        onToggle = { toggled += it.id },
+                        onDelete = { deleted += it.id },
+                        onBack = { backs++ },
+                        onDismissError = {},
+                        onStartShopping = if (withShopping) ({ shopping++ }) else null,
+                    )
+                }
             }
         }
     }
@@ -86,8 +101,25 @@ class ListDetailScreenTest : ListsTest() {
         assertEquals(listOf("1"), toggled)
     }
 
+    /** Un rayon d'un seul article se lit au singulier, comme sur iOS. */
     @Test
-    fun deletionIsAnAccessibilityActionAndAButton() {
+    fun anAisleOfOneItemIsReadInTheSingular() {
+        show(ListDetailUiState(name = "Semaine", sections = sections, isLoaded = true))
+        rule.onNodeWithContentDescription("Boulangerie, pâtisserie, 1 article").assertExists()
+    }
+
+    /** Point 21 : cocher un article se sent, comme sur iOS ; le décocher, non. */
+    @Test
+    fun checkingAnItemGivesAFeedback() {
+        show(ListDetailUiState(name = "Semaine", sections = sections, isLoaded = true))
+        rule.onNodeWithContentDescription("laits demi-écrémé, 2").performClick()
+        assertEquals(listOf(HapticFeedbackType.Confirm), haptics)
+        rule.onNodeWithContentDescription("pain").performClick()
+        assertEquals(listOf(HapticFeedbackType.Confirm), haptics)
+    }
+
+    @Test
+    fun deletionIsAnAccessibilityAction() {
         show(ListDetailUiState(name = "Semaine", sections = sections, isLoaded = true))
         val actions =
             rule

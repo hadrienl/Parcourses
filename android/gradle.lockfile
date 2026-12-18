@@ -1,5 +1,11 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
-# Projet racine : aucune configuration résolue (plugins verrouillés dans settings-gradle.lockfile).
+# To regenerate this file, run: ./gradlew resolveAndLockAll --write-locks
+org.robolectric:android-all-instrumented:12.1-robolectric-8229987-i7=robolectricSdk32
+org.robolectric:android-all-instrumented:13-robolectric-9030017-i7=robolectricSdk33
+org.robolectric:android-all-instrumented:14-robolectric-10818077-i7=robolectricSdk34
+org.robolectric:android-all-instrumented:15-robolectric-13954326-i7=robolectricSdk35
+org.robolectric:android-all-instrumented:16-robolectric-13921718-i7=robolectricSdk36
+org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7=robolectricSdk28
 empty=

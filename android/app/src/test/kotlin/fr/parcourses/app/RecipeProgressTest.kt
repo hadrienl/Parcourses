@@ -23,8 +23,10 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.UUID
 
 /** Coches de recette (#184) : vecteurs partagés rejoués sur le vrai dépôt, puis persistance propre à Android. */
 @RunWith(AndroidJUnit4::class)
@@ -182,6 +184,81 @@ class RecipeProgressTest {
         old.toggleStep(ID, 1, 0)
         store().prune(setOf(ID))
         assertEquals(listOf(0), store().progressFor(ID, 1).checkedSteps)
+    }
+
+    /** Parts ou date changées par un proche (#229) : le minuteur d'une étape inchangée continue, avec sa coche. */
+    @Test
+    fun aModifiedMealKeepsTheTimersOfUnchangedSteps() {
+        val spy = NotificationSpy()
+        val store = RecipeProgressStore(prefs, { account }, clock, spy)
+        val steps = listOf("Enfourner 45 min.", "Laisser reposer 10 min.", "Servir.")
+        store.toggleIngredient(ID, 1, 0)
+        store.toggleStep(ID, 1, 2)
+        val baking = store.toggleStep(ID, 1, 0, 2700, "Gâteau", "Étape 1", steps[0]).stepTimers.getValue(0)
+        val resting = store.toggleStep(ID, 1, 1, 600, "Gâteau", "Étape 2", steps[1]).stepTimers.getValue(1)
+
+        assertEquals(emptyList<RecipeStoppedTimer>(), store.prune(setOf(ID), mapOf(ID to 2L), mapOf(ID to steps)))
+        val moved = store.progressFor(ID, 2, steps)
+        assertEquals(mapOf(0 to baking, 1 to resting), moved.stepTimers)
+        assertEquals(listOf(0, 1), moved.checkedSteps)
+        assertEquals(emptyList<Int>(), moved.checkedIngredients)
+        assertEquals(emptySet<UUID>(), spy.cancelled)
+
+        val edited = listOf(steps[0], "Laisser reposer 20 min.", steps[2])
+        assertEquals(
+            listOf(RecipeStoppedTimer(resting.id, "Gâteau", 2, removed = false)),
+            store.prune(setOf(ID), mapOf(ID to 3L), mapOf(ID to edited)),
+        )
+        assertEquals(setOf(resting.id), spy.cancelled)
+        assertEquals(mapOf(0 to baking), store.progressFor(ID, 3, edited).stepTimers)
+
+        assertEquals(
+            listOf(RecipeStoppedTimer(baking.id, "Gâteau", 1, removed = true)),
+            store.prune(emptySet()),
+        )
+        assertEquals(setOf(resting.id, baking.id), spy.cancelled)
+        assertEquals(emptyList<String>(), store.storedEntryIds())
+    }
+
+    /** Recette ouverte avant tout nettoyage : même règle que [RecipeProgressStore.prune]. */
+    @Test
+    fun openingAModifiedMealKeepsOnlyTheTimersOfUnchangedSteps() {
+        val spy = NotificationSpy()
+        val store = RecipeProgressStore(prefs, { account }, clock, spy)
+        val kept = store.toggleStep(ID, 1, 0, 60, step = "Cuire 1 min").stepTimers.getValue(0)
+        val lost = store.toggleStep(ID, 1, 1, 60, step = "Reposer 1 min").stepTimers.getValue(1)
+        assertEquals(mapOf(0 to kept), store.progressFor(ID, 2, listOf("Cuire 1 min")).stepTimers)
+        assertEquals(setOf(lost.id), spy.cancelled)
+    }
+
+    /** Un minuteur déjà terminé n'est pas annoncé comme arrêté ; son alerte affichée est retirée. */
+    @Test
+    fun anExpiredTimerIsRemovedWithoutNotice() {
+        val spy = NotificationSpy()
+        val timer =
+            RecipeProgressStore(prefs, { account }, clock, spy)
+                .toggleStep(ID, 1, 0, 60, step = "Cuire 1 min")
+                .stepTimers
+                .getValue(0)
+        val later = Clock.offset(clock, Duration.ofMinutes(2))
+        val stopped = RecipeProgressStore(prefs, { account }, later, spy).prune(emptySet())
+        assertEquals(emptyList<RecipeStoppedTimer>(), stopped)
+        assertEquals(setOf(timer.id), spy.cancelled)
+    }
+
+    private class NotificationSpy : RecipeStepNotifying {
+        val cancelled = mutableSetOf<UUID>()
+
+        override fun schedule(
+            account: String,
+            entry: String,
+            index: Int,
+            timer: RecipeStepTimer,
+        ) = Unit
+
+        override fun cancel(id: UUID) {
+            cancelled += id
+        }
     }
 
     @Test

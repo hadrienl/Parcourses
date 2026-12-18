@@ -101,30 +101,98 @@
     return Math.floor(seconds / 60) + ":" +
       String(seconds % 60).padStart(2, "0");
   }
-  // Message d'une réponse en erreur de Supabase (status 0 : réseau injoignable). Pour l'envoi du code e-mail, message
-  // en français par code GoTrue (comme l'app, AccountLink.swift) ; ailleurs, le message du serveur comme auparavant.
-  function errorMessage(path, status, data) {
-    const detail = data?.msg || data?.message || data?.error_description || "";
-    if (!String(path).startsWith("/auth/v1/otp")) {
-      return detail || "La demande n’a pas abouti. Réessayez.";
-    }
+  // Erreur d'une réponse de Supabase (status 0 : réseau injoignable), toujours décrite en français : le texte du
+  // serveur (anglais, technique) n'est jamais affiché. Le type dit à la page quoi faire :
+  //  - "authorization" : la demande de l'agent (identifiant inconnu ou expiré, déjà traitée, origine refusée) est
+  //    inutilisable : écran dédié, la personne est déjà connectée ;
+  //  - "session" : la session n'est plus valable : retour à l'identification ;
+  //  - "network" et "unavailable" (5xx, 429, réponse inattendue) : on peut réessayer tel quel ;
+  //  - "code" : code e-mail faux ou expiré ; "other" : le reste.
+  // Codes de Supabase Auth (supabase/auth) : oauth_authorization_not_found (introuvable, expirée, autre utilisateur,
+  // client inconnu : 404) ; validation_failed (déjà traitée, origine « unauthorized request origin » : 400) ;
+  // bad_jwt (403, « authentication required » : la session) ; user_banned (403, compte suspendu).
+  const AUTHORIZATION_PATH = "/auth/v1/oauth/authorizations/";
+  const UNREACHABLE = "Le service Parcourses est injoignable. Vérifiez votre connexion, puis réessayez.";
+  const UNAVAILABLE = "Le service Parcourses est indisponible. Réessayez dans un instant.";
+  const MALFORMED = "La réponse du service Parcourses est inattendue. Réessayez dans un instant.";
+  const GENERIC = "La demande n’a pas abouti. Réessayez.";
+  // Session disparue côté serveur (déconnexion, révocation, durée dépassée) : 403 avec l'un de ces codes.
+  const SESSION_CODES = new Set(["session_not_found", "session_expired"]);
+  const SESSION_LOST = "Votre session n’est plus valable. Recevez un nouveau code pour vous reconnecter.";
+  const SUSPENDED = "Ce compte est suspendu : il ne peut pas se connecter pour le moment.";
+  const GRANT_REFUSED = "Vous n’avez plus le droit de partager l’un des calendriers cochés. Décochez-le ou rechargez la page, puis réessayez.";
+  // Seule source de ce texte : l'écran « Cette demande n'est plus valable » l'affiche tel quel.
+  const AUTHORIZATION_REFUSED =
+    "Elle a expiré ou a été refusée. Relancez la connexion depuis votre agent (ChatGPT, Claude ou Codex) : une nouvelle page s’ouvrira, où vous pourrez autoriser l’accès.";
+  // action : action de menus_execute quand le chemin est celui de l'appel de données (même chemin pour toutes).
+  function describeError(path, status, data, action) {
+    const where = String(path);
     const code = data?.error_code ?? "";
-    if (status === 0) {
-      return "Le code n’a pas pu être envoyé : le service Parcourses est injoignable. Vérifiez votre connexion, puis réessayez.";
+    if (code === "user_banned") return { kind: "suspended", message: SUSPENDED };
+    if (where.startsWith("/auth/v1/otp")) {
+      let message;
+      if (status === 0) {
+        message = "Le code n’a pas pu être envoyé : le service Parcourses est injoignable. Vérifiez votre connexion, puis réessayez.";
+      } else if (code === "otp_disabled" || code === "signup_disabled" || code === "user_not_found") {
+        message = "Aucun compte Parcourses n’utilise cette adresse. Vérifiez la saisie, puis réessayez.";
+      } else if (code === "email_address_invalid" || code === "validation_failed" || code === "email_address_not_authorized") {
+        message = "Cette adresse ne semble pas valide. Vérifiez la saisie, puis réessayez.";
+      } else if (status === 429 || String(code).startsWith("over_")) {
+        message = "Trop de demandes de code pour le moment. Réessayez un peu plus tard, ou utilisez le dernier code reçu.";
+      } else {
+        message = "Le code n’a pas pu être envoyé. Réessayez.";
+      }
+      return { kind: status === 0 ? "network" : "other", message };
     }
-    if (code === "otp_disabled" || code === "signup_disabled" || code === "user_not_found") {
-      return "Aucun compte Parcourses n’utilise cette adresse. Vérifiez la saisie, puis réessayez.";
+    if (status === 0) return { kind: "network", message: UNREACHABLE };
+    if (status === 429) {
+      return { kind: "unavailable", message: "Trop de tentatives pour le moment. Patientez un peu, puis réessayez." };
     }
-    if (code === "email_address_invalid" || code === "validation_failed" || code === "email_address_not_authorized") {
-      return "Cette adresse ne semble pas valide. Vérifiez la saisie, puis réessayez.";
+    if (status >= 500) return { kind: "unavailable", message: UNAVAILABLE };
+    const dataRoute = where.startsWith(AUTHORIZATION_PATH) || where.startsWith("/rest/v1/rpc/");
+    if (dataRoute && SESSION_CODES.has(code)) return { kind: "session", message: SESSION_LOST };
+    if (where.startsWith(AUTHORIZATION_PATH) && status >= 400) {
+      if (status === 401 || code === "bad_jwt") return { kind: "session", message: SESSION_LOST };
+      return { kind: "authorization", message: AUTHORIZATION_REFUSED };
     }
-    if (status === 429 || String(code).startsWith("over_")) {
-      return "Trop de demandes de code pour le moment. Réessayez un peu plus tard, ou utilisez le dernier code reçu.";
+    if (where.startsWith("/auth/v1/verify")) {
+      return { kind: "code", message: "Ce code est faux ou a expiré. Vérifiez-le, ou demandez un nouveau code." };
     }
-    return "Le code n’a pas pu être envoyé" + (detail ? " (" + detail + ")" : "") + ". Réessayez.";
+    if (where.startsWith("/auth/v1/token")) {
+      return { kind: "other", message: "Votre session a expiré. Recevez un nouveau code pour vous reconnecter." };
+    }
+    if (status === 401 || status === 403) {
+      // Un 403 sur l'accord vient d'un droit retiré sur un calendrier, pas de la session.
+      if (action === "agent_grant" && status === 403) return { kind: "other", message: GRANT_REFUSED };
+      return { kind: "session", message: SESSION_LOST };
+    }
+    return { kind: "other", message: GENERIC };
+  }
+  const errorMessage = (path, status, data, action) => describeError(path, status, data, action).message;
+  // Droits proposés pour un calendrier selon le rôle de l'utilisateur, le premier étant celui choisi par défaut.
+  // L'écriture est proposée d'abord, mais seulement au propriétaire et aux éditeurs : un lecteur (ou un rôle inconnu)
+  // ne peut accorder que la lecture. Le serveur recoupe de toute façon le consentement avec le rôle à chaque appel.
+  // Libellé court (lisible dans le menu, même à 320 px) et phrase qui dit ce que l'assistant pourra faire.
+  const CALENDAR_RIGHTS = {
+    write: {
+      label: "Lecture et écriture",
+      effect: "L’assistant pourra consulter, ajouter, modifier et supprimer des menus.",
+    },
+    read: {
+      label: "Lecture seule",
+      effect: "L’assistant pourra seulement consulter les menus.",
+    },
+  };
+  function calendarRights(role) {
+    const keys = role === "owner" || role === "editor" ? ["write", "read"] : ["read"];
+    return keys.map((value) => ({ value, ...CALENDAR_RIGHTS[value] }));
   }
   globalThis.ParcoursesOAuthFlow = {
+    calendarRights,
     errorMessage,
+    describeError,
+    MALFORMED,
+    GENERIC,
     LOOPBACK_WINDOW_MS,
     SESSION_MAX_AGE_MS,
     SESSION_KEY,

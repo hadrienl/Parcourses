@@ -1,0 +1,145 @@
+{
+  "id": "007-hesitations-and-limits",
+  "function": "splitSpokenEntry",
+  "description": "Hésitations, phrase vide, phrase très longue.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "phrase vide",
+      "input": {
+        "text": "",
+        "knownLabels": []
+      },
+      "expected": []
+    },
+    {
+      "name": "espaces et ponctuation seuls",
+      "input": {
+        "text": " ,; .\n ",
+        "knownLabels": []
+      },
+      "expected": []
+    },
+    {
+      "name": "hésitation seule",
+      "input": {
+        "text": "euh",
+        "knownLabels": []
+      },
+      "expected": []
+    },
+    {
+      "name": "mots de liaison seuls",
+      "input": {
+        "text": "et puis",
+        "knownLabels": []
+      },
+      "expected": []
+    },
+    {
+      "name": "hésitation entre deux articles",
+      "input": {
+        "text": "du lait euh du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "pain"
+      ]
+    },
+    {
+      "name": "reprise",
+      "input": {
+        "text": "euh du euh... du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait"
+      ]
+    },
+    {
+      "name": "hésitation après le nombre",
+      "input": {
+        "text": "trois, euh, yaourts",
+        "knownLabels": []
+      },
+      "expected": [
+        "3 yaourts"
+      ]
+    },
+    {
+      "name": "hésitation avant le nom",
+      "input": {
+        "text": "deux kilos de, euh, tomates",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 kg tomates"
+      ]
+    },
+    {
+      "name": "hésitation dans un nom",
+      "input": {
+        "text": "pommes euh de terre",
+        "knownLabels": []
+      },
+      "expected": [
+        "pommes de terre"
+      ]
+    },
+    {
+      "name": "hésitation avant un modificateur",
+      "input": {
+        "text": "des frites euh surgelées et du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "frites surgelées",
+        "lait"
+      ]
+    },
+    {
+      "name": "espaces insécables",
+      "input": {
+        "text": "deux kilos de pommes",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 kg pommes"
+      ]
+    },
+    {
+      "name": "accents décomposés",
+      "input": {
+        "text": "de la crème et du thé",
+        "knownLabels": []
+      },
+      "expected": [
+        "crème",
+        "thé"
+      ]
+    },
+    {
+      "name": "800 mots, mot inconnu gardé",
+      "input": {
+        "text": "du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos du lait trois yaourts deux baguettes des bidulos",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "300 yaourts",
+        "200 baguettes des bidulos"
+      ]
+    },
+    {
+      "name": "hésitation entre deux nombres : pas de milliers réunis",
+      "input": {
+        "text": "2 euh 500 g de riz",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 500 g de riz"
+      ]
+    }
+  ]
+}

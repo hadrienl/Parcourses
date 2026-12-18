@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.network.RemoteError
@@ -154,7 +155,16 @@ internal fun SessionResetContent(
             ) { Text(stringResource(R.string.about_session_action)) }
         }
     }
-    if (state.phase == SessionResetPhase.Confirming) {
+    if (state.phase == SessionResetPhase.Confirming) SessionResetConfirmDialog(actions, isEmailAccount)
+}
+
+/** Confirmation de la nouvelle session. */
+@Composable
+private fun SessionResetConfirmDialog(
+    actions: SessionResetActions,
+    isEmailAccount: Boolean,
+) {
+    MarketModal {
         AlertDialog(
             onDismissRequest = actions.onDismiss,
             title = { Text(stringResource(R.string.about_session_confirm_title)) },

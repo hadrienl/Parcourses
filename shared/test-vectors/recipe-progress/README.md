@@ -26,3 +26,5 @@ Règles (décisions du 9 décembre 2026) :
 - `isFinished` : au moins une étape, toutes cochées ; les ingrédients ne comptent pas.
 - **Pas d'effacement après 7 jours** ni à la fin de la recette : seulement « Recommencer », une recette modifiée
   (`revision` différente) ou un repas retiré du calendrier (`pruneProgress`).
+- Exception des minuteurs (#229), hors de ces vecteurs : dans une recette modifiée, l'étape dont le minuteur continue
+  (texte et place inchangés) garde sa coche.

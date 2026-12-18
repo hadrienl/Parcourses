@@ -120,12 +120,66 @@ public enum ItemQuantity {
     return cut
   }
 
-  /// Saisie rapide sur un article déjà dans la liste : une saisie qui porte une quantité met à jour le premier article
-  /// non coché de même forme normalisée, dans l'ordre de la liste, au lieu d'ajouter un doublon. `nil` : ajout.
+  /// Article de la liste vu par `entryMergeTarget`.
+  public struct MergeCandidate<ID: Sendable>: Sendable {
+    public let id: ID
+    public let label: String
+    public let quantity: String?
+    public let checked: Bool
+
+    public init(id: ID, label: String, quantity: String?, checked: Bool) {
+      self.id = id
+      self.label = label
+      self.quantity = quantity
+      self.checked = checked
+    }
+  }
+
+  /// Écritures d'une même unité, au singulier et sans accent. « 2x » compte comme « 2 ».
+  private static let unitSynonyms = [
+    "x": "", "gr": "g", "gramme": "g", "kilo": "kg", "kilogramme": "kg", "litre": "l",
+    "centilitre": "cl", "millilitre": "ml", "decilitre": "dl",
+  ]
+
+  /// Unité d'une quantité, pour savoir si deux quantités se remplacent : ce qui suit le nombre, à la casse, aux accents
+  /// et au pluriel près. « 2 » n'a pas d'unité. Sans nombre en tête (« un peu »), tout le texte.
+  private static func unitKey(_ quantity: String, _ normalizer: LabelNormalizer) -> String {
+    guard let parsed = parse(quantity) else {
+      let text = normalizer.normalizeText(quantity)
+      return "= " + (text.isEmpty ? quantity : text)
+    }
+    let unit = normalizer.normalizeText(parsed.rest).split(separator: " ")
+      .map { normalizer.singularize(String($0)) }.joined(separator: " ")
+    return unit.isEmpty ? parsed.rest : unitSynonyms[unit] ?? unit
+  }
+
+  /// Quantité vide ou faite de blancs : absente.
+  private static func isEmpty(_ quantity: String?) -> Bool {
+    quantity?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true
+  }
+
+  /// Nom de la liste que vise la saisie : le même, accents compris. Saisie sans accent (« creme ») : un nom qui n'en
+  /// diffère que par les accents convient s'il est le seul ; « pate » ne choisit pas entre « pâte » et « pâté ».
+  private static func targetName(_ label: String, _ names: [String], _ normalizer: LabelNormalizer) -> String {
+    let name = normalizer.normalizeAccented(label)
+    if names.contains(name) || name != normalizer.normalizeText(name) { return name }
+    let close = Set(names.filter { normalizer.normalizeText($0) == name })
+    return close.count == 1 ? close.first ?? name : name
+  }
+
+  /// Saisie rapide sur un article déjà dans la liste (#110, #166) : une saisie qui porte une quantité met à jour un
+  /// article non coché au lieu d'ajouter un doublon, si rien ne se perd. Même nom, accents compris, casse et pluriel
+  /// ignorés (voir `targetName` pour une saisie sans accent) ; et même unité, ou article sans quantité. L'article de
+  /// même unité passe avant celui sans quantité, puis l'ordre de la liste décide. `nil` : ajout.
   public static func entryMergeTarget<ID>(
-    normalizedName: String, quantity: String?, items: [(id: ID, normalizedName: String, checked: Bool)]
+    label: String, quantity: String?, items: [MergeCandidate<ID>], normalizer: LabelNormalizer
   ) -> ID? {
-    guard quantity != nil else { return nil }
-    return items.first { !$0.checked && $0.normalizedName == normalizedName }?.id
+    guard let quantity, !isEmpty(quantity) else { return nil }
+    let names = items.map { normalizer.normalizeAccented($0.label) }
+    let name = targetName(label, names, normalizer)
+    let same = zip(items, names).filter { !$0.checked && $1 == name }.map(\.0)
+    let unit = unitKey(quantity, normalizer)
+    let sameUnit = same.first { !isEmpty($0.quantity) && $0.quantity.map { unitKey($0, normalizer) } == unit }
+    return (sameUnit ?? same.first { isEmpty($0.quantity) })?.id
   }
 }

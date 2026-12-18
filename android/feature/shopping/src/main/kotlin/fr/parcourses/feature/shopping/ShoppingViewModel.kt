@@ -202,7 +202,8 @@ class ShoppingViewModel(
     private var refreshJob: Job? = null
 
     /** La liste n'est plus accessible : feuille « Vous n'avez plus accès à cette liste ». */
-    private var accessLost = false
+    private var accessEnd: AccessEnd? = null
+    private val accessLost get() = accessEnd != null
 
     /** Article ouvert dans le panneau de l'article (#110). */
     private var editing: ItemEditTarget? = null
@@ -219,7 +220,7 @@ class ShoppingViewModel(
         viewModelScope.launch { remaps.collect { remap -> lock.withLock { apply(remap) } } }
         viewModelScope.launch {
             deps.accessNotices.collect { notices ->
-                if (notices.any { it is AccessChange.Removed && it.listId == listId }) loseAccess()
+                if (notices.any { it is AccessChange.Removed && it.listId == listId }) loseAccess(AccessEnd.Removed)
             }
         }
         // Rôle abaissé en lecture seule pendant les courses (#87, Q5) : un lecteur ne coche plus, fin des courses.
@@ -227,15 +228,21 @@ class ShoppingViewModel(
             deps.rolesReady()
             listIdFlow
                 .flatMapLatest { deps.lists.observeList(it) }
-                .collect { list -> if (list?.role == ListRole.Viewer) loseAccess() }
+                .collect { list -> if (list?.role == ListRole.Viewer) loseAccess(readOnly()) }
         }
     }
 
-    /** « Vous n'avez plus accès à cette liste » : liste retirée de l'appareil, ou passée en lecture seule. */
-    private suspend fun loseAccess() {
+    /** Lecture seule, avec le prénom du propriétaire s'il est connu (comme `ListAccess.ownerName` d'iOS). */
+    private suspend fun readOnly() =
+        AccessEnd.ReadOnly(
+            attempt { deps.participants(listId) }?.firstOrNull { it.role == ListRole.Owner }?.displayName,
+        )
+
+    /** Fin des courses faute d'accès : liste retirée de l'appareil, ou passée en lecture seule. */
+    private suspend fun loseAccess(end: AccessEnd) {
         if (accessLost) return
         lock.withLock {
-            accessLost = true
+            accessEnd = end
             editing = null
             // Plus de courses : la Live Update part tout de suite (et « Cocher le suivant » avec elle).
             visitId?.let { deps.liveUpdates?.end(it) }
@@ -598,7 +605,7 @@ class ShoppingViewModel(
         actDurably {
             val entry = deps.analyzer.analyze(input.text.toString())
             if (entry.label.isEmpty()) return@actDurably
-            if (mergeQuantity(entry.normalizedName, entry.quantity)) return@actDurably
+            if (mergeQuantity(entry.label, entry.quantity)) return@actDurably
             var added: String? = null
             val succeeded =
                 perform {
@@ -636,15 +643,16 @@ class ShoppingViewModel(
      * Faux : aucun article visé, ou échec montré à la personne ; la saisie s'ajoute alors ou reste dans le champ.
      */
     private suspend fun mergeQuantity(
-        normalizedName: String,
+        label: String,
         quantity: String?,
     ): Boolean {
         // Sans quantité, rien à fusionner : `entryMergeTarget` renvoie `null`, la liste n'est pas relue.
         val items = if (quantity == null) emptyList() else attempt { deps.lists.items(listId) }.orEmpty()
         val id =
             ItemQuantity.entryMergeTarget(
-                QuantityEntry(normalizedName, quantity),
-                items.map { QuantityItem(it.id, it.normalizedName, it.checkedAt != null) },
+                QuantityEntry(label, quantity),
+                items.map { QuantityItem(it.id, it.label, it.quantity, it.checkedAt != null) },
+                deps.analyzer.normalizer,
             ) ?: return false
         val target = items.first { it.id == id }
         val succeeded =
@@ -1192,7 +1200,7 @@ class ShoppingViewModel(
                 summary = summary,
                 reorder = reorder,
                 errorMessage = errorMessage,
-                accessLost = accessLost,
+                accessEnd = accessEnd,
                 editing = editing,
                 listRecipes = listRecipes,
                 listFromBatch = listFromBatch,

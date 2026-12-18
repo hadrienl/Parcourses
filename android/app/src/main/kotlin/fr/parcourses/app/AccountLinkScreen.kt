@@ -4,28 +4,28 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -33,7 +33,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -47,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -58,13 +58,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fr.parcourses.core.data.account.AccountLink
@@ -72,10 +70,11 @@ import fr.parcourses.core.data.account.AccountLinkError
 import fr.parcourses.core.data.account.AccountLinkOutcome
 import fr.parcourses.core.data.account.AccountLinkPhase
 import fr.parcourses.core.data.account.AccountLinkState
-import fr.parcourses.core.designsystem.MonoFamily
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
-import fr.parcourses.core.designsystem.TicketSheet
+import fr.parcourses.core.designsystem.floatingBarInsets
+import fr.parcourses.core.designsystem.ticketSheet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -155,6 +154,9 @@ fun AccountLinkScreen(
     actions: AccountLinkActions,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    context: SignInContext = SignInContext.SignIn,
+    /** Le jeton de l'invitation n'est plus en mémoire : le lien est à rouvrir après la connexion. */
+    invitationLost: Boolean = false,
 ) {
     val colors = Ticket.colors
     val phase = state.link.phase
@@ -162,12 +164,15 @@ fun AccountLinkScreen(
     // Vérification du code et reprise des données : ni Retour ni ✕ (elles iraient au bout quand même).
     val locked = state.link.busy || phase == AccountLinkPhase.Merging
     BackHandler(enabled = locked) {}
-    Scaffold(
+    val scroll = rememberScrollState()
+    FloatingBarsScaffold(
+        color = colors.desk,
+        scroll = scroll,
         modifier = modifier,
-        containerColor = colors.desk,
+        bottomBar = { Spacer(Modifier.windowInsetsBottomHeight(floatingBarInsets.union(WindowInsets.ime))) },
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.desk),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 title = {},
                 navigationIcon = {
                     if (!locked) {
@@ -179,16 +184,21 @@ fun AccountLinkScreen(
             )
         },
     ) { padding ->
-        TicketSheet(Modifier.padding(padding).imePadding()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val sheet = maxHeight - padding.calculateTopPadding() - padding.calculateBottomPadding()
+            // La feuille de papier défile avec son contenu et passe, coins compris, sous la barre du haut.
             Column(
                 Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    .padding(padding)
+                    .heightIn(min = sheet)
+                    .ticketSheet()
                     .padding(TicketDimens.spaceM),
                 verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
             ) {
                 when (phase) {
-                    AccountLinkPhase.EnterEmail -> EmailStep(state.link, actions)
+                    AccountLinkPhase.EnterEmail -> EmailStep(state.link, actions, context, invitationLost)
                     AccountLinkPhase.EnterCode -> CodeStep(state, actions)
                     AccountLinkPhase.Merging -> MergingStep(state.link, actions)
                     AccountLinkPhase.Done -> DoneStep(state.link, onClose)
@@ -213,10 +223,36 @@ private fun Body(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = Ticket.colors.ink)
 }
 
+/** Pourquoi se connecter : mêmes textes qu'iOS, selon ce que la personne venait de demander. */
+@Composable
+private fun SignInReason(
+    context: SignInContext,
+    invitationLost: Boolean,
+) {
+    val share = context == SignInContext.Share
+    Title(stringResource(if (share) R.string.link_title_share else R.string.link_title))
+    Body(stringResource(if (share) R.string.link_body_share else R.string.link_body))
+    if (context == SignInContext.Invitation) {
+        Row(
+            Modifier.testTag(TAG_LINK_INVITATION),
+            horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
+        ) {
+            Icon(Icons.Default.Email, contentDescription = null, tint = Ticket.colors.ink)
+            Body(
+                stringResource(
+                    if (invitationLost) R.string.link_body_invitation_lost else R.string.link_body_invitation,
+                ),
+            )
+        }
+    }
+}
+
 @Composable
 private fun EmailStep(
     state: AccountLinkState,
     actions: AccountLinkActions,
+    context: SignInContext,
+    invitationLost: Boolean,
 ) {
     var email by rememberSaveable { mutableStateOf(state.email) }
     var name by rememberSaveable { mutableStateOf("") }
@@ -227,8 +263,7 @@ private fun EmailStep(
     val send = {
         if (canSend) actions.onRequestCode(email, name.takeIf { state.asksDisplayName && it.isNotBlank() })
     }
-    Title(stringResource(R.string.link_title))
-    Body(stringResource(R.string.link_body))
+    SignInReason(context, invitationLost)
     OutlinedTextField(
         value = email,
         onValueChange = {
@@ -250,6 +285,7 @@ private fun EmailStep(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .stepFocus(rememberInitialFocus())
                 .semantics { contentType = ContentType.EmailAddress }
                 .testTag(TAG_LINK_EMAIL),
     )
@@ -284,7 +320,13 @@ private fun CodeStep(
     val link = state.link
     var code by rememberSaveable { mutableStateOf("") }
     // Code refusé : le champ se vide et garde le focus (maquette).
-    LaunchedEffect(link.error) { if (link.error != null) code = "" }
+    val focus = rememberInitialFocus()
+    LaunchedEffect(link.error) {
+        if (link.error != null) {
+            code = ""
+            focus.requestFocus()
+        }
+    }
     Title(stringResource(R.string.code_title))
     Body(stringResource(R.string.code_sent_to, link.email))
     CodeField(
@@ -298,6 +340,7 @@ private fun CodeStep(
             // Validation automatique au 6ᵉ chiffre, collage compris.
             if (digits.length == AccountLink.CODE_LENGTH) actions.onVerify(digits)
         },
+        modifier = Modifier.stepFocus(focus),
     )
     link.error?.let { ErrorMessage(codeErrorText(it)) }
     if (link.busy) {
@@ -310,14 +353,29 @@ private fun CodeStep(
             Text(stringResource(R.string.code_verifying), color = Ticket.colors.ink)
         }
     }
-    val ready = state.resendIn == 0
+    ResendButton(state.resendIn, enabled = !link.busy) {
+        code = ""
+        actions.onResend()
+    }
+    TextButton(
+        onClick = actions.onChangeEmail,
+        enabled = !link.busy,
+        modifier = Modifier.fillMaxWidth().heightIn(min = TicketDimens.touchMin).testTag(TAG_CODE_CHANGE),
+    ) { Text(stringResource(R.string.code_change), color = Ticket.colors.ink) }
+}
+
+/** « Renvoyer le code », avec son compte à rebours ; annoncé une fois prêt. */
+@Composable
+private fun ResendButton(
+    resendIn: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val ready = resendIn == 0
     val readyText = stringResource(R.string.code_ready)
     OutlinedButton(
-        onClick = {
-            code = ""
-            actions.onResend()
-        },
-        enabled = ready && !link.busy,
+        onClick = onClick,
+        enabled = ready && enabled,
         modifier =
             Modifier
                 .fillMaxWidth()
@@ -331,16 +389,11 @@ private fun CodeStep(
                     R.string.code_resend,
                 )
             } else {
-                stringResource(R.string.code_resend_in, state.resendIn)
+                stringResource(R.string.code_resend_in, resendIn)
             },
             modifier = Modifier.semantics { if (ready) stateDescription = readyText },
         )
     }
-    TextButton(
-        onClick = actions.onChangeEmail,
-        enabled = !link.busy,
-        modifier = Modifier.fillMaxWidth().heightIn(min = TicketDimens.touchMin).testTag(TAG_CODE_CHANGE),
-    ) { Text(stringResource(R.string.code_change), color = Ticket.colors.ink) }
 }
 
 @Composable
@@ -431,6 +484,7 @@ private fun DoneStep(
     }
 }
 
+internal const val TAG_LINK_INVITATION = "link-invitation"
 internal const val TAG_LINK_CLOSE = "link-close"
 internal const val TAG_LINK_UNSENT = "link-unsent"
 internal const val TAG_LINK_RETRY = "link-retry"

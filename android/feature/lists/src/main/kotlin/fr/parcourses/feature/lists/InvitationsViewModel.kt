@@ -19,10 +19,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
 /** Ce qu'une carte d'invitation montre, qu'elle vienne de `my_invitations` ou d'un lien. */
 data class InvitationCardContent(
@@ -39,74 +41,170 @@ enum class InvitationError { Offline, Failed }
 @Immutable
 data class InvitationsUiState(
     val invitations: List<ReceivedInvitation> = emptyList(),
+    /** Relecture en cours. */
+    val loading: Boolean = false,
+    /** Relecture demandée par la personne (tirer, « Réessayer »). */
+    val refreshing: Boolean = false,
+    /** Faux tant qu'aucune lecture n'a abouti : une liste vide ne veut encore rien dire. */
+    val isLoaded: Boolean = false,
+    /** Dernière relecture demandée (ou la première) en échec : l'écran le dit. */
+    val readFailed: Boolean = false,
     /** Invitation en cours d'acceptation : ses boutons laissent place à « Ouverture de la liste… ». */
     val accepting: String? = null,
+    /** Refus en cours d'envoi : le bouton « Refuser » le montre. */
+    val declining: String? = null,
     val error: Pair<String, InvitationError>? = null,
     /** Message bref après une acceptation sans liste à ouvrir (expirée, déjà utilisée). */
     val outcome: AcceptOutcome? = null,
     /** Liste à ouvrir, consommée par la navigation. */
     val openList: String? = null,
-)
+) {
+    /** Une réponse est en cours d'envoi : les boutons de toutes les cartes attendent. */
+    val isAnswering: Boolean get() = accepting != null || declining != null
+
+    /** Relecture montrée par l'indicateur. */
+    val isReading: Boolean get() = refreshing || (loading && !isLoaded)
+}
+
+/** Relectures des invitations d'un compte, numérotées dans l'ordre de départ. */
+private class InvitationReads {
+    /** En cours ; vrai : demandée par la personne. */
+    private val running = mutableMapOf<Int, Boolean>()
+    private var last = 0
+    private var shown = 0
+
+    /** Invitations traitées ici, et dernière relecture partie avant : sa réponse les contient peut-être encore. */
+    private val settled = mutableMapOf<Uuid, Int>()
+
+    val isRunning: Boolean get() = running.isNotEmpty()
+    val isAsked: Boolean get() = running.containsValue(true)
+
+    fun start(byUser: Boolean): Int = (++last).also { running[it] = byUser }
+
+    /** Ce qu'il faut montrer ; `null` : échec, ou réponse plus ancienne que celle déjà montrée. */
+    fun finish(
+        number: Int,
+        received: List<ReceivedInvitation>?,
+    ): List<ReceivedInvitation>? {
+        running.remove(number)
+        if (received == null || number < shown) return null
+        shown = number
+        return received.filterNot { number <= (settled[it.id] ?: 0) }
+    }
+
+    fun settle(id: Uuid) {
+        settled[id] = last
+    }
+}
 
 /**
  * Invitations reçues (#87 §1.2, maquette §5) : `my_invitations()` à l'ouverture de « Mes listes », après une connexion
  * et sur un signal `invitations`. Compte e-mail seulement : un anonyme n'en a pas. Accepter = descente de la liste,
- * puis elle s'ouvre.
+ * puis elle s'ouvre. [accountIds] : compte e-mail connecté ; un autre compte repart de zéro.
  */
 class InvitationsViewModel(
     private val service: SharingService?,
     isEmailAccount: Flow<Boolean> = flowOf(false),
     reloads: Flow<Unit> = emptyFlow(),
+    accountIds: Flow<String?> = emptyFlow(),
 ) : ViewModel() {
     private val state = MutableStateFlow(InvitationsUiState())
     val uiState: StateFlow<InvitationsUiState> = state.asStateFlow()
 
-    @Volatile
     private var email = false
+
+    /** Compte en cours : une réponse partie sous un autre (déconnexion, changement de compte) est ignorée. */
+    private var session = 0
+
+    private var reads = InvitationReads()
 
     init {
         viewModelScope.launch {
             isEmailAccount.distinctUntilChanged().collect { isEmail ->
-                email = isEmail
-                if (isEmail) reload() else state.update { it.copy(invitations = emptyList()) }
+                restart(isEmail)
+                if (isEmail) reload()
             }
         }
-        viewModelScope.launch { reloads.collect { if (email) reload() } }
+        viewModelScope.launch {
+            var known: String? = null
+            accountIds.filterNotNull().collect { id ->
+                val other = known != null && known != id
+                known = id
+                if (other && email) {
+                    restart(isEmail = true)
+                    reload()
+                }
+            }
+        }
+        viewModelScope.launch { reloads.collect { reload() } }
+    }
+
+    private fun restart(isEmail: Boolean) {
+        email = isEmail
+        session++
+        reads = InvitationReads()
+        state.value = InvitationsUiState()
     }
 
     /** Relecture silencieuse : hors ligne, la liste affichée reste. */
-    fun reload() {
+    fun reload() = read(byUser = false)
+
+    /** Relecture demandée par la personne : l'indicateur le montre. */
+    fun refresh() = read(byUser = true)
+
+    private fun read(byUser: Boolean) {
         val remote = service ?: return
+        if (!email) return
+        val at = session
+        val number = reads.start(byUser)
+        showReading()
         viewModelScope.launch {
-            try {
-                val received = remote.myInvitations()
-                state.update { it.copy(invitations = received) }
-            } catch (_: SharingFailure) {
-                // Rien à montrer : l'entrée « Invitations » garde son dernier état.
+            val received =
+                try {
+                    remote.myInvitations()
+                } catch (_: SharingFailure) {
+                    null
+                }
+            if (at != session) return@launch
+            val left = reads.finish(number, received)
+            state.update {
+                when {
+                    left != null -> it.copy(invitations = left, isLoaded = true, readFailed = false)
+
+                    // Silencieuse, une relecture en échec ne dit rien : la liste affichée garde son dernier état, échec
+                    // compris (sinon, hors ligne, « Aucune invitation » remplacerait « Invitations non relues »).
+                    received == null -> it.copy(readFailed = byUser || !it.isLoaded || it.readFailed)
+
+                    else -> it
+                }
             }
+            showReading()
         }
     }
 
+    private fun showReading() = state.update { it.copy(loading = reads.isRunning, refreshing = reads.isAsked) }
+
     fun accept(invitation: ReceivedInvitation) {
         val remote = service ?: return
-        if (state.value.accepting != null) return
+        if (state.value.isAnswering) return
         val id = invitation.id.toString()
+        val at = session
         state.update { it.copy(accepting = id, error = null) }
         viewModelScope.launch {
             try {
                 val acceptance = remote.acceptInvitation(invitation.id)
+                if (at != session) return@launch
                 val outcome = SharingDecisions.acceptOutcome(acceptance.status)
+                settle(invitation.id)
                 state.update { current ->
                     current.copy(
                         accepting = null,
-                        invitations = current.invitations.filterNot { it.id == invitation.id },
                         openList = acceptance.listId?.toString()?.takeIf { outcome.opensList },
                         outcome = outcome.takeUnless { it.opensList },
                     )
                 }
             } catch (e: SharingFailure) {
-                val error = if (e.kind == InviteErrorKind.Offline) InvitationError.Offline else InvitationError.Failed
-                state.update { it.copy(accepting = null, error = id to error) }
+                if (at == session) state.update { it.copy(accepting = null, error = id to errorOf(e)) }
             }
         }
     }
@@ -114,29 +212,37 @@ class InvitationsViewModel(
     /** Refus confirmé : définitif côté serveur, la carte disparaît. */
     fun decline(invitation: ReceivedInvitation) {
         val remote = service ?: return
+        if (state.value.isAnswering) return
+        val id = invitation.id.toString()
+        val at = session
+        state.update { it.copy(declining = id, error = null) }
         viewModelScope.launch {
             try {
                 remote.declineInvitation(invitation.id)
-                state.update { current ->
-                    current.copy(
-                        invitations =
-                            current.invitations.filterNot {
-                                it.id ==
-                                    invitation.id
-                            },
-                    )
-                }
+                if (at != session) return@launch
+                settle(invitation.id)
+                state.update { it.copy(declining = null) }
             } catch (e: SharingFailure) {
-                val error = if (e.kind == InviteErrorKind.Offline) InvitationError.Offline else InvitationError.Failed
-                state.update { it.copy(error = invitation.id.toString() to error) }
+                if (at == session) state.update { it.copy(declining = null, error = id to errorOf(e)) }
             }
         }
+    }
+
+    /** Refusée depuis son lien : sa carte part aussitôt, sans attendre une relecture. */
+    fun invitationDeclined(id: Uuid) = settle(id)
+
+    private fun settle(id: Uuid) {
+        reads.settle(id)
+        state.update { current -> current.copy(invitations = current.invitations.filterNot { it.id == id }) }
     }
 
     fun listOpened() = state.update { it.copy(openList = null) }
 
     fun outcomeShown() = state.update { it.copy(outcome = null) }
 }
+
+private fun errorOf(failure: SharingFailure) =
+    if (failure.kind == InviteErrorKind.Offline) InvitationError.Offline else InvitationError.Failed
 
 /** Carte d'une invitation ouverte par son lien (`preview_invitation`). */
 @Immutable
@@ -150,9 +256,18 @@ data class InvitationLinkUiState(
     val error: InvitationError? = null,
     val outcome: AcceptOutcome? = null,
     val openList: String? = null,
-    /** Jeton absent (processus relancé, lien illisible) : rien à montrer d'autre que « n'est plus valable ». */
+    /** Refus en cours d'envoi. */
+    val declining: Boolean = false,
+    /** Invitation refusée : l'écran se ferme. */
+    val declined: Uuid? = null,
+    /** Jeton plus en mémoire (processus relancé) : le lien est à rouvrir. */
     val missing: Boolean = false,
-)
+) {
+    val isAnswering: Boolean get() = accepting || declining
+
+    /** Refus possible : seulement une invitation à mon adresse (`decline_invitation` l'exige). Même règle qu'iOS. */
+    val canDecline: Boolean get() = card == InvitationCardState.Acceptable && preview?.invitationId != null
+}
 
 /**
  * Invitation ouverte par `parcourses://invitation#<jeton>` (#87 §1.3) : le jeton reste en mémoire, jamais écrit sur le
@@ -175,7 +290,7 @@ class InvitationLinkViewModel(
     private fun load() {
         val remote = service
         if (token == null || remote == null) {
-            state.update { it.copy(loading = false, missing = true, card = InvitationCardState.Invalid) }
+            state.update { it.copy(loading = false, missing = token == null, card = InvitationCardState.Invalid) }
             return
         }
         state.update { it.copy(loading = true, error = null) }
@@ -193,8 +308,7 @@ class InvitationLinkViewModel(
                 // Déjà membre : acceptation idempotente, la liste s'ouvre.
                 if (card == InvitationCardState.AlreadyMember) accept()
             } catch (e: SharingFailure) {
-                val error = if (e.kind == InviteErrorKind.Offline) InvitationError.Offline else InvitationError.Failed
-                state.update { it.copy(loading = false, error = error) }
+                state.update { it.copy(loading = false, error = errorOf(e)) }
             }
         }
     }
@@ -202,7 +316,7 @@ class InvitationLinkViewModel(
     fun accept() {
         val remote = service
         val link = token
-        if (remote == null || link == null || state.value.accepting) return
+        if (remote == null || link == null || state.value.isAnswering) return
         state.update { it.copy(accepting = true, error = null) }
         viewModelScope.launch {
             try {
@@ -225,8 +339,26 @@ class InvitationLinkViewModel(
                     )
                 }
             } catch (e: SharingFailure) {
-                val error = if (e.kind == InviteErrorKind.Offline) InvitationError.Offline else InvitationError.Failed
-                state.update { it.copy(accepting = false, error = error) }
+                state.update { it.copy(accepting = false, error = errorOf(e)) }
+            }
+        }
+    }
+
+    /** Refus confirmé, définitif côté serveur : l'écran se ferme. */
+    fun decline() {
+        val remote = service ?: return
+        val id =
+            state.value
+                .takeIf { it.canDecline && !it.isAnswering }
+                ?.preview
+                ?.invitationId ?: return
+        state.update { it.copy(declining = true, error = null) }
+        viewModelScope.launch {
+            try {
+                remote.declineInvitation(id)
+                state.update { it.copy(declined = id) }
+            } catch (e: SharingFailure) {
+                state.update { it.copy(declining = false, error = errorOf(e)) }
             }
         }
     }

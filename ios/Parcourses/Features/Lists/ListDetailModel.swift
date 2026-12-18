@@ -162,12 +162,12 @@ final class ListDetailModel {
   }
 
   /// Ajoute la saisie en cours. Sans effet si elle est vide. La saisie n'est effacée qu'en cas de succès. Une saisie
-  /// avec quantité sur un article non coché de même forme normalisée met à jour sa quantité au lieu d'ajouter un
-  /// doublon (#110, vecteur `quantity/005`).
+  /// avec quantité sur un article non coché de même nom et de même unité, ou sans quantité, met à jour sa quantité au
+  /// lieu d'ajouter un doublon (#110, #166, vecteur `quantity/005`).
   @discardableResult func submit() -> EntryOutcome? {
     let entry = analyzer.analyze(input)
     guard !entry.label.isEmpty else { return nil }
-    if let target = mergeTarget(normalizedName: entry.normalizedName, quantity: entry.quantity) {
+    if let target = mergeTarget(label: entry.label, quantity: entry.quantity) {
       guard access.capabilities.canEditItems else { return nil }
       let succeeded = perform {
         try lists.updateItem(
@@ -194,11 +194,10 @@ final class ListDetailModel {
   }
 
   /// Article de la liste à mettre à jour plutôt qu'ajouter, dans l'ordre de la liste (`position`).
-  private func mergeTarget(normalizedName: String, quantity: String?) -> ListItem? {
+  private func mergeTarget(label: String, quantity: String?) -> ListItem? {
     guard let items = try? lists.items(listId: listId) else { return nil }
     let id = ItemQuantity.entryMergeTarget(
-      normalizedName: normalizedName, quantity: quantity,
-      items: items.map { (id: $0.id, normalizedName: $0.normalizedName, checked: $0.checkedAt != nil) })
+      label: label, quantity: quantity, items: items.map(\.mergeCandidate), normalizer: analyzer.normalizer)
     return items.first { $0.id == id }
   }
 

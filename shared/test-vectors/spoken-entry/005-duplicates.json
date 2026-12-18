@@ -1,0 +1,126 @@
+{
+  "id": "005-duplicates",
+  "function": "splitSpokenEntry",
+  "description": "Même article dit deux fois dans la phrase (§6.1, règle 6).",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "« pâtes » et « pâté » : deux articles",
+      "input": {
+        "text": "des pâtes, du pâté et du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "pâtes",
+        "pâté",
+        "pain"
+      ]
+    },
+    {
+      "name": "accents composés ou non : un article",
+      "input": {
+        "text": "du pâté et du pâté",
+        "knownLabels": []
+      },
+      "expected": [
+        "pâté"
+      ]
+    },
+    {
+      "name": "casse, pluriel, ligature et apostrophe : un article",
+      "input": {
+        "text": "Œufs, oeufs, œuf, huile d'olive et Huile d’olive",
+        "knownLabels": []
+      },
+      "expected": [
+        "Œufs",
+        "huile d'olive"
+      ]
+    },
+    {
+      "name": "« 2 ou 3 » ne s'additionne pas",
+      "input": {
+        "text": "deux ou trois pommes et deux pommes",
+        "knownLabels": []
+      },
+      "expected": [
+        "pommes 2 ou 3",
+        "2 pommes"
+      ]
+    },
+    {
+      "name": "« du lait… et du lait »",
+      "input": {
+        "text": "du lait, du pain et du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "pain"
+      ]
+    },
+    {
+      "name": "même unité : les quantités s'ajoutent",
+      "input": {
+        "text": "deux yaourts et trois yaourts",
+        "knownLabels": []
+      },
+      "expected": [
+        "5 yaourts"
+      ]
+    },
+    {
+      "name": "même contenant, au pluriel",
+      "input": {
+        "text": "un paquet de riz et un paquet de riz",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 paquets riz"
+      ]
+    },
+    {
+      "name": "décimales",
+      "input": {
+        "text": "un kilo et demi de pommes et 500 grammes de pommes et un demi-kilo de pommes",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 kg pommes",
+        "500 g pommes"
+      ]
+    },
+    {
+      "name": "avec et sans quantité : la quantité et son libellé",
+      "input": {
+        "text": "du pain et deux pains",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 pains"
+      ]
+    },
+    {
+      "name": "unités différentes : les deux restent",
+      "input": {
+        "text": "un kilo de pommes et trois pommes",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 kg pommes",
+        "3 pommes"
+      ]
+    },
+    {
+      "name": "les émojis ne se confondent pas",
+      "input": {
+        "text": "😀 et 🎉",
+        "knownLabels": []
+      },
+      "expected": [
+        "😀",
+        "🎉"
+      ]
+    }
+  ]
+}

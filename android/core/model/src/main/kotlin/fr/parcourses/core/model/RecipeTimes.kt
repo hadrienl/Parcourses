@@ -1,6 +1,5 @@
-package fr.parcourses.app
+package fr.parcourses.core.model
 
-import kotlinx.serialization.json.JsonObject
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -12,7 +11,7 @@ import kotlin.math.ceil
 // règles et vecteurs : shared/reference/recipe_times.ts, shared/test-vectors/recipe-times/.
 
 /** Durées ISO 8601 `PT…H…M…S` des recettes (`prepTime`, `cookTime`, `totalTime`). */
-internal object RecipeDuration {
+object RecipeDuration {
     /** Plafond de lecture : 100 h, comme `menus.recipe_minutes` en base. */
     const val MAX_MINUTES = 6000
     private const val SECONDS_PER_MINUTE = 60.0
@@ -25,7 +24,13 @@ internal object RecipeDuration {
      * Minutes d'une durée, arrondies à la minute supérieure. Lecture tolérante (secondes et décimales des recettes
      * antérieures à #225) ; `null` si la valeur manque, est illisible ou dépasse 100 h. `PT0M` vaut 0.
      */
-    fun minutes(iso: String?): Int? {
+    fun minutes(iso: String?): Int? = seconds(iso)?.let { ceil(it / SECONDS_PER_MINUTE).toInt() }
+
+    /**
+     * Secondes d'une durée, lues comme [minutes] : base des minuteurs d'étape (#229). Arrondies au millième, pour la
+     * minute ou la seconde supérieure : 1.1 × 3600 vaut 3960,0000000000005.
+     */
+    fun seconds(iso: String?): Double? {
         val body = iso?.takeIf { it.startsWith("PT") }?.substring(2).orEmpty()
         val tokens = TOKEN.findAll(body).toList()
         // Un nombre illisible (« 1.2.3 ») rend la somme NaN, donc la durée invalide.
@@ -39,8 +44,7 @@ internal object RecipeDuration {
         val valid =
             tokens.isNotEmpty() && tokens.sumOf { it.value.length } == body.length && !seconds.isNaN() &&
                 seconds <= MAX_MINUTES * SECONDS_PER_MINUTE
-        // Secondes arrondies au millième avant la minute supérieure : 1.1 × 3600 vaut 3960,0000000000005.
-        return if (valid) ceil(Math.round(seconds * MILLIS) / MILLIS / SECONDS_PER_MINUTE).toInt() else null
+        return if (valid) Math.round(seconds * MILLIS) / MILLIS else null
     }
 
     /** « 35 min », « 1 h », « 1 h 05 ». */
@@ -66,7 +70,7 @@ internal object RecipeDuration {
 }
 
 /** Temps calculés d'une recette. */
-internal data class RecipeTimes(
+data class RecipeTimes(
     /** Préparation ; `null` si absente ou nulle. */
     val prepMinutes: Int?,
     /** Cuisson ; 0 = sans cuisson ; `null` si absente. */
@@ -112,16 +116,11 @@ internal data class RecipeTimes(
                 sum != null && sum > 0 -> sum
                 else -> null
             }
-
-        fun of(recipe: JsonObject): RecipeTimes =
-            of(recipe.optText("prepTime"), recipe.optText("cookTime"), recipe.optText("totalTime"))
-
-        private fun JsonObject.optText(key: String) = text(key).takeIf { containsKey(key) }
     }
 }
 
 /** Rappel « à lancer la veille » : puce, bandeau et notifications locales. */
-internal object RecipeStart {
+object RecipeStart {
     /** Seuil : un total d'au moins 8 h se lance un jour avant. */
     const val THRESHOLD_MINUTES = 8 * 60
 
@@ -162,18 +161,7 @@ internal object RecipeStart {
         val name: String,
         val times: RecipeTimes,
     ) {
-        companion object {
-            /** Entrée `menus.entries` du cache des menus ; `null` sans date lisible. */
-            fun of(entry: JsonObject): Entry? {
-                val date = runCatching { LocalDate.parse(entry.text("date")) }.getOrNull()
-                val recipe = entry["recipe"] as? JsonObject
-                return if (date == null || recipe == null) {
-                    null
-                } else {
-                    Entry(entry.text("id"), date, recipe.text("name"), RecipeTimes.of(recipe))
-                }
-            }
-        }
+        companion object
     }
 
     data class Notice(
@@ -214,6 +202,40 @@ internal object RecipeStart {
         today: LocalDate,
         entries: List<Entry>,
     ): List<Notice> = entries.mapNotNull(::notice).filter { it.startDate == today }
+
+    /** Bandeau d'un jour affiché : son titre, et le texte de chaque plat à lancer ce jour-là. */
+    data class Banner(
+        val title: String,
+        val lines: List<Line>,
+    ) {
+        data class Line(
+            val entryId: String,
+            val text: String,
+        )
+    }
+
+    /**
+     * Bandeau de [day], vu [today]. « Ce soir » et « demain » ne valent que pour aujourd'hui : un jour à venir (vue
+     * jour) nomme le jour du repas. `null` pour un jour passé ou sans plat à lancer.
+     */
+    fun banner(
+        day: LocalDate,
+        today: LocalDate,
+        entries: List<Entry>,
+    ): Banner? {
+        val notices = if (day < today) emptyList() else startsToday(day, entries)
+        if (notices.isEmpty() || day == today) {
+            val lines = notices.map { Banner.Line(it.entryId, it.banner) }
+            return Banner("À lancer aujourd'hui", lines).takeIf { lines.isNotEmpty() }
+        }
+        val starting = notices.map { it.entryId }.toSet()
+        val lines =
+            entries.filter { it.entryId in starting }.map { entry ->
+                val meal = entry.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.FRENCH)
+                Banner.Line(entry.entryId, "Pour $meal : ${entry.name}")
+            }
+        return Banner("À lancer ce jour-là", lines)
+    }
 
     /** Rappels à programmer : à 18 h le jour du lancement, encore à venir, triés, au plus 20. */
     fun startReminders(

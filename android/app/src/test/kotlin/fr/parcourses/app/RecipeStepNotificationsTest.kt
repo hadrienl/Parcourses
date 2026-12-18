@@ -1,0 +1,182 @@
+package fr.parcourses.app
+
+import android.Manifest
+import android.app.AlarmManager
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+
+@RunWith(AndroidJUnit4::class)
+@Config(application = Application::class, sdk = [32])
+class RecipeStepNotificationsTest {
+    private val context = RuntimeEnvironment.getApplication()
+    private val notifications = RecipeStepNotifications(context)
+    private val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
+    private val manager = context.getSystemService(NotificationManager::class.java)
+    private val prefs = context.getSharedPreferences("menus", Context.MODE_PRIVATE)
+    private val start = Instant.now().minusSeconds(10)
+
+    private fun store() = RecipeProgressStore(prefs, { "a" }, Clock.fixed(start, ZoneOffset.UTC), notifications)
+
+    @Test
+    fun cancellationRemovesPendingAndDeliveredAlarmsAndRejectsLateDelivery() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val store = store()
+        val baking = store.toggleStep("meal", 1, 0, 2, "Gâteau", "Étape 1 terminée").stepTimers.getValue(0)
+        val resting = store.toggleStep("meal", 1, 1, 1, "Gâteau", "Étape 2 terminée").stepTimers.getValue(1)
+        assertEquals(
+            setOf(baking.id, resting.id),
+            store()
+                .progressFor("meal", 1)
+                .stepTimers.values
+                .map { it.id }
+                .toSet(),
+        )
+        val pending =
+            alarms.scheduledAlarms.associateBy {
+                shadowOf(it.operation).savedIntent.data?.schemeSpecificPart
+            }
+        val bakingDelivery = shadowOf(pending.getValue(baking.id.toString()).operation).savedIntent
+        val oldRestDelivery = shadowOf(pending.getValue(resting.id.toString()).operation).savedIntent
+        val receiver = RecipeStepAlarmReceiver()
+
+        store.toggleStep("meal", 1, 1)
+        assertEquals(1, alarms.scheduledAlarms.size)
+        val replacement = store.toggleStep("meal", 1, 1, 1, "Gâteau", "Nouveau repos").stepTimers.getValue(1)
+        receiver.onReceive(context, oldRestDelivery)
+        assertTrue(manager.activeNotifications.isEmpty())
+
+        receiver.onReceive(context, bakingDelivery)
+        val delivered = manager.activeNotifications.single()
+        assertEquals(baking.id.toString(), delivered.tag)
+        assertEquals("Gâteau", delivered.notification.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("Étape 1 terminée", delivered.notification.extras.getString(Notification.EXTRA_TEXT))
+
+        val replacementDelivery =
+            alarms.scheduledAlarms
+                .map { shadowOf(it.operation).savedIntent }
+                .single { it.data?.schemeSpecificPart == replacement.id.toString() }
+        receiver.onReceive(context, replacementDelivery)
+        assertEquals(
+            setOf(baking.id.toString(), replacement.id.toString()),
+            manager.activeNotifications.map { it.tag }.toSet(),
+        )
+        val previous = requireNotNull(store.reset("meal"))
+        store.restore(previous)
+        receiver.onReceive(context, replacementDelivery)
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        assertTrue(manager.activeNotifications.isEmpty())
+        assertEquals(listOf(0, 1), store.progressFor("meal", 1).checkedSteps)
+        assertTrue(store.progressFor("meal", 1).stepTimers.isEmpty())
+    }
+
+    @Test
+    @Config(sdk = [33])
+    fun refusedNotificationPermissionLeavesCompletedTimerAvailableOffline() {
+        shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val state = store().toggleStep("meal", 1, 0, 1, "Gâteau", "Étape 1 terminée")
+        val delivery = shadowOf(alarms.scheduledAlarms.single().operation).savedIntent
+        RecipeStepAlarmReceiver().onReceive(context, delivery)
+        assertTrue(manager.activeNotifications.isEmpty())
+        val reopened = store().progressFor("meal", 1).stepTimers.getValue(0)
+        assertEquals(state.stepTimers.getValue(0), reopened)
+        assertEquals(0, reopened.remainingSeconds(Instant.now()))
+    }
+
+    @Test
+    fun missingExactAccessSchedulesAnInexactAlarm() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        store().toggleStep("meal", 1, 0, 45, "Gâteau", "Étape 1 terminée")
+        val alarm = alarms.scheduledAlarms.single()
+        assertTrue(alarm.isAllowWhileIdle)
+        assertEquals(ShadowAlarmManager.WINDOW_HEURISTIC, alarm.windowLengthMs)
+    }
+
+    private fun pendingIds() =
+        alarms.scheduledAlarms.map { shadowOf(it.operation).savedIntent.data?.schemeSpecificPart }.toSet()
+
+    @Test
+    fun purgeCancelsTheTimersOfEveryAccountAndLeavesTheEveReminder() {
+        RecipeStartReminders.post(context, "recipe-start-meal", "Bœuf mariné", "À lancer ce soir")
+        val due = store().toggleStep("meal", 1, 0, 1, "Gâteau", "Étape 1 terminée").stepTimers.getValue(0)
+        RecipeStepAlarmReceiver().onReceive(
+            context,
+            shadowOf(alarms.scheduledAlarms.single().operation).savedIntent,
+        )
+        RecipeProgressStore(prefs, { "b" }, notifications = notifications).toggleStep("other", 1, 0, 600)
+        assertEquals(
+            setOf("recipe-start-meal", due.id.toString()),
+            manager.activeNotifications.map { it.tag }.toSet(),
+        )
+
+        notifications.clearMenus()
+
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        assertTrue(prefs.all.isEmpty())
+        assertEquals(listOf("recipe-start-meal"), manager.activeNotifications.map { it.tag })
+    }
+
+    @Test
+    fun cancellingTheEveRemindersLeavesTheTimers() {
+        val due = store().toggleStep("meal", 1, 0, 1, "Gâteau", "Étape 1 terminée").stepTimers.getValue(0)
+        RecipeStepAlarmReceiver().onReceive(
+            context,
+            shadowOf(alarms.scheduledAlarms.single().operation).savedIntent,
+        )
+        RecipeStartReminders.post(context, "recipe-start-meal", "Bœuf mariné", "À lancer ce soir")
+        val running = store().toggleStep("meal", 1, 1, 600).stepTimers.getValue(1)
+
+        RecipeStartReminders.cancelAll(context)
+
+        assertEquals(listOf(due.id.toString()), manager.activeNotifications.map { it.tag })
+        assertTrue(running.id.toString() in pendingIds())
+    }
+
+    @Test
+    fun rearmingRestoresOnlyFutureTimersOfEveryAccount() {
+        store().toggleStep("meal", 1, 0, 1)
+        val baking = store().toggleStep("meal", 1, 1, 2700).stepTimers.getValue(1)
+        val other =
+            RecipeProgressStore(prefs, { "b" }, notifications = notifications)
+                .toggleStep("other", 1, 0, 600)
+                .stepTimers
+                .getValue(0)
+        // Redémarrage du téléphone : le système a perdu les alarmes.
+        alarms.scheduledAlarms.toList().forEach {
+            context
+                .getSystemService(
+                    AlarmManager::class.java,
+                ).cancel(it.operation!!)
+        }
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+
+        RecipeStepAlarmReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+
+        assertEquals(setOf(baking.id.toString(), other.id.toString()), pendingIds())
+    }
+
+    @Test
+    fun pruningCancelsTheAlarmOfAChangedStepAndKeepsTheOther() {
+        val store = store()
+        val baking = store.toggleStep("meal", 1, 0, 2700, step = "Enfourner 45 min").stepTimers.getValue(0)
+        store.toggleStep("meal", 1, 1, 600, step = "Reposer 10 min")
+        store.prune(setOf("meal"), mapOf("meal" to 2L), mapOf("meal" to listOf("Enfourner 45 min", "Servir")))
+        assertEquals(setOf(baking.id.toString()), pendingIds())
+        store.prune(emptySet())
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+}
