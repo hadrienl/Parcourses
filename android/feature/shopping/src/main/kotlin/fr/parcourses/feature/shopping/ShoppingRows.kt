@@ -184,7 +184,7 @@ internal fun ItemRowContent(
                         onLongClick = if (menu.hasMenu) ({ menuOpen = true }) else null,
                         hapticFeedbackEnabled = true,
                     ) {
-                        if (!row.isChecked) actions.onCheckFeedback()
+                        if (row.isChecked) actions.onUncheckFeedback() else actions.onCheckFeedback()
                         actions.onToggle(row)
                     }.semantics(mergeDescendants = true) {
                         contentDescription = row.accessibilityLabel
@@ -277,7 +277,12 @@ private fun rowAccessibilityActions(
     val notFoundLabel = stringResource(R.string.shopping_action_not_found)
     val editLabel = stringResource(DesignR.string.item_edit_action)
     return if (row.isChecked) {
-        listOf(CustomAccessibilityAction(uncheckLabel) { actions.onToggle(row).let { true } })
+        listOf(
+            CustomAccessibilityAction(uncheckLabel) {
+                actions.onUncheckFeedback()
+                actions.onToggle(row).let { true }
+            },
+        )
     } else {
         listOf(
             CustomAccessibilityAction(notFoundLabel) { actions.onNotFound(row).let { true } },

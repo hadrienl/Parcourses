@@ -141,10 +141,7 @@ fun ParcoursesNavHost(
     LaunchedEffect(container) {
         container.invitationLinkOpenings.collect {
             val account = container.accountSession.state.first()
-            navigation.openInvitationLink(
-                container,
-                signedIn = account.kind == AccountKind.Email && !account.needsSignIn,
-            )
+            navigation.openInvitationLink(container, signedIn = account.opensInvitationDirectly)
         }
     }
 

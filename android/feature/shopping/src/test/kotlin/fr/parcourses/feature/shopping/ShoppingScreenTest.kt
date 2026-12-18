@@ -44,6 +44,9 @@ class ShoppingScreenTest {
     val rule = createComposeRule()
 
     private val toggled = mutableListOf<String>()
+
+    /** Retours haptiques, dans l'ordre : « coche » ou « décoche ». */
+    private val feedback = mutableListOf<String>()
     private val notFound = mutableListOf<String>()
     private val restored = mutableListOf<String>()
     private val finished = mutableListOf<Boolean>()
@@ -92,6 +95,8 @@ class ShoppingScreenTest {
                 onAnnouncementShown = { shown += it },
                 onClose = { closed++ },
                 onEditItem = { edited += it.id },
+                onCheckFeedback = { feedback += "coche" },
+                onUncheckFeedback = { feedback += "décoche" },
             )
         rule.setContent {
             val density = LocalDensity.current
@@ -168,6 +173,16 @@ class ShoppingScreenTest {
         rule.onNodeWithContentDescription("pommes, 2").invokeCustomAction("Décocher")
         assertEquals(listOf("2"), notFound)
         assertEquals(listOf("1"), toggled)
+    }
+
+    /** Point 21 : une décoche se sent aussi, au toucher comme avec TalkBack, comme sur iOS. */
+    @Test
+    fun uncheckingGivesALightFeedback() {
+        show(base.copy(toBuy = listOf(apples.copy(isChecked = true), bread), sections = emptyList()))
+        rule.onNodeWithContentDescription("pain").performClick()
+        rule.onNodeWithContentDescription("pommes, 2").performClick()
+        rule.onNodeWithContentDescription("pommes, 2").invokeCustomAction("Décocher")
+        assertEquals(listOf("coche", "décoche", "décoche"), feedback)
     }
 
     @Test
@@ -331,6 +346,19 @@ class ShoppingScreenTest {
         assertTrue(announced.isEmpty())
         val title = rule.onNodeWithTag(TAG_TITLE).fetchSemanticsNode().config
         assertTrue(!title.contains(SemanticsProperties.LiveRegion))
+    }
+
+    /** Point 20 : la boîte dit pourquoi les courses s'arrêtent, liste retirée ou accès en lecture seule (iOS). */
+    @Test
+    fun theEndOfAccessSaysWhy() {
+        show(base.copy(accessEnd = AccessEnd.ReadOnly("Léa")))
+        rule.onNodeWithText("Léa a passé votre accès en lecture seule.").assertExists()
+    }
+
+    @Test
+    fun aRemovedListSaysItIsNoLongerReachable() {
+        show(base.copy(accessEnd = AccessEnd.Removed))
+        rule.onNodeWithText("Vous n’avez plus accès à cette liste").assertExists()
     }
 
     @Test

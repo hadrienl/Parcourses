@@ -31,6 +31,8 @@
     </plurals>
     <string name="sharing_downgrade_plain">%1$s a passé votre accès en lecture seule.</string>
     <string name="sharing_removed_title">« %1$s » n’est plus partagée avec vous</string>
+    <!-- Message de « Mes listes » : la liste a aussi quitté l'appareil (`ListsView.swift`). -->
+    <string name="sharing_removed_from_device">« %1$s » n’est plus partagée avec vous. Elle a été retirée de cet appareil.</string>
     <string name="sharing_removed_body">Elle a été retirée de cet appareil.</string>
     <string name="sharing_removed_back">Retour à mes listes</string>
 

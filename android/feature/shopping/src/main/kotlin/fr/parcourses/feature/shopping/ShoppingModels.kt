@@ -134,8 +134,8 @@ data class ShoppingUiState(
     val summary: ShoppingSummary? = null,
     val reorder: ReorderAnnouncement? = null,
     val errorMessage: String? = null,
-    /** La liste n'est plus partagée avec moi (#87 §1.5) : les courses s'arrêtent, la visite garde ses coches. */
-    val accessLost: Boolean = false,
+    /** Pourquoi les courses s'arrêtent d'office (#87 §1.5) ; la visite garde ses coches. `null` : elles continuent. */
+    val accessEnd: AccessEnd? = null,
     /** Article ouvert dans le panneau de l'article (#110), `null` : panneau fermé. */
     val editing: ItemEditTarget? = null,
     /** Recettes des articles (#181) : `null` sans cache pour cette liste. */
@@ -147,6 +147,9 @@ data class ShoppingUiState(
     /** Astuce unique « Un doute sur un ingrédient ? » (#181). */
     val showsRecipeTip: Boolean = false,
 ) {
+    /** Les courses se sont arrêtées faute d'accès. */
+    val accessLost: Boolean get() = accessEnd != null
+
     /** Articles ni cochés ni décidés : la feuille de fin demande s'il faut les garder. */
     val remainingCount: Int get() = toBuy.count { !it.isChecked } + notFound.size
 
@@ -169,3 +172,14 @@ data class ShoppingTimings(
     /** Sans coche depuis ce délai, la visite se termine au retour au premier plan (#9 §5.5). */
     val expiry: Duration = 45.minutes,
 )
+
+/** Pourquoi les courses s'arrêtent d'office (#87 §1.5), même nom qu'iOS (`ShoppingSession.AccessEnd`). */
+sealed interface AccessEnd {
+    /** La liste a quitté l'appareil (retrait, liste supprimée). */
+    data object Removed : AccessEnd
+
+    /** Mon rôle est passé lecteur : ni coche ni visite. [ownerName] : prénom du propriétaire, s'il est connu. */
+    data class ReadOnly(
+        val ownerName: String?,
+    ) : AccessEnd
+}

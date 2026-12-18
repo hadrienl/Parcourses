@@ -27,6 +27,7 @@ import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -463,6 +464,23 @@ class ListsScreenTest {
         assertEquals(listOf("2026-12-10"), days)
     }
 
+    /** Point 17 : TalkBack dit ce que font « Cuisiner » et « Demain », comme les indices d'iOS. */
+    @Test
+    fun theTonightButtonsSayWhatTheyOpen() {
+        show(ListsUiState(isLoaded = true), home = menus(dish("g", "2026-12-09", "Gratin", ready = true)))
+
+        fun label(tag: String) =
+            rule
+                .onNodeWithTag(tag)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.OnClick]
+                .label
+        assertEquals("Ouvrir la recette de Gratin", label(TAG_TONIGHT_COOK))
+        assertEquals("Ouvrir les plats de demain", label(TAG_TONIGHT_TOMORROW))
+        rule.onNodeWithTag(TAG_TONIGHT_COOK).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("g"), cooked)
+    }
+
     @Test
     fun aDishToStartTodayOpensItsRecipe() {
         val marinade =
@@ -533,6 +551,23 @@ class ListsScreenTest {
             ).assertExists()
         rule.onNodeWithTag(TAG_CURRENT_SHOPPING).performClick()
         assertEquals(listOf("s"), opened)
+    }
+
+    /**
+     * Point 16 : la carte « Courses en cours » a les actions de sa ligne de « Mes listes », comme sur iOS (#213) :
+     * menu à l'appui long, actions TalkBack du balayage.
+     */
+    @Test
+    fun theCurrentShoppingCardHasTheListActions() {
+        val started = ListSummary("s", "Marché", remaining = 2, total = 3)
+        show(ListsUiState(lists = listOf(started), isLoaded = true))
+        val card =
+            rule.onNode(hasContentDescription("Courses en cours", substring = true).and(hasClickAction()))
+        val actions = card.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
+        assertEquals(listOf("Supprimer", "Renommer"), actions)
+        rule.onNodeWithTag(TAG_CURRENT_SHOPPING, useUnmergedTree = true).performTouchInput { longClick() }
+        rule.onNodeWithText("Supprimer").performClick()
+        assertEquals(listOf("s"), deleted)
     }
 
     // endregion

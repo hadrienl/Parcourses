@@ -363,7 +363,8 @@ internal class MenusState(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            error = "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion."
+            error =
+                "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
             null
         } finally {
             busy = false

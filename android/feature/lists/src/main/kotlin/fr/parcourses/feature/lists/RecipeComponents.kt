@@ -12,15 +12,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -39,12 +43,14 @@ import fr.parcourses.core.designsystem.KitchenButton
 import fr.parcourses.core.designsystem.KitchenButtonKind
 import fr.parcourses.core.designsystem.KitchenButtonRow
 import fr.parcourses.core.designsystem.KitchenCheck
+import fr.parcourses.core.designsystem.KitchenIcons
 import fr.parcourses.core.designsystem.ProgressRing
 import fr.parcourses.core.designsystem.StepNumber
 import fr.parcourses.core.designsystem.StepPhase
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.model.RecipeTimes
+import fr.parcourses.core.model.TimeChip
 import fr.parcourses.core.model.chips
 
 // Recette en cuisine au style Marché (#202, lot 3 ; Android #226) : en-tête, sections, lignes et barre d'étape. Sans
@@ -91,32 +97,53 @@ fun RecipeHeader(
             horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
             verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
         ) {
-            times.chips().forEach { RecipeChip(it.text, it.spoken, it.emphasized) }
+            times.chips().forEach { RecipeChip(it.text, it.spoken, it.kind.icon(), it.emphasized) }
             val portions =
                 if (servings == null) "Quantités pour une personne · parts à préciser" else DishMeta.servings(servings)
-            RecipeChip(portions, portions)
+            RecipeChip(portions, portions, KitchenIcons.servings)
         }
     }
 }
 
+/** Icône d'une puce de temps, celle d'iOS (`TimeChip.systemImage`). */
+@Composable
+private fun TimeChip.Kind.icon(): Painter =
+    when (this) {
+        TimeChip.Kind.Total -> KitchenIcons.table
+        TimeChip.Kind.Preparation -> KitchenIcons.preparation
+        TimeChip.Kind.Cooking -> KitchenIcons.cooking
+        TimeChip.Kind.Waiting -> KitchenIcons.waiting
+        TimeChip.Kind.StartAhead -> KitchenIcons.startAhead
+    }
+
+/** Puce à contour, icône décorative : la capsule entière est lue en toutes lettres ([spoken]). */
 @Composable
 private fun RecipeChip(
     text: String,
     spoken: String,
+    icon: Painter,
     emphasized: Boolean = false,
 ) {
     val colors = Kitchen.colors
-    Text(
-        text,
-        style = Kitchen.Type.chip,
-        color = if (emphasized) colors.onSaffronContainer else colors.ink,
-        modifier =
-            Modifier
-                .background(if (emphasized) colors.saffronContainer else colors.card, CircleShape)
-                .border(1.dp, colors.outline, CircleShape)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
-                .clearAndSetSemantics { contentDescription = spoken },
-    )
+    val ink = if (emphasized) colors.onSaffronContainer else colors.ink
+    Row(
+        Modifier
+            .background(if (emphasized) colors.saffronContainer else colors.card, CircleShape)
+            .border(1.dp, colors.outline, CircleShape)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .clearAndSetSemantics { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        // Taille du texte de la puce : l'icône grandit avec lui.
+        val size =
+            with(LocalDensity.current) {
+                Kitchen.Type.chip.fontSize
+                    .toDp()
+            }
+        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(size))
+        Text(text, style = Kitchen.Type.chip, color = ink)
+    }
 }
 
 /** Titre de section avec son anneau et « 2 sur 7 » ; [spoken] est lu à leur place. Grand texte : compte dessous. */

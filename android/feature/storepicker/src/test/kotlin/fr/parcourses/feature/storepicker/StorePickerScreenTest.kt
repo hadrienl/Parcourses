@@ -277,6 +277,15 @@ class StorePickerScreenTest {
         rule.onNodeWithText("Recherche en cours…").assertIsDisplayed()
     }
 
+    /** Point 11 : pendant la localisation, la sortie sans magasin est déjà offerte, comme sur iOS. */
+    @Test
+    fun aStoreIsNotRequiredWhileLocating() {
+        show(StorePickerUiState(phase = StorePickerPhase.Loading))
+        rule.onNodeWithText("Recherche des magasins proches…").assertIsDisplayed()
+        rule.onNodeWithTag(TAG_WITHOUT_STORE).performClick()
+        assertEquals(listOf("without"), events)
+    }
+
     @Test
     fun theOpenStreetMapAttributionIsAlwaysVisible() {
         show(StorePickerUiState(phase = StorePickerPhase.Loading))

@@ -101,7 +101,21 @@ internal fun ErrorDialog(
  * clôt la visite avec ses coches, qui restent les miennes, et mène au résumé.
  */
 @Composable
-internal fun AccessLostDialog(onFinish: () -> Unit) {
+internal fun AccessLostDialog(
+    end: AccessEnd,
+    onFinish: () -> Unit,
+) {
+    val title =
+        when (end) {
+            AccessEnd.Removed -> {
+                stringResource(R.string.shopping_access_lost_title)
+            }
+
+            is AccessEnd.ReadOnly -> {
+                end.ownerName?.let { stringResource(R.string.shopping_access_read_only_by, it) }
+                    ?: stringResource(R.string.shopping_access_read_only)
+            }
+        }
     MarketModal {
         AlertDialog(
             onDismissRequest = {},
@@ -110,7 +124,7 @@ internal fun AccessLostDialog(onFinish: () -> Unit) {
                     dismissOnBackPress = false,
                     dismissOnClickOutside = false,
                 ),
-            title = { Text(stringResource(R.string.shopping_access_lost_title)) },
+            title = { Text(title) },
             text = { Text(stringResource(R.string.shopping_access_lost_body)) },
             confirmButton = {
                 TextButton(
@@ -137,8 +151,8 @@ internal fun ShoppingOverlays(
     showsRemaining: Boolean,
     onCancelRemaining: () -> Unit,
 ) {
-    if (state.accessLost) {
-        AccessLostDialog(onFinish = { actions.onFinish(true) })
+    if (state.accessEnd != null) {
+        AccessLostDialog(state.accessEnd, onFinish = { actions.onFinish(true) })
     } else if (showsRemaining || state.expired) {
         RemainingItemsSheet(
             count = state.remainingCount,

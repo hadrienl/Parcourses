@@ -540,6 +540,8 @@ class ScreenshotTest {
                 {},
                 {},
                 chrome = RootChrome(ListsAccountUi(AccountEntry.SignIn)),
+                // Date fixe : l'en-tête affichait le jour du test, la capture changeait chaque jour.
+                home = noMenus,
             )
         }
 

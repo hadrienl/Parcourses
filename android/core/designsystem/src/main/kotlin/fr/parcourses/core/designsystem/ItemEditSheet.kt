@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.then
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -123,6 +124,7 @@ private fun ItemEditSheetContent(
 
 /** Longueur maximale du libellé (`list_items.label`), en points de code. */
 private const val MAX_LABEL_LENGTH = 200
+private const val LABEL_MAX_LINES = 4
 
 /**
  * Limite de saisie en points de code (`char_length` de Postgres), même règle qu'iOS (`ItemEdit.limited`). Seule une
@@ -140,13 +142,43 @@ private class MaxCodePoints(
     }
 }
 
+/**
+ * Libellé sur une seule ligne logique, affiché sur plusieurs (même règle qu'iOS, `ItemEdit.labelInput`) : un texte
+ * collé voit chaque suite de retours devenir une espace ; un retour tapé seul (clavier physique) ne fait rien.
+ */
+internal object LabelNewlines : InputTransformation {
+    private val newlines = Regex("[\\r\\n]+")
+
+    override fun TextFieldBuffer.transformInput() {
+        val text = asCharSequence().toString()
+        if (!newlines.containsMatchIn(text)) return
+        if (isOneTypedNewline(
+                originalText.toString(),
+                text,
+            )
+        ) {
+            revertAllChanges()
+        } else {
+            replace(0, length, text.replace(newlines, " "))
+        }
+    }
+
+    /** Un seul retour ajouté à un texte qui n'en avait pas : Entrée d'un clavier physique. */
+    private fun isOneTypedNewline(
+        before: String,
+        after: String,
+    ): Boolean =
+        !newlines.containsMatchIn(before) && after.length == before.length + 1 && after.replace(newlines, "") == before
+}
+
 @Composable
 private fun LabelField(state: TextFieldState) {
     OutlinedTextField(
         state = state,
         label = { Text(stringResource(R.string.item_edit_label), fontFamily = FontFamily.Default) },
-        inputTransformation = MaxCodePoints(MAX_LABEL_LENGTH),
-        lineLimits = TextFieldLineLimits.SingleLine,
+        inputTransformation = LabelNewlines.then(MaxCodePoints(MAX_LABEL_LENGTH)),
+        // Sur plusieurs lignes : un long libellé reste lisible en entier aux grandes tailles de texte (comme iOS).
+        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = LABEL_MAX_LINES),
         textStyle = dockFieldTextStyle(),
         keyboardOptions =
             KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),

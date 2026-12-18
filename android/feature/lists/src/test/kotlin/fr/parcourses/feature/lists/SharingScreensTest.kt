@@ -270,7 +270,9 @@ class SharingScreensTest {
             }
         }
         rule.mainClock.advanceTimeBy(1_000)
-        rule.onNodeWithText("«\u00A0Courses\u00A0» n’est plus partagée avec vous").assertExists()
+        rule
+            .onNodeWithText("«\u00A0Courses\u00A0» n’est plus partagée avec vous. Elle a été retirée de cet appareil.")
+            .assertExists()
         assertTrue(acknowledged.isEmpty())
 
         rule.mainClock.advanceTimeBy(3_500)

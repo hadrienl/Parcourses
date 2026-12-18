@@ -1,6 +1,5 @@
 package fr.parcourses.feature.lists
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +30,7 @@ import fr.parcourses.core.designsystem.HomeSectionTitle
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenButton
 import fr.parcourses.core.designsystem.KitchenButtonKind
+import fr.parcourses.core.designsystem.SwipeLanes
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.kitchenCard
 import fr.parcourses.core.designsystem.rememberSwipeLanes
@@ -78,7 +78,9 @@ internal fun HomeBody(
                 HomeHeader(now, Modifier.padding(top = TicketDimens.spaceXs))
             }
             home.menus?.let { menus -> homeMenus(menus, now) }
-            HomeSummary.currentShopping(state.lists)?.takeIf { state.isLoaded }?.let { currentShopping(it, onOpen) }
+            HomeSummary.currentShopping(state.lists)?.takeIf { state.isLoaded }?.let {
+                currentShopping(it, lanes, onOpen, onDialog, onDelete)
+            }
             item(key = "listsTitle", contentType = "title") {
                 HomeSectionTitle(stringResource(R.string.lists_title), sectionSpacing)
                 Spacer(Modifier.height(TicketDimens.spaceS))
@@ -128,10 +130,16 @@ internal fun HomeBody(
     }
 }
 
-/** Section « Courses en cours » : la liste à reprendre. */
+/**
+ * Section « Courses en cours » : la liste à reprendre, avec le même balayage, le même menu et les mêmes actions que sa
+ * ligne de « Mes listes », comme sur iOS (#213).
+ */
 private fun LazyListScope.currentShopping(
     current: ListSummary,
+    lanes: SwipeLanes,
     onOpen: (String) -> Unit,
+    onDialog: (ListDialog) -> Unit,
+    onDelete: (String) -> Unit,
 ) {
     item(key = "currentTitle", contentType = "title") {
         HomeSectionTitle(
@@ -140,14 +148,20 @@ private fun LazyListScope.currentShopping(
         )
     }
     item(key = "current", contentType = "current") {
-        ShoppingCard(
-            current,
-            blockSpacing
-                .kitchenCard()
-                .clickable { onOpen(current.id) }
-                .padding(horizontal = TicketDimens.spaceM)
-                .testTag(TAG_CURRENT_SHOPPING),
-        )
+        Box(blockSpacing) {
+            ListRow(
+                current,
+                shape = RoundedCornerShape(Kitchen.Radius.card),
+                divider = false,
+                lanes = lanes,
+                onOpen = { onOpen(current.id) },
+                onRename = { onDialog(ListDialog.Rename(current)) },
+                onDelete = { onDelete(current.id) },
+                onLeave = { onDialog(ListDialog.Leave(current)) },
+                laneId = "current-${current.id}",
+                tag = TAG_CURRENT_SHOPPING,
+            ) { ShoppingCard(current) }
+        }
     }
 }
 

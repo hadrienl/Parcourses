@@ -171,8 +171,9 @@ class InvitationsViewModel(
                 when {
                     left != null -> it.copy(invitations = left, isLoaded = true, readFailed = false)
 
-                    // Silencieuse, une relecture en échec ne dit rien : la liste affichée garde son dernier état.
-                    received == null -> it.copy(readFailed = byUser || !it.isLoaded)
+                    // Silencieuse, une relecture en échec ne dit rien : la liste affichée garde son dernier état, échec
+                    // compris (sinon, hors ligne, « Aucune invitation » remplacerait « Invitations non relues »).
+                    received == null -> it.copy(readFailed = byUser || !it.isLoaded || it.readFailed)
 
                     else -> it
                 }

@@ -1,5 +1,6 @@
 package fr.parcourses.app
 
+import fr.parcourses.core.data.account.AccountState
 import fr.parcourses.core.data.sync.AccountKind
 import kotlinx.serialization.Serializable
 
@@ -80,3 +81,10 @@ internal fun AppNavigation.closeInvitation(container: AppContainer) {
     container.forgetInvitation()
     overlay.removeAt(overlay.lastIndex)
 }
+
+/**
+ * Lien d'invitation : sa carte s'ouvre directement pour un compte e-mail avec une session ; un anonyme, ou un compte
+ * e-mail dont la session est perdue, se connecte d'abord.
+ */
+internal val AccountState.opensInvitationDirectly: Boolean
+    get() = kind == AccountKind.Email && !needsSignIn
