@@ -202,7 +202,7 @@
         <item quantity="other">%d secondes</item>
     </plurals>
     <string name="recipe_start_permission_title">Être prévenu la veille ?</string>
-    <string name="recipe_start_permission_text">Certains plats se lancent la veille : marinade, pâte qui lève, repos au frais. Parcourses peut vous le rappeler à 18 h, la veille.</string>
+    <string name="recipe_start_permission_text">Certains plats se lancent la veille : marinade, pâte qui lève, repos au frais. Parcourses peut vous le rappeler à 18 h, le jour où il faut les lancer.</string>
     <string name="recipe_start_permission_allow">Autoriser</string>
     <string name="recipe_start_permission_later">Pas maintenant</string>
 

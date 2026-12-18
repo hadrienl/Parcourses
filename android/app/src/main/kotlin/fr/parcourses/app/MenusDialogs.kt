@@ -248,7 +248,7 @@ private fun MenuCompletion(
     MarketModal {
         AlertDialog(
             onDismissRequest = { state.completing = null },
-            title = { Text("Ingrédients disponibles ?") },
+            title = { Text("Confirmer que les ingrédients sont disponibles ?") },
             text = {
                 Text(
                     "Les plats concernés seront prêts à cuisiner. Confirmez uniquement si les ingrédients " +
@@ -272,7 +272,7 @@ private fun MenuCompletion(
                         }
                     },
                 ) {
-                    Text("Achats terminés")
+                    Text("Oui, les achats sont terminés")
                 }
             },
             dismissButton = {

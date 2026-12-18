@@ -453,7 +453,7 @@ class MenusStateTest {
         val state = MenusState(gateway, preferences(), {})
         state.completing = MenuBatch("b", "cal", "l", "2026-12-07", "2026-12-13")
         rule.setContent { MenuDialogs(state, tomorrow) {} }
-        rule.onNodeWithText("Achats terminés").performClick()
+        rule.onNodeWithText("Oui, les achats sont terminés").performClick()
         rule.waitForIdle()
         assertNull(state.completing)
         assertEquals(emptyList<String>(), gateway.done)
@@ -489,7 +489,7 @@ class MenusStateTest {
         var open by mutableStateOf(true)
         rule.setContent { if (open) route(state)() }
         rule.runOnIdle { state.completing = MenuBatch("b", "cal", "l", "2026-12-07", "2026-12-13") }
-        rule.onNodeWithText("Achats terminés").performClick()
+        rule.onNodeWithText("Oui, les achats sont terminés").performClick()
         rule.runOnIdle { open = false }
         rule.waitForIdle()
         gate.complete(Unit)
@@ -507,7 +507,7 @@ class MenusStateTest {
         var open by mutableStateOf(true)
         rule.setContent { if (open) route(state)() }
         rule.runOnIdle { state.completing = MenuBatch("b", "cal", "l", "2026-12-07", "2026-12-13") }
-        rule.onNodeWithText("Achats terminés").performClick()
+        rule.onNodeWithText("Oui, les achats sont terminés").performClick()
         rule.runOnIdle { open = false }
         rule.waitForIdle()
         gate.completeExceptionally(RemoteError.Network())
@@ -588,14 +588,14 @@ class MenusStateTest {
         val state = MenusState(gateway, preferences(), {})
         state.completing = MenuBatch("a", "cal", "l", "2026-12-07", "2026-12-13")
         rule.setContent { MenuDialogs(state, tomorrow) {} }
-        rule.onNodeWithText("Achats terminés").performClick()
+        rule.onNodeWithText("Oui, les achats sont terminés").performClick()
         val second = MenuBatch("b", "cal", "l", "2026-12-14", "2026-12-20")
         rule.runOnIdle { state.completing = second }
-        rule.onNodeWithText("Achats terminés").assertIsNotEnabled().performClick()
+        rule.onNodeWithText("Oui, les achats sont terminés").assertIsNotEnabled().performClick()
         rule.runOnIdle { assertEquals(second, state.completing) }
         gate.complete(Unit)
         rule.waitUntil { !state.busy }
-        rule.onNodeWithText("Achats terminés").assertIsEnabled().performClick()
+        rule.onNodeWithText("Oui, les achats sont terminés").assertIsEnabled().performClick()
         rule.waitUntil { gateway.done.count { it == "shopping_complete" } == 2 }
     }
 
@@ -725,7 +725,8 @@ class MenusStateTest {
     }
 
     internal companion object {
-        private const val FAILED = "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion."
+        private const val FAILED =
+            "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
         private val unused: RemoteGateway =
             Proxy.newProxyInstance(
                 RemoteGateway::class.java.classLoader,
