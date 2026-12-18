@@ -57,7 +57,8 @@ class ModalsScreenshotTest {
         rule.setContent {
             ParcoursesTheme(darkTheme = dark) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = home) }
         }
-        // Horloge figée : le curseur du champ clignote sans fin, l'attente de repos n'aboutirait jamais.
+        // Horloge figée : le curseur du champ clignote sans fin, et la boîte se remesure à chaque image sous Robolectric
+        // (voir `MenusJourneyTest`) ; l'attente de repos n'aboutirait jamais.
         rule.mainClock.autoAdvance = false
         rule.onNodeWithText("Nouvelle liste").performClick()
         rule.mainClock.advanceTimeBy(SETTLE_MS)
