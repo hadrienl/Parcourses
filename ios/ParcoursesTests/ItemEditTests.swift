@@ -209,6 +209,34 @@ private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     #expect(items[0].label == "lait")
   }
 
+  /// Rien ne se perd (#166) : ni le kilo déjà noté, ni un autre produit dont le nom ne diffère que par les accents.
+  @Test func anEntryWithAnotherUnitOrOtherAccentsIsAdded() throws {
+    let h = try Harness()
+    let model = h.detail()
+    for text in ["1 kg pommes", "3 pommes", "pâtes", "2 pâté"] {
+      model.input = text
+      model.submit()
+    }
+    model.input = "5 pommes"
+    model.submit()
+    let items = try h.lists.items(listId: h.listId)
+    #expect(items.map(\.label) == ["pommes", "pommes", "pâtes", "pâté"])
+    #expect(items.map(\.quantity) == ["1 kg", "5", nil, "2"])
+  }
+
+  /// « creme » tapé sans accent vise « crème », seul nom possible ; « pate » ne choisit pas entre « pâtes » et « pâté ».
+  @Test func anEntryTypedWithoutAccentsUpdatesTheOnlyPossibleItem() throws {
+    let h = try Harness()
+    let model = h.detail()
+    for text in ["crème", "2 creme", "pâtes", "pâté", "2 pate"] {
+      model.input = text
+      model.submit()
+    }
+    let items = try h.lists.items(listId: h.listId)
+    #expect(items.map(\.label) == ["crème", "pâtes", "pâté", "pate"])
+    #expect(items.map(\.quantity) == ["2", nil, nil, "2"])
+  }
+
   @Test func anEntryWithoutQuantityOrOnACheckedItemIsAdded() throws {
     let h = try Harness()
     let model = h.detail()
@@ -290,6 +318,11 @@ private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     #expect(session.toBuy.count == 1)
     #expect(session.toBuy.first?.quantity == "4")
     #expect(session.highlightedItemId == milk.id)
+
+    // Autre unité : un second article, la première quantité est gardée (#166).
+    session.input = "2 l lait"
+    await session.submit()
+    #expect(Set(session.toBuy.map(\.quantity)) == ["4", "2 l"])
     // Tri différé terminé avant la fin du test : il lit le stockage, libéré ensuite.
     await session.waitUntilSettled()
   }

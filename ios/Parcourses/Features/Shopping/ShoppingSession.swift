@@ -597,15 +597,15 @@ final class ShoppingSession: Identifiable {
   }
 
   /// Ajout en route : l'article prend sa place estimée sans déplacer les autres, le temps de la saisie. Une saisie
-  /// avec quantité sur un article non coché de même forme normalisée met à jour sa quantité (#110, vecteur
-  /// `quantity/005`) : il est mis en évidence à sa place.
+  /// avec quantité sur un article non coché de même nom et de même unité, ou sans quantité, met à jour sa quantité
+  /// (#110, #166, vecteur `quantity/005`) : il est mis en évidence à sa place.
   func submit() async {
     let entry = analyzer.analyze(input)
     guard !entry.label.isEmpty else { return }
     let items = (try? lists.items(listId: listId)) ?? []
     let mergeId = ItemQuantity.entryMergeTarget(
-      normalizedName: entry.normalizedName, quantity: entry.quantity,
-      items: items.map { (id: $0.id, normalizedName: $0.normalizedName, checked: $0.checkedAt != nil) })
+      label: entry.label, quantity: entry.quantity, items: items.map(\.mergeCandidate),
+      normalizer: analyzer.normalizer)
     if let mergeId, let target = items.first(where: { $0.id == mergeId }) {
       let succeeded = perform {
         try lists.updateItem(

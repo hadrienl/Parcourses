@@ -77,6 +77,7 @@ public enum CategoryResources {
   }
   private static let cachedRules = Result<NormalizationRules, any Error> { try decode("normalization") }
   private static let cachedKeywords = Result<KeywordDictionary, any Error> { try decode("keywords.fr") }
+  private static let cachedSpokenEntry = Result<SpokenEntryRules, any Error> { try decode("spoken-entry.fr") }
   private static let cachedPhotos = Result<StandardPhotoFile, any Error> { try decode("photos.fr") }
 
   /// Les 21 catégories, triées par `(rank, id)`. Lues une seule fois, puis servies depuis le cache.
@@ -102,6 +103,11 @@ public enum CategoryResources {
   /// Catalogue des photos standard (#182, `shared/catalog/photos.fr.json`). Lu une seule fois.
   public static func standardPhotos() throws -> StandardPhotoFile {
     try cachedPhotos.get()
+  }
+
+  /// Règles du découpage d'une phrase dictée (#166). Lues une seule fois.
+  public static func spokenEntryRules() throws -> SpokenEntryRules {
+    try cachedSpokenEntry.get()
   }
 
   private static func decode<T: Decodable>(_ name: String) throws -> T {

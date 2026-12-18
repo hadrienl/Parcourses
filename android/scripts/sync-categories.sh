@@ -6,7 +6,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 src="$root/shared/categories"
 dst="$root/android/core/categorizer/src/main/resources/fr/parcourses/core/categorizer"
-files=(categories.json normalization.json keywords.fr.json)
+files=(categories.json normalization.json keywords.fr.json spoken-entry.fr.json)
 catalog="$root/shared/catalog/photos.fr.json"
 if [[ "${1:-}" == "--check" ]]; then
   status=0

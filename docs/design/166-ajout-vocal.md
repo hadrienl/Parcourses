@@ -41,8 +41,8 @@ Le chemin est le même sur les deux plateformes, et il est entièrement local ju
      Les deux ports sont testés chacun de leur côté ; **pas de vecteurs partagés** pour ce parseur.
    - `CategoryClassifier.classify` donne le rayon : mots-clés et expressions, correction d'une faute, repli sur
      `other`. Dictionnaire embarqué venu de `shared/categories/`, vecteurs `shared/test-vectors/categorize/`.
-2. **Règle de fusion** `ItemQuantity.entryMergeTarget` : un article non coché de même nom normalisé reçoit la
-   quantité au lieu d'être dupliqué.
+2. **Règle de fusion** `ItemQuantity.entryMergeTarget` : un article non coché de même nom, accents compris,
+   reçoit la quantité au lieu d'être dupliqué, s'il n'en a pas ou si elle a la même unité.
 3. **Écriture** : `addItem` (SwiftData `SwiftDataRepositories.swift:125`, Room `RoomListRepository.kt:130`) insère
    l'article et sa ligne d'outbox dans la même transaction, puis `onEnqueue()` réveille la synchro (`SyncEngine` iOS,
    `ListSyncWorker` Android).
@@ -206,6 +206,19 @@ Nouvelle fonction de modèle `submit(entries:)` (iOS `ListDetailModel` / `Shoppi
 `ListDetailViewModel` / `ShoppingViewModel`) qui applique, pour chaque saisie, le même `analyze` → règle de fusion →
 `addItem`, sous le verrou d'écriture existant (`writes` sur Android). Une seule annonce d'accessibilité à la fin.
 Une transaction par article suffit (l'outbox est déjà atomique par article) ; la synchro est réveillée une fois.
+
+**Fusion avec la liste.** Le découpage garde exprès deux saisies pour « un kilo de pommes et trois pommes » ; la
+seconde ne doit pas effacer le kilo, ni « pâté » viser « pâtes ». Règles :
+
+1. **À faire dans les lots 3 et 4**, pour `submit(entries:)` : les saisies d'une même phrase ne fusionnent jamais
+   entre elles ; la cible se cherche parmi les articles présents **avant** la phrase, et un article ne sert de cible
+   qu'une fois.
+2. **Fait** dans `entryMergeTarget` (`shared/reference/quantity.ts`, vecteurs `quantity/005`), donc aussi pour la
+   saisie au clavier : la cible a le même nom **accents compris** (`normalizeAccented` : casse, pluriel et mots vides
+   ignorés, quantités du libellé gardées). Une saisie sans accent (« 2 creme ») vise le seul nom de la liste qui n'en
+   diffère que par les accents ; s'il y en a deux (« pâtes », « pâté »), on ajoute un article.
+3. **Fait** aussi : la quantité n'est remplacée que si l'article n'en a pas, ou une quantité vide, ou la **même unité**
+   (« kilo » vaut « kg », « centilitre » vaut « cl ») ; sinon, on ajoute un article.
 
 ## 7. Interface
 

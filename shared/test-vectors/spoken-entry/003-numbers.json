@@ -1,0 +1,298 @@
+{
+  "id": "003-numbers",
+  "function": "splitSpokenEntry",
+  "description": "Nombres en lettres, « un » article ou nombre, hésitation entre deux nombres (§6.1, règle 3).",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "« une baguette » : article",
+      "input": {
+        "text": "une baguette",
+        "knownLabels": []
+      },
+      "expected": [
+        "baguette"
+      ]
+    },
+    {
+      "name": "« un » devant une unité : nombre",
+      "input": {
+        "text": "un paquet de pâtes",
+        "knownLabels": []
+      },
+      "expected": [
+        "1 paquet pâtes"
+      ]
+    },
+    {
+      "name": "« un » seul : rien à ajouter",
+      "input": {
+        "text": "un",
+        "knownLabels": []
+      },
+      "expected": []
+    },
+    {
+      "name": "nombre seul : gardé tel quel",
+      "input": {
+        "text": "trois",
+        "knownLabels": []
+      },
+      "expected": [
+        "trois"
+      ]
+    },
+    {
+      "name": "vingt et un",
+      "input": {
+        "text": "vingt et un œufs",
+        "knownLabels": []
+      },
+      "expected": [
+        "21 œufs"
+      ]
+    },
+    {
+      "name": "vingt-et-un avec traits d'union",
+      "input": {
+        "text": "vingt-et-un œufs",
+        "knownLabels": []
+      },
+      "expected": [
+        "21 œufs"
+      ]
+    },
+    {
+      "name": "cent",
+      "input": {
+        "text": "cent grammes de comté",
+        "knownLabels": []
+      },
+      "expected": [
+        "100 g comté"
+      ]
+    },
+    {
+      "name": "deux cent cinquante",
+      "input": {
+        "text": "deux cent cinquante grammes de farine",
+        "knownLabels": []
+      },
+      "expected": [
+        "250 g farine"
+      ]
+    },
+    {
+      "name": "cinq cents",
+      "input": {
+        "text": "cinq cents grammes de riz",
+        "knownLabels": []
+      },
+      "expected": [
+        "500 g riz"
+      ]
+    },
+    {
+      "name": "soixante-quinze",
+      "input": {
+        "text": "soixante-quinze centilitres de vin",
+        "knownLabels": []
+      },
+      "expected": [
+        "75 cl vin"
+      ]
+    },
+    {
+      "name": "quatre-vingt-dix",
+      "input": {
+        "text": "quatre-vingt-dix grammes de beurre",
+        "knownLabels": []
+      },
+      "expected": [
+        "90 g beurre"
+      ]
+    },
+    {
+      "name": "quatre-vingts",
+      "input": {
+        "text": "quatre-vingts grammes de sucre",
+        "knownLabels": []
+      },
+      "expected": [
+        "80 g sucre"
+      ]
+    },
+    {
+      "name": "une douzaine",
+      "input": {
+        "text": "une douzaine d'œufs",
+        "knownLabels": []
+      },
+      "expected": [
+        "12 œufs"
+      ]
+    },
+    {
+      "name": "une demi-douzaine",
+      "input": {
+        "text": "une demi-douzaine d’œufs",
+        "knownLabels": []
+      },
+      "expected": [
+        "6 œufs"
+      ]
+    },
+    {
+      "name": "une douzaine et demie",
+      "input": {
+        "text": "une douzaine et demie d'œufs",
+        "knownLabels": []
+      },
+      "expected": [
+        "18 œufs"
+      ]
+    },
+    {
+      "name": "« deux ou trois » : les deux valeurs, après le libellé",
+      "input": {
+        "text": "deux ou trois pommes",
+        "knownLabels": []
+      },
+      "expected": [
+        "pommes 2 ou 3"
+      ]
+    },
+    {
+      "name": "« deux trois »",
+      "input": {
+        "text": "deux trois pommes",
+        "knownLabels": []
+      },
+      "expected": [
+        "pommes 2 ou 3"
+      ]
+    },
+    {
+      "name": "« une ou deux »",
+      "input": {
+        "text": "une ou deux baguettes",
+        "knownLabels": []
+      },
+      "expected": [
+        "baguettes 1 ou 2"
+      ]
+    },
+    {
+      "name": "« deux ou trois kilos »",
+      "input": {
+        "text": "deux ou trois kilos de pommes",
+        "knownLabels": []
+      },
+      "expected": [
+        "pommes 2 ou 3 kg"
+      ]
+    },
+    {
+      "name": "« quatre-quarts » n'est pas un nombre",
+      "input": {
+        "text": "un quatre-quarts et trois quatre-quarts",
+        "knownLabels": []
+      },
+      "expected": [
+        "3 quatre-quarts"
+      ]
+    },
+    {
+      "name": "nombre de plus de trois chiffres : un nom",
+      "input": {
+        "text": "1664 bière",
+        "knownLabels": []
+      },
+      "expected": [
+        "1664 bière"
+      ]
+    },
+    {
+      "name": "formes tapées laissées à la saisie rapide",
+      "input": {
+        "text": "6x33cl bière, lait x2",
+        "knownLabels": []
+      },
+      "expected": [
+        "6x33cl bière",
+        "lait x2"
+      ]
+    },
+    {
+      "name": "deux mille",
+      "input": {
+        "text": "deux mille grammes de farine",
+        "knownLabels": []
+      },
+      "expected": [
+        "2000 g farine"
+      ]
+    },
+    {
+      "name": "mille cinq cents",
+      "input": {
+        "text": "mille cinq cents grammes de farine",
+        "knownLabels": []
+      },
+      "expected": [
+        "1500 g farine"
+      ]
+    },
+    {
+      "name": "milliers séparés par une espace",
+      "input": {
+        "text": "1 000 g de farine et 2 500 g de sucre",
+        "knownLabels": []
+      },
+      "expected": [
+        "1000 g farine",
+        "2500 g sucre"
+      ]
+    },
+    {
+      "name": "« quatre ou cinq cents »",
+      "input": {
+        "text": "quatre ou cinq cents grammes de farine",
+        "knownLabels": []
+      },
+      "expected": [
+        "farine 400 ou 500 g"
+      ]
+    },
+    {
+      "name": "« deux ou trois mille »",
+      "input": {
+        "text": "deux ou trois mille grammes de farine",
+        "knownLabels": []
+      },
+      "expected": [
+        "farine 2000 ou 3000 g"
+      ]
+    },
+    {
+      "name": "« mille-feuilles » n'est pas un nombre",
+      "input": {
+        "text": "deux mille-feuilles",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 mille-feuilles"
+      ]
+    },
+    {
+      "name": "grande quantité additionnée, sans dépassement",
+      "input": {
+        "text": "999999 kg de farine, 999999 kg de farine, 999999 kg de farine",
+        "knownLabels": []
+      },
+      "expected": [
+        "2999997 kg farine"
+      ]
+    }
+  ]
+}

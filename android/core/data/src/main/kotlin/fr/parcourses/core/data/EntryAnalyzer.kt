@@ -17,6 +17,9 @@ class EntryAnalyzer(
     private val parser: QuickEntryParser = QuickEntryParser(),
     private val classifier: CategoryClassifier = CategoryClassifier(),
 ) {
+    /** Normaliseur du classifieur, pour comparer des libellés avec les mêmes règles. */
+    val normalizer get() = classifier.normalizer
+
     fun analyze(raw: String): AnalyzedEntry {
         val entry = parser.parse(raw)
         val classification = classifier.classify(entry.label)

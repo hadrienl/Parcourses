@@ -1,0 +1,148 @@
+{
+  "id": "006-no-separator",
+  "function": "splitSpokenEntry",
+  "description": "Phrases sans virgule ni « et » : coupe devant un article ou une quantité, entre deux produits connus.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "articles répétés",
+      "input": {
+        "text": "du lait du pain des œufs",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "pain",
+        "œufs"
+      ]
+    },
+    {
+      "name": "quantités",
+      "input": {
+        "text": "trois yaourts deux baguettes un paquet de pâtes",
+        "knownLabels": []
+      },
+      "expected": [
+        "3 yaourts",
+        "2 baguettes",
+        "1 paquet pâtes"
+      ]
+    },
+    {
+      "name": "aucun repère : un seul morceau",
+      "input": {
+        "text": "lait pain œufs",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait pain œufs"
+      ]
+    },
+    {
+      "name": "complément du nom",
+      "input": {
+        "text": "des noix du Brésil du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "noix du Brésil",
+        "lait"
+      ]
+    },
+    {
+      "name": "« quatre fromages » : un mélange",
+      "input": {
+        "text": "une pizza quatre fromages",
+        "knownLabels": []
+      },
+      "expected": [
+        "pizza quatre fromages"
+      ]
+    },
+    {
+      "name": "« trois fruits » : un mélange",
+      "input": {
+        "text": "un jus trois fruits",
+        "knownLabels": []
+      },
+      "expected": [
+        "jus trois fruits"
+      ]
+    },
+    {
+      "name": "préposition",
+      "input": {
+        "text": "fruits de la passion",
+        "knownLabels": []
+      },
+      "expected": [
+        "fruits de la passion"
+      ]
+    },
+    {
+      "name": "mot inconnu : pas de coupe",
+      "input": {
+        "text": "un bidulos du lait",
+        "knownLabels": []
+      },
+      "expected": [
+        "bidulos du lait"
+      ]
+    },
+    {
+      "name": "articles définis",
+      "input": {
+        "text": "le lait le pain les œufs l'huile",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "pain",
+        "œufs",
+        "huile"
+      ]
+    },
+    {
+      "name": "quantité dite après le nom, puis un article",
+      "input": {
+        "text": "du lait deux litres du pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "2 l lait",
+        "pain"
+      ]
+    },
+    {
+      "name": "quantité suivie de « de »",
+      "input": {
+        "text": "du lait deux litres de jus",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "2 l jus"
+      ]
+    },
+    {
+      "name": "nom propre avec « La »",
+      "input": {
+        "text": "du yaourt La Laitière",
+        "knownLabels": []
+      },
+      "expected": [
+        "yaourt La Laitière"
+      ]
+    },
+    {
+      "name": "mot seulement proche du dictionnaire : pas de coupe",
+      "input": {
+        "text": "du lait du chocolt",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait du chocolt"
+      ]
+    }
+  ]
+}

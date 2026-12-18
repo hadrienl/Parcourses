@@ -20,6 +20,7 @@ on:
       - "shared/test-vectors/sharing/**"
       - "shared/test-vectors/attestation/**"
       - "shared/test-vectors/photos/**"
+      - "shared/test-vectors/spoken-entry/**"
       - "shared/catalog/photos.fr.json"
       - "shared/catalog/photos/256/**"
       - "design/icons/categories/**"
