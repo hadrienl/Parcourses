@@ -251,6 +251,9 @@ jobs:
         timeout-minutes: 130
         run: |
           udid=$(scripts/simulator.sh "${{ matrix.ios }}")
+          # Le diagnostic doit retrouver le simulateur et le début du relevé même si les tests échouent.
+          echo "$udid" > "$RUNNER_TEMP/simulator-udid"
+          date -u '+%Y-%m-%d %H:%M:%S' > "$RUNNER_TEMP/simulator-start"
           xcrun simctl list devices | grep "$udid"
           # Relevé de charge (#79) : les processus les plus gourmands toutes les 30 s, affiché en cas d'échec.
           (while true; do date -u +%FT%TZ; top -l 2 -s 1 -o cpu -n 12 -stats pid,cpu,mem,command | tail -13; sleep 30; done) \
@@ -273,6 +276,10 @@ jobs:
             -destination "id=$udid" -derivedDataPath DerivedData
           if [[ "${{ matrix.ios }}" == 18 ]]; then boot; else wait "$booting"; fi
           xcrun simctl bootstatus "$udid" -b
+          # #256 : sur le dernier iOS, alléger la préparation de la galerie des fonds d'écran de PosterBoard.
+          if [[ "${{ matrix.ios }}" != 18 ]]; then
+            scripts/posterboard-keynote.sh "$udid"
+          fi
           settle=$((240 - ($(date +%s) - $(cat "$RUNNER_TEMP/booted"))))
           if ((settle > 0)); then echo "Simulateur démarré depuis peu : $settle s d'attente"; sleep "$settle"; fi
           # Lancement à blanc (#192) : sur un simulateur neuf, le tout premier lancement de l'app dépassait le délai
@@ -298,6 +305,24 @@ jobs:
             -destination "id=$udid" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 900 \
             -maximum-test-execution-time-allowance 900 ${{ matrix.tests }}
+      - name: Diagnostic du simulateur (#256)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          if [[ ! -s "$RUNNER_TEMP/simulator-udid" || ! -s "$RUNNER_TEMP/simulator-start" ]]; then
+            echo "Diagnostic indisponible : simulateur non créé." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          udid=$(cat "$RUNNER_TEMP/simulator-udid")
+          start=$(cat "$RUNNER_TEMP/simulator-start")
+          predicate='(process == "backboardd" AND (eventMessage CONTAINS "digitizer attached" OR eventMessage CONTAINS "unknown digitizer")) OR (process == "SpringBoard" AND eventMessage CONTAINS "posterboardupdate.prewarm") OR (process == "PosterBoard" AND eventMessage CONTAINS "keynote mode") OR (subsystem == "com.apple.dt.xctest" AND process != "SpringBoard")'
+          if SIMCTL_CHILD_TZ=UTC perl -e 'alarm 210; exec @ARGV' xcrun simctl spawn "$udid" log show --style compact \
+            --start "$start" --predicate "$predicate" > "$RUNNER_TEMP/simulator-diagnostics.log"; then
+            scripts/simulator-diagnostics.sh "$RUNNER_TEMP/simulator-diagnostics.log" "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Diagnostic indisponible : extraction des journaux en échec ou expirée." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Charge du runner pendant les tests
         if: failure()
         run: cat "$RUNNER_TEMP/charge.log" || true
