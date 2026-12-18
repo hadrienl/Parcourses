@@ -39,8 +39,11 @@ import kotlin.uuid.Uuid
  * et saisie en cours (écart 7).
  */
 @RunWith(AndroidJUnit4::class)
-// Sans qualificatif de taille : sous Robolectric, une boîte de dialogue à la largeur de la plateforme qui contient un
-// champ de texte ne se stabilise jamais avec `w…dp-h…dp` (vu avec un `AlertDialog` de Material 3 seul).
+// Sans qualificatif de taille : sous Robolectric, avec `w…dp-h…dp`, une boîte de dialogue à la largeur de la plateforme
+// qui contient un champ de texte ne se pose jamais. `DecorView` mesure son contenu à deux largeurs à chaque passe (libre,
+// puis largeur minimale des boîtes) ; le champ enregistre sa mise en page dans un état Compose pendant la mesure, ce qui
+// relance une passe à l'image suivante. La fenêtre de Robolectric ne prend jamais de taille stable : la boucle ne finit
+// pas. Sur un vrai téléphone, la boîte se pose (mesuré sur le Samsung, #226).
 @Config(application = MenusJourneyApp::class)
 class MenusJourneyTest {
     @get:Rule

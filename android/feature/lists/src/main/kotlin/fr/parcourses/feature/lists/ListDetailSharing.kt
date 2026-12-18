@@ -57,7 +57,12 @@ import fr.parcourses.core.designsystem.ThreadGutter
 import fr.parcourses.core.designsystem.ThreadLayout
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
+import fr.parcourses.core.designsystem.firstLineCenter
+import fr.parcourses.core.designsystem.firstLineText
 import fr.parcourses.core.designsystem.laneIndication
+import fr.parcourses.core.designsystem.onThreadMarker
+import fr.parcourses.core.designsystem.threadMarker
+import fr.parcourses.core.designsystem.threadMarkerLane
 import fr.parcourses.core.designsystem.type
 import fr.parcourses.core.model.ListRole
 
@@ -118,13 +123,16 @@ internal fun spokenLabel(row: ItemRow): String =
 
 /** Initiale du dernier auteur, après la quantité : avatar de 20 dp au trait, non tactile. */
 @Composable
-internal fun AuthorMark(mark: String?) {
+internal fun AuthorMark(
+    mark: String?,
+    modifier: Modifier = Modifier,
+) {
     if (mark == null) return
     MemberAvatar(
         mark,
         size = AvatarSize.mark,
         outlined = true,
-        modifier = Modifier.padding(start = TicketDimens.spaceXs).testTag(TAG_AUTHOR),
+        modifier = modifier.padding(start = TicketDimens.spaceXs).testTag(TAG_AUTHOR),
     )
 }
 
@@ -152,30 +160,46 @@ internal fun ReadOnlyItemRow(
                 .padding(start = ThreadLayout.start),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ThreadGutter(row.id) { ThreadBead(bead) }
-        RowLane {
-            Row(
+        ThreadGutter(row.id, onThreadMarker()) { ThreadBead(bead) }
+        RowLane(threadMarkerLane()) {
+            // Contenu centré dans le couloir ; dedans, coche, vignette et marque d'auteur se centrent sur la première
+            // ligne du libellé, comme iOS. Un `alignBy` place ses enfants en haut : il ne doit pas porter la hauteur
+            // minimale.
+            Box(
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .laneIndication(interaction)
                         .heightIn(min = TicketDimens.rowMin)
                         .padding(start = TicketDimens.spaceXs, end = TicketDimens.spaceM),
-                verticalAlignment = Alignment.CenterVertically,
+                contentAlignment = Alignment.CenterStart,
             ) {
-                Box(Modifier.size(TicketDimens.checkBox), contentAlignment = Alignment.Center) {
-                    if (row.isChecked) Icon(Icons.Default.Check, contentDescription = null, tint = colors.checked)
+                Row(Modifier.fillMaxWidth()) {
+                    Box(
+                        firstLineCenter(Ticket.type.item).threadMarker().size(TicketDimens.checkBox),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (row.isChecked) Icon(Icons.Default.Check, contentDescription = null, tint = colors.checked)
+                    }
+                    ItemPhoto(
+                        row.label,
+                        row.categoryId,
+                        row.isChecked,
+                        firstLineCenter(Ticket.type.item).padding(start = TicketDimens.spaceS),
+                    )
+                    ItemLine(
+                        name = row.label,
+                        quantity = row.quantity,
+                        style = Ticket.type.item,
+                        color = if (row.isChecked) colors.checked else colors.ink,
+                        decoration = if (row.isChecked) TextDecoration.LineThrough else null,
+                        modifier =
+                            firstLineText()
+                                .weight(1f)
+                                .padding(start = TicketDimens.spaceS, top = 6.dp, bottom = 6.dp),
+                    )
+                    AuthorMark(row.authorMark, firstLineCenter(Ticket.type.item))
                 }
-                ItemPhoto(row.label, row.categoryId, row.isChecked, Modifier.padding(start = TicketDimens.spaceS))
-                ItemLine(
-                    name = row.label,
-                    quantity = row.quantity,
-                    style = Ticket.type.item,
-                    color = if (row.isChecked) colors.checked else colors.ink,
-                    decoration = if (row.isChecked) TextDecoration.LineThrough else null,
-                    modifier = Modifier.weight(1f).padding(start = TicketDimens.spaceS, top = 6.dp, bottom = 6.dp),
-                )
-                AuthorMark(row.authorMark)
             }
         }
     }

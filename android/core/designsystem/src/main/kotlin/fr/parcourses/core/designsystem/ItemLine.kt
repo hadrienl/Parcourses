@@ -3,6 +3,7 @@ package fr.parcourses.core.designsystem
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -26,6 +27,8 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -52,7 +55,8 @@ fun TicketCheckBox(
         animationSpec = TicketMotion.check(Ticket.accessibility.reducedMotion),
         label = "check",
     )
-    Canvas(modifier.size(TicketDimens.checkBox).clearAndSetSemantics { }) {
+    // Étiquette avant `clearAndSetSemantics`, qui l'effacerait.
+    Canvas(modifier.size(TicketDimens.checkBox).testTag(TAG_ITEM_CHECK).clearAndSetSemantics { }) {
         val border = 2.dp.toPx()
         val corner = CornerRadius(4.dp.toPx())
         drawRoundRect(checkFill.copy(alpha = fill), cornerRadius = corner)
@@ -183,8 +187,9 @@ private fun MeasureScope.placeInline(
     val leaderWidth = (width - name.width - quantityWidth - gapPx).coerceAtLeast(0)
     val leader = leaderMeasurable?.measure(Constraints.fixedWidth(leaderWidth).copy(maxHeight = loose.maxHeight))
     val height = maxOf(name.height, quantity?.height ?: 0)
-    return layout(width, height) {
-        name.placeRelative(0, (height - name.height) / 2)
+    val nameY = (height - name.height) / 2
+    return layout(width, height, nameBaseline(name, nameY)) {
+        name.placeRelative(0, nameY)
         leader?.placeRelative(name.width + gapPx, (height - leader.height) / 2)
         quantity?.placeRelative(width - quantity.width, (height - quantity.height) / 2)
     }
@@ -226,7 +231,7 @@ private fun MeasureScope.placeWrapped(
 ): MeasureResult {
     val quantityY = lastBaselineOffset(name, quantity)
     val height = maxOf(name.height, quantityY + quantity.height)
-    return layout(width, height) {
+    return layout(width, height, nameBaseline(name, 0)) {
         name.placeRelative(0, 0)
         leader?.let { it.placeable.placeRelative(it.x, it.middle - it.placeable.height / 2) }
         quantity.placeRelative(width - quantity.width, quantityY)
@@ -240,10 +245,22 @@ private fun MeasureScope.placeStacked(
     width: Int,
 ): MeasureResult {
     val height = name.height + (quantity?.height ?: 0)
-    return layout(width, height) {
+    return layout(width, height, nameBaseline(name, 0)) {
         name.placeRelative(0, 0)
         quantity?.placeRelative(0, name.height)
     }
+}
+
+/**
+ * Première ligne de base de la ligne : celle du nom placé à [y]. Sans elle, Compose retiendrait la plus haute des
+ * lignes de base des enfants, celle de la quantité (plus petite, centrée) quand tout tient sur une ligne.
+ */
+private fun nameBaseline(
+    name: Placeable,
+    y: Int,
+): Map<AlignmentLine, Int> {
+    val baseline = name[FirstBaseline]
+    return if (baseline == AlignmentLine.Unspecified) emptyMap() else mapOf(FirstBaseline to y + baseline)
 }
 
 /** Haut de la quantité qui aligne sa ligne de base sur la dernière ligne de base du nom. */
@@ -270,3 +287,24 @@ private const val LEADER_BASELINE = 0.7f
  * quelques caractères par ligne : la quantité passe dessous.
  */
 private const val MAX_QUANTITY_SHARE = 0.4f
+
+/** Demi-hauteur des capitales rapportée à la taille du texte : 6 pt pour 17 sur iOS (`capHalf`, 7 pour 20). */
+private const val CAP_HALF_SHARE = 6f / 17f
+
+/**
+ * Case, vignette ou marque d'une ligne d'article, centrée sur la première ligne du libellé écrit en [style], comme
+ * `alignmentGuide(.firstTextBaseline)` d'iOS : son centre se place une demi-hauteur de capitales au-dessus de la
+ * ligne de base. Le libellé s'aligne, lui, par sa première ligne de base ([firstLineText]). `alignBy` place ses
+ * enfants en haut de la rangée : la hauteur minimale de la ligne se met autour, pas sur cette rangée.
+ */
+@Composable
+fun RowScope.firstLineCenter(style: TextStyle): Modifier {
+    val capHalf = with(LocalDensity.current) { (style.fontSize * CAP_HALF_SHARE).roundToPx() }
+    return Modifier.alignBy { it.measuredHeight / 2 + capHalf }
+}
+
+/** Libellé d'une ligne d'article, aligné par sa première ligne de base (voir [firstLineCenter]). */
+fun RowScope.firstLineText(): Modifier = Modifier.alignBy(FirstBaseline)
+
+/** Étiquette de test de la case d'une ligne d'article. */
+const val TAG_ITEM_CHECK = "item-check"

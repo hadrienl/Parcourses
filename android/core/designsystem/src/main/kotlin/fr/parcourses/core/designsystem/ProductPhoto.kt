@@ -50,8 +50,8 @@ fun ProductPhoto(
 
 /**
  * Vignette d'une ligne d'article (#182), entre la case et le libellé : photo standard du libellé, sinon icône du rayon.
- * Masquée en très grand texte : à côté de la case, elle prendrait au libellé la largeur qui lui évite de couper ses
- * mots. Comme `ItemLine.photo` d'iOS.
+ * Masquée aux tailles d'accessibilité seulement, comme `ItemLine.photo` d'iOS : à côté de la case, elle prendrait au
+ * libellé la largeur qui lui évite de couper ses mots.
  */
 @Composable
 fun ItemPhoto(
@@ -60,7 +60,7 @@ fun ItemPhoto(
     checked: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    if (isLargeText()) return
+    if (LocalDensity.current.fontScale >= ACCESSIBILITY_TEXT_SCALE) return
     ProductPhoto(StandardPhotos.key(label), aisleId, Ticket.colors.inkMuted, modifier, dimmed = checked)
 }
 
@@ -72,3 +72,9 @@ private fun productPhotoSide(): Dp =
 /** Préfixes des étiquettes de test : photo d'une clé, ou icône d'un rayon. */
 const val TAG_PRODUCT_PHOTO = "product-photo"
 const val TAG_PRODUCT_AISLE = "product-aisle"
+
+/**
+ * Première taille d'accessibilité d'iOS (AX1 : texte courant à 28 pt au lieu de 17), rapportée à l'échelle de police
+ * d'Android : 130 % et 150 % gardent la vignette, 180 % et 200 % la masquent.
+ */
+const val ACCESSIBILITY_TEXT_SCALE = 1.65f

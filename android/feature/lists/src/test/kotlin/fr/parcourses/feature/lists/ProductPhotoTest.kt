@@ -88,10 +88,17 @@ class ProductPhotoTest {
         rule.onNodeWithTag("$TAG_PRODUCT_PHOTO.$milk").assertWidthIsEqualTo(44.dp)
     }
 
-    /** Très grand texte : la vignette d'une ligne d'article disparaît, le libellé garde sa largeur (iOS). */
+    /** Comme iOS hors tailles d'accessibilité : à 150 %, la ligne d'article garde sa vignette. */
     @Test
-    fun anItemRowDropsItsPhotoInVeryLargeText() {
+    fun anItemRowKeepsItsPhotoAt150Percent() {
         show(fontScale = 1.5f) { ItemPhoto("lait", "dairy", checked = false) }
+        rule.onNodeWithTag("$TAG_PRODUCT_PHOTO.$milk").assertExists()
+    }
+
+    /** Tailles d'accessibilité (dès AX1 sur iOS, 180 % ici) : la vignette disparaît, le libellé garde sa largeur. */
+    @Test
+    fun anItemRowDropsItsPhotoAtAccessibilitySizes() {
+        show(fontScale = 1.8f) { ItemPhoto("lait", "dairy", checked = false) }
         rule.onNodeWithTag("$TAG_PRODUCT_PHOTO.$milk").assertDoesNotExist()
     }
 

@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onLayoutRectChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -78,7 +79,12 @@ fun ThreadGutter(
             Modifier
         }
     Box(
-        modifier.size(TicketDimens.threadGutter).then(publish).clearAndSetSemantics { },
+        // Étiquette avant `clearAndSetSemantics`, qui l'effacerait.
+        modifier
+            .size(TicketDimens.threadGutter)
+            .then(publish)
+            .testTag(TAG_THREAD_GUTTER)
+            .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
         content = content,
     )
@@ -278,3 +284,6 @@ fun LearnedTag(modifier: Modifier = Modifier) {
 /** Origine de l'enfoncement du couloir : son bord de début, à mi-hauteur. */
 private val LANE_START_LTR = TransformOrigin(0f, 0.5f)
 private val LANE_START_RTL = TransformOrigin(1f, 0.5f)
+
+/** Étiquette de test de la gouttière d'une ligne (perle ou nœud). */
+const val TAG_THREAD_GUTTER = "thread-gutter"

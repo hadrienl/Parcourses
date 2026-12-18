@@ -50,7 +50,12 @@ import fr.parcourses.core.designsystem.ThreadLayout
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketCheckBox
 import fr.parcourses.core.designsystem.TicketDimens
+import fr.parcourses.core.designsystem.firstLineCenter
+import fr.parcourses.core.designsystem.firstLineText
 import fr.parcourses.core.designsystem.lanePress
+import fr.parcourses.core.designsystem.onThreadMarker
+import fr.parcourses.core.designsystem.threadMarker
+import fr.parcourses.core.designsystem.threadMarkerLane
 import fr.parcourses.core.designsystem.type
 import fr.parcourses.feature.shopping.recipes.RecipeMenu
 import fr.parcourses.feature.shopping.recipes.RowStatus
@@ -151,10 +156,13 @@ internal fun ItemRowContent(
                     }.padding(start = ThreadLayout.start),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ThreadGutter(look.threadKey) { ThreadBead(look.bead) }
-            RowLane {
+            ThreadGutter(look.threadKey, onThreadMarker()) { ThreadBead(look.bead) }
+            RowLane(threadMarkerLane()) {
                 SwipeLane(row.id, lanes, swipeActions, onSwiping = actions.onSwiping) {
-                    Row(
+                    // Contenu centré dans le couloir ; dedans, case, vignette et marque se centrent sur la première
+                    // ligne du libellé, comme iOS. Un `alignBy` place ses enfants en haut : il ne doit pas porter la
+                    // hauteur minimale.
+                    Box(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
@@ -173,20 +181,28 @@ internal fun ItemRowContent(
                                     top = 6.dp,
                                     bottom = 6.dp,
                                 ).testTag(TAG_ROW_LANE),
-                        verticalAlignment = Alignment.CenterVertically,
+                        contentAlignment = Alignment.CenterStart,
                     ) {
-                        // L'état se lit sans couleur : case pleine et cochée, texte barré.
-                        TicketCheckBox(row.isChecked)
-                        ItemPhoto(row.label, row.aisleId, row.isChecked, Modifier.padding(start = TicketDimens.spaceS))
-                        ItemLine(
-                            name = row.label,
-                            quantity = row.quantity,
-                            style = if (look.isNext) Ticket.type.itemNext else Ticket.type.item,
-                            color = if (row.isChecked) colors.checked else colors.ink,
-                            decoration = if (row.isChecked) TextDecoration.LineThrough else null,
-                            modifier = Modifier.weight(1f).padding(start = TicketDimens.spaceS),
-                        )
-                        CheckedByMark(row.checkedBy)
+                        Row(Modifier.fillMaxWidth()) {
+                            // L'état se lit sans couleur : case pleine et cochée, texte barré.
+                            val style = if (look.isNext) Ticket.type.itemNext else Ticket.type.item
+                            TicketCheckBox(row.isChecked, firstLineCenter(style).threadMarker())
+                            ItemPhoto(
+                                row.label,
+                                row.aisleId,
+                                row.isChecked,
+                                firstLineCenter(style).padding(start = TicketDimens.spaceS),
+                            )
+                            ItemLine(
+                                name = row.label,
+                                quantity = row.quantity,
+                                style = style,
+                                color = if (row.isChecked) colors.checked else colors.ink,
+                                decoration = if (row.isChecked) TextDecoration.LineThrough else null,
+                                modifier = firstLineText().weight(1f).padding(start = TicketDimens.spaceS),
+                            )
+                            CheckedByMark(row.checkedBy, firstLineCenter(style))
+                        }
                     }
                 }
             }
@@ -257,13 +273,16 @@ private fun checkedByDescription(row: ShoppingRow): String? =
 
 /** Initiale de qui a coché, décorative : sa valeur passe dans l'état lu de la ligne. */
 @Composable
-private fun CheckedByMark(mark: String?) {
+private fun CheckedByMark(
+    mark: String?,
+    modifier: Modifier = Modifier,
+) {
     if (mark == null) return
     MemberAvatar(
         mark,
         size = AvatarSize.mark,
         outlined = true,
-        modifier = Modifier.padding(start = TicketDimens.spaceXs).testTag(TAG_CHECKED_BY),
+        modifier = modifier.padding(start = TicketDimens.spaceXs).testTag(TAG_CHECKED_BY),
     )
 }
 

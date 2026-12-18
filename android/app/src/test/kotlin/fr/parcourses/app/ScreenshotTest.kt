@@ -364,6 +364,18 @@ class ScreenshotTest {
     @Test
     fun detailDark() = capture("list-detail-dark", dark = true) { Detail() }
 
+    /** Vignettes gardées à 150 %, comme iOS hors tailles d'accessibilité : la ligne tient sur un écran étroit. */
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xxhdpi")
+    fun detailMedium() = capture("list-detail-150-360", fontScale = 1.5f) { Detail() }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xxhdpi")
+    fun shoppingMedium() =
+        capture("shopping-learned-150-360", fontScale = 1.5f) {
+            ShoppingScreen(learned, TextFieldState(), ShoppingActions(), announce = {})
+        }
+
     @Test
     fun detailLarge() = capture("list-detail-200", fontScale = 2f) { Detail() }
 
