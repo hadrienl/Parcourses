@@ -6,4 +6,6 @@ import { runVectors } from "./vector_runner.ts";
 runVectors("AgentConnection", new URL("../test-vectors/agent-connection/", import.meta.url), {
   claudeURL: connection.claudeURL,
   codexCommand: connection.codexCommand,
+  codexTokenCommand: connection.codexTokenCommand,
+  codexTokenConfig: connection.codexTokenConfig,
 });

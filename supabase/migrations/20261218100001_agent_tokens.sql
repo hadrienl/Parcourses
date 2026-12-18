@@ -18,7 +18,7 @@ create table if not exists menus.agent_tokens (
 );
 create index if not exists agent_tokens_user_idx on menus.agent_tokens(user_id);
 alter table menus.agent_tokens enable row level security;
-revoke all on menus.agent_tokens from public,anon,authenticated;
+revoke all on menus.agent_tokens from public,anon,authenticated,service_role,menu_agent;
 
 create or replace function menus.run(p_action text,p_args jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
@@ -122,7 +122,7 @@ begin
    if jsonb_typeof(p_args->'name') is distinct from 'string' or char_length(btrim(p_args->>'name')) not between 1 and 60 then raise check_violation using message='invalid_token_name'; end if;
    if coalesce(p_args->>'days','') not in ('30','90','365') then raise check_violation using message='invalid_token_duration'; end if;
    if jsonb_typeof(p_args->'calendars') is distinct from 'array' then raise check_violation using message='calendars_required'; end if;
-   if jsonb_array_length(p_args->'calendars') not between 1 and 50 then raise check_violation using message='calendars_required'; end if;
+   if jsonb_array_length(p_args->'calendars')=0 then raise check_violation using message='calendars_required'; end if;
    perform pg_advisory_xact_lock(hashtextextended('agent_tokens:'||u::text,0));
    if (select count(*) from menus.agent_tokens where user_id=u and revoked_at is null and expires_at>now())>=10 then raise check_violation using message='token_limit'; end if;
    new_token:='pcs_'||translate(encode(extensions.gen_random_bytes(32),'base64'),'+/=','-_');
@@ -308,7 +308,8 @@ begin
  end if;
  -- Dernière utilisation à l'heure près : pas une écriture par appel.
  if t.last_used_at is null or t.last_used_at<now()-interval '1 hour' then
-  update menus.agent_tokens set last_used_at=now() where id=t.id;
+  update menus.agent_tokens set last_used_at=now() where id=t.id
+   and (last_used_at is null or last_used_at<now()-interval '1 hour');
  end if;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',t.user_id,'role','menu_agent','client_id','pat:'||t.id::text)::text,true);
  perform set_config('request.jwt.claim.sub',t.user_id::text,true);
@@ -319,5 +320,5 @@ begin
  perform set_config('menus.token_id','',true);
  return result;
 end $$;
-revoke all on function public.menus_token_execute(text,text,jsonb) from public,authenticated,menu_agent;
+revoke all on function public.menus_token_execute(text,text,jsonb) from public,authenticated,menu_agent,service_role;
 grant execute on function public.menus_token_execute(text,text,jsonb) to anon;
