@@ -4,9 +4,13 @@ import android.app.Application
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -32,6 +36,7 @@ import fr.parcourses.feature.lists.ItemSection
 import fr.parcourses.feature.lists.ListDetailScreen
 import fr.parcourses.feature.lists.ListDetailUiState
 import fr.parcourses.feature.lists.ListsAccountUi
+import fr.parcourses.feature.lists.ListsRole
 import fr.parcourses.feature.lists.ListsScreen
 import fr.parcourses.feature.lists.ListsUiState
 import fr.parcourses.feature.lists.RootChrome
@@ -74,6 +79,8 @@ class ScreenshotTest {
         name: String,
         dark: Boolean = false,
         fontScale: Float = 1f,
+        /** Geste fait avant la capture (balayage d'une ligne). */
+        gesture: (() -> Unit)? = null,
         content: @Composable () -> Unit,
     ) {
         // Photos décodées d'avance, comme dans l'app : sinon la capture dépendrait du décodage en arrière-plan.
@@ -87,7 +94,18 @@ class ScreenshotTest {
             }
         }
         rule.mainClock.advanceTimeBy(SETTLE_MS)
+        gesture?.let {
+            it()
+            rule.mainClock.advanceTimeBy(SETTLE_MS)
+        }
         rule.onRoot().captureRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
+    }
+
+    /** Balayage vif d'une ligne vers le début de ligne : ses actions apparaissent (comme sur iOS). */
+    private fun swipeOpen(text: String) {
+        rule.onNodeWithText(text).performTouchInput {
+            swipe(Offset(centerX + 40f, centerY), Offset(centerX - 140f, centerY), durationMillis = 150)
+        }
     }
 
     // region Données
@@ -348,6 +366,24 @@ class ScreenshotTest {
 
     @Test
     fun detailLarge() = capture("list-detail-200", fontScale = 2f) { Detail() }
+
+    @Test
+    fun detailSwipedLight() = capture("list-detail-swiped-light", gesture = { swipeOpen("Tomates") }) { Detail() }
+
+    @Test
+    fun detailSwipedLarge() =
+        capture("list-detail-swiped-200", dark = true, fontScale = 2f, gesture = { swipeOpen("Tomates") }) { Detail() }
+
+    @Composable
+    private fun Directory() = ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, role = ListsRole.Lists)
+
+    @Test
+    fun listsSwipedDark() =
+        capture("lists-swiped-dark", dark = true, gesture = { swipeOpen("Courses de la semaine") }) { Directory() }
+
+    @Test
+    fun listsSwipedLarge() =
+        capture("lists-swiped-200", fontScale = 2f, gesture = { swipeOpen("Courses de la semaine") }) { Directory() }
 
     // endregion
 

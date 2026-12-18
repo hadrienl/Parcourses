@@ -1,5 +1,6 @@
 package fr.parcourses.feature.lists
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +29,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -57,6 +57,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -90,6 +93,8 @@ import fr.parcourses.core.designsystem.ItemLine
 import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.LocalThreadTrack
 import fr.parcourses.core.designsystem.RowLane
+import fr.parcourses.core.designsystem.SwipeLane
+import fr.parcourses.core.designsystem.SwipeLanes
 import fr.parcourses.core.designsystem.ThreadBead
 import fr.parcourses.core.designsystem.ThreadGutter
 import fr.parcourses.core.designsystem.ThreadLayout
@@ -105,6 +110,7 @@ import fr.parcourses.core.designsystem.floatingBarInsets
 import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.designsystem.laneIndication
 import fr.parcourses.core.designsystem.pressScale
+import fr.parcourses.core.designsystem.rememberSwipeLanes
 import fr.parcourses.core.designsystem.rememberThreadTrackState
 import fr.parcourses.core.designsystem.threadTrack
 import fr.parcourses.core.designsystem.type
@@ -362,6 +368,7 @@ private fun Sections(
     val total = sections.sumOf { it.items.size }
     val count = pluralStringResource(R.plurals.detail_item_count, total, total)
     val track = rememberThreadTrackState()
+    val lanes = rememberSwipeLanes()
     // Les arrêts du fil suivent les bandeaux, l'en-tête du ticket et, s'il y en a une, la ligne du dernier changement.
     val path =
         ThreadPath(
@@ -402,6 +409,7 @@ private fun Sections(
                             ItemRowView(
                                 row,
                                 bead,
+                                lanes,
                                 onToggle = { actions.onToggle(row) },
                                 onDelete = { actions.onDelete(row) },
                                 onEdit = { actions.onEdit(row) },
@@ -435,8 +443,8 @@ private fun SectionHeader(section: ItemSection) {
 
 /**
  * Une ligne : tout le rang est la zone de coche (cible d'au moins 48 dp), l'état se lit sans la couleur (case et
- * texte barré). La suppression passe par un bouton et par l'action d'accessibilité « Supprimer ». Un appui long ouvre
- * le panneau de l'article (#110) : la case et le texte s'enfoncent pendant l'appui, une vibration marque le
+ * texte barré). Balayer vers le début de ligne révèle « Supprimer », aussi action TalkBack et touche Suppr. Un appui
+ * long ouvre le panneau de l'article (#110) : la case et le texte s'enfoncent pendant l'appui, une vibration marque le
  * déclenchement ; TalkBack l'offre aussi en action « Modifier la quantité ». La gouttière (perle) ne bouge jamais :
  * l'ondulation et l'enfoncement restent dans le couloir (#115).
  */
@@ -445,6 +453,7 @@ private fun SectionHeader(section: ItemSection) {
 private fun ItemRowView(
     row: ItemRow,
     bead: Bead,
+    lanes: SwipeLanes,
     onToggle: () -> Unit,
     onDelete: () -> Unit,
     onEdit: () -> Unit,
@@ -462,14 +471,20 @@ private fun ItemRowView(
         modifier =
             Modifier
                 .fillMaxWidth()
+                // Avant la cible de focus : la touche arrive à la ligne qui a le focus.
+                .onKeyEvent { event -> event.isDeleteKey().also { if (it) onDelete() } }
                 .combinedClickable(
                     interactionSource = interaction,
                     indication = null,
                     role = Role.Checkbox,
                     onLongClickLabel = editLabel,
-                    onLongClick = onEdit,
+                    onLongClick = {
+                        lanes.close()
+                        onEdit()
+                    },
                     hapticFeedbackEnabled = true,
-                    onClick = onToggle,
+                    // Une ligne ouverte se referme d'abord, comme sur iOS.
+                    onClick = { if (!lanes.close()) onToggle() },
                 ).semantics(mergeDescendants = true) {
                     contentDescription = label
                     toggleableState = ToggleableState(row.isChecked)
@@ -481,44 +496,44 @@ private fun ItemRowView(
     ) {
         ThreadGutter(row.id) { ThreadBead(bead) }
         RowLane {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .laneIndication(interaction)
-                        .heightIn(min = TicketDimens.rowMin)
-                        .padding(start = TicketDimens.spaceXs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Seuls la case et le texte s'enfoncent pendant l'appui (#110), depuis leur bord de début, comme la
-                // marque d'auteur et la corbeille restent en place.
+            SwipeLane(row.id, lanes, listOf(deleteAction(deleteLabel, onDelete))) {
                 Row(
                     modifier =
                         Modifier
-                            .weight(1f)
-                            .graphicsLayer {
-                                scaleX = scale.value
-                                scaleY = scale.value
-                                transformOrigin = pressOrigin
-                            }.testTag(TAG_ITEM_CONTENT),
+                            .fillMaxWidth()
+                            .background(colors.paper)
+                            .laneIndication(interaction)
+                            .heightIn(min = TicketDimens.rowMin)
+                            .padding(start = TicketDimens.spaceXs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TicketCheckBox(row.isChecked)
-                    ItemLine(
-                        name = row.label,
-                        quantity = row.quantity,
-                        style = Ticket.type.item,
-                        color = if (row.isChecked) colors.checked else colors.ink,
-                        decoration = if (row.isChecked) TextDecoration.LineThrough else null,
+                    // Seuls la case et le texte s'enfoncent pendant l'appui (#110), depuis leur bord de début, comme la
+                    // marque d'auteur reste en place.
+                    Row(
                         modifier =
                             Modifier
                                 .weight(1f)
-                                .padding(start = TicketDimens.spaceS, top = 6.dp, bottom = 6.dp),
-                    )
-                }
-                AuthorMark(row.authorMark)
-                IconButton(onClick = onDelete, modifier = Modifier.clearAndSetSemantics { }) {
-                    Icon(Icons.Default.Delete, contentDescription = null, tint = colors.inkMuted)
+                                .graphicsLayer {
+                                    scaleX = scale.value
+                                    scaleY = scale.value
+                                    transformOrigin = pressOrigin
+                                }.testTag(TAG_ITEM_CONTENT),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TicketCheckBox(row.isChecked)
+                        ItemLine(
+                            name = row.label,
+                            quantity = row.quantity,
+                            style = Ticket.type.item,
+                            color = if (row.isChecked) colors.checked else colors.ink,
+                            decoration = if (row.isChecked) TextDecoration.LineThrough else null,
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .padding(start = TicketDimens.spaceS, top = 6.dp, bottom = 6.dp),
+                        )
+                    }
+                    AuthorMark(row.authorMark)
                 }
             }
         }

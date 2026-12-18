@@ -33,6 +33,7 @@ import fr.parcourses.core.designsystem.KitchenButton
 import fr.parcourses.core.designsystem.KitchenButtonKind
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.kitchenCard
+import fr.parcourses.core.designsystem.rememberSwipeLanes
 import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.model.RecipeStart
 import java.time.LocalDateTime
@@ -66,6 +67,7 @@ internal fun HomeBody(
     bars: PaddingValues,
 ) {
     val now = home?.now ?: LocalDateTime.now()
+    val lanes = rememberSwipeLanes()
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag(TAG_LISTS),
         state = scroll,
@@ -113,6 +115,7 @@ internal fun HomeBody(
                         list,
                         shape = cardSegment(first = index == 0, last = index == state.lists.lastIndex),
                         divider = index > 0,
+                        lanes = lanes,
                         onOpen = { onOpen(list.id) },
                         onRename = { onDialog(ListDialog.Rename(list)) },
                         // Supprime tout de suite, sans confirmation (#213), comme le balayage iOS.
