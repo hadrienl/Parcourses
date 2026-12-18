@@ -121,6 +121,7 @@ fun TonightCard(
                     onClick = { onCook(dish) },
                     icon = KitchenIcons.cook,
                     modifier = Modifier.testTag(TAG_TONIGHT_COOK),
+                    onClickLabel = "Ouvrir la recette de ${dish.recipe.name}",
                 )
                 TomorrowButton(onTomorrow)
             }
@@ -191,6 +192,7 @@ private fun TomorrowButton(onTomorrow: () -> Unit) {
         onClick = onTomorrow,
         kind = KitchenButtonKind.Tonal,
         modifier = Modifier.testTag(TAG_TONIGHT_TOMORROW),
+        onClickLabel = "Ouvrir les plats de demain",
     )
 }
 

@@ -464,6 +464,23 @@ class ListsScreenTest {
         assertEquals(listOf("2026-12-10"), days)
     }
 
+    /** Point 17 : TalkBack dit ce que font « Cuisiner » et « Demain », comme les indices d'iOS. */
+    @Test
+    fun theTonightButtonsSayWhatTheyOpen() {
+        show(ListsUiState(isLoaded = true), home = menus(dish("g", "2026-12-09", "Gratin", ready = true)))
+
+        fun label(tag: String) =
+            rule
+                .onNodeWithTag(tag)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.OnClick]
+                .label
+        assertEquals("Ouvrir la recette de Gratin", label(TAG_TONIGHT_COOK))
+        assertEquals("Ouvrir les plats de demain", label(TAG_TONIGHT_TOMORROW))
+        rule.onNodeWithTag(TAG_TONIGHT_COOK).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("g"), cooked)
+    }
+
     @Test
     fun aDishToStartTodayOpensItsRecipe() {
         val marinade =

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flamme de « Cuisson » (`flame` d'iOS), dessinée pour l'app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M12,2C12,2 5,8.5 5,14.5A7,7 0,0 0,19 14.5C19,10.5 16,7.5 16,7.5C16,9.8 14.8,11 13.5,11C13.5,7 12,2 12,2ZM12,20A3,3 0,0 1,9 17C9,14.8 12,12 12,12C12,12 15,14.8 15,17A3,3 0,0 1,12 20Z" />
+</vector>

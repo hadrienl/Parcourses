@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -150,13 +151,27 @@ fun KitchenButton(
     kind: KitchenButtonKind = KitchenButtonKind.Primary,
     icon: Painter? = null,
     enabled: Boolean = true,
+    /** Ce que fait le bouton, lu par TalkBack (« Appuyez deux fois pour… ») : l'indice d'iOS. */
+    onClickLabel: String? = null,
 ) {
     val colors = Kitchen.colors
     val primary = kind == KitchenButtonKind.Primary
+    val hint =
+        if (onClickLabel !=
+            null
+        ) {
+            Modifier.semantics { onClick(onClickLabel) { onClick().let { true } } }
+        } else {
+            Modifier
+        }
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = if (primary) TicketDimens.touchMin + 4.dp else TicketDimens.touchMin),
+        modifier =
+            modifier
+                .then(
+                    hint,
+                ).heightIn(min = if (primary) TicketDimens.touchMin + 4.dp else TicketDimens.touchMin),
         shape = CircleShape,
         colors =
             ButtonDefaults.buttonColors(
@@ -209,6 +224,26 @@ object KitchenIcons {
     /** Lune de « À lancer la veille » (`moon.stars` d'iOS). */
     val startAhead: Painter
         @Composable get() = painterResource(R.drawable.ic_kitchen_moon)
+
+    /** Couverts de « À table en » (`fork.knife` d'iOS). */
+    val table: Painter
+        @Composable get() = painterResource(R.drawable.ic_kitchen_table)
+
+    /** Horloge de « Prép. » (`clock` d'iOS). */
+    val preparation: Painter
+        @Composable get() = painterResource(R.drawable.ic_kitchen_clock)
+
+    /** Flamme de « Cuisson » et « Sans cuisson » (`flame` d'iOS). */
+    val cooking: Painter
+        @Composable get() = painterResource(R.drawable.ic_kitchen_flame)
+
+    /** Sablier de « Attente » (`hourglass` d'iOS). */
+    val waiting: Painter
+        @Composable get() = painterResource(R.drawable.ic_kitchen_hourglass)
+
+    /** Deux personnes de la puce des parts (`person.2` d'iOS). */
+    val servings: Painter
+        @Composable get() = painterResource(R.drawable.ic_kitchen_servings)
 }
 
 /**
