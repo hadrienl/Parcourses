@@ -726,16 +726,28 @@ Deno.test("Page : calendrier unique coché d’office en lecture seule, accord e
 
 Deno.test("Page : consentement disponible avec un ancien flow.js en cache", async () => {
   const preselected = flow.preselectedCalendar;
+  const calendarRights = flow.calendarRights;
   delete flow.preselectedCalendar;
+  flow.calendarRights = (role: string) => calendarRights(role).reverse();
   try {
-    await runPage({ calendars: [CALENDARS[0]] }, ({ els }) => {
+    await runPage({ calendars: [CALENDARS[0]] }, async ({ els, rpcs }) => {
       assertEquals(els.consent.hidden, false);
       const [calendar] = rows(els);
-      assertEquals((calendar.querySelector("input") as Node).checked, false);
+      assertEquals((calendar.querySelector("input") as Node).checked, true);
       assertEquals((calendar.querySelector("select") as Node).value, "read");
+      els.approve.listeners.click();
+      await settle();
+      assertEquals(
+        rpcs.find((r) => r.p_action === "agent_grant")?.p_args.calendars,
+        [{
+          id: "cal-famille",
+          writable: false,
+        }],
+      );
     });
   } finally {
     flow.preselectedCalendar = preselected;
+    flow.calendarRights = calendarRights;
   }
 });
 

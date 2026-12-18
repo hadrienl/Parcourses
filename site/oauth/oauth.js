@@ -129,7 +129,7 @@
   q('target').textContent='Retour vers '+flow.redirectHost(details.redirect_uri)+'.';
   q('scopes').textContent='Informations d’identité transmises à l’agent : '+(details.scope||'aucune')+'.';
   q('calendars').replaceChildren();
-  const preselected=flow.preselectedCalendar?.(calendars) ?? null;
+  const preselected=flow.preselectedCalendar?.(calendars) ?? (calendars.length===1?calendars[0].id:null);
   for(const cal of calendars){
    const row=document.createElement('div');row.className='calendar';
    const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.dataset.calendar=cal.id;check.checked=cal.id===preselected;
@@ -142,7 +142,8 @@
     const select=document.createElement('select');select.setAttribute('aria-label','Droits pour '+cal.name);
     select.setAttribute('aria-describedby',effect.id);
     for(const right of rights)select.add(new Option(right.label,right.value));
-    select.value=rights[0].value;effect.textContent=rights[0].effect;
+    // Un ancien flow.js en cache plaçait l’écriture en tête de liste.
+    select.value='read';effect.textContent=rights.find(right=>right.value==='read').effect;
     select.addEventListener('change',()=>{effect.textContent=rights.find(right=>right.value===select.value).effect;});
     row.append(select);
    }else{
