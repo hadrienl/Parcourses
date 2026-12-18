@@ -69,6 +69,7 @@ fun ShoppingRoute(
                 onAnnouncementShown = viewModel::announcementShown,
                 onClose = onClose,
                 onCheckFeedback = { haptics.performHapticFeedback(HapticFeedbackType.Confirm) },
+                onUncheckFeedback = { haptics.performHapticFeedback(HapticFeedbackType.ToggleOff) },
                 onEditItem = viewModel::openItemEditor,
                 onSaveItem = viewModel::saveItem,
                 onCloseItemEditor = viewModel::closeItemEditor,

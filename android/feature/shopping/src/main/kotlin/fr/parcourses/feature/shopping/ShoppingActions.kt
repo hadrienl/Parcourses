@@ -18,6 +18,8 @@ class ShoppingActions(
     val onClose: () -> Unit = {},
     /** Retour haptique d'une coche (appelé avant [onToggle], seulement pour cocher). */
     val onCheckFeedback: () -> Unit = {},
+    /** Retour haptique léger d'une décoche (appelé avant [onToggle]), comme l'impact léger d'iOS. */
+    val onUncheckFeedback: () -> Unit = {},
     /** « Quantité » du menu d'appui long, ou action TalkBack : ouvre le panneau de l'article (#110). */
     val onEditItem: (ShoppingRow) -> Unit = {},
     /** « Enregistrer » du panneau : texte des deux champs. */

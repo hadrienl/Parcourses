@@ -107,7 +107,7 @@ class SharedShoppingTest : ShoppingTest() {
 
             notices.value = listOf(AccessChange.Removed(listId, "Courses"))
             runCurrent()
-            assertTrue(model.uiState.value.accessLost)
+            assertEquals(AccessEnd.Removed, model.uiState.value.accessEnd)
         }
 
     @Test
@@ -121,7 +121,8 @@ class SharedShoppingTest : ShoppingTest() {
             // La descente passe mon accès en lecture seule pendant les courses.
             db.lists().setRole(listId, ListRole.Viewer)
             runCurrent()
-            assertTrue(model.uiState.value.accessLost)
+            // Point 20 : la raison est la lecture seule, avec le prénom du propriétaire, comme sur iOS.
+            assertEquals(AccessEnd.ReadOnly("Hadrien"), model.uiState.value.accessEnd)
             // La Live Update part tout de suite, et rien ne la republie.
             val visitId =
                 checkNotNull(

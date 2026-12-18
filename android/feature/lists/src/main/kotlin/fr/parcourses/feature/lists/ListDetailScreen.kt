@@ -57,9 +57,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -406,11 +408,16 @@ private fun Sections(
                         if (actions.readOnly) {
                             ReadOnlyItemRow(row, bead, onTap = actions.onReadOnlyTap)
                         } else {
+                            val haptics = LocalHapticFeedback.current
                             ItemRowView(
                                 row,
                                 bead,
                                 lanes,
-                                onToggle = { actions.onToggle(row) },
+                                onToggle = {
+                                    // Une coche se sent, comme le `.success` d'iOS ; une décoche, non.
+                                    if (!row.isChecked) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    actions.onToggle(row)
+                                },
                                 onDelete = { actions.onDelete(row) },
                                 onEdit = { actions.onEdit(row) },
                             )
