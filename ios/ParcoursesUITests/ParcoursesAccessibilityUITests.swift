@@ -18,7 +18,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
 
   /// Éléments du dock (saisie, « Terminer », bannière « Annuler », suggestions) : ils restent audités.
   private static let dockIdentifiers: Set<String> = [
-    "quickEntry", "shoppingEntry", "finish", "undo", "undoMessage", "allChecked", "suggestion", "addItem",
+    "quickEntry", "shoppingEntry", "finish", "undo", "undoMessage", "allChecked", "suggestion", "addItem", "dictate",
     "recipe.previousStep", "recipe.stepDone", "newList", "menusShopping",
   ]
 
@@ -859,6 +859,69 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   func testAuditShoppingAX5() {
     auditShopping(arguments: Self.ax5, suffix: "-ax5")
+  }
+
+  /// Dictée (#166, lot 3) : panneau d'écoute, puis relecture, sur l'écran Liste. Faux moteur, écoute arrêtée par
+  /// « Terminé » seulement. Pas de micro avant iOS 26 (D4).
+  @MainActor
+  private func auditDictation(arguments: [String], suffix: String, dark: Bool = false) throws {
+    try XCTSkipUnless(
+      ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26, "pas de micro avant iOS 26")
+    let app = launch(
+      reset: true, launchArguments: arguments, dark: dark,
+      settings: [
+        "PARCOURSES_TEST_DICTATION": "Du lait, trois yaourts nature et un kilo de pommes",
+        "PARCOURSES_TEST_DICTATION_SILENCE": "600",
+      ])
+    XCTAssertTrue(app.staticTexts["Aucune liste"].waitForExistence(timeout: 15))
+    app.buttons["Nouvelle liste"].tap()
+    let name = app.alerts.textFields.firstMatch
+    XCTAssertTrue(name.waitForExistence(timeout: 15))
+    type("Semaine", into: name, app)
+    let entry = app.textFields["quickEntry"]
+    tap(app.alerts.buttons["Créer"], until: entry)
+    XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 15))
+    focus(entry)
+    type("tomates\n", into: entry, app)
+    XCTAssertTrue(row(app, "tomates", "non coché").waitForExistence(timeout: 15))
+    let microphone = app.buttons["dictate"]
+    XCTAssertTrue(microphone.waitForExistence(timeout: 15))
+    microphone.tap()
+    let transcript = app.descendants(matching: .any)["dictationTranscript"]
+    XCTAssertTrue(transcript.waitForExistence(timeout: 15))
+    // Phrase entière à l'écran : l'audit ne mesure pas un texte qui change.
+    let whole = NSPredicate(format: "label CONTAINS[c] %@", "pommes")
+    XCTAssertTrue(app.descendants(matching: .any).matching(whole).firstMatch.waitForExistence(timeout: 15))
+    audit(app, "dictee-ecoute\(suffix)", modal: true)
+    app.buttons["dictationDone"].tap()
+    XCTAssertTrue(app.buttons["dictationAdd"].waitForExistence(timeout: 15))
+    // À la taille par défaut, sans le texte rogné, comme la fin de recette (règle 2) : la taille changée à chaud par
+    // l'audit n'atteint pas la feuille, qui mesure alors « rogné » le libellé « yaourts nature » (« Text clipped »,
+    // localisé, iOS 27.2 en local, en `List` comme en `ScrollView`, avec ou sans bouton, icône ou glisser). Rendu
+    // réel en AX5 : le libellé passe sur deux lignes, la quantité sur la dernière ; `testAuditDictationAX5`, lancé à
+    // la plus grande taille, audite le rognage.
+    let passes =
+      arguments == Self.ax5
+      ? Self.auditPasses
+      : Self.auditPasses.map { (name: $0.name, types: $0.types.subtracting(.textClipped)) }.filter { !$0.types.isEmpty }
+    audit(app, "dictee-relecture\(suffix)", modal: true, passes: passes)
+    app.buttons["cancelDictation"].tap()
+    XCTAssertTrue(app.buttons["dictationAdd"].waitForNonExistence(timeout: 15))
+  }
+
+  @MainActor
+  func testAuditDictation() throws {
+    try auditDictation(arguments: [], suffix: "")
+  }
+
+  @MainActor
+  func testAuditDictationAX5() throws {
+    try auditDictation(arguments: Self.ax5, suffix: "-ax5")
+  }
+
+  @MainActor
+  func testAuditDictationDark() throws {
+    try auditDictation(arguments: [], suffix: "-sombre", dark: true)
   }
 
   /// Partage (#87, lot 87.4), sur le serveur en mémoire `UITestSharingGateway` : carte d'invitation de Mes listes,

@@ -210,9 +210,9 @@ Une transaction par article suffit (l'outbox est déjà atomique par article) ; 
 **Fusion avec la liste.** Le découpage garde exprès deux saisies pour « un kilo de pommes et trois pommes » ; la
 seconde ne doit pas effacer le kilo, ni « pâté » viser « pâtes ». Règles :
 
-1. **À faire dans les lots 3 et 4**, pour `submit(entries:)` : les saisies d'une même phrase ne fusionnent jamais
-   entre elles ; la cible se cherche parmi les articles présents **avant** la phrase, et un article ne sert de cible
-   qu'une fois.
+1. **Fait** dans `entryMergeTargets` (`shared/reference/quantity.ts`, vecteurs `quantity/006`), appelé par
+   `submit(entries:)` : les saisies d'une même phrase ne fusionnent jamais entre elles ; la cible se cherche parmi les
+   articles présents **avant** la phrase, et un article ne sert de cible qu'une fois.
 2. **Fait** dans `entryMergeTarget` (`shared/reference/quantity.ts`, vecteurs `quantity/005`), donc aussi pour la
    saisie au clavier : la cible a le même nom **accents compris** (`normalizeAccented` : casse, pluriel et mots vides
    ignorés, quantités du libellé gardées). Une saisie sans accent (« 2 creme ») vise le seul nom de la liste qui n'en
@@ -254,6 +254,26 @@ l'arrête aussi.
 - Cibles de 44 pt / 48 dp, `ViewThatFits` / `isLargeText()` comme le dock actuel, Mouvement réduit et Contraste
   augmenté respectés.
 - La dictée ne remplace jamais le clavier : le champ reste là.
+
+### 7.3 bis Lot 3 (iOS) : choix de réalisation
+
+- **Moteur** : `SpeechTranscriber` quand l'appareil le propose pour le français, sinon `DictationTranscriber`
+  (`progressiveShortDictation`), tous deux sur l'appareil ; libellés de la liste et de l'historique passés en
+  `contextualStrings`. Modèle absent : « Préparation de la dictée… » pendant `AssetInventory`, puis l'écoute ; échec
+  du téléchargement ou langue non prise en charge : le message « hors connexion ».
+- **Silences** : 2 s après la dernière parole, mais **8 s** avant la première (sinon la feuille se refermerait sur
+  « Je n'ai rien entendu » avant qu'on ait commencé) ; 30 s au plus. VoiceOver actif : 1,2 s d'attente avant
+  d'ouvrir le micro.
+- **Feuille** non modale (`presentationBackgroundInteraction` jusqu'à `.medium`) : la liste reste lisible dessous.
+  Fermer la feuille (croix, glisser) n'ajoute rien. Une autre feuille demandée dessous (appui long, « Partager »,
+  erreur, fin de visite, accès perdu) ferme d'abord la dictée, puis s'ouvre : SwiftUI n'en présente qu'une.
+- **Bornes** : chaque article dicté est coupé aux limites du serveur (libellé de 200 points de code, quantité de 50).
+  « Terminé » touché avant l'ouverture du micro est retenu, et le micro n'est pas ouvert ; une fermeture pendant le
+  démarrage du moteur le rend dès qu'il est ouvert.
+- **Mode courses** : micro et « + » dans le champ (choix validé sur la maquette #262) ; les articles ajoutés prennent
+  leur place estimée et sont mis en évidence ensemble (`highlightedItemIds`).
+- **Faux moteur** `ScriptedTranscription` (Debug seulement), lancé par `PARCOURSES_TEST_DICTATION` : une phrase, ou
+  `denied`, `nothing`, `offline`, `unsupported`, `download:<phrase>`.
 
 ### 7.4 Maquette
 

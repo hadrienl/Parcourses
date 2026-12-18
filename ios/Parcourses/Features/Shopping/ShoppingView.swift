@@ -39,6 +39,12 @@ struct ShoppingView: View {
   /// Ligne d'où la recette a été ouverte : le focus y revient à la fermeture.
   @State private var lastRecipeItemId: UUID?
   private let recipeTip = RecipeTip()
+  /// Dictée (#166) : absente avant iOS 26 et dans les aperçus.
+  @Environment(DictationCenter.self) private var dictationCenter: DictationCenter?
+  /// Écoute en cours, ou relecture des articles dictés.
+  @State private var dictation: DictationModel?
+  /// Feuille de dictée à l'écran, jusqu'à la fin de sa fermeture : les autres présentations attendent.
+  @State private var dictationIsOnScreen = false
 
   var body: some View {
     surface.marketListSurface()
@@ -173,36 +179,50 @@ struct ShoppingView: View {
     .onChange(of: session.hasRecipes, initial: true) { _, has in
       if has { RecipeTip.listHasRecipes = true }
     }
-    .sheet(item: $recipeTarget, onDismiss: recipeSheetDismissed) { target in
+    .sheet(item: $recipeTarget.held(dictationIsOnScreen), onDismiss: recipeSheetDismissed) { target in
       recipeSheet(target)
     }
-    .sheet(item: $editing) { target in
+    .sheet(item: $editing.held(dictationIsOnScreen)) { target in
       ItemEditSheet(target: target, largeText: dynamicTypeSize.isAccessibilitySize) { edit in
         session.save(edit, for: target.id)
       }
     }
+    .sheet(item: $dictation, onDismiss: { dictationIsOnScreen = false }) { dictation in
+      DictationSheet(
+        model: dictation, largeText: dynamicTypeSize.isAccessibilitySize, onAdd: addDictated,
+        onKeyboard: focusAfterDictation)
+    }
+    .task { await dictationCenter?.refresh() }
+    // Courses arrêtées (accès perdu, fin, expiration) pendant l'écoute : le panneau se ferme, rien n'est ajouté.
+    .onChange(of: canDictate) { _, can in
+      if !can { dictation?.cancel() }
+    }
+    // Autre présentation demandée pendant l'écoute ou la relecture : la dictée se ferme d'abord.
+    .onChange(of: wantsAnotherPresentation) { _, wants in
+      if wants { dictation?.cancel() }
+    }
     .onChange(of: remainingIsPresented.wrappedValue, initial: true) { _, presented in
       remainingFullScreenAtOpening = presented ? remainingFullScreen : nil
     }
-    .sheet(isPresented: remainingPresentation(fullScreen: false)) {
+    .sheet(isPresented: remainingPresentation(fullScreen: false).held(dictationIsOnScreen)) {
       remainingConfirmation
         .presentationDetents([.medium])
         .presentationBackground(theme.paper)
     }
-    .fullScreenCover(isPresented: remainingPresentation(fullScreen: true)) {
+    .fullScreenCover(isPresented: remainingPresentation(fullScreen: true).held(dictationIsOnScreen)) {
       // En texte d'accessibilité, le plein écran supprime la composition de la feuille avec le ticket réduit.
       // Les trois actions restent dans la même zone défilante ; aucun état métier n'est recréé.
       remainingConfirmation
         .background(theme.paper.ignoresSafeArea())
         .task { setScreenAlwaysOn(session.summary == nil) }
     }
-    .alert("Erreur", isPresented: errorIsPresented) {
+    .alert("Erreur", isPresented: errorIsPresented.held(dictationIsOnScreen)) {
       Button("OK", role: .cancel) { session.errorMessage = nil }
     } message: {
       Text(session.errorMessage ?? "")
     }
     // Liste retirée pendant les courses : feuille non fermable, « Terminer » clôt la visite (#87 §1.5).
-    .sheet(isPresented: accessLostIsPresented) {
+    .sheet(isPresented: accessLostIsPresented.held(dictationIsOnScreen)) {
       AccessLostSheet(end: session.accessEnd ?? .removed) { session.finish(keepRemaining: true) }
         // En grand texte, éviter la feuille à mi-hauteur et le ticket réduit visible derrière elle.
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium])
@@ -213,6 +233,12 @@ struct ShoppingView: View {
 
   private var accessLostIsPresented: Binding<Bool> {
     Binding(get: { session.accessLost && session.summary == nil }, set: { _ in })
+  }
+
+  /// Une feuille ou une alerte autre que la dictée est demandée.
+  private var wantsAnotherPresentation: Bool {
+    recipeTarget != nil || editing != nil || remainingIsPresented.wrappedValue || session.errorMessage != nil
+      || accessLostIsPresented.wrappedValue
   }
 
   /// En ordre appris, un rayon qui remonte après un tri porte « ↑ appris » pendant 3 s : le mouvement s'explique.
@@ -407,7 +433,7 @@ struct ShoppingView: View {
           .background {
             ZStack {
               theme.paper
-              if session.highlightedItemId == row.id { highlight }
+              if session.highlightedItemIds.contains(row.id) { highlight }
             }
           }
         }
@@ -746,12 +772,77 @@ struct ShoppingView: View {
     .accessibilityIdentifier("undo")
   }
 
+  /// Champ du dock, avec le micro (champ vide) ou le « + » (texte saisi) dans le champ : « Terminer » garde sa place
+  /// sur la même ligne (#166, choix validé de la maquette #262). Sans dictée, ni l'un ni l'autre : on valide au
+  /// clavier, comme avant.
   private var entryField: some View {
     TextField(EntryPrompt.shortPlaceholder, text: $session.input, prompt: EntryPrompt.shortText(theme: theme))
+      .padding(.trailing, dictationCenter?.isAvailable == true ? 34 : 0)
       .entryField(focus: $inputIsFocused)
       .submitLabel(.done)
       .accessibilityIdentifier("shoppingEntry")
       .onSubmit(submit)
+      .overlay(alignment: .trailing) {
+        if dictationCenter?.isAvailable == true { fieldButton.padding(.trailing, 4) }
+      }
+  }
+
+  /// Bouton dans le champ : 36 pt visibles, cible de 44 pt.
+  @ViewBuilder private var fieldButton: some View {
+    let empty = session.input.allSatisfy(\.isWhitespace)
+    Button {
+      if empty { startDictation() } else { submit() }
+    } label: {
+      Image(systemName: empty ? "mic" : "plus")
+        .font(.body.weight(.bold))
+        .foregroundStyle(theme.onAccent)
+        .frame(width: 36, height: 36)
+        .background(theme.accent, in: Circle())
+        .frame(width: 44, height: 44)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .disabled(empty && !canDictate)
+    .accessibilityLabel(empty ? DictationButton.label : "Ajouter")
+    .accessibilityHint(empty ? DictationButton.hint : "")
+    .accessibilityIdentifier(empty ? "dictate" : "addItem")
+  }
+
+  /// Ajouter est encore possible : courses en cours, liste modifiable ici.
+  private var canDictate: Bool {
+    session.summary == nil && !session.expired && !session.accessLost
+  }
+
+  /// Ouvre l'écoute ; touché à nouveau pendant l'écoute, il l'arrête (§7.2). Le clavier se ferme.
+  private func startDictation() {
+    if let dictation {
+      dictation.finishListening()
+      return
+    }
+    guard canDictate,
+      let next = dictationCenter?.makeModel(analyzer: session.entryAnalyzer, knownLabels: session.knownLabels)
+    else { return }
+    inputIsFocused = false
+    closeLane()
+    dictationIsOnScreen = true
+    dictation = next
+    next.start()
+  }
+
+  /// « Ajouter N articles » : chacun prend sa place estimée ; une seule annonce à la fin (§6.2).
+  private func addDictated(_ entries: [AnalyzedEntry]) {
+    Task {
+      let count = await session.submit(entries: entries)
+      if count > 0 { AccessibilityNotification.Announcement(DictationButton.added(count)).post() }
+    }
+  }
+
+  /// « Ouvrir le clavier » : le champ reprend le focus une fois le panneau fermé, pour la dictée du clavier.
+  private func focusAfterDictation() {
+    Task {
+      try? await Task.sleep(for: .milliseconds(400))
+      inputIsFocused = true
+    }
   }
 
   private var finishButton: some View {

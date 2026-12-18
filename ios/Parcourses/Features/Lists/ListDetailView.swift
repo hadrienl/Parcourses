@@ -25,6 +25,12 @@ struct ListDetailView: View {
   /// Absents sans serveur : ni partage ni membres.
   @Environment(SharingCenter.self) private var sharing: SharingCenter?
   @Environment(AccountSession.self) private var account: AccountSession?
+  /// Dictée (#166) : absente avant iOS 26 et dans les aperçus.
+  @Environment(DictationCenter.self) private var dictationCenter: DictationCenter?
+  /// Écoute en cours, ou relecture des articles dictés.
+  @State private var dictation: DictationModel?
+  /// Feuille de dictée à l'écran, jusqu'à la fin de sa fermeture : les autres présentations attendent.
+  @State private var dictationIsOnScreen = false
   @Environment(\.dismiss) private var dismiss
   @State private var shareModel: ShareListModel?
   @State private var signIn: AccountLink?
@@ -152,7 +158,16 @@ struct ListDetailView: View {
     .task {
       model.load()
       inputIsFocused = model.isEmpty && !model.isMissing && model.access.capabilities.canEditItems
+      await dictationCenter?.refresh()
       await model.refreshRecipes()
+    }
+    // Liste passée en lecture seule ou retirée pendant l'écoute : le panneau se ferme, rien n'est ajouté.
+    .onChange(of: model.access.capabilities.canEditItems && !model.isMissing && !model.wasRemoved) { _, editable in
+      if !editable { dictation?.cancel() }
+    }
+    // Autre présentation demandée pendant l'écoute ou la relecture : la dictée se ferme d'abord.
+    .onChange(of: wantsAnotherPresentation) { _, wants in
+      if wants { dictation?.cancel() }
     }
     // Moteur haptique de l'appui long : arrêté hors de l'écran, redémarré au prochain toucher.
     .onDisappear { editHaptic.stop() }
@@ -170,15 +185,21 @@ struct ListDetailView: View {
     .onChange(of: editableIds) { _, ids in
       if let editing, !ids.contains(editing.id) { self.editing = nil }
     }
-    .sheet(item: $editing) { target in
+    .sheet(item: $editing.held(dictationIsOnScreen)) { target in
       ItemEditSheet(target: target, largeText: dynamicTypeSize.isAccessibilitySize) { edit in
         model.save(edit, for: target.id)
       }
     }
-    .sheet(item: $shareModel) { share in
+    .sheet(item: $dictation, onDismiss: { dictationIsOnScreen = false }) { dictation in
+      DictationSheet(
+        model: dictation, largeText: dynamicTypeSize.isAccessibilitySize,
+        onAdd: addDictated,
+        onKeyboard: focusAfterDictation)
+    }
+    .sheet(item: $shareModel.held(dictationIsOnScreen)) { share in
       if let sharing { ShareListSheet(model: share, center: sharing) }
     }
-    .sheet(item: $signIn) { link in
+    .sheet(item: $signIn.held(dictationIsOnScreen)) { link in
       AccountSignInView(link: link, context: .share) {
         Task {
           await account?.linkDidFinish()
@@ -190,7 +211,7 @@ struct ListDetailView: View {
       .environment(\.listSurfaceTheme, .ticket)
       .tint(Palette.accent)
     }
-    .alert("Erreur", isPresented: errorIsPresented) {
+    .alert("Erreur", isPresented: errorIsPresented.held(dictationIsOnScreen)) {
       Button("OK", role: .cancel) { model.errorMessage = nil }
     } message: {
       Text(model.errorMessage ?? "")
@@ -578,20 +599,72 @@ struct ListDetailView: View {
           .submitLabel(.done)
           .accessibilityIdentifier("quickEntry")
           .onSubmit(submit)
-        Button(action: submit) {
-          Label("Ajouter", systemImage: "plus")
-            .labelStyle(.iconOnly)
-            .font(.title3.weight(.bold))
-            .frame(minWidth: 44)
-            .touchTarget()
+        // Champ vide : le micro, à la place du « + », qui ne servirait à rien (#166, §7.1). Même place, même taille.
+        if showsMicrophone {
+          Button(action: startDictation) {
+            Label(DictationButton.label, systemImage: "mic")
+              .labelStyle(.iconOnly)
+              .font(.title3.weight(.bold))
+              .frame(minWidth: 44)
+              .touchTarget()
+          }
+          .prominentButton(size: .dock, compact: true)
+          .accessibilityHint(DictationButton.hint)
+          .accessibilityIdentifier("dictate")
+        } else {
+          Button(action: submit) {
+            Label("Ajouter", systemImage: "plus")
+              .labelStyle(.iconOnly)
+              .font(.title3.weight(.bold))
+              .frame(minWidth: 44)
+              .touchTarget()
+          }
+          .prominentButton(size: .dock, compact: true)
+          .disabled(model.input.allSatisfy(\.isWhitespace))
+          .accessibilityIdentifier("addItem")
         }
-        .prominentButton(size: .dock, compact: true)
-        .disabled(model.input.allSatisfy(\.isWhitespace))
-        .accessibilityIdentifier("addItem")
       }
     }
     .floatingDock()
     .closesOpenLane(closeLane)
+  }
+
+  private var showsMicrophone: Bool {
+    dictationCenter?.isAvailable == true && model.input.allSatisfy(\.isWhitespace)
+      && model.access.capabilities.canEditItems
+  }
+
+  /// Ouvre l'écoute ; touché à nouveau pendant l'écoute, il l'arrête (§7.2). Le clavier se ferme.
+  private func startDictation() {
+    if let dictation {
+      dictation.finishListening()
+      return
+    }
+    guard let next = dictationCenter?.makeModel(analyzer: model.entryAnalyzer, knownLabels: model.knownLabels)
+    else { return }
+    inputIsFocused = false
+    closeLane()
+    dictationIsOnScreen = true
+    dictation = next
+    next.start()
+  }
+
+  /// « Ouvrir le clavier » : le champ reprend le focus une fois le panneau fermé, pour la dictée du clavier.
+  private func focusAfterDictation() {
+    Task {
+      try? await Task.sleep(for: .milliseconds(400))
+      inputIsFocused = true
+    }
+  }
+
+  /// « Ajouter N articles » : une seule annonce à la fin (§6.2).
+  private func addDictated(_ entries: [AnalyzedEntry]) {
+    let outcomes = model.submit(entries: entries)
+    guard !outcomes.isEmpty else { return }
+    if outcomes.contains(where: { if case .added = $0 { true } else { false } }) {
+      Task { await QuantityTip.itemAdded.donate() }
+    }
+    AccessibilityNotification.Announcement(DictationButton.added(outcomes.count)).post()
   }
 
   /// Le clavier reste ouvert : on enchaîne les articles.
@@ -608,5 +681,10 @@ struct ListDetailView: View {
 
   private var errorIsPresented: Binding<Bool> {
     Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
+  }
+
+  /// Une feuille ou une alerte autre que la dictée est demandée.
+  private var wantsAnotherPresentation: Bool {
+    editing != nil || shareModel != nil || signIn != nil || model.errorMessage != nil
   }
 }

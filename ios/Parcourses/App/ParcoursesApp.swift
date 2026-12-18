@@ -13,6 +13,8 @@ struct ParcoursesApp: App {
       false
     #endif
   }()
+  /// Dictée des articles (#166) : un moteur pour l'app, qui survit à une suppression de compte.
+  @State private var dictation = DictationCenter.live()
   @Environment(\.scenePhase) private var scenePhase
 
   init() {
@@ -96,6 +98,7 @@ struct ParcoursesApp: App {
         .environment(app.deletion)
         .environment(app.account)
         .environment(app.sharing)
+        .environment(dictation)
         // Lien d'invitation par le schéma de l'app (#87 §5) ou lien universel (lot 87.7) : la racine présente la carte.
         .onOpenURL { url in _ = app.sharing?.open(url: url) }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
