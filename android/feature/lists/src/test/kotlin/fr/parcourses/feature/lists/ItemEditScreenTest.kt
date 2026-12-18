@@ -1,6 +1,5 @@
 package fr.parcourses.feature.lists
 
-import org.robolectric.annotation.GraphicsMode
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +39,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 
 // Écran Liste (#110) : appui long, panneau de l'article, astuce.
 @RunWith(AndroidJUnit4::class)

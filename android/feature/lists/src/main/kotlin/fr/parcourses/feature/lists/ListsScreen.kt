@@ -340,7 +340,8 @@ private fun ListDialogs(
 /**
  * Ligne de « Mes listes ». Comme sur iOS, ses actions (supprimer, renommer, quitter, selon mon rôle) passent par le
  * balayage vers le début de ligne et par l'appui long, qui ouvre leur menu ; TalkBack les propose aussi, et au clavier,
- * Suppr supprime et la touche Menu ouvre le menu.
+ * Suppr supprime et la touche Menu ouvre le menu. Carte « Courses en cours » : [laneId] et [tag] propres, et
+ * [content] à la place du nom et du sous-titre, avec ses propres marges verticales.
  */
 @Composable
 internal fun ListRow(
@@ -352,6 +353,9 @@ internal fun ListRow(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onLeave: () -> Unit,
+    laneId: Any = list.id,
+    tag: String = "$TAG_LIST_ROW.${list.id}",
+    content: (@Composable () -> Unit)? = null,
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val colors = Kitchen.colors
@@ -360,16 +364,17 @@ internal fun ListRow(
     val rowLabel = rowLabel(list, subtitle)
     val actions = listActions(capabilities, onRename, onDelete, onLeave)
     val menuLabel = stringResource(R.string.lists_row_menu)
+    val vertical = if (content == null) TicketDimens.spaceXs else 0.dp
     Column(
         Modifier
             .fillMaxWidth()
-            .testTag("$TAG_LIST_ROW.${list.id}")
+            .testTag(tag)
             .clip(shape)
             .background(colors.card),
     ) {
         if (divider) HorizontalDivider(Modifier.padding(start = TicketDimens.spaceM), color = colors.divider)
         Box {
-            SwipeLane(list.id, lanes, actions, labelColor = colors.inkMuted) {
+            SwipeLane(laneId, lanes, actions, labelColor = colors.inkMuted) {
                 Row(
                     modifier =
                         Modifier
@@ -390,10 +395,10 @@ internal fun ListRow(
                             ).semantics {
                                 customActions =
                                     actions.map { CustomAccessibilityAction(it.label) { it.perform().let { true } } }
-                            }.padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
+                            }.padding(horizontal = TicketDimens.spaceM, vertical = vertical),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ListRowText(list, subtitle, rowLabel)
+                    if (content != null) content() else ListRowText(list, subtitle, rowLabel)
                 }
             }
             ListRowMenu(
