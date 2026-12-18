@@ -109,6 +109,8 @@ import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.TicketHeader
 import fr.parcourses.core.designsystem.dockFieldColors
 import fr.parcourses.core.designsystem.dockFieldTextStyle
+import fr.parcourses.core.designsystem.firstLineCenter
+import fr.parcourses.core.designsystem.firstLineText
 import fr.parcourses.core.designsystem.floatingBarInsets
 import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.designsystem.laneIndication
@@ -506,7 +508,10 @@ private fun ItemRowView(
         ThreadGutter(row.id) { ThreadBead(bead) }
         RowLane {
             SwipeLane(row.id, lanes, listOf(deleteAction(deleteLabel, onDelete))) {
-                Row(
+                // Contenu centré dans le couloir ; dedans, case, vignette et marque d'auteur se centrent sur la première
+                // ligne du libellé, comme iOS. Un `alignBy` place ses enfants en haut : il ne doit pas porter la hauteur
+                // minimale.
+                Box(
                     modifier =
                         Modifier
                             .fillMaxWidth()
@@ -514,41 +519,42 @@ private fun ItemRowView(
                             .laneIndication(interaction)
                             .heightIn(min = TicketDimens.rowMin)
                             .padding(start = TicketDimens.spaceXs),
-                    verticalAlignment = Alignment.CenterVertically,
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    // Seuls la case et le texte s'enfoncent pendant l'appui (#110), depuis leur bord de début, comme la
-                    // marque d'auteur reste en place.
-                    Row(
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .graphicsLayer {
-                                    scaleX = scale.value
-                                    scaleY = scale.value
-                                    transformOrigin = pressOrigin
-                                }.testTag(TAG_ITEM_CONTENT),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TicketCheckBox(row.isChecked)
-                        ItemPhoto(
-                            row.label,
-                            row.categoryId,
-                            row.isChecked,
-                            Modifier.padding(start = TicketDimens.spaceS),
-                        )
-                        ItemLine(
-                            name = row.label,
-                            quantity = row.quantity,
-                            style = Ticket.type.item,
-                            color = if (row.isChecked) colors.checked else colors.ink,
-                            decoration = if (row.isChecked) TextDecoration.LineThrough else null,
+                    Row(Modifier.fillMaxWidth()) {
+                        // Seuls la case et le texte s'enfoncent pendant l'appui (#110), depuis leur bord de début, comme
+                        // la marque d'auteur reste en place. Le texte donne à ce bloc sa première ligne de base.
+                        Row(
                             modifier =
-                                Modifier
+                                firstLineText()
                                     .weight(1f)
-                                    .padding(start = TicketDimens.spaceS, top = 6.dp, bottom = 6.dp),
-                        )
+                                    .graphicsLayer {
+                                        scaleX = scale.value
+                                        scaleY = scale.value
+                                        transformOrigin = pressOrigin
+                                    }.testTag(TAG_ITEM_CONTENT),
+                        ) {
+                            TicketCheckBox(row.isChecked, firstLineCenter(Ticket.type.item))
+                            ItemPhoto(
+                                row.label,
+                                row.categoryId,
+                                row.isChecked,
+                                firstLineCenter(Ticket.type.item).padding(start = TicketDimens.spaceS),
+                            )
+                            ItemLine(
+                                name = row.label,
+                                quantity = row.quantity,
+                                style = Ticket.type.item,
+                                color = if (row.isChecked) colors.checked else colors.ink,
+                                decoration = if (row.isChecked) TextDecoration.LineThrough else null,
+                                modifier =
+                                    firstLineText()
+                                        .weight(1f)
+                                        .padding(start = TicketDimens.spaceS, top = 6.dp, bottom = 6.dp),
+                            )
+                        }
+                        AuthorMark(row.authorMark, firstLineCenter(Ticket.type.item))
                     }
-                    AuthorMark(row.authorMark)
                 }
             }
         }
