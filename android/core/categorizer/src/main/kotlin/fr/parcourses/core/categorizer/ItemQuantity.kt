@@ -138,6 +138,25 @@ object ItemQuantity {
         return target?.id
     }
 
+    /**
+     * Saisies d'une même phrase dictée (#166, §6.2, règle 1) : chacune suit [entryMergeTarget], parmi les articles
+     * présents **avant** la phrase. Un article ne sert de cible qu'une fois, et les saisies ne fusionnent jamais entre
+     * elles : « un kilo de pommes et trois pommes » ne vise qu'une fois l'article « pommes ». Un article déjà visé
+     * compte comme coché : son nom sert encore à départager une saisie sans accent (« pâtes », puis « pate » n'est pas
+     * « pâté »).
+     */
+    fun entryMergeTargets(
+        entries: List<QuantityEntry>,
+        items: List<QuantityItem>,
+        normalizer: LabelNormalizer,
+    ): List<String?> {
+        val used = mutableSetOf<String>()
+        return entries.map { entry ->
+            val available = items.map { if (it.id in used) it.copy(checked = true) else it }
+            entryMergeTarget(entry, available, normalizer)?.also { used += it }
+        }
+    }
+
     /** Quantité vide ou faite de blancs : absente. */
     private fun quantityOrNull(quantity: String?): String? = quantity?.takeIf { trimBlanks(it).isNotEmpty() }
 

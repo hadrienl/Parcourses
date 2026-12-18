@@ -143,6 +143,28 @@
       "expected": [
         "lait du chocolt"
       ]
+    },
+    {
+      "name": "« pas mal de » coupe en cours de phrase",
+      "input": {
+        "text": "du lait pas mal de pain",
+        "knownLabels": []
+      },
+      "expected": [
+        "lait",
+        "pain"
+      ]
+    },
+    {
+      "name": "« pas mal d' » coupe en cours de phrase",
+      "input": {
+        "text": "des pommes pas mal d'oranges",
+        "knownLabels": []
+      },
+      "expected": [
+        "pommes",
+        "oranges"
+      ]
     }
   ]
 }

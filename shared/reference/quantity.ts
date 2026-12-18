@@ -168,3 +168,22 @@ export function entryMergeTarget(input: {
     same.find((i) => isEmpty(i.quantity));
   return target?.id ?? null;
 }
+
+/**
+ * Saisies d'une même phrase dictée (#166, §6.2, règle 1) : chacune suit `entryMergeTarget`, parmi les articles
+ * présents **avant** la phrase. Un article ne sert de cible qu'une fois, et les saisies ne fusionnent jamais entre
+ * elles : « un kilo de pommes et trois pommes » ne vise qu'une fois l'article « pommes ». Un article déjà visé compte
+ * comme coché : son nom sert encore à départager une saisie sans accent (« pâtes », puis « pate » n'est pas « pâté »).
+ */
+export function entryMergeTargets(input: {
+  entries: { label: string; quantity: string | null }[];
+  items: { id: string; label: string; quantity: string | null; checked: boolean }[];
+}): (string | null)[] {
+  const used = new Set<string>();
+  return input.entries.map((entry) => {
+    const items = input.items.map((item) => used.has(item.id) ? { ...item, checked: true } : item);
+    const target = entryMergeTarget({ entry, items });
+    if (target !== null) used.add(target);
+    return target;
+  });
+}
