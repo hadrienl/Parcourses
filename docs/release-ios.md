@@ -104,6 +104,12 @@ standard, exempté).
 
 ## Produire les captures
 
+La composition marketing `iPhone 17 Pro Max-00-parcours.png` ouvre la série avant les cinq captures brutes.
+La conserver avant une régénération, puis la restaurer. Les créatifs facultatifs d'en-tête et de résultats de
+recherche iOS 27, leurs dimensions et l'état d'envoi sont documentés dans
+[`design/app-store/README.md`](../design/app-store/README.md). Ils sont gérés séparément des captures ;
+la lane `metadata` ne les téléverse pas.
+
 ```sh
 cd ios
 bundle exec fastlane screenshots
