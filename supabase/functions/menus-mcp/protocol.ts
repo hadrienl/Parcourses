@@ -197,6 +197,27 @@ const tools = [
     false,
   ],
 ] as const;
+type ToolName = (typeof tools)[number][0];
+/**
+ * Titre lisible et effet de chaque outil, déclarés et non déduits du nom (#158, lot 1).
+ * `destructive` : l'outil remplace ou retire des données existantes (sens de la spécification MCP) ; un ajout ne l'est
+ * pas. Tous les outils sont idempotents : `request_id` est dédoublonné en base (`menus.requests`) et `update` comme
+ * `delete` exigent la révision courante, donc un même appel rejoué n'a aucun effet de plus.
+ */
+export const toolMeta: Record<
+  ToolName,
+  { title: string; destructive: boolean }
+> = {
+  calendars_list: { title: "Lister les calendriers", destructive: false },
+  calendar_entries_list: {
+    title: "Lire les menus d'une période",
+    destructive: false,
+  },
+  calendar_entry_get: { title: "Lire une recette", destructive: false },
+  calendar_entry_create: { title: "Ajouter un plat", destructive: false },
+  calendar_entry_update: { title: "Modifier un plat", destructive: true },
+  calendar_entry_delete: { title: "Supprimer un plat", destructive: true },
+};
 export async function handleMcp(
   request: Request,
   config: Config,
@@ -322,7 +343,11 @@ export async function handleMcp(
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "parcourses-menus", version: "1.0.0" },
+          serverInfo: {
+            name: "parcourses-menus",
+            title: "Parcourses",
+            version: "1.1.0",
+          },
           instructions: serverInstructions,
         },
       });
@@ -337,6 +362,7 @@ export async function handleMcp(
             [name, description, properties, required, , readOnly],
           ) => ({
             name,
+            title: toolMeta[name].title,
             description,
             inputSchema: {
               type: "object",
@@ -345,8 +371,9 @@ export async function handleMcp(
               additionalProperties: false,
             },
             annotations: {
+              title: toolMeta[name].title,
               readOnlyHint: readOnly,
-              destructiveHint: name.endsWith("delete"),
+              destructiveHint: toolMeta[name].destructive,
               idempotentHint: true,
               openWorldHint: false,
             },

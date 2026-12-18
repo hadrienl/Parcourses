@@ -105,22 +105,36 @@ Deno.test("Session : jeton de rafraîchissement seul, 30 min au plus, effaçable
   assertEquals(flow.loadSession(s, 1000), null);
 });
 
-Deno.test("Droits d’un calendrier : écriture par défaut, jamais proposée à un lecteur", () => {
+Deno.test("Droits d’un calendrier : lecture seule par défaut, écriture jamais proposée à un lecteur", () => {
   const values = (role?: string) =>
     flow.calendarRights(role).map((r: { value: string }) => r.value);
-  assertEquals(values("owner"), ["write", "read"]);
-  assertEquals(values("editor"), ["write", "read"]);
+  assertEquals(values("owner"), ["read", "write"]);
+  assertEquals(values("editor"), ["read", "write"]);
   assertEquals(values("viewer"), ["read"]);
   assertEquals(values(undefined), ["read"], "rôle absent : lecture seule");
   assertEquals(values("admin"), ["read"], "rôle inconnu : lecture seule");
   assertEquals(
-    flow.calendarRights("owner")[0].effect,
+    flow.calendarRights("owner")[1].effect,
     "L’assistant pourra consulter, ajouter, modifier et supprimer des menus.",
   );
   assertEquals(
     flow.calendarRights("viewer")[0].effect,
     "L’assistant pourra seulement consulter les menus.",
   );
+});
+
+Deno.test("Pré-cochage : le calendrier unique seulement, jamais parmi plusieurs", () => {
+  assertEquals(flow.preselectedCalendar([]), null);
+  assertEquals(flow.preselectedCalendar([{ id: "a", role: "owner" }]), "a");
+  assertEquals(flow.preselectedCalendar([{ id: "a", role: "viewer" }]), "a");
+  assertEquals(
+    flow.preselectedCalendar([{ id: "a", role: "owner" }, {
+      id: "b",
+      role: "owner",
+    }]),
+    null,
+  );
+  assertEquals(flow.preselectedCalendar(undefined), null);
 });
 
 // Page réelle dans un DOM minimal.
@@ -626,13 +640,13 @@ const CALENDARS = [
 ];
 const rows = (els: Record<string, El>) => els.calendars.children as Node[];
 
-Deno.test("Page : écriture proposée par défaut, lecture seule pour un calendrier en lecture", async () => {
+Deno.test("Page : lecture seule par défaut, écriture au choix, rien de coché parmi plusieurs", async () => {
   await runPage({ calendars: CALENDARS }, async ({ els, rpcs }) => {
     const [famille, coloc, parents] = rows(els);
     for (const row of [famille, coloc]) {
       const select = row.querySelector("select") as Node;
-      assertEquals(select.value, "write", "écriture choisie par défaut");
-      assertEquals(select.children.map((o) => o.value), ["write", "read"]);
+      assertEquals(select.value, "read", "lecture seule choisie par défaut");
+      assertEquals(select.children.map((o) => o.value), ["read", "write"]);
     }
     assertEquals(
       parents.querySelector("select"),
@@ -658,14 +672,14 @@ Deno.test("Page : écriture proposée par défaut, lecture seule pour un calendr
     await settle();
     const grant = rpcs.find((r) => r.p_action === "agent_grant");
     assertEquals(grant?.p_args.calendars, [
-      { id: "cal-famille", writable: true },
-      { id: "cal-coloc", writable: true },
+      { id: "cal-famille", writable: false },
+      { id: "cal-coloc", writable: false },
       { id: "cal-parents", writable: false },
     ]);
   });
 });
 
-Deno.test("Page : lecture seule choisie, accord sans écriture", async () => {
+Deno.test("Page : écriture choisie, accord avec écriture", async () => {
   await runPage({ calendars: CALENDARS }, async ({ els, rpcs }) => {
     const [famille] = rows(els);
     (famille.querySelector("input") as Node).checked = true;
@@ -673,22 +687,41 @@ Deno.test("Page : lecture seule choisie, accord sans écriture", async () => {
     const effect = famille.querySelector(".right") as Node;
     assertEquals(
       effect.textContent,
-      "L’assistant pourra consulter, ajouter, modifier et supprimer des menus.",
+      "L’assistant pourra seulement consulter les menus.",
     );
-    select.value = "read";
+    select.value = "write";
     (select.listeners as Record<string, () => void>).change();
     assertEquals(
       effect.textContent,
-      "L’assistant pourra seulement consulter les menus.",
+      "L’assistant pourra consulter, ajouter, modifier et supprimer des menus.",
     );
     els.approve.listeners.click();
     await settle();
     const grant = rpcs.find((r) => r.p_action === "agent_grant");
     assertEquals(grant?.p_args.calendars, [{
       id: "cal-famille",
-      writable: false,
+      writable: true,
     }]);
   });
+});
+
+Deno.test("Page : calendrier unique coché d’office en lecture seule, accord en un geste", async () => {
+  await runPage(
+    { calendars: [CALENDARS[0]] },
+    async ({ els, rpcs, assigned }) => {
+      const [famille] = rows(els);
+      assertEquals((famille.querySelector("input") as Node).checked, true);
+      assertEquals((famille.querySelector("select") as Node).value, "read");
+      els.approve.listeners.click();
+      await settle();
+      const grant = rpcs.find((r) => r.p_action === "agent_grant");
+      assertEquals(grant?.p_args.calendars, [{
+        id: "cal-famille",
+        writable: false,
+      }]);
+      assertEquals(assigned, [GRANT_URL]);
+    },
+  );
 });
 
 // Réponses de Supabase Auth (supabase/auth, internal/api/oauthserver/authorize.go) : tout est refusé en français.

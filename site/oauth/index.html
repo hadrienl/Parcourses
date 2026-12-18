@@ -73,12 +73,11 @@
 
           <ul class="lines">
             <li id="target"></li>
-            <li id="scopes"></li>
           </ul>
 
           <fieldset class="calendars">
             <legend>Calendriers</legend>
-            <p class="hint" id="calendars-hint">Cochez les calendriers accessibles. Le droit proposé est la lecture et l’écriture : l’assistant pourra consulter, ajouter, modifier et supprimer des menus. Choisissez « Lecture seule » pour qu’il ne puisse que les consulter. Vos listes de courses et les autres données de votre compte restent hors de cet accès.</p>
+            <p class="hint" id="calendars-hint">Cochez les calendriers accessibles, en lecture seule par défaut. Choisissez « Lecture et écriture » pour que l’assistant puisse aussi ajouter, modifier et supprimer des menus. Vos listes de courses et le reste de votre compte restent hors de cet accès.</p>
             <div id="calendars"></div>
           </fieldset>
 
@@ -87,6 +86,7 @@
             <button id="approve" class="btn primary" type="button">Autoriser les calendriers sélectionnés</button>
             <button id="deny" class="btn secondary" type="button">Refuser</button>
           </div>
+          <p id="scopes" class="hint"></p>
 
           <div class="account">
             <p id="account"></p>
