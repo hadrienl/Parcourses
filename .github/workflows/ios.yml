@@ -260,13 +260,14 @@ jobs:
           # délai. Il était retombé moins de 3 min après le démarrage : les tests partent au plus tôt 4 min après le
           # démarrage, même si la compilation est plus courte. `|| true` : déjà démarré, il n'y a rien à faire.
           # `simctl boot` ne rend la main qu'une fois le simulateur démarré (4 à 5 min sur xcode-27 le 12/12/2026) :
-          # il tourne en tâche de fond pour ne pas retarder la compilation.
+          # il tourne en tâche de fond pendant la compilation. Il part 30 s après xcodebuild : un simulateur en cours de
+          # démarrage retenait xcodebuild 3 min avant la résolution de sa destination (1 s sans démarrage en cours).
           # Sauf sur iOS 18 : son runtime vient d'être téléchargé, et son premier démarrage migre les données du
           # système. Mené pendant la compilation, cette migration a duré 13 min puis échoué (« Data Migration
           # Failed »), et toute la suite a tourné 1,6 fois plus lentement. Il démarre donc après la compilation.
           # Fin du démarrage notée dans un fichier : la tâche de fond ne peut pas rendre de variable.
           boot() { xcrun simctl boot "$udid" || true; date +%s > "$RUNNER_TEMP/booted"; }
-          if [[ "${{ matrix.ios }}" != 18 ]]; then boot & booting=$!; fi
+          if [[ "${{ matrix.ios }}" != 18 ]]; then (sleep 30; boot) & booting=$!; fi
           xcodebuild build-for-testing -project Parcourses.xcodeproj -scheme Parcourses \
             -destination "id=$udid" -derivedDataPath DerivedData
           if [[ "${{ matrix.ios }}" == 18 ]]; then boot; else wait "$booting"; fi
