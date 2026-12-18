@@ -39,7 +39,7 @@ reste de `MenusState`).
 | Client | Texte | Actions |
 | --- | --- | --- |
 | **Claude** | « Ouvre claude.ai avec Parcourses déjà rempli. Confirmez « Ajouter », puis « Connecter » et choisissez vos calendriers. Claude Team ou Enterprise : demandez à un propriétaire de l'organisation d'ajouter le connecteur. » | **« Ajouter à Claude »** (bouton plein, ouvre le lien dans le navigateur) ; « Envoyer le lien vers mon ordinateur » (feuille de partage) |
-| **Codex** | « Dans un terminal, sur la machine où tourne Codex (CLI, app Mac ou extension) : » puis le bloc de commande ; « La connexion ouvre votre navigateur : validez dans les 5 minutes. Navigateur sur une autre machine : `codex mcp login parcourses --no-browser`. » | **« Copier la commande »** ; « Partager » |
+| **Codex** | « Dans un terminal, sur la machine où tourne Codex (CLI, app ou extension) : » puis le bloc de commande ; « Votre navigateur s'ouvre : choisissez vos calendriers dans les 5 minutes. Si le navigateur est sur une autre machine, lancez ensuite `codex mcp login parcourses --no-browser`. » | **« Copier la commande »** ; « Partager la commande » |
 | **ChatGPT** | « ChatGPT Business, Enterprise ou Edu, sur le web : Plugins → « + » → « Add custom MCP server », collez l'adresse, authentification OAuth. ChatGPT Pro : lecture seule. ChatGPT Free, Go et Plus ne permettent pas encore d'ajouter Parcourses. » | « Copier l'adresse » ; « Partager » |
 | **Autre agent** | « Ajoutez cette adresse comme serveur MCP distant avec OAuth. » + adresse sélectionnable | « Copier l'adresse » ; « Partager » (l'actuel « Copier ou partager l'adresse MCP ») |
 
@@ -49,33 +49,40 @@ Contenus générés (noms identiques sur les deux plateformes) :
 - `AgentConnection.claudeURL(endpoint)` :
   `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Parcourses&connectorUrl=<endpoint encodé>`
   (encodage strict RFC 3986 : seuls `A–Z a–z 0–9 - . _ ~` restent en clair).
-- `AgentConnection.codexCommand(endpoint)` :
-  `codex mcp add parcourses --url <endpoint> && codex mcp login parcourses` (une seule ligne à coller).
-- Vecteur partagé `shared/test-vectors/agent-connection/v1.json` (adresse → lien Claude, commande Codex), lu par
-  les tests des deux plateformes.
+- `AgentConnection.codexCommand(endpoint)` : `codex mcp add parcourses --url <endpoint>`. **Vérifié** le 2026-12-18
+  avec codex-cli 0.177.4, contre un serveur OAuth local et un `CODEX_HOME` jetable : `add` enregistre le serveur, puis
+  « Detected OAuth support. Starting OAuth flow… » (DCR, PKCE, ouverture du navigateur). La documentation de Codex
+  ne présente que `codex mcp login`, mais enchaîner les deux ferait une seconde connexion. L'adresse est mise entre
+  apostrophes si elle contient un caractère actif dans un shell (`?` est un joker de zsh).
+- Vecteurs partagés `shared/test-vectors/agent-connection/` (`001-claude-url.json`, `002-codex-command.json`),
+  référence `shared/reference/agent_connection.ts`, lus par les tests des deux plateformes.
 
 L'adresse reste celle de la passerelle (`menusEndpoint`), jamais codée en dur dans l'écran. Sans adresse (pas de
 Supabase configuré), la section « Connecter un agent » est masquée comme l'adresse aujourd'hui.
 
-Copie : iOS `UIPasteboard.general.string` puis confirmation « Commande copiée » (annonce VoiceOver) ; Android
-`ClipboardManager.setPrimaryClip`, confirmation par snackbar sauf sur Android 13+ où le système l'affiche déjà.
+Copie : iOS `UIPasteboard.general.string` (presse-papiers universel, pour coller sur le Mac), Android `LocalClipboard`,
+sans marque « sensible » : rien de secret. Confirmation « Commande copiée » ou « Adresse copiée » sous le bouton,
+annoncée (VoiceOver, région live TalkBack), identique sur les deux plateformes, Android 13+ compris.
 
 Accessibilité : bloc de commande en police à chasse fixe, sélectionnable, coupé sur plusieurs lignes à 200 % ; les
 boutons gardent leur libellé (pas d'icône seule). Identifiants de test communs : `agentsConnectClaude`,
 `agentsConnectCodex`, `agentsConnectChatGPT`, `agentsConnectOther`, `agentsClaudeOpen`, `agentsCodexCommand`,
-`agentsCodexCopy`.
+`agentsCodexCopy`, `menusAgentsEndpoint`, `agentsEndpointCopy`, `agentsCopied`.
 
 ## 3. Page `/oauth/` (A2)
 
 - **Pré-cochage** : s'il y a exactement un calendrier, il est coché et son droit est **« Lecture seule »**.
   Plusieurs calendriers : aucun n'est coché. L'écriture n'est jamais présélectionnée par ce pré-cochage. Règle pure
-  dans `flow.js` (`initialSelection(calendars)`), testée dans `scripts/oauth_flow_test.ts`.
-- **Droit par défaut quand l'utilisateur coche lui-même** : aujourd'hui « Lecture et écriture ». *Question 1 (§6).*
+  dans `flow.js` (`preselectedCalendar(calendars)`), testée dans `scripts/oauth_flow_test.ts`.
+- **Droit par défaut quand l'utilisateur coche lui-même** : « Lecture seule » partout (décision du coordinateur,
+  §6) ; « Lecture et écriture » se choisit dans le menu du calendrier.
 - **Un écran** : titre « <client> demande un accès », hôte de retour juste dessous, calendriers, puis
   « Autoriser » / « Refuser » en bas ; la ligne « Informations d'identité demandées : openid email » passe en note
-  discrète sous les boutons ; le paragraphe d'aide des calendriers est raccourci à deux phrases (l'effet du droit
-  choisi reste affiché sous chaque calendrier). « Autoriser » est désactivé tant qu'aucun calendrier n'est coché, au
-  lieu de l'erreur actuelle.
+  discrète sous les boutons ; le paragraphe d'aide des calendriers est raccourci (l'effet du droit choisi reste
+  affiché sous chaque calendrier). « Autoriser » reste actif sans calendrier coché et affiche l'erreur actuelle sous
+  les boutons : un bouton désactivé n'expliquerait pas pourquoi et ne prendrait pas le focus.
+- **Compatibilité** : la page n'appelle que Supabase Auth et `menus_execute` (`calendars_list`, `agent_grant`),
+  inchangés ; elle ne dépend pas de `menus-mcp`. Elle peut être publiée avant ou après le déploiement de la fonction.
 - Le parcours d'identification (e-mail, code) ne change pas : il disparaîtra du chemin principal au lot 2.
 
 ## 4. `menus-mcp`
@@ -107,18 +114,19 @@ l'utilisateur, après fusion.
 - Les annotations ne changent aucun droit : `menus_execute` et les politiques RLS restent la seule autorité.
 - Aucune table, aucune migration, aucune configuration Auth modifiée.
 
-## 6. Questions
+## 6. Décisions (coordinateur, 2026-12-18)
 
-1. **Droit par défaut quand on coche un calendrier** : rester « Lecture et écriture » (comportement validé en #158)
-   ou passer à « Lecture seule » partout, cohérent avec le pré-cochage ? *Recommandé : lecture seule partout*
-   (moindre privilège, une seule règle à expliquer ; l'écriture se choisit en un geste).
-2. **PR et site** : la PR touche `site/oauth/**`, dont la fusion publie le site. *Recommandé : une seule PR pour le
-   lot*, la fusion valant publication de la page ; sinon, scinder la page dans une PR séparée.
+1. **Droit par défaut** : « Lecture seule » partout quand on coche un calendrier, dans la ligne de la décision de
+   l'utilisateur (jamais l'écriture d'office).
+2. **Une seule PR** pour le lot, page `/oauth/` comprise ; sa fusion publie le site et attend l'accord de
+   l'utilisateur. Aucun ordre imposé avec le déploiement de `menus-mcp` (§3, compatibilité).
 
 ## 7. Tests
 
 - Deno : `protocol_test.ts` (chaque outil a un `title`, tableau d'annotations ci-dessus, `serverInfo.title`) ;
-  `scripts/oauth_flow_test.ts` (`initialSelection` : 0, 1 calendrier en lecture seule ou éditeur, plusieurs).
+  `scripts/oauth_flow_test.ts` (`preselectedCalendar` : 0, 1 calendrier, plusieurs ; page : calendrier unique coché
+  en lecture seule et accordé en un geste, lecture seule par défaut parmi plusieurs, écriture au choix) ;
+  `shared/reference/agent_connection.test.ts` (vecteurs).
 - iOS : tests unitaires `AgentConnectionTests` sur le vecteur partagé ; test d'interface : état vide →
   « Connecter mon agent » → Codex → commande visible et copiée.
 - Android : tests unitaires sur le même vecteur ; test Compose de la feuille (sections, détail Codex, retour).

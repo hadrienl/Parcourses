@@ -1,11 +1,15 @@
 package fr.parcourses.app
 
 import android.app.Application
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -20,12 +24,15 @@ import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.putJsonArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 
@@ -109,12 +116,70 @@ class MenusDialogsTest {
         rule.setContent { MenuDialogs(state, week) {} }
         runBlocking { state.show("agents") }
         assertEquals("agents", state.dialog)
-        rule.onNodeWithText("Ajoutez le connecteur MCP Parcourses", substring = true).assertExists()
-        rule.onNodeWithTag(TAG_AGENTS_ENDPOINT).assertExists()
-        rule.onNodeWithText("Copier ou partager l’adresse MCP").assertExists()
-        rule.onNodeWithText("Claude").assertDoesNotExist()
+        rule.onNodeWithText("Connecter un agent").assertExists()
+        for (client in AgentClient.entries) rule.onNodeWithTag(client.testTag).assertExists()
+        rule.onNodeWithText("Révoquer").assertDoesNotExist()
+        rule.onNodeWithText("Aucun agent connecté pour l’instant.").assertDoesNotExist()
         gate.complete(Unit)
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("Claude").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Révoquer").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Aucun agent connecté : la feuille le dit, une fois la liste lue (#158, lot 1). */
+    @Test
+    fun noConnectedAgentIsSaidOnceRead() {
+        server.answers["agent_grants"] = buildJsonObject { putJsonArray("grants") {} }
+        val state = state()
+        rule.setContent { MenuDialogs(state, week) {} }
+        runBlocking { state.show("agents") }
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithText("Aucun agent connecté pour l’instant.").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    /** Codex : une seule commande, copiée avec une confirmation ; « Retour » ramène à la liste. */
+    @Test
+    fun theCodexCommandIsShownAndCopied() {
+        val state = state()
+        rule.setContent { MenuDialogs(state, week) {} }
+        runBlocking { state.show("agents") }
+        rule.onNodeWithTag(AgentClient.Codex.testTag).performClick()
+        rule
+            .onNodeWithTag(TAG_AGENTS_CODEX_COMMAND)
+            .assertTextContains("codex mcp add parcourses --url https://mcp.exemple.test/menus")
+        rule.onNodeWithTag(TAG_AGENTS_COPIED).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_AGENTS_CODEX_COPY).performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag(TAG_AGENTS_COPIED).fetchSemanticsNodes().isNotEmpty() }
+        val clip =
+            ApplicationProvider
+                .getApplicationContext<Application>()
+                .getSystemService(ClipboardManager::class.java)
+                .primaryClip
+        assertEquals(
+            "codex mcp add parcourses --url https://mcp.exemple.test/menus",
+            clip?.getItemAt(0)?.text.toString(),
+        )
+        rule.onNodeWithText("Retour").performClick()
+        rule.onNodeWithText("Connecter un agent").assertExists()
+        assertEquals("agents", state.dialog)
+    }
+
+    /** Claude : le lien pré-rempli s'ouvre ; ChatGPT et « Autre agent » montrent l'adresse à copier. */
+    @Test
+    fun claudeOpensItsLinkAndOthersShowTheAddress() {
+        val state = state()
+        rule.setContent { MenuDialogs(state, week) {} }
+        runBlocking { state.show("agents") }
+        rule.onNodeWithTag(AgentClient.Claude.testTag).performClick()
+        rule.onNodeWithTag(TAG_AGENTS_CLAUDE_OPEN).performClick()
+        val opened =
+            shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, opened.action)
+        assertEquals(AgentConnection.claudeURL("https://mcp.exemple.test/menus"), opened.dataString)
+        for (client in listOf(AgentClient.ChatGPT, AgentClient.Other)) {
+            state.agentClient = client
+            rule.onNodeWithTag(TAG_AGENTS_ENDPOINT).assertTextContains("https://mcp.exemple.test/menus")
+            rule.onNodeWithTag(TAG_AGENTS_ENDPOINT_COPY).assertExists()
+        }
     }
 
     /** Feuille fermée pendant la lecture : elle ne se rouvre pas toute seule, rien n'est gardé. */

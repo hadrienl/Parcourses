@@ -116,7 +116,7 @@ class MenusJourneyTest {
         overflow("Agents autorisés")
         rotate()
         gate.complete(Unit)
-        awaitText("Claude")
+        awaitText("Révoquer")
         rule.onNodeWithText("Agents autorisés").assertExists()
     }
 

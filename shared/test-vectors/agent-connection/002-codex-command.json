@@ -1,0 +1,36 @@
+{
+  "id": "002-codex-command",
+  "function": "codexCommand",
+  "description": "Commande à coller dans un terminal : ajoute le serveur et lance la connexion OAuth.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "adresse de production",
+      "input": {
+        "endpoint": "https://wqqnehsbepwpsjfvdpuh.supabase.co/functions/v1/menus-mcp"
+      },
+      "expected": "codex mcp add parcourses --url https://wqqnehsbepwpsjfvdpuh.supabase.co/functions/v1/menus-mcp"
+    },
+    {
+      "name": "serveur local avec port",
+      "input": {
+        "endpoint": "http://127.0.0.1:54321/functions/v1/menus-mcp"
+      },
+      "expected": "codex mcp add parcourses --url http://127.0.0.1:54321/functions/v1/menus-mcp"
+    },
+    {
+      "name": "requête, espace et caractère accentué encodés",
+      "input": {
+        "endpoint": "https://exemple.fr/mcp?a=1&b=été 2"
+      },
+      "expected": "codex mcp add parcourses --url 'https://exemple.fr/mcp?a=1&b=été 2'"
+    },
+    {
+      "name": "apostrophe protégée dans la commande",
+      "input": {
+        "endpoint": "https://exemple.fr/l'mcp"
+      },
+      "expected": "codex mcp add parcourses --url 'https://exemple.fr/l'\\''mcp'"
+    }
+  ]
+}
