@@ -72,6 +72,7 @@ struct AccountView: View {
         }
         if isTab { Section { AccountAboutLink() }.kitchenRow() }
       }
+      .accessibilityIdentifier("accountContent")
       .font(.body)
       .ticketBackground()
       .navigationTitle("Compte")

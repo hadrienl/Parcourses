@@ -1,0 +1,140 @@
+import UIKit
+import XCTest
+
+/// Calculs des mesures de Compte et À propos (`TextGrowth`, `TextContrast`), sans lancer l'app.
+nonisolated final class TextMeasureTests: XCTestCase {
+  // MARK: Hauteur
+
+  private static let line: CGFloat = 62
+
+  /// Cadres relevés en AX5 : en-têtes d'iOS 18.6 (run 50065413454), paragraphes d'iOS 27.2. Chacun tient dans sa
+  /// hauteur, et plus dès qu'il perd une ligne.
+  @MainActor
+  func testALostLineIsSeen() {
+    let privacy =
+      "Pour apprendre l'ordre des rayons, Parcourses enregistre vos listes, les magasins où vous faites vos courses, l'heure de vos visites et les articles que vous cochez. Ces données sont rattachées à votre compte : votre adresse e-mail ne sert qu'à vous connecter, et seul votre prénom est montré aux membres de vos listes."
+    for (label, height) in [
+      ("DONNÉES CARTOGRAPHIQUES", 187.3), ("VOS DONNÉES", 125.3), ("Données cartographiques", 187.5),
+      ("Politique de confidentialité", 141.5),
+      ("Parcourses ne vous suit pas et n'utilise aucun outil d'analyse tiers.", 327.5), (privacy, 1691.5),
+    ] {
+      let needed = TextGrowth.minimumHeight(
+        TextMeasures.Text(label: label, size: CGSize(width: 374, height: height)), row: 374)
+      NSLog("%@", "HAUTEUR \(label.prefix(30)) : \(height) pour \(needed)")
+      XCTAssertGreaterThanOrEqual(height, needed, label)
+      XCTAssertLessThan(height - Self.line, needed, "une ligne perdue passe : \(label)")
+    }
+  }
+
+  // MARK: Contraste
+
+  private static let paper: UInt32 = 0xFFFDF8
+  private static let night: UInt32 = 0x1C1917
+  private static let ink: UInt32 = 0x2A1F17
+
+  func testHealthyTextInLightAndDark() throws {
+    XCTAssertEqual(try measure([("Les articles que vous cochez restent privés.", Self.ink)]).ratio, 15.8, accuracy: 0.2)
+    XCTAssertGreaterThan(try measure([("Les articles que vous cochez.", 0xF3EDE4)], on: Self.night).ratio, 10)
+  }
+
+  /// Vrais textes, aux deux échelles d'écran : à l'échelle 2, l'anticrénelage remplit le creux des petites lettres.
+  func testRealTextsAtBothScales() throws {
+    for scale: CGFloat in [2, 3] {
+      for text in [
+        "Vous pouvez effacer vos listes, vos visites et votre compte (adresse e-mail et prénom), sur cet appareil.",
+        "Seule votre position GPS n'est pas conservée : elle sert une seule fois à trouver le magasin où vous êtes.",
+        "© contributeurs OpenStreetMap (ODbL)",
+      ] {
+        let contrast = try measure([(text, Self.ink)], scale: scale)
+        XCTAssertEqual(contrast.ratio, 15.8, accuracy: 0.3, "\(text) à l'échelle \(scale)")
+      }
+      let pale = try measure([("Les articles que vous ", Self.ink), ("cochez", 0x9A938B)], scale: scale)
+      XCTAssertLessThan(pale.ratio, TextContrast.minimum)
+    }
+  }
+
+  func testPaleTextInLightAndDark() throws {
+    XCTAssertLessThan(try measure([("Les articles que vous cochez.", 0xB5AEA6)]).ratio, TextContrast.minimum)
+    XCTAssertLessThan(
+      try measure([("Les articles que vous cochez.", 0x5A544E)], on: Self.night).ratio, TextContrast.minimum)
+  }
+
+  /// Un seul mot pâle, dans un long paragraphe, puis presque de la couleur du fond.
+  func testASinglePaleWordCounts() throws {
+    for pale: UInt32 in [0x9A938B, 0xF6F3EE, 0xFCFAF5, 0xFFFDF7] {
+      let contrast = try measure([
+        ("Les articles que vous cochez et les magasins où vous faites vos ", Self.ink), ("courses", pale),
+        (" restent privés, sur cet appareil comme sur nos serveurs.", Self.ink),
+      ])
+      XCTAssertEqual(contrast.ratio, TextContrast.ratio(pale, Self.paper), accuracy: 0.05)
+      XCTAssertLessThan(contrast.ratio, TextContrast.minimum)
+    }
+  }
+
+  /// Deux gris voisins, de part et d'autre de 4,5:1 sur ce papier : l'anticrénelage ne déplace pas la mesure.
+  func testJustBelowAndJustAboveTheThreshold() throws {
+    let grays = (0..<256).map { UInt32($0) * 0x010101 }
+    let above = try XCTUnwrap(grays.last { TextContrast.ratio($0, Self.paper) >= TextContrast.minimum })
+    let below = above + 0x010101
+    let (over, under) = (try measure([("Articles cochés", above)]), try measure([("Articles cochés", below)]))
+    NSLog("%@", "SEUIL \(over.summary) ; \(under.summary)")
+    XCTAssertGreaterThanOrEqual(over.ratio, TextContrast.minimum)
+    XCTAssertLessThan(under.ratio, TextContrast.minimum)
+    XCTAssertEqual(over.ratio, under.ratio, accuracy: 0.1)
+  }
+
+  func testUnreliableImagesAreRefused() {
+    let text = [("Les articles que vous cochez.", Self.ink)]
+    let refused: [(String, (CGRect) -> Void)] = [
+      ("second fond", { Self.fill(0xE8D9B8, CGRect(x: 0, y: 0, width: $0.width / 3, height: $0.height)) }),
+      ("mot surligné", { _ in Self.fill(0xFFE08A, CGRect(x: 60, y: 14, width: 60, height: 22)) }),
+      (
+        "dégradé",
+        { rect in
+          for x in 0..<Int(rect.width) {
+            Self.fill(0x010101 * UInt32(255 - x * 80 / Int(rect.width)), CGRect(x: x, y: 0, width: 1, height: 400))
+          }
+        }
+      ),
+      ("image", { _ in Self.fill(0x3366AA, CGRect(x: 200, y: 60, width: 30, height: 30)) }),
+    ]
+    for (name, draw) in refused {
+      XCTAssertThrowsError(try measure(text, behind: draw), name) { NSLog("%@", "REFUS \(name) : \($0)") }
+    }
+    XCTAssertThrowsError(try measure([("Les articles", Self.paper)]), "texte de la couleur du fond")
+    XCTAssertThrowsError(try measure(text, origin: CGPoint(x: -4, y: 12)), "texte coupé au bord")
+  }
+
+  private func measure(
+    _ runs: [(String, UInt32)], on background: UInt32 = paper, origin: CGPoint = CGPoint(x: 16, y: 12),
+    scale: CGFloat = 3, behind: (CGRect) -> Void = { _ in }
+  ) throws -> TextContrast {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = scale
+    format.preferredRange = .standard
+    let rect = CGRect(x: 0, y: 0, width: 372, height: 120)
+    let text = NSMutableAttributedString()
+    for (string, color) in runs {
+      text.append(
+        NSAttributedString(
+          string: string, attributes: [.font: UIFont.systemFont(ofSize: 17), .foregroundColor: Self.color(color)]))
+    }
+    let image = UIGraphicsImageRenderer(bounds: rect, format: format).image { _ in
+      Self.fill(background, rect)
+      behind(rect)
+      text.draw(in: CGRect(origin: origin, size: CGSize(width: 340, height: 100)))
+    }
+    return try TextContrast(XCTUnwrap(image.cgImage), em: 17 * scale)
+  }
+
+  private static func color(_ hex: UInt32) -> UIColor {
+    UIColor(
+      red: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255,
+      alpha: 1)
+  }
+
+  private static func fill(_ hex: UInt32, _ rect: CGRect) {
+    color(hex).setFill()
+    UIRectFill(rect)
+  }
+}

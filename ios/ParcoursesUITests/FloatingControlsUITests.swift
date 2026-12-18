@@ -43,6 +43,10 @@ nonisolated final class FloatingControlsUITests: ParcoursesUITestCase {
     action.tap()
     XCTAssertTrue(app.navigationBars["Faire les courses"].waitForExistence(timeout: 15))
     app.buttons["Annuler"].firstMatch.tap()
+    // Feuille fermée avant de toucher les onglets : sur iOS 18.6, le simulateur a perdu cet appui (run 49946562049), et
+    // l'échec accusait l'onglet « Aujourd'hui », resté sous la feuille. L'appui n'est pas rejoué.
+    let closed = app.navigationBars["Faire les courses"].waitForNonExistence(timeout: 15)
+    XCTAssertTrue(closed, "feuille encore ouverte après « Annuler »")
     for name in Self.tabLabels { openTab(name, in: app) }
   }
 

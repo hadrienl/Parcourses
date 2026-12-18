@@ -40,7 +40,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let modal: Bool
     /// Parcours lancé en AX5 : le texte est déjà à sa plus grande taille, l'audit le mesure tel qu'il est affiché.
     let launchedAtLargestSize: Bool
-    let accountListHotSizing: Bool
     let keyboard: CGRect?
     let navigationBar: CGRect?
     /// Haut du dock au premier plan, halo du verre compris. `nil` quand une feuille le recouvre : tout le contenu de
@@ -87,7 +86,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         (name.hasPrefix("articles-restants") && app.buttons["keepRemaining"].exists)
         || (name.hasPrefix("recette-liste") && app.descendants(matching: .any)["recipeUse"].exists)
       let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
-      accountListHotSizing = major == 27 && (name == "a-propos" || name.hasPrefix("onglet-compte"))
       remainingSheetVeilsList =
         modal && mediumSheetIsShown && !launchedAtLargestSize
         && (major >= 27 || (major == 18 && name.hasPrefix("recette-liste")))
@@ -177,15 +175,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
     {
       return .known("1 bis bouton OK de feuille, iOS 27")
-    }
-    // 1 ter. Faux « partially unsupported » de l’audit à chaud des List de Compte/À propos sur iOS 27.
-    // Mesure système réelle (simctl content_size, app ouverte, 14/12/2026) : e-mail 86 → 210,5 pt ;
-    // paragraphe de confidentialité 226,5 → 1 705,5 pt. Les cellules sont recréées pendant la transition.
-    // Le test testAccountTextsGrowAtLargestSize compare les tailles au lancement ; les audits AX5 gardent .all.
-    if screen.accountListHotSizing, !screen.launchedAtLargestSize, issue.auditType == .dynamicType,
-      issue.compactDescription.localizedCaseInsensitiveContains("partially unsupported")
-    {
-      return .known("1 ter mesure à chaud des List du compte, iOS 27")
     }
     guard let element = issue.element else {
       // Problèmes sans élément localisé (iOS 18 surtout, qui ne relie pas le nœud SwiftUI à un élément XCUI).
@@ -442,11 +431,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
 
   /// Problème signalé par une passe. L'élément est gardé pour lire son texte une fois l'audit terminé.
   private struct Problem {
-    let message: String
+    var message: String
     let element: XCUIElement?
     let type: XCUIElement.ElementType?
     let identifier: String
-    let size: CGSize
+    let frame: CGRect
+    var size: CGSize { frame.size }
+    let audit: XCUIAccessibilityAuditType
     var text: String?
 
     @MainActor
@@ -460,7 +451,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       self.element = element
       self.type = type
       self.identifier = identifier
-      size = frame.size
+      self.frame = frame
+      audit = issue.auditType
     }
 
     /// Même texte d'une mesure à l'autre. La position ne compte pas : la taille changée à chaud peut laisser la liste
@@ -537,6 +529,77 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     }
   }
 
+  /// Mesures des écrans de compte, une par écran et par exécution de la suite : clair, sombre et AX5 ont les mêmes
+  /// textes.
+  @MainActor private static var textGrowth: [AccountTextScreen: TextGrowth] = [:]
+
+  /// Compte et À propos : l'audit signale des textes qui grandissent pourtant, ceux que la taille agrandie à chaud
+  /// pousse hors de l'écran (« Dynamic Type font sizes are partially unsupported », sans élément localisé aussi sur
+  /// iOS 18, où le texte rogné l'est de la même façon ; run 49944679547, et sur iOS 27.2). Le test
+  /// mesure alors lui-même **tous** les textes de l'écran. Un signalement n'est levé que si tous grandissent et ont
+  /// été mesurés, et s'il ne désigne aucun élément, ou un texte sorti de l'écran. Tout le reste est bloquant : contraste,
+  /// texte resté à l'écran, texte rogné localisé, libellé illisible.
+  @MainActor
+  private func confirmByMeasure(
+    _ problems: [Problem], _ app: XCUIApplication, _ screen: String, texts: AccountTextScreen
+  ) -> [String] {
+    let growth: TextGrowth
+    let candidates = problems.filter { problem in
+      problem.audit == .dynamicType || (problem.audit == .textClipped && problem.type == nil)
+    }
+    guard !candidates.isEmpty else { return problems.map(\.message) }
+    let log = { (message: String) in NSLog("%@", "AUDIT-TEXTES[\(screen)] \(message)") }
+    if let known = Self.textGrowth[texts] {
+      growth = known
+    } else {
+      growth = measureTextGrowth(texts)
+      // Un échec n'est pas gardé : un glissé perdu ne condamne pas les tests suivants.
+      if growth.failures.isEmpty { Self.textGrowth[texts] = growth }
+      // La mesure a relancé l'app : la suite du parcours retrouve la sienne.
+      app.launch()
+    }
+    log("\(growth.count) texte(s) mesuré(s), \(growth.failures.count) échec(s)")
+    log("hauteur/exigée et agrandissement : \(growth.heights.joined(separator: " ; "))")
+    for failure in growth.failures { log("échec : \(failure)") }
+    return problems.compactMap { problem in
+      let isCandidate = candidates.contains { $0.message == problem.message }
+      let isPushedOut = problem.type == nil || problem.text.map(growth.pushedOut.contains) ?? false
+      guard isCandidate, isPushedOut, growth.failures.isEmpty else { return problem.message }
+      log("levé par la mesure : \(problem.message)")
+      return nil
+    } + growth.failures
+  }
+
+  /// Compte et À propos : sur iOS 18, l'audit signale le contraste d'un long paragraphe immobile dont l'encre est à plus
+  /// de 15:1 (run 50065413454). Le test mesure alors lui-même, aussitôt, la lettre la plus pâle du texte désigné. Le
+  /// signalement n'est levé qu'à 4,5:1 au moins ; il reste bloquant s'il ne désigne pas un texte de la liste,
+  /// entièrement visible, ou si la mesure n'est pas fiable.
+  @MainActor
+  private func confirmContrast(
+    _ problems: [Problem], _ app: XCUIApplication, _ screen: String, list: String, state: Screen
+  ) -> [Problem] {
+    problems.compactMap { problem in
+      guard problem.audit == .contrast else { return problem }
+      var problem = problem
+      let verdict: String
+      do {
+        let (label, contrast) = try measureContrast(
+          of: problem.element, in: app, list: list, largestSize: state.launchedAtLargestSize,
+          reported: (problem.type, problem.identifier, problem.frame))
+        verdict = "« \(label) » : \(contrast.summary)"
+        if contrast.ratio >= TextContrast.minimum {
+          NSLog("%@", "AUDIT-CONTRASTE[\(screen)] levé par la mesure : \(verdict) — \(problem.message)")
+          return nil
+        }
+      } catch {
+        verdict = "non mesuré, \(error)"
+      }
+      NSLog("%@", "AUDIT-CONTRASTE[\(screen)] retenu : \(verdict) — \(problem.message)")
+      problem.message += " — mesure : \(verdict)"
+      return problem
+    }
+  }
+
   /// Une passe d'audit : problèmes bloquants, exceptions retenues, quota de lignes coupées restant, et temps écoulé
   /// avant le premier signalement, exception comprise. `locatesExceptions` : rend aussi les éléments des exceptions.
   @MainActor
@@ -597,8 +660,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   private func audit(
     _ app: XCUIApplication, _ screen: String, modal: Bool = false,
-    passes: [(name: String, types: XCUIAccessibilityAuditType)] = auditPasses, file: StaticString = #filePath,
-    line: UInt = #line
+    passes: [(name: String, types: XCUIAccessibilityAuditType)] = auditPasses, texts: AccountTextScreen? = nil,
+    file: StaticString = #filePath, line: UInt = #line
   ) {
     // Chauffe d'abord : son audit Dynamic Type remet la taille du texte en place, la pause qui suit laisse la mise en
     // page se stabiliser avant le relevé de l'écran.
@@ -607,7 +670,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     Thread.sleep(forTimeInterval: 1)
     capture(app, "audit-\(screen)")
     let state = Screen(app, name: screen, modal: modal)
-    var problems: [String] = []
+    var found: [Problem] = []
     var exceptions: [String] = []
     // Quota de l'écran, commun au contraste et au texte rogné, qui sont audités dans deux passes différentes.
     // 2 septies : un constat par bord qui traverse une cellule de la recette du mode courses.
@@ -629,12 +692,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
           let result = try Self.auditPass(
             app, types, screen: state, cutLineQuota: cutLineQuota, veiledTextQuota: veiledTextQuota)
           NSLog("AUDIT-DUREE[\(screen)] \(pass) : \(duration())")
-          var found = result.problems
-          if types == .dynamicType, !found.isEmpty {
+          var reported = result.problems
+          if types == .dynamicType, !reported.isEmpty {
             let first = result.firstIssue.map { String(format: ", premier signalement à %.1f s", $0) } ?? ""
-            found = Self.confirmDynamicType(found, app, screen, state: state, delay: duration() + first)
+            reported = Self.confirmDynamicType(reported, app, screen, state: state, delay: duration() + first)
           }
-          problems += found.map(\.message)
+          if let texts { reported = confirmContrast(reported, app, screen, list: texts.list, state: state) }
+          found += reported
           exceptions += result.exceptions
           cutLineQuota = result.cutLineQuota
           veiledTextQuota = result.veiledTextQuota
@@ -648,6 +712,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         }
       }
     }
+    let problems = texts.map { confirmByMeasure(found, app, screen, texts: $0) } ?? found.map(\.message)
     // Journal : lisible dans la sortie de xcodebuild même si la consignation de l'échec est lente. Les exceptions
     // y figurent aussi, avec leur règle, pour qu'une exception trop large se voie à la relecture.
     for problem in problems { NSLog("AUDIT[\(screen)] \(problem)") }
@@ -725,7 +790,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     XCTAssertTrue(
       app.links["aboutOSMLink"].exists || app.buttons["aboutOSMLink"].exists
         || app.staticTexts["Données cartographiques"].exists)
-    audit(app, "a-propos")
+    audit(app, "a-propos", texts: .aboutAnonymous)
   }
 
   @MainActor
@@ -734,9 +799,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       reset: true, launchArguments: arguments, dark: dark,
       settings: ["PARCOURSES_TEST_SHARING": "owner"])
     openTab("Compte", in: app)
-    audit(app, "onglet-compte")
+    audit(app, "onglet-compte", texts: .account)
     openAbout(app)
-    audit(app, "onglet-compte-a-propos")
+    audit(app, "onglet-compte-a-propos", texts: .aboutEmail)
   }
 
   @MainActor
@@ -1246,7 +1311,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     audit(app, "compte-changement-bloque\(suffix)", modal: true)
 
     let signOut = app.buttons["signOut"]
-    reveal(signOut, in: app)
+    // Bouton entier à l'écran : en AX5, il ne dépassait que de 14 pt en bas et l'appui tombait à 7 pt du bord, sur la
+    // barre d'accueil du système (iOS 18.6, run 49944679547), alors que XCUI le juge « hittable ».
+    reveal(signOut, in: app, betweenBars: true)
     let confirm = app.alerts.buttons.matching(identifier: "confirmSignOut").firstMatch
     tap(signOut, until: confirm)
     // Appui perdu constaté sur « confirmSignOut » (CI iOS latest sur 40b1752 : alerte « Se déconnecter ? » encore

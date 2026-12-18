@@ -104,13 +104,14 @@ La référence est la capture utilisateur Menus sombre, `pasted-20261213-170720-
 Les tests vérifient la dernière carte entièrement au-dessus du bouton, sa position fixe, son appui et l’accès aux
 cinq onglets, en taille normale, AX5 et transparence réduite ; captures avant, pendant et à la fin du défilement.
 
-### Vérification Dynamic Type sur iOS 27
+### Vérification Dynamic Type de Compte et À propos
 
 Les audits à chaud des `List` Compte/À propos signalent « partially unsupported », alors que le réglage système réel
 fait grandir les vues sans relancer l’app : ligne e-mail de 86 à 210,5 pt et paragraphe de confidentialité de 226,5 à
-1 705,5 pt (mesure du 14 décembre). Les cellules sont recréées pendant la transition. Le filtre est limité à iOS 27,
-à ces écrans et à ce diagnostic Dynamic Type ; les parcours lancés en AX5 gardent toutes les catégories d’audit.
-`testAccountTextsGrowAtLargestSize` compare aussi les hauteurs normales/AX5. Les autres diagnostics restent bloquants.
+1 705,5 pt (mesure du 14 décembre). Les cellules sont recréées pendant la transition. L’exception d’audit posée
+alors pour iOS 27 (règle « 1 ter ») est supprimée le 17 décembre 2026 : elle cachait aussi un texte coupé à une ligne.
+À la place, quand l’audit signale un texte de ces écrans, le test mesure lui-même tous ceux de leur liste, à la taille
+normale puis en AX5, sur iOS 18 comme sur iOS 27 (`TextGrowth.swift` ; limites dans `ios/README.md`). `testAccountTextsGrowAtLargestSize` reste.
 
 ### Compte Marché après retour sur iPhone (14 décembre)
 
