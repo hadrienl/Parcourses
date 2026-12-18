@@ -45,8 +45,8 @@ open class ParcoursesApp :
     override fun onCreate() {
         super.onCreate()
         container.start(appScope)
-        // Photos et rayons des ingrédients lus hors du fil principal (`appScope` : `Default`), avant la première liste ou
-        // recette ouverte.
+        // Photos et rayons des ingrédients lus hors du fil principal (`appScope` : `Default`), avant la première liste
+        // ou recette ouverte.
         appScope.launch { StandardPhotos.warmUp() }
         RecipeStepNotifications(this).rearmFuture()
         // Une fois la base ouverte : ajouté au premier plan, l'observateur reçoit aussitôt `onStart`.

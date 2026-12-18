@@ -511,9 +511,9 @@ private fun ItemRowView(
         ThreadGutter(row.id, onThreadMarker()) { ThreadBead(bead) }
         RowLane(threadMarkerLane()) {
             SwipeLane(row.id, lanes, listOf(deleteAction(deleteLabel, onDelete))) {
-                // Contenu centré dans le couloir ; dedans, case, vignette et marque d'auteur se centrent sur la première
-                // ligne du libellé, comme iOS. Un `alignBy` place ses enfants en haut : il ne doit pas porter la hauteur
-                // minimale.
+                // Contenu centré dans le couloir ; dedans, case, vignette et marque d'auteur se centrent sur la
+                // première ligne du libellé, comme iOS. Un `alignBy` place ses enfants en haut : il ne doit pas porter
+                // la hauteur minimale.
                 Box(
                     modifier =
                         Modifier
@@ -525,8 +525,9 @@ private fun ItemRowView(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Row(Modifier.fillMaxWidth()) {
-                        // Seuls la case et le texte s'enfoncent pendant l'appui (#110), depuis leur bord de début, comme
-                        // la marque d'auteur reste en place. Le texte donne à ce bloc sa première ligne de base.
+                        // Seuls la case et le texte s'enfoncent pendant l'appui (#110), depuis leur bord de début,
+                        // comme la marque d'auteur reste en place. Le texte donne à ce bloc sa première ligne de
+                        // base.
                         Row(
                             modifier =
                                 firstLineText()
