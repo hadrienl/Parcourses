@@ -158,9 +158,10 @@ struct ListDetailView: View {
     .task {
       model.load()
       inputIsFocused = model.isEmpty && !model.isMissing && model.access.capabilities.canEditItems
-      await dictationCenter?.refresh()
       await model.refreshRecipes()
     }
+    // À part : l'interrogation du moteur de dictée ne doit pas retarder les recettes.
+    .task { await dictationCenter?.refresh() }
     // Liste passée en lecture seule ou retirée pendant l'écoute : le panneau se ferme, rien n'est ajouté.
     .onChange(of: model.access.capabilities.canEditItems && !model.isMissing && !model.wasRemoved) { _, editable in
       if !editable { dictation?.cancel() }
@@ -602,13 +603,23 @@ struct ListDetailView: View {
         // Champ vide : le micro, à la place du « + », qui ne servirait à rien (#166, §7.1). Même place, même taille.
         if showsMicrophone {
           Button(action: startDictation) {
-            Label(DictationButton.label, systemImage: "mic")
+            // La boîte du « + », micro ajusté dedans : le pictogramme du micro est plus haut et, en AX5, le dock
+            // grandissait de 15 pt, puis rétrécissait dès la première lettre tapée (ligne cachée sous le dock).
+            Label("Ajouter", systemImage: "plus")
               .labelStyle(.iconOnly)
               .font(.title3.weight(.bold))
+              .hidden()
+              .overlay {
+                Image(systemName: "mic")
+                  .resizable()
+                  .scaledToFit()
+                  .fontWeight(.bold)
+              }
               .frame(minWidth: 44)
               .touchTarget()
           }
           .prominentButton(size: .dock, compact: true)
+          .accessibilityLabel(DictationButton.label)
           .accessibilityHint(DictationButton.hint)
           .accessibilityIdentifier("dictate")
         } else {
