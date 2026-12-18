@@ -18,6 +18,7 @@ import fr.parcourses.core.data.sync.AccountKind
 import fr.parcourses.core.database.ParcoursesDatabaseFactory
 import fr.parcourses.core.network.RemoteGateway
 import fr.parcourses.core.network.StoredSessionAccount
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
@@ -119,6 +120,17 @@ class MenusJourneyApp : ParcoursesApp() {
 internal class MenusServer : RemoteGateway by unreachable() {
     private val account = Uuid.random()
 
+    /** Demandes reçues, dans l'ordre, avec leurs arguments. */
+    val requests = mutableListOf<Pair<String, JsonObject>>()
+
+    /** Demandes retenues jusqu'à ce que leur porte s'ouvre. */
+    val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
+
+    /** Réponses propres à une demande ; sinon un objet vide. */
+    val answers = mutableMapOf<String, JsonObject>()
+
+    override val menusEndpoint = "https://mcp.exemple.test/menus"
+
     override suspend fun ensureSession(captchaToken: String?): Uuid = account
 
     override suspend fun currentAccountId(): Uuid = account
@@ -132,11 +144,11 @@ internal class MenusServer : RemoteGateway by unreachable() {
     override suspend fun menusRequest(
         action: String,
         arguments: JsonObject,
-    ): JsonObject =
-        when (action) {
-            "snapshot" -> snapshot
-            else -> buildJsonObject {}
-        }
+    ): JsonObject {
+        requests += action to arguments
+        gates[action]?.await()
+        return if (action == "snapshot") snapshot else answers[action] ?: buildJsonObject {}
+    }
 
     private val snapshot =
         buildJsonObject {

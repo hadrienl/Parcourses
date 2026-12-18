@@ -1,12 +1,15 @@
 package fr.parcourses.app
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import android.content.Intent
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -15,7 +18,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.model.MenuBatch
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +37,7 @@ import java.time.LocalDate
 internal fun MenuDialogs(
     state: MenusState,
     week: LocalDate,
+    today: LocalDate = LocalDate.now(),
     openList: (String) -> Unit,
 ) {
     // Portée de l'écran, pas celle du dialogue : confirmer ferme le dialogue, ce qui annulerait l'envoi.
@@ -35,7 +45,7 @@ internal fun MenuDialogs(
     when (state.dialog) {
         "create" -> MenuCreate(state)
         "share" -> MenuShare(state)
-        "period" -> MenuPeriod(state, week, openList)
+        "period" -> MenuPeriod(state, maxOf(week, today), openList)
         "agents" -> MenuAgents(state)
     }
     state.completing?.let { MenuCompletion(state, it, scope) }
@@ -139,41 +149,44 @@ private fun MenuShare(state: MenusState) {
 @Composable
 private fun MenuPeriod(
     state: MenusState,
-    week: LocalDate,
+    start: LocalDate,
     openList: (String) -> Unit,
 ) {
+    // Jours gardés en texte ISO : enregistrables tels quels, relus à la rotation.
     var from by rememberSaveable {
         mutableStateOf(
             state.selected
                 ?.text("suggested_start")
                 .orEmpty()
-                .ifBlank { maxOf(week, LocalDate.now()).toString() },
+                .ifBlank { start.toString() },
         )
     }
     var until by rememberSaveable {
         mutableStateOf(LocalDate.parse(from).plusDays(MENU_WEEK_DAYS).toString())
     }
+    val start = LocalDate.parse(from)
+    val end = LocalDate.parse(until)
     val scope = rememberCoroutineScope()
     MarketModal {
         AlertDialog(
             onDismissRequest = { state.dialog = null },
             title = { Text("Faire les courses") },
-            text = { MenuPeriodFields(from, { from = it }, until, { until = it }) },
+            text = {
+                MenuPeriodFields(
+                    start,
+                    { day ->
+                        from = day.toString()
+                        until = MenuPeriodRules.clampUntil(day, end).toString()
+                    },
+                    end,
+                    { until = it.toString() },
+                )
+            },
             confirmButton = {
                 TextButton(
                     enabled = !state.busy,
                     onClick = {
                         scope.launch {
-                            val valid =
-                                runCatching {
-                                    val a = LocalDate.parse(from)
-                                    val b = LocalDate.parse(until)
-                                    !b.isBefore(a) && b <= a.plusDays(MENU_PERIOD_LIMIT)
-                                }.getOrDefault(false)
-                            if (!valid) {
-                                state.error = "Choisissez une période valide de 32 jours maximum."
-                                return@launch
-                            }
                             state
                                 .action(
                                     "shopping_generate",
@@ -189,6 +202,7 @@ private fun MenuPeriod(
                                 }
                         }
                     },
+                    modifier = Modifier.testTag(TAG_PERIOD_CREATE),
                 ) {
                     Text("Créer la liste")
                 }
@@ -209,7 +223,8 @@ private fun MenuAgents(state: MenusState) {
                 LazyColumn {
                     item {
                         Text(
-                            "Connectez votre agent à Parcourses puis choisissez les calendriers à autoriser.",
+                            "Ajoutez le connecteur MCP Parcourses dans votre agent, puis choisissez les calendriers " +
+                                "à autoriser lors de la connexion.",
                         )
                         MenuEndpoint(state.endpoint)
                     }
@@ -287,22 +302,22 @@ private fun MenuCancel(state: MenusState) {
     TextButton(onClick = { state.dialog = null }) { Text("Annuler") }
 }
 
+/** Adresse MCP, sélectionnable, puis copiée ou partagée comme le `ShareLink` d'iOS (#226, écart 9). */
 @Composable
 private fun MenuEndpoint(endpoint: String?) {
     val context = LocalContext.current
     endpoint?.let { value ->
-        Text(value)
+        SelectionContainer(Modifier.testTag(TAG_AGENTS_ENDPOINT)) { Text(value) }
         TextButton(
             onClick = {
-                val clipboard =
-                    context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                        as android.content.ClipboardManager
-                clipboard.setPrimaryClip(
-                    android.content.ClipData.newPlainText("MCP Parcourses", value),
-                )
+                val send =
+                    Intent(Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, value)
+                context.startActivity(Intent.createChooser(send, "Adresse MCP Parcourses"))
             },
         ) {
-            Text("Copier l’adresse MCP")
+            Text("Copier ou partager l’adresse MCP")
         }
     }
 }
@@ -314,10 +329,30 @@ private fun MenuSharingFields(
     viewer: Boolean,
     onViewer: (Boolean) -> Unit,
 ) {
-    OutlinedTextField(value = email, onValueChange = onEmail, label = { Text("Adresse e-mail") })
-    Row {
-        Checkbox(checked = viewer, onCheckedChange = onViewer)
-        Text("Lecture seule")
+    // Comme iOS : clavier d'adresse, sans majuscule automatique (#226, écart 8).
+    OutlinedTextField(
+        value = email,
+        onValueChange = onEmail,
+        label = { Text("Adresse e-mail") },
+        singleLine = true,
+        keyboardOptions =
+            KeyboardOptions(
+                capitalization = KeyboardCapitalization.None,
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Email,
+            ),
+        modifier = Modifier.testTag(TAG_SHARE_EMAIL),
+    )
+    // « Rôle » : Éditeur ou Lecteur, comme le `Picker` d'iOS ; chaque choix porte son nom.
+    Text("Rôle", modifier = Modifier.semantics { heading() })
+    SingleChoiceSegmentedButtonRow {
+        listOf(false to "Éditeur", true to "Lecteur").forEachIndexed { index, (isViewer, label) ->
+            SegmentedButton(
+                selected = viewer == isViewer,
+                onClick = { onViewer(isViewer) },
+                shape = SegmentedButtonDefaults.itemShape(index, count = 2),
+            ) { Text(label) }
+        }
     }
     Text(
         "L’invitation apparaîtra dans les menus de cette personne " +
@@ -325,23 +360,6 @@ private fun MenuSharingFields(
     )
 }
 
-@Composable
-private fun MenuPeriodFields(
-    from: String,
-    onFrom: (String) -> Unit,
-    until: String,
-    onUntil: (String) -> Unit,
-) {
-    Column {
-        OutlinedTextField(value = from, onValueChange = onFrom, label = { Text("Du · AAAA-MM-JJ") })
-        OutlinedTextField(
-            value = until,
-            onValueChange = onUntil,
-            label = { Text("Au inclus · AAAA-MM-JJ") },
-        )
-        Text(
-            "La liste sera partagée avec les membres du calendrier. " +
-                "Les changements ultérieurs des menus ne modifieront pas cette liste.",
-        )
-    }
-}
+internal const val TAG_PERIOD_CREATE = "menusPeriodCreate"
+internal const val TAG_SHARE_EMAIL = "menusShareEmail"
+internal const val TAG_AGENTS_ENDPOINT = "menusAgentsEndpoint"

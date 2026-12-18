@@ -404,8 +404,19 @@ internal class MenusState(
 
     suspend fun show(kind: String) {
         when (kind) {
-            "share" -> members = action("sharing")?.rows("members").orEmpty()
-            "agents" -> grants = action("agent_grants")?.rows("grants").orEmpty()
+            "share" -> {
+                members = action("sharing")?.rows("members").orEmpty()
+            }
+
+            // Comme iOS : la feuille des agents s'ouvre tout de suite, sur l'adresse ; les agents suivent (#226, écart 9).
+            "agents" -> {
+                grants = emptyList()
+                dialog = kind
+                val read = action("agent_grants")?.rows("grants")
+                // Écran quitté ou feuille fermée pendant la demande : rien à montrer.
+                if (read != null && dialog == kind) grants = read
+                return
+            }
         }
         // Écran quitté pendant la demande : le dialogue s'ouvrirait tout seul à la visite suivante.
         currentCoroutineContext().ensureActive()
