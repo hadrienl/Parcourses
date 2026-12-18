@@ -40,17 +40,17 @@ nonisolated final class ItemEditUITests: ParcoursesUITestCase {
     // L'astuce a servi : elle ne revient plus.
     XCTAssertFalse(app.staticTexts[tip].exists)
 
-    // Saisie sur l'article existant : sa quantité change, pas de doublon.
+    // Saisie sur l'article existant, même unité (#166) : sa quantité change, pas de doublon.
     entry.tap()
-    type("lait x3\n", into: entry, app)
-    XCTAssertTrue(row(app, "lait, 3", "non coché").waitForExistence(timeout: 15))
+    type("3 kg lait\n", into: entry, app)
+    XCTAssertTrue(row(app, "lait, 3 kg", "non coché").waitForExistence(timeout: 15))
     XCTAssertFalse(row(app, "lait, 2 kg", "non coché").exists)
     XCTAssertFalse(row(app, "lait", "non coché").exists)
     capture(app, "3-saisie-sur-un-article-existant")
 
     // Toucher coche toujours.
-    row(app, "lait, 3", "non coché").tap()
-    XCTAssertTrue(row(app, "lait, 3", "coché").waitForExistence(timeout: 15))
+    row(app, "lait, 3 kg", "non coché").tap()
+    XCTAssertTrue(row(app, "lait, 3 kg", "coché").waitForExistence(timeout: 15))
   }
 
   /// Libellé long, quantité longue, les deux (#110) : seul le libellé se replie, la quantité reste à droite sur sa
