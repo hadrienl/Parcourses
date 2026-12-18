@@ -1,5 +1,6 @@
 package fr.parcourses.app
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -7,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -44,7 +46,9 @@ internal fun MenusRoute(
     navigation: MenusNavigation,
 ) {
     val today = menusToday(state, signedOut)
-    DisposableEffect(state) { onDispose { state.left() } }
+    val activity = LocalActivity.current
+    // Écran quitté, et non activité recréée par une rotation : le dialogue ouvert et sa saisie restent alors.
+    DisposableEffect(state) { onDispose { if (activity?.isChangingConfigurations != true) state.left() } }
     val scope = rememberCoroutineScope()
     // Semaine affichée : gardée sous la vue jour et à la rotation.
     var shown by rememberSaveable { mutableStateOf(week) }
@@ -75,7 +79,7 @@ internal fun MenusRoute(
         ),
         chrome,
     )
-    MenuDialogs(state, start, navigation.onOpenList)
+    MenuDialogs(state, start, openList = navigation.onOpenList)
 }
 
 /** Vue d'un jour des menus, posée sur sa semaine. */
@@ -157,7 +161,9 @@ internal fun rememberMenusState(
     prepareList: suspend (String) -> Unit,
 ): MenusState {
     val context = LocalContext.current
-    return remember(gateway, emailAccount, switches) {
+    // Gardé à travers une recréation de l'activité (rotation) : calendrier choisi, dialogue ouvert, membres et agents
+    // lus (#226, écarts 7 et 12). Rien ici ne tient l'activité : seulement l'application et ses préférences.
+    return retain(gateway, emailAccount, switches) {
         val app = context.applicationContext
         val density = Density(app)
         MenusState(

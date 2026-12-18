@@ -25,6 +25,9 @@ class SharedShoppingTest : ShoppingTest() {
     private val notices = MutableStateFlow<List<AccessChange>>(emptyList())
     private val live = RecordingSink()
 
+    /** Lectures des participants par le modèle. */
+    private var participantReads = 0
+
     private fun sharedModel(listId: String) =
         tracked {
             ShoppingViewModel(
@@ -39,6 +42,7 @@ class SharedShoppingTest : ShoppingTest() {
                         analyzer = analyzer,
                         cache = GraphSnapshotCache(graphs, gateway, clock),
                         participants = { id ->
+                            participantReads++
                             listOf(
                                 ListParticipantEntity(id, OWNER, "Hadrien", ListRole.Owner, isMe = true),
                                 ListParticipantEntity(id, LEA, "Léa", ListRole.Editor, isMe = false),
@@ -108,6 +112,22 @@ class SharedShoppingTest : ShoppingTest() {
             notices.value = listOf(AccessChange.Removed(listId, "Courses"))
             runCurrent()
             assertEquals(AccessEnd.Removed, model.uiState.value.accessEnd)
+        }
+
+    /** Accès déjà perdu : une liste qui change encore ne fait plus relire les participants (relecture de #278). */
+    @Test
+    fun aListChangedAfterTheAccessIsLostIsNotReadAgain() =
+        runTest(main) {
+            val (listId, _) = newList(Triple("lait", "dairy", null))
+            val model = sharedModel(listId)
+            started(model)
+            db.lists().setRole(listId, ListRole.Viewer)
+            runCurrent()
+            assertEquals(AccessEnd.ReadOnly("Hadrien"), model.uiState.value.accessEnd)
+            val reads = participantReads
+            db.lists().rename(listId, "Courses du samedi", clock())
+            runCurrent()
+            assertEquals(reads, participantReads)
         }
 
     @Test

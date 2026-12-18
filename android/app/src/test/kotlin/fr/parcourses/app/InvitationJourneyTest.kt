@@ -272,7 +272,7 @@ class InvitationJourneyApp : ParcoursesApp() {
 }
 
 /** Sous Robolectric, le réseau actif n'annonce aucun accès à Internet. */
-private fun Application.goOnline() {
+internal fun Application.goOnline() {
     val manager = getSystemService(ConnectivityManager::class.java)
     val capabilities = ShadowNetworkCapabilities.newInstance()
     shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -326,7 +326,7 @@ internal class InvitationServer : RemoteGateway by unreachable() {
 }
 
 /** Chaque appel échoue faute de réseau, par sa continuation : levée par le proxy, l'erreur serait enveloppée. */
-private fun unreachable(): RemoteGateway =
+internal fun unreachable(): RemoteGateway =
     java.lang.reflect.Proxy.newProxyInstance(
         RemoteGateway::class.java.classLoader,
         arrayOf(RemoteGateway::class.java),

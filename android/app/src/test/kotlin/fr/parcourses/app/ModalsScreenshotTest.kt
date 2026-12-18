@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -18,6 +19,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
@@ -65,6 +67,29 @@ class ModalsScreenshotTest {
     @Test
     @Config(fontScale = 2f)
     fun newListLarge() = newList("modal-new-list-200")
+
+    /** « Faire les courses » (#226, écart 6) : dates au calendrier, texte d'iOS ; sans champ de texte, elle se pose. */
+    private fun period(
+        name: String,
+        dark: Boolean = false,
+    ) {
+        val state =
+            MenusState(null, ApplicationProvider.getApplicationContext<Application>().getSharedPreferences("p", 0), {})
+        state.dialog = "period"
+        val monday = LocalDate.of(2026, 12, 14)
+        rule.setContent { ParcoursesTheme(darkTheme = dark) { MenuDialogs(state, monday, today = monday) {} } }
+        captureScreenRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
+    }
+
+    @Test
+    fun periodLight() = period("modal-menus-period-light")
+
+    @Test
+    fun periodDark() = period("modal-menus-period-dark", dark = true)
+
+    @Test
+    @Config(fontScale = 2f)
+    fun periodLarge() = period("modal-menus-period-200")
 
     private val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f))
 

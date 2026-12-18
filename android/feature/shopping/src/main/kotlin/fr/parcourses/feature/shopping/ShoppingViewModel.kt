@@ -228,7 +228,8 @@ class ShoppingViewModel(
             deps.rolesReady()
             listIdFlow
                 .flatMapLatest { deps.lists.observeList(it) }
-                .collect { list -> if (list?.role == ListRole.Viewer) loseAccess(readOnly()) }
+                // Accès déjà perdu : pas de nouvelle lecture des participants à chaque émission de la liste.
+                .collect { list -> if (list?.role == ListRole.Viewer && !accessLost) loseAccess(readOnly()) }
         }
     }
 
