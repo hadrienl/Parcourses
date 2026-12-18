@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,6 +27,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -134,6 +136,35 @@ class MenusDialogsTest {
         rule.waitUntil(5_000) {
             rule.onAllNodesWithText("Aucun agent connecté pour l’instant.").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Test
+    fun codexPersonalTokenDefaultsToReadOnlyAndNinetyDays() {
+        server.snapshotCalendars = listOf(Triple("c1", "Maison", null))
+        val state = state()
+        runBlocking { state.reload() }
+        server.answers["token_create"] = buildJsonObject { put("token", "pcs_" + "a".repeat(43)) }
+        rule.setContent { MenuDialogs(state, week) {} }
+        runBlocking { state.show("agents") }
+        rule.onNodeWithTag(AgentClient.Codex.testTag).performClick()
+        rule.onNodeWithTag("agentsCreateToken").performClick()
+        rule.onNodeWithTag("agentsTokenSubmit").performScrollTo().performClick()
+        rule.waitUntil(5_000) { server.requests.any { it.first == "token_create" } }
+        val args = sent("token_create")
+        assertEquals("90", args.text("days"))
+        assertEquals(false, args.rows("calendars").single().flag("writable"))
+        rule.onNodeWithText("Copier le jeton").performScrollTo().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Copié").fetchSemanticsNodes().isNotEmpty() }
+        val clip =
+            ApplicationProvider
+                .getApplicationContext<Application>()
+                .getSystemService(ClipboardManager::class.java)
+                .primaryClip
+        assertEquals("pcs_" + "a".repeat(43), clip?.getItemAt(0)?.text.toString())
+        assertEquals(true, clip?.description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE"))
+        rule.onNodeWithText("Retour").performClick()
+        rule.onNodeWithTag("agentsCreateToken").performClick()
+        rule.onNodeWithText("Copier le jeton").assertDoesNotExist()
     }
 
     /** Codex : une seule commande, copiée avec une confirmation ; « Retour » ramène à la liste. */

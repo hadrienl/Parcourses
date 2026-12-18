@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -52,16 +53,39 @@ internal fun AgentsDialog(state: MenusState) {
     LaunchedEffect(state) { state.loadGrants() }
     val endpoint = state.endpoint
     val client = state.agentClient?.takeIf { endpoint != null }
+    val scope = rememberCoroutineScope()
+    var tokenPage by remember(client) { mutableStateOf(false) }
+    var tokenCreated by remember(client, tokenPage) { mutableStateOf(false) }
     MarketModal {
         AlertDialog(
-            onDismissRequest = { if (client != null) state.agentClient = null else state.dialog = null },
-            title = { Text(client?.title ?: "Agents autorisés") },
+            onDismissRequest = {
+                if (tokenPage) {
+                    tokenPage = false
+                } else if (client != null) {
+                    state.agentClient = null
+                } else {
+                    state.dialog = null
+                }
+            },
+            title = {
+                Text(
+                    when {
+                        tokenCreated -> "Jeton créé"
+                        tokenPage -> "Créer un jeton"
+                        else -> client?.title ?: "Agents autorisés"
+                    },
+                )
+            },
             text = {
                 // Dix lignes au plus : une colonne défilante, toutes composées (une liste paresseuse laisserait les
                 // agents connectés hors de l'arbre tant qu'ils ne sont pas à l'écran).
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (client != null && endpoint != null) {
-                        AgentSteps(client, endpoint)
+                        if (tokenPage) {
+                            AgentTokenDetail(client, endpoint, state) { tokenCreated = true }
+                        } else {
+                            AgentSteps(client, endpoint) { tokenPage = true }
+                        }
                     } else {
                         AgentList(state)
                     }
@@ -70,7 +94,16 @@ internal fun AgentsDialog(state: MenusState) {
             confirmButton = { TextButton(onClick = { state.dialog = null }) { Text("Fermer") } },
             dismissButton =
                 if (client != null) {
-                    { TextButton(onClick = { state.agentClient = null }) { Text("Retour") } }
+                    {
+                        TextButton(onClick = {
+                            if (tokenPage) {
+                                tokenPage = false
+                                scope.launch { state.loadGrants() }
+                            } else {
+                                state.agentClient = null
+                            }
+                        }) { Text("Retour") }
+                    }
                 } else {
                     null
                 },
@@ -98,6 +131,12 @@ private fun AgentList(state: MenusState) {
     val scope = rememberCoroutineScope()
     state.grants.distinctBy { it.text("client_id") }.forEach { grant ->
         Text(grant.text("client_name").ifBlank { "Agent" })
+        if (grant.text("kind") == "token") {
+            AgentNote("Jeton ${grant.text("hint")}")
+            AgentNote(if (grant.flag("expired")) "Expiré" else "Expire le ${agentDate(grant.text("expires_at"))}")
+            val lastUsed = grant.text("last_used_at")
+            AgentNote(if (lastUsed.isBlank()) "Jamais utilisé" else "Dernière utilisation le ${agentDate(lastUsed)}")
+        }
         TextButton(
             onClick = {
                 scope.launch {
@@ -115,6 +154,7 @@ private fun AgentList(state: MenusState) {
 private fun AgentSteps(
     client: AgentClient,
     endpoint: String,
+    createToken: () -> Unit,
 ) {
     when (client) {
         AgentClient.Claude -> {
@@ -128,6 +168,7 @@ private fun AgentSteps(
                 Text("Ajouter à Claude")
             }
             ShareButton("Envoyer le lien vers mon ordinateur", url)
+            TokenLink("Utiliser un jeton à la place", createToken)
             AgentNote(
                 "Claude Team ou Enterprise : demandez à un propriétaire de l’organisation d’ajouter le " +
                     "connecteur, puis connectez-vous.",
@@ -135,6 +176,9 @@ private fun AgentSteps(
         }
 
         AgentClient.Codex -> {
+            AgentHeading("Avec un jeton (recommandé)")
+            TokenLink("Créer un jeton", createToken)
+            AgentHeading("Avec le navigateur")
             val command = AgentConnection.codexCommand(endpoint)
             Text("Dans un terminal, sur la machine où tourne Codex (CLI, app ou extension) :")
             Code(command, TAG_AGENTS_CODEX_COMMAND)
@@ -162,12 +206,21 @@ private fun AgentSteps(
         AgentClient.Other -> {
             Text("Ajoutez cette adresse comme serveur MCP distant, avec une connexion OAuth.")
             Address(endpoint)
+            TokenLink("Créer un jeton", createToken)
         }
     }
 }
 
 @Composable
-private fun AgentHeading(text: String) {
+private fun TokenLink(
+    label: String,
+    action: () -> Unit,
+) {
+    TextButton(onClick = action, modifier = Modifier.testTag("agentsCreateToken")) { Text(label) }
+}
+
+@Composable
+internal fun AgentHeading(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
@@ -177,7 +230,7 @@ private fun AgentHeading(text: String) {
 }
 
 @Composable
-private fun AgentNote(text: String) {
+internal fun AgentNote(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall)
 }
 
@@ -236,7 +289,7 @@ private fun CopyButton(
 
 /** Feuille de partage d'Android, comme le `ShareLink` d'iOS. */
 @Composable
-private fun ShareButton(
+internal fun ShareButton(
     label: String,
     text: String,
 ) {
