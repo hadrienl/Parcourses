@@ -18,6 +18,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -37,6 +38,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import fr.parcourses.core.designsystem.DishPhotos
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenButton
@@ -186,7 +190,10 @@ private fun rememberRestart(
     }
 }
 
-/** Jour du plat, « Recommencer » et « Fermer ». Le nom de la recette est dans l'en-tête, sous sa vignette. */
+/**
+ * Nom de la recette en titre, jour du plat en sous-titre (#226, écart 14 : le titre de barre d'iOS), puis
+ * « Recommencer » et « Fermer ». Le nom reste en vue quand l'en-tête a défilé.
+ */
 @Composable
 private fun CookingTopBar(
     recipe: RecipeView,
@@ -199,15 +206,21 @@ private fun CookingTopBar(
         Modifier.fillMaxWidth().padding(start = TicketDimens.spaceM, end = TicketDimens.spaceXs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        val day =
             recipe.date
                 ?.format(DateTimeFormatter.ofPattern("EEEE d MMM", Locale.FRENCH))
                 ?.replaceFirstChar { it.titlecase(Locale.FRENCH) }
-                .orEmpty(),
-            style = Kitchen.Type.meta,
-            color = Kitchen.colors.inkMuted,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f).padding(vertical = TicketDimens.spaceXs).testTag(TAG_RECIPE_BAR_TITLE)) {
+            Text(
+                recipe.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = Kitchen.colors.ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            day?.let { Text(it, style = Kitchen.Type.meta, color = Kitchen.colors.inkMuted) }
+        }
         Box {
             IconButton(onClick = { menu = true }, modifier = Modifier.testTag(TAG_RECIPE_MORE)) {
                 Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.recipe_more))
@@ -358,3 +371,5 @@ private fun RecipeEnd(
         modifier = Modifier.fillMaxWidth(),
     )
 }
+
+internal const val TAG_RECIPE_BAR_TITLE = "recipeBarTitle"

@@ -5,10 +5,14 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,19 +24,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import fr.parcourses.core.designsystem.MarketModal
+import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.TicketDimens
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -109,11 +121,18 @@ internal fun stepAlertsEnabled(): Boolean {
     return enabled
 }
 
-/** Minuteurs arrêtés par une modification du calendrier (#229) : annoncés par-dessus l'écran ouvert. */
+/**
+ * Minuteurs arrêtés par une modification du calendrier (#229) : bandeau en tête de l'écran ouvert (onglets ou recette)
+ * jusqu'à « OK », comme `StoppedTimersBanner` d'iOS (#226, écart 13) ; il pousse le contenu au lieu de le bloquer.
+ */
 @Composable
-internal fun StoppedTimersDialog(state: MenusState) {
+internal fun StoppedTimersBanner(
+    state: MenusState,
+    modifier: Modifier = Modifier,
+) {
     val stopped = state.stoppedTimers
     if (stopped.isEmpty()) return
+    val colors = Kitchen.colors
     val lines =
         stopped.map {
             stringResource(
@@ -122,19 +141,43 @@ internal fun StoppedTimersDialog(state: MenusState) {
                 it.stepNumber,
             )
         }
-    MarketModal {
-        AlertDialog(
-            onDismissRequest = { state.stoppedTimers = emptyList() },
-            title = { Text(pluralStringResource(R.plurals.recipe_timer_stopped_title, stopped.size)) },
-            text = { Text(lines.joinToString("\n")) },
-            confirmButton = {
-                TextButton(onClick = { state.stoppedTimers = emptyList() }) {
-                    Text(stringResource(R.string.recipe_timer_stopped_ok))
-                }
-            },
-        )
+    Row(
+        modifier
+            .padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(BANNER_RADIUS))
+            .background(colors.card)
+            .border(1.dp, colors.divider, RoundedCornerShape(BANNER_RADIUS))
+            .padding(start = TicketDimens.spaceM, top = TicketDimens.spaceS, bottom = TicketDimens.spaceS)
+            .testTag(TAG_TIMERS_STOPPED),
+        verticalAlignment = Alignment.Top,
+    ) {
+        // Titre et lignes lus d'un trait, et annoncés à l'arrivée du bandeau (région polie).
+        Column(
+            Modifier
+                .weight(1f)
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        ) {
+            Text(
+                pluralStringResource(R.plurals.recipe_timer_stopped_title, stopped.size),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.ink,
+                modifier = Modifier.semantics { heading() },
+            )
+            lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.ink) }
+        }
+        TextButton(
+            onClick = { state.stoppedTimers = emptyList() },
+            modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_TIMERS_STOPPED_OK),
+        ) {
+            Text(stringResource(R.string.recipe_timer_stopped_ok), fontWeight = FontWeight.Bold)
+        }
     }
 }
+
+private val BANNER_RADIUS = 14.dp
+internal const val TAG_TIMERS_STOPPED = "recipeTimerStopped"
+internal const val TAG_TIMERS_STOPPED_OK = "recipeTimerStoppedOk"
 
 @Composable
 internal fun RecipeTimerNotificationControls(timers: Collection<RecipeStepTimer>) {

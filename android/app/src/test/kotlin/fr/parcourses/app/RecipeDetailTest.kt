@@ -22,8 +22,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -118,6 +120,19 @@ class RecipeDetailTest {
         rule
             .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
             .performScrollToNode(hasTestTag(tag))
+    }
+
+    /** Écart 14 : nom de la recette en titre de la barre, jour en sous-titre, comme le titre de barre d'iOS. */
+    @Test
+    fun theBarNamesTheRecipeAndItsDay() {
+        show()
+        rule
+            .onNode(hasTestTag(TAG_RECIPE_BAR_TITLE))
+            .assert(hasAnyDescendant(hasText("Spaghetti bolognaise")))
+            .assert(hasAnyDescendant(hasText("Jeudi 10 déc.")))
+        // Défilée jusqu'aux étapes : l'en-tête est parti, la barre garde le nom.
+        step(3)
+        rule.onNode(hasTestTag(TAG_RECIPE_BAR_TITLE)).assert(hasAnyDescendant(hasText("Spaghetti bolognaise")))
     }
 
     private fun reopen() {

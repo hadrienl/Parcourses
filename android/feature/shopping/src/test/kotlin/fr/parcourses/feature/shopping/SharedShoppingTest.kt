@@ -80,6 +80,47 @@ class SharedShoppingTest : ShoppingTest() {
             assertNull(state.undo)
         }
 
+    /** Écart 10 : la coche et la remise de Léa sont annoncées, comme sur iOS ; les miennes ne le sont pas. */
+    @Test
+    fun whatAnotherMemberTookOrGaveBackIsAnnounced() =
+        runTest(main) {
+            val (listId, items) = newList(Triple("lait", "dairy", null), Triple("pain", "bakery", null))
+            val model = sharedModel(listId)
+            started(model)
+            val (milk, bread) = items
+
+            db.items().upsert(checkNotNull(db.items().get(milk.id)).copy(checkedAt = clock(), updatedBy = LEA))
+            runCurrent()
+            assertEquals(
+                RemoteAnnouncement(1, listOf("Léa" to "lait"), emptyList(), remaining = 1),
+                model.uiState.value.remote
+                    ?.copy(seq = 1),
+            )
+            after(SETTLE_MS)
+
+            db.items().upsert(checkNotNull(db.items().get(milk.id)).copy(checkedAt = null, updatedBy = LEA))
+            runCurrent()
+            assertEquals(
+                listOf("Léa" to "lait"),
+                model.uiState.value.remote
+                    ?.returned,
+            )
+            assertEquals(
+                emptyList<Pair<String, String>>(),
+                model.uiState.value.remote
+                    ?.checked,
+            )
+            val seq = checkNotNull(model.uiState.value.remote).seq
+            model.announcementShown(seq)
+            assertNull(model.uiState.value.remote)
+            after(SETTLE_MS)
+
+            // Ma propre coche venue d'un autre appareil : rien à annoncer.
+            db.items().upsert(checkNotNull(db.items().get(bread.id)).copy(checkedAt = clock(), updatedBy = OWNER))
+            runCurrent()
+            assertNull(model.uiState.value.remote)
+        }
+
     @Test
     fun myOwnCheckCarriesNoInitial() =
         runTest(main) {

@@ -4,39 +4,27 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxState
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -45,13 +33,16 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.AvatarSize
 import fr.parcourses.core.designsystem.Bead
 import fr.parcourses.core.designsystem.ItemLine
 import fr.parcourses.core.designsystem.MemberAvatar
+import fr.parcourses.core.designsystem.NotFoundSwipe
 import fr.parcourses.core.designsystem.RowLane
+import fr.parcourses.core.designsystem.SwipeAction
+import fr.parcourses.core.designsystem.SwipeLane
+import fr.parcourses.core.designsystem.SwipeLanes
 import fr.parcourses.core.designsystem.ThreadBead
 import fr.parcourses.core.designsystem.ThreadGutter
 import fr.parcourses.core.designsystem.ThreadLayout
@@ -61,39 +52,31 @@ import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.lanePress
 import fr.parcourses.core.designsystem.type
 import fr.parcourses.feature.shopping.recipes.RecipeMenu
-import fr.parcourses.feature.shopping.recipes.RowMenu
-import fr.parcourses.feature.shopping.recipes.RowMenuItem
 import fr.parcourses.feature.shopping.recipes.RowStatus
 import fr.parcourses.feature.shopping.recipes.rowMenu
-import kotlinx.coroutines.flow.distinctUntilChanged
 import fr.parcourses.core.designsystem.R as DesignR
 
-/** Signale le début et la fin d'un balayage horizontal ; une ligne retirée en plein geste le termine. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Lignes balayables du mode courses : une seule ouverte à la fois, fournies par l'écran. */
+internal val LocalShoppingLanes = staticCompositionLocalOf { SwipeLanes() }
+
+/** « Pas trouvé », révélé par le balayage vers le début de ligne, balayage complet permis (comme `RowLane` d'iOS). */
 @Composable
-private fun SwipeTracker(
-    state: SwipeToDismissBoxState,
-    onSwiping: (Boolean) -> Unit,
-) {
-    val current by rememberUpdatedState(onSwiping)
-    var swiping by remember { mutableStateOf(false) }
-    LaunchedEffect(state) {
-        snapshotFlow { state.dismissDirection != SwipeToDismissBoxValue.Settled }
-            .distinctUntilChanged()
-            .collect {
-                swiping = it
-                current(it)
-            }
-    }
-    DisposableEffect(state) { onDispose { if (swiping) current(false) } }
-}
+private fun notFoundAction(onNotFound: () -> Unit) =
+    SwipeAction(
+        label = stringResource(R.string.shopping_action_not_found),
+        icon = ImageVector.vectorResource(R.drawable.ic_lane_not_found),
+        tint = NotFoundSwipe,
+        onTint = Color.White,
+        fullSwipe = true,
+        perform = onNotFound,
+    )
 
 /**
  * Une ligne. Action par défaut : « Cocher » (ou « Décocher » si la ligne l'est déjà). Actions personnalisées pour
  * TalkBack : « Décocher » sur une ligne cochée, « Pas trouvé » et « Modifier la quantité » sur une ligne à prendre ; le
- * balayage n'est jamais la seule voie. Le balayage : à droite coche, à gauche signale introuvable.
+ * balayage n'est jamais la seule voie. Le balayage, comme iOS (#226) : vers le début de ligne seulement, il révèle
+ * « Pas trouvé » ; au-delà de 60 % de la ligne, l'action part au relâcher. Une ligne cochée ne se balaie pas.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ItemRow(
     row: ShoppingRow,
@@ -101,36 +84,7 @@ internal fun ItemRow(
     actions: ShoppingActions,
     modifier: Modifier = Modifier,
     recipes: RecipeMenu = RecipeMenu.None,
-) {
-    // L'état du balayage survit aux recompositions : sans cela, il agirait sur la ligne d'avant (cochée entre-temps).
-    val current by rememberUpdatedState(row)
-    val swipe =
-        rememberSwipeToDismissBoxState(
-            confirmValueChange = { value ->
-                val latest = current
-                when (value) {
-                    SwipeToDismissBoxValue.StartToEnd -> {
-                        if (!latest.isChecked) {
-                            actions.onCheckFeedback()
-                            actions.onToggle(latest)
-                        }
-                    }
-
-                    SwipeToDismissBoxValue.EndToStart -> {
-                        if (!latest.isChecked) actions.onNotFound(latest)
-                    }
-
-                    SwipeToDismissBoxValue.Settled -> {
-                        Unit
-                    }
-                }
-                // La ligne revient à sa place : c'est la liste qui change, pas le geste.
-                false
-            },
-        )
-    SwipeTracker(swipe, actions.onSwiping)
-    ItemRowContent(row, look, actions, swipe, modifier, recipes)
-}
+) = ItemRowContent(row, look, actions, modifier, recipes)
 
 /**
  * Apparence d'une ligne sur le fil : sa perle, sa clé `LazyColumn` si elle est un arrêt du fil (`null` au panier, hors
@@ -150,17 +104,17 @@ internal data class RowLook(
  * (#110), avec vibration au déclenchement ; « Quantité » ouvre le panneau de l'article, que TalkBack offre aussi en
  * action « Modifier la quantité ».
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Suppress("LongMethod") // Une ligne : gestes, menu, sémantique TalkBack et contenu se lisent ensemble.
 @Composable
 internal fun ItemRowContent(
     row: ShoppingRow,
     look: RowLook,
     actions: ShoppingActions,
-    swipe: SwipeToDismissBoxState,
     modifier: Modifier = Modifier,
     recipes: RecipeMenu = RecipeMenu.None,
 ) {
+    val lanes = LocalShoppingLanes.current
+    val swipeActions = if (row.isChecked) emptyList() else listOf(notFoundAction { actions.onNotFound(row) })
     val colors = Ticket.colors
     val checkLabel = stringResource(R.string.shopping_action_check)
     val uncheckLabel = stringResource(R.string.shopping_action_uncheck)
@@ -184,8 +138,11 @@ internal fun ItemRowContent(
                         onLongClick = if (menu.hasMenu) ({ menuOpen = true }) else null,
                         hapticFeedbackEnabled = true,
                     ) {
-                        if (row.isChecked) actions.onUncheckFeedback() else actions.onCheckFeedback()
-                        actions.onToggle(row)
+                        // Ligne ouverte ailleurs : ce toucher la referme seulement, comme sur iOS.
+                        if (!lanes.close()) {
+                            if (row.isChecked) actions.onUncheckFeedback() else actions.onCheckFeedback()
+                            actions.onToggle(row)
+                        }
                     }.semantics(mergeDescendants = true) {
                         contentDescription = row.accessibilityLabel
                         stateDescription = state
@@ -195,12 +152,7 @@ internal fun ItemRowContent(
         ) {
             ThreadGutter(look.threadKey) { ThreadBead(look.bead) }
             RowLane {
-                SwipeToDismissBox(
-                    state = swipe,
-                    enableDismissFromStartToEnd = !row.isChecked,
-                    enableDismissFromEndToStart = !row.isChecked,
-                    backgroundContent = {},
-                ) {
+                SwipeLane(row.id, lanes, swipeActions, onSwiping = actions.onSwiping) {
                     Row(
                         modifier =
                             Modifier

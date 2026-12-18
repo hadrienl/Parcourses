@@ -339,6 +339,42 @@ class ShoppingScreenTest {
         assertTrue(!title.contains(SemanticsActions.OnClick))
     }
 
+    /** Écart 10 : phrases d'iOS pour un article, plusieurs du même membre, de plusieurs membres, et une remise. */
+    @Test
+    fun anotherMembersChangesAreAnnouncedLikeIos() {
+        show(base.copy(remote = RemoteAnnouncement(5, listOf("Léa" to "lait"), emptyList(), remaining = 5)))
+        rule.waitForIdle()
+        assertEquals(listOf("Léa a pris lait. 5 restants."), announced)
+        rule.mainClock.advanceTimeBy(2_500)
+        assertEquals(listOf(5), shown)
+    }
+
+    @Test
+    fun theRemoteAnnouncementSentencesFollowIos() {
+        val texts = mutableListOf<String>()
+        rule.setContent {
+            listOf(
+                RemoteAnnouncement(1, listOf("Léa" to "lait", "Léa" to "pain"), emptyList(), remaining = 1),
+                RemoteAnnouncement(
+                    2,
+                    listOf("Léa" to "lait", "Marc" to "pain"),
+                    listOf("Léa" to "pâtes"),
+                    remaining = 0,
+                ),
+                RemoteAnnouncement(3, emptyList(), listOf("Marc" to "riz"), remaining = 3),
+            ).forEach { texts += remoteAnnouncementText(it) }
+        }
+        rule.waitForIdle()
+        assertEquals(
+            listOf(
+                "Léa a pris 2 articles. 1 restant.",
+                "2 articles pris par d’autres membres. 0 restants. Léa a remis pâtes dans la liste.",
+                "Marc a remis riz dans la liste.",
+            ),
+            texts.distinct(),
+        )
+    }
+
     @Test
     fun withoutReorderNothingIsAnnounced() {
         show()

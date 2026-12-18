@@ -58,6 +58,12 @@ data class AisleColors(
     val bio: Color,
 )
 
+/**
+ * Fond du bouton « Pas trouvé » révélé par le balayage du mode courses : le même en clair et en sombre, comme
+ * `Palette.notFoundSwipe` d'iOS ; le blanc dessus atteint 4,5:1.
+ */
+val NotFoundSwipe = Color(0xFFA3520A)
+
 val LightTicketColors =
     TicketColors(
         desk = Color(0xFFE3DCCF),

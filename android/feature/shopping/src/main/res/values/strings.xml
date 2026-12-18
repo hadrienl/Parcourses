@@ -30,6 +30,14 @@
     <string name="shopping_undo_checked">%1$s coché</string>
     <string name="shopping_undo_not_found">%1$s introuvable</string>
     <string name="shopping_reordered">Liste réordonnée. Prochain : %1$s</string>
+    <!-- Changements d'un autre membre (#226, écart 10), comme `ShoppingSession.announce` d'iOS. -->
+    <string name="shopping_remote_took">%1$s a pris %2$s.</string>
+    <string name="shopping_remote_took_many">%1$s a pris %2$d articles.</string>
+    <string name="shopping_remote_took_by_others">%1$d articles pris par d’autres membres.</string>
+    <!-- Comme iOS : « 1 restant. », sinon pluriel, zéro compris. -->
+    <string name="shopping_remote_remaining_one">1 restant.</string>
+    <string name="shopping_remote_remaining">%1$d restants.</string>
+    <string name="shopping_remote_returned">%1$s a remis %2$s dans la liste.</string>
     <string name="shopping_all_checked">Tout est coché !</string>
     <string name="shopping_input_label">Ajouter un article</string>
     <string name="shopping_input_example">ex.\u00A0: 2 lait</string>

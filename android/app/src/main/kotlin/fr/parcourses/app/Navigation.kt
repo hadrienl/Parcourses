@@ -1,10 +1,11 @@
 package fr.parcourses.app
 
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -17,20 +18,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberDecoratedNavEntries
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
-import androidx.navigation3.scene.Scene
-import androidx.navigation3.ui.NavDisplay
-import androidx.navigation3.ui.defaultPopTransitionSpec
-import androidx.navigation3.ui.defaultTransitionSpec
 import fr.parcourses.core.data.account.AccountEntry
 import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.data.sync.AccountKind
+import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.feature.lists.InvitationLinkRoute
 import fr.parcourses.feature.lists.InvitationLinkViewModel
@@ -91,8 +85,6 @@ fun ParcoursesNavHost(
     }
     RecipeStartPermissionPrompt(pending = canAskReminders && pendingReminders)
     CookingRecipe(navigation, menus)
-    // Après la recette et l'écran Menus : la dernière fenêtre ouverte passe au-dessus.
-    StoppedTimersDialog(menus)
     // Clé de session illisible : point sur la pastille du compte ; À propos propose de réinitialiser la session (#51).
     val sessionStuckFlow = remember(container) { container.sessionMaintenance?.isSessionStorageStuck ?: NotStuck }
 
@@ -458,7 +450,15 @@ fun ParcoursesNavHost(
                 ShoppingSummaryRoute(summary = key.summary, onClose = { lists.popIfTop(key.slot) })
             }
         }
-    TabsDisplay(navigation, invitations.invitations.size, onBack = { navigation.back(container) }, entries)
+    // « Minuteur arrêté » en tête, comme le `safeAreaInset` d'iOS : les écrans dessous perdent la barre d'état qu'il
+    // occupe, et ne la réservent pas une seconde fois.
+    Column {
+        KitchenTheme { StoppedTimersBanner(menus, Modifier.windowInsetsPadding(WindowInsets.statusBars)) }
+        val banner = menus.stoppedTimers.isNotEmpty()
+        Box(Modifier.weight(1f).then(if (banner) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
+            TabsDisplay(navigation, invitations.invitations.size, onBack = { navigation.back(container) }, entries)
+        }
+    }
 }
 
 /** « Vos données » (#68) : dans À propos pour un compte anonyme, dans la vue Compte pour un compte e-mail. */

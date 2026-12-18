@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -105,7 +108,7 @@ class RecipePlaceTest {
     fun theReadingPlaceStaysWhenTheCurrentStepWasAway() {
         rule.onNode(LIST).performScrollToIndex(0)
         rotate(to = LANDSCAPE)
-        rule.onNodeWithText("Gratin").assertIsDisplayed()
+        rule.onNode(HEADER_NAME).assertIsDisplayed()
         rule.onNodeWithTag(recipeStepTag(CURRENT)).assertDoesNotExist()
     }
 
@@ -135,7 +138,7 @@ class RecipePlaceTest {
         up.complete(Unit)
         rule.onNode(LIST).performScrollToIndex(0)
         rotate(to = LANDSCAPE)
-        rule.onNodeWithText("Gratin").assertIsDisplayed()
+        rule.onNode(HEADER_NAME).assertIsDisplayed()
         rule.onNodeWithTag(recipeStepTag(CURRENT)).assertDoesNotExist()
     }
 
@@ -146,3 +149,6 @@ class RecipePlaceTest {
         val LIST = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
     }
 }
+
+/** Nom de la recette dans l'en-tête de la liste, et non dans la barre, qui le garde toujours (écart 14). */
+private val HEADER_NAME = hasText("Gratin") and !hasAnyAncestor(hasTestTag(TAG_RECIPE_BAR_TITLE))
