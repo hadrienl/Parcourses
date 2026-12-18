@@ -49,6 +49,7 @@ import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.designsystem.AvatarSize
 import fr.parcourses.core.designsystem.Bead
 import fr.parcourses.core.designsystem.ItemLine
+import fr.parcourses.core.designsystem.ItemPhoto
 import fr.parcourses.core.designsystem.MemberAvatar
 import fr.parcourses.core.designsystem.RowLane
 import fr.parcourses.core.designsystem.ThreadBead
@@ -165,6 +166,7 @@ internal fun ReadOnlyItemRow(
                 Box(Modifier.size(TicketDimens.checkBox), contentAlignment = Alignment.Center) {
                     if (row.isChecked) Icon(Icons.Default.Check, contentDescription = null, tint = colors.checked)
                 }
+                ItemPhoto(row.label, row.categoryId, row.isChecked, Modifier.padding(start = TicketDimens.spaceS))
                 ItemLine(
                     name = row.label,
                     quantity = row.quantity,

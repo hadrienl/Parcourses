@@ -3,15 +3,26 @@ package fr.parcourses.feature.lists
 import android.graphics.Insets
 import android.view.View
 import android.view.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -36,7 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.designsystem.ParcoursesTheme
+import fr.parcourses.core.designsystem.SwipeAction
+import fr.parcourses.core.designsystem.SwipeLane
 import fr.parcourses.core.designsystem.TAG_SWIPE_ACTION
+import fr.parcourses.core.designsystem.rememberSwipeLanes
 import fr.parcourses.core.model.ListRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -322,6 +336,39 @@ class SwipeLaneTest {
     /** Clavier branché : les lignes peuvent prendre le focus. */
     private fun keyboard() {
         rule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+    }
+
+    /**
+     * Balayage complet : l'action lancée est celle de la dernière composition, pas celle de la première (relecture de
+     * #280 : l'action est tenue par `rememberUpdatedState`, sans écriture pendant la composition).
+     */
+    @Test
+    fun aFullSwipeRunsTheLatestAction() {
+        val performed = mutableListOf<Int>()
+        var version by mutableIntStateOf(1)
+        rule.setContent {
+            ParcoursesTheme {
+                val lanes = rememberSwipeLanes()
+                val current = version
+                val action =
+                    SwipeAction(
+                        "Pas trouvé",
+                        Icons.Default.Check,
+                        Color.Red,
+                        Color.White,
+                        { performed += current },
+                        true,
+                    )
+                SwipeLane("row", lanes, listOf(action), Modifier.testTag("lane")) {
+                    Text("Lait", Modifier.fillMaxWidth().height(56.dp))
+                }
+            }
+        }
+        version = 2
+        rule.waitForIdle()
+        rule.onNodeWithTag("lane").performTouchInput { slowDrag(-width * 0.8f) }
+        rule.waitForIdle()
+        assertEquals(listOf(2), performed)
     }
 
     /** Glisser lent : le doigt s'arrête avant de se lever, la vitesse ne décide pas. */

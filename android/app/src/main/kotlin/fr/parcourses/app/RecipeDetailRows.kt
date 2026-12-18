@@ -1,6 +1,7 @@
 package fr.parcourses.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import fr.parcourses.core.designsystem.ProductPhoto
+import fr.parcourses.core.designsystem.StandardPhotos
 import fr.parcourses.core.designsystem.TicketDimens
 import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
@@ -117,13 +120,31 @@ internal fun IngredientRow(
             .semantics(mergeDescendants = true) { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Texte agrandi : la quantité passe sous le nom.
+        // Vignette du produit (#182), sauf pour l'ingrédient consulté, comme sur iOS.
+        val photo: (@Composable () -> Unit)? =
+            if (highlighted) {
+                null
+            } else {
+                {
+                    ProductPhoto(
+                        StandardPhotos.key(name),
+                        StandardPhotos.aisle(name),
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        // Texte agrandi : la vignette passe au-dessus du nom, la quantité dessous ; le nom garde toute la largeur.
         if (LocalDensity.current.fontScale >= LARGE_FONT) {
-            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                photo?.invoke()
                 nameText()
                 quantityText()
             }
         } else {
+            if (photo != null) {
+                photo()
+                Spacer(Modifier.width(PHOTO_GAP))
+            }
             Box(Modifier.weight(1f)) { nameText() }
             Spacer(Modifier.width(TicketDimens.spaceXs))
             quantityText()
@@ -132,6 +153,9 @@ internal fun IngredientRow(
 }
 
 private const val LARGE_FONT = 1.3f
+
+/** Écart entre la vignette et le nom (12 pt sur iOS). */
+private val PHOTO_GAP = 12.dp
 
 @Composable
 internal fun StepRow(
