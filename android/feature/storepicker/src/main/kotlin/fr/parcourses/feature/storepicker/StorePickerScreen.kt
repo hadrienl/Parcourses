@@ -137,6 +137,8 @@ private fun LazyListScope.phaseContent(
     when (phase) {
         StorePickerPhase.Loading -> {
             loading()
+            // Comme iOS : la position peut tarder, on n'attend pas pour faire ses courses.
+            withoutStore(actions)
         }
 
         is StorePickerPhase.Precise -> {
