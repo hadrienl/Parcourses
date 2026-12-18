@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.AvatarSize
 import fr.parcourses.core.designsystem.Bead
 import fr.parcourses.core.designsystem.ItemLine
+import fr.parcourses.core.designsystem.ItemPhoto
 import fr.parcourses.core.designsystem.MemberAvatar
 import fr.parcourses.core.designsystem.NotFoundSwipe
 import fr.parcourses.core.designsystem.RowLane
@@ -176,6 +177,7 @@ internal fun ItemRowContent(
                     ) {
                         // L'état se lit sans couleur : case pleine et cochée, texte barré.
                         TicketCheckBox(row.isChecked)
+                        ItemPhoto(row.label, row.aisleId, row.isChecked, Modifier.padding(start = TicketDimens.spaceS))
                         ItemLine(
                             name = row.label,
                             quantity = row.quantity,

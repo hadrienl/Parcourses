@@ -92,6 +92,7 @@ import fr.parcourses.core.designsystem.DockPill
 import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.ItemEditSheet
 import fr.parcourses.core.designsystem.ItemLine
+import fr.parcourses.core.designsystem.ItemPhoto
 import fr.parcourses.core.designsystem.ListSurface
 import fr.parcourses.core.designsystem.LocalThreadTrack
 import fr.parcourses.core.designsystem.RowLane
@@ -529,6 +530,12 @@ private fun ItemRowView(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TicketCheckBox(row.isChecked)
+                        ItemPhoto(
+                            row.label,
+                            row.categoryId,
+                            row.isChecked,
+                            Modifier.padding(start = TicketDimens.spaceS),
+                        )
                         ItemLine(
                             name = row.label,
                             quantity = row.quantity,

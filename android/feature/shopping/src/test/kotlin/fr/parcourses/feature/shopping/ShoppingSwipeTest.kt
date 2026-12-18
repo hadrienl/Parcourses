@@ -16,6 +16,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.designsystem.ParcoursesTheme
+import fr.parcourses.core.designsystem.StandardPhotos
+import fr.parcourses.core.designsystem.TAG_PRODUCT_PHOTO
 import fr.parcourses.core.designsystem.TAG_SWIPE_ACTION
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -77,6 +79,17 @@ class ShoppingSwipeTest {
                     ShoppingScreen(state, TextFieldState(), actions, announce = null)
                 }
             }
+        }
+    }
+
+    /** Écart 5 de #226 : chaque article montre sa vignette, entre la case et le libellé, panier compris. */
+    @Test
+    fun rowsShowTheirPhotoBetweenTheBoxAndTheLabel() {
+        show()
+        for (label in listOf("pommes", "lait")) {
+            rule
+                .onNodeWithTag("$TAG_PRODUCT_PHOTO.${StandardPhotos.key(label)}", useUnmergedTree = true)
+                .assertExists()
         }
     }
 

@@ -34,11 +34,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import fr.parcourses.core.categorizer.CategoryClassifier
 import fr.parcourses.core.categorizer.matchStandardPhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.Locale
+import java.util.Optional
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Photos standard des produits (#182), embarquées : `shared/catalog/photos/256/<clé>.webp`, ajouté aux assets du
@@ -49,10 +52,20 @@ object StandardPhotos {
     const val PIXEL_SIDE = 256
 
     /** Clé de la photo standard d'un libellé, ou `null` (`matchStandardPhoto`, même règle qu'iOS et Deno). */
-    fun key(label: String): String? = matchStandardPhoto(label)
+    fun key(label: String): String? =
+        keys.getOrPut(label) { Optional.ofNullable(matchStandardPhoto(label)) }.orElse(null)
+
+    // Libellé → clé, mémorisé comme sur iOS : les lignes sont redessinées souvent, le libellé change peu.
+    private val keys = ConcurrentHashMap<String, Optional<String>>()
 
     /** Nom de l'asset d'une clé. */
     fun asset(key: String): String = "$key.webp"
+
+    private val classifier by lazy { CategoryClassifier() }
+    private val aisles = ConcurrentHashMap<String, String>()
+
+    /** Rayon d'un libellé hors liste (ingrédient de recette), pour l'icône de repli ; mémorisé. Même nom qu'iOS. */
+    fun aisle(label: String): String = aisles.getOrPut(label) { classifier.classify(label).categoryId }
 }
 
 /**

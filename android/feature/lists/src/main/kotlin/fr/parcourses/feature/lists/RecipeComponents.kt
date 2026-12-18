@@ -44,7 +44,9 @@ import fr.parcourses.core.designsystem.KitchenButtonKind
 import fr.parcourses.core.designsystem.KitchenButtonRow
 import fr.parcourses.core.designsystem.KitchenCheck
 import fr.parcourses.core.designsystem.KitchenIcons
+import fr.parcourses.core.designsystem.ProductPhoto
 import fr.parcourses.core.designsystem.ProgressRing
+import fr.parcourses.core.designsystem.StandardPhotos
 import fr.parcourses.core.designsystem.StepNumber
 import fr.parcourses.core.designsystem.StepPhase
 import fr.parcourses.core.designsystem.TicketDimens
@@ -214,20 +216,22 @@ fun CookingIngredientRow(
 ) {
     val colors = Kitchen.colors
     val color = if (checked) colors.inkMuted else colors.ink
-    Row(
+    val row =
         Modifier
             .recipeRow(place)
             .then(modifier)
             .toggleable(checked, role = Role.Checkbox, onValueChange = { onToggle() })
             .heightIn(min = TicketDimens.touchMin)
             .padding(horizontal = TicketDimens.spaceS, vertical = TicketDimens.spaceXs)
-            .spokenRow(spoken),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
-    ) {
+            .spokenRow(spoken)
+    // Case puis vignette du produit (#182), atténuée une fois l'ingrédient coché.
+    val mark = @Composable {
         KitchenCheck(checked)
+        ProductPhoto(StandardPhotos.key(name), StandardPhotos.aisle(name), colors.inkMuted, dimmed = checked)
+    }
+    val text = @Composable { textModifier: Modifier ->
         FlowRow(
-            Modifier.weight(1f).clearAndSetSemantics {},
+            textModifier.clearAndSetSemantics {},
             horizontalArrangement = Arrangement.SpaceBetween,
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
@@ -239,6 +243,19 @@ fun CookingIngredientRow(
                 modifier = Modifier.padding(end = TicketDimens.spaceXs),
             )
             Text(quantity, style = Kitchen.Type.body.copy(fontWeight = FontWeight.SemiBold), color = color)
+        }
+    }
+    val gap = Arrangement.spacedBy(TicketDimens.spaceS)
+    if (isLargeText()) {
+        // Texte agrandi : case et vignette restent côte à côte, au-dessus du nom, qui garde toute la largeur (iOS).
+        Column(row, verticalArrangement = gap) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) { mark() }
+            text(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(row, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
+            mark()
+            text(Modifier.weight(1f))
         }
     }
 }
