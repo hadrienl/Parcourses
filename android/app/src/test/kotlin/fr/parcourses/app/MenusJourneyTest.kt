@@ -31,6 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.uuid.Uuid
 
 /**
@@ -146,8 +147,11 @@ class MenusJourneyApp : ParcoursesApp() {
 internal class MenusServer : RemoteGateway by unreachable() {
     private val account = Uuid.random()
 
-    /** Demandes reçues, dans l'ordre, avec leurs arguments. */
-    val requests = mutableListOf<Pair<String, JsonObject>>()
+    /**
+     * Demandes reçues, dans l'ordre, avec leurs arguments. Sûre entre fils : l'action ajoute la relecture qui suit
+     * pendant que le test la parcourt.
+     */
+    val requests = CopyOnWriteArrayList<Pair<String, JsonObject>>()
 
     /** Demandes retenues jusqu'à ce que leur porte s'ouvre. */
     val gates = mutableMapOf<String, CompletableDeferred<Unit>>()

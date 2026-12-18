@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import fr.parcourses.core.categorizer.CategoryClassifier
 import fr.parcourses.core.categorizer.matchStandardPhoto
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +67,21 @@ object StandardPhotos {
 
     /** Rayon d'un libellé hors liste (ingrédient de recette), pour l'icône de repli ; mémorisé. Même nom qu'iOS. */
     fun aisle(label: String): String = aisles.getOrPut(label) { classifier.classify(label).categoryId }
+}
+
+/** Tailles des photos (jetons `kitchen.photo` de #202), mêmes valeurs qu'iOS (`PhotoMetrics`). */
+object PhotoMetrics {
+    /** Vignette d'une ligne d'article ou d'ingrédient. */
+    val thumbnail = 32.dp
+
+    /** Plafond en grand texte (`ingredientLargeText`). */
+    val thumbnailMax = 44.dp
+
+    /** Icône de rayon d'un produit sans photo : 70 % de la vignette. */
+    const val MISSING_ICON_SHARE = 0.7f
+
+    /** Article coché : photo atténuée, comme le libellé. */
+    const val DIMMED_ALPHA = 0.5f
 }
 
 /**

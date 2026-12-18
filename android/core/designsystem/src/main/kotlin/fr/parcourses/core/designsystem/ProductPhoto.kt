@@ -14,24 +14,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Tailles des photos (jetons `kitchen.photo` de #202), mêmes valeurs qu'iOS (`PhotoMetrics`). */
-object PhotoMetrics {
-    /** Vignette d'une ligne d'article ou d'ingrédient. */
-    val thumbnail = 32.dp
-
-    /** Plafond en grand texte (`ingredientLargeText`). */
-    val thumbnailMax = 44.dp
-
-    /** Icône de rayon d'un produit sans photo : 70 % de la vignette. */
-    const val MISSING_ICON_SHARE = 0.7f
-
-    /** Article coché : photo atténuée, comme le libellé. */
-    const val DIMMED_ALPHA = 0.5f
-}
-
 /**
- * Photo standard d'un produit, sinon l'icône de son rayon, à la même taille pour garder l'alignement (#182). Décorative :
- * le nom du produit est lu à côté. En sombre, la photo est tamisée. Suit la taille du texte, jusqu'à
+ * Photo standard d'un produit, sinon l'icône de son rayon, à la même taille pour garder l'alignement (#182).
+ * Décorative : le nom du produit est lu à côté. En sombre, la photo est tamisée. Suit la taille du texte, jusqu'à
  * [PhotoMetrics.thumbnailMax]. Même nom et même règle qu'iOS (`ProductPhoto`).
  */
 @Composable
