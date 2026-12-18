@@ -34,6 +34,9 @@ import java.time.LocalDate
 import java.util.UUID
 
 internal const val MENU_WEEK_DAYS = 7L
+
+private const val ACTION_FAILED =
+    "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
 internal const val MENU_POLL_MILLIS = 3000L
 internal const val MENU_PERIOD_LIMIT = 31L
 
@@ -363,8 +366,7 @@ internal class MenusState(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            error =
-                "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
+            error = ACTION_FAILED
             null
         } finally {
             busy = false
@@ -408,19 +410,41 @@ internal class MenusState(
                 members = action("sharing")?.rows("members").orEmpty()
             }
 
-            // Comme iOS : la feuille des agents s'ouvre tout de suite, sur l'adresse ; les agents suivent (#226, écart 9).
+            // Comme iOS, la feuille des agents s'ouvre tout de suite, sur l'adresse ; elle lit ses agents elle-même
+            // (`loadGrants`), comme le `.task` d'iOS (#226, écart 9).
             "agents" -> {
                 grants = emptyList()
                 dialog = kind
-                val read = action("agent_grants")?.rows("grants")
-                // Écran quitté ou feuille fermée pendant la demande : rien à montrer.
-                if (read != null && dialog == kind) grants = read
                 return
             }
         }
         // Écran quitté pendant la demande : le dialogue s'ouvrirait tout seul à la visite suivante.
         currentCoroutineContext().ensureActive()
         dialog = kind
+    }
+
+    /**
+     * Agents autorisés, lus à chaque affichage de la feuille : une rotation pendant la lecture la relance au lieu de
+     * laisser une liste vide. Feuille fermée entre-temps : rien à montrer.
+     */
+    suspend fun loadGrants() {
+        // Lecture seule : ni verrou `busy` ni envoi non annulable, réservés aux écritures. Une lecture annulée par la
+        // rotation laisserait sinon `busy` levé, et la feuille recréée ne pourrait plus lire.
+        val server = gateway ?: return
+        val read =
+            try {
+                server
+                    .menusRequest(
+                        "agent_grants",
+                        buildJsonObject { if (selectedId.isNotBlank()) put("calendar_id", selectedId) },
+                    ).rows("grants")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                error = ACTION_FAILED
+                return
+            }
+        if (dialog == "agents") grants = read
     }
 
     suspend fun openList(

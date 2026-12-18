@@ -52,7 +52,10 @@ class MenusJourneyTest {
     fun setUp() {
         app.container.accountKind.write(AccountKind.Email)
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        rule.onNodeWithTag("$TAG_ROOT_TAB.${AppTab.Menus.name}").performClick()
+        // L'activité compose son premier écran après le lancement : l'onglet est attendu, pas supposé.
+        val menus = "$TAG_ROOT_TAB.${AppTab.Menus.name}"
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag(menus).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag(menus).performClick()
         awaitText("Calendrier, Maison")
     }
 
@@ -95,6 +98,27 @@ class MenusJourneyTest {
         )
     }
 
+    /** Rotation pendant la lecture des agents : la feuille reste ouverte et relit ses agents (relecture de #279). */
+    @Test
+    fun theAgentsAreReadAgainAfterARotationDuringTheirReading() {
+        val gate = CompletableDeferred<Unit>()
+        app.server.gates["agent_grants"] = gate
+        app.server.answers["agent_grants"] =
+            buildJsonObject {
+                putJsonArray("grants") {
+                    addJsonObject {
+                        put("client_id", "c")
+                        put("client_name", "Claude")
+                    }
+                }
+            }
+        overflow("Agents autorisés")
+        rotate()
+        gate.complete(Unit)
+        awaitText("Claude")
+        rule.onNodeWithText("Agents autorisés").assertExists()
+    }
+
     @Test
     fun aDialogAndItsInputSurviveARotation() {
         overflow("Nouveau calendrier")
@@ -108,9 +132,11 @@ class MenusJourneyTest {
 
 /** [ParcoursesApp] branchée sur [MenusServer], base en mémoire. */
 class MenusJourneyApp : ParcoursesApp() {
+    internal val server = MenusServer()
+
     override fun createContainer(): AppContainer {
         goOnline()
-        return AppContainer(this, config = null, remote = MenusServer()) { context ->
+        return AppContainer(this, config = null, remote = server) { context ->
             ParcoursesDatabaseFactory.createInMemory(context, Dispatchers.IO, AndroidSQLiteDriver())
         }
     }
@@ -150,19 +176,25 @@ internal class MenusServer : RemoteGateway by unreachable() {
         return if (action == "snapshot") snapshot else answers[action] ?: buildJsonObject {}
     }
 
-    private val snapshot =
-        buildJsonObject {
-            putJsonArray("calendars") {
-                for ((id, name) in listOf("c1" to "Maison", "c2" to "Chalet")) {
-                    addJsonObject {
-                        put("id", id)
-                        put("name", name)
-                        put("role", "owner")
+    /** Calendriers : identifiant, nom, début proposé pour les courses (`null` : aucun). */
+    var snapshotCalendars: List<Triple<String, String, String?>> =
+        listOf(Triple("c1", "Maison", null), Triple("c2", "Chalet", null))
+
+    private val snapshot
+        get() =
+            buildJsonObject {
+                putJsonArray("calendars") {
+                    for ((id, name, suggested) in snapshotCalendars) {
+                        addJsonObject {
+                            put("id", id)
+                            put("name", name)
+                            put("role", "owner")
+                            suggested?.let { put("suggested_start", it) }
+                        }
                     }
                 }
+                putJsonArray("entries") {}
+                putJsonArray("batches") {}
+                putJsonArray("invitations") {}
             }
-            putJsonArray("entries") {}
-            putJsonArray("batches") {}
-            putJsonArray("invitations") {}
-        }
 }

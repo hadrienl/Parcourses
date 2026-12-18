@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -103,49 +104,61 @@ class MenusDialogsTest {
     fun theAgentsSheetOpensBeforeTheGrantsArrive() {
         val gate = CompletableDeferred<Unit>()
         server.gates["agent_grants"] = gate
-        server.answers["agent_grants"] =
-            JsonObject(
-                mapOf(
-                    "grants" to
-                        JsonArray(
-                            listOf(
-                                JsonObject(
-                                    mapOf("client_id" to JsonPrimitive("c"), "client_name" to JsonPrimitive("Claude")),
-                                ),
-                            ),
-                        ),
-                ),
-            )
+        server.answers["agent_grants"] = claude
         val state = state()
         rule.setContent { MenuDialogs(state, week) {} }
-        runBlocking {
-            val shown = launch { state.show("agents") }
-            yield()
-            // Porte ouverte même si une vérification échoue : le test ne reste pas suspendu.
-            val opened = state.dialog
-            gate.complete(Unit)
-            shown.join()
-            assertEquals("agents", opened)
-        }
+        runBlocking { state.show("agents") }
+        assertEquals("agents", state.dialog)
         rule.onNodeWithText("Ajoutez le connecteur MCP Parcourses", substring = true).assertExists()
         rule.onNodeWithTag(TAG_AGENTS_ENDPOINT).assertExists()
         rule.onNodeWithText("Copier ou partager l’adresse MCP").assertExists()
-        rule.onNodeWithText("Claude").assertExists()
+        rule.onNodeWithText("Claude").assertDoesNotExist()
+        gate.complete(Unit)
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Claude").fetchSemanticsNodes().isNotEmpty() }
     }
 
-    /** Feuille fermée pendant la lecture : elle ne se rouvre pas toute seule. */
+    /** Feuille fermée pendant la lecture : elle ne se rouvre pas toute seule, rien n'est gardé. */
     @Test
     fun closingTheAgentsSheetWhileLoadingKeepsItClosed() =
         runBlocking {
             val gate = CompletableDeferred<Unit>()
             server.gates["agent_grants"] = gate
+            server.answers["agent_grants"] = claude
             val state = state()
-            val shown = launch { state.show("agents") }
+            state.show("agents")
+            val read = launch { state.loadGrants() }
             yield()
             state.dialog = null
             gate.complete(Unit)
-            shown.join()
+            read.join()
             assertEquals(null, state.dialog)
             assertTrue(state.grants.isEmpty())
         }
+
+    /** Début proposé illisible (il vient du serveur) : la période part du jour choisi, sans planter. */
+    @Test
+    fun anUnreadableSuggestedStartFallsBackToTheShownDay() {
+        server.snapshotCalendars = listOf(Triple("c1", "Maison", "pas une date"))
+        val state = state()
+        runBlocking { state.reload() }
+        state.dialog = "period"
+        rule.setContent { MenuDialogs(state, week) {} }
+        rule
+            .onNodeWithTag(TAG_PERIOD_FROM)
+            .assert(hasContentDescription("Du, ${MenuPeriodRules.dayText(week)}"))
+    }
+
+    private val claude =
+        JsonObject(
+            mapOf(
+                "grants" to
+                    JsonArray(
+                        listOf(
+                            JsonObject(
+                                mapOf("client_id" to JsonPrimitive("c"), "client_name" to JsonPrimitive("Claude")),
+                            ),
+                        ),
+                    ),
+            ),
+        )
 }

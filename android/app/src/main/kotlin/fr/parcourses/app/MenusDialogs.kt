@@ -13,6 +13,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -149,17 +150,14 @@ private fun MenuShare(state: MenusState) {
 @Composable
 private fun MenuPeriod(
     state: MenusState,
-    start: LocalDate,
+    firstDay: LocalDate,
     openList: (String) -> Unit,
 ) {
-    // Jours gardés en texte ISO : enregistrables tels quels, relus à la rotation.
+    // Jours gardés en texte ISO : enregistrables tels quels, relus à la rotation. Le début proposé vient du serveur :
+    // illisible, on part de [firstDay].
     var from by rememberSaveable {
-        mutableStateOf(
-            state.selected
-                ?.text("suggested_start")
-                .orEmpty()
-                .ifBlank { start.toString() },
-        )
+        val suggested = state.selected?.text("suggested_start").orEmpty()
+        mutableStateOf((runCatching { LocalDate.parse(suggested) }.getOrNull() ?: firstDay).toString())
     }
     var until by rememberSaveable {
         mutableStateOf(LocalDate.parse(from).plusDays(MENU_WEEK_DAYS).toString())
@@ -215,6 +213,8 @@ private fun MenuPeriod(
 @Composable
 private fun MenuAgents(state: MenusState) {
     val scope = rememberCoroutineScope()
+    // Lus à l'affichage, comme le `.task` d'iOS : relus aussi après une rotation.
+    LaunchedEffect(state) { state.loadGrants() }
     MarketModal {
         AlertDialog(
             onDismissRequest = { state.dialog = null },

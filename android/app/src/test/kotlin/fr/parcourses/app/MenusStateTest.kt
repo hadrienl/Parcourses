@@ -520,10 +520,13 @@ class MenusStateTest {
         rule.onNodeWithText(FAILED).assertDoesNotExist()
     }
 
-    /** « Partager » puis Retour : la demande échoue ensuite, le dialogue ne s'ouvre pas à la visite suivante. */
+    /**
+     * « Partager » puis Retour : la demande échoue ensuite, le dialogue ne s'ouvre pas à la visite suivante. La feuille
+     * des agents, elle, s'ouvre sans attendre et lit ses agents elle-même (`MenusDialogsTest`).
+     */
     @Test
     fun aDialogAskedBeforeLeavingNeverOpensByItself() {
-        for (kind in listOf("sharing" to "share", "agent_grants" to "agents")) {
+        for (kind in listOf("sharing" to "share")) {
             val gate = CompletableDeferred<Unit>()
             gateway.gates[kind.first] = gate
             gateway.failing += kind.first
