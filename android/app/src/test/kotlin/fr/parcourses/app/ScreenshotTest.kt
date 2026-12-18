@@ -619,6 +619,20 @@ class ScreenshotTest {
     /** L'anticrénelage peut varier d'une machine à l'autre (macOS en local, Linux en CI) : 1 % de pixels tolérés. */
     private val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f))
 
+    /** Base impossible à ouvrir (#226) : clair, sombre, et 200 % après un nouvel essai en échec. */
+    @Test
+    fun storeFailureLight() = capture("store-failure-light") { StoreFailureView(StorageState.Failed(), onRetry = {}) }
+
+    @Test
+    fun storeFailureDark() =
+        capture("store-failure-dark", dark = true) { StoreFailureView(StorageState.Failed(), onRetry = {}) }
+
+    @Test
+    fun storeFailureLargeText() =
+        capture("store-failure-font-200", fontScale = 2f) {
+            StoreFailureView(StorageState.Failed(hasRetried = true), onRetry = {})
+        }
+
     private companion object {
         /** Laisse finir les animations d'apparition (barre « Annuler », fil). */
         const val SETTLE_MS = 1_000L

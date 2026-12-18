@@ -218,4 +218,12 @@
     </plurals>
     <string name="recipe_gone_title">Cette recette n\'est plus au menu</string>
     <string name="recipe_gone_text">Elle a été retirée du calendrier depuis un autre appareil.</string>
+
+    <!-- Base locale impossible à ouvrir (`StoreFailureView` d'iOS ; « Réessayer » en plus). -->
+    <string name="store_failure_title">Impossible d’ouvrir vos listes</string>
+    <string name="store_failure_advice">Fermez l’app puis rouvrez-la. Si le problème persiste, redémarrez le téléphone ou installez une version à jour.</string>
+    <string name="store_failure_reassurance">Aucune liste n’a été supprimée.</string>
+    <string name="store_failure_retry">Réessayer</string>
+    <string name="store_failure_retrying">Ouverture…</string>
+    <string name="store_failure_again">Vos listes ne s’ouvrent toujours pas.</string>
 </resources>

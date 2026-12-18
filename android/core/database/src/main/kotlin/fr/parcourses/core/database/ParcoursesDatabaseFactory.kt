@@ -2,6 +2,7 @@ package fr.parcourses.core.database
 
 import android.content.Context
 import androidx.room3.Room
+import androidx.room3.useWriterConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.CoroutineDispatcher
@@ -37,4 +38,12 @@ object ParcoursesDatabaseFactory {
             .setDriver(driver)
             .setQueryCoroutineContext(queryDispatcher)
             .build()
+}
+
+/**
+ * Ouvre vraiment la base (Room attend sinon la première requête) : version, migrations et schéma sont vérifiés ici.
+ * Lève si le fichier est illisible ou plus récent que l'app ; il reste alors tel quel, et un nouvel appel réessaie.
+ */
+suspend fun ParcoursesDatabase.open() {
+    useWriterConnection { connection -> connection.usePrepared("SELECT COUNT(*) FROM lists") { it.step() } }
 }

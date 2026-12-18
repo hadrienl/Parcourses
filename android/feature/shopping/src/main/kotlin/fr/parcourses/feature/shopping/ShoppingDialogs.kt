@@ -39,8 +39,9 @@ internal fun RemainingItemsSheet(
 ) {
     val sheet =
         rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { !expired })
-    val colors = Ticket.colors
     MarketModal {
+        // Lu dans l'enveloppe : les couleurs de Marché, pas celles de l'appelant.
+        val colors = Ticket.colors
         ModalBottomSheet(
             onDismissRequest = { if (!expired) onCancel() },
             sheetState = sheet,

@@ -404,23 +404,25 @@ internal fun AccountSignOutOverlay(
         }
 
         AccountSignOutState.Running -> {
-            Dialog(
-                onDismissRequest = {},
-                properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-            ) {
-                Surface(shape = MaterialTheme.shapes.large, color = Ticket.colors.paper) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceM),
-                        modifier = Modifier.padding(TicketDimens.spaceL).testTag(TAG_SIGN_OUT_RUNNING),
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(size = 24.dp), color = Ticket.colors.ink)
-                        Text(
-                            stringResource(R.string.account_sign_out_running),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = Ticket.colors.ink,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
+            MarketModal {
+                Dialog(
+                    onDismissRequest = {},
+                    properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+                ) {
+                    Surface(shape = MaterialTheme.shapes.large, color = Ticket.colors.paper) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceM),
+                            modifier = Modifier.padding(TicketDimens.spaceL).testTag(TAG_SIGN_OUT_RUNNING),
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(size = 24.dp), color = Ticket.colors.ink)
+                            Text(
+                                stringResource(R.string.account_sign_out_running),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = Ticket.colors.ink,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
                     }
                 }
             }
