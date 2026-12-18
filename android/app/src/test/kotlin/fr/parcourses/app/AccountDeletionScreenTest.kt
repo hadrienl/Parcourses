@@ -20,7 +20,6 @@ import fr.parcourses.core.database.ParcoursesDatabaseFactory
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -39,14 +38,17 @@ import kotlin.time.Clock
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
 class AccountDeletionScreenTest {
-    @get:Rule
-    val rule = createComposeRule()
+    private val rule = createComposeRule()
 
     private val app = RuntimeEnvironment.getApplication()
     private val container =
         AppContainer(app, config = null) { context ->
             ParcoursesDatabaseFactory.createInMemory(context, Dispatchers.IO, AndroidSQLiteDriver())
         }
+
+    /** Base fermée après le démontage de l'app, pas avant. */
+    @get:Rule
+    val rules = closeAfterCompose(rule) { container.database.close() }
 
     private val text = { id: Int -> app.getString(id) }
 
@@ -59,9 +61,6 @@ class AccountDeletionScreenTest {
         }
         rule.setContent { ParcoursesTheme { ParcoursesNavHost(container) } }
     }
-
-    @After
-    fun tearDown() = container.database.close()
 
     private fun openAbout() {
         // La liste arrive de Room, sur un autre fil.
