@@ -20,6 +20,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -165,9 +166,14 @@ private class LaneMotion(
     val revealed: Animatable<Float, *>,
     /** Largeur du couloir, en px ; 0 tant qu'il n'est pas mesuré. */
     val laneWidth: Float,
-    /** Action seule qui permet le balayage complet, sinon `null`. */
-    var full: SwipeAction?,
+    /**
+     * Action seule qui permet le balayage complet, sinon `null`. Lue dans l'état tenu par `rememberUpdatedState` :
+     * toujours la dernière, sans écrire pendant la composition.
+     */
+    private val fullAction: State<SwipeAction?>,
 ) {
+    val full: SwipeAction? get() = fullAction.value
+
     val isOpen get() = lanes.openId == id
 
     /** Doigt posé, couloir pris. */
@@ -233,8 +239,8 @@ private fun rememberLaneMotion(
     val fullSwipe = full != null
     val current = rememberUpdatedState(full)
     return remember(id, lanes, width, sign, reduced, laneWidth, fullSwipe) {
-        LaneMotion(id, lanes, width, sign, reduced, scope, revealed, laneWidth, full)
-    }.also { if (it.full !== current.value) it.full = current.value }
+        LaneMotion(id, lanes, width, sign, reduced, scope, revealed, laneWidth, current)
+    }
 }
 
 /** Seuils du geste, en pixels : bords d'écran réservés, seuil de mouvement, vitesse décisive. */
