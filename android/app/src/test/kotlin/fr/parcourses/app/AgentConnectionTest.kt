@@ -38,7 +38,12 @@ class AgentConnectionTest {
             vectors().flatMap { vector ->
                 val function = vector.getValue("function").jsonPrimitive.content
                 vector.getValue("cases").jsonArray.map { it.jsonObject }.mapNotNull { case ->
-                    val endpoint = case.getValue("input").jsonObject.getValue("endpoint").jsonPrimitive.content
+                    val endpoint =
+                        case
+                            .getValue("input")
+                            .jsonObject
+                            .getValue("endpoint")
+                            .jsonPrimitive.content
                     val expected = case.getValue("expected").jsonPrimitive.content
                     val actual =
                         when (function) {

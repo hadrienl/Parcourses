@@ -31,9 +31,9 @@ object AgentConnection {
     /** Encodage strict RFC 3986 : seuls `A–Z a–z 0–9 - . _ ~` restent en clair, octets UTF-8 en `%XX` majuscules. */
     fun percentEncode(value: String): String =
         value.toByteArray(Charsets.UTF_8).joinToString("") { byte ->
-            val code = byte.toInt() and 0xFF
+            val code = byte.toUByte().toInt()
             val char = code.toChar()
-            if (code < 0x80 && char in UNRESERVED) char.toString() else "%%%02X".format(code)
+            if (char in UNRESERVED) char.toString() else "%%%02X".format(code)
         }
 
     /**

@@ -5,10 +5,10 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
@@ -57,11 +57,13 @@ internal fun AgentsDialog(state: MenusState) {
             onDismissRequest = { if (client != null) state.agentClient = null else state.dialog = null },
             title = { Text(client?.title ?: "Agents autorisés") },
             text = {
-                LazyColumn {
+                // Dix lignes au plus : une colonne défilante, toutes composées (une liste paresseuse laisserait les
+                // agents connectés hors de l'arbre tant qu'ils ne sont pas à l'écran).
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (client != null && endpoint != null) {
-                        agentSteps(client, endpoint)
+                        AgentSteps(client, endpoint)
                     } else {
-                        agentList(state)
+                        AgentList(state)
                     }
                 }
             },
@@ -76,10 +78,11 @@ internal fun AgentsDialog(state: MenusState) {
     }
 }
 
-private fun LazyListScope.agentList(state: MenusState) {
+@Composable
+private fun AgentList(state: MenusState) {
     if (state.endpoint != null) {
-        item { AgentHeading("Connecter un agent") }
-        items(AgentClient.entries, key = { it.name }) { client ->
+        AgentHeading("Connecter un agent")
+        AgentClient.entries.forEach { client ->
             ListItem(
                 headlineContent = { Text(client.title) },
                 supportingContent = { Text(client.subtitle) },
@@ -88,12 +91,12 @@ private fun LazyListScope.agentList(state: MenusState) {
             )
         }
     }
-    item { AgentHeading("Agents connectés") }
+    AgentHeading("Agents connectés")
     if (state.grantsLoaded && state.grants.isEmpty()) {
-        item { Text("Aucun agent connecté pour l’instant.") }
+        Text("Aucun agent connecté pour l’instant.")
     }
-    items(state.grants.distinctBy { it.text("client_id") }, key = { "grant." + it.text("client_id") }) { grant ->
-        val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
+    state.grants.distinctBy { it.text("client_id") }.forEach { grant ->
         Text(grant.text("client_name").ifBlank { "Agent" })
         TextButton(
             onClick = {
@@ -108,64 +111,57 @@ private fun LazyListScope.agentList(state: MenusState) {
     }
 }
 
-private fun LazyListScope.agentSteps(
+@Composable
+private fun AgentSteps(
     client: AgentClient,
     endpoint: String,
 ) {
     when (client) {
         AgentClient.Claude -> {
             val url = AgentConnection.claudeURL(endpoint)
-            item {
-                Text(
-                    "Ouvre claude.ai avec Parcourses déjà rempli. Confirmez « Ajouter », puis « Connecter » " +
-                        "et choisissez vos calendriers.",
-                )
-                val context = LocalContext.current
-                Button(onClick = { context.openLink(url) }, modifier = Modifier.testTag(TAG_AGENTS_CLAUDE_OPEN)) {
-                    Text("Ajouter à Claude")
-                }
-                ShareButton("Envoyer le lien vers mon ordinateur", url)
-                AgentNote(
-                    "Claude Team ou Enterprise : demandez à un propriétaire de l’organisation d’ajouter le " +
-                        "connecteur, puis connectez-vous.",
-                )
+            Text(
+                "Ouvre claude.ai avec Parcourses déjà rempli. Confirmez « Ajouter », puis « Connecter » " +
+                    "et choisissez vos calendriers.",
+            )
+            val context = LocalContext.current
+            Button(onClick = { context.openLink(url) }, modifier = Modifier.testTag(TAG_AGENTS_CLAUDE_OPEN)) {
+                Text("Ajouter à Claude")
             }
+            ShareButton("Envoyer le lien vers mon ordinateur", url)
+            AgentNote(
+                "Claude Team ou Enterprise : demandez à un propriétaire de l’organisation d’ajouter le " +
+                    "connecteur, puis connectez-vous.",
+            )
         }
 
         AgentClient.Codex -> {
             val command = AgentConnection.codexCommand(endpoint)
-            item {
-                Text("Dans un terminal, sur la machine où tourne Codex (CLI, app ou extension) :")
-                Code(command, TAG_AGENTS_CODEX_COMMAND)
-                CopyButton("Copier la commande", command, "Commande copiée", TAG_AGENTS_CODEX_COPY)
-                ShareButton("Partager la commande", command)
-                AgentNote(
-                    "Votre navigateur s’ouvre : choisissez vos calendriers dans les 5 minutes. Si le navigateur " +
-                        "est sur une autre machine, lancez ensuite « codex mcp login parcourses --no-browser ».",
-                )
-            }
+            Text("Dans un terminal, sur la machine où tourne Codex (CLI, app ou extension) :")
+            Code(command, TAG_AGENTS_CODEX_COMMAND)
+            CopyButton("Copier la commande", command, "Commande copiée", TAG_AGENTS_CODEX_COPY)
+            ShareButton("Partager la commande", command)
+            AgentNote(
+                "Votre navigateur s’ouvre : choisissez vos calendriers dans les 5 minutes. Si le navigateur " +
+                    "est sur une autre machine, lancez ensuite « codex mcp login parcourses --no-browser ».",
+            )
         }
 
         AgentClient.ChatGPT -> {
-            item {
-                Text(
-                    "Sur chatgpt.com, avec ChatGPT Business, Enterprise ou Edu : Plugins, « + », puis « Add custom " +
-                        "MCP server ». Collez l’adresse ci-dessous et choisissez l’authentification OAuth.",
-                )
-                Address(endpoint)
-                AgentNote(
-                    "ChatGPT Business : seuls les administrateurs ajoutent le serveur, puis le partagent aux " +
-                        "membres. ChatGPT Pro : lecture seule, l’agent pourra consulter les menus sans les " +
-                        "modifier. ChatGPT Free, Go et Plus ne permettent pas encore d’ajouter Parcourses.",
-                )
-            }
+            Text(
+                "Sur chatgpt.com, avec ChatGPT Business, Enterprise ou Edu : Plugins, « + », puis « Add custom " +
+                    "MCP server ». Collez l’adresse ci-dessous et choisissez l’authentification OAuth.",
+            )
+            Address(endpoint)
+            AgentNote(
+                "ChatGPT Business : seuls les administrateurs ajoutent le serveur, puis le partagent aux " +
+                    "membres. ChatGPT Pro : lecture seule, l’agent pourra consulter les menus sans les " +
+                    "modifier. ChatGPT Free, Go et Plus ne permettent pas encore d’ajouter Parcourses.",
+            )
         }
 
         AgentClient.Other -> {
-            item {
-                Text("Ajoutez cette adresse comme serveur MCP distant, avec une connexion OAuth.")
-                Address(endpoint)
-            }
+            Text("Ajoutez cette adresse comme serveur MCP distant, avec une connexion OAuth.")
+            Address(endpoint)
         }
     }
 }
@@ -191,7 +187,7 @@ private fun Code(
     text: String,
     tag: String,
 ) {
-    SelectionContainer(Modifier.testTag(tag)) { Text(text, fontFamily = FontFamily.Monospace) }
+    SelectionContainer { Text(text, fontFamily = FontFamily.Monospace, modifier = Modifier.testTag(tag)) }
 }
 
 @Composable
