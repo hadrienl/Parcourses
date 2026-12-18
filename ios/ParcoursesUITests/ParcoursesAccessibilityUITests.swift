@@ -74,6 +74,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let tabButtons: [CGRect]
     /// Bas de l'écran.
     let bottom: CGFloat
+    /// Bord droit de l'écran : une bande qui défile de côté peut sortir un texte par la droite.
+    let right: CGFloat
 
     @MainActor
     init(_ app: XCUIApplication, name: String, modal: Bool) {
@@ -120,8 +122,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       let footer = app.descendants(matching: .any)[ParcoursesAccessibilityUITests.pickerFooter]
       pickerFooterTop =
         app.navigationBars["Choisir le magasin"].exists && footer.exists ? footer.frame.minY : nil
-      let windowBottom = app.windows.firstMatch.frame.maxY
+      let window = app.windows.firstMatch.frame
+      let windowBottom = window.maxY
       bottom = windowBottom
+      right = window.maxX
       if modal, name == "recette-liste-ingredient-ax5", launchedAtLargestSize, recipe.exists,
         let barBottom = navigationBar?.maxY
       {
@@ -476,7 +480,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   /// lente, l'audit signale presque tous les textes d'un écran qui suivent pourtant Dynamic Type ; un texte à taille
   /// fixe, lui, l'est à chaque mesure. Un texte n'est levé que s'il a été mesuré de nouveau sans être signalé. Il reste
   /// bloquant s'il est signalé, même sous une exception (le défilement a pu le passer sous la barre de navigation),
-  /// s'il est introuvable ou hors de l'écran, donc non mesuré, ou si la seconde mesure n'aboutit pas.
+  /// s'il est introuvable ou hors de l'écran, en haut, en bas ou sur un côté (bande de la semaine de l'accueil), donc
+  /// non mesuré, ou si la seconde mesure n'aboutit pas. Une exception sans élément (2 bis, clavier ouvert) ne désigne
+  /// aucun texte : elle ne confirme pas ceux de la première mesure, qu'un signalement non localisé, lui, confirme tous.
   @MainActor
   private static func confirmDynamicType(
     _ first: [Problem], _ app: XCUIApplication, _ screen: String, state: Screen, delay: String
@@ -501,7 +507,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         app, .dynamicType, screen: state, cutLineQuota: 0, veiledTextQuota: 0, locatesExceptions: true)
       let duration = String(format: "%.1f s", Date.now.timeIntervalSince(start))
       for exception in result.exceptions { log("exception à la seconde mesure : \(exception)") }
-      let after = read(result.problems + result.excepted)
+      // Exception sans élément : elle ne dit rien des textes de la première mesure (voir plus haut).
+      let after = read(result.problems + result.excepted.filter { $0.type != nil })
       let firstTexts = Set(before.compactMap(\.text))
       var confirmed: [Problem] = []
       for problem in before {
@@ -509,7 +516,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         if after.contains(where: { problem.matches($0, firstTexts: firstTexts) }) {
           verdict = "confirmé"
         } else if let frame = (try? problem.element?.snapshot())?.frame, !frame.isEmpty, frame.maxY > 0,
-          frame.minY < state.bottom
+          frame.minY < state.bottom, frame.maxX > 0, frame.minX < state.right
         {
           log("levé : \(name(problem)) \(problem.message)")
           continue
