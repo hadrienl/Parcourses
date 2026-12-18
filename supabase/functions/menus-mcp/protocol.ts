@@ -285,6 +285,11 @@ export async function handleMcp(
   if (!authorization?.match(/^Bearer [^\s]+$/i)) {
     return json({ error: "authentication_required" }, 401, challenge);
   }
+  const personalToken = authorization.slice(7).startsWith("pcs_");
+  const invalidToken = () =>
+    json({ error: "invalid_token" }, 401, {
+      "WWW-Authenticate": 'Bearer error="invalid_token"',
+    });
   if (Number(request.headers.get("Content-Length") ?? 0) > 160000) {
     return json({ error: "request_too_large" }, 413);
   }
@@ -313,20 +318,28 @@ export async function handleMcp(
     json({ jsonrpc: "2.0", id, error: { code, message } });
   // La vérification est faite même pour initialize/tools/list, sans faire confiance à un JWT décodé.
   const rpc = async (action: string, args: unknown) => {
-    const response = await http(config.url + "/rest/v1/rpc/menus_execute", {
+    const rpcName = personalToken ? "menus_token_execute" : "menus_execute";
+    const response = await http(config.url + "/rest/v1/rpc/" + rpcName, {
       method: "POST",
       headers: {
         apikey: config.key,
-        Authorization: authorization,
+        ...(personalToken ? {} : { Authorization: authorization }),
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ p_action: action, p_args: args }),
+      body: JSON.stringify({
+        p_action: action,
+        p_args: args,
+        ...(personalToken ? { p_token: authorization.slice(7) } : {}),
+      }),
     });
     return { response, data: await response.json() };
   };
   try {
     const identity = await rpc("calendars_list", {});
     if (!identity.response.ok) {
+      if (personalToken && identity.data.message === "invalid_token") {
+        return invalidToken();
+      }
       return json(
         { error: "access_denied" },
         identity.response.status === 401 ? 401 : 403,
@@ -399,6 +412,9 @@ export async function handleMcp(
     const { response, data } = tool[4] === "calendars_list"
       ? identity
       : await rpc(tool[4], args);
+    if (personalToken && !response.ok && data.message === "invalid_token") {
+      return invalidToken();
+    }
     const payload = response.ok ? data : {
       error: data.message ?? "operation_failed",
       code: data.code ?? "unknown",

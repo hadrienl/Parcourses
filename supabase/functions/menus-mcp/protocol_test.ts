@@ -11,12 +11,18 @@ import {
   writePrecision,
 } from "./protocol.ts";
 const config = { url: "https://test.supabase.co", key: "test-public" };
-const call = (body: unknown, token = true) =>
+const call = (body: unknown, token: boolean | string = true) =>
   new Request("https://test.supabase.co/functions/v1/menus-mcp", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: "Bearer test-token" } : {}),
+      ...(token
+        ? {
+          Authorization: `Bearer ${
+            typeof token === "string" ? token : "test-token"
+          }`,
+        }
+        : {}),
     },
     body: JSON.stringify(body),
   });
@@ -363,4 +369,50 @@ Deno.test("Initialisation : serveur nommé Parcourses", async () => {
     title: "Parcourses",
     version: "1.1.0",
   });
+});
+
+Deno.test("Jeton personnel : RPC anonyme, secret transmis dans le corps", async () => {
+  const token = "pcs_" + "a".repeat(43);
+  const actions: string[] = [];
+  const response = await handleMcp(
+    call({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "calendar_entry_get",
+        arguments: { calendar_id: "cal", id: "entry" },
+      },
+    }, token),
+    config,
+    (input, init) => {
+      assertEquals(input, config.url + "/rest/v1/rpc/menus_token_execute");
+      const headers = new Headers(init?.headers);
+      assertEquals(headers.get("Authorization"), null);
+      assertEquals(headers.get("apikey"), config.key);
+      const args = JSON.parse(String(init?.body));
+      assertEquals(args.p_token, token);
+      actions.push(args.p_action);
+      return Promise.resolve(Response.json({}));
+    },
+  );
+  assertEquals(response.status, 200);
+  assertEquals(actions, ["calendars_list", "entry_get"]);
+  assert(!(await response.text()).includes(token));
+});
+Deno.test("Jeton personnel refusé : challenge Bearer sans découverte OAuth", async () => {
+  const response = await handleMcp(
+    call({ jsonrpc: "2.0", id: 1, method: "initialize" }, "pcs_invalid"),
+    config,
+    () =>
+      Promise.resolve(
+        Response.json({ message: "invalid_token" }, { status: 401 }),
+      ),
+  );
+  assertEquals(response.status, 401);
+  assertEquals(
+    response.headers.get("WWW-Authenticate"),
+    'Bearer error="invalid_token"',
+  );
+  assertEquals(await response.json(), { error: "invalid_token" });
 });
