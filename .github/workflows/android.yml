@@ -18,7 +18,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 12 min d'habitude ; marge pour un runner lent et le premier téléchargement des SDK de Robolectric (~1 Gio),
+    # avant que le cache de setup-gradle ne les garde (écrit par les passages sur main).
+    timeout-minutes: 20
     permissions:
       contents: read
       checks: write
