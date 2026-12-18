@@ -156,10 +156,9 @@ fun KitchenButton(
 ) {
     val colors = Kitchen.colors
     val primary = kind == KitchenButtonKind.Primary
+    // Indice posé seulement sur un bouton actif : désactivé, TalkBack n'annonce pas d'action qui ne ferait rien.
     val hint =
-        if (onClickLabel !=
-            null
-        ) {
+        if (onClickLabel != null && enabled) {
             Modifier.semantics { onClick(onClickLabel) { onClick().let { true } } }
         } else {
             Modifier
