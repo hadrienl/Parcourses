@@ -55,7 +55,12 @@ internal fun CookingRecipe(
     if (id != null && entry != null) {
         val kitchen = menus.kitchen(id, navigation.tab, LocalDate.now()) { navigation.recipe = it }
         val place = rememberSaveable(id, saver = RecipePlace.Saver) { RecipePlace() }
-        RecipeDetailSheet(entry, menus.progress, kitchen.copy(place = place)) { navigation.recipe = null }
+        RecipeDetailSheet(
+            entry,
+            menus.progress,
+            kitchen.copy(place = place),
+            banner = { StoppedTimersBanner(menus) },
+        ) { navigation.recipe = null }
     } else if (id != null && menus.hasSnapshot) {
         // Sans instantané (activité recréée), les menus se relisent : la recette revient avec eux.
         LaunchedEffect(id) {

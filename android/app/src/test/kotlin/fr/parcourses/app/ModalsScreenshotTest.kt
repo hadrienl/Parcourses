@@ -1,6 +1,10 @@
 package fr.parcourses.app
 
 import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -10,6 +14,8 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import fr.parcourses.core.data.repository.ListSummary
+import fr.parcourses.core.designsystem.Kitchen
+import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.feature.lists.HomeUi
 import fr.parcourses.feature.lists.ListsScreen
@@ -90,6 +96,38 @@ class ModalsScreenshotTest {
     @Test
     @Config(fontScale = 2f)
     fun periodLarge() = period("modal-menus-period-200")
+
+    /** « Minuteur arrêté » (#226, écart 13) : bandeau en tête, comme iOS, et non plus une boîte bloquante. */
+    private fun stoppedTimers(
+        name: String,
+        dark: Boolean = false,
+    ) {
+        val state =
+            MenusState(null, ApplicationProvider.getApplicationContext<Application>().getSharedPreferences("p", 0), {})
+        state.stoppedTimers =
+            listOf(
+                RecipeStoppedTimer(java.util.UUID(0, 1), "Gâteau au chocolat", 3, removed = false),
+                RecipeStoppedTimer(java.util.UUID(0, 2), "Ratatouille", 1, removed = true),
+            )
+        rule.setContent {
+            ParcoursesTheme(darkTheme = dark) {
+                KitchenTheme {
+                    Column(Modifier.fillMaxSize().background(Kitchen.colors.canvas)) { StoppedTimersBanner(state) }
+                }
+            }
+        }
+        captureScreenRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
+    }
+
+    @Test
+    fun stoppedTimersLight() = stoppedTimers("banner-timers-stopped-light")
+
+    @Test
+    fun stoppedTimersDark() = stoppedTimers("banner-timers-stopped-dark", dark = true)
+
+    @Test
+    @Config(fontScale = 2f)
+    fun stoppedTimersLarge() = stoppedTimers("banner-timers-stopped-200")
 
     private val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f))
 

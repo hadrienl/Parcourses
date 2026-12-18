@@ -91,9 +91,11 @@ internal fun ShoppingContent(
 ) {
     var showsRemaining by rememberSaveable { mutableStateOf(false) }
     val reorderText = state.reorder?.let { stringResource(R.string.shopping_reordered, it.next) }
-    ReorderAnnouncer(state.reorder, reorderText, announce, actions.onAnnouncementShown)
+    ReorderAnnouncer(state.reorder?.seq, reorderText, announce, actions.onAnnouncementShown)
+    val remoteText = state.remote?.let { remoteAnnouncementText(it) }
+    ReorderAnnouncer(state.remote?.seq, remoteText, announce, actions.onAnnouncementShown)
     // Région polie (API 36+) : seulement pendant l'annonce, sinon chaque changement du titre serait relu.
-    val liveTitle = reorderText.takeIf { announce == null }
+    val liveTitle = (remoteText ?: reorderText).takeIf { announce == null }
     val colors = Ticket.colors
     val list = rememberLazyListState()
     FloatingBarsScaffold(
@@ -164,12 +166,12 @@ private fun onFinishTapped(
 /** Annonce le réordonnancement une fois, puis l'oublie après [ANNOUNCEMENT_MS]. */
 @Composable
 internal fun ReorderAnnouncer(
-    reorder: ReorderAnnouncement?,
+    announcementSeq: Int?,
     text: String?,
     announce: ((String) -> Unit)?,
     onShown: (Int) -> Unit,
 ) {
-    val seq = reorder?.seq ?: return
+    val seq = announcementSeq ?: return
     val currentAnnounce by rememberUpdatedState(announce)
     val currentShown by rememberUpdatedState(onShown)
     LaunchedEffect(seq) {
@@ -391,3 +393,38 @@ internal const val TAG_SUMMARY = "summaryCount"
 internal const val TAG_CLOSE = "closeSummary"
 internal const val TAG_SUMMARY_HEADLINE = "summaryHeadline"
 internal const val TAG_CONTRIBUTION = "contribution"
+
+/** Texte de [RemoteAnnouncement], phrase par phrase comme iOS. */
+@Composable
+internal fun remoteAnnouncementText(remote: RemoteAnnouncement): String {
+    val sentences = mutableListOf<String>()
+    val took = remote.checked
+    if (took.isNotEmpty()) {
+        val rest =
+            if (remote.remaining == 1) {
+                stringResource(R.string.shopping_remote_remaining_one)
+            } else {
+                stringResource(R.string.shopping_remote_remaining, remote.remaining)
+            }
+        val first = took.first()
+        sentences +=
+            when {
+                took.size == 1 -> {
+                    stringResource(R.string.shopping_remote_took, first.first, first.second)
+                }
+
+                took.map { it.first }.toSet().size == 1 -> {
+                    stringResource(R.string.shopping_remote_took_many, first.first, took.size)
+                }
+
+                else -> {
+                    stringResource(R.string.shopping_remote_took_by_others, took.size)
+                }
+            } + " " + rest
+    }
+    remote.returned.forEach { (name, label) ->
+        sentences +=
+            stringResource(R.string.shopping_remote_returned, name, label)
+    }
+    return sentences.joinToString(" ")
+}

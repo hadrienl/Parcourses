@@ -167,6 +167,7 @@ class ShoppingViewModel(
     private var expired = false
     private var summary: ShoppingSummary? = null
     private var reorder: ReorderAnnouncement? = null
+    private var remote: RemoteAnnouncement? = null
     private var errorMessage: String? = null
     private var announcements = 0
 
@@ -768,6 +769,10 @@ class ShoppingViewModel(
             reorder = null
             publish()
         }
+        if (remote?.seq == seq) {
+            remote = null
+            publish()
+        }
     }
 
     // endregion
@@ -915,7 +920,7 @@ class ShoppingViewModel(
     }
 
     /** Relit la liste en gardant l'ordre affiché. Une ligne juste cochée ne passe au panier qu'au tri suivant. */
-    private suspend fun reloadRows() {
+    private suspend fun reloadRows(): Reloaded {
         val items = attempt { deps.lists.items(listId) }.orEmpty()
         lastItems = items.map(::ItemView)
         val authors = BasketAuthors(attempt { deps.participants(listId) }.orEmpty())
@@ -947,15 +952,38 @@ class ShoppingViewModel(
                 .sortedByDescending { it.first.checkedAt }
                 .map { it.second }
         notFound = rows.filter { (item, _) -> item.checkedAt == null && item.notFoundAt != null }.map { it.second }
+        return Reloaded(items, authors)
     }
 
     /** Après une descente : les changements venus d'ailleurs, sans toucher à une ligne en attente. */
     private suspend fun syncDidChange() {
         if (hasUnsettledChange || summary != null || expired) return
         externalReloads++
-        reloadRows()
+        val shownUnchecked = toBuy.filter { !it.isChecked }.map { it.id }.toSet()
+        val inBasket = basket.map { it.id }.toSet()
+        val (items, authors) = reloadRows()
         scheduleSettle()
+        announceRemote(
+            checked = items.filter { it.checkedAt != null && it.id in shownUnchecked },
+            returned = items.filter { it.checkedAt == null && it.id in inBasket },
+            authors = authors,
+        )
         publish()
+    }
+
+    /** Comme `ShoppingSession.announce` d'iOS : seulement ce qu'a fait un autre membre connu. */
+    private fun announceRemote(
+        checked: List<ListItemEntity>,
+        returned: List<ListItemEntity>,
+        authors: BasketAuthors,
+    ) {
+        fun named(items: List<ListItemEntity>) =
+            items.mapNotNull { item -> authors.otherName(item.updatedBy)?.let { it to item.label } }
+        val took = named(checked)
+        val gaveBack = named(returned)
+        if (took.isEmpty() && gaveBack.isEmpty()) return
+        val left = toBuy.count { !it.isChecked } + notFound.size
+        remote = RemoteAnnouncement(++announcements, took, gaveBack, left)
     }
 
     // endregion
@@ -1200,6 +1228,7 @@ class ShoppingViewModel(
                 expired = expired,
                 summary = summary,
                 reorder = reorder,
+                remote = remote,
                 errorMessage = errorMessage,
                 accessEnd = accessEnd,
                 editing = editing,
@@ -1305,7 +1334,16 @@ private class BasketAuthors(
     fun mark(updatedBy: String?): String? = SharingDecisions.itemAuthorMark(updatedBy, me, shared, members)
 
     fun name(updatedBy: String?): String? = updatedBy?.let(names::get)
+
+    /** Prénom d'un autre membre (jamais moi), comme `ListAccess.otherName` d'iOS. */
+    fun otherName(updatedBy: String?): String? = updatedBy?.takeIf { it != me }?.let(names::get)
 }
+
+/** Ce que [ShoppingViewModel.reloadRows] vient de lire. */
+private data class Reloaded(
+    val items: List<ListItemEntity>,
+    val authors: BasketAuthors,
+)
 
 /** Ce que l'écran montre d'un article : seuls ces champs comptent pour reconnaître un changement extérieur. */
 private data class ItemView(

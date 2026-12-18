@@ -6,9 +6,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -298,8 +304,18 @@ class MenusStateTest {
             gateway.snapshot = meal(revision = 3, servings = 4, step = "Enfourner 50 min.")
             state.reload()
             assertEquals(listOf(RecipeStoppedTimer(timer.id, "Gâteau", 1, removed = false)), state.stoppedTimers)
-            rule.setContent { StoppedTimersDialog(state) }
+            rule.setContent { StoppedTimersBanner(state) }
             rule.onNodeWithText("Minuteur arrêté").assertIsDisplayed()
+            // Écart 13 : un bandeau dans l'écran, annoncé poliment, et non une boîte qui bloque tout (comme iOS).
+            rule.onAllNodes(isDialog()).assertCountEquals(0)
+            assertEquals(
+                LiveRegionMode.Polite,
+                rule
+                    .onNodeWithText("Minuteur arrêté", substring = true)
+                    .fetchSemanticsNode()
+                    .config
+                    .getOrNull(SemanticsProperties.LiveRegion),
+            )
             rule.onNodeWithText("Gâteau, étape 1 : cette étape a été modifiée.").assertIsDisplayed()
             rule.onNodeWithText("OK").performClick()
             assertEquals(emptyList<RecipeStoppedTimer>(), state.stoppedTimers)

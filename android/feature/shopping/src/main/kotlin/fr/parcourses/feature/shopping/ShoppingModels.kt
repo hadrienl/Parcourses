@@ -109,6 +109,21 @@ data class ReorderAnnouncement(
     val next: String,
 )
 
+/**
+ * Changements venus d'un autre membre, annoncés poliment comme sur iOS (#226, écart 10) : « Léa a pris Lait. 5
+ * restants. », « Léa a remis Pâtes dans la liste. ». [seq] distingue deux annonces identiques.
+ */
+@Immutable
+data class RemoteAnnouncement(
+    val seq: Int,
+    /** Articles cochés ailleurs : prénom du membre, libellé. */
+    val checked: List<Pair<String, String>>,
+    /** Articles remis dans la liste ailleurs : prénom du membre, libellé. */
+    val returned: List<Pair<String, String>>,
+    /** Articles encore à prendre après ces changements. */
+    val remaining: Int,
+)
+
 @Immutable
 data class ShoppingUiState(
     val isLoaded: Boolean = false,
@@ -133,6 +148,7 @@ data class ShoppingUiState(
     val expired: Boolean = false,
     val summary: ShoppingSummary? = null,
     val reorder: ReorderAnnouncement? = null,
+    val remote: RemoteAnnouncement? = null,
     val errorMessage: String? = null,
     /** Pourquoi les courses s'arrêtent d'office (#87 §1.5) ; la visite garde ses coches. `null` : elles continuent. */
     val accessEnd: AccessEnd? = null,

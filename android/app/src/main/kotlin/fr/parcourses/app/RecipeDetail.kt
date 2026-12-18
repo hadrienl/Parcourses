@@ -88,12 +88,17 @@ internal fun RecipeDetailSheet(
     entry: JsonObject,
     store: RecipeProgressStore,
     kitchen: RecipeKitchen,
+    banner: @Composable () -> Unit = {},
     close: () -> Unit,
 ) = KitchenTheme {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     MarketModal {
         ModalBottomSheet(onDismissRequest = close, sheetState = sheetState, containerColor = Kitchen.colors.canvas) {
-            RecipeDetail(entry, RecipeDetailMode.Cooking, store, close, Modifier.fillMaxHeight(), kitchen = kitchen)
+            // Bandeau « Minuteur arrêté » en tête de la recette, comme iOS : la feuille couvre celui de l'écran.
+            Column(Modifier.fillMaxHeight()) {
+                banner()
+                RecipeDetail(entry, RecipeDetailMode.Cooking, store, close, Modifier.weight(1f), kitchen = kitchen)
+            }
         }
     }
 }
