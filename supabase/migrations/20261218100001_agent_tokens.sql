@@ -105,10 +105,10 @@ begin
     select to_jsonb(g)||jsonb_build_object('client_name',oc.client_name,'kind','oauth') as x
     from menus.agent_grants g join auth.oauth_clients oc on oc.id::text=g.client_id where g.user_id=u
     union all
-    select to_jsonb(g)||jsonb_build_object('client_name',t.name,'kind','token','hint',t.hint,'expires_at',t.expires_at,
+    select coalesce(to_jsonb(g),'{}'::jsonb)||jsonb_build_object('client_id','pat:'||t.id::text,'client_name',t.name,'kind','token','hint',t.hint,'expires_at',t.expires_at,
      'last_used_at',t.last_used_at,'expired',t.expires_at<=now())
-    from menus.agent_grants g join menus.agent_tokens t on g.client_id='pat:'||t.id::text
-    where g.user_id=u and t.user_id=u and t.revoked_at is null) s;
+    from menus.agent_tokens t left join menus.agent_grants g on g.client_id='pat:'||t.id::text and g.user_id=t.user_id
+    where t.user_id=u and t.revoked_at is null) s;
    return jsonb_build_object('grants',v);
   end if;
   if p_action='agent_revoke' and p_args->>'client_id' like 'pat:%' then
@@ -119,9 +119,10 @@ begin
    delete from menus.agent_grants where user_id=u and client_id=p_args->>'client_id';
   elsif p_action='token_create' then
    -- Jeton tiré en base (256 bits), seul son SHA-256 est gardé. 30, 90 ou 365 jours ; 10 jetons actifs au plus.
-   if jsonb_typeof(p_args->'name')<>'string' or char_length(btrim(p_args->>'name')) not between 1 and 60 then raise check_violation using message='invalid_token_name'; end if;
+   if jsonb_typeof(p_args->'name') is distinct from 'string' or char_length(btrim(p_args->>'name')) not between 1 and 60 then raise check_violation using message='invalid_token_name'; end if;
    if coalesce(p_args->>'days','') not in ('30','90','365') then raise check_violation using message='invalid_token_duration'; end if;
-   if jsonb_typeof(p_args->'calendars')<>'array' or jsonb_array_length(p_args->'calendars') not between 1 and 50 then raise check_violation using message='calendars_required'; end if;
+   if jsonb_typeof(p_args->'calendars') is distinct from 'array' then raise check_violation using message='calendars_required'; end if;
+   if jsonb_array_length(p_args->'calendars') not between 1 and 50 then raise check_violation using message='calendars_required'; end if;
    perform pg_advisory_xact_lock(hashtextextended('agent_tokens:'||u::text,0));
    if (select count(*) from menus.agent_tokens where user_id=u and revoked_at is null and expires_at>now())>=10 then raise check_violation using message='token_limit'; end if;
    new_token:='pcs_'||translate(encode(extensions.gen_random_bytes(32),'base64'),'+/=','-_');
