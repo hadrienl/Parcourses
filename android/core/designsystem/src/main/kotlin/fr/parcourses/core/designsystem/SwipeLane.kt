@@ -1,5 +1,6 @@
 package fr.parcourses.core.designsystem
 
+import android.view.MotionEvent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -22,13 +24,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
@@ -38,6 +43,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -45,6 +51,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -52,8 +59,9 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 // Balayage d'une ligne, repris du couloir iOS (`RowLane.swift`, #115) : on balaie vers le début de ligne, le contenu
-// découvre ses actions à la fin de ligne, sans action au balayage complet ni confirmation. Une seule ligne ouverte par
-// liste. Le balayage n'est jamais la seule voie : la ligne propose les mêmes actions à TalkBack et au clavier.
+// découvre ses actions à la fin de ligne, sans confirmation. Balayage complet seulement pour une action seule qui le
+// permet (`allowsFullSwipe` d'iOS, « Pas trouvé » du mode courses). Une seule ligne ouverte par liste. Le balayage
+// n'est jamais la seule voie : la ligne propose les mêmes actions à TalkBack et au clavier.
 
 /** Action révélée par le balayage (`LaneAction` d'iOS) : capsule [tint], pictogramme [onTint], libellé dessous. */
 @Immutable
@@ -63,6 +71,8 @@ data class SwipeAction(
     val tint: Color,
     val onTint: Color,
     val perform: () -> Unit,
+    /** Balayage complet : l'action part au relâcher au-delà de [FULL_SWIPE_SHARE] du couloir (action seule). */
+    val fullSwipe: Boolean = false,
 )
 
 /** Lignes balayables d'une liste : une seule ouverte à la fois (`openId` d'iOS). */
@@ -79,9 +89,10 @@ class SwipeLanes {
 fun rememberSwipeLanes(): SwipeLanes = remember { SwipeLanes() }
 
 /**
- * Couloir balayable de la ligne [id]. Sans [actions], il ne bouge pas. Le geste ne démarre qu'après un mouvement
- * horizontal dominant, hors des bords réservés au geste retour du système ; un mouvement vertical laisse défiler la
- * liste. Ligne fermée, un balayage vers la fin de ligne ne fait rien.
+ * Couloir balayable de la ligne [id]. Sans [actions], il ne bouge pas, mais un balayage n'y devient pas un toucher.
+ * Le geste ne démarre qu'après un mouvement horizontal dominant, hors des bords réservés au geste retour du
+ * système ; un mouvement vertical laisse défiler la liste. Ligne fermée, un balayage vers la fin de ligne ne fait
+ * rien.
  */
 @Composable
 fun SwipeLane(
@@ -90,6 +101,8 @@ fun SwipeLane(
     actions: List<SwipeAction>,
     modifier: Modifier = Modifier,
     labelColor: Color = Ticket.colors.inkMuted,
+    /** Balayage en cours (doigt posé et couloir pris) : la liste ne doit pas bouger sous le doigt. */
+    onSwiping: (Boolean) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -98,8 +111,20 @@ fun SwipeLane(
     // Un bouton seul ne dépasse pas la moitié de la ligne, comme sur iOS ; plusieurs, les trois quarts.
     val share = if (actions.size == 1) HALF else MAX_SHARE
     val width = if (laneWidth > 0) min(slot * actions.size, laneWidth * share) else slot * actions.size
-    val lane = rememberLaneMotion(id, lanes, width)
+    val full = actions.singleOrNull()?.takeIf { it.fullSwipe }
+    val lane = rememberLaneMotion(id, lanes, width, laneWidth.toFloat(), full)
     val open = lanes.openId == id
+    // Seuil du balayage complet franchi : un retour net, comme l'impact d'iOS.
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(lane) {
+        snapshotFlow {
+            lane.pastFull
+        }.collect { if (it) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }
+    }
+    val swiping by rememberUpdatedState(onSwiping)
+    LaunchedEffect(lane) { snapshotFlow { lane.dragging }.drop(1).collect { swiping(it) } }
+    // Ligne retirée en plein geste : le balayage se termine avec elle.
+    DisposableEffect(lane) { onDispose { if (lane.dragging) swiping(false) } }
     // Ligne refermée d'ailleurs (autre ligne balayée, toucher, action) : le couloir revient à sa place.
     LaunchedEffect(open, width) { lane.follow(open) }
     Box(
@@ -138,8 +163,21 @@ private class LaneMotion(
     val reduced: Boolean,
     val scope: CoroutineScope,
     val revealed: Animatable<Float, *>,
+    /** Largeur du couloir, en px ; 0 tant qu'il n'est pas mesuré. */
+    val laneWidth: Float,
+    /** Action seule qui permet le balayage complet, sinon `null`. */
+    var full: SwipeAction?,
 ) {
     val isOpen get() = lanes.openId == id
+
+    /** Doigt posé, couloir pris. */
+    var dragging by mutableStateOf(false)
+
+    /** Au-delà du seuil du balayage complet, doigt encore posé. */
+    var pastFull by mutableStateOf(false)
+
+    /** Distance qui déclenche le balayage complet, ou `null` s'il n'est pas permis. */
+    private val fullDistance get() = if (full != null && laneWidth > 0f) laneWidth * FULL_SWIPE_SHARE else null
 
     suspend fun follow(open: Boolean) {
         if (!revealed.isRunning) revealed.animateTo(if (open) width else 0f, settle(reduced))
@@ -148,10 +186,24 @@ private class LaneMotion(
     /** Une seule ligne ouverte : balayer celle-ci referme l'autre. */
     fun start() {
         if (!isOpen) lanes.openId = null
+        dragging = true
     }
 
     fun drag(distance: Float) {
-        scope.launch { revealed.snapTo(resist(max(0f, distance), width)) }
+        val wanted = max(0f, distance)
+        // Balayage complet permis : le couloir suit le doigt jusqu'au bord, sans résister.
+        val shown = if (full != null && laneWidth > 0f) min(wanted, laneWidth) else resist(wanted, width)
+        pastFull = fullDistance?.let { wanted > it } == true
+        scope.launch { revealed.snapTo(shown) }
+    }
+
+    /** Relâcher : l'action part si le balayage complet a passé son seuil ; `true` dans ce cas. */
+    fun release(distance: Float): Boolean {
+        dragging = false
+        pastFull = false
+        val action = full?.takeIf { fullDistance?.let { distance > it } == true }
+        action?.let(::perform)
+        return action != null
     }
 
     fun settleTo(open: Boolean) {
@@ -171,12 +223,18 @@ private fun rememberLaneMotion(
     id: Any,
     lanes: SwipeLanes,
     width: Float,
+    laneWidth: Float,
+    full: SwipeAction?,
 ): LaneMotion {
     val sign = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1f else 1f
     val reduced = Ticket.accessibility.reducedMotion
     val scope = rememberCoroutineScope()
     val revealed = remember { Animatable(0f) }
-    return remember(id, lanes, width, sign, reduced) { LaneMotion(id, lanes, width, sign, reduced, scope, revealed) }
+    val fullSwipe = full != null
+    val current = rememberUpdatedState(full)
+    return remember(id, lanes, width, sign, reduced, laneWidth, fullSwipe) {
+        LaneMotion(id, lanes, width, sign, reduced, scope, revealed, laneWidth, full)
+    }.also { if (it.full !== current.value) it.full = current.value }
 }
 
 /** Seuils du geste, en pixels : bords d'écran réservés, seuil de mouvement, vitesse décisive. */
@@ -207,15 +265,16 @@ private fun Modifier.laneGesture(
             )
         }
     var windowLeft by remember { mutableStateOf(0f) }
-    if (!enabled) return this
     return onPlaced { windowLeft = it.positionInWindow().x }
-        .pointerInput(lane, thresholds) {
+        .pointerInput(lane, thresholds, enabled) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val x = windowLeft + down.position.x
                 val inLane = x >= thresholds.leftEdge && x <= thresholds.windowWidth - thresholds.rightEdge
+                // Sans action (article coché), le couloir ne bouge pas ; le seuil franchi est tout de même consommé
+                // (`awaitSlop`) : un balayage ne devient pas un toucher qui décocherait la ligne.
                 val start = if (inLane) awaitSlop(down, thresholds.slop) else null
-                if (start != null) trackDrag(lane, start, thresholds.fling)
+                if (start != null && enabled) trackDrag(lane, start, thresholds.fling)
             }
         }
 }
@@ -231,8 +290,12 @@ private suspend fun AwaitPointerEventScope.trackDrag(
     val tracker = VelocityTracker()
     tracker.addPosition(start.uptimeMillis, start.position)
     var moved = 0f
+    var cancelled = false
     do {
-        val change = awaitPointerEvent().changes.firstOrNull { it.id == start.id }
+        val event = awaitPointerEvent()
+        // Geste interrompu : Compose livre un relâcher synthétique, sans événement du système derrière lui.
+        cancelled = event.motionEvent.let { it == null || it.actionMasked == MotionEvent.ACTION_CANCEL }
+        val change = event.changes.firstOrNull { it.id == start.id }
         val held = change?.pressed == true
         if (change != null && held) {
             moved += change.positionChange().x * lane.sign
@@ -243,6 +306,9 @@ private suspend fun AwaitPointerEventScope.trackDrag(
     } while (held)
     // Geste interrompu par le système (appel, notification) : Compose le livre comme un relâcher, la ligne s'ouvre ou
     // se referme de même. Aucune action ne part sans toucher son bouton.
+    // Balayage complet : décidé sur la distance réelle seulement, comme iOS (un geste vif ne fait qu'ouvrir). Un geste
+    // interrompu par le système ne déclenche rien.
+    if (lane.release(if (cancelled) 0f else base + moved)) return
     val velocity = tracker.calculateVelocity().x * lane.sign
     val opens =
         when {
@@ -293,7 +359,7 @@ private fun decide(
     }
 }
 
-/** Au-delà des boutons, le couloir résiste : pas de balayage complet. */
+/** Au-delà des boutons, le couloir résiste (sans balayage complet). */
 private fun resist(
     distance: Float,
     width: Float,
@@ -323,6 +389,9 @@ private val EDGE = 24.dp
 private const val MAX_SHARE = 0.75f
 private const val HALF = 0.5f
 private const val RESISTANCE = 0.3f
+
+/** Part du couloir au-delà de laquelle le balayage complet part au relâcher (`LaneMotion.fullSwipeShare` d'iOS). */
+const val FULL_SWIPE_SHARE = 0.6f
 
 /** Vitesse au-delà de laquelle le sens du relâcher décide seul (300 pt/s sur iOS), par seconde. */
 private val FLING = 300.dp

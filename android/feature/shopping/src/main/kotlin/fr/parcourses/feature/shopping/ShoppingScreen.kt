@@ -48,6 +48,7 @@ import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.TicketMotion
 import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.designsystem.rememberAnnouncer
+import fr.parcourses.core.designsystem.rememberSwipeLanes
 import fr.parcourses.core.designsystem.rememberThreadTrackState
 import fr.parcourses.core.designsystem.threadTrack
 import fr.parcourses.core.designsystem.withMargins
@@ -75,7 +76,10 @@ fun ShoppingScreen(
             // Repli le temps que la navigation affiche l'entrée du résumé : c'est elle qui s'annonce, pas ce repli.
             ShoppingSummaryScreen(summary, actions.onClose, modifier, announcesPane = false)
         } else {
-            ShoppingContent(state, input, actions, announce, modifier)
+            // Une seule ligne ouverte par le balayage dans tout l'écran.
+            CompositionLocalProvider(LocalShoppingLanes provides rememberSwipeLanes()) {
+                ShoppingContent(state, input, actions, announce, modifier)
+            }
         }
     }
 }

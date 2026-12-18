@@ -103,7 +103,12 @@ class ThreadGutterScreenshotTest {
         rule.mainClock.advanceTimeBy(PRESS_MS)
         val pressed = snapshot("thread-gutter-shopping-pressed", SHOPPING_LIST)
         val lanePressed = lane.fetchSemanticsNode().boundsInRoot
-        row.performTouchInput { moveBy(Offset(SWIPE_DP * density, 0f)) }
+        // Vers le début de ligne, le seul sens du balayage, comme sur iOS (#226).
+        // Un premier mouvement franchit le seuil du geste ; le couloir suit les suivants, par petits pas.
+        row.performTouchInput {
+            moveBy(Offset(-SLOP_DP * density, 0f))
+            repeat(SWIPE_STEPS) { moveBy(Offset(-SWIPE_DP * density / SWIPE_STEPS, 0f), delayMillis = STEP_MS) }
+        }
         rule.mainClock.advanceTimeBy(PRESS_MS)
         val swiped = snapshot("thread-gutter-shopping-swiped", SHOPPING_LIST)
         val laneSwiped = lane.fetchSemanticsNode().boundsInRoot
@@ -112,7 +117,11 @@ class ThreadGutterScreenshotTest {
 
         assertTrue("le couloir s'est bien enfoncé", lanePressed.width < laneAtRest.width)
         // Au moins la moitié du geste, la pente de toucher déduite.
-        assertTrue("le couloir a bien glissé", laneSwiped.left - laneAtRest.left > SWIPE_DP / 2 * rule.density.density)
+        // Le couloir est coupé à gauche par la ligne : son bord droit montre le glissement.
+        assertTrue(
+            "le couloir a bien glissé",
+            laneAtRest.right - laneSwiped.right > SWIPE_DP / 2 * rule.density.density,
+        )
         assertArrayEquals("enfoncée : gouttière et trait inchangés", rest, pressed)
         assertArrayEquals("glissée : gouttière et trait inchangés", rest, swiped)
     }
@@ -181,6 +190,9 @@ class ThreadGutterScreenshotTest {
         const val SETTLE_MS = 1_000L
         const val PRESS_MS = 300L
         const val SWIPE_DP = 120f
+        const val SLOP_DP = 12f
+        const val SWIPE_STEPS = 10
+        const val STEP_MS = 16L
         const val SHOPPING_LIST = "shoppingItems"
         const val DETAIL_LIST = "items"
         const val ITEM_CONTENT = "itemContent"
