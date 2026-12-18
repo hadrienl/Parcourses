@@ -175,6 +175,8 @@ class MenusDialogsTest {
             shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, opened.action)
         assertEquals(AgentConnection.claudeURL("https://mcp.exemple.test/menus"), opened.dataString)
+        assertEquals(Intent.ACTION_VIEW, opened.selector?.action)
+        assertEquals("https://example.invalid", opened.selector?.dataString)
         for (client in listOf(AgentClient.ChatGPT, AgentClient.Other)) {
             state.agentClient = client
             rule.onNodeWithTag(TAG_AGENTS_ENDPOINT).assertTextContains("https://mcp.exemple.test/menus")
