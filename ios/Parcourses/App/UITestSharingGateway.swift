@@ -161,8 +161,18 @@
     static let menusEntryId = UUID(uuidString: "77777777-7777-4777-8777-777777777777") ?? UUID()
     static let menusTomorrowEntryId = UUID(uuidString: "77777777-7777-4777-8777-777777777778") ?? UUID()
 
+    /// Adresse factice : « Connecter un agent » (#158, lot 1) n'apparaît qu'avec une adresse MCP.
+    func menusEndpoint() async -> URL? {
+      ProcessInfo.processInfo.environment[Self.menusVariable] == nil
+        ? nil : URL(string: "https://parcourses.test/functions/v1/menus-mcp")
+    }
+
     func menusRequest(action: String, arguments: Data) async throws -> Data {
       let variant = ProcessInfo.processInfo.environment[Self.menusVariable]
+      // Aucun agent connecté : la feuille « Agents autorisés » l'affiche.
+      if variant != nil, action == "agent_grants" {
+        return try JSONSerialization.data(withJSONObject: ["grants": []])
+      }
       guard variant != nil, action == "snapshot" else {
         throw RemoteError.unexpected
       }

@@ -1,10 +1,8 @@
 package fr.parcourses.app
 
-import android.content.Intent
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -20,7 +18,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -47,7 +44,7 @@ internal fun MenuDialogs(
         "create" -> MenuCreate(state)
         "share" -> MenuShare(state)
         "period" -> MenuPeriod(state, maxOf(week, today), openList)
-        "agents" -> MenuAgents(state)
+        "agents" -> AgentsDialog(state)
     }
     state.completing?.let { MenuCompletion(state, it, scope) }
 }
@@ -211,50 +208,6 @@ private fun MenuPeriod(
 }
 
 @Composable
-private fun MenuAgents(state: MenusState) {
-    val scope = rememberCoroutineScope()
-    // Lus à l'affichage, comme le `.task` d'iOS : relus aussi après une rotation.
-    LaunchedEffect(state) { state.loadGrants() }
-    MarketModal {
-        AlertDialog(
-            onDismissRequest = { state.dialog = null },
-            title = { Text("Agents autorisés") },
-            text = {
-                LazyColumn {
-                    item {
-                        Text(
-                            "Ajoutez le connecteur MCP Parcourses dans votre agent, puis choisissez les calendriers " +
-                                "à autoriser lors de la connexion.",
-                        )
-                        MenuEndpoint(state.endpoint)
-                    }
-                    items(
-                        state.grants.distinctBy { it.text("client_id") },
-                        key = { it.text("client_id") },
-                    ) { grant ->
-                        Text(grant.text("client_name").ifBlank { "Agent" })
-                        TextButton(
-                            onClick = {
-                                scope.launch {
-                                    state.action(
-                                        "agent_revoke",
-                                        buildJsonObject { put("client_id", grant.text("client_id")) },
-                                    )
-                                    state.dialog = null
-                                }
-                            },
-                        ) {
-                            Text("Révoquer")
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { state.dialog = null }) { Text("Fermer") } },
-        )
-    }
-}
-
-@Composable
 private fun MenuCompletion(
     state: MenusState,
     batch: MenuBatch,
@@ -302,26 +255,6 @@ private fun MenuCancel(state: MenusState) {
     TextButton(onClick = { state.dialog = null }) { Text("Annuler") }
 }
 
-/** Adresse MCP, sélectionnable, puis copiée ou partagée comme le `ShareLink` d'iOS (#226, écart 9). */
-@Composable
-private fun MenuEndpoint(endpoint: String?) {
-    val context = LocalContext.current
-    endpoint?.let { value ->
-        SelectionContainer(Modifier.testTag(TAG_AGENTS_ENDPOINT)) { Text(value) }
-        TextButton(
-            onClick = {
-                val send =
-                    Intent(Intent.ACTION_SEND)
-                        .setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, value)
-                context.startActivity(Intent.createChooser(send, "Adresse MCP Parcourses"))
-            },
-        ) {
-            Text("Copier ou partager l’adresse MCP")
-        }
-    }
-}
-
 @Composable
 private fun MenuSharingFields(
     email: String,
@@ -362,4 +295,3 @@ private fun MenuSharingFields(
 
 internal const val TAG_PERIOD_CREATE = "menusPeriodCreate"
 internal const val TAG_SHARE_EMAIL = "menusShareEmail"
-internal const val TAG_AGENTS_ENDPOINT = "menusAgentsEndpoint"

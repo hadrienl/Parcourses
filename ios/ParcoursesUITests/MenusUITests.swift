@@ -149,6 +149,24 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     capture(app, "menus-vide")
     app.buttons["menusConnectAgent"].tap()
     XCTAssertTrue(app.navigationBars["Agents autorisés"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.staticTexts["Aucun agent connecté pour l’instant."].waitForExistence(timeout: 15))
+    for tag in ["agentsConnectClaude", "agentsConnectCodex", "agentsConnectChatGPT", "agentsConnectOther"] {
+      XCTAssertTrue(app.buttons[tag].exists, tag)
+    }
+    // Codex (#158, lot 1) : une seule commande, copiée avec une confirmation.
+    app.buttons["agentsConnectCodex"].tap()
+    let command = app.staticTexts["agentsCodexCommand"]
+    XCTAssertTrue(command.waitForExistence(timeout: 15))
+    XCTAssertEqual(
+      command.label, "codex mcp add parcourses --url https://parcourses.test/functions/v1/menus-mcp")
+    capture(app, "agents-codex")
+    let copy = app.buttons["agentsCodexCopy"]
+    reveal(copy, in: app)
+    copy.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["agentsCopied"].waitForExistence(timeout: 15))
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    app.buttons["agentsConnectClaude"].tap()
+    XCTAssertTrue(app.buttons["agentsClaudeOpen"].waitForExistence(timeout: 15))
   }
 
   /// Carnet de recettes (#202, lot 3, PR C), onglet Recettes (#212) : filtre « Toutes », libellé lu d'une carte,

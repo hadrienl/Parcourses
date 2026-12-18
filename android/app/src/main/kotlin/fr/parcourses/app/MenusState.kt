@@ -145,6 +145,13 @@ internal class MenusState(
     var dialog by mutableStateOf<String?>(null)
     var completing by mutableStateOf<MenuBatch?>(null)
     var grants by mutableStateOf(emptyList<JsonObject>())
+
+    /** Agents connectés lus depuis l'ouverture de la feuille : avant, « Aucun agent connecté » serait faux. */
+    var grantsLoaded by mutableStateOf(false)
+        private set
+
+    /** Agent dont la feuille des agents montre la marche à suivre (#158, lot 1) ; `null` : la liste. */
+    var agentClient by mutableStateOf<AgentClient?>(null)
     var members by mutableStateOf(emptyList<JsonObject>())
     private var accountId = ""
 
@@ -414,6 +421,8 @@ internal class MenusState(
             // (`loadGrants`), comme le `.task` d'iOS (#226, écart 9).
             "agents" -> {
                 grants = emptyList()
+                grantsLoaded = false
+                agentClient = null
                 dialog = kind
                 return
             }
@@ -444,7 +453,10 @@ internal class MenusState(
                 error = ACTION_FAILED
                 return
             }
-        if (dialog == "agents") grants = read
+        if (dialog == "agents") {
+            grants = read
+            grantsLoaded = true
+        }
     }
 
     suspend fun openList(

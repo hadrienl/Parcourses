@@ -31,7 +31,6 @@ struct MenusView: View {
   @State private var end = Date.now
   @State private var completing: MenuBatch?
   @State private var agents = false
-  @State private var grants: [[String: String]] = []
   @State private var members: [[String: String]] = []
 
   init(model: MenusModel, navigation: AppNavigation) {
@@ -94,7 +93,7 @@ struct MenusView: View {
       }
       .sheet(isPresented: $sharing) { sharingSheet }
       .sheet(isPresented: $period) { periodSheet }
-      .sheet(isPresented: $agents) { agentsSheet }
+      .sheet(isPresented: $agents) { AgentsSheet(model: model) { agents = false } }
       .confirmationDialog(
         "Confirmer que les ingrédients sont disponibles ?",
         isPresented: Binding(get: { completing != nil }, set: { if !$0 { completing = nil } })
@@ -479,38 +478,6 @@ struct MenusView: View {
           }
         }.disabled(model.busy)
       }.navigationTitle("Faire les courses").toolbar { Button("Annuler") { period = false } }
-    }
-  }
-  private var agentsSheet: some View {
-    NavigationStack {
-      List {
-        Text(
-          "Ajoutez le connecteur MCP Parcourses dans votre agent, puis choisissez les calendriers à autoriser lors de la connexion."
-        )
-        if let endpoint = model.endpoint {
-          Text(endpoint.absoluteString).textSelection(.enabled)
-          ShareLink("Copier ou partager l’adresse MCP", item: endpoint)
-        }
-        ForEach(Array(grants.enumerated()), id: \.offset) { _, grant in
-          if let client = grant["client_id"] {
-            Text(grant["name"] ?? client)
-            Button("Révoquer", role: .destructive) {
-              Task {
-                _ = await model.perform("agent_revoke", ["client_id": client])
-                agents = false
-              }
-            }
-          }
-        }
-      }.navigationTitle("Agents autorisés").toolbar { Button("Fermer") { agents = false } }
-        .task {
-          // Le résultat contient aussi des booléens ; ne lire que l'identité à afficher.
-          if let result = await model.perform("agent_grants"), let rows = result["grants"] as? [[String: Any]] {
-            grants = rows.compactMap { row in
-              (row["client_id"] as? String).map { ["client_id": $0, "name": row["client_name"] as? String ?? "Agent"] }
-            }
-          }
-        }
     }
   }
 }

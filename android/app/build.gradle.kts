@@ -304,6 +304,14 @@ tasks.withType<Test>().configureEach {
     systemProperty("parcourses.recipeTimesVectors", recipeTimesVectors.asFile.absolutePath)
 }
 
+// Vecteurs de la connexion d'un agent (#158, lot 1), même règle.
+val agentConnectionVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/agent-connection")
+
+tasks.withType<Test>().configureEach {
+    inputs.dir(agentConnectionVectors).withPropertyName("agentConnectionVectors")
+    systemProperty("parcourses.agentConnectionVectors", agentConnectionVectors.asFile.absolutePath)
+}
+
 // Images de la fiche Google Play (`PlayListingImagesTest`) : écrites dans la fiche fr-FR de fastlane seulement avec
 // `-Pparcourses.playListing` (lane `fastlane android screenshots`). Sans elle, les tests les composent sans rien écrire.
 val playListingImages = rootProject.layout.projectDirectory.dir("fastlane/metadata/android/fr-FR/images")
