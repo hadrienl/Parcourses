@@ -22,7 +22,6 @@ import fr.parcourses.core.database.ParcoursesDatabaseFactory
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -35,14 +34,17 @@ import kotlin.time.Clock
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class, qualifiers = "w360dp-h740dp-xxhdpi")
 class AppTabsTest {
-    @get:Rule
-    val rule = createComposeRule()
+    private val rule = createComposeRule()
 
     private val restoration = StateRestorationTester(rule)
     private val container =
         AppContainer(RuntimeEnvironment.getApplication(), config = null) { context ->
             ParcoursesDatabaseFactory.createInMemory(context, Dispatchers.IO, AndroidSQLiteDriver())
         }
+
+    /** Base fermée après le démontage de l'app, pas avant. */
+    @get:Rule
+    val rules = closeAfterCompose(rule) { container.database.close() }
 
     @Before
     fun setUp() {
@@ -52,9 +54,6 @@ class AppTabsTest {
         }
         restoration.setContent { ParcoursesTheme { ParcoursesNavHost(container) } }
     }
-
-    @After
-    fun tearDown() = container.database.close()
 
     private fun tab(tab: AppTab) = rule.onNodeWithTag("$TAG_ROOT_TAB.${tab.name}")
 
