@@ -183,12 +183,19 @@
       effect: "L’assistant pourra seulement consulter les menus.",
     },
   };
+  // Lecture seule proposée d'abord, donc choisie par défaut (#158, lot 1) : l'écriture demande toujours un geste.
   function calendarRights(role) {
-    const keys = role === "owner" || role === "editor" ? ["write", "read"] : ["read"];
+    const keys = role === "owner" || role === "editor" ? ["read", "write"] : ["read"];
     return keys.map((value) => ({ value, ...CALENDAR_RIGHTS[value] }));
+  }
+  // Calendrier coché d'office : le seul du compte, s'il n'y en a qu'un (en lecture seule, comme tout calendrier coché).
+  // Plusieurs calendriers : aucun, l'utilisateur choisit.
+  function preselectedCalendar(calendars) {
+    return Array.isArray(calendars) && calendars.length === 1 ? calendars[0].id : null;
   }
   globalThis.ParcoursesOAuthFlow = {
     calendarRights,
+    preselectedCalendar,
     errorMessage,
     describeError,
     MALFORMED,

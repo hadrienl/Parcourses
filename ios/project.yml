@@ -134,6 +134,10 @@ targets:
       - path: ../shared/test-vectors/recipe-times
         type: folder
         buildPhase: resources
+      # Vecteurs de la connexion d'un agent (#158, lot 1), lus tous par AgentConnectionTests.
+      - path: ../shared/test-vectors/agent-connection
+        type: folder
+        buildPhase: resources
       # Vecteurs des recettes d'un article depuis la liste (#181), lus tous par ListRecipesTests.
       - path: ../shared/test-vectors/list-recipes
         type: folder

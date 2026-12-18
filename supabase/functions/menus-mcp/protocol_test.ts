@@ -319,3 +319,48 @@ Deno.test("Recette refusée : le champ fautif arrive à l'agent", async () => {
     "invalid_recipe: recipeIngredient[3].unitCode",
   );
 });
+// #158, lot 1 : titres et annotations attendus par les clients et les annuaires de connecteurs.
+Deno.test("Outils : titre et annotations déclarés pour chacun", async () => {
+  const r = await handleMcp(
+    call({ jsonrpc: "2.0", id: 3, method: "tools/list" }),
+    config,
+    allowAll,
+  );
+  const tools = (await r.json()).result.tools as {
+    name: string;
+    title: string;
+    annotations: Record<string, unknown>;
+  }[];
+  const expected: [string, string, boolean, boolean][] = [
+    ["calendars_list", "Lister les calendriers", true, false],
+    ["calendar_entries_list", "Lire les menus d'une période", true, false],
+    ["calendar_entry_get", "Lire une recette", true, false],
+    ["calendar_entry_create", "Ajouter un plat", false, false],
+    ["calendar_entry_update", "Modifier un plat", false, true],
+    ["calendar_entry_delete", "Supprimer un plat", false, true],
+  ];
+  assertEquals(tools.map((t) => t.name), expected.map(([name]) => name));
+  for (const [name, title, readOnly, destructive] of expected) {
+    const tool = tools.find((t) => t.name === name)!;
+    assertEquals(tool.title, title, name);
+    assertEquals(tool.annotations, {
+      title,
+      readOnlyHint: readOnly,
+      destructiveHint: destructive,
+      idempotentHint: true,
+      openWorldHint: false,
+    }, name);
+  }
+});
+Deno.test("Initialisation : serveur nommé Parcourses", async () => {
+  const r = await handleMcp(
+    call({ jsonrpc: "2.0", id: 4, method: "initialize" }),
+    config,
+    allowAll,
+  );
+  assertEquals((await r.json()).result.serverInfo, {
+    name: "parcourses-menus",
+    title: "Parcourses",
+    version: "1.1.0",
+  });
+});

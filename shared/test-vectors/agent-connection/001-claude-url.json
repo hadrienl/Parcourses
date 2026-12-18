@@ -1,0 +1,36 @@
+{
+  "id": "001-claude-url",
+  "function": "claudeURL",
+  "description": "Lien claude.ai qui ouvre l'ajout d'un connecteur personnalisé, nom et adresse pré-remplis (adresse encodée RFC 3986 stricte).",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "adresse de production",
+      "input": {
+        "endpoint": "https://wqqnehsbepwpsjfvdpuh.supabase.co/functions/v1/menus-mcp"
+      },
+      "expected": "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Parcourses&connectorUrl=https%3A%2F%2Fwqqnehsbepwpsjfvdpuh.supabase.co%2Ffunctions%2Fv1%2Fmenus-mcp"
+    },
+    {
+      "name": "serveur local avec port",
+      "input": {
+        "endpoint": "http://127.0.0.1:54321/functions/v1/menus-mcp"
+      },
+      "expected": "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Parcourses&connectorUrl=http%3A%2F%2F127.0.0.1%3A54321%2Ffunctions%2Fv1%2Fmenus-mcp"
+    },
+    {
+      "name": "requête, espace et caractère accentué encodés",
+      "input": {
+        "endpoint": "https://exemple.fr/mcp?a=1&b=été 2"
+      },
+      "expected": "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Parcourses&connectorUrl=https%3A%2F%2Fexemple.fr%2Fmcp%3Fa%3D1%26b%3D%C3%A9t%C3%A9%202"
+    },
+    {
+      "name": "apostrophe protégée dans la commande",
+      "input": {
+        "endpoint": "https://exemple.fr/l'mcp"
+      },
+      "expected": "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Parcourses&connectorUrl=https%3A%2F%2Fexemple.fr%2Fl%27mcp"
+    }
+  ]
+}
