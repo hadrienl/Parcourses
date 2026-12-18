@@ -506,10 +506,8 @@ class ListDetailViewModel(
         ): ListSharingUi {
             val others = inputs.people.filterNot { it.isMe }
             val labels = avatarLabelsOf(others.map { it.displayName })
-            val latest =
-                items
-                    .filter { authors.mark(it.updatedBy) != null }
-                    .maxByOrNull { it.updatedAt }
+            // La plus récente modification, si elle vient d'un autre membre ; rien si c'est la mienne (comme iOS).
+            val latest = items.maxByOrNull { it.updatedAt }?.takeIf { authors.mark(it.updatedBy) != null }
             return ListSharingUi(
                 role = inputs.role,
                 others = others.mapIndexed { i, p -> MemberChip(p.userId, labels[i], p.displayName, p.role) },

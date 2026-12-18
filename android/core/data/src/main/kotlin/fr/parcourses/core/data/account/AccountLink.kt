@@ -288,10 +288,12 @@ class AccountLink(
     private suspend fun replaceDeviceData(account: Uuid): Boolean =
         try {
             host.purgeLocalData()
+            // B reconnu avant tout : le retour au type « e-mail » relit les invitations, que la passerelle refuserait
+            // encore pour A (`AccountChanged`), sans nouvel essai (#257).
+            gateway.acknowledgeAccount(account)
             // La purge efface `account.kind` : c'est toujours un compte e-mail.
             io { kind.write(AccountKind.Email) }
             host.adoptDataAccount(account)
-            gateway.acknowledgeAccount(account)
             Log.i(TAG, "Autre compte e-mail : données de l'appareil remplacées")
             true
         } catch (e: CancellationException) {

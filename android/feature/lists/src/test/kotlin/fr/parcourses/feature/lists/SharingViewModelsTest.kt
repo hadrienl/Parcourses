@@ -22,6 +22,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 
 /** Modèles du partage (#87, lot 87.6) : feuille « Partager », invitations, partage vu de l'écran Liste. */
@@ -400,6 +401,19 @@ class SharingViewModelsTest : ListsTest() {
         assertFalse(model.uiState.await { !it.readFailed }.refreshing)
     }
 
+    /** Hors ligne, une relecture silencieuse en échec n'efface pas l'échec déjà dit : pas d'« Aucune invitation ». */
+    @Test
+    fun aSilentFailedReadKeepsTheShownFailure() {
+        val model = tracked { InvitationsViewModel(service, flowOf(true)) }
+        model.uiState.await { it.isLoaded }
+        service.failure = InviteErrorKind.Offline
+        model.refresh()
+        model.uiState.await { it.readFailed && !it.refreshing }
+        service.failure = InviteErrorKind.Offline
+        model.reload()
+        assertTrue(model.uiState.await { !it.loading }.readFailed)
+    }
+
     @Test
     fun aLinkForAnotherAddressWarnsFirst() {
         service.preview =
@@ -573,6 +587,18 @@ class SharingViewModelsTest : ListsTest() {
         assertEquals(listOf("H"), state.sharing.others.map { it.label })
         assertTrue(state.sharing.capabilities.canEditItems)
         assertFalse(state.sharing.capabilities.canShare)
+    }
+
+    /** Ma modification plus récente que celle de Hadrien : plus de « Modifiée par Hadrien », comme sur iOS. */
+    @Test
+    fun myLaterChangeHidesTheLastChangeOfAnotherMember() {
+        val list = runBlocking { lists.createList("Courses", clock) }
+        val item = runBlocking { lists.addItem(list.id, "beurre", "beurre", "1", null, "dairy", clock) }
+        runBlocking { db.items().upsert(checkNotNull(db.items().get(item.id)).copy(updatedBy = OWNER)) }
+        runBlocking { lists.addItem(list.id, "pain", "pain", null, null, "bakery", clock + 1.minutes) }
+        val model = sharedDetail(list.id, ListRole.Editor)
+        val state = model.uiState.await { it.sections.sumOf { s -> s.items.size } == 2 && it.sharing.isShared }
+        assertNull(state.sharing.lastChange)
     }
 
     @Test

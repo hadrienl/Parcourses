@@ -3,11 +3,13 @@ package fr.parcourses.app
 import android.app.Application
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.parcourses.core.data.account.AccountState
 import fr.parcourses.core.data.sync.AccountKind
 import fr.parcourses.core.database.ParcoursesDatabaseFactory
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -79,5 +81,13 @@ class SignInContextTest {
         navigation.openInvitationLink(container, signedIn = false)
         assertEquals(Route.SignIn(SignInContext.Invitation), navigation.current)
         assertNull(navigation.recipe)
+    }
+
+    /** Carte directe pour un compte e-mail connecté ; connexion d'abord pour un anonyme ou une session perdue. */
+    @Test
+    fun onlyASignedInEmailAccountOpensTheInvitationDirectly() {
+        assertTrue(AccountState(AccountKind.Email).opensInvitationDirectly)
+        assertFalse(AccountState(AccountKind.Email, needsSignIn = true).opensInvitationDirectly)
+        assertFalse(AccountState(AccountKind.Anonymous).opensInvitationDirectly)
     }
 }
