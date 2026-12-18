@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.categorizer.CategoryClassifier
+import fr.parcourses.core.categorizer.StandardPhotoCatalog
 import fr.parcourses.core.categorizer.matchStandardPhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,11 +63,23 @@ object StandardPhotos {
     /** Nom de l'asset d'une clé. */
     fun asset(key: String): String = "$key.webp"
 
+    // Lu au premier ingrédient affiché, pendant la composition : [warmUp] le crée avant, hors du fil principal.
     private val classifier by lazy { CategoryClassifier() }
     private val aisles = ConcurrentHashMap<String, String>()
 
     /** Rayon d'un libellé hors liste (ingrédient de recette), pour l'icône de repli ; mémorisé. Même nom qu'iOS. */
     fun aisle(label: String): String = aisles.getOrPut(label) { classifier.classify(label).categoryId }
+
+    /**
+     * Lit le catalogue des photos et crée le classifieur des ingrédients (dictionnaire de mots-clés, tables) : à appeler
+     * au lancement, hors du fil principal. Sinon, la première liste ou la première recette ouverte les lit pendant sa
+     * composition, sur le fil principal. Les deux sont paresseux et synchronisés : un écran qui les demande pendant la
+     * lecture attend sa fin, sans la refaire.
+     */
+    fun warmUp() {
+        StandardPhotoCatalog.default
+        classifier
+    }
 }
 
 /** Tailles des photos (jetons `kitchen.photo` de #202), mêmes valeurs qu'iOS (`PhotoMetrics`). */
