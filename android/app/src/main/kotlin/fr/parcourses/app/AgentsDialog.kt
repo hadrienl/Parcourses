@@ -254,7 +254,14 @@ private fun ShareButton(
 /** Lien ouvert dans le navigateur ; sans navigateur, rien ne se passe plutôt que de planter. */
 private fun Context.openLink(url: String) {
     try {
-        startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        // Résout un navigateur généraliste, en évitant les App Links de Claude.
+        val browser =
+            Intent(
+                Intent.ACTION_VIEW,
+                "https://example.invalid".toUri(),
+            ).addCategory(Intent.CATEGORY_BROWSABLE)
+        val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply { selector = browser }
+        startActivity(intent)
     } catch (_: ActivityNotFoundException) {
         // Aucun navigateur : le lien reste partageable par « Envoyer le lien vers mon ordinateur ».
     }

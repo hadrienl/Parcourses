@@ -129,7 +129,7 @@
   q('target').textContent='Retour vers '+flow.redirectHost(details.redirect_uri)+'.';
   q('scopes').textContent='Informations d’identité transmises à l’agent : '+(details.scope||'aucune')+'.';
   q('calendars').replaceChildren();
-  const preselected=flow.preselectedCalendar(calendars);
+  const preselected=flow.preselectedCalendar?.(calendars) ?? null;
   for(const cal of calendars){
    const row=document.createElement('div');row.className='calendar';
    const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.dataset.calendar=cal.id;check.checked=cal.id===preselected;

@@ -724,6 +724,21 @@ Deno.test("Page : calendrier unique coché d’office en lecture seule, accord e
   );
 });
 
+Deno.test("Page : consentement disponible avec un ancien flow.js en cache", async () => {
+  const preselected = flow.preselectedCalendar;
+  delete flow.preselectedCalendar;
+  try {
+    await runPage({ calendars: [CALENDARS[0]] }, ({ els }) => {
+      assertEquals(els.consent.hidden, false);
+      const [calendar] = rows(els);
+      assertEquals((calendar.querySelector("input") as Node).checked, false);
+      assertEquals((calendar.querySelector("select") as Node).value, "read");
+    });
+  } finally {
+    flow.preselectedCalendar = preselected;
+  }
+});
+
 // Réponses de Supabase Auth (supabase/auth, internal/api/oauthserver/authorize.go) : tout est refusé en français.
 const ENGLISH =
   /[Tt]oken|authorization|origin|request|invalid|expired|not found|unauthorized|boom|JWT/;

@@ -1,3 +1,4 @@
+import SafariServices
 import SwiftUI
 import UIKit
 
@@ -64,7 +65,7 @@ struct AgentsSheet: View {
 struct AgentConnectDetail: View {
   let client: AgentClient
   let endpoint: String
-  @Environment(\.openURL) private var openURL
+  @State private var showsClaudeBrowser = false
   /// Confirmation affichée sous le bouton de copie (et annoncée à VoiceOver).
   @State private var copied: String?
 
@@ -88,7 +89,10 @@ struct AgentConnectDetail: View {
     }
     if let url = AgentConnection.claudeURL(endpoint: endpoint) {
       Section {
-        Button("Ajouter à Claude") { openURL(url) }.bold().accessibilityIdentifier("agentsClaudeOpen")
+        Button("Ajouter à Claude") { showsClaudeBrowser = true }.bold().accessibilityIdentifier("agentsClaudeOpen")
+          .sheet(isPresented: $showsClaudeBrowser) {
+            AgentBrowser(url: url).ignoresSafeArea()
+          }
         ShareLink("Envoyer le lien vers mon ordinateur", item: url)
       } footer: {
         Text(
@@ -155,4 +159,15 @@ struct AgentConnectDetail: View {
       Label(done, systemImage: "checkmark").foregroundStyle(.secondary).accessibilityIdentifier("agentsCopied")
     }
   }
+}
+
+/// Garde le lien de configuration dans le navigateur, même si Claude est installé.
+private struct AgentBrowser: UIViewControllerRepresentable {
+  let url: URL
+
+  func makeUIViewController(context: Context) -> SFSafariViewController {
+    SFSafariViewController(url: url)
+  }
+
+  func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
