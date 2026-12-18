@@ -78,6 +78,33 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     waitForExpectations(timeout: 10)
   }
 
+  /// Ferme une feuille d'un glissement vers le bas, le geste de l'utilisateur (#284). La feuille doit d'abord être
+  /// ouverte : sa barre de navigation, `bar`, est relevée à la même place deux fois de suite, l'animation d'ouverture
+  /// est donc finie. Le glissement part de cette barre, hors de la liste qui pourrait le prendre pour un défilement,
+  /// et descend jusqu'au bas de l'écran. Un glissement de 200 pt lancé au milieu de la feuille, en 0,16 s, l'a parfois
+  /// laissée ouverte (2 échecs sur 107 exécutions, dont le run 50241551858 sur iOS 18.6).
+  @MainActor
+  func swipeSheetDown(
+    _ bar: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    XCTAssertTrue(bar.waitForExistence(timeout: 15), "barre de la feuille", file: file, line: line)
+    var previous = CGRect.null
+    var settled = false
+    for _ in 0..<30 {
+      let frame = bar.frame
+      if frame == previous && bar.isHittable {
+        settled = true
+        break
+      }
+      previous = frame
+      Thread.sleep(forTimeInterval: 0.3)
+    }
+    XCTAssertTrue(settled, "feuille encore en mouvement : \(previous)", file: file, line: line)
+    let from = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+    from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
+  }
+
   /// À propos est une destination de la pile Compte, conservée entre les onglets.
   @MainActor
   func openAbout(_ app: XCUIApplication) {
