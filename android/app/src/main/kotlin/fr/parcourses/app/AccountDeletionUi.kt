@@ -360,27 +360,29 @@ internal fun AccountDeletionOverlay(
 
 @Composable
 private fun RunningVeil() {
-    Dialog(
-        onDismissRequest = {},
-        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-    ) {
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = Ticket.colors.paper,
-            modifier = Modifier.testTag(TAG_ACCOUNT_RUNNING),
+    MarketModal {
+        Dialog(
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceM),
-                modifier = Modifier.padding(TicketDimens.spaceL),
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = Ticket.colors.paper,
+                modifier = Modifier.testTag(TAG_ACCOUNT_RUNNING),
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(size = 24.dp), color = Ticket.colors.ink)
-                Text(
-                    stringResource(R.string.about_account_running),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Ticket.colors.ink,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceM),
+                    modifier = Modifier.padding(TicketDimens.spaceL),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(size = 24.dp), color = Ticket.colors.ink)
+                    Text(
+                        stringResource(R.string.about_account_running),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Ticket.colors.ink,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
         }
     }
