@@ -1,5 +1,8 @@
 package fr.parcourses.feature.lists
 
+import android.graphics.Insets
+import android.view.View
+import android.view.WindowInsets
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
@@ -8,7 +11,10 @@ import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.TouchInjectionScope
@@ -55,6 +61,7 @@ class SwipeLaneTest {
     private val renamed = mutableListOf<String>()
     private val left = mutableListOf<String>()
     private lateinit var inputMode: InputModeManager
+    private lateinit var view: View
 
     private val milk = ItemRow("1", "lait", "2", "dairy", "lait", isChecked = false)
     private val eggs = ItemRow("2", "œufs", null, "dairy", "oeufs", isChecked = false)
@@ -63,6 +70,7 @@ class SwipeLaneTest {
         val sections = listOf(ItemSection("dairy", "Crèmerie, œufs, ultra-frais", listOf(milk, eggs)))
         rule.setContent {
             inputMode = LocalInputModeManager.current
+            view = LocalView.current
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 ParcoursesTheme {
                     ListDetailScreen(
@@ -130,6 +138,10 @@ class SwipeLaneTest {
         item("lait").performTouchInput { swipeToLeft() }
         rule.waitForIdle()
         assertEquals(1, buttons("Supprimer"))
+        // TalkBack lit le bouton une fois : sa description, pas en plus le libellé affiché dessous.
+        val button = rule.onNodeWithTag("$TAG_SWIPE_ACTION.Supprimer").fetchSemanticsNode().config
+        assertEquals(listOf("Supprimer"), button[SemanticsProperties.ContentDescription])
+        assertEquals(null, button.getOrNull(SemanticsProperties.Text))
         assertEquals(emptyList<String>(), deleted)
         rule.onNodeWithTag("$TAG_SWIPE_ACTION.Supprimer").performClick()
         assertEquals(listOf("1"), deleted)
@@ -215,6 +227,41 @@ class SwipeLaneTest {
         assertEquals(0, buttons("Supprimer"))
     }
 
+    /** Une zone de geste système plus large que 24 dp (navigation à gestes, réglée plus sensible) reste au système. */
+    @Test
+    fun aWiderSystemGestureZoneKeepsItsGesture() {
+        showItems()
+        rule.runOnIdle {
+            val zone = (WIDE_GESTURE_ZONE_DP * view.resources.displayMetrics.density).toInt()
+            val insets =
+                WindowInsets
+                    .Builder()
+                    .setInsets(WindowInsets.Type.systemGestures(), Insets.of(zone, 0, zone, 0))
+                    .build()
+            view.dispatchApplyWindowInsets(insets)
+        }
+        val width =
+            rule
+                .onRoot()
+                .fetchSemanticsNode()
+                .size.width
+        val row = item("lait").fetchSemanticsNode().boundsInRoot
+        item("lait").performTouchInput {
+            // Au-delà des 24 dp par défaut, mais dans la zone de 40 dp que déclare le système.
+            val inside = width - 32.dp.toPx() - row.left
+            swipe(Offset(inside, centerY), Offset(centerX - 140f, centerY))
+        }
+        rule.waitForIdle()
+        assertEquals(0, buttons("Supprimer"))
+        // Témoin : le même geste, parti plus loin du bord, ouvre la ligne.
+        item("lait").performTouchInput {
+            val outside = width - 56.dp.toPx() - row.left
+            swipe(Offset(outside, centerY), Offset(outside - 180.dp.toPx(), centerY))
+        }
+        rule.waitForIdle()
+        assertEquals(1, buttons("Supprimer"))
+    }
+
     /** Une seule ligne ouverte ; toucher une ligne la referme sans cocher. */
     @Test
     fun oneRowOpensAtATimeAndATapClosesIt() {
@@ -282,5 +329,9 @@ class SwipeLaneTest {
         repeat(steps) { moveBy(Offset(distance / steps, 0f), delayMillis = 50) }
         advanceEventTime(200)
         up()
+    }
+
+    private companion object {
+        const val WIDE_GESTURE_ZONE_DP = 40
     }
 }

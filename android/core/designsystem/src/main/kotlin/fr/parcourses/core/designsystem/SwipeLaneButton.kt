@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -64,7 +65,8 @@ internal fun LaneButton(
                 modifier = Modifier.size(20.dp).alpha(fadeIn(capsule, from = 18f, over = 12f)),
             )
         }
-        // Une ligne, réduite jusqu'à moitié pour tenir dans sa place, comme sur iOS (texte très agrandi).
+        // Une ligne, réduite jusqu'à moitié pour tenir dans sa place, comme sur iOS (texte très agrandi). Caché à
+        // TalkBack : le bouton porte déjà ce libellé, qui serait sinon lu deux fois.
         val style = Ticket.type.meta
         BasicText(
             action.label,
@@ -75,7 +77,7 @@ internal fun LaneButton(
                     minFontSize = style.fontSize * MIN_LABEL_SCALE,
                     maxFontSize = style.fontSize,
                 ),
-            modifier = Modifier.alpha(fadeIn(capsule, from = 40f, over = 16f)),
+            modifier = Modifier.alpha(fadeIn(capsule, from = 40f, over = 16f)).clearAndSetSemantics {},
         )
     }
 }

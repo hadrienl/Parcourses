@@ -359,6 +359,7 @@ internal fun ListRow(
     val capabilities = SharingDecisions.roleCapabilities(list.role)
     val rowLabel = rowLabel(list, subtitle)
     val actions = listActions(capabilities, onRename, onDelete, onLeave)
+    val menuLabel = stringResource(R.string.lists_row_menu)
     Column(
         Modifier
             .fillMaxWidth()
@@ -382,6 +383,7 @@ internal fun ListRow(
                                     lanes.close()
                                     menuOpen = actions.isNotEmpty()
                                 },
+                                onLongClickLabel = menuLabel,
                                 hapticFeedbackEnabled = true,
                                 // Une ligne ouverte se referme d'abord, comme sur iOS.
                                 onClick = { if (!lanes.close()) onOpen() },
@@ -461,7 +463,10 @@ private fun listActions(
     }
 }
 
-/** Clavier : Suppr (ou retour arrière) supprime la liste si mon rôle le permet, la touche Menu ouvre le menu. */
+/**
+ * Clavier : Suppr supprime la liste si mon rôle le permet, la touche Menu ouvre le menu. Pas le retour arrière : une
+ * liste entière partirait d'une frappe destinée à un champ.
+ */
 private fun rowKey(
     event: KeyEvent,
     canDelete: Boolean,
@@ -470,7 +475,7 @@ private fun rowKey(
 ): Boolean {
     if (event.type != KeyEventType.KeyUp) return false
     return when {
-        canDelete && (event.key == Key.Delete || event.key == Key.Backspace) -> true.also { onDelete() }
+        canDelete && event.key == Key.Delete -> true.also { onDelete() }
         event.key == Key.Menu || (event.isShiftPressed && event.key == Key.F10) -> true.also { onMenu() }
         else -> false
     }

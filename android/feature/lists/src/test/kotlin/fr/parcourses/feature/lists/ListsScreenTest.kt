@@ -216,7 +216,10 @@ class ListsScreenTest {
         assertEquals(listOf("a" to "Semaine 2"), renamed)
     }
 
-    /** Sans balayage : TalkBack propose les actions de la ligne ; au clavier, Suppr supprime et Menu ouvre le menu. */
+    /**
+     * Sans balayage : TalkBack propose les actions de la ligne et nomme l'appui long ; au clavier, Suppr supprime (pas le
+     * retour arrière) et Menu ouvre le menu.
+     */
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun listActionsWorkWithoutSwiping() {
@@ -230,8 +233,13 @@ class ListsScreenTest {
         val semaine = rule.onNodeWithText("Semaine")
         val actions = semaine.fetchSemanticsNode().config[SemanticsActions.CustomActions]
         assertEquals(listOf("Supprimer", "Renommer"), actions.map { it.label })
+        // L'appui long annonce ce qu'il fait.
+        assertEquals("Afficher les actions", semaine.fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
         rule.runOnIdle { mode?.requestInputMode(InputMode.Keyboard) }
         semaine.performSemanticsAction(SemanticsActions.RequestFocus)
+        // Retour arrière ne supprime pas : une frappe destinée à un champ emporterait la liste.
+        semaine.performKeyInput { pressKey(Key.Backspace) }
+        assertEquals(emptyList<String>(), deleted)
         semaine.performKeyInput { pressKey(Key.Delete) }
         assertEquals(listOf("a"), deleted)
         rule.onNodeWithText("Renommer").assertDoesNotExist()
