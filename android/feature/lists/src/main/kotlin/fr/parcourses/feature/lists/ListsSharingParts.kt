@@ -153,8 +153,9 @@ internal fun rowLabel(
 }
 
 /**
- * Liste retirée vue de « Mes listes » (maquette `removedlists`) : la ligne a disparu, « … n'est plus partagée avec
- * vous » reste [REMOVED_MESSAGE], puis le message est acquitté. Rend l'hôte du message, pour le `Scaffold`.
+ * Liste retirée vue de « Mes listes » (maquette `removedlists`) : la ligne a disparu, et « … n'est plus partagée
+ * avec vous. Elle a été retirée de cet appareil. » reste [REMOVED_MESSAGE], puis le message est acquitté. Rend l'hôte
+ * du message, pour le `Scaffold`.
  */
 @Composable
 internal fun removedListMessage(
@@ -162,7 +163,7 @@ internal fun removedListMessage(
     onShown: (AccessChange.Removed) -> Unit,
 ): SnackbarHostState {
     val host = remember { SnackbarHostState() }
-    val text = notice?.let { stringResource(R.string.sharing_removed_title, it.listName) }
+    val text = notice?.let { stringResource(R.string.sharing_removed_from_device, it.listName) }
     LaunchedEffect(notice) {
         if (notice == null || text == null) return@LaunchedEffect
         val shown = launch { host.showSnackbar(text, duration = SnackbarDuration.Indefinite) }

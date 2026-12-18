@@ -101,6 +101,13 @@ class ListDetailScreenTest : ListsTest() {
         assertEquals(listOf("1"), toggled)
     }
 
+    /** Un rayon d'un seul article se lit au singulier, comme sur iOS. */
+    @Test
+    fun anAisleOfOneItemIsReadInTheSingular() {
+        show(ListDetailUiState(name = "Semaine", sections = sections, isLoaded = true))
+        rule.onNodeWithContentDescription("Boulangerie, pâtisserie, 1 article").assertExists()
+    }
+
     /** Point 21 : cocher un article se sent, comme sur iOS ; le décocher, non. */
     @Test
     fun checkingAnItemGivesAFeedback() {

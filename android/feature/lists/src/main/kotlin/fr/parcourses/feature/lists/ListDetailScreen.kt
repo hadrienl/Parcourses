@@ -434,7 +434,8 @@ private val ItemSection.threadKey: String get() = "header-$categoryId"
 
 @Composable
 private fun SectionHeader(section: ItemSection) {
-    val announcement = stringResource(R.string.detail_section_count, section.title, section.items.size)
+    val count = section.items.size
+    val announcement = pluralStringResource(R.plurals.detail_section_count, count, section.title, count)
     AisleLine(
         categoryId = section.categoryId,
         title = section.title,
