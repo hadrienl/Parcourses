@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.data.sharing.SharingDecisions
 import fr.parcourses.core.designsystem.AvatarSize
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.MemberAvatar
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
@@ -184,51 +185,54 @@ private fun MemberSheet(
     onDismiss: () -> Unit,
 ) {
     val name = memberName(member.displayName)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = isLargeText()),
-        containerColor = Ticket.colors.paper,
-        modifier = Modifier.testTag(TAG_MEMBER_SHEET),
-    ) {
-        Column(Modifier.padding(horizontal = TicketDimens.spaceM).padding(bottom = TicketDimens.spaceL)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier =
-                    Modifier.semantics(mergeDescendants = true) {
-                        heading()
-                    },
-            ) {
-                MemberAvatar(SharingDecisions.memberInitial(member.displayName), size = AvatarSize.member)
-                Column(Modifier.padding(start = TicketDimens.spaceS)) {
-                    Text(name, style = Ticket.type.item.copy(fontWeight = FontWeight.Bold), color = Ticket.colors.ink)
-                    member.joinedAt?.let {
-                        Text(
-                            stringResource(R.string.member_since, longDate(it)),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Ticket.colors.inkMuted,
-                        )
+    MarketModal {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = isLargeText()),
+            containerColor = Ticket.colors.paper,
+            modifier = Modifier.testTag(TAG_MEMBER_SHEET),
+        ) {
+            Column(Modifier.padding(horizontal = TicketDimens.spaceM).padding(bottom = TicketDimens.spaceL)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier.semantics(mergeDescendants = true) {
+                            heading()
+                        },
+                ) {
+                    MemberAvatar(SharingDecisions.memberInitial(member.displayName), size = AvatarSize.member)
+                    Column(Modifier.padding(start = TicketDimens.spaceS)) {
+                        val nameStyle = Ticket.type.item.copy(fontWeight = FontWeight.Bold)
+                        Text(name, style = nameStyle, color = Ticket.colors.ink)
+                        member.joinedAt?.let {
+                            Text(
+                                stringResource(R.string.member_since, longDate(it)),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Ticket.colors.inkMuted,
+                            )
+                        }
                     }
                 }
+                Column(Modifier.selectableGroup().padding(vertical = TicketDimens.spaceXs)) {
+                    RoleOption(
+                        ListRole.Editor,
+                        R.string.role_editor_help,
+                        member.role == ListRole.Editor,
+                    ) { onRole(ListRole.Editor) }
+                    RoleOption(
+                        ListRole.Viewer,
+                        R.string.role_viewer_help,
+                        member.role == ListRole.Viewer,
+                    ) { onRole(ListRole.Viewer) }
+                }
+                SheetAction(
+                    Icons.AutoMirrored.Filled.ExitToApp,
+                    stringResource(R.string.member_remove),
+                    Ticket.colors.destructive,
+                    onRemove,
+                    Modifier.testTag(TAG_MEMBER_REMOVE),
+                )
             }
-            Column(Modifier.selectableGroup().padding(vertical = TicketDimens.spaceXs)) {
-                RoleOption(
-                    ListRole.Editor,
-                    R.string.role_editor_help,
-                    member.role == ListRole.Editor,
-                ) { onRole(ListRole.Editor) }
-                RoleOption(
-                    ListRole.Viewer,
-                    R.string.role_viewer_help,
-                    member.role == ListRole.Viewer,
-                ) { onRole(ListRole.Viewer) }
-            }
-            SheetAction(
-                Icons.AutoMirrored.Filled.ExitToApp,
-                stringResource(R.string.member_remove),
-                Ticket.colors.destructive,
-                onRemove,
-                Modifier.testTag(TAG_MEMBER_REMOVE),
-            )
         }
     }
 }
@@ -274,31 +278,33 @@ private fun PendingSheet(
         actions.onCopy(invitation)
     }
     val onRevoke = { onSheet(ShareSheet.ConfirmRevoke(invitation.id.toString())) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = isLargeText()),
-        containerColor = Ticket.colors.paper,
-        modifier = Modifier.testTag(TAG_PENDING_SHEET),
-    ) {
-        Column(
-            Modifier.padding(horizontal = TicketDimens.spaceM).padding(bottom = TicketDimens.spaceL),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+    MarketModal {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = isLargeText()),
+            containerColor = Ticket.colors.paper,
+            modifier = Modifier.testTag(TAG_PENDING_SHEET),
         ) {
-            Text(
-                "${invitation.email} · ${roleLabel(invitation.role)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Ticket.colors.inkMuted,
-                modifier = Modifier.semantics { heading() },
-            )
-            SheetAction(Icons.Default.Refresh, stringResource(R.string.pending_resend), Ticket.colors.ink, onResend)
-            SheetAction(Icons.Default.Share, stringResource(R.string.pending_copy), Ticket.colors.ink, onCopy)
-            SheetAction(
-                Icons.Default.Close,
-                stringResource(R.string.pending_revoke),
-                Ticket.colors.destructive,
-                onRevoke,
-                Modifier.testTag(TAG_PENDING_REVOKE),
-            )
+            Column(
+                Modifier.padding(horizontal = TicketDimens.spaceM).padding(bottom = TicketDimens.spaceL),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    "${invitation.email} · ${roleLabel(invitation.role)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Ticket.colors.inkMuted,
+                    modifier = Modifier.semantics { heading() },
+                )
+                SheetAction(Icons.Default.Refresh, stringResource(R.string.pending_resend), Ticket.colors.ink, onResend)
+                SheetAction(Icons.Default.Share, stringResource(R.string.pending_copy), Ticket.colors.ink, onCopy)
+                SheetAction(
+                    Icons.Default.Close,
+                    stringResource(R.string.pending_revoke),
+                    Ticket.colors.destructive,
+                    onRevoke,
+                    Modifier.testTag(TAG_PENDING_REVOKE),
+                )
+            }
         }
     }
 }
@@ -335,23 +341,25 @@ internal fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Ticket.colors.paper,
-        title = { Text(title) },
-        text = { Text(body) },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_CONFIRM_SHARING),
-            ) { Text(confirm, color = Ticket.colors.destructive) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TicketDimens.touchMin)) {
-                Text(dismiss, color = Ticket.colors.accent)
-            }
-        },
-    )
+    MarketModal {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = Ticket.colors.paper,
+            title = { Text(title) },
+            text = { Text(body) },
+            confirmButton = {
+                TextButton(
+                    onClick = onConfirm,
+                    modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_CONFIRM_SHARING),
+                ) { Text(confirm, color = Ticket.colors.destructive) }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TicketDimens.touchMin)) {
+                    Text(dismiss, color = Ticket.colors.accent)
+                }
+            },
+        )
+    }
 }
 
 /** « 12 novembre ». */

@@ -1,0 +1,74 @@
+package fr.parcourses.app
+
+import android.app.Application
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import fr.parcourses.core.data.repository.ListSummary
+import fr.parcourses.core.designsystem.ParcoursesTheme
+import fr.parcourses.feature.lists.HomeUi
+import fr.parcourses.feature.lists.ListsScreen
+import fr.parcourses.feature.lists.ListsUiState
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDateTime
+
+/**
+ * Modales au thème Marché (#226) : « Nouvelle liste », ouverte depuis Mes listes. Elle s'ouvrait hors de la surface
+ * Marché et gardait le ticket (police à chasse fixe, bleu). Tout l'écran est capturé, la boîte vivant dans sa propre
+ * fenêtre ; police à 200 % par la configuration, comme [PurgeFailureScreenshotTest].
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi", application = Application::class)
+@OptIn(ExperimentalRoborazziApi::class)
+class ModalsScreenshotTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val lists =
+        ListsUiState(
+            lists = listOf(ListSummary("1", "Courses de la semaine", remaining = 7, total = 9)),
+            isLoaded = true,
+        )
+
+    /** Mercredi 9 décembre 2026, 19 h : en-tête fixe, quelle que soit l'heure du test. */
+    private val home = HomeUi(now = LocalDateTime.of(2026, 12, 9, 19, 0))
+
+    private fun newList(
+        name: String,
+        dark: Boolean = false,
+    ) {
+        rule.setContent {
+            ParcoursesTheme(darkTheme = dark) { ListsScreen(lists, {}, {}, { _, _ -> }, {}, {}, home = home) }
+        }
+        // Horloge figée : le curseur du champ clignote sans fin, l'attente de repos n'aboutirait jamais.
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Nouvelle liste").performClick()
+        rule.mainClock.advanceTimeBy(SETTLE_MS)
+        captureScreenRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
+    }
+
+    @Test
+    fun newListLight() = newList("modal-new-list-light")
+
+    @Test
+    fun newListDark() = newList("modal-new-list-dark", dark = true)
+
+    @Test
+    @Config(fontScale = 2f)
+    fun newListLarge() = newList("modal-new-list-200")
+
+    private val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f))
+
+    private companion object {
+        const val SETTLE_MS = 1_000L
+    }
+}

@@ -20,5 +20,8 @@ internal fun deleteAction(
     onDelete: () -> Unit,
 ) = SwipeAction(label, Icons.Default.Delete, Ticket.colors.accent, Ticket.colors.onAccent, onDelete)
 
-/** Touche Suppr ou retour arrière relâchée sur la ligne : l'équivalent clavier du balayage. */
-internal fun KeyEvent.isDeleteKey() = type == KeyEventType.KeyUp && (key == Key.Delete || key == Key.Backspace)
+/**
+ * Touche Suppr relâchée sur la ligne : l'équivalent clavier du balayage. Pas le retour arrière, comme sur « Mes
+ * listes » : un article partirait d'une frappe destinée à la saisie.
+ */
+internal fun KeyEvent.isDeleteKey() = type == KeyEventType.KeyUp && key == Key.Delete

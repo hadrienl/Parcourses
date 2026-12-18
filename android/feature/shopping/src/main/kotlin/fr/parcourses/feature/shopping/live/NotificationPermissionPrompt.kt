@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.feature.shopping.R
 
 /**
@@ -44,18 +45,20 @@ fun NotificationPermissionPrompt(
         preferences.permissionAsked = true
         visible = false
     }
-    AlertDialog(
-        onDismissRequest = ::answered,
-        title = { Text(stringResource(R.string.live_permission_title)) },
-        text = { Text(stringResource(R.string.live_permission_text)) },
-        confirmButton = {
-            TextButton(onClick = {
-                answered()
-                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }) { Text(stringResource(R.string.live_permission_allow)) }
-        },
-        dismissButton = {
-            TextButton(onClick = ::answered) { Text(stringResource(R.string.live_permission_later)) }
-        },
-    )
+    MarketModal {
+        AlertDialog(
+            onDismissRequest = ::answered,
+            title = { Text(stringResource(R.string.live_permission_title)) },
+            text = { Text(stringResource(R.string.live_permission_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    answered()
+                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }) { Text(stringResource(R.string.live_permission_allow)) }
+            },
+            dismissButton = {
+                TextButton(onClick = ::answered) { Text(stringResource(R.string.live_permission_later)) }
+            },
+        )
+    }
 }

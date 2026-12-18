@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 
 internal val LocalTicketDarkTheme = staticCompositionLocalOf { false }
 
@@ -50,7 +51,8 @@ internal fun TicketColors.toColorScheme(dark: Boolean): ColorScheme {
         outlineVariant = threadIdle,
         error = destructive,
         onError = paper,
-        scrim = ink,
+        // Voile noir, comme Material et iOS : l'encre, claire en sombre, éclaircissait l'écran sous une feuille (#226).
+        scrim = Color.Black,
     )
 }
 

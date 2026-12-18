@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import fr.parcourses.core.data.account.AccountEntry
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenIcons
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.MemberAvatar
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
@@ -120,27 +121,29 @@ internal fun ContinueWithoutAccountDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.lists_anonymous_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS)) {
-                Text(stringResource(R.string.lists_anonymous_body))
-                if (unsentChanges > 0) Text(stringResource(R.string.lists_anonymous_unsent))
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_ANONYMOUS_CONFIRM),
-            ) { Text(stringResource(R.string.lists_anonymous_action), color = Ticket.colors.destructive) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TicketDimens.touchMin)) {
-                Text(stringResource(R.string.common_cancel))
-            }
-        },
-    )
+    MarketModal {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.lists_anonymous_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS)) {
+                    Text(stringResource(R.string.lists_anonymous_body))
+                    if (unsentChanges > 0) Text(stringResource(R.string.lists_anonymous_unsent))
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = onConfirm,
+                    modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_ANONYMOUS_CONFIRM),
+                ) { Text(stringResource(R.string.lists_anonymous_action), color = Ticket.colors.destructive) }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TicketDimens.touchMin)) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+        )
+    }
 }
 
 /**

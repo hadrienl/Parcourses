@@ -42,6 +42,7 @@ import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenButton
 import fr.parcourses.core.designsystem.KitchenButtonKind
 import fr.parcourses.core.designsystem.KitchenTheme
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.StepPhase
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
@@ -211,20 +212,22 @@ private fun CookingTopBar(
             IconButton(onClick = { menu = true }, modifier = Modifier.testTag(TAG_RECIPE_MORE)) {
                 Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.recipe_more))
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.recipe_restart)) },
-                    enabled = canRestart,
-                    onClick = {
-                        menu = false
-                        restart()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.recipe_local_only)) },
-                    onClick = {},
-                    enabled = false,
-                )
+            MarketModal {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.recipe_restart)) },
+                        enabled = canRestart,
+                        onClick = {
+                            menu = false
+                            restart()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.recipe_local_only)) },
+                        onClick = {},
+                        enabled = false,
+                    )
+                }
             }
         }
         IconButton(onClick = close) {

@@ -289,6 +289,9 @@ class SwipeLaneTest {
         assertEquals(listOf("1"), deleted)
         keyboard()
         item("œufs").performSemanticsAction(SemanticsActions.RequestFocus)
+        // Retour arrière ne supprime pas, comme sur « Mes listes ».
+        item("œufs").performKeyInput { pressKey(Key.Backspace) }
+        assertEquals(listOf("1"), deleted)
         item("œufs").performKeyInput { pressKey(Key.Delete) }
         assertEquals(listOf("1", "2"), deleted)
     }

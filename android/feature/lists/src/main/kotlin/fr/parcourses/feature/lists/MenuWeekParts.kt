@@ -53,6 +53,7 @@ import fr.parcourses.core.designsystem.KitchenButton
 import fr.parcourses.core.designsystem.KitchenButtonKind
 import fr.parcourses.core.designsystem.KitchenButtonRow
 import fr.parcourses.core.designsystem.KitchenKicker
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.kitchenCard
 import fr.parcourses.core.model.MenuBatch
@@ -89,18 +90,20 @@ internal fun WeekTitle(
                 )
                 Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = colors.inkMuted)
             }
-            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-                menus.snapshot.calendars.forEach { calendar ->
-                    val selected = calendar.id == menus.calendarId
-                    DropdownMenuItem(
-                        text = { Text(calendar.name) },
-                        onClick = {
-                            expanded = false
-                            onCalendar(calendar.id)
-                        },
-                        trailingIcon =
-                            if (selected) ({ Icon(Icons.Filled.Check, contentDescription = "Choisi") }) else null,
-                    )
+            MarketModal {
+                DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                    menus.snapshot.calendars.forEach { calendar ->
+                        val selected = calendar.id == menus.calendarId
+                        DropdownMenuItem(
+                            text = { Text(calendar.name) },
+                            onClick = {
+                                expanded = false
+                                onCalendar(calendar.id)
+                            },
+                            trailingIcon =
+                                if (selected) ({ Icon(Icons.Filled.Check, contentDescription = "Choisi") }) else null,
+                        )
+                    }
                 }
             }
         }

@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.model.RecipeTimes
 import fr.parcourses.core.model.chips
@@ -101,20 +102,22 @@ internal fun RecipeStartPermissionPrompt(
         prefs.edit { putBoolean(askedKey, true) }
         visible = false
     }
-    AlertDialog(
-        onDismissRequest = ::answered,
-        title = { Text(stringResource(title)) },
-        text = { Text(stringResource(explanation)) },
-        confirmButton = {
-            TextButton(onClick = {
-                answered()
-                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }) { Text(stringResource(R.string.recipe_start_permission_allow)) }
-        },
-        dismissButton = {
-            TextButton(onClick = ::answered) { Text(stringResource(R.string.recipe_start_permission_later)) }
-        },
-    )
+    MarketModal {
+        AlertDialog(
+            onDismissRequest = ::answered,
+            title = { Text(stringResource(title)) },
+            text = { Text(stringResource(explanation)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    answered()
+                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }) { Text(stringResource(R.string.recipe_start_permission_allow)) }
+            },
+            dismissButton = {
+                TextButton(onClick = ::answered) { Text(stringResource(R.string.recipe_start_permission_later)) }
+            },
+        )
+    }
 }
 
 private const val ASKED = "permissionAsked"

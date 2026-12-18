@@ -80,41 +80,43 @@ private fun ItemEditSheetContent(
     val quantity = rememberTextFieldState(target.quantity.orEmpty())
     // La feuille se range avant de disparaître : l'animation de sortie n'est pas coupée.
     val close = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Ticket.colors.paper,
-        modifier = Modifier.testTag(TAG_ITEM_EDIT_SHEET),
-    ) {
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = TicketDimens.spaceM)
-                .padding(bottom = TicketDimens.spaceL),
-            verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
+    MarketModal {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = sheetState,
+            containerColor = Ticket.colors.paper,
+            modifier = Modifier.testTag(TAG_ITEM_EDIT_SHEET),
         ) {
-            Text(
-                stringResource(R.string.item_edit_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = Ticket.colors.ink,
-                modifier = Modifier.semantics { heading() },
-            )
-            LabelField(label)
-            QuantityRow(quantity)
-            UnitShortcuts(quantity)
-            TextButton(
-                onClick = { quantity.clearText() },
-                enabled = quantity.text.isNotEmpty(),
-                modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_ITEM_EDIT_CLEAR),
-            ) { Text(stringResource(R.string.item_edit_clear), fontFamily = FontFamily.Default) }
-            SheetButtons(
-                canSave = label.text.isNotBlank(),
-                onCancel = { close() },
-                onSave = {
-                    onSave(label.text.toString(), quantity.text.toString())
-                    close()
-                },
-            )
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = TicketDimens.spaceM)
+                    .padding(bottom = TicketDimens.spaceL),
+                verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
+            ) {
+                Text(
+                    stringResource(R.string.item_edit_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Ticket.colors.ink,
+                    modifier = Modifier.semantics { heading() },
+                )
+                LabelField(label)
+                QuantityRow(quantity)
+                UnitShortcuts(quantity)
+                TextButton(
+                    onClick = { quantity.clearText() },
+                    enabled = quantity.text.isNotEmpty(),
+                    modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_ITEM_EDIT_CLEAR),
+                ) { Text(stringResource(R.string.item_edit_clear), fontFamily = FontFamily.Default) }
+                SheetButtons(
+                    canSave = label.text.isNotBlank(),
+                    onCancel = { close() },
+                    onSave = {
+                        onSave(label.text.toString(), quantity.text.toString())
+                        close()
+                    },
+                )
+            }
         }
     }
 }
