@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import fr.parcourses.core.designsystem.KitchenTheme
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.feature.lists.MenuWeek
 import java.time.LocalDate
 
@@ -69,12 +70,14 @@ internal fun CookingRecipe(
 @Composable
 internal fun RecipeGoneDialog(onClose: () -> Unit) =
     KitchenTheme {
-        AlertDialog(
-            onDismissRequest = onClose,
-            title = { Text(stringResource(R.string.recipe_gone_title)) },
-            text = { Text(stringResource(R.string.recipe_gone_text)) },
-            confirmButton = {
-                TextButton(onClick = onClose) { Text(stringResource(R.string.recipe_timer_stopped_ok)) }
-            },
-        )
+        MarketModal {
+            AlertDialog(
+                onDismissRequest = onClose,
+                title = { Text(stringResource(R.string.recipe_gone_title)) },
+                text = { Text(stringResource(R.string.recipe_gone_text)) },
+                confirmButton = {
+                    TextButton(onClick = onClose) { Text(stringResource(R.string.recipe_timer_stopped_ok)) }
+                },
+            )
+        }
     }

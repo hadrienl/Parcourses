@@ -39,6 +39,7 @@ import androidx.lifecycle.viewModelScope
 import fr.parcourses.core.data.account.AccountDeletion
 import fr.parcourses.core.data.account.AccountDeletionError
 import fr.parcourses.core.data.account.AccountDeletionOutcome
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
 import kotlinx.coroutines.CancellationException
@@ -250,7 +251,18 @@ internal fun AccountDeletionContent(
                     .testTag(TAG_ACCOUNT_DELETE),
         ) { Text(stringResource(R.string.about_account_action)) }
     }
-    if (state.confirming) {
+    if (state.confirming) DeletionConfirmDialog(state, actions, isEmailAccount)
+}
+
+/** « Supprimer vos données ? » : le texte dit ce qui part, selon le compte. */
+@Composable
+private fun DeletionConfirmDialog(
+    state: AccountDeletionUiState,
+    actions: AccountDeletionActions,
+    isEmailAccount: Boolean,
+) {
+    val destructive = Ticket.colors.destructive
+    MarketModal {
         AlertDialog(
             onDismissRequest = actions.onDismiss,
             title = { Text(stringResource(R.string.about_account_confirm_title)) },
@@ -382,31 +394,33 @@ private fun Message(
     onAcknowledge: () -> Unit,
     onWrite: (() -> Unit)? = null,
 ) {
-    AlertDialog(
-        onDismissRequest = onAcknowledge,
-        // Le type attendu (lambda composable) passe dans les branches du `if`.
-        title = if (title != null) ({ Text(stringResource(title)) }) else null,
-        text = {
-            Text(
-                stringResource(text),
-                modifier = Modifier.testTag(TAG_ACCOUNT_MESSAGE).semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onAcknowledge, modifier = Modifier.heightIn(min = 48.dp).testTag(TAG_ACCOUNT_OK)) {
-                Text(stringResource(R.string.about_account_ok))
-            }
-        },
-        dismissButton =
-            onWrite?.let { write ->
-                {
-                    TextButton(
-                        onClick = write,
-                        modifier = Modifier.heightIn(min = 48.dp).testTag(TAG_ACCOUNT_WRITE),
-                    ) { Text(stringResource(R.string.about_account_write)) }
+    MarketModal {
+        AlertDialog(
+            onDismissRequest = onAcknowledge,
+            // Le type attendu (lambda composable) passe dans les branches du `if`.
+            title = if (title != null) ({ Text(stringResource(title)) }) else null,
+            text = {
+                Text(
+                    stringResource(text),
+                    modifier = Modifier.testTag(TAG_ACCOUNT_MESSAGE).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onAcknowledge, modifier = Modifier.heightIn(min = 48.dp).testTag(TAG_ACCOUNT_OK)) {
+                    Text(stringResource(R.string.about_account_ok))
                 }
             },
-    )
+            dismissButton =
+                onWrite?.let { write ->
+                    {
+                        TextButton(
+                            onClick = write,
+                            modifier = Modifier.heightIn(min = 48.dp).testTag(TAG_ACCOUNT_WRITE),
+                        ) { Text(stringResource(R.string.about_account_write)) }
+                    }
+                },
+        )
+    }
 }
 
 /**
@@ -434,38 +448,40 @@ private fun Unconfirmed(
     localOnly: Boolean,
     actions: AccountDeletionOverlayActions,
 ) {
-    AlertDialog(
-        onDismissRequest = {},
-        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-        title = { Text(stringResource(R.string.about_account_unconfirmed_title)) },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
-                modifier = Modifier.testTag(TAG_ACCOUNT_MESSAGE).semantics { liveRegion = LiveRegionMode.Polite },
-            ) {
-                val body =
-                    if (localOnly) {
-                        R.string.about_account_unconfirmed_body_local
-                    } else {
-                        R.string.about_account_unconfirmed_body
-                    }
-                Text(stringResource(body))
-                if (retrySoon) Text(stringResource(R.string.about_account_retry_soon))
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = actions.onRetry,
-                modifier = Modifier.heightIn(min = 48.dp).testTag(TAG_ACCOUNT_RETRY),
-            ) { Text(stringResource(R.string.about_account_retry)) }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = actions.onCancel,
-                modifier = Modifier.heightIn(min = 48.dp).testTag(TAG_ACCOUNT_UNCONFIRMED_CANCEL),
-            ) { Text(stringResource(R.string.about_account_cancel)) }
-        },
-    )
+    MarketModal {
+        AlertDialog(
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+            title = { Text(stringResource(R.string.about_account_unconfirmed_title)) },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
+                    modifier = Modifier.testTag(TAG_ACCOUNT_MESSAGE).semantics { liveRegion = LiveRegionMode.Polite },
+                ) {
+                    val body =
+                        if (localOnly) {
+                            R.string.about_account_unconfirmed_body_local
+                        } else {
+                            R.string.about_account_unconfirmed_body
+                        }
+                    Text(stringResource(body))
+                    if (retrySoon) Text(stringResource(R.string.about_account_retry_soon))
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = actions.onRetry,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag(TAG_ACCOUNT_RETRY),
+                ) { Text(stringResource(R.string.about_account_retry)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = actions.onCancel,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag(TAG_ACCOUNT_UNCONFIRMED_CANCEL),
+                ) { Text(stringResource(R.string.about_account_cancel)) }
+            },
+        )
+    }
 }
 
 /** Opacité Material d'un élément désactivé. */

@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import fr.parcourses.core.data.repository.ListSummary
 import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.data.sharing.RoleCapabilities
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.MemberStack
 import fr.parcourses.core.designsystem.SharingBadge
 import fr.parcourses.core.designsystem.Ticket
@@ -69,34 +70,36 @@ internal fun ListRowMenu(
     onLeave: () -> Unit,
 ) {
     val close = onDismiss
-    DropdownMenu(expanded = expanded, onDismissRequest = close) {
-        if (capabilities.canRenameList) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.lists_rename)) },
-                onClick = {
-                    close()
-                    onRename()
-                },
-            )
-        }
-        if (capabilities.canDeleteList) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.lists_delete)) },
-                onClick = {
-                    close()
-                    onDelete()
-                },
-            )
-        }
-        if (capabilities.canLeave) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.lists_leave), color = Ticket.colors.destructive) },
-                onClick = {
-                    close()
-                    onLeave()
-                },
-                modifier = Modifier.testTag(TAG_LEAVE_LIST),
-            )
+    MarketModal {
+        DropdownMenu(expanded = expanded, onDismissRequest = close) {
+            if (capabilities.canRenameList) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.lists_rename)) },
+                    onClick = {
+                        close()
+                        onRename()
+                    },
+                )
+            }
+            if (capabilities.canDeleteList) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.lists_delete)) },
+                    onClick = {
+                        close()
+                        onDelete()
+                    },
+                )
+            }
+            if (capabilities.canLeave) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.lists_leave), color = Ticket.colors.destructive) },
+                    onClick = {
+                        close()
+                        onLeave()
+                    },
+                    modifier = Modifier.testTag(TAG_LEAVE_LIST),
+                )
+            }
         }
     }
 }

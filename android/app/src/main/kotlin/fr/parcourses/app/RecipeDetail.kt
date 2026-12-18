@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenTheme
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.model.RecipeTimes
 import kotlinx.serialization.json.JsonObject
@@ -90,8 +91,10 @@ internal fun RecipeDetailSheet(
     close: () -> Unit,
 ) = KitchenTheme {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = close, sheetState = sheetState, containerColor = Kitchen.colors.canvas) {
-        RecipeDetail(entry, RecipeDetailMode.Cooking, store, close, Modifier.fillMaxHeight(), kitchen = kitchen)
+    MarketModal {
+        ModalBottomSheet(onDismissRequest = close, sheetState = sheetState, containerColor = Kitchen.colors.canvas) {
+            RecipeDetail(entry, RecipeDetailMode.Cooking, store, close, Modifier.fillMaxHeight(), kitchen = kitchen)
+        }
     }
 }
 

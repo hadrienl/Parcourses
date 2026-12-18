@@ -32,6 +32,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.TicketDimens
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -121,16 +122,18 @@ internal fun StoppedTimersDialog(state: MenusState) {
                 it.stepNumber,
             )
         }
-    AlertDialog(
-        onDismissRequest = { state.stoppedTimers = emptyList() },
-        title = { Text(pluralStringResource(R.plurals.recipe_timer_stopped_title, stopped.size)) },
-        text = { Text(lines.joinToString("\n")) },
-        confirmButton = {
-            TextButton(onClick = { state.stoppedTimers = emptyList() }) {
-                Text(stringResource(R.string.recipe_timer_stopped_ok))
-            }
-        },
-    )
+    MarketModal {
+        AlertDialog(
+            onDismissRequest = { state.stoppedTimers = emptyList() },
+            title = { Text(pluralStringResource(R.plurals.recipe_timer_stopped_title, stopped.size)) },
+            text = { Text(lines.joinToString("\n")) },
+            confirmButton = {
+                TextButton(onClick = { state.stoppedTimers = emptyList() }) {
+                    Text(stringResource(R.string.recipe_timer_stopped_ok))
+                }
+            },
+        )
+    }
 }
 
 @Composable

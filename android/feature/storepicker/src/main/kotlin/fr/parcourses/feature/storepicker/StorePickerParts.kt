@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.CapsText
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.OsmAttribution
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
@@ -264,12 +265,14 @@ internal fun Attribution() {
 
 @Composable
 internal fun SelectionFailedDialog(actions: StorePickerActions) {
-    AlertDialog(
-        onDismissRequest = actions.onDismissSelectionFailure,
-        title = { Text(stringResource(R.string.picker_save_failed_title)) },
-        text = { Text(stringResource(R.string.picker_save_failed_body)) },
-        confirmButton = {
-            TextButton(onClick = actions.onDismissSelectionFailure) { Text(stringResource(R.string.picker_ok)) }
-        },
-    )
+    MarketModal {
+        AlertDialog(
+            onDismissRequest = actions.onDismissSelectionFailure,
+            title = { Text(stringResource(R.string.picker_save_failed_title)) },
+            text = { Text(stringResource(R.string.picker_save_failed_body)) },
+            confirmButton = {
+                TextButton(onClick = actions.onDismissSelectionFailure) { Text(stringResource(R.string.picker_ok)) }
+            },
+        )
+    }
 }

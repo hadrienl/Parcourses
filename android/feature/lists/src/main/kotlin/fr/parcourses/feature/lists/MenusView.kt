@@ -44,6 +44,7 @@ import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenButton
 import fr.parcourses.core.designsystem.KitchenIcons
 import fr.parcourses.core.designsystem.KitchenTheme
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.floatingBarInsets
 import fr.parcourses.core.designsystem.withMargins
@@ -267,14 +268,16 @@ private fun MenusTopBar(
                 IconButton(onClick = { expanded = true }, modifier = Modifier.testTag(TAG_MENUS_ACTIONS)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Actions du calendrier")
                 }
-                DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-                    DropdownMenuItem({ Text("Nouveau calendrier") }, onClick = choose(actions.onCreate))
-                    DropdownMenuItem(
-                        { Text("Partager") },
-                        onClick = choose(actions.onShare),
-                        enabled = menus.calendar?.isOwner == true,
-                    )
-                    DropdownMenuItem({ Text("Agents autorisés") }, onClick = choose(actions.onAgents))
+                MarketModal {
+                    DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                        DropdownMenuItem({ Text("Nouveau calendrier") }, onClick = choose(actions.onCreate))
+                        DropdownMenuItem(
+                            { Text("Partager") },
+                            onClick = choose(actions.onShare),
+                            enabled = menus.calendar?.isOwner == true,
+                        )
+                        DropdownMenuItem({ Text("Agents autorisés") }, onClick = choose(actions.onAgents))
+                    }
                 }
             }
         },

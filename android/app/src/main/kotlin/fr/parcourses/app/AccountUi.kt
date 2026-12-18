@@ -46,6 +46,7 @@ import fr.parcourses.core.data.account.AccountSignOutError
 import fr.parcourses.core.data.account.AccountSignOutOutcome
 import fr.parcourses.core.data.account.AccountState
 import fr.parcourses.core.data.account.PurgeFailure
+import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
 import kotlinx.coroutines.CancellationException
@@ -301,27 +302,30 @@ private fun SignOutConfirmation(
     unsentChanges: Int,
     actions: AccountActions,
 ) {
-    AlertDialog(
-        onDismissRequest = actions.onSignOutDismiss,
-        title = { Text(stringResource(R.string.account_sign_out_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS)) {
-                Text(stringResource(R.string.account_sign_out_body))
-                if (unsentChanges > 0) Text(stringResource(R.string.account_sign_out_unsent))
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = actions.onSignOutConfirm,
-                modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_ACCOUNT_SIGN_OUT_CONFIRM),
-            ) { Text(stringResource(R.string.account_sign_out), color = Ticket.colors.destructive) }
-        },
-        dismissButton = {
-            TextButton(onClick = actions.onSignOutDismiss, modifier = Modifier.heightIn(min = TicketDimens.touchMin)) {
-                Text(stringResource(R.string.account_cancel))
-            }
-        },
-    )
+    MarketModal {
+        AlertDialog(
+            onDismissRequest = actions.onSignOutDismiss,
+            title = { Text(stringResource(R.string.account_sign_out_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS)) {
+                    Text(stringResource(R.string.account_sign_out_body))
+                    if (unsentChanges > 0) Text(stringResource(R.string.account_sign_out_unsent))
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = actions.onSignOutConfirm,
+                    modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_ACCOUNT_SIGN_OUT_CONFIRM),
+                ) { Text(stringResource(R.string.account_sign_out), color = Ticket.colors.destructive) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = actions.onSignOutDismiss,
+                    modifier = Modifier.heightIn(min = TicketDimens.touchMin),
+                ) { Text(stringResource(R.string.account_cancel)) }
+            },
+        )
+    }
 }
 
 @Composable
@@ -331,53 +335,55 @@ private fun NameDialog(
 ) {
     var name by rememberSaveable { mutableStateOf(state.account.displayName.orEmpty()) }
     val valid = AccountLink.cleanedDisplayName(name) != null
-    AlertDialog(
-        onDismissRequest = actions.onDismissName,
-        title = { Text(stringResource(R.string.link_name_label)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs)) {
-                Text(stringResource(R.string.link_name_help))
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.link_name_label)) },
-                    singleLine = true,
-                    isError = name.isNotEmpty() && !valid,
-                    supportingText =
-                        if (name.isNotEmpty() && !valid) {
-                            { Text(stringResource(R.string.link_name_error)) }
-                        } else {
-                            null
-                        },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .semantics { contentType = ContentType.PersonFirstName }
-                            .testTag(TAG_ACCOUNT_NAME_FIELD),
-                )
-                if (state.nameSaveFailed) {
-                    Text(
-                        stringResource(R.string.account_name_save_failed),
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    MarketModal {
+        AlertDialog(
+            onDismissRequest = actions.onDismissName,
+            title = { Text(stringResource(R.string.link_name_label)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs)) {
+                    Text(stringResource(R.string.link_name_help))
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(stringResource(R.string.link_name_label)) },
+                        singleLine = true,
+                        isError = name.isNotEmpty() && !valid,
+                        supportingText =
+                            if (name.isNotEmpty() && !valid) {
+                                { Text(stringResource(R.string.link_name_error)) }
+                            } else {
+                                null
+                            },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .semantics { contentType = ContentType.PersonFirstName }
+                                .testTag(TAG_ACCOUNT_NAME_FIELD),
                     )
+                    if (state.nameSaveFailed) {
+                        Text(
+                            stringResource(R.string.account_name_save_failed),
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { actions.onSaveName(name) },
-                enabled = valid,
-                modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_ACCOUNT_NAME_SAVE),
-            ) { Text(stringResource(R.string.link_done_cta)) }
-        },
-        dismissButton = {
-            TextButton(onClick = actions.onDismissName, modifier = Modifier.heightIn(min = TicketDimens.touchMin)) {
-                Text(stringResource(R.string.account_cancel))
-            }
-        },
-    )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { actions.onSaveName(name) },
+                    enabled = valid,
+                    modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_ACCOUNT_NAME_SAVE),
+                ) { Text(stringResource(R.string.link_done_cta)) }
+            },
+            dismissButton = {
+                TextButton(onClick = actions.onDismissName, modifier = Modifier.heightIn(min = TicketDimens.touchMin)) {
+                    Text(stringResource(R.string.account_cancel))
+                }
+            },
+        )
+    }
 }
 
 /**
@@ -425,24 +431,26 @@ internal fun AccountSignOutOverlay(
                 SignOutRetry(onRetry, blockedPurge)
                 return
             }
-            AlertDialog(
-                onDismissRequest = onAcknowledge,
-                text = {
-                    Text(
-                        stringResource(R.string.account_sign_out_offline),
-                        modifier =
-                            Modifier
-                                .testTag(
-                                    TAG_SIGN_OUT_MESSAGE,
-                                ).semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = onAcknowledge, modifier = Modifier.heightIn(min = TicketDimens.touchMin)) {
-                        Text(stringResource(R.string.account_ok))
-                    }
-                },
-            )
+            MarketModal {
+                AlertDialog(
+                    onDismissRequest = onAcknowledge,
+                    text = {
+                        Text(
+                            stringResource(R.string.account_sign_out_offline),
+                            modifier =
+                                Modifier
+                                    .testTag(
+                                        TAG_SIGN_OUT_MESSAGE,
+                                    ).semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = onAcknowledge, modifier = Modifier.heightIn(min = TicketDimens.touchMin)) {
+                            Text(stringResource(R.string.account_ok))
+                        }
+                    },
+                )
+            }
         }
     }
 }
@@ -459,45 +467,51 @@ private fun SignOutRetry(
 ) {
     val context = LocalContext.current
     var noMailApp by rememberSaveable { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = {},
-        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-        title = { Text(stringResource(R.string.account_sign_out_failed_title)) },
-        text = {
-            // Message long aux grandes polices : il défile, les boutons restent visibles.
-            Column(
-                verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-            ) {
-                val body =
-                    if (blocked != null) {
-                        R.string.account_sign_out_failed_blocked_body
-                    } else {
-                        R.string.account_sign_out_failed_body
-                    }
-                Text(
-                    stringResource(body),
-                    modifier = Modifier.testTag(TAG_SIGN_OUT_MESSAGE).semantics { liveRegion = LiveRegionMode.Polite },
-                )
-                if (blocked != null && noMailApp) PurgeSupportAddress(TAG_SIGN_OUT_CONTACT_ADDRESS)
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onRetry,
-                modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_SIGN_OUT_RETRY),
-            ) { Text(stringResource(R.string.account_retry)) }
-        },
-        dismissButton =
-            blocked?.let { failure ->
-                {
-                    TextButton(
-                        onClick = { if (!openPurgeSupport(context, failure)) noMailApp = true },
-                        modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_SIGN_OUT_CONTACT),
-                    ) { Text(stringResource(R.string.purge_contact)) }
+    val contact = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_SIGN_OUT_CONTACT)
+    MarketModal {
+        AlertDialog(
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+            title = { Text(stringResource(R.string.account_sign_out_failed_title)) },
+            text = {
+                // Message long aux grandes polices : il défile, les boutons restent visibles.
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                ) {
+                    val body =
+                        if (blocked != null) {
+                            R.string.account_sign_out_failed_blocked_body
+                        } else {
+                            R.string.account_sign_out_failed_body
+                        }
+                    Text(
+                        stringResource(body),
+                        modifier =
+                            Modifier
+                                .testTag(TAG_SIGN_OUT_MESSAGE)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    if (blocked != null && noMailApp) PurgeSupportAddress(TAG_SIGN_OUT_CONTACT_ADDRESS)
                 }
             },
-    )
+            confirmButton = {
+                TextButton(
+                    onClick = onRetry,
+                    modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_SIGN_OUT_RETRY),
+                ) { Text(stringResource(R.string.account_retry)) }
+            },
+            dismissButton =
+                blocked?.let { failure ->
+                    {
+                        TextButton(
+                            onClick = { if (!openPurgeSupport(context, failure)) noMailApp = true },
+                            modifier = contact,
+                        ) { Text(stringResource(R.string.purge_contact)) }
+                    }
+                },
+        )
+    }
 }
 
 internal const val TAG_SIGN_OUT_RETRY = "account-sign-out-retry"
