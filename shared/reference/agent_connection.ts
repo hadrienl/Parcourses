@@ -36,3 +36,13 @@ export function shellWord(value: string): string {
     ? value
     : "'" + value.replaceAll("'", "'\\''") + "'";
 }
+
+export function codexTokenCommand(input: { endpoint: string; token: string }): string {
+  return "export PARCOURSES_TOKEN=" + shellWord(input.token) + "\n" +
+    codexCommand(input) + " --bearer-token-env-var PARCOURSES_TOKEN";
+}
+
+export function codexTokenConfig(input: { endpoint: string; token: string }): string {
+  return "[mcp_servers.parcourses]\nurl = " + JSON.stringify(input.endpoint) +
+    "\nhttp_headers = { Authorization = " + JSON.stringify("Bearer " + input.token) + " }";
+}

@@ -51,6 +51,21 @@ enum AgentConnection {
     "codex mcp add parcourses --url " + shellWord(endpoint)
   }
 
+  static func codexTokenCommand(endpoint: String, token: String) -> String {
+    "export PARCOURSES_TOKEN=" + shellWord(token) + "\n" + codexCommand(endpoint: endpoint)
+      + " --bearer-token-env-var PARCOURSES_TOKEN"
+  }
+
+  static func codexTokenConfig(endpoint: String, token: String) -> String {
+    func quoted(_ value: String) -> String {
+      let data = try? JSONSerialization.data(
+        withJSONObject: value, options: [.fragmentsAllowed, .withoutEscapingSlashes])
+      return data.flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
+    }
+    return "[mcp_servers.parcourses]\nurl = " + quoted(endpoint)
+      + "\nhttp_headers = { Authorization = " + quoted("Bearer " + token) + " }"
+  }
+
   /// Encodage strict RFC 3986 : seuls `A–Z a–z 0–9 - . _ ~` restent en clair, octets UTF-8 en `%XX` majuscules.
   static func percentEncode(_ value: String) -> String {
     value.utf8.map { byte in

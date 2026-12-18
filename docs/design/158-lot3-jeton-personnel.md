@@ -8,7 +8,7 @@
 
 | Partie | Contenu |
 | --- | --- |
-| Base | Table `menus.agent_tokens`, actions `token_create` et `token_revoke`, `agent_grants` qui liste aussi les jetons, RPC anonyme `public.menus_token_execute` |
+| Base | Table `menus.agent_tokens`, actions `token_create` et `agent_revoke`, `agent_grants` qui liste aussi les jetons, RPC anonyme `public.menus_token_execute` |
 | `menus-mcp` | Un `Authorization: Bearer pcs_…` passe par `menus_token_execute` ; tout autre jeton suit le chemin OAuth actuel |
 | Apps iOS et Android | Création d'un jeton (calendriers, droits, durée), affichage unique, commandes Codex au jeton ; jetons dans « Agents connectés », révocables |
 
@@ -90,7 +90,7 @@ create table menus.agent_tokens (
    affiché. » Fermer l'écran ne le montre plus jamais.
 3. **Claude** : sous « Ajouter à Claude », un lien secondaire « Utiliser un jeton à la place » avec l'avertissement
    « Déconseillé sur Claude Team ou Enterprise : la clé serait partagée par toute l'organisation. » Dans la fenêtre
-   de Claude, le jeton se colle comme clé d'API (*à vérifier en recette*, #171).
+   de Claude, choisir « API key », coller le jeton et sélectionner « Authorization: Bearer », comme indiqué dans [la documentation de Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) (connexion réelle à vérifier en recette, #171).
 4. **Autre agent** : « Créer un jeton » aussi, avec l'en-tête `Authorization: Bearer …` à configurer.
 5. **Agents connectés** : un jeton s'affiche « Codex · jeton pcs_7Kf2… », « Expire le 18 mars 2027 »,
    « Utilisé pour la dernière fois le … » ou « Jamais utilisé », « Expiré » le cas échéant ; « Révoquer ».
@@ -98,7 +98,7 @@ create table menus.agent_tokens (
 **Transmettre le jeton à l'ordinateur** : il est créé sur le téléphone mais sert sur l'ordinateur.
 iOS : presse-papiers universel (le Mac le reçoit), **effacé au bout de 10 minutes**, sans `localOnly` ;
 feuille de partage (AirDrop). Android : presse-papiers marqué sensible (`EXTRA_IS_SENSITIVE`, aperçu masqué) et
-feuille de partage (Quick Share, e-mail). *Question 1.*
+feuille de partage (Quick Share, e-mail).
 
 ## 6. Sécurité
 
@@ -122,10 +122,8 @@ feuille de partage (Quick Share, e-mail). *Question 1.*
 
 Déploiement : migration et `menus-mcp` en production **seulement avec l'accord de l'utilisateur**.
 
-## 8. Questions
+## 8. Décisions validées le 18 décembre 2026
 
-1. **Transmission du jeton à l'ordinateur** : presse-papiers universel effacé à 10 min et feuille de partage
-   (proposé), ou aussi un QR code à l'écran (inutile sans caméra côté ordinateur) ? *Recommandé : presse-papiers et
-   partage seulement ; le lot 2 pourra ajouter un passage par la page web.*
-2. **Durées proposées** : 30 jours, 90 jours (défaut), 1 an ? *Recommandé : oui, sans « jamais ».*
-3. **Plafond** : 10 jetons actifs par compte ? *Recommandé : oui.*
+1. **Transmission** : presse-papiers universel à expiration de 10 minutes sur iOS, presse-papiers marqué sensible sur Android, feuille de partage, sans QR code.
+2. **Durées** : 30 jours, 90 jours (par défaut), 1 an, sans durée illimitée.
+3. **Plafond** : 10 jetons actifs par compte.

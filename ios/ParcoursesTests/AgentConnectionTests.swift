@@ -34,7 +34,7 @@ struct AgentConnectionTests {
       #expect(object["format_version"] as? Int == 1, "\(file.name)")
       return try #require(object["function"] as? String)
     }
-    #expect(Set(functions) == ["claudeURL", "codexCommand"])
+    #expect(Set(functions) == ["claudeURL", "codexCommand", "codexTokenCommand", "codexTokenConfig"])
   }
 
   @Test(arguments: AgentConnectionVectorFile.all)
@@ -50,6 +50,12 @@ struct AgentConnectionTests {
       switch object["function"] as? String {
       case "claudeURL": #expect(AgentConnection.claudeURL(endpoint: endpoint)?.absoluteString == expected, "\(name)")
       case "codexCommand": #expect(AgentConnection.codexCommand(endpoint: endpoint) == expected, "\(name)")
+      case "codexTokenCommand":
+        let token = try #require(input["token"] as? String)
+        #expect(AgentConnection.codexTokenCommand(endpoint: endpoint, token: token) == expected, "\(name)")
+      case "codexTokenConfig":
+        let token = try #require(input["token"] as? String)
+        #expect(AgentConnection.codexTokenConfig(endpoint: endpoint, token: token) == expected, "\(name)")
       default: Issue.record("fonction inconnue dans \(file.name)")
       }
     }

@@ -29,7 +29,7 @@ class AgentConnectionTest {
     @Test
     fun everyVectorFunctionIsKnown() {
         val functions = vectors().map { it.getValue("function").jsonPrimitive.content }.toSet()
-        assertEquals(setOf("claudeURL", "codexCommand"), functions)
+        assertEquals(setOf("claudeURL", "codexCommand", "codexTokenCommand", "codexTokenConfig"), functions)
     }
 
     @Test
@@ -47,9 +47,39 @@ class AgentConnectionTest {
                     val expected = case.getValue("expected").jsonPrimitive.content
                     val actual =
                         when (function) {
-                            "claudeURL" -> AgentConnection.claudeURL(endpoint)
-                            "codexCommand" -> AgentConnection.codexCommand(endpoint)
-                            else -> "fonction inconnue"
+                            "claudeURL" -> {
+                                AgentConnection.claudeURL(endpoint)
+                            }
+
+                            "codexCommand" -> {
+                                AgentConnection.codexCommand(endpoint)
+                            }
+
+                            "codexTokenCommand" -> {
+                                AgentConnection.codexTokenCommand(
+                                    endpoint,
+                                    case
+                                        .getValue("input")
+                                        .jsonObject
+                                        .getValue("token")
+                                        .jsonPrimitive.content,
+                                )
+                            }
+
+                            "codexTokenConfig" -> {
+                                AgentConnection.codexTokenConfig(
+                                    endpoint,
+                                    case
+                                        .getValue("input")
+                                        .jsonObject
+                                        .getValue("token")
+                                        .jsonPrimitive.content,
+                                )
+                            }
+
+                            else -> {
+                                "fonction inconnue"
+                            }
                         }
                     if (actual == expected) null else "${vector["id"]} « ${case["name"]} » : $actual ≠ $expected"
                 }

@@ -38,6 +38,7 @@
     private var invitations: [PendingInvitation] = []
     private var invitationPending: Bool
     private var signedOut = false
+    private var agentTokenCreated = false
 
     /// `nil` hors scénario de partage.
     static func fromEnvironment() -> UITestSharingGateway? {
@@ -171,7 +172,28 @@
       let variant = ProcessInfo.processInfo.environment[Self.menusVariable]
       // Aucun agent connecté : la feuille « Agents autorisés » l'affiche.
       if variant != nil, action == "agent_grants" {
-        return try JSONSerialization.data(withJSONObject: ["grants": []])
+        let grants =
+          agentTokenCreated
+          ? [
+            [
+              "client_id": "pat:test", "client_name": "Codex", "kind": "token", "hint": "pcs_aaaa…",
+              "expires_at": "2027-03-18T10:00:00Z",
+            ]
+          ] : []
+        return try JSONSerialization.data(withJSONObject: ["grants": grants])
+      }
+      if variant == "token", action == "agent_revoke" {
+        agentTokenCreated = false
+        return try JSONSerialization.data(withJSONObject: ["ok": true])
+      }
+      if variant == "token", action == "token_create" {
+        let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
+        guard args?["days"] as? Int == 90,
+          let calendars = args?["calendars"] as? [[String: Any]], calendars.count == 1,
+          calendars[0]["writable"] as? Bool == false
+        else { throw RemoteError.unexpected }
+        agentTokenCreated = true
+        return try JSONSerialization.data(withJSONObject: ["token": "pcs_" + String(repeating: "a", count: 43)])
       }
       guard variant != nil, action == "snapshot" else {
         throw RemoteError.unexpected
