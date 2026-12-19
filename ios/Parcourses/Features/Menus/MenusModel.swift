@@ -23,8 +23,6 @@ nonisolated struct MenuIngredient: Codable, Equatable {
 }
 nonisolated struct MenuStep: Codable, Equatable {
   let text: String
-  var timeRequired: String? = nil
-  var ingredientRefs: [Int]? = nil
   var image: MenuImage? = nil
 }
 nonisolated struct MenuRecipe: Codable, Equatable {

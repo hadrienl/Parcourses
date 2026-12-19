@@ -106,14 +106,14 @@ struct RecipeDetail: View {
             ForEach(Array(ingredients.enumerated()), id: \.offset) { index, ingredient in
               ingredientRow(index, ingredient)
                 .contextMenu {
-                  if ingredient.image != nil || StandardPhotos.key(for: ingredient.name) != nil {
+                  if ingredient.image != nil {
                     Button("Agrandir la photo", systemImage: "arrow.up.left.and.arrow.down.right") {
                       enlargedIngredient = index
                     }
                   }
                 }
                 .accessibilityActions {
-                  if ingredient.image != nil || StandardPhotos.key(for: ingredient.name) != nil {
+                  if ingredient.image != nil {
                     Button("Agrandir la photo") { enlargedIngredient = index }
                   }
                 }
@@ -321,17 +321,21 @@ struct RecipeDetail: View {
   }
 
   /// Vignette décorative d'un ingrédient (#182) : photo standard de son nom, sinon icône de son rayon.
-  private func ingredientPhoto(_ ingredient: MenuIngredient, dimmed: Bool) -> some View {
-    MenuImageView(photo: ingredient.image, variant: .thumb, label: ingredient.name, decorative: true) {
-      ProductPhoto(
-        photoKey: StandardPhotos.key(for: ingredient.name), aisleId: StandardPhotos.aisle(for: ingredient.name),
-        dimmed: dimmed)
+  @ViewBuilder private func ingredientPhoto(_ ingredient: MenuIngredient, dimmed: Bool) -> some View {
+    let standard = ProductPhoto(
+      photoKey: StandardPhotos.key(for: ingredient.name), aisleId: StandardPhotos.aisle(for: ingredient.name),
+      dimmed: dimmed)
+    if let photo = ingredient.image {
+      // Photo du contrat v2 (#182) ; la photo standard sert de repli.
+      MenuImageView(photo: photo, variant: .thumb, label: ingredient.name, decorative: true) { standard }
+        .frame(
+          width: min(ingredientPhotoSize, PhotoMetrics.thumbnailMax),
+          height: min(ingredientPhotoSize, PhotoMetrics.thumbnailMax)
+        )
+        .opacity(dimmed ? 0.5 : 1)
+    } else {
+      standard
     }
-    .frame(
-      width: min(ingredientPhotoSize, PhotoMetrics.thumbnailMax),
-      height: min(ingredientPhotoSize, PhotoMetrics.thumbnailMax)
-    )
-    .opacity(dimmed && ingredient.image != nil ? 0.5 : 1)
   }
 
   /// Case puis texte d'une ligne à cocher. Texte agrandi : la case passe au-dessus, le texte prend toute la largeur.
@@ -382,61 +386,28 @@ struct RecipeDetail: View {
         .accessibilityValue(checked ? "cochée" : "non cochée")
         .accessibilityAddTraits(.isToggle)
         .accessibilityIdentifier("recipe.step.\(index)")
-        stepDuration(step)
-        MenuImageView(photo: step.image, variant: .full, label: "Étape " + String(index + 1)) { EmptyView() }
-        stepIngredients(step)
+        stepPhoto(index, step)
         if let timer = progress.stepTimers?[index] {
           RecipeStepTimerBar(timer: timer, index: index, alertsOff: alertsOff)
         }
       }
       .kitchenListRow()
     } else {
-      VStack(alignment: .leading, spacing: Space.s) {
-        Text("\(index + 1). \(step.text)")
-        stepDuration(step)
-        MenuImageView(photo: step.image, variant: .full, label: "Étape " + String(index + 1)) { EmptyView() }
-        stepIngredients(step)
-      }
-    }
-  }
-
-  /// Durée de l'étape (`timeRequired`, #182).
-  @ViewBuilder private func stepDuration(_ step: MenuStep) -> some View {
-    if let minutes = RecipeDuration.minutes(step.timeRequired) {
-      Label(RecipeDuration.text(minutes), systemImage: "clock")
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(Kitchen.onHerbContainer)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .background(Kitchen.herbContainer, in: Capsule())
-        .accessibilityLabel("Durée : " + RecipeDuration.spoken(minutes))
-    }
-  }
-
-  /// Ingrédients de l'étape (`ingredientRefs`, #182). Quantité pour les parts du plat, sauf si l'ingrédient sert à
-  /// plusieurs étapes : aucune répartition n'est déduite.
-  @ViewBuilder private func stepIngredients(_ step: MenuStep) -> some View {
-    let refs = (step.ingredientRefs ?? []).filter { ingredients.indices.contains($0) }
-    if !refs.isEmpty {
-      VStack(alignment: .leading, spacing: 4) {
-        ForEach(refs, id: \.self) { index in
-          let ingredient = ingredients[index]
-          let repeated = steps.filter { $0.ingredientRefs?.contains(index) == true }.count > 1
-          if repeated {
-            Text(ingredient.name)
-          } else {
-            let amount = "\((ingredient.value * (entry.servings ?? 1)).formatted()) \(ingredient.unit)"
-            Text("\(ingredient.name) · \(Text(amount).bold())")
-              .accessibilityLabel("\(ingredient.name) · \(amount)")
-          }
+      if step.image != nil {
+        VStack(alignment: .leading, spacing: Space.s) {
+          Text("\(index + 1). \(step.text)")
+          stepPhoto(index, step)
         }
+      } else {
+        Text("\(index + 1). \(step.text)")
       }
-      .font(.subheadline)
-      .foregroundStyle(Kitchen.onHerbContainer)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.horizontal, 12)
-      .padding(.vertical, 10)
-      .background(Kitchen.herbContainer, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+  }
+
+  /// Photo de l'étape (#182), seulement quand le contrat en donne une.
+  @ViewBuilder private func stepPhoto(_ index: Int, _ step: MenuStep) -> some View {
+    if let photo = step.image {
+      MenuImageView(photo: photo, variant: .full, label: "Étape " + String(index + 1)) { EmptyView() }
     }
   }
 

@@ -66,12 +66,12 @@ struct MenusContractTests {
     let recipe = MenuRecipe(
       name: "Spaghetti",
       recipeIngredient: [MenuIngredient(name: "Tomates", value: 100, unitCode: "GRM", image: image)],
-      recipeInstructions: [MenuStep(text: "Cuire.", timeRequired: "PT10M", ingredientRefs: [0], image: image)],
+      recipeInstructions: [MenuStep(text: "Cuire.", image: image)],
       image: image)
     let decoded = try JSONDecoder().decode(MenuRecipe.self, from: JSONEncoder().encode(recipe))
     #expect(decoded == recipe)
     #expect(decoded.image?.hash == String(repeating: "a", count: 64))
-    #expect(decoded.recipeInstructions.first?.ingredientRefs == [0])
+    #expect(decoded.recipeInstructions.first?.image == image)
     #expect(MenuImage(identifier: "sha256:../x", width: 1, height: 1, creditText: "").hash == nil)
   }
 

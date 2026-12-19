@@ -1,7 +1,7 @@
 import XCTest
 
 /// Recette illustrée (#182), sur la démonstration locale `PARCOURSES_TEST_MENUS=illustrated` : vignette du plat,
-/// photo du plat et de l'étape, agrandissement avec crédit, parts en lecture seule. Captures gardées pour la PR.
+/// photo du plat et de l'étape, agrandissement avec crédit. Le reste de la fiche est celui de main. Captures gardées pour la PR.
 nonisolated final class IllustratedRecipeUITests: ParcoursesUITestCase {
   @MainActor
   private func launchDemo() -> XCUIApplication {
@@ -28,7 +28,7 @@ nonisolated final class IllustratedRecipeUITests: ParcoursesUITestCase {
   }
 
   @MainActor
-  func testStepPhotoAndIngredientsInCooking() {
+  func testStepPhotoInCooking() {
     let app = launchDemo()
     app.buttons["Cuisiner"].tap()
     let stepPhoto = app.buttons["Photo : Tomates cerises fondantes dans la poêle"]
@@ -36,10 +36,8 @@ nonisolated final class IllustratedRecipeUITests: ParcoursesUITestCase {
     XCTAssertTrue(list.waitForExistence(timeout: 10))
     for _ in 0..<6 where !(stepPhoto.exists && stepPhoto.isHittable) { list.swipeUp(velocity: .slow) }
     XCTAssertTrue(stepPhoto.isHittable)
-    // Un peu plus bas : la photo et l'encadré des ingrédients de l'étape dans la capture.
-    list.swipeUp(velocity: .slow)
-    // Ingrédients de l'étape, quantités multipliées par les parts (2 parts : 300 g de tomates cerises).
-    XCTAssertTrue(app.staticTexts["Tomates cerises · 300 g"].exists)
+    // L'étape garde sa case à cocher, comme sur main.
+    XCTAssertTrue(app.buttons["recipe.step.0"].exists)
     capture(app, "182-cuisine-etape")
   }
 

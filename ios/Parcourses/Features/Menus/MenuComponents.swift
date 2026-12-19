@@ -67,34 +67,41 @@ struct DishThumbnail: View {
   ]
 
   var body: some View {
+    if let photo = recipe.image {
+      // Photo du plat du contrat v2 (#182) ; la composition de photos standard sert de repli.
+      MenuImageView(photo: photo, variant: .thumb, label: recipe.name, decorative: true) { standard }
+        .frame(width: size, height: size)
+        .clipShape(clip)
+    } else {
+      standard
+    }
+  }
+
+  private var standard: some View {
     let photos = DishPhotos.photos(for: recipe)
     let places = Self.layouts[photos.count] ?? []
-    MenuImageView(photo: recipe.image, variant: .thumb, label: recipe.name, decorative: true) {
-      ZStack(alignment: .topLeading) {
-        Rectangle().fill(photos.isEmpty ? Kitchen.band : Kitchen.photoBackdrop)
-        if photos.isEmpty {
-          Image("kitchen.noPhoto")
-            .resizable()
-            .scaledToFit()
-            .frame(width: size * 0.7, height: size * 0.7)
-            .frame(width: size, height: size)
-        } else {
-          // Du fond vers l'avant : la première photo de la recette est dessinée en dernier, devant les autres.
-          ForEach(Array(zip(photos, places).enumerated().reversed()), id: \.offset) { _, pair in
-            StandardPhotoImage(key: pair.0.key, side: size * pair.1.size)
-              .offset(x: size * pair.1.x, y: size * pair.1.y)
-          }
+    ZStack(alignment: .topLeading) {
+      Rectangle().fill(photos.isEmpty ? Kitchen.band : Kitchen.photoBackdrop)
+      if photos.isEmpty {
+        Image("kitchen.noPhoto")
+          .resizable()
+          .scaledToFit()
+          .frame(width: size * 0.7, height: size * 0.7)
+          .frame(width: size, height: size)
+      } else {
+        // Du fond vers l'avant : la première photo de la recette est dessinée en dernier, devant les autres.
+        ForEach(Array(zip(photos, places).enumerated().reversed()), id: \.offset) { _, pair in
+          StandardPhotoImage(key: pair.0.key, side: size * pair.1.size)
+            .offset(x: size * pair.1.x, y: size * pair.1.y)
         }
       }
-      .frame(width: size, height: size)
-      .clipShape(clip)
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(DishPhotos.spoken(photos) ?? "Pas de photo")
-      .accessibilityAddTraits(.isImage)
-      .accessibilityHidden(!announces)
     }
     .frame(width: size, height: size)
     .clipShape(clip)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(DishPhotos.spoken(photos) ?? "Pas de photo")
+    .accessibilityAddTraits(.isImage)
+    .accessibilityHidden(!announces)
   }
 
   private var clip: AnyShape {
