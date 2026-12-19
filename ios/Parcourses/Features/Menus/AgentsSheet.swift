@@ -1,6 +1,7 @@
 import SafariServices
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// « Agents autorisés » (#158, lot 1) : connecter un agent (Claude, Codex, ChatGPT, autre), puis les agents connectés,
 /// révocables. Même structure sur Android (`MenuAgents`).
@@ -8,7 +9,7 @@ struct AgentsSheet: View {
   let model: MenusModel
   let close: () -> Void
   /// Agents connectés ; `nil` tant qu'ils n'ont pas été lus.
-  @State private var grants: [[String: String]]?
+  @State private var grants: [[String: Any]]?
 
   var body: some View {
     let endpoint = model.endpoint?.absoluteString
@@ -32,8 +33,17 @@ struct AgentsSheet: View {
             Text("Aucun agent connecté pour l’instant.").foregroundStyle(.secondary)
           }
           ForEach(Array((grants ?? []).enumerated()), id: \.offset) { _, grant in
-            if let client = grant["client_id"] {
-              Text(grant["name"] ?? client)
+            if let client = grant["client_id"] as? String {
+              Text(grant["client_name"] as? String ?? "Agent")
+              if grant["kind"] as? String == "token" {
+                Text("Jeton \(grant["hint"] as? String ?? "")").font(.subheadline)
+                Text(grant["expired"] as? Bool == true ? "Expiré" : "Expire le \(agentDate(grant["expires_at"]))")
+                Text(
+                  grant["last_used_at"] is String
+                    ? "Dernière utilisation le \(agentDate(grant["last_used_at"]))" : "Jamais utilisé"
+                )
+                .font(.subheadline).foregroundStyle(.secondary)
+              }
               Button("Révoquer", role: .destructive) {
                 Task {
                   _ = await model.perform("agent_revoke", ["client_id": client])
@@ -46,16 +56,21 @@ struct AgentsSheet: View {
       }
       // Hors de la `List` : une destination déclarée dans un conteneur paresseux serait ignorée.
       .navigationDestination(for: AgentClient.self) { client in
-        if let endpoint { AgentConnectDetail(client: client, endpoint: endpoint) }
+        if let endpoint {
+          AgentConnectDetail(client: client, endpoint: endpoint, model: model, refreshGrants: refreshGrants)
+        }
       }
       .navigationTitle("Agents autorisés").toolbar { Button("Fermer", action: close) }
-      .task {
-        // Le résultat contient aussi des booléens ; ne lire que l'identité à afficher.
-        if let result = await model.perform("agent_grants"), let rows = result["grants"] as? [[String: Any]] {
-          grants = rows.compactMap { row in
-            (row["client_id"] as? String).map { ["client_id": $0, "name": row["client_name"] as? String ?? "Agent"] }
-          }
-        }
+      .task { await refreshGrants() }
+    }
+  }
+
+  private func refreshGrants() async {
+    if let rows = await model.loadGrants() {
+      var seen = Set<String>()
+      grants = rows.filter { row in
+        guard let id = row["client_id"] as? String else { return false }
+        return seen.insert(id).inserted
       }
     }
   }
@@ -65,6 +80,8 @@ struct AgentsSheet: View {
 struct AgentConnectDetail: View {
   let client: AgentClient
   let endpoint: String
+  let model: MenusModel
+  let refreshGrants: () async -> Void
   @State private var showsClaudeBrowser = false
   /// Confirmation affichée sous le bouton de copie (et annoncée à VoiceOver).
   @State private var copied: String?
@@ -94,6 +111,7 @@ struct AgentConnectDetail: View {
             AgentBrowser(url: url).ignoresSafeArea()
           }
         ShareLink("Envoyer le lien vers mon ordinateur", item: url)
+        tokenLink("Utiliser un jeton à la place")
       } footer: {
         Text(
           "Claude Team ou Enterprise : demandez à un propriétaire de l’organisation d’ajouter le connecteur, puis connectez-vous."
@@ -104,7 +122,10 @@ struct AgentConnectDetail: View {
 
   @ViewBuilder private var codex: some View {
     let command = AgentConnection.codexCommand(endpoint: endpoint)
-    Section {
+    Section("Avec un jeton (recommandé)") {
+      tokenLink("Créer un jeton")
+    }
+    Section("Avec le navigateur") {
       Text("Dans un terminal, sur la machine où tourne Codex (CLI, app ou extension) :")
       Text(command).font(.callout.monospaced()).textSelection(.enabled).accessibilityIdentifier("agentsCodexCommand")
     }
@@ -137,6 +158,16 @@ struct AgentConnectDetail: View {
       Text("Ajoutez cette adresse comme serveur MCP distant, avec une connexion OAuth.")
     }
     address
+    Section { tokenLink("Créer un jeton") }
+  }
+
+  private func tokenLink(_ label: String) -> some View {
+    NavigationLink {
+      AgentTokenDetail(client: client, endpoint: endpoint, model: model, refreshGrants: refreshGrants)
+    } label: {
+      Text(label)
+    }
+    .accessibilityIdentifier("agentsCreateToken")
   }
 
   @ViewBuilder private var address: some View {
@@ -170,4 +201,145 @@ private struct AgentBrowser: UIViewControllerRepresentable {
   }
 
   func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
+}
+
+private func agentDate(_ value: Any?) -> String {
+  guard let value = value as? String else { return "—" }
+  let calendarDate = MenusModel.date(String(value.prefix(10)))
+  return calendarDate.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR")))
+}
+
+/// Le secret reste uniquement dans l'état de cette page, détruit en revenant en arrière.
+private struct AgentTokenDetail: View {
+  let client: AgentClient
+  let endpoint: String
+  let model: MenusModel
+  let refreshGrants: () async -> Void
+  @State private var name: String
+  @State private var days = 90
+  @State private var rights: [UUID: Bool]
+  @State private var token: String?
+  @State private var message: String?
+  @State private var copiedLabel: String?
+  @State private var completed = false
+
+  init(client: AgentClient, endpoint: String, model: MenusModel, refreshGrants: @escaping () async -> Void) {
+    self.client = client
+    self.endpoint = endpoint
+    self.model = model
+    self.refreshGrants = refreshGrants
+    _name = State(initialValue: client.title)
+    let calendars = model.snapshot.calendars
+    _rights = State(initialValue: calendars.count == 1 ? [calendars[0].id: false] : [:])
+  }
+
+  var body: some View {
+    Form {
+      if let token {
+        Section("Jeton créé") {
+          Text(
+            "Ce jeton donne accès à vos menus comme vous l’avez choisi. Ne le partagez pas ; il ne sera plus affiché.")
+          secret(token, label: "Copier le jeton")
+        }
+        if client == .codex {
+          Section("Terminal (CLI)") {
+            Text("Ajoutez la variable à votre ~/.zshrc pour la conserver.")
+            secret(AgentConnection.codexTokenCommand(endpoint: endpoint, token: token), label: "Copier la commande")
+          }
+          Section("App Codex ou extension") {
+            Text("Dans ~/.codex/config.toml :")
+            secret(AgentConnection.codexTokenConfig(endpoint: endpoint, token: token), label: "Copier la configuration")
+          }
+        } else {
+          Section("Adresse MCP") {
+            Text(endpoint).textSelection(.enabled)
+            ShareLink("Partager l’adresse", item: endpoint)
+            if client == .claude {
+              Text("Dans Claude, choisissez « API key », collez le jeton et sélectionnez « Authorization: Bearer ».")
+              if let url = AgentConnection.claudeURL(endpoint: endpoint) {
+                ShareLink("Envoyer le lien vers mon ordinateur", item: url)
+              }
+            } else {
+              secret("Authorization: Bearer " + token, label: "Copier l’en-tête")
+            }
+          }
+        }
+      } else if !completed {
+        Section("Nom") { TextField("Nom du jeton", text: $name).accessibilityIdentifier("agentsTokenName") }
+        if client == .claude {
+          Section {
+            Text("Déconseillé sur Claude Team ou Enterprise : la clé serait partagée par toute l’organisation.")
+          }
+        }
+        Section("Calendriers") {
+          if model.snapshot.calendars.isEmpty { Text("Créez d’abord un calendrier.") }
+          ForEach(model.snapshot.calendars) { calendar in
+            Toggle(
+              calendar.name,
+              isOn: Binding(
+                get: { rights[calendar.id] != nil },
+                set: {
+                  rights[calendar.id] = $0 ? false : nil
+                }))
+            if rights[calendar.id] != nil, calendar.role == "owner" || calendar.role == "editor" {
+              Toggle(
+                "Autoriser l’écriture",
+                isOn: Binding(
+                  get: { rights[calendar.id] == true },
+                  set: {
+                    rights[calendar.id] = $0
+                  }))
+            }
+          }
+        }
+        Section("Durée") {
+          Picker("Expiration", selection: $days) {
+            Text("30 jours").tag(30)
+            Text("90 jours").tag(90)
+            Text("1 an").tag(365)
+          }
+          .accessibilityIdentifier("agentsTokenDuration")
+        }
+        Section {
+          Button("Créer le jeton") { Task { await create() } }
+            .disabled(
+              model.busy || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 60
+                || rights.isEmpty
+            )
+            .accessibilityIdentifier("agentsTokenSubmit")
+        }
+      }
+      if let message { Section { Text(message).foregroundStyle(.secondary) } }
+    }
+    .navigationTitle(completed ? "Jeton créé" : "Créer un jeton")
+    .onDisappear { token = nil }
+  }
+
+  private func create() async {
+    message = nil
+    let calendars = rights.map { ["id": $0.key.uuidString, "writable": $0.value] as [String: Any] }
+    guard let result = await model.perform("token_create", ["name": name, "days": days, "calendars": calendars]) else {
+      message = "Impossible de créer le jeton. Vérifiez la connexion et les droits, puis réessayez."
+      return
+    }
+    completed = true
+    token = result["token"] as? String
+    if token == nil { message = "Le jeton a été créé mais n’a pas pu s’afficher : révoquez-le et recommencez." }
+    await refreshGrants()
+  }
+
+  private func secret(_ text: String, label: String) -> some View {
+    VStack(alignment: .leading) {
+      Text(text).font(.callout.monospaced()).privacySensitive()
+      Button(label) {
+        UIPasteboard.general.setItems(
+          [[UTType.plainText.identifier: text]], options: [.expirationDate: Date().addingTimeInterval(600)])
+        copiedLabel = label
+        AccessibilityNotification.Announcement("Copié pour 10 minutes").post()
+      }
+      ShareLink("Partager", item: text)
+      if copiedLabel == label { Text("Copié pour 10 minutes").font(.caption) }
+    }
+    .buttonStyle(.borderless)
+  }
 }
