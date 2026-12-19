@@ -16,7 +16,9 @@
   <link rel="stylesheet" href="/oauth/oauth.css">
   <script src="/oauth/config.js" defer></script>
   <script src="/oauth/flow.js?v=158-1" defer></script>
-  <script src="/oauth/oauth.js?v=158-1" defer></script>
+  <script src="/oauth/qrcode.js?v=2.0.4" defer></script>
+  <script src="/oauth/pairing.js?v=158-2" defer></script>
+  <script src="/oauth/oauth.js?v=158-2" defer></script>
 </head>
 <body class="oauth">
   <a class="skip" href="#contenu">Aller au contenu</a>
@@ -43,6 +45,18 @@
         </div>
 
         <output id="status" class="status" aria-live="polite">Identifiez-vous avec l’adresse de votre compte Parcourses.</output>
+
+        <!-- #158, lot 2 : approbation depuis l'app, proposée quand aucune session n'est conservée sur ce navigateur. -->
+        <section id="pairing" aria-labelledby="pairing-title" hidden>
+          <h2 id="pairing-title" tabindex="-1">Approuver dans Parcourses</h2>
+          <p id="pairing-hint"></p>
+          <div id="pairing-qr" class="qr" hidden></div>
+          <p><a id="pairing-open" class="btn primary" href="parcourses://oauth-pairing" hidden>Ouvrir dans Parcourses</a></p>
+          <p class="hint">Ou, dans l’app : Menus, « Agents autorisés », « Approuver une connexion », puis saisissez ce code.</p>
+          <p id="pairing-code" class="pairing-code"></p>
+          <p><button id="pairing-copy" class="btn secondary" type="button">Copier le code</button></p>
+          <p><button id="pairing-email" class="btn link" type="button">Utiliser un code e-mail</button></p>
+        </section>
 
         <section id="login" aria-label="Identification">
           <form id="email-form" class="form" novalidate>

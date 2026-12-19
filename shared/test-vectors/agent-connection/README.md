@@ -21,3 +21,10 @@ Règles :
   sinon placée entre apostrophes (`'` devient `'\''`) : `?`, `&` ou une espace casseraient la commande.
 - Pas de `codex mcp login` : `codex mcp add` détecte OAuth et lance la connexion aussitôt (codex-cli 0.177.4, vérifié
   contre un serveur OAuth local le 2026-12-18). `codex mcp login parcourses` reste le recours si elle échoue.
+
+## Approbation depuis l'app (lot 2)
+
+| Fichier | Fonction | Entrée → sortie |
+| --- | --- | --- |
+| `005` | `pairingCode(text)` | 8 caractères Crockford (sans `I L O U`), sans espace ni tiret, en majuscules ; sinon `null` |
+| `006` | `pairingLink(url)` | `{claimSecret, code}` pour `https://parcourses.hadrien.eu/p/#…` ou `parcourses://oauth-pairing#…` ; sinon `null` |

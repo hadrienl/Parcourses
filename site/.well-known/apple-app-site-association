@@ -8,6 +8,11 @@
             "/": "/i/",
             "#": "?*",
             "comment": "Invitation à une liste (#87) : chemin exact /i/, comme les deux apps ; le jeton est dans le fragment, non vide."
+          },
+          {
+            "/": "/p/",
+            "#": "?*",
+            "comment": "Approbation d'une connexion d'agent (#158) : chemin exact /p/ ; secret et code dans le fragment."
           }
         ]
       }

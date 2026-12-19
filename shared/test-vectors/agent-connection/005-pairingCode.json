@@ -1,0 +1,64 @@
+{
+  "id": "005-pairingCode",
+  "function": "pairingCode",
+  "description": "Code court saisi à la main, ramené à 8 caractères ; null s'il est invalide.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "tel quel",
+      "input": {
+        "text": "7K3M9QXZ"
+      },
+      "expected": "7K3M9QXZ"
+    },
+    {
+      "name": "tiret et minuscules",
+      "input": {
+        "text": "7k3m-9qxz"
+      },
+      "expected": "7K3M9QXZ"
+    },
+    {
+      "name": "espaces",
+      "input": {
+        "text": " 7K3M 9QXZ "
+      },
+      "expected": "7K3M9QXZ"
+    },
+    {
+      "name": "trop court",
+      "input": {
+        "text": "7K3M9QX"
+      },
+      "expected": null
+    },
+    {
+      "name": "trop long",
+      "input": {
+        "text": "7K3M9QXZA"
+      },
+      "expected": null
+    },
+    {
+      "name": "lettre exclue",
+      "input": {
+        "text": "7K3M9QXI"
+      },
+      "expected": null
+    },
+    {
+      "name": "accent",
+      "input": {
+        "text": "7K3M9QXÉ"
+      },
+      "expected": null
+    },
+    {
+      "name": "vide",
+      "input": {
+        "text": ""
+      },
+      "expected": null
+    }
+  ]
+}

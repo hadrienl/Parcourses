@@ -46,3 +46,17 @@ export function codexTokenConfig(input: { endpoint: string; token: string }): st
   return "[mcp_servers.parcourses]\nurl = " + JSON.stringify(input.endpoint) +
     "\nhttp_headers = { Authorization = " + JSON.stringify("Bearer " + input.token) + " }";
 }
+
+/** Code court d'une connexion à approuver (#158, lot 2) : 8 caractères Crockford, sans espace ni tiret ; sinon null. */
+export function pairingCode(input: { text: string }): string | null {
+  const code = input.text.replace(/[\s-]/g, "").replace(/[a-z]/g, (c) => c.toUpperCase());
+  return /^[0-9A-HJKMNP-TV-Z]{8}$/.test(code) ? code : null;
+}
+
+/** Lien du QR ou du bouton « Ouvrir dans Parcourses » ; le secret reste dans le fragment. */
+export function pairingLink(input: { url: string }): { claimSecret: string; code: string } | null {
+  const match =
+    /^(?:https:\/\/parcourses\.hadrien\.eu\/p\/|parcourses:\/\/oauth-pairing)#([A-Za-z0-9_-]{43})\.([0-9A-HJKMNP-TV-Z]{8})$/
+      .exec(input.url);
+  return match ? { claimSecret: match[1], code: match[2] } : null;
+}

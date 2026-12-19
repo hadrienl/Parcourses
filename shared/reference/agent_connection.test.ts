@@ -8,4 +8,6 @@ runVectors("AgentConnection", new URL("../test-vectors/agent-connection/", impor
   codexCommand: connection.codexCommand,
   codexTokenCommand: connection.codexTokenCommand,
   codexTokenConfig: connection.codexTokenConfig,
+  pairingCode: connection.pairingCode,
+  pairingLink: connection.pairingLink,
 });
