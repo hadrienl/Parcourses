@@ -1,0 +1,79 @@
+import { assertEquals, assertThrows } from "jsr:@std/assert@1.0.13";
+import { pinned, target } from "../../functions/menu-images/download.ts";
+import { inspect } from "../../functions/menu-images/codec.ts";
+import { prepare } from "../../functions/menu-images/prepare.ts";
+
+Deno.test("Images : chaque cible exige un nom HTTPS et une réponse IPv4 intégralement publique", () => {
+  for (
+    const bad of [
+      "http://example.org",
+      "https://127.1",
+      "https://[::1]",
+      "https://2130706433",
+      "https://a@example.org",
+      "https://example.org:8080",
+      "https://localhost",
+    ]
+  ) assertThrows(() => target(bad));
+  for (
+    const bad of [
+      "0.0.0.0",
+      "127.0.0.1",
+      "10.0.0.1",
+      "172.16.0.2",
+      "192.168.9.9",
+      "169.254.169.254",
+      "100.64.0.1",
+      "224.0.0.1",
+      "168.63.129.16",
+      "::ffff:127.0.0.1",
+      "fd00::1",
+    ]
+  ) assertThrows(() => pinned(["8.8.8.8", bad]));
+  assertEquals(pinned(["8.8.8.8"]), "8.8.8.8");
+});
+Deno.test("Images : formats actifs et dimensions refusés avant le décodage", () => {
+  for (const bad of ["GIF89a", "<svg onload='x'>", "<html>"]) {
+    assertThrows(() => inspect(new TextEncoder().encode(bad)));
+  }
+  const png = new Uint8Array(32);
+  png.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+  const v = new DataView(png.buffer);
+  v.setUint32(16, 10000);
+  v.setUint32(20, 5000);
+  assertThrows(() => inspect(png), Error, "image_too_large");
+  v.setUint32(20, 319);
+  assertThrows(() => inspect(png), Error, "image_too_small");
+});
+Deno.test("Images : huit essais, aucune URL persistée, catalogue standard et étapes facultatives", async () => {
+  let count = 0;
+  const { recipe, warnings } = await prepare({
+    recipeIngredient: [{ name: "tomate" }, { name: "xyzzy" }],
+    recipeInstructions: [
+      {},
+      ...Array.from(
+        { length: 9 },
+        () => ({
+          image: {
+            "@type": "ImageObject",
+            contentUrl: "https://example.org/photo",
+          },
+        }),
+      ),
+    ],
+  }, () => {
+    count++;
+    return Promise.resolve({ error: "image_not_an_image" });
+  });
+  assertEquals(count, 8);
+  assertEquals(JSON.stringify(recipe).includes("contentUrl"), false);
+  assertEquals(
+    warnings.filter((w) => w.code === "ingredient_image_missing").length,
+    1,
+  );
+  assertEquals(
+    warnings.filter((w) => w.code === "image_limit_reached").length,
+    1,
+  );
+  assertEquals(warnings.length, 11);
+});
