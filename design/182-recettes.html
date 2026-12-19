@@ -14,24 +14,25 @@ h2,h3,p{margin:0}h2{font-size:1.61em;line-height:1.12;letter-spacing:-.035em;mar
 .panel:before{content:"";display:block;width:40px;height:4px;border-radius:4px;background:var(--line);margin:0 auto}
 .panel .scroll{height:calc(100% - 63px)}.article{flex:1;min-width:0;text-align:left;font-weight:500;overflow-wrap:anywhere}
 @media (prefers-reduced-motion:no-preference){.panel{animation:appear .24s ease-out}@keyframes appear{from{transform:translateY(40px);opacity:.5}}}
+.dark img[src$="produce.svg"]{filter:invert(1)}
 </style>
 <main><header><div><div class="kicker">Parcourses &nbsp; / &nbsp; Photos des recettes</div><h1>Du menu à l’assiette</h1></div>
 <nav aria-label="Options de la maquette"><button id="platform">iOS</button><button data-toggle="dark">Sombre</button><button data-toggle="big">Grand texte</button><button data-toggle="offline">Hors ligne</button></nav></header>
 <div class="grid" id="board"></div>
-<footer>Touchez le nom d’un article pour ouvrir sa recette. Les trois écrans se font défiler. Touchez une photo pour l’agrandir, ajustez les parts ou essayez le cœur. Le mode hors ligne simule une liste déjà synchronisée et une photo d’étape absente du cache. Les choix restent dans cette maquette.</footer></main>
+<footer>Touchez le nom d’un article pour ouvrir sa recette. Les trois écrans se font défiler. Touchez une photo pour l’agrandir, ajustez les parts ou essayez le cœur. Hors ligne, la photo privée des tomates est absente du cache et la vignette standard prend le relais. La photo d’étape disparaît. La salicorne, ajoutée à la main sans photo, garde le pictogramme du rayon. Les choix restent dans cette maquette.</footer></main>
 <dialog id="viewer"><div class="line"><strong id="label"></strong><button onclick="viewer.close()" aria-label="Fermer">✕</button></div><img id="large" alt=""><p id="credit"></p></dialog>
 <script>
 const paths={heart:'M12 21 3.8 13A5.8 5.8 0 0 1 12 4.8 5.8 5.8 0 0 1 20.2 13Z',back:'M15 5 8 12l7 7',more:'M9 5l7 7-7 7',zoom:'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6',clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',check:'M4 12l5 5L20 6',list:'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1',chef:'M6 20v-7a4 4 0 1 1 3-7 4 4 0 0 1 7 0 4 4 0 1 1 2 7v7zM6 17h12'}
 const icon=(name,filled=false)=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="'+(filled?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>'
 const title='Spaghetti aux tomates cerises et au basilic',items=[['spaghetti','Spaghetti',100,'g'],['cherry-tomato','Tomates cerises',150,'g'],['garlic','Ail',1,'gousse'],['olive-oil','Huile d’olive',10,'ml'],['basil','Basilic',5,'g']]
 let sheet=-1,parts=4,liked=false,offline=false,checked=new Set(),views=['menu','recipe','steps']
-const photo=k=>['plat','cuisson'].includes(k)?'182/'+k+'.webp':'../shared/catalog/photos/256/'+k+'.webp'
+const photo=k=>k==='cherry-tomato'&&!offline?'182/tomates.webp':['plat','cuisson'].includes(k)?'182/'+k+'.webp':'../shared/catalog/photos/256/'+k+'.webp'
 const hero=(k,alt)=>'<button class="hero" data-photo="'+k+'" aria-label="Agrandir · '+alt+'"><img src="'+photo(k)+'" alt="'+alt+'">'+icon('zoom')+'</button>'
 const amount=i=>items[i][2]*parts+' '+items[i][3]+(i===2&&parts>1?'s':'')
 function rows(shop=false){return items.map(([k,n],i)=>'<div class="row '+(checked.has(i)&&shop?'done':'')+'">'+(shop?'<button data-check="'+i+'" aria-pressed="'+checked.has(i)+'" aria-label="Cocher '+n+'"><b class="check">'+(checked.has(i)?icon('check'):'')+'</b></button>':'')+'<button class="pic" data-photo="'+k+'" aria-label="Agrandir '+n+'"><img alt="" src="'+photo(k)+'"></button>'+(shop?'<button class="article" data-sheet="'+i+'">'+n+'</button>':'<span>'+n+'</span>')+'<strong>'+amount(i)+'</strong></div>').join('')}
 const menu=()=>`<h2>Cette semaine</h2><p>Du 14 au 20 décembre</p><div class="week">${['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map((d,i)=>'<span class="'+(i===5?'today':'')+'">'+d+'<b>'+(14+i)+'</b></span>').join('')}</div>
 <h3>Samedi 19</h3><div class="card"><small>Dîner</small><button class="row" data-go="recipe" style="margin-top:10px"><img class="meal" alt="" src="${photo('plat')}"><span>${title}<span class="sub">${parts} parts · 25 min</span></span>${icon('more')}</button></div>
-<div class="line"><h3>Liste du week-end</h3></div><p style="margin:0 0 10px">${offline?'Hors ligne · liste en mémoire':'Depuis le menu de samedi'}</p><div class="card ingredients">${rows(true)}</div><button class="link" data-sheet="1">Voir la recette du plat →</button>`
+<div class="line"><h3>Liste du week-end</h3></div><p style="margin:0 0 10px">${offline?'Hors ligne · liste en mémoire':'Depuis le menu de samedi'}</p><div class="card ingredients">${rows(true)}<div class="row ${checked.has(5)?'done':''}"><button data-check="5" aria-label="Cocher la salicorne" aria-pressed="${checked.has(5)}"><b class="check">${checked.has(5)?icon('check'):''}</b></button><div class="pic"><img alt="" src="icons/categories/produce.svg"></div><span>Salicorne</span><strong>100 g</strong></div></div><button class="link" data-sheet="1">Voir la recette du plat →</button>`
 const recipe=()=>`${hero('plat','Spaghetti nappés de tomates cerises, feuilles de basilic')}<h2>${title}</h2><div class="meta">${icon('clock')} 25 min <i></i> Prépa 5 min <i></i> Cuisson 20 min</div>
 <div class="title"><h3>Ingrédients</h3><div class="counter"><button data-parts="-1" aria-label="Retirer une part">−</button>${parts} part${parts>1?'s':''}<button data-parts="1" aria-label="Ajouter une part">+</button></div></div><div class="card ingredients">${rows()}</div><button class="cta" data-go="steps">Voir les étapes</button>`
 const steps=()=>`<small>Préparation · ${parts} parts</small><h2>La sauce tomate</h2><div class="card step"><div class="line"><strong><span class="num">2</span> Faire revenir</strong><span class="tag">${icon('clock')} 8 min</span></div>
@@ -52,7 +53,7 @@ document.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>{const on=do
 board.onclick=e=>{
 const b=e.target.closest('button');if(!b)return
 const d=b.dataset,i=Number(b.closest('.phone').dataset.id)
-if(d.photo){large.src=photo(d.photo);label.textContent=large.alt=b.querySelector('img').alt||items.find(item=>item[0]===d.photo)[1];credit.textContent=['plat','cuisson'].includes(d.photo)?'Photo envoyée par l’agent · exemple généré':'Illustration Parcourses';viewer.showModal();return}
+if(d.photo){large.src=photo(d.photo);label.textContent=large.alt=b.querySelector('img').alt||items.find(item=>item[0]===d.photo)[1];credit.textContent=(['plat','cuisson'].includes(d.photo)||(d.photo==='cherry-tomato'&&!offline))?'Photo envoyée par l’agent · exemple généré':'Illustration Parcourses';viewer.showModal();return}
 if(d.sheet!==undefined)sheet=i
 if(d.close)sheet=-1
 if(d.go){sheet=-1;views[i]=d.go}
