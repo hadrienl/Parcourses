@@ -16,11 +16,17 @@ nonisolated struct MenuIngredient: Codable, Equatable {
   let name: String
   let value: Double
   let unitCode: String
+  var image: MenuImage? = nil
   var unit: String {
     ["GRM": "g", "KGM": "kg", "MLT": "ml", "CLT": "cl", "LTR": "l", "C62": "pièce(s)"][unitCode] ?? unitCode
   }
 }
-nonisolated struct MenuStep: Codable, Equatable { let text: String }
+nonisolated struct MenuStep: Codable, Equatable {
+  let text: String
+  var timeRequired: String? = nil
+  var ingredientRefs: [Int]? = nil
+  var image: MenuImage? = nil
+}
 nonisolated struct MenuRecipe: Codable, Equatable {
   let name: String
   let recipeIngredient: [MenuIngredient]
@@ -30,10 +36,11 @@ nonisolated struct MenuRecipe: Codable, Equatable {
   var prepTime: String? = nil
   var cookTime: String? = nil
   var totalTime: String? = nil
+  var image: MenuImage? = nil
 
   init(
     name: String, recipeIngredient: [MenuIngredient], recipeInstructions: [MenuStep], prepTime: String? = nil,
-    cookTime: String? = nil, totalTime: String? = nil
+    cookTime: String? = nil, totalTime: String? = nil, image: MenuImage? = nil
   ) {
     self.name = name
     self.recipeIngredient = recipeIngredient
@@ -41,6 +48,7 @@ nonisolated struct MenuRecipe: Codable, Equatable {
     self.prepTime = prepTime
     self.cookTime = cookTime
     self.totalTime = totalTime
+    self.image = image
   }
 
   /// Durées lues sans exiger leur type : le serveur ne le vérifie pas, et une valeur qui n'est pas du texte (un
@@ -53,6 +61,7 @@ nonisolated struct MenuRecipe: Codable, Equatable {
     prepTime = try? container.decodeIfPresent(String.self, forKey: .prepTime)
     cookTime = try? container.decodeIfPresent(String.self, forKey: .cookTime)
     totalTime = try? container.decodeIfPresent(String.self, forKey: .totalTime)
+    image = try? container.decodeIfPresent(MenuImage.self, forKey: .image)
   }
 }
 nonisolated struct MenuEntry: Codable, Identifiable {
@@ -157,6 +166,7 @@ nonisolated struct MenuSnapshot: Codable {
       endpoint = await gateway.menusEndpoint()
       let id = try await gateway.currentAccountId()
       loadCachedAccount(id)
+      MenuImageCache.shared.activate(account: id, gateway: gateway)
       let data = try await gateway.menusRequest(action: "snapshot", arguments: Data("{}".utf8))
       snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: data)
       hasSnapshot = true
@@ -171,9 +181,13 @@ nonisolated struct MenuSnapshot: Codable {
         RecipeProgressStore(accountId: id).prune(keeping: Set(revisions.keys), revisions: revisions, steps: steps))
       if !snapshot.calendars.contains(where: { $0.id == selected }) { selected = snapshot.calendars.first?.id }
       offline = false
+      MenuImageCache.shared.reconcile(account: id)
+      MenuImageCache.shared.update(entries: snapshot.entries)
     } catch {
       if (error as? RemoteError) == .network, let id = try? await gateway.localSessionAccountId() {
         loadCachedAccount(id)
+        MenuImageCache.shared.activate(account: id, gateway: gateway)
+        MenuImageCache.shared.reconcile(account: id)
       }
       offline = true
       if snapshot.calendars.isEmpty {

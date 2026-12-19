@@ -167,8 +167,30 @@
         ? nil : URL(string: "https://parcourses.test/functions/v1/menus-mcp")
     }
 
+    func menuImageData(path: String, account: UUID) async throws -> Data {
+      guard account == me, IllustratedDemoSwitch.isActive else {
+        throw RemoteError.forbidden
+      }
+      let files = [
+        "c020622f8a3aeb8a33af67e782c9fd806658f16429e64548088f275de5a48bd2": "demo-plat",
+        "3638d6aed5a6376939b05b1bb7e0189c2a7696bc6a211976601040d286eba556": "demo-cuisson",
+      ]
+      let hash = path.split(separator: "/").dropFirst().first.map(String.init) ?? ""
+      if hash == "130e5cdd4c6b0cdf8d84012588b805c67bb5a9884211b67e3311d50f998a96c7",
+        let url = Bundle.main.url(forResource: "cherry-tomato", withExtension: "webp", subdirectory: "256")
+      {
+        return try Data(contentsOf: url)
+      }
+      guard let name = files[hash], let url = Bundle.main.url(forResource: name, withExtension: "webp") else {
+        throw RemoteError.forbidden
+      }
+      return try Data(contentsOf: url)
+    }
+
     func menusRequest(action: String, arguments: Data) async throws -> Data {
-      let variant = ProcessInfo.processInfo.environment[Self.menusVariable]
+      // Démonstration mémorisée (#182) : lancée depuis l'icône, sans variable d'environnement.
+      let variant =
+        IllustratedDemoSwitch.isActive ? "illustrated" : ProcessInfo.processInfo.environment[Self.menusVariable]
       // Aucun agent connecté : la feuille « Agents autorisés » l'affiche.
       if variant != nil, action == "agent_grants" {
         return try JSONSerialization.data(withJSONObject: ["grants": []])
@@ -187,7 +209,7 @@
       let timed = variant == "timers" || changed
       let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
       let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
-      let snapshot: [String: Any] = [
+      var snapshot: [String: Any] = [
         "calendars": [["id": Self.menusCalendarId.uuidString, "name": "Menus du foyer", "role": "owner"]],
         "entries": [
           [
@@ -243,6 +265,46 @@
           ],
         "invitations": [],
       ]
+      if variant == "illustrated", var entries = snapshot["entries"] as? [[String: Any]] {
+        entries[0]["recipe"] = [
+          "name": "Spaghetti aux tomates cerises et au basilic", "prepTime": "PT5M", "cookTime": "PT20M",
+          "image": [
+            "identifier": "sha256:c020622f8a3aeb8a33af67e782c9fd806658f16429e64548088f275de5a48bd2", "width": 960,
+            "height": 640,
+            "creditText": "Exemple généré pour Parcourses", "caption": "Spaghetti aux tomates cerises et au basilic",
+          ],
+          "recipeIngredient": [
+            ["name": "Spaghetti", "value": 100, "unitCode": "GRM"],
+            [
+              "name": "Tomates cerises", "value": 150, "unitCode": "GRM",
+              "image": [
+                "identifier": "sha256:130e5cdd4c6b0cdf8d84012588b805c67bb5a9884211b67e3311d50f998a96c7", "width": 256,
+                "height": 256, "creditText": "Exemple généré pour Parcourses", "caption": "Tomates cerises",
+              ],
+            ],
+            ["name": "Ail", "value": 1, "unitCode": "C62"],
+            ["name": "Huile d’olive", "value": 10, "unitCode": "MLT"],
+            ["name": "Basilic", "value": 5, "unitCode": "GRM"],
+          ],
+          "recipeInstructions": [
+            [
+              "text": "Faites revenir l’ail dans l’huile. Ajoutez les tomates coupées en deux et laissez cuire.",
+              "timeRequired": "PT15M", "ingredientRefs": [1, 2, 3],
+              "image": [
+                "identifier": "sha256:3638d6aed5a6376939b05b1bb7e0189c2a7696bc6a211976601040d286eba556", "width": 960,
+                "height": 640,
+                "creditText": "Exemple généré pour Parcourses", "caption": "Tomates cerises fondantes dans la poêle",
+              ],
+            ],
+            [
+              "text": "Faites cuire les spaghetti puis mélangez-les aux tomates.", "timeRequired": "PT10M",
+              "ingredientRefs": [0],
+            ],
+            ["text": "Ajoutez les feuilles de basilic et servez.", "ingredientRefs": [4]],
+          ],
+        ]
+        snapshot["entries"] = entries
+      }
       return try JSONSerialization.data(withJSONObject: snapshot)
     }
 
