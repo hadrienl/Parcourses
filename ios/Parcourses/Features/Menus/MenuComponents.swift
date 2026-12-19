@@ -77,7 +77,7 @@ struct DishThumbnail: View {
     }
   }
 
-  private var standard: some View {
+  @ViewBuilder private var standard: some View {
     let photos = DishPhotos.photos(for: recipe)
     let places = Self.layouts[photos.count] ?? []
     ZStack(alignment: .topLeading) {

@@ -37,7 +37,7 @@ nonisolated final class IllustratedRecipeUITests: ParcoursesUITestCase {
     for _ in 0..<6 where !(stepPhoto.exists && stepPhoto.isHittable) { list.swipeUp(velocity: .slow) }
     XCTAssertTrue(stepPhoto.isHittable)
     // L'étape garde sa case à cocher, comme sur main.
-    XCTAssertTrue(app.buttons["recipe.step.0"].exists)
+    XCTAssertTrue(app.switches["recipe.step.0"].exists)
     capture(app, "182-cuisine-etape")
   }
 
