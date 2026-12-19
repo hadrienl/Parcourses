@@ -269,7 +269,9 @@ l'arrête aussi.
   erreur, fin de visite, accès perdu) ferme d'abord la dictée, puis s'ouvre : SwiftUI n'en présente qu'une.
 - **Bornes** : chaque article dicté est coupé aux limites du serveur (libellé de 200 points de code, quantité de 50).
   « Terminé » touché avant l'ouverture du micro est retenu, et le micro n'est pas ouvert ; une fermeture pendant le
-  démarrage du moteur le rend dès qu'il est ouvert.
+  démarrage du moteur le rend dès qu'il est ouvert. Le moteur est partagé : une nouvelle écoute attend que la
+  précédente l'ait rendu, et le micro touché pendant que l'ancienne feuille part est ignoré. Sans entrée audio
+  valide, ou sans conversion possible vers le format du transcripteur, l'écoute s'arrête (« Je n'ai rien entendu »).
 - **Mode courses** : micro et « + » dans le champ (choix validé sur la maquette #262) ; les articles ajoutés prennent
   leur place estimée et sont mis en évidence ensemble (`highlightedItemIds`).
 - **Faux moteur** `ScriptedTranscription` (Debug seulement), lancé par `PARCOURSES_TEST_DICTATION` : une phrase, ou

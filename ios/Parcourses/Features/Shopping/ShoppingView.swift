@@ -819,6 +819,8 @@ struct ShoppingView: View {
       dictation.finishListening()
       return
     }
+    // Panneau précédent encore en train de partir : son `onDismiss` libérerait les présentations sous le nouveau.
+    guard !dictationIsOnScreen else { return }
     guard canDictate,
       let next = dictationCenter?.makeModel(analyzer: session.entryAnalyzer, knownLabels: session.knownLabels)
     else { return }

@@ -10,6 +10,8 @@ final class DictationCenter {
   @ObservationIgnored private let engine: (any SpeechTranscription)?
   @ObservationIgnored private let timing: DictationTiming
   @ObservationIgnored private var checked = false
+  /// Dernière écoute créée : la suivante attend qu'elle ait rendu le moteur.
+  @ObservationIgnored private var last: DictationModel?
 
   /// `engine` : `nil` avant iOS 26, où la dictée du clavier reste la seule.
   init(engine: (any SpeechTranscription)?, timing: DictationTiming = DictationTiming()) {
@@ -47,10 +49,12 @@ final class DictationCenter {
   /// Une écoute, pour une liste : `knownLabels` ne sont jamais coupés et aident la reconnaissance.
   func makeModel(analyzer: EntryAnalyzer, knownLabels: [String]) -> DictationModel? {
     guard isAvailable, let engine else { return nil }
-    return DictationModel(
-      engine: engine, contextualStrings: knownLabels, timing: timing,
+    let model = DictationModel(
+      engine: engine, after: last, contextualStrings: knownLabels, timing: timing,
       analyze: { analyzer.analyze(spoken: $0, knownLabels: knownLabels) },
       reanalyze: { analyzer.analyze(label: $0) })
+    last = model
+    return model
   }
 }
 
