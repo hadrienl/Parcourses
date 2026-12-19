@@ -396,6 +396,12 @@ isOneToOne: false
 "list_sharing":
 { Args: { "p_list_id": string }; Returns: Json
                            },
+"menu_image_access":
+{ Args: { "cal": string }; Returns: Json
+                           },
+"menu_image_service":
+{ Args: { "op": string,"p": Json }; Returns: Json
+                           },
 "menus_access_token_hook":
 { Args: { "event": Json }; Returns: Json
                            },

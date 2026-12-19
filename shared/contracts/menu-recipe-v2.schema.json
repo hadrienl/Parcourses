@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Parcourses Recipe v2 — quantités pour une personne",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "@context",
+    "@type",
+    "name",
+    "recipeYield",
+    "recipeIngredient",
+    "recipeInstructions"
+  ],
+  "properties": {
+    "@context": {
+      "const": "https://schema.org"
+    },
+    "@type": {
+      "const": "Recipe"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 3000
+    },
+    "prepTime": {
+      "type": "string",
+      "pattern": "^PT[0-9HMS.]+$",
+      "description": "Préparation, travail actif. Écrit par le serveur depuis #225 en heures et minutes entières (« PT20M »), au moins une minute ; lu tel quel pour les recettes antérieures."
+    },
+    "cookTime": {
+      "type": "string",
+      "pattern": "^PT[0-9HMS.]+$",
+      "description": "Cuisson ; « PT0M » pour un plat sans cuisson (#225)."
+    },
+    "totalTime": {
+      "type": "string",
+      "pattern": "^PT([0-9]+H)?([0-9]+M)?$",
+      "description": "Temps avant de passer à table (#225) : préparation + cuisson + attentes (repos, marinade, levée, refroidissement, mise au frais), jamais inférieur à prepTime + cookTime. Absent des recettes antérieures."
+    },
+    "recipeYield": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "@type",
+        "value",
+        "unitText"
+      ],
+      "properties": {
+        "@type": {
+          "const": "QuantitativeValue"
+        },
+        "value": {
+          "const": 1
+        },
+        "unitText": {
+          "const": "portion"
+        }
+      }
+    },
+    "recipeIngredient": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "@type",
+          "name",
+          "value",
+          "unitCode"
+        ],
+        "properties": {
+          "@type": {
+            "const": "PropertyValue"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "value": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000,
+            "multipleOf": 0.001
+          },
+          "unitCode": {
+            "enum": [
+              "GRM",
+              "KGM",
+              "MLT",
+              "CLT",
+              "LTR",
+              "C62"
+            ]
+          },
+          "image": {
+            "$ref": "#/$defs/image"
+          }
+        }
+      }
+    },
+    "recipeInstructions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "@type",
+          "text"
+        ],
+        "properties": {
+          "@type": {
+            "const": "HowToStep"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "timeRequired": {
+            "type": "string",
+            "pattern": "^PT(?:[0-9]{1,4}H(?:[0-9]{1,5}M)?|[0-9]{1,5}M)$",
+            "description": "Durée de cette étape, au maximum 100 heures."
+          },
+          "ingredientRefs": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "image": {
+            "$ref": "#/$defs/image"
+          }
+        }
+      }
+    },
+    "image": {
+      "$ref": "#/$defs/image"
+    }
+  },
+  "$defs": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "@type",
+        "identifier",
+        "width",
+        "height",
+        "creditText"
+      ],
+      "properties": {
+        "@type": {
+          "const": "ImageObject"
+        },
+        "identifier": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "creditText": {
+          "type": "string",
+          "maxLength": 253
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1280
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1280
+        }
+      }
+    }
+  }
+}

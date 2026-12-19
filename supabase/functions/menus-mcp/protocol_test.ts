@@ -282,8 +282,14 @@ Deno.test("Écriture : warnings transmis tels quels, en contenu structuré et en
   );
   const data = (await r.json()).result;
   assertEquals(data.isError, undefined);
-  assertEquals(data.structuredContent.warnings, warnings);
-  assertEquals(JSON.parse(data.content[0].text).warnings, warnings);
+  // Ceux de la base d'abord, tels quels, puis le rappel de photo du plat (#182), calculé sans réseau.
+  const expected = [...warnings, {
+    path: "image",
+    code: "recipe_image_missing",
+    message: "Ajoutez une photo du plat dans image.contentUrl.",
+  }];
+  assertEquals(data.structuredContent.warnings, expected);
+  assertEquals(JSON.parse(data.content[0].text).warnings, expected);
 });
 Deno.test("Recette refusée : le champ fautif arrive à l'agent", async () => {
   const r = await handleMcp(
@@ -338,6 +344,8 @@ Deno.test("Outils : titre et annotations déclarés pour chacun", async () => {
     ["calendar_entry_create", "Ajouter un plat", false, false],
     ["calendar_entry_update", "Modifier un plat", false, true],
     ["calendar_entry_delete", "Supprimer un plat", false, true],
+    ["image_upload_create", "Préparer un envoi", false, false],
+    ["image_upload_complete", "Valider une photo", false, false],
   ];
   assertEquals(tools.map((t) => t.name), expected.map(([name]) => name));
   for (const [name, title, readOnly, destructive] of expected) {
@@ -348,7 +356,8 @@ Deno.test("Outils : titre et annotations déclarés pour chacun", async () => {
       readOnlyHint: readOnly,
       destructiveHint: destructive,
       idempotentHint: true,
-      openWorldHint: false,
+      openWorldHint: name === "calendar_entry_create" ||
+        name === "calendar_entry_update",
     }, name);
   }
 });
@@ -362,5 +371,93 @@ Deno.test("Initialisation : serveur nommé Parcourses", async () => {
     name: "parcourses-menus",
     title: "Parcourses",
     version: "1.1.0",
+  });
+});
+
+// Relecture #288 (P0) : une écriture sans image garde le chemin RPC historique, sans menu-images.
+const plainRecipe = {
+  "@context": "https://schema.org",
+  "@type": "Recipe",
+  name: "Salade",
+  recipeYield: { "@type": "QuantitativeValue", value: 1, unitText: "portion" },
+  recipeIngredient: [{
+    "@type": "PropertyValue",
+    name: "xyzzy",
+    value: 1,
+    unitCode: "C62",
+  }],
+  recipeInstructions: [{ "@type": "HowToStep", text: "Servir le xyzzy." }],
+};
+const writeCall = (recipe: unknown) =>
+  call({
+    jsonrpc: "2.0",
+    id: 9,
+    method: "tools/call",
+    params: {
+      name: "calendar_entry_create",
+      arguments: {
+        calendar_id: "c",
+        request_id: "r",
+        date: "2026-12-19",
+        recipe,
+      },
+    },
+  });
+Deno.test("Recette sans image : menus_execute direct, rappels de photo ajoutés localement", async () => {
+  const urls: string[] = [];
+  const http: typeof fetch = (input, init) => {
+    urls.push(String(input));
+    const args = JSON.parse(String(init?.body));
+    return Promise.resolve(Response.json(
+      args.p_action === "calendars_list"
+        ? { calendars: [] }
+        : { id: "e", warnings: [{ code: "time_missing" }] },
+    ));
+  };
+  const r = await handleMcp(writeCall(plainRecipe), config, http);
+  const data = await r.json();
+  assertEquals(
+    urls.every((u) => u.endsWith("/rest/v1/rpc/menus_execute")),
+    true,
+  );
+  const codes = data.result.structuredContent.warnings.map((
+    w: { code: string },
+  ) => w.code);
+  assertEquals(codes, [
+    "time_missing",
+    "recipe_image_missing",
+    "ingredient_image_missing",
+  ]);
+});
+Deno.test("Recette illustrée : menu-images, code métier de la base conservé", async () => {
+  const urls: string[] = [];
+  const http: typeof fetch = (input, init) => {
+    urls.push(String(input));
+    const args = JSON.parse(String(init?.body));
+    return Promise.resolve(Response.json(
+      String(input).endsWith("/menu-images")
+        ? { error: "entry_not_found", code: "P0002" }
+        : args.p_action === "calendars_list"
+        ? { calendars: [] }
+        : {},
+    ));
+  };
+  const r = await handleMcp(
+    writeCall({
+      ...plainRecipe,
+      image: {
+        "@type": "ImageObject",
+        contentUrl: "https://example.org/a.jpg",
+      },
+    }),
+    config,
+    http,
+  );
+  const data = await r.json();
+  assertEquals(urls.at(-1), config.url + "/functions/v1/menu-images");
+  assertEquals(data.result.isError, true);
+  assertEquals(JSON.parse(data.result.content[0].text), {
+    error: "entry_not_found",
+    code: "P0002",
   });
 });

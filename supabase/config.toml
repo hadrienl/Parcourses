@@ -491,3 +491,7 @@ verify_jwt = false
 # (MODERATION_DIGEST_SECRET), sans JWT. Destinataire : secret MODERATION_EMAIL_TO. Voir docs/hosted-supabase.md.
 [functions.moderation-digest]
 verify_jwt = false
+
+# OAuth contrôlé par menu_image_access. PUT signé et tâche planifiée vérifiés dans la fonction.
+[functions.menu-images]
+verify_jwt = false
