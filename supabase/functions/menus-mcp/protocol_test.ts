@@ -338,6 +338,8 @@ Deno.test("Outils : titre et annotations déclarés pour chacun", async () => {
     ["calendar_entry_create", "Ajouter un plat", false, false],
     ["calendar_entry_update", "Modifier un plat", false, true],
     ["calendar_entry_delete", "Supprimer un plat", false, true],
+    ["image_upload_create", "Préparer un envoi", false, false],
+    ["image_upload_complete", "Valider une photo", false, false],
   ];
   assertEquals(tools.map((t) => t.name), expected.map(([name]) => name));
   for (const [name, title, readOnly, destructive] of expected) {
@@ -348,7 +350,8 @@ Deno.test("Outils : titre et annotations déclarés pour chacun", async () => {
       readOnlyHint: readOnly,
       destructiveHint: destructive,
       idempotentHint: true,
-      openWorldHint: false,
+      openWorldHint: name === "calendar_entry_create" ||
+        name === "calendar_entry_update",
     }, name);
   }
 });

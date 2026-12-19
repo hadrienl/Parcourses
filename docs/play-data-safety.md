@@ -213,3 +213,7 @@ Proposition : ne déclarer **aucun type de donnée nouveau**. Ce que garde Parco
 - Changer de prestataire d'e-mail (Resend) : mettre à jour §3 et la page `/confidentialite/`.
 - Ajouter le géorepérage (`ACCESS_BACKGROUND_LOCATION`) : la position n'est plus ponctuelle, déclaration et justification Play à refaire.
 - Journaliser les requêtes HTTP : les coordonnées ne seraient plus éphémères. `install(Logging)` reste interdit dans `:core:network`.
+
+## Photos privées de recettes (#182)
+
+À déclarer avant activation du service. Photos fournies par l’utilisateur ou son agent, liées au compte pour les fonctionnalités de l’app et partagées avec les proches autorisés. Aucun suivi publicitaire. Le serveur récupère les photos distantes, retire les métadonnées et stocke les variantes en privé. Les fichiers envoyés sont supprimés après traitement, les envois abandonnés après une heure et les variantes sept jours après la disparition du dernier rattachement.

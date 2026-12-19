@@ -104,3 +104,7 @@ les services externes.
 - Enregistrer la position : déclarer « Localisation », et revoir #9 §15.
 - Faire appeler une IA par l'app ou par le serveur (génération de recettes, par exemple) : ce serait un partage avec
   un tiers choisi par nous, à déclarer, avec un consentement dans l'app avant tout envoi (5.1.2(i)).
+
+## Photos privées de recettes (#182)
+
+À déclarer avant activation du service. Photos fournies par l’utilisateur ou son agent, liées au compte pour les fonctionnalités de l’app et partagées avec les proches autorisés. Aucun suivi publicitaire. Le serveur récupère les photos distantes, retire les métadonnées et stocke les variantes en privé. Les fichiers envoyés sont supprimés après traitement, les envois abandonnés après une heure et les variantes sept jours après la disparition du dernier rattachement.
