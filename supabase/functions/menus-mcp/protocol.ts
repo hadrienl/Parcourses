@@ -1,3 +1,5 @@
+import { hasImage, prepare } from "../menu-images/prepare.ts";
+
 export interface Config {
   url: string;
   key: string;
@@ -486,17 +488,27 @@ export async function handleMcp(
       if (data.error) {
         return {
           response: new Response(null, { status: 400 }),
-          data: { message: data.error, code: data.error },
+          data: { message: data.error, code: data.code ?? data.error },
         };
       }
       return { response, data };
     };
+    const write = ["entry_create", "entry_update"].includes(tool[4]) &&
+      args.recipe;
+    // Seules les recettes illustrées et les outils image_* dépendent de menu-images. Une recette sans image
+    // garde le chemin RPC historique ; les rappels de photo manquante sont calculés ici, sans réseau.
     const { response, data } = tool[4] === "calendars_list"
       ? identity
-      : tool[4].startsWith("image_") ||
-          (["entry_create", "entry_update"].includes(tool[4]) && args.recipe)
+      : tool[4].startsWith("image_") || (write && hasImage(args.recipe))
       ? await images()
       : await rpc(tool[4], args);
+    if (write && response.ok && !hasImage(args.recipe) && data) {
+      const { warnings } = await prepare(
+        structuredClone(args.recipe) as Parameters<typeof prepare>[0],
+        () => Promise.reject(new Error("no_image")),
+      ).catch(() => ({ warnings: [] }));
+      data.warnings = [...(data.warnings ?? []), ...warnings];
+    }
     const payload = response.ok ? data : {
       error: data.message ?? "operation_failed",
       code: data.code ?? "unknown",

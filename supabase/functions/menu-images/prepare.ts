@@ -16,11 +16,22 @@ const messages: Record<string, string> = {
     "Pas de photo standard pour ce produit. Ajoutez une photo si possible.",
   image_unreachable: "Adresse inaccessible. Essayez une autre source HTTPS.",
   image_too_small: "Le petit côté doit mesurer au moins 320 pixels.",
-  image_too_large: "Maximum 10 Mio et 40 mégapixels.",
+  image_too_large:
+    "Maximum 10 Mio ; 40 mégapixels en JPEG, 4 mégapixels en PNG ou WebP.",
   image_limit_reached:
     "Limite atteinte (8 par appel, 100 par jour, 2 000 par calendrier).",
   image_not_an_image: "Donnez un fichier JPEG, PNG ou WebP valide.",
 };
+// Une recette sans aucune image passe par le chemin RPC historique, sans menu-images (#182, P0 de la relecture).
+export function hasImage(recipe: unknown) {
+  if (!recipe || typeof recipe !== "object") return false;
+  const r = recipe as Recipe;
+  return [
+    r,
+    ...(Array.isArray(r.recipeIngredient) ? r.recipeIngredient : []),
+    ...(Array.isArray(r.recipeInstructions) ? r.recipeInstructions : []),
+  ].some((n) => n && typeof n === "object" && "image" in n);
+}
 export async function prepare(
   recipe: Recipe,
   load: (url: string) => Promise<Node["image"] & { error?: string }>,

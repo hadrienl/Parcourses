@@ -1,8 +1,9 @@
 import { imageSize as inspectDimensions } from "npm:image-size@2.0.2";
 import { assertEquals, assertThrows } from "jsr:@std/assert@1.0.13";
 import { pinned, target } from "../../functions/menu-images/download.ts";
-import { encode, inspect } from "../../functions/menu-images/codec.ts";
-import { prepare } from "../../functions/menu-images/prepare.ts";
+import { encode, inspect, sniff } from "../../functions/menu-images/codec.ts";
+import { hasImage, prepare } from "../../functions/menu-images/prepare.ts";
+import { failure } from "../../functions/menu-images/errors.ts";
 
 Deno.test("Images : chaque cible exige un nom HTTPS et une réponse IPv4 intégralement publique", () => {
   for (
@@ -111,4 +112,92 @@ Deno.test("Images : deux WebP sans EXIF, XMP ni profil embarqué", async () => {
     assertEquals(tags.slice(8, 12), "WEBP");
     assertEquals(/EXIF|XMP |ICCP/.test(tags), false);
   }
+});
+
+// Relecture #288 : erreurs transitoires non mémorisées, codes métier conservés.
+Deno.test("Images : erreur transitoire rejouable, erreur métier transmise telle quelle", () => {
+  for (
+    const code of [
+      "storage_failed",
+      "request_in_progress",
+      "temporarily_unavailable",
+    ]
+  ) {
+    assertEquals(failure(new Error(code), "temporarily_unavailable"), {
+      error: code,
+      retryable: true,
+    });
+  }
+  assertEquals(
+    failure(new TypeError("fetch failed"), "temporarily_unavailable"),
+    {
+      error: "temporarily_unavailable",
+      retryable: true,
+    },
+  );
+  for (
+    const code of [
+      "image_not_an_image",
+      "upload_expired",
+      "idempotency_conflict",
+      "invalid_recipe: image",
+    ]
+  ) {
+    assertEquals(failure(new Error(code), "temporarily_unavailable"), {
+      error: code,
+    });
+  }
+  for (
+    const code of [
+      "invalid_parts",
+      "invalid_parts_precision",
+      "entry_not_found",
+    ]
+  ) {
+    assertEquals(
+      failure(
+        Object.assign(new Error(code), { code: "22023", business: true }),
+        "image_unreachable",
+      ),
+      {
+        error: code,
+        code: "22023",
+      },
+    );
+  }
+});
+Deno.test("Images : signature réelle du fichier et PNG ou WebP bornés à 4 mégapixels", () => {
+  assertEquals(
+    sniff(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0])),
+    "image/jpeg",
+  );
+  assertEquals(
+    sniff(new TextEncoder().encode("RIFF\0\0\0\0WEBPVP8 ")),
+    "image/webp",
+  );
+  assertEquals(sniff(new TextEncoder().encode("<html><body>")), null);
+  const png = new Uint8Array(32);
+  png.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+  assertEquals(sniff(png), "image/png");
+  const v = new DataView(png.buffer);
+  v.setUint32(16, 2048);
+  v.setUint32(20, 2048);
+  assertEquals(inspect(png).width, 2048);
+  v.setUint32(20, 2049);
+  assertThrows(() => inspect(png), Error, "image_too_large");
+});
+Deno.test("Images : une recette sans image n'a pas besoin de menu-images", () => {
+  assertEquals(
+    hasImage({
+      recipeIngredient: [{ name: "tomate" }],
+      recipeInstructions: [{}],
+    }),
+    false,
+  );
+  assertEquals(hasImage({ recipeInstructions: [{ image: {} }] }), true);
+  assertEquals(
+    hasImage({ recipeIngredient: [{ image: { identifier: "x" } }] }),
+    true,
+  );
+  assertEquals(hasImage(null), false);
 });

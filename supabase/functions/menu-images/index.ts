@@ -1,5 +1,6 @@
 import { download, limit } from "./download.ts";
-import { encode } from "./codec.ts";
+import { encode, sniff } from "./codec.ts";
+import { failure } from "./errors.ts";
 
 const base = Deno.env.get("SUPABASE_URL")!;
 const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -30,6 +31,13 @@ const signature = async (id: string) =>
 const digest = async (bytes: Uint8Array<ArrayBuffer>) =>
   "sha256:" + hex(await crypto.subtle.digest("SHA-256", bytes));
 const root = (id: string) => id.slice(7, 9) + "/" + id.slice(7);
+// Une erreur 4xx de menus_execute est une erreur métier (invalid_parts, entry_not_found…) : transmise telle quelle,
+// comme sur le chemin RPC historique. Une 5xx ou une réponse illisible reste transitoire.
+class RpcError extends Error {
+  constructor(message: string, readonly code?: string, readonly status = 0) {
+    super(message);
+  }
+}
 async function rpc(name: string, args: unknown, token = bearer) {
   const res = await fetch(base + "/rest/v1/rpc/" + name, {
     method: "POST",
@@ -40,10 +48,16 @@ async function rpc(name: string, args: unknown, token = bearer) {
     },
     body: JSON.stringify(args),
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(
-      res.status === 401 || res.status === 403 ? "access_denied" : data.message,
+    throw new RpcError(
+      res.status === 401 || res.status === 403
+        ? "access_denied"
+        : res.status < 500 && typeof data.message === "string"
+        ? data.message
+        : "temporarily_unavailable",
+      data.code,
+      res.status,
     );
   }
   return data;
@@ -55,14 +69,20 @@ async function object(
   method: string,
   body?: BodyInit,
   type = "application/json",
+  upsert = false,
 ) {
   const res = await fetch(base + "/storage/v1/object/" + path, {
     method,
-    headers: { apikey: key, Authorization: bearer, "Content-Type": type },
+    headers: {
+      apikey: key,
+      Authorization: bearer,
+      "Content-Type": type,
+      ...(upsert ? { "x-upsert": "true" } : {}),
+    },
     body,
   });
   if (!res.ok) {
-    const err = await res.json();
+    const err = await res.json().catch(() => ({}));
     if (
       method === "POST" && type === "image/webp" &&
       String(err.statusCode) === "409"
@@ -95,15 +115,51 @@ async function put(req: Request, url: URL) {
   if (!id || url.searchParams.get("sig") !== await signature(id)) {
     return new Response(null, { status: 403 });
   }
-  const f = await service("claim", { upload_id: id });
-  if (
-    req.headers.get("content-type") !== f.mime ||
-    Number(req.headers.get("content-length")) !== f.bytes
-  ) return new Response(null, { status: 400 });
-  const bytes = await req.arrayBuffer();
-  if (bytes.byteLength !== f.bytes) return new Response(null, { status: 400 });
-  await object(incoming + "/" + f.uid + "/" + f.id, "POST", bytes, f.mime);
-  return new Response(null, { status: 201 });
+  // Réservation temporaire du lien : il n'est consommé (used) qu'après une réception valide et stockée.
+  // Un envoi refusé ou interrompu libère la réservation, le même lien reste utilisable jusqu'à son expiration.
+  const status = (e: unknown) => {
+    const code = e instanceof Error ? e.message : "";
+    return code === "request_in_progress"
+      ? 409
+      : code === "upload_expired"
+      ? 410
+      : 503;
+  };
+  let f;
+  try {
+    f = await service("claim", { upload_id: id });
+  } catch (e) {
+    return new Response(null, { status: status(e) });
+  }
+  const lease = { upload_id: id, lease: f.lease };
+  const reject = async (code: number) => {
+    await service("unclaim", lease).catch(() => {/* Expire seule. */});
+    return new Response(null, { status: code });
+  };
+  try {
+    if (
+      req.headers.get("content-type") !== f.mime ||
+      Number(req.headers.get("content-length")) !== f.bytes
+    ) return await reject(400);
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.byteLength !== f.bytes || sniff(bytes) !== f.mime) {
+      return await reject(400);
+    }
+    await object(
+      incoming + "/" + f.uid + "/" + f.id,
+      "POST",
+      bytes,
+      f.mime,
+      true,
+    );
+    await service("received", lease);
+    return new Response(null, { status: 201 });
+  } catch (e) {
+    const code = status(e);
+    return code === 503
+      ? await reject(503)
+      : new Response(null, { status: code });
+  }
 }
 async function processImage(ctx: Record<string, string>, url?: string) {
   let bytes: Uint8Array<ArrayBuffer>, creditText: string, path = "";
@@ -160,18 +216,8 @@ async function processImage(ctx: Record<string, string>, url?: string) {
   });
   return { ...image, ...canonical };
 }
-function failure(e: unknown) {
-  const code = e instanceof Error ? e.message : "";
-  if (
-    /^(invalid_recipe: |access_denied$|invalid_arguments$|revision_conflict$|invalid_servings$|invalid_date$)/
-      .test(code)
-  ) return code;
-  return /^(upload_missing|upload_expired|image_limit_reached|image_too_small|image_too_large|image_not_an_image|idempotency_conflict|request_in_progress|storage_failed)$/
-      .test(code)
-    ? code
-    : "image_unreachable";
-}
 Deno.serve(async (req) => {
+  let fallback = "image_unreachable";
   try {
     const secret = Deno.env.get("MENU_IMAGES_SECRET");
     if (!secret) return new Response(null, { status: 503 });
@@ -184,6 +230,7 @@ Deno.serve(async (req) => {
       await sweep();
       return Response.json({ ok: true });
     }
+    fallback = "temporarily_unavailable";
     const len = Number(req.headers.get("content-length"));
     if (!len || len > 180000) return new Response(null, { status: 413 });
     const args = await req.json();
@@ -204,6 +251,7 @@ Deno.serve(async (req) => {
     const ctx = { uid, calendar_id, request_id, upload_id };
     if (typeof calendar_id !== "string") throw new Error("invalid_arguments");
     if (action === "import" && typeof contentUrl === "string" && contentUrl) {
+      fallback = "image_unreachable";
       return Response.json(await processImage(ctx, contentUrl));
     }
     if (
@@ -283,11 +331,25 @@ Deno.serve(async (req) => {
         result = await rpc("menus_execute", {
           p_action: action,
           p_args: { ...args.args, calendar_id, request_id, recipe },
-        }, token);
+        }, token).catch((e) => {
+          // Un conflit de sérialisation ou un interblocage reste transitoire, revision_conflict non.
+          const busy = ["40001", "40P01"].includes(e?.code) &&
+            e.message !== "revision_conflict";
+          throw e instanceof RpcError && e.status >= 400 && e.status < 500 &&
+              !busy
+            ? Object.assign(e, { business: true })
+            : e;
+        });
         result.warnings = [...(result.warnings ?? []), ...warnings];
       }
     } catch (e) {
-      result = { error: failure(e) };
+      result = failure(e, "temporarily_unavailable");
+    }
+    // Une erreur transitoire (Storage, réseau, conflit passager) n'est pas mémorisée : la même requête
+    // (même request_id, mêmes arguments) peut être rejouée, en reprenant la recette déjà préparée.
+    if (result.retryable) {
+      await service("release", ctx).catch(() => {/* Reprise après 90 s. */});
+      return Response.json(result);
     }
     await service("finish", { ...ctx, result });
     if (action === "image_upload_complete" && !result.error) {
@@ -297,6 +359,6 @@ Deno.serve(async (req) => {
     }
     return Response.json(result);
   } catch (e) {
-    return Response.json({ error: failure(e) }, { status: 400 });
+    return Response.json(failure(e, fallback), { status: 400 });
   }
 });

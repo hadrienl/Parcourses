@@ -302,6 +302,13 @@ begin
   end if;
  end loop;
  delete from menus.image_refs where entry_id=eid and batch_id is not distinct from bid;
+ -- Photo modifiée dans le plat : les listes déjà générées perdent l'accès à l'ancienne image, qui peut alors être
+ -- balayée. Seules restent lisibles depuis une liste les images encore présentes dans les ingrédients du plat.
+ if tg_table_name='entries' then
+  delete from menus.image_refs r where r.entry_id=eid and r.list_id is not null
+   and not exists(select from jsonb_array_elements(new.recipe->'recipeIngredient') v
+    where v->'image'->>'identifier'=r.image_id);
+ end if;
  insert into menus.image_refs(image_id,calendar_id,entry_id,batch_id,credit)
  select distinct on (v->'image'->>'identifier') v->'image'->>'identifier',cal,eid,bid,v->'image'->>'creditText'
  from jsonb_array_elements(jsonb_build_array(new.recipe)||(new.recipe->'recipeIngredient')||(new.recipe->'recipeInstructions')) v
@@ -325,7 +332,9 @@ create or replace function menus.can_read_image(path text) returns boolean langu
  select from menus.item_sources link join public.list_items li on li.id=link.item_id and li.list_id=r.list_id
  join menus.sources src on src.batch_id=link.batch_id and src.entry_id=link.entry_id
  where link.batch_id=r.batch_id and link.entry_id=r.entry_id
- and src.recipe->'recipeIngredient'->link.ingredient_index->'image'->>'identifier'=r.image_id) and (
+ and src.recipe->'recipeIngredient'->link.ingredient_index->'image'->>'identifier'=r.image_id)
+ and exists(select from menus.entries e cross join jsonb_array_elements(e.recipe->'recipeIngredient') v
+  where e.id=r.entry_id and v->'image'->>'identifier'=r.image_id) and (
  exists(select from public.lists l where l.id=r.list_id and l.owner_id=auth.uid())
  or exists(select from public.list_members m where m.list_id=r.list_id and m.user_id=auth.uid())))));
 $$;
@@ -361,6 +370,9 @@ create table if not exists menus.uploads(
  expires_at timestamptz not null default now()+interval '10 minutes', used boolean not null default false
 );
 alter table menus.uploads add column if not exists completed_by uuid;
+-- Réservation d'un envoi en cours : le lien n'est consommé (used) qu'après réception valide et stockage.
+alter table menus.uploads add column if not exists lease uuid;
+alter table menus.uploads add column if not exists lease_until timestamptz;
 alter table menus.uploads enable row level security;
 
 -- Réutilise les contrôles d'identité, de session et de mandat OAuth de menus.run.
@@ -379,9 +391,25 @@ declare u uuid:=(p->>'uid')::uuid; c uuid:=(p->>'calendar_id')::uuid; r uuid:=(p
  j menus.image_jobs; f menus.uploads; k text:=p->>'identifier'; res jsonb;
 begin
  if op='claim' then
-  update menus.uploads set used=true where id=(p->>'upload_id')::uuid and not used and expires_at>now() returning * into f;
-  if not found then raise check_violation using message='upload_expired'; end if;
+  update menus.uploads set lease=gen_random_uuid(),lease_until=now()+interval '2 minutes'
+   where id=(p->>'upload_id')::uuid and not used and expires_at>now() and (lease_until is null or lease_until<=now())
+   returning * into f;
+  if not found then
+   if exists(select from menus.uploads where id=(p->>'upload_id')::uuid and not used and expires_at>now()) then
+    raise check_violation using message='request_in_progress';
+   end if;
+   raise check_violation using message='upload_expired';
+  end if;
   return to_jsonb(f);
+ elsif op='received' then
+  -- Le bail suffit : un envoi commencé avant l'expiration du lien peut se terminer.
+  update menus.uploads set used=true,lease=null,lease_until=null
+   where id=(p->>'upload_id')::uuid and lease=(p->>'lease')::uuid and not used and lease_until>now();
+  if not found then raise check_violation using message='upload_expired'; end if;
+  return '{}'::jsonb;
+ elsif op='unclaim' then
+  update menus.uploads set lease=null,lease_until=null where id=(p->>'upload_id')::uuid and lease=(p->>'lease')::uuid and not used;
+  return '{}'::jsonb;
  elsif op='sweep' then
   delete from menus.image_refs where expires_at<=now();
   delete from menus.uploads where expires_at<now()-interval '50 minutes';
@@ -411,6 +439,9 @@ begin
   end if;
  elsif op='prepared' then
   update menus.image_jobs set prepared=p->'prepared' where uid=u and rid=r and cal=c;
+ elsif op='release' then
+  -- Erreur transitoire : rien n'est mémorisé, la même requête peut reprendre aussitôt avec la recette préparée.
+  update menus.image_jobs set created_at=now()-interval '1 hour' where uid=u and rid=r and cal=c and result is null;
  elsif op='finish' then
   update menus.image_jobs set prepared=null,result=p->'result' where uid=u and rid=r and cal=c;
  elsif op in ('reserve','upload') then

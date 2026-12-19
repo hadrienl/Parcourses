@@ -14,9 +14,21 @@ Pour le lot 4, coordonner d’abord la maquette de la carte, de la recette et de
 
 ## Exploitation
 
-Prévoir un secret aléatoire `MENU_IMAGES_SECRET` identique à `menu_images_secret` dans Vault. Définir `MENU_IMAGES_PUBLIC_URL` et `menu_images_url` dans Vault pour pointer vers l’URL publique HTTPS de la fonction menu-images. Le PUT signé par HMAC est consommé en base avant écriture dans Storage privé, ce qui borne sa validité à dix minutes. Le nettoyage tourne toutes les dix minutes, retire les originaux abandonnés après une heure et les variantes sept jours après la perte du dernier lien. Surveiller le stockage dès 70 % du forfait. Les imports sans plat ont un lien provisoire de 24 h.
+Prévoir un secret aléatoire `MENU_IMAGES_SECRET` identique à `menu_images_secret` dans Vault. Définir `MENU_IMAGES_PUBLIC_URL` et `menu_images_url` dans Vault pour pointer vers l’URL publique HTTPS de la fonction menu-images. Le PUT signé par HMAC réserve le lien pendant deux minutes, vérifie le type annoncé, la taille et la signature réelle du fichier, l’écrit dans Storage privé, puis seulement le consomme en base. Un envoi refusé ou interrompu libère la réservation : le même lien sert jusqu’à son expiration, dix minutes après sa création. Une erreur transitoire (Storage, réseau, base indisponible) n’est pas mémorisée pour le `request_id` : l’agent rejoue la même requête. Les erreurs métier de `menus_execute` (`invalid_parts`, `entry_not_found`…) sont transmises avec leur code. Une recette sans aucune image ne passe pas par menu-images : `menus-mcp` appelle `menus_execute` directement, comme avant #182. Le nettoyage tourne toutes les dix minutes, retire les originaux abandonnés après une heure et les variantes sept jours après la perte du dernier lien. Surveiller le stockage dès 70 % du forfait. Les imports sans plat ont un lien provisoire de 24 h.
 
-Essai local reproductible avec `deno run --allow-read supabase/functions/menu-images/bench.ts *.jpg`. Cinq JPEG progressifs 4000 × 3000 (Picsum, IDs 10 à 14), décodage JPEG réduit, deux WebP q75. CPU Deno local mesuré en ms dans l’ordre 1015, 516, 504, 639, 566. RSS maximal observé après traitement 188 Mio. Le runtime Edge local a terminé le traitement d’un JPEG de 12 Mpx avec un signal de limite souple. Il reste à mesurer le runtime hébergé avant activation.
+Essai local reproductible avec `deno run --allow-read supabase/functions/menu-images/bench.ts *.jpg`. Le codec est borné pour le runtime Edge hébergé (256 Mo, 2 s de CPU) : JPEG jusqu’à 40 Mpx, toujours décodé réduit (`jpeg:size`, mise à l’échelle DCT) ; PNG et WebP, décodés en entier, jusqu’à 4 Mpx ; un seul décodage à la fois par isolat ; WebP encodé avec `method=2`. Au-delà, refus `image_too_large` avant décodage.
+
+Mesures locales (Apple M, Deno 2.9, processus neuf par image, initialisation du wasm comprise dans le pic) :
+
+| Entrée | CPU d’encodage | RSS maximal |
+| --- | --- | --- |
+| JPEG 2 500 × 2 500 | 562 ms | 162 Mio |
+| JPEG 4 032 × 3 024 | 526 ms | 160 Mio |
+| JPEG 7 700 × 5 190 | 433 ms | 160 Mio |
+| PNG 2 048 × 2 048 | 677 ms | 186 Mio |
+| PNG ou WebP 8 Mpx et plus | refusé avant décodage | 148 Mio |
+
+Avant ces bornes, un PNG de 12 Mpx atteignait 217 Mio et 1,0 s, un PNG ou WebP de 40 Mpx 332 Mio avant échec. L’initialisation du wasm coûte environ 350 ms de CPU au démarrage à froid. Après déploiement de menu-images, vérifier dans les journaux hébergés l’absence de `WORKER_LIMIT` sur un JPEG de 12 Mpx et un PNG de 4 Mpx avant de déployer menus-mcp.
 
 ## Maquette à coordonner avec #181 et #235
 
