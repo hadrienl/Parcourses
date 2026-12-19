@@ -100,9 +100,12 @@ final class SpeechAnalyzerTranscription: SpeechTranscription {
     input?.finish()
     input = nil
     // Le texte encore incertain est arrêté, puis les résultats se terminent : le relais ferme le flux.
+    let analyzer = self.analyzer
     try? await analyzer?.finalizeAndFinishThroughEndOfInput()
     await results?.value
-    analyzer = nil
+    // Une autre écoute ouverte pendant l'attente garde son analyseur et la session audio.
+    guard self.analyzer === analyzer else { return }
+    self.analyzer = nil
     results = nil
     continuation = nil
     AudioCapture.deactivateSession()
@@ -113,8 +116,10 @@ final class SpeechAnalyzerTranscription: SpeechTranscription {
     capture = nil
     input?.finish()
     input = nil
+    let analyzer = self.analyzer
     await analyzer?.cancelAndFinishNow()
-    analyzer = nil
+    guard self.analyzer === analyzer else { return }
+    self.analyzer = nil
     results?.cancel()
     results = nil
     continuation?.finish()
@@ -176,8 +181,16 @@ nonisolated private final class AudioCapture: @unchecked Sendable {
   ) throws {
     let node = engine.inputNode
     let natural = node.outputFormat(forBus: 0)
-    let converter = natural == format ? nil : AVAudioConverter(from: natural, to: format)
-    converter?.primeMethod = .none
+    // Pas d'entrée (micro pris par un appel ou une autre app) : `installTap` lèverait une exception Objective-C,
+    // que Swift ne rattrape pas.
+    guard natural.sampleRate > 0, natural.channelCount > 0 else { throw SpeechUnavailable() }
+    // Formats que le convertisseur ne sait pas relier : on refuse plutôt que d'envoyer un son illisible.
+    var converter: AVAudioConverter?
+    if natural != format {
+      guard let made = AVAudioConverter(from: natural, to: format) else { throw SpeechUnavailable() }
+      made.primeMethod = .none
+      converter = made
+    }
     node.installTap(onBus: 0, bufferSize: 4096, format: natural) { buffer, _ in
       level(Self.level(buffer))
       if let converter {

@@ -651,6 +651,8 @@ struct ListDetailView: View {
       dictation.finishListening()
       return
     }
+    // Panneau précédent encore en train de partir : son `onDismiss` libérerait les présentations sous le nouveau.
+    guard !dictationIsOnScreen else { return }
     guard let next = dictationCenter?.makeModel(analyzer: model.entryAnalyzer, knownLabels: model.knownLabels)
     else { return }
     inputIsFocused = false

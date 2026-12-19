@@ -39,8 +39,9 @@
     private let wordDelay: Duration
     /// Durée du faux téléchargement : assez longue pour voir « Préparation de la dictée… ».
     private let installDelay: Duration
-    /// Durée du démarrage du moteur (modèle chargé, micro ouvert), pour les tests d'annulation.
-    private let startDelay: Duration
+    /// Durée du démarrage du moteur (modèle chargé, micro ouvert), pour les tests d'annulation. Lue au début de
+    /// chaque `start`.
+    var startDelay: Duration
     private var continuation: AsyncThrowingStream<SpeechEvent, any Error>.Continuation?
     private var speaking: Task<Void, Never>?
     private var settled = ""

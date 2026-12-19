@@ -73,15 +73,22 @@ final class DictationModel: Identifiable {
   private var stopRequested = false
   /// Flux du moteur ouvert : `engine.stop()` a quelque chose à arrêter.
   private var isStreaming = false
+  /// Arrêts et abandons lancés hors de `listen()`, attendus par `released()`.
+  private var pending: [Task<Void, Never>] = []
+  /// Écoute du panneau précédent : le moteur est partagé, celle-ci attend qu'il soit rendu. Sinon un abandon tardif
+  /// de l'ancienne (panneau fermé pendant le démarrage du moteur) couperait la nouvelle.
+  private var predecessor: DictationModel?
 
   /// `analyze` : phrase → saisies (`EntryAnalyzer.analyze(spoken:knownLabels:)`). `reanalyze` : libellé corrigé dans
   /// le panneau de l'article → rayon et forme normalisée.
   init(
-    engine: any SpeechTranscription, contextualStrings: [String] = [], timing: DictationTiming = DictationTiming(),
+    engine: any SpeechTranscription, after predecessor: DictationModel? = nil, contextualStrings: [String] = [],
+    timing: DictationTiming = DictationTiming(),
     isVoiceOverRunning: @escaping () -> Bool = { UIAccessibility.isVoiceOverRunning },
     analyze: @escaping (String) -> [AnalyzedEntry], reanalyze: @escaping (String) -> AnalyzedEntry
   ) {
     self.engine = engine
+    self.predecessor = predecessor
     self.contextualStrings = contextualStrings
     self.timing = timing
     self.isVoiceOverRunning = isVoiceOverRunning
@@ -107,8 +114,22 @@ final class DictationModel: Identifiable {
 
   /// Ouvre l'écoute (premier toucher du micro, « Réessayer »).
   func start() {
-    run?.cancel()
-    run = Task { await listen() }
+    let previous = run
+    previous?.cancel()
+    run = Task {
+      await previous?.value
+      await listen()
+    }
+  }
+
+  /// Le moteur est rendu : écoute terminée, arrêts et abandons compris.
+  func released() async {
+    await run?.value
+    for task in pending { await task.value }
+  }
+
+  private func send(_ action: @escaping @MainActor (any SpeechTranscription) async -> Void) {
+    pending.append(Task { await action(self.engine) })
   }
 
   /// « Terminé », ou le micro touché à nouveau : la relecture suit.
@@ -117,16 +138,16 @@ final class DictationModel: Identifiable {
     stopRequested = true
     // Micro pas encore ouvert (autorisation, pause VoiceOver, démarrage du moteur) : `listen()` s'en charge.
     guard isStreaming else { return }
-    Task { await engine.stop() }
+    send { await $0.stop() }
   }
 
   /// Croix, glisser vers le bas : rien n'est ajouté, le micro est rendu.
   func cancel() {
     guard !isClosed else { return }
+    // `run` est gardé : l'écoute suivante attend sa fin (`released()`).
     run?.cancel()
-    run = nil
     isClosed = true
-    Task { await engine.cancel() }
+    send { await $0.cancel() }
   }
 
   /// Retire un article de la relecture ; le dernier retiré ferme le panneau, sans rien ajouter.
@@ -168,6 +189,11 @@ final class DictationModel: Identifiable {
     entries = []
     stopRequested = false
     phase = .starting
+    if let predecessor {
+      self.predecessor = nil
+      await predecessor.released()
+      guard !Task.isCancelled else { return }
+    }
     guard await engine.requestMicrophone() else {
       if !Task.isCancelled { phase = .denied }
       return
@@ -210,7 +236,7 @@ final class DictationModel: Identifiable {
     }
     isStreaming = true
     defer { isStreaming = false }
-    if stopRequested { Task { await engine.stop() } }
+    if stopRequested { send { await $0.stop() } }
     let started = ContinuousClock.now
     lastChange = started
     let watch = Task { await self.watch(since: started) }
@@ -243,7 +269,7 @@ final class DictationModel: Identifiable {
       let hasText = !SpeechEvent.joined(settled, volatile).isEmpty
       let quiet = now - lastChange >= (hasText ? timing.silence : timing.initialSilence)
       if quiet || now - started >= timing.maximum {
-        await engine.stop()
+        send { await $0.stop() }
         return
       }
     }

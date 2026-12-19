@@ -180,6 +180,36 @@ private func waitUntil(_ condition: () -> Bool, timeout: Duration = .seconds(5))
     #expect(!engine.isOpen)
   }
 
+  /// Panneau fermé pendant le démarrage du moteur, puis rouvert aussitôt : l'abandon tardif de la première écoute ne
+  /// doit pas couper la seconde, qui attend que le moteur soit rendu.
+  @Test func aNewDictationWaitsForThePreviousOneToReleaseTheEngine() async {
+    var timing = fast
+    timing.initialSilence = .seconds(60)
+    timing.silence = .seconds(60)
+    let engine = ScriptedTranscription(.says("du lait"), wordDelay: .milliseconds(5), startDelay: .milliseconds(300))
+    let analyzer = analyzer
+    func make(after previous: DictationModel?) -> DictationModel {
+      DictationModel(
+        engine: engine, after: previous, timing: timing, isVoiceOverRunning: { false },
+        analyze: { analyzer.analyze(spoken: $0, knownLabels: []) }, reanalyze: { analyzer.analyze(label: $0) })
+    }
+    let first = make(after: nil)
+    first.start()
+    await waitUntil { first.phase == .listening }
+    first.cancel()
+    // Le second démarrage serait le plus rapide : sans attente, il ouvrirait le micro avant l'abandon du premier.
+    engine.startDelay = .zero
+    let second = make(after: first)
+    second.start()
+    await waitUntil { engine.starts == 2 }
+    try? await Task.sleep(for: .milliseconds(100))
+    #expect(engine.isOpen)
+    #expect(second.phase == .listening)
+    second.finishListening()
+    await waitUntil { second.phase == .review }
+    #expect(second.entries.map { $0.entry.label.lowercased() } == ["lait"])
+  }
+
   @Test func reviewEditsRemovesAndConfirms() async throws {
     let (model, _) = model(.says("du lait et trois pâtés"))
     model.start()
