@@ -38,12 +38,17 @@ class RpcError extends Error {
     super(message);
   }
 }
-async function rpc(name: string, args: unknown, token = bearer) {
+async function rpc(
+  name: string,
+  args: unknown,
+  token: string | null = bearer,
+) {
   const res = await fetch(base + "/rest/v1/rpc/" + name, {
     method: "POST",
     headers: {
-      apikey: key,
-      Authorization: token,
+      // Sans Authorization, la clé publique donne le rôle anon.
+      apikey: token === null ? Deno.env.get("SUPABASE_ANON_KEY")! : key,
+      ...(token === null ? {} : { Authorization: token }),
       "Content-Type": "application/json",
     },
     body: JSON.stringify(args),
@@ -62,6 +67,19 @@ async function rpc(name: string, args: unknown, token = bearer) {
   }
   return data;
 }
+// Jeton personnel (« pcs_… », #158) : PostgREST ne le lit pas. Il passe par la RPC anonyme, dans le corps.
+const asUser = (token: string, action: string, args: unknown) =>
+  token.startsWith("Bearer pcs_")
+    ? rpc(
+      "menus_token_execute",
+      { p_token: token.slice(7), p_action: action, p_args: args },
+      null,
+    )
+    : action === "image_access"
+    ? rpc("menu_image_access", {
+      cal: (args as { calendar_id: unknown }).calendar_id,
+    }, token)
+    : rpc("menus_execute", { p_action: action, p_args: args }, token);
 const service = (op: string, p: unknown) =>
   rpc("menu_image_service", { op, p });
 async function object(
@@ -243,11 +261,9 @@ Deno.serve(async (req) => {
       bytes,
       contentUrl,
     } = args;
-    const { uid, client } = await rpc(
-      "menu_image_access",
-      { cal: calendar_id },
-      token,
-    );
+    const { uid, client } = await asUser(token, "image_access", {
+      calendar_id,
+    });
     const ctx = { uid, calendar_id, request_id, upload_id };
     if (typeof calendar_id !== "string") throw new Error("invalid_arguments");
     if (action === "import" && typeof contentUrl === "string" && contentUrl) {
@@ -328,10 +344,12 @@ Deno.serve(async (req) => {
         if (!prepared) {
           await service("prepared", { ...ctx, prepared: { recipe, warnings } });
         }
-        result = await rpc("menus_execute", {
-          p_action: action,
-          p_args: { ...args.args, calendar_id, request_id, recipe },
-        }, token).catch((e) => {
+        result = await asUser(token, action, {
+          ...args.args,
+          calendar_id,
+          request_id,
+          recipe,
+        }).catch((e) => {
           // Un conflit de sérialisation ou un interblocage reste transitoire, revision_conflict non.
           const busy = ["40001", "40P01"].includes(e?.code) &&
             e.message !== "revision_conflict";

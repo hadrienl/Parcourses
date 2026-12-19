@@ -112,7 +112,7 @@ feuille de partage (Quick Share, e-mail).
 
 ## 7. Tests
 
-- pgTAP `64_agent_tokens.test.sql` : création (droits, plafond de 10, durée, au moins un calendrier, jeton absent de
+- pgTAP `65_agent_tokens.test.sql` : création (droits, plafond de 10, durée, au moins un calendrier, jeton absent de
   `menus.requests`), appel par jeton (lecture, écriture selon le droit, actions refusées), expiré, révoqué, compte
   suspendu, faux `pat:` dans un JWT, membre retiré du calendrier, `last_used_at` limité, suppression du compte.
 - Deno (`protocol_test.ts`) : aiguillage `pcs_` vers `menus_token_execute`, jeton dans le corps, 401 sans
@@ -120,7 +120,10 @@ feuille de partage (Quick Share, e-mail).
 - iOS et Android : création (vecteurs partagés pour les commandes au jeton, comme au lot 1), affichage unique,
   liste et révocation ; test d'interface du parcours Codex au jeton.
 
-Déploiement : migration et `menus-mcp` en production **seulement avec l'accord de l'utilisateur**.
+Photos (#182) : PostgREST ne lit pas un jeton `pcs_`. `menu-images` le transmet donc à `menus_token_execute`
+(`image_access`, qui exige le droit d'écriture, puis `entry_create` / `entry_update`), avec la clé publique.
+
+Déploiement : migration, `menu-images` et `menus-mcp` en production **seulement avec l'accord de l'utilisateur**.
 
 ## 8. Décisions validées le 18 décembre 2026
 

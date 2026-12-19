@@ -314,7 +314,9 @@ begin
  perform set_config('request.jwt.claims',jsonb_build_object('sub',t.user_id,'role','menu_agent','client_id','pat:'||t.id::text)::text,true);
  perform set_config('request.jwt.claim.sub',t.user_id::text,true);
  perform set_config('menus.token_id',t.id::text,true);
- result:=menus.run(p_action,p_args);
+ -- « image_access » : le contrôle que menu-images fait avant toute photo (écriture sur le calendrier).
+ if p_action='image_access' then result:=public.menu_image_access((p_args->>'calendar_id')::uuid);
+ else result:=menus.run(p_action,p_args); end if;
  perform set_config('request.jwt.claims',coalesce(old_claims,''),true);
  perform set_config('request.jwt.claim.sub',coalesce(old_sub,''),true);
  perform set_config('menus.token_id','',true);

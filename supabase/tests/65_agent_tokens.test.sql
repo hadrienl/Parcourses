@@ -1,6 +1,6 @@
 begin;
 \ir 00_helpers.psql
-select plan(31);
+select plan(33);
 select tests.create_user('token-owner@example.invalid') as owner \gset
 select tests.create_user('token-member@example.invalid') as member \gset
 update auth.users set email_confirmed_at=now() where id in (:'owner',:'member');
@@ -25,6 +25,14 @@ select is(has_function_privilege('service_role','public.menus_token_execute(text
 select tests.authenticate_as_anon();
 select is(jsonb_array_length(public.menus_token_execute(:'token','calendars_list')->'calendars'),1,'Un seul calendrier autorisé');
 select throws_ok(format('select public.menus_token_execute(%L,''entry_delete'',%L::jsonb)',:'token',jsonb_build_object('calendar_id',:'calendar','id',gen_random_uuid(),'expected_revision',1,'request_id',gen_random_uuid())),'42501','calendar_access_denied','Lecture seule');
+select throws_ok(format('select public.menus_token_execute(%L,''image_access'',%L::jsonb)',:'token',jsonb_build_object('calendar_id',:'calendar')),'42501',null,'Photo refusée en lecture seule');
+select tests.clear_authentication();
+update menus.agent_grants set writable=true where client_id=:'client_id';
+select tests.authenticate_as_anon();
+select is(public.menus_token_execute(:'token','image_access',jsonb_build_object('calendar_id',:'calendar'))->>'client',:'client_id','Photo permise en écriture, au nom du jeton');
+select tests.clear_authentication();
+update menus.agent_grants set writable=false where client_id=:'client_id';
+select tests.authenticate_as_anon();
 select throws_ok(format('select public.menus_token_execute(%L,''snapshot'')',:'token'),'42501','agent_action_denied','Action réservée à l’app');
 select throws_ok('select public.menus_token_execute(''pcs_invalid'',''calendars_list'')','42501','invalid_token','Jeton inconnu');
 select tests.clear_authentication();
