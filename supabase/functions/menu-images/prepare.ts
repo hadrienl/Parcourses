@@ -24,7 +24,17 @@ const messages: Record<string, string> = {
 export async function prepare(
   recipe: Recipe,
   load: (url: string) => Promise<Node["image"] & { error?: string }>,
+  resolve: (ids: string[]) => Promise<Record<string, Node["image"]>> = () =>
+    Promise.resolve({}),
 ) {
+  const ids = [
+    recipe,
+    ...(recipe.recipeIngredient ?? []),
+    ...(recipe.recipeInstructions ?? []),
+  ].flatMap((n) =>
+    typeof n?.image?.identifier === "string" ? [n.image.identifier] : []
+  );
+  const known = ids.length ? await resolve(ids) : {};
   const warnings: { path: string; code: string; message: string }[] = [];
   let count = 0;
   async function visit(node: Node, path: string, missing?: string) {
@@ -39,7 +49,14 @@ export async function prepare(
       if (missing) warn(missing);
       return;
     }
-    if (image.identifier && !("contentUrl" in image)) return;
+    if (image.identifier && !("contentUrl" in image)) {
+      if (
+        image["@type"] !== "ImageObject" ||
+        !Object.hasOwn(known, image.identifier)
+      ) throw Error("invalid_recipe: " + path);
+      node.image = { ...known[image.identifier], caption: image.caption };
+      return;
+    }
     delete node.image;
     if (
       image["@type"] !== "ImageObject" || "identifier" in image ||

@@ -77,3 +77,23 @@ Deno.test("Images : huit essais, aucune URL persistée, catalogue standard et é
   );
   assertEquals(warnings.length, 11);
 });
+
+Deno.test("Images : identifier seul résolu dans le calendrier, crédit client ignoré", async () => {
+  const identifier = "sha256:" + "a".repeat(64);
+  const metadata = {
+    "@type": "ImageObject",
+    identifier,
+    width: 800,
+    height: 640,
+    creditText: "source",
+  };
+  const { recipe } = await prepare(
+    { image: { "@type": "ImageObject", identifier, caption: "Plat" } },
+    () => Promise.reject(Error("aucune requête attendue")),
+    (ids) => {
+      assertEquals(ids, [identifier]);
+      return Promise.resolve({ [identifier]: metadata });
+    },
+  );
+  assertEquals(recipe.image, { ...metadata, caption: "Plat" });
+});

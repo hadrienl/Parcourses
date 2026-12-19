@@ -1,6 +1,6 @@
 begin;
 \ir 00_helpers.psql
-select plan(15);
+select plan(17);
 
 select '{"@context":"https://schema.org","@type":"Recipe","name":"Bœuf mariné","prepTime":"PT20M","cookTime":"PT15M","totalTime":"PT12H35M",
 "recipeYield":{"@type":"QuantitativeValue","value":1,"unitText":"portion"},
@@ -20,7 +20,7 @@ insert into menus.calendars(owner_id,name) values(:'u','A') returning id as cal 
 select jsonb_set(:'marinated','{image}',jsonb_build_object('@type','ImageObject','identifier','sha256:'||repeat('a',64),'width',800,'height',600,'creditText','exemple')) as photo \gset
 select throws_ok(format('insert into menus.entries(calendar_id,date,position,recipe) values(%L,current_date,0,%L)',:'cal',:'photo'),'23514','invalid_recipe: image','empreinte inconnue');
 insert into menus.images(id,bytes,width,height) values('sha256:'||repeat('a',64),1000,800,600);
-insert into menus.image_refs(image_id,calendar_id,expires_at) values('sha256:'||repeat('a',64),:'cal',now()+interval '1 hour');
+insert into menus.image_refs(image_id,calendar_id,expires_at,credit) values('sha256:'||repeat('a',64),:'cal',now()+interval '1 hour','exemple');
 insert into menus.entries(calendar_id,date,position,recipe) values(:'cal',current_date,0,:'photo');
 select is((select count(*) from menus.image_refs where calendar_id=:'cal' and entry_id is not null),1::bigint,'référence permanente');
 select tests.create_user('stranger@example.org') as stranger \gset
@@ -33,6 +33,19 @@ select is((select count(*) from storage.objects where name=:'path'),1::bigint,'l
 reset role;
 select tests.authenticate_as(:'stranger');
 select is((select count(*) from storage.objects where name=:'path'),0::bigint,'aucune lecture étrangère');
+reset role;
+update auth.users set email_confirmed_at=now() where id in (:'u',:'stranger');
+update menus.entries set servings=2,recipe=jsonb_set(recipe,'{recipeIngredient,0,image}',recipe->'image') where calendar_id=:'cal';
+select tests.authenticate_as(:'u');
+select public.menus_execute('shopping_generate',jsonb_build_object('calendar_id',:'cal','start_date',current_date,'end_date',current_date,'request_id',gen_random_uuid()))->>'list_id' as lid \gset
+reset role;
+insert into public.list_members(list_id,user_id,role,added_by) values(:'lid',:'stranger','editor',:'u');
+select tests.authenticate_as(:'stranger');
+select is((select count(*) from storage.objects where name=:'path'),1::bigint,'photo de l’ingrédient pour le membre de la liste');
+reset role;
+delete from public.list_members where list_id=:'lid' and user_id=:'stranger';
+select tests.authenticate_as(:'stranger');
+select is((select count(*) from storage.objects where name=:'path'),0::bigint,'révocation immédiate');
 reset role;
 delete from menus.image_refs where calendar_id=:'cal' and expires_at is not null;
 delete from menus.entries where calendar_id=:'cal';

@@ -41,7 +41,11 @@ async function rpc(name: string, args: unknown, token = bearer) {
     body: JSON.stringify(args),
   });
   const data = await res.json();
-  if (!res.ok) throw Error(data.message);
+  if (!res.ok) {
+    throw Error(
+      res.status === 401 || res.status === 403 ? "access_denied" : data.message,
+    );
+  }
   return data;
 }
 const service = (op: string, p: unknown) =>
@@ -82,6 +86,7 @@ async function sweep() {
         bucket,
         ["thumb", "full"].map((v) => root(identifier) + "/" + v + ".webp"),
       );
+      await service("removed", { identifier });
     }
   }
 }
@@ -113,48 +118,46 @@ async function processImage(ctx: Record<string, string>, url?: string) {
     );
     creditText = "envoyée par l’agent";
   }
-  try {
-    const identifier = await digest(bytes);
-    const known = await service("lookup", { ...ctx, identifier });
-    if (known.width) {
-      await service("attach", {
-        ...ctx,
-        identifier,
-        ...known,
-        bytes: bytes.length,
-      });
-      return { "@type": "ImageObject", identifier, creditText, ...known };
-    }
-    const { full, thumb, width, height } = await encode(bytes).catch((e) => {
-      throw Error(/^image_/.test(e.message) ? e.message : "image_not_an_image");
-    });
-    const image = {
-      "@type": "ImageObject",
+  const identifier = await digest(bytes);
+  const known = await service("lookup", { ...ctx, identifier });
+  if (known.width) {
+    await service("attach", {
+      ...ctx,
       identifier,
-      width,
-      height,
+      ...known,
       creditText,
-    };
-    await Promise.all(
-      Object.entries({ full, thumb }).map(([variant, data]) =>
-        object(
-          bucket + "/" + root(identifier) + "/" + variant + ".webp",
-          "POST",
-          data,
-          "image/webp",
-        )
-      ),
-    );
-    await service("attach", { ...ctx, ...image, bytes: bytes.length });
-    return image;
-  } finally {
-    if (path) await remove(incoming, [path]);
+      bytes: bytes.length,
+    });
+    return { "@type": "ImageObject", identifier, creditText, ...known };
   }
+  const { full, thumb, width, height } = await encode(bytes).catch((e) => {
+    throw Error(/^image_/.test(e.message) ? e.message : "image_not_an_image");
+  });
+  const image = {
+    "@type": "ImageObject",
+    identifier,
+    width,
+    height,
+    creditText,
+  };
+  await service("stage", { ...ctx, ...image, bytes: bytes.length });
+  await Promise.all(
+    Object.entries({ full, thumb }).map(([variant, data]) =>
+      object(
+        bucket + "/" + root(identifier) + "/" + variant + ".webp",
+        "POST",
+        data,
+        "image/webp",
+      )
+    ),
+  );
+  await service("attach", { ...ctx, ...image, bytes: bytes.length });
+  return image;
 }
 function failure(e: unknown) {
   const code = e instanceof Error ? e.message : "";
   if (
-    /^(invalid_recipe: |invalid_arguments$|revision_conflict$|invalid_servings$|invalid_date$)/
+    /^(invalid_recipe: |access_denied$|invalid_arguments$|revision_conflict$|invalid_servings$|invalid_date$)/
       .test(code)
   ) return code;
   return /^(upload_missing|upload_expired|image_limit_reached|image_too_small|image_too_large|image_not_an_image|idempotency_conflict|request_in_progress|storage_failed)$/
@@ -207,9 +210,20 @@ Deno.serve(async (req) => {
     ) return new Response(null, { status: 400 });
     if (typeof request_id !== "string") throw Error("invalid_arguments");
     const fingerprint = await digest(
-      enc.encode(JSON.stringify([client, args])),
+      enc.encode(
+        JSON.stringify(
+          [client, args],
+          (_, v) =>
+            v && typeof v === "object" && !Array.isArray(v)
+              ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]]))
+              : v,
+        ),
+      ),
     );
-    const { cached } = await service("begin", { ...ctx, fingerprint });
+    const { cached, prepared } = await service("begin", {
+      ...ctx,
+      fingerprint,
+    });
     if (cached) return Response.json(cached);
     let result;
     try {
@@ -233,7 +247,7 @@ Deno.serve(async (req) => {
         };
       } else {
         const { prepare } = await import("./prepare.ts");
-        const { recipe, warnings } = await prepare(
+        const { recipe, warnings } = prepared ?? await prepare(
           args.args.recipe,
           async (contentUrl) => {
             const res = await fetch(base + "/functions/v1/menu-images", {
@@ -251,7 +265,11 @@ Deno.serve(async (req) => {
             });
             return await res.json();
           },
+          (ids) => service("resolve", { ...ctx, ids }),
         );
+        if (!prepared) {
+          await service("prepared", { ...ctx, prepared: { recipe, warnings } });
+        }
         result = await rpc("menus_execute", {
           p_action: action,
           p_args: { ...args.args, calendar_id, request_id, recipe },
@@ -262,6 +280,11 @@ Deno.serve(async (req) => {
       result = { error: failure(e) };
     }
     await service("finish", { ...ctx, result });
+    if (action === "image_upload_complete" && !result.error) {
+      await remove(incoming, [uid + "/" + upload_id]).catch(
+        () => {/* Le balayage reprend les échecs. */},
+      );
+    }
     return Response.json(result);
   } catch (e) {
     return Response.json({ error: failure(e) }, { status: 400 });

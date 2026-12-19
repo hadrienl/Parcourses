@@ -273,6 +273,9 @@ create table if not exists menus.image_refs(
  unique nulls not distinct(image_id,calendar_id,list_id,entry_id,batch_id)
 );
 alter table menus.images enable row level security;
+alter table menus.images add column if not exists deleting_at timestamptz;
+alter table menus.images add column if not exists ready boolean not null default true;
+alter table menus.image_refs add column if not exists credit text;
 alter table menus.image_refs enable row level security;
 create index if not exists image_refs_calendar on menus.image_refs(calendar_id,image_id);
 create index if not exists image_refs_entry on menus.image_refs(entry_id);
@@ -294,13 +297,13 @@ begin
   if img is null then continue; end if;
   if not exists(select from menus.images i join menus.image_refs r on r.image_id=i.id
     where i.id=img->>'identifier' and r.calendar_id=cal and (r.expires_at is null or r.expires_at>now())
-    and i.width=(img->>'width')::int and i.height=(img->>'height')::int) then
+    and r.credit=img->>'creditText' and i.width=(img->>'width')::int and i.height=(img->>'height')::int) then
    raise check_violation using message='invalid_recipe: image';
   end if;
  end loop;
  delete from menus.image_refs where entry_id=eid and batch_id is not distinct from bid;
- insert into menus.image_refs(image_id,calendar_id,entry_id,batch_id)
- select distinct v->'image'->>'identifier',cal,eid,bid
+ insert into menus.image_refs(image_id,calendar_id,entry_id,batch_id,credit)
+ select distinct on (v->'image'->>'identifier') v->'image'->>'identifier',cal,eid,bid,v->'image'->>'creditText'
  from jsonb_array_elements(jsonb_build_array(new.recipe)||(new.recipe->'recipeIngredient')||(new.recipe->'recipeInstructions')) v
  where v ? 'image';
  if lid is not null then
@@ -318,7 +321,11 @@ create or replace function menus.can_read_image(path text) returns boolean langu
  and path ~ '^[0-9a-f]{2}/[0-9a-f]{64}/(full|thumb)\.webp$'
  and left(path,2)=substr(path,4,2) and (expires_at is null or expires_at>now())
  and ((r.calendar_id is not null and menus.access(auth.uid(),r.calendar_id))
- or (nullif(auth.jwt()->>'client_id','') is null and r.list_id is not null and (
+ or (nullif(auth.jwt()->>'client_id','') is null and r.list_id is not null and exists(
+ select from menus.item_sources link join public.list_items li on li.id=link.item_id and li.list_id=r.list_id
+ join menus.sources src on src.batch_id=link.batch_id and src.entry_id=link.entry_id
+ where link.batch_id=r.batch_id and link.entry_id=r.entry_id
+ and src.recipe->'recipeIngredient'->link.ingredient_index->'image'->>'identifier'=r.image_id) and (
  exists(select from public.lists l where l.id=r.list_id and l.owner_id=auth.uid())
  or exists(select from public.list_members m where m.list_id=r.list_id and m.user_id=auth.uid())))));
 $$;
@@ -346,12 +353,14 @@ create table if not exists menus.image_jobs(
  cal uuid not null references menus.calendars on delete cascade, fingerprint text not null,
  result jsonb, created_at timestamptz not null default now(), primary key(uid,rid)
 );
+alter table menus.image_jobs add column if not exists prepared jsonb;
 alter table menus.image_jobs enable row level security;
 create table if not exists menus.uploads(
  id uuid primary key default gen_random_uuid(), uid uuid not null references auth.users on delete cascade,
  cal uuid not null references menus.calendars on delete cascade, mime text not null, bytes integer not null check(bytes between 1 and 10485760),
  expires_at timestamptz not null default now()+interval '10 minutes', used boolean not null default false
 );
+alter table menus.uploads add column if not exists completed_by uuid;
 alter table menus.uploads enable row level security;
 
 -- Réutilise les contrôles d'identité, de session et de mandat OAuth de menus.run.
@@ -383,7 +392,10 @@ begin
     and not exists(select from menus.image_refs where image_id=menus.images.id) limit 100)) into res;
   return res;
  elsif op='remove' then
-  delete from menus.images where id=k and orphaned_at<now()-interval '7 days' and not exists(select from menus.image_refs where image_id=k);
+  update menus.images set deleting_at=now() where id=k and (deleting_at is null or deleting_at<now()-interval '5 minutes') and orphaned_at<now()-interval '7 days' and not exists(select from menus.image_refs where image_id=k);
+  return to_jsonb(found);
+ elsif op='removed' then
+  delete from menus.images where id=k and deleting_at is not null;
   return to_jsonb(found);
  end if;
  if not menus.access(u,c,true) then raise insufficient_privilege; end if;
@@ -395,9 +407,12 @@ begin
    if j.result is not null then return jsonb_build_object('cached',j.result); end if;
    if j.created_at>now()-interval '90 seconds' then raise check_violation using message='request_in_progress'; end if;
    update menus.image_jobs set created_at=now() where uid=u and rid=r;
+   return jsonb_build_object('prepared',j.prepared);
   end if;
+ elsif op='prepared' then
+  update menus.image_jobs set prepared=p->'prepared' where uid=u and rid=r and cal=c;
  elsif op='finish' then
-  update menus.image_jobs set result=p->'result' where uid=u and rid=r and cal=c;
+  update menus.image_jobs set prepared=null,result=p->'result' where uid=u and rid=r and cal=c;
  elsif op in ('reserve','upload') then
   if not sharing.within_limit('menu-image',u::text,'day',100) then raise check_violation using message='image_limit_reached'; end if;
   if op='upload' then
@@ -405,20 +420,37 @@ begin
    return jsonb_build_object('upload_id',f.id,'expires_at',f.expires_at);
   end if;
  elsif op='complete' then
-  select * into f from menus.uploads where id=(p->>'upload_id')::uuid and uid=u and cal=c;
-  if not found or not f.used then raise check_violation using message='upload_missing'; end if;
+  select * into f from menus.uploads where id=(p->>'upload_id')::uuid and uid=u and cal=c for update;
+  if not found or not f.used or (f.completed_by is not null and f.completed_by<>r) then raise check_violation using message='upload_missing'; end if;
   if f.expires_at<=now() then raise check_violation using message='upload_expired'; end if;
+  update menus.uploads set completed_by=r where id=f.id;
   return to_jsonb(f);
+ elsif op='resolve' then
+  select jsonb_object_agg(image_id,metadata) into res from (
+   select distinct on (ref.image_id) ref.image_id,jsonb_build_object('@type','ImageObject','identifier',i.id,
+    'width',i.width,'height',i.height,'creditText',ref.credit) as metadata
+   from menus.image_refs ref join menus.images i on ref.image_id=i.id
+   where ref.calendar_id=c and (ref.expires_at is null or ref.expires_at>now())
+     and p->'ids' ? ref.image_id order by ref.image_id,ref.expires_at nulls last
+  ) t;
+  return coalesce(res,'{}');
+ elsif op='stage' then
+  insert into menus.images(id,bytes,width,height,created_by,ready)
+  values(k,(p->>'bytes')::int,(p->>'width')::int,(p->>'height')::int,u,false)
+  on conflict(id) do update set orphaned_at=case when menus.images.orphaned_at is not null then now() end
+    where menus.images.deleting_at is null;
+  if not found then raise check_violation using message='request_in_progress'; end if;
  elsif op='lookup' then
-  select jsonb_build_object('width',width,'height',height) into res from menus.images where id=k;
+  select jsonb_build_object('width',width,'height',height) into res from menus.images where id=k and ready and deleting_at is null;
   return coalesce(res,'{}');
  elsif op='attach' then
   perform 1 from menus.calendars where id=c for update;
   if (select count(distinct image_id) from menus.image_refs where calendar_id=c)>=2000
     and not exists(select from menus.image_refs where calendar_id=c and image_id=k) then raise check_violation using message='image_limit_reached'; end if;
-  insert into menus.images(id,bytes,width,height,created_by) values(k,(p->>'bytes')::int,(p->>'width')::int,(p->>'height')::int,u) on conflict do nothing;
-  insert into menus.image_refs(image_id,calendar_id,expires_at) values(k,c,now()+interval '1 day')
-   on conflict(image_id,calendar_id,list_id,entry_id,batch_id) do update set expires_at=excluded.expires_at;
+  update menus.images set ready=true where id=k and deleting_at is null;
+  if not found then raise check_violation using message='request_in_progress'; end if;
+  insert into menus.image_refs(image_id,calendar_id,expires_at,credit) values(k,c,now()+interval '1 day',p->>'creditText')
+   on conflict(image_id,calendar_id,list_id,entry_id,batch_id) do update set expires_at=excluded.expires_at,credit=excluded.credit;
  else raise invalid_parameter_value;
  end if;
  return '{}'::jsonb;
