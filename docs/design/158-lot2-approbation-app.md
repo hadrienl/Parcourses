@@ -1,6 +1,6 @@
 # #158, lot 2 : approuver une connexion OAuth depuis l'app
 
-> Proposition à valider (19 décembre 2026). Étude de départ : `158-connexion-agents.md` (§4 B). Le lot 1 est fusionné (#283) et le lot 3 est en PR (#286). Les décisions du 18 décembre restent acquises : approbation par QR, ouverture de l'app ou code court comme chemin principal, code e-mail en secours, calendrier unique précoché en lecture seule, écriture choisie explicitement.
+> Proposition à valider (19 décembre 2026). Étude de départ : `158-connexion-agents.md` (§4 B). Les lots 1 (#283) et 3 (#286) sont fusionnés. Les décisions du 18 décembre restent acquises : approbation par QR, ouverture de l'app ou code court comme chemin principal, code e-mail en secours, calendrier unique précoché en lecture seule, écriture choisie explicitement.
 
 ## 1. Parcours
 
@@ -72,7 +72,7 @@ Le `redirect_url` contient un code OAuth et un état. Le stocker chiffré (AES-G
 2. Migration, RPC privées et Edge Function : pgTAP (secrets séparés, accès, droits, codes erronés, concurrence, expiration, refus, idempotence, nettoyage) ; tests Deno des erreurs et de la récupération et E2E OAuth/PKCE isolé. Lint, advisors et types générés.
 3. Page OAuth : QR local, code court, polling et bascule e-mail. Tests de page pour clavier/lecteur d'écran, erreurs, délais, double clic, rechargement, réponses obsolètes, récupération de poll, et script ancien/nouveau en cache.
 4. iOS et Android : entrée commune dans la feuille d'agents, liens, état de consentement et refus, reprise de compte, droits lecture/écriture et état final. Vecteurs partagés de normalisation des codes/liens et des états. Tests des deux parcours, `SYNC.md`. Recette sur téléphone et ordinateur, y compris app installée/non installée et fenêtres OAuth des clients.
-5. Une PR de lot 2 après validation du design. Le lot 3 touche aussi la feuille des agents : empiler sur #286 tant qu'elle n'est pas fusionnée, puis rebaser après squash. Aucun déploiement ni publication sans accord explicite.
+5. Une PR de lot 2 après validation du design. La branche part de `main`, qui contient déjà le lot 3 (même feuille des agents). Aucun déploiement ni publication sans accord explicite.
 
 ## 7. Décisions produit proposées
 
