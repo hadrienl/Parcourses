@@ -76,6 +76,15 @@
                     android:scheme="parcourses"
                     android:host="invitation" />
             </intent-filter>
+            <!-- Connexion d'agent à approuver (#158) : parcourses://oauth-pairing#<secret>.<code>. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="parcourses"
+                    android:host="oauth-pairing" />
+            </intent-filter>
         </activity>
 
         <!--
@@ -99,6 +108,8 @@
                     android:scheme="https"
                     android:host="${invitationHost}"
                     android:path="/i/" />
+                <!-- #158 : approbation d'une connexion, chemin exact /p/. -->
+                <data android:path="/p/" />
             </intent-filter>
         </activity-alias>
     </application>

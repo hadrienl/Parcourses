@@ -169,6 +169,36 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.buttons["agentsClaudeOpen"].waitForExistence(timeout: 15))
   }
 
+  /// Approbation d'une connexion par le code court (#158, lot 2) : lecture seule précochée, confirmation exigée.
+  @MainActor
+  func testApproveConnectionByCode() {
+    let app = launchWithMenus("token")
+    openTab("Menus", in: app)
+    let actions = app.buttons["Actions du calendrier"]
+    XCTAssertTrue(actions.waitForExistence(timeout: 15))
+    actions.tap()
+    app.buttons["Agents autorisés"].tap()
+    let entry = app.buttons["agentsApprove"]
+    reveal(entry, in: app)
+    entry.tap()
+    let field = app.textFields["pairingCodeField"]
+    XCTAssertTrue(field.waitForExistence(timeout: 15))
+    field.tap()
+    field.typeText("7k3m-9qxz")
+    app.buttons["pairingCodeSubmit"].tap()
+    XCTAssertTrue(app.staticTexts["pairingClient"].waitForExistence(timeout: 15))
+    let approve = app.buttons["pairingApprove"]
+    reveal(approve, in: app)
+    XCTAssertFalse(approve.isEnabled)
+    let confirm = app.switches["pairingConfirm"]
+    reveal(confirm, in: app)
+    confirm.switches.firstMatch.tap()
+    XCTAssertTrue(approve.isEnabled)
+    approve.tap()
+    XCTAssertTrue(app.staticTexts["pairingResult"].waitForExistence(timeout: 15))
+    capture(app, "agents-connexion-approuvee")
+  }
+
   @MainActor
   func testCodexPersonalToken() {
     let app = launchWithMenus("token")

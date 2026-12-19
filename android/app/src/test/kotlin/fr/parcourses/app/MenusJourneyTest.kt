@@ -23,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import org.junit.After
@@ -173,6 +174,28 @@ internal class MenusServer : RemoteGateway by unreachable() {
     override suspend fun accountEmail(): String = "anne@exemple.test"
 
     override suspend fun displayName(): String = "Anne"
+
+    val pairingRequests = mutableListOf<JsonObject>()
+
+    /** Approbation d'une connexion (#158, lot 2) : une demande fictive, acceptée. */
+    override suspend fun pairingRequest(body: JsonObject): JsonObject {
+        pairingRequests += body
+        return when (body["action"]?.jsonPrimitive?.content) {
+            "claim" -> {
+                buildJsonObject {
+                    put("attempt_id", "11111111-1111-4111-8111-111111111111")
+                    put("client_name", "Claude")
+                    put("redirect_host", "claude.ai")
+                    put("scope", "email")
+                    put("already_consented", false)
+                }
+            }
+
+            else -> {
+                buildJsonObject { put("state", "approved") }
+            }
+        }
+    }
 
     override suspend fun menusRequest(
         action: String,

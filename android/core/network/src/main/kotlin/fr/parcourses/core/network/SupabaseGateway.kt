@@ -154,6 +154,20 @@ class SupabaseGateway internal constructor(
             ) as JsonObject
         }
 
+    override suspend fun pairingRequest(body: JsonObject): JsonObject =
+        authorized {
+            val token = auth.currentAccessTokenOrNull() ?: throw RemoteError.Unauthorized(noLocalSession = true)
+            val response =
+                client.httpClient.request("$functionsBase/oauth-pairing") {
+                    method = HttpMethod.Post
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    contentType(ContentType.Application.Json)
+                    setBody(body.toString())
+                }
+            // Un refus garde son corps : son code dit quoi afficher.
+            RemoteJson.parseToJsonElement(response.bodyAsText()) as JsonObject
+        }
+
     private val auth: Auth get() = client.auth
     private val rest: Postgrest get() = client.postgrest
 

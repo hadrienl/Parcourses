@@ -1,0 +1,212 @@
+package fr.parcourses.app
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import fr.parcourses.core.network.RemoteGateway
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+
+/** Demande à approuver (#158, lot 2) : secret du lien (absent quand le code est saisi) et code court. */
+data class PairingSecret(
+    val claimSecret: String?,
+    val code: String,
+) {
+    val displayCode: String get() = "${code.take(4)}-${code.drop(4)}"
+}
+
+internal enum class PairingPhase { Loading, NeedsAccount, Ready, Approved, Denied, Failed }
+
+/** Calendrier proposé au partage ; [canWrite] : propriétaire ou éditeur. */
+internal data class PairingCalendar(
+    val id: String,
+    val name: String,
+    val canWrite: Boolean,
+)
+
+/** Mêmes étapes et mêmes textes que `PairingModel` sur iOS. */
+internal class PairingState(
+    val secret: PairingSecret,
+    private val gateway: RemoteGateway?,
+) {
+    var phase by mutableStateOf(PairingPhase.Loading)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var message by mutableStateOf<String?>(null)
+        private set
+    var failure by mutableStateOf("")
+        private set
+    var clientName by mutableStateOf("")
+        private set
+    var redirectHost by mutableStateOf("")
+        private set
+    var scope by mutableStateOf("")
+        private set
+    var alreadyConsented by mutableStateOf(false)
+        private set
+    var calendars by mutableStateOf(emptyList<PairingCalendar>())
+        private set
+    var confirmed by mutableStateOf(false)
+
+    /** Calendrier → écriture permise. Absent : non partagé. */
+    val rights = mutableStateMapOf<String, Boolean>()
+    private var attemptId: String? = null
+
+    suspend fun claim() {
+        phase = PairingPhase.Loading
+        message = null
+        try {
+            val remote = gateway ?: throw Refusal("")
+            val data =
+                call(
+                    buildJsonObject {
+                        put("action", "claim")
+                        val link = secret.claimSecret
+                        if (link != null) put("claim_secret", link) else put("code", secret.code)
+                    },
+                )
+            attemptId = data.text("attempt_id")
+            calendars =
+                (remote.menusRequest("calendars_list", buildJsonObject {})["calendars"] as? JsonArray)
+                    .orEmpty()
+                    .map { it.jsonObject }
+                    .map { PairingCalendar(it.text("id"), it.text("name"), it.text("role") in WRITERS) }
+            clientName = data.text("client_name").ifBlank { "Cet agent" }
+            redirectHost = data.text("redirect_host")
+            scope = data.text("scope")
+            alreadyConsented = data.flag("already_consented")
+            val grants =
+                (data["grants"] as? JsonArray)
+                    .orEmpty()
+                    .map { it.jsonObject }
+                    .associate { it.text("calendar_id") to it.flag("writable") }
+            rights.clear()
+            rights.putAll(initialRights(grants, calendars.map { it.id }))
+            phase = PairingPhase.Ready
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Refusal) {
+            if (e.code == "account_required") phase = PairingPhase.NeedsAccount else fail(text(e.code))
+        } catch (_: Exception) {
+            fail(text(""))
+        }
+    }
+
+    suspend fun decide(approve: Boolean) {
+        val attempt = attemptId ?: return
+        if (busy || phase != PairingPhase.Ready) return
+        busy = true
+        message = null
+        try {
+            call(
+                buildJsonObject {
+                    put("action", "decide")
+                    put("attempt_id", attempt)
+                    put("decision", if (approve) "approve" else "deny")
+                    if (approve) {
+                        putJsonArray("calendars") {
+                            rights.forEach { (id, writable) ->
+                                addJsonObject {
+                                    put("id", id)
+                                    put("writable", writable)
+                                }
+                            }
+                        }
+                    }
+                },
+            )
+            phase = if (approve) PairingPhase.Approved else PairingPhase.Denied
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Refusal) {
+            if (e.code in RETRYABLE) {
+                message = text(e.code)
+            } else {
+                fail("La connexion n’a pas abouti. Relancez-la depuis votre agent.")
+            }
+        } catch (_: Exception) {
+            // Réponse perdue : la même décision peut être renvoyée, le serveur ne la rejoue pas auprès d'Auth.
+            message = text("")
+        } finally {
+            busy = false
+        }
+    }
+
+    /** Dialogue fermé sans décision : la demande redevient disponible. */
+    suspend fun release() {
+        val attempt = attemptId ?: return
+        if (phase != PairingPhase.Ready || busy) return
+        try {
+            call(
+                buildJsonObject {
+                    put("action", "release")
+                    put("attempt_id", attempt)
+                },
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // La demande expire seule.
+        }
+    }
+
+    private fun fail(text: String) {
+        failure = text
+        phase = PairingPhase.Failed
+    }
+
+    private class Refusal(
+        val code: String,
+    ) : Exception()
+
+    private suspend fun call(body: JsonObject): JsonObject {
+        val data = (gateway ?: throw Refusal("")).pairingRequest(body)
+        (data["error"] as? JsonPrimitive)?.contentOrNull?.let { throw Refusal(it) }
+        return data
+    }
+
+    companion object {
+        private val WRITERS = setOf("owner", "editor")
+        private val RETRYABLE = setOf("calendar_access_denied", "in_progress", "rate_limited")
+        const val GONE = "Cette demande n’est plus valable. Relancez la connexion depuis votre agent."
+
+        /** Droits déjà accordés à ce client, sinon le calendrier unique en lecture seule. */
+        fun initialRights(
+            grants: Map<String, Boolean>,
+            calendars: List<String>,
+        ): Map<String, Boolean> {
+            val existing = grants.filterKeys { it in calendars }
+            return when {
+                existing.isNotEmpty() -> existing
+                calendars.size == 1 -> mapOf(calendars.single() to false)
+                else -> emptyMap()
+            }
+        }
+
+        fun text(code: String): String =
+            when (code) {
+                "not_found", "conflict" -> GONE
+                "rate_limited" -> "Trop de tentatives. Patientez quelques minutes, puis réessayez."
+                "calendar_access_denied" -> "Vous n’avez plus le droit de partager l’un de ces calendriers."
+                "in_progress" -> "La décision est en cours. Patientez un instant, puis réessayez."
+                else -> "Le service Parcourses est indisponible. Vérifiez la connexion, puis réessayez."
+            }
+    }
+}
+
+/** Ce que le dialogue demande à l'app : connexion, changement de compte, abandon. */
+internal data class PairingActions(
+    val signIn: () -> Unit,
+    val switchAccount: () -> Unit,
+    val close: () -> Unit,
+)

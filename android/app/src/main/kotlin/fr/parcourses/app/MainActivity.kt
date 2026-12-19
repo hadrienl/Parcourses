@@ -108,17 +108,26 @@ class MainActivity : ComponentActivity() {
      * notification garde ce lien comme intention de départ : relancée depuis les apps récentes, elle ne le rejoue pas.
      */
     private fun offerLink(intent: Intent?): Boolean {
-        // Invitation (#87) : `parcourses://invitation#<jeton>`, ou App Link https sur l'hôte configuré (lot 87.7). Le
-        // jeton reste en mémoire ; l'intention est vidée pour qu'une recréation ne le rejoue pas.
-        val token = AppLinkIntents.invitationToken(intent, container.invitationLinks.httpsHost)
-        if (token != null) {
-            container.offerInvitation(token)
-            intent?.data = null
-            return false
-        }
+        if (offerPairing(intent) || offerInvitation(intent)) return false
         val visitId = AppLinkIntents.shoppingVisit(intent)
         visitId?.let(container::offerShoppingLink)
         return visitId != null
+    }
+
+    private fun offerPairing(intent: Intent?): Boolean {
+        val pairing = AppLinkIntents.pairing(intent) ?: return false
+        container.offerPairing(pairing)
+        intent?.data = null
+        return true
+    }
+
+    private fun offerInvitation(intent: Intent?): Boolean {
+        // Invitation (#87) : `parcourses://invitation#<jeton>`, ou App Link https sur l'hôte configuré (lot 87.7). Le
+        // jeton reste en mémoire ; l'intention est vidée pour qu'une recréation ne le rejoue pas.
+        val token = AppLinkIntents.invitationToken(intent, container.invitationLinks.httpsHost) ?: return false
+        container.offerInvitation(token)
+        intent?.data = null
+        return true
     }
 
     private companion object {

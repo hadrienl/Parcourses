@@ -81,3 +81,21 @@ Le `redirect_url` contient un code OAuth et un état. Le stocker chiffré (AES-G
 - **D3 — Compte de l'app :** afficher le compte connecté et proposer « Changer de compte » via le parcours de compte existant, en conservant la demande tant qu'elle n'a pas expiré (recommandé). L'app ne doit jamais changer de compte automatiquement pour un QR.
 
 Les choix de sécurité du §4 doivent être confirmés en prototype technique. Les durées, le nombre de caractères du code et les règles de lecture/écriture reprennent la direction déjà validée.
+
+## 8. Écarts retenus à l'implémentation
+
+Constatés sur le serveur OAuth local de Supabase Auth, puis appliqués :
+
+- Une autorisation expire après **3 minutes** en local : la demande expire au plus tôt de l'échéance d'Auth et de 285 s.
+- Le premier compte qui lit les détails d'une autorisation la lie à lui. La **prise en charge n'appelle donc pas Auth** : nom du client, retour et portées sont lus dans les tables `auth` par SQL, et Auth n'est appelé qu'à la décision. « Changer de compte » reste possible, et un client déjà consenti n'est jamais terminé par un simple scan.
+- L'adresse de retour ne se relit pas après approbation : échec fermé, à relancer depuis l'agent.
+- Secrets de prise en charge et code **dérivés par HMAC** de la demande : pas de `issuance_ciphertext`, un `start` rejoué retrouve les mêmes valeurs.
+- Colonnes : un `attempt_id` remplace `claim_attempt_id` et `decision_request_id` ; pas de `delivered_at` (état `delivered`).
+- Pas de compteur de débit par interrogation de l'état.
+- La réponse de `claim` ne rend pas le code : l'app affiche celui du lien ou celui saisi.
+
+- Risque résiduel : l’auteur d’une demande peut envoyer son lien de jumelage à quelqu’un et recevoir le retour dans son propre navigateur, ce que la liaison de session du client empêche d’ordinaire sur la voie web. Seules protections : l’écran de l’app (client, hôte, code, confirmation) et la consigne « Si quelqu’un vous a envoyé ce lien ou ce code, refusez. ».
+
+## 9. Déploiement
+
+Migration `20261220100001_oauth_pairings.sql`, puis fonction `oauth-pairing` avec le nouveau secret `OAUTH_PAIRING_SECRET` (origine par défaut : `https://parcourses.hadrien.eu`), avant les apps. Sans la fonction, la page `/oauth/` garde le code par e-mail sans rien signaler. À vérifier en recette sur le serveur hébergé : la décision de consentement depuis la fonction, sans en-tête `Origin`.

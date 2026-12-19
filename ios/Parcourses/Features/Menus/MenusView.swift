@@ -15,6 +15,7 @@ struct MenusView: View {
   @State var model: MenusModel
   @Bindable var navigation: AppNavigation
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(PairingCenter.self) private var pairing: PairingCenter?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var typeSize
   /// Jours passés de la semaine en cours, repliés par défaut.
@@ -93,7 +94,13 @@ struct MenusView: View {
       }
       .sheet(isPresented: $sharing) { sharingSheet }
       .sheet(isPresented: $period) { periodSheet }
-      .sheet(isPresented: $agents) { AgentsSheet(model: model) { agents = false } }
+      .sheet(isPresented: $agents) {
+        AgentsSheet(model: model, close: { agents = false }) { secret in
+          pairing?.keep(secret)
+          agents = false
+          navigation.select(.account)
+        }
+      }
       .confirmationDialog(
         "Confirmer que les ingrédients sont disponibles ?",
         isPresented: Binding(get: { completing != nil }, set: { if !$0 { completing = nil } })

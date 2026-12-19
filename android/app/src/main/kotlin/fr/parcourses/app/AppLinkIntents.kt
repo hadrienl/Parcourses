@@ -20,6 +20,9 @@ internal object AppLinkIntents {
         httpsHost: String?,
     ): String? = followed(intent)?.dataString?.let { SharingDecisions.parseInvitationLink(it, httpsHost) }
 
+    /** Connexion à approuver (#158) : `parcourses://oauth-pairing#…` ou App Link `/p/#…`. */
+    fun pairing(intent: Intent?): PairingSecret? = followed(intent)?.dataString?.let(AgentConnection::pairingLink)
+
     /** Visite à rouvrir : `parcourses://shopping/<visitId>`. */
     fun shoppingVisit(intent: Intent?): String? = followed(intent)?.let { LiveUpdateLinks.visitId(it.dataString) }
 
@@ -36,7 +39,7 @@ internal object AppLinkIntents {
         httpsHost: String?,
     ): Intent? =
         intent
-            ?.takeIf { invitationToken(it, httpsHost) != null || shoppingVisit(it) != null }
+            ?.takeIf { invitationToken(it, httpsHost) != null || pairing(it) != null || shoppingVisit(it) != null }
             ?.let { link ->
                 Intent(Intent.ACTION_VIEW, link.data)
                     .setComponent(link.component ?: ComponentName(context, MainActivity::class.java))

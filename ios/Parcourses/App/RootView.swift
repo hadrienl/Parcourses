@@ -7,6 +7,7 @@ struct RootView: View {
   let environment: AppEnvironment
   @Environment(SharingCenter.self) private var sharing: SharingCenter?
   @Environment(AccountSession.self) private var account: AccountSession?
+  @Environment(PairingCenter.self) private var pairing: PairingCenter?
   @State private var navigation = AppNavigation()
   @State private var chrome = RootChrome()
   /// Un seul modèle Menus pour l'accueil, Menus et le carnet : même calendrier choisi, mêmes données.
@@ -43,6 +44,23 @@ struct RootView: View {
           }
         }
       }
+      // Connexion d'agent ouverte par un lien (#158, lot 2) ; fermée, la demande est abandonnée.
+      .sheet(isPresented: presentedPairing) {
+        if let pairing, let secret = pairing.secret {
+          NavigationStack {
+            PairingView(
+              secret: secret, menus: menus,
+              switchAccount: {
+                pairing.keep(secret)
+                navigation.select(.account)
+              }, close: { pairing.clear() }
+            )
+            .id(secret)
+            .toolbar { Button("Fermer") { pairing.clear() } }
+          }
+        }
+      }
+      .onChange(of: account?.email) { pairing?.accountChanged() }
       // Compte relu (connexion, déconnexion) : canal temps réel et invitations suivent.
       .onChange(of: account?.kind) {
         navigation.closeMenusRoutes()
@@ -94,6 +112,12 @@ struct RootView: View {
     Binding(
       get: { navigation.presentable(sharing?.openedLink) },
       set: { if !navigation.blocksTabChanges { sharing?.openedLink = $0 } })
+  }
+
+  private var presentedPairing: Binding<Bool> {
+    Binding(
+      get: { pairing?.isPresented == true && !navigation.blocksTabChanges },
+      set: { if !$0, !navigation.blocksTabChanges, pairing?.isPresented == true { pairing?.clear() } })
   }
 
   private var tabs: some View {

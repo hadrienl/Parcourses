@@ -5,6 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasContentDescription
@@ -259,4 +261,54 @@ class MenusDialogsTest {
                     ),
             ),
         )
+}
+
+/** Approbation d'une connexion (#158, lot 2) : lecture seule précochée, confirmation exigée. */
+@RunWith(AndroidJUnit4::class)
+@Config(application = Application::class)
+class PairingDialogTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val server =
+        MenusServer().apply {
+            answers["calendars_list"] =
+                buildJsonObject {
+                    putJsonArray("calendars") {
+                        add(
+                            buildJsonObject {
+                                put("id", "c1")
+                                put("name", "Maison")
+                                put("role", "owner")
+                            },
+                        )
+                    }
+                }
+        }
+
+    @Test
+    fun approvalNeedsTheConfirmation() {
+        val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+        rule.setContent { PairingDialog(state, "moi@exemple.fr", PairingActions({}, {}, {})) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Claude demande un accès").assertExists()
+        rule.onNodeWithTag("pairingApprove").assertIsNotEnabled()
+        rule.onNodeWithTag("pairingConfirm").performScrollTo().performClick()
+        rule.onNodeWithTag("pairingApprove").assertIsEnabled().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("pairingResult").assertExists()
+        val decision = server.pairingRequests.last()
+        assertEquals("approve", decision.getValue("decision").jsonPrimitive.content)
+        assertEquals(
+            """[{"id":"c1","writable":false}]""",
+            decision.getValue("calendars").toString(),
+        )
+    }
+
+    @Test
+    fun onlyASingleCalendarIsPreselected() {
+        assertEquals(mapOf("a" to false), PairingState.initialRights(emptyMap(), listOf("a")))
+        assertEquals(emptyMap<String, Boolean>(), PairingState.initialRights(emptyMap(), listOf("a", "b")))
+        assertEquals(mapOf("b" to true), PairingState.initialRights(mapOf("b" to true, "x" to true), listOf("a", "b")))
+    }
 }

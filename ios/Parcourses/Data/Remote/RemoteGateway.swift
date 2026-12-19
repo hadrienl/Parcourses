@@ -154,6 +154,8 @@ nonisolated protocol RemoteGateway: AttestationGateway {
   /// Calendriers : JSON partagé avec le MCP, vérifié côté serveur.
   func menusEndpoint() async -> URL?
   func menusRequest(action: String, arguments: Data) async throws -> Data
+  /// Jumelage d'une connexion d'agent (#158, lot 2) : corps et réponse de la fonction `oauth-pairing`.
+  func pairingRequest(_ body: Data) async throws -> Data
   /// Recettes liées aux articles d'une liste (#181), réponse brute de `menus_execute('list_recipes')`.
   /// `RemoteError.forbidden` : liste illisible (`42501 list_access_denied`).
   func listRecipes(listId: UUID) async throws -> Data
@@ -323,6 +325,7 @@ nonisolated protocol RealtimeTransport: Sendable {
 nonisolated extension RemoteGateway {
   func menusEndpoint() async -> URL? { nil }
   func menusRequest(action: String, arguments: Data) async throws -> Data { throw RemoteError.unexpected }
+  func pairingRequest(_ body: Data) async throws -> Data { throw RemoteError.unexpected }
   func listRecipes(listId: UUID) async throws -> Data {
     let arguments = try JSONSerialization.data(withJSONObject: ["list_id": listId.uuidString.lowercased()])
     return try await menusRequest(action: "list_recipes", arguments: arguments)

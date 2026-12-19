@@ -34,7 +34,10 @@ struct AgentConnectionTests {
       #expect(object["format_version"] as? Int == 1, "\(file.name)")
       return try #require(object["function"] as? String)
     }
-    #expect(Set(functions) == ["claudeURL", "codexCommand", "codexTokenCommand", "codexTokenConfig"])
+    #expect(
+      Set(functions) == [
+        "claudeURL", "codexCommand", "codexTokenCommand", "codexTokenConfig", "pairingCode", "pairingLink",
+      ])
   }
 
   @Test(arguments: AgentConnectionVectorFile.all)
@@ -45,6 +48,19 @@ struct AgentConnectionTests {
     for testCase in cases {
       let name = testCase["name"] as? String ?? "?"
       let input = try #require(testCase["input"] as? [String: Any])
+      if object["function"] as? String == "pairingCode" {
+        let text = try #require(input["text"] as? String)
+        #expect(AgentConnection.pairingCode(text: text) == testCase["expected"] as? String, "\(name)")
+        continue
+      }
+      if object["function"] as? String == "pairingLink" {
+        let url = try #require(input["url"] as? String)
+        let expected = testCase["expected"] as? [String: String]
+        let secret = AgentConnection.pairingLink(url: url)
+        #expect(secret?.claimSecret == expected?["claimSecret"], "\(name)")
+        #expect(secret?.code == expected?["code"], "\(name)")
+        continue
+      }
       let endpoint = try #require(input["endpoint"] as? String)
       let expected = try #require(testCase["expected"] as? String)
       switch object["function"] as? String {

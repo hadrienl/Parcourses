@@ -45,6 +45,10 @@ interface RemoteGateway {
         arguments: kotlinx.serialization.json.JsonObject,
     ): kotlinx.serialization.json.JsonObject = throw RemoteError.Unauthorized()
 
+    /** Jumelage d'une connexion d'agent (#158, lot 2) : corps et réponse de la fonction `oauth-pairing`. */
+    suspend fun pairingRequest(body: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject =
+        throw RemoteError.Unauthorized()
+
     /** Renvoie l'utilisateur courant, et crée un compte anonyme s'il n'y a pas de session. */
     suspend fun ensureSession(captchaToken: String? = null): Uuid
 

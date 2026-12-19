@@ -168,6 +168,22 @@
         ? nil : URL(string: "https://parcourses.test/functions/v1/menus-mcp")
     }
 
+    /// Approbation d'une connexion (#158, lot 2) : une demande fictive, acceptée.
+    func pairingRequest(_ body: Data) async throws -> Data {
+      let request = try JSONSerialization.jsonObject(with: body) as? [String: Any]
+      switch request?["action"] as? String {
+      case "claim":
+        return try JSONSerialization.data(withJSONObject: [
+          "attempt_id": "11111111-1111-4111-8111-111111111111", "client_name": "Claude",
+          "redirect_host": "claude.ai", "scope": "email", "already_consented": false, "grants": [],
+        ])
+      case "decide":
+        return try JSONSerialization.data(withJSONObject: ["state": "approved"])
+      default:
+        return try JSONSerialization.data(withJSONObject: ["ok": true])
+      }
+    }
+
     func menusRequest(action: String, arguments: Data) async throws -> Data {
       let variant = ProcessInfo.processInfo.environment[Self.menusVariable]
       // Aucun agent connecté : la feuille « Agents autorisés » l'affiche.

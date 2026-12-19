@@ -156,6 +156,22 @@ actor SupabaseGateway: RemoteGateway {
     ).execute().data
   }
 
+  func pairingRequest(_ body: Data) async throws -> Data {
+    _ = try await existingSessionUser()
+    let token = try await client.auth.session.accessToken
+    let url = sendInvitationURL.deletingLastPathComponent().appending(path: "oauth-pairing")
+    var request = URLRequest(url: url)
+    request.httpMethod = "POST"
+    request.timeoutInterval = 30
+    request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+    request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.httpBody = body
+    // Un refus garde son corps : son code dit quoi afficher.
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+  }
+
   func listRecipes(listId: UUID) async throws -> Data {
     try await mapped {
       _ = try await self.existingSessionUser()

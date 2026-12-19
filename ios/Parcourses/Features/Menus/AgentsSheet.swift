@@ -10,6 +10,10 @@ struct AgentsSheet: View {
   let close: () -> Void
   /// Agents connectés ; `nil` tant qu'ils n'ont pas été lus.
   @State private var grants: [[String: Any]]?
+  /// « Changer de compte » pendant une approbation : la demande est gardée.
+  var switchAccount: (PairingSecret) -> Void = { _ in
+    // Sans changement de compte.
+  }
 
   var body: some View {
     let endpoint = model.endpoint?.absoluteString
@@ -27,6 +31,12 @@ struct AgentsSheet: View {
               .accessibilityIdentifier(client.testTag)
             }
           }
+        }
+        Section {
+          NavigationLink("Approuver une connexion") {
+            PairingCodeEntry(menus: model, switchAccount: switchAccount, close: close)
+          }
+          .accessibilityIdentifier("agentsApprove")
         }
         Section("Agents connectés") {
           if grants?.isEmpty == true {

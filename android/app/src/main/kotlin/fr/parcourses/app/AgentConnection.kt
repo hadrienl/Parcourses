@@ -44,6 +44,25 @@ object AgentConnection {
         "[mcp_servers.parcourses]\nurl = " + JsonPrimitive(endpoint) +
             "\nhttp_headers = { Authorization = " + JsonPrimitive("Bearer " + token) + " }"
 
+    private val PAIRING_CODE = Regex("[0-9A-HJKMNP-TV-Z]{8}")
+    private val PAIRING_LINK =
+        Regex(
+            "(?:https://parcourses\\.hadrien\\.eu/p/|parcourses://oauth-pairing)" +
+                "#([A-Za-z0-9_-]{43})\\.([0-9A-HJKMNP-TV-Z]{8})",
+        )
+
+    /** Code court d'une connexion à approuver (#158, lot 2) : 8 caractères Crockford, sans espace ni tiret. */
+    fun pairingCode(text: String): String? =
+        text
+            .filterNot { it.isWhitespace() || it == '-' }
+            .map { if (it in 'a'..'z') it.uppercaseChar() else it }
+            .joinToString("")
+            .takeIf(PAIRING_CODE::matches)
+
+    /** Lien du QR ou du bouton « Ouvrir dans Parcourses » : hôte et chemin exacts, secret et code dans le fragment. */
+    fun pairingLink(url: String): PairingSecret? =
+        PAIRING_LINK.matchEntire(url)?.let { PairingSecret(it.groupValues[1], it.groupValues[2]) }
+
     /** Encodage strict RFC 3986 : seuls `A–Z a–z 0–9 - . _ ~` restent en clair, octets UTF-8 en `%XX` majuscules. */
     fun percentEncode(value: String): String =
         value.toByteArray(Charsets.UTF_8).joinToString("") { byte ->
