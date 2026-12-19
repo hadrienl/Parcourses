@@ -433,6 +433,9 @@ isOneToOne: false
 "normalize_label":
 { Args: { "label": string }; Returns: string
                            },
+"oauth_pairing_service":
+{ Args: { "op": string,"p": Json }; Returns: Json
+                           },
 "preview_invitation":
 { Args: { "p_token": string }; Returns: {
               "email_matches": boolean,"expires_at": string,"invitation_id": string,"invited_email_masked": string,"inviter_name": string,"list_id": string,"list_name": string,"role": string,"status": string
