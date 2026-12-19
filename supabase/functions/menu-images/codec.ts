@@ -11,7 +11,7 @@ import { imageSize } from "npm:image-size@2.0.2";
 import { limit } from "./download.ts";
 
 export function inspect(input: Uint8Array) {
-  if (input.length > limit) throw Error("image_too_large");
+  if (input.length > limit) throw new Error("image_too_large");
   const view = new DataView(input.buffer, input.byteOffset, input.byteLength);
   const magic = view.getUint32(0);
   const format = magic >>> 8 === 0xffd8ff
@@ -21,12 +21,12 @@ export function inspect(input: Uint8Array) {
     : magic === 0x52494646 && view.getUint32(8) === 0x57454250
     ? MagickFormat.WebP
     : null;
-  if (!format) throw Error("image_not_an_image");
+  if (!format) throw new Error("image_not_an_image");
   const { width, height } = imageSize(input);
   if (!width || !height || width * height > 40000000) {
-    throw Error("image_too_large");
+    throw new Error("image_too_large");
   }
-  if (Math.min(width, height) < 320) throw Error("image_too_small");
+  if (Math.min(width, height) < 320) throw new Error("image_too_small");
   return { format, width, height };
 }
 
@@ -66,7 +66,7 @@ export async function encode(input: Uint8Array) {
     i.thumbnail(256, 256);
     const thumb = i.write(MagickFormat.WebP, (b) => new Uint8Array(b));
     if (full.length > 2097152 || thumb.length > 2097152) {
-      throw Error("image_too_large");
+      throw new Error("image_too_large");
     }
     return { full, thumb, width, height };
   });

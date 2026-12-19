@@ -1,6 +1,6 @@
 begin;
 \ir 00_helpers.psql
-select plan(17);
+select plan(18);
 
 select '{"@context":"https://schema.org","@type":"Recipe","name":"Bœuf mariné","prepTime":"PT20M","cookTime":"PT15M","totalTime":"PT12H35M",
 "recipeYield":{"@type":"QuantitativeValue","value":1,"unitText":"portion"},
@@ -23,6 +23,8 @@ insert into menus.images(id,bytes,width,height) values('sha256:'||repeat('a',64)
 insert into menus.image_refs(image_id,calendar_id,expires_at,credit) values('sha256:'||repeat('a',64),:'cal',now()+interval '1 hour','exemple');
 insert into menus.entries(calendar_id,date,position,recipe) values(:'cal',current_date,0,:'photo');
 select is((select count(*) from menus.image_refs where calendar_id=:'cal' and entry_id is not null),1::bigint,'référence permanente');
+select is(public.menu_image_service('attach',jsonb_build_object('uid',:'u','calendar_id',:'cal',
+ 'identifier','sha256:'||repeat('a',64),'creditText','autre source'))->>'creditText','exemple','crédit stable si deux sources fournissent la même photo');
 select tests.create_user('stranger@example.org') as stranger \gset
 insert into menus.calendars(owner_id,name) values(:'stranger','B') returning id as other \gset
 select throws_ok(format('insert into menus.entries(calendar_id,date,position,recipe) values(%L,current_date,0,%L)',:'other',:'photo'),'23514','invalid_recipe: image','autre calendrier');

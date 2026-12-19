@@ -17,3 +17,12 @@ Pour le lot 4, coordonner d’abord la maquette de la carte, de la recette et de
 Prévoir un secret aléatoire `MENU_IMAGES_SECRET` identique à `menu_images_secret` dans Vault. Définir `MENU_IMAGES_PUBLIC_URL` et `menu_images_url` dans Vault pour pointer vers l’URL publique HTTPS de la fonction menu-images. Le PUT signé par HMAC est consommé en base avant écriture dans Storage privé, ce qui borne sa validité à dix minutes. Le nettoyage tourne toutes les dix minutes, retire les originaux abandonnés après une heure et les variantes sept jours après la perte du dernier lien. Surveiller le stockage dès 70 % du forfait. Les imports sans plat ont un lien provisoire de 24 h.
 
 Essai local reproductible avec `deno run --allow-read supabase/functions/menu-images/bench.ts *.jpg`. Cinq JPEG progressifs 4000 × 3000 (Picsum, IDs 10 à 14), décodage JPEG réduit, deux WebP q75. CPU Deno local mesuré en ms dans l’ordre 1015, 516, 504, 639, 566. RSS maximal observé après traitement 188 Mio. Le runtime Edge local a terminé le traitement d’un JPEG de 12 Mpx avec un signal de limite souple. Il reste à mesurer le runtime hébergé avant activation.
+
+## Maquette à coordonner avec #181 et #235
+
+Préparer une planche commune iOS et Android dans le style Marché de #202. Montrer le même plat dans le calendrier, en fiche, depuis la feuille de la liste, puis hors connexion. Garder l’emplacement du cœur de #235 indépendant du bouton d’agrandissement.
+
+- Carte du calendrier avec vignette du plat, titre long et nombre de parts à préciser.
+- Fiche commune avec photo pleine largeur, légende accessible ou nom du plat, ingrédients et quantités ajustées, durée et ingrédients par étape, photo facultative sous le geste. Au toucher, agrandir avec crédit discret et retour à la même position.
+- Article en courses avec photo privée, standard puis icône du rayon. Comparer les trois états à hauteur constante, y compris en grandes polices. Vignette décorative, description à l’agrandissement.
+- Vérifier les états clair, sombre, chargement, révocation et mode avion. Précharger les deux variantes des 14 jours à venir et les vignettes de la liste à chaque synchronisation. Réserver 100 Mo par compte avec éviction par dernière utilisation hors sélections actives. Utiliser Application Support sans sauvegarde sur iOS et filesDir sur Android.

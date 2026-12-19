@@ -441,6 +441,8 @@ begin
     where menus.images.deleting_at is null;
   if not found then raise check_violation using message='request_in_progress'; end if;
  elsif op='lookup' then
+  if (select count(distinct image_id) from menus.image_refs where calendar_id=c)>=2000
+    and not exists(select from menus.image_refs where calendar_id=c and image_id=k) then raise check_violation using message='image_limit_reached'; end if;
   select jsonb_build_object('width',width,'height',height) into res from menus.images where id=k and ready and deleting_at is null;
   return coalesce(res,'{}');
  elsif op='attach' then
@@ -449,8 +451,12 @@ begin
     and not exists(select from menus.image_refs where calendar_id=c and image_id=k) then raise check_violation using message='image_limit_reached'; end if;
   update menus.images set ready=true where id=k and deleting_at is null;
   if not found then raise check_violation using message='request_in_progress'; end if;
-  insert into menus.image_refs(image_id,calendar_id,expires_at,credit) values(k,c,now()+interval '1 day',p->>'creditText')
-   on conflict(image_id,calendar_id,list_id,entry_id,batch_id) do update set expires_at=excluded.expires_at,credit=excluded.credit;
+  insert into menus.image_refs(image_id,calendar_id,expires_at,credit) values(k,c,now()+interval '1 day',
+    coalesce((select credit from menus.image_refs where image_id=k and calendar_id=c and credit is not null
+      order by expires_at nulls last limit 1),p->>'creditText'))
+   on conflict(image_id,calendar_id,list_id,entry_id,batch_id) do update set expires_at=excluded.expires_at,credit=coalesce(menus.image_refs.credit,excluded.credit)
+   returning jsonb_build_object('creditText',credit) into res;
+  return res;
  else raise invalid_parameter_value;
  end if;
  return '{}'::jsonb;

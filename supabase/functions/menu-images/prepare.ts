@@ -53,7 +53,7 @@ export async function prepare(
       if (
         image["@type"] !== "ImageObject" ||
         !Object.hasOwn(known, image.identifier)
-      ) throw Error("invalid_recipe: " + path);
+      ) throw new Error("invalid_recipe: " + path);
       node.image = { ...known[image.identifier], caption: image.caption };
       return;
     }

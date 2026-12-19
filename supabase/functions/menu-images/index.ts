@@ -42,7 +42,7 @@ async function rpc(name: string, args: unknown, token = bearer) {
   });
   const data = await res.json();
   if (!res.ok) {
-    throw Error(
+    throw new Error(
       res.status === 401 || res.status === 403 ? "access_denied" : data.message,
     );
   }
@@ -67,7 +67,7 @@ async function object(
       method === "POST" && type === "image/webp" &&
       String(err.statusCode) === "409"
     ) return res;
-    throw Error(method === "GET" ? "upload_missing" : "storage_failed");
+    throw new Error(method === "GET" ? "upload_missing" : "storage_failed");
   }
   if (method !== "GET") await res.body?.cancel();
   return res;
@@ -121,17 +121,19 @@ async function processImage(ctx: Record<string, string>, url?: string) {
   const identifier = await digest(bytes);
   const known = await service("lookup", { ...ctx, identifier });
   if (known.width) {
-    await service("attach", {
+    const canonical = await service("attach", {
       ...ctx,
       identifier,
       ...known,
       creditText,
       bytes: bytes.length,
     });
-    return { "@type": "ImageObject", identifier, creditText, ...known };
+    return { "@type": "ImageObject", identifier, ...canonical, ...known };
   }
   const { full, thumb, width, height } = await encode(bytes).catch((e) => {
-    throw Error(/^image_/.test(e.message) ? e.message : "image_not_an_image");
+    throw new Error(
+      /^image_/.test(e.message) ? e.message : "image_not_an_image",
+    );
   });
   const image = {
     "@type": "ImageObject",
@@ -151,8 +153,12 @@ async function processImage(ctx: Record<string, string>, url?: string) {
       )
     ),
   );
-  await service("attach", { ...ctx, ...image, bytes: bytes.length });
-  return image;
+  const canonical = await service("attach", {
+    ...ctx,
+    ...image,
+    bytes: bytes.length,
+  });
+  return { ...image, ...canonical };
 }
 function failure(e: unknown) {
   const code = e instanceof Error ? e.message : "";
@@ -196,7 +202,7 @@ Deno.serve(async (req) => {
       token,
     );
     const ctx = { uid, calendar_id, request_id, upload_id };
-    if (typeof calendar_id !== "string") throw Error("invalid_arguments");
+    if (typeof calendar_id !== "string") throw new Error("invalid_arguments");
     if (action === "import" && typeof contentUrl === "string" && contentUrl) {
       return Response.json(await processImage(ctx, contentUrl));
     }
@@ -208,14 +214,18 @@ Deno.serve(async (req) => {
         "entry_update",
       ].includes(action)
     ) return new Response(null, { status: 400 });
-    if (typeof request_id !== "string") throw Error("invalid_arguments");
+    if (typeof request_id !== "string") throw new Error("invalid_arguments");
     const fingerprint = await digest(
       enc.encode(
         JSON.stringify(
           [client, args],
           (_, v) =>
             v && typeof v === "object" && !Array.isArray(v)
-              ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]]))
+              ? Object.fromEntries(
+                Object.keys(v).sort((a, b) => a.localeCompare(b, "en")).map((
+                  k,
+                ) => [k, v[k]]),
+              )
               : v,
         ),
       ),
@@ -231,7 +241,7 @@ Deno.serve(async (req) => {
         if (
           !["image/jpeg", "image/png", "image/webp"].includes(content_type) ||
           !Number.isInteger(bytes) || bytes < 1 || bytes > limit
-        ) throw Error("image_not_an_image");
+        ) throw new Error("image_not_an_image");
         const f = await service("upload", { ...ctx, content_type, bytes });
         result = {
           ...f,

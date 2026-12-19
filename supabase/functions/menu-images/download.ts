@@ -7,7 +7,7 @@ export function target(raw: string) {
     raw.length > 2000 || url.protocol !== "https:" || url.port ||
     url.username || url.password || !/^[a-z0-9.-]{1,253}$/.test(url.hostname) ||
     !url.hostname.includes(".") || ipaddr.isValid(url.hostname)
-  ) throw Error("image_unreachable");
+  ) throw new Error("image_unreachable");
   return url;
 }
 // IPv4 uniquement. Connexion à l'adresse contrôlée, SNI et certificat pour le nom d'origine.
@@ -18,7 +18,7 @@ export function pinned(addresses: string[]) {
       !ipaddr.IPv4.isValid(a) || ipaddr.IPv4.parse(a).range() !== "unicast" ||
       a === "168.63.129.16" || /^192\.(0\.0|88\.99)\./.test(a)
     )
-  ) throw Error("image_unreachable");
+  ) throw new Error("image_unreachable");
   return addresses[0];
 }
 // Le runtime Edge ignore servername dans node:https. Séparer TCP et TLS garantit
@@ -65,26 +65,26 @@ async function get(url: URL, signal: AbortSignal) {
         if (b === 10 && text.endsWith("\r")) return text.slice(0, -1);
         text += String.fromCharCode(b);
       }
-      throw Error("image_unreachable");
+      throw new Error("image_unreachable");
     };
     const status = Number((await line()).split(" ")[1]);
     const headers = new Headers();
     for (let s = await line(); s; s = await line()) {
       const i = s.indexOf(":");
-      if (i <= 0) throw Error("image_unreachable");
+      if (i <= 0) throw new Error("image_unreachable");
       headers.append(s.slice(0, i), s.slice(i + 1).trim());
     }
     const location = headers.get("location");
     if (location && [301, 302, 303, 307, 308].includes(status)) {
       return { location };
     }
-    if (status !== 200) throw Error("image_unreachable");
+    if (status !== 200) throw new Error("image_unreachable");
     const output = new Uint8Array(limit);
     let length = 0;
     const read = async (count: number) => {
-      if (count > limit - length) throw Error("image_too_large");
+      if (count > limit - length) throw new Error("image_too_large");
       while (count > 0) {
-        if (!await refill()) throw Error("image_unreachable");
+        if (!await refill()) throw new Error("image_unreachable");
         const n = Math.min(count, end - pos);
         output.set(buffer.subarray(pos, pos + n), length);
         count -= n;
@@ -95,11 +95,11 @@ async function get(url: URL, signal: AbortSignal) {
     if (headers.get("transfer-encoding")?.toLowerCase() === "chunked") {
       while (true) {
         const value = (await line()).split(";")[0];
-        if (!/^[a-f0-9]+$/i.test(value)) throw Error("image_unreachable");
+        if (!/^[a-f0-9]+$/i.test(value)) throw new Error("image_unreachable");
         const size = parseInt(value, 16);
         if (!size) break;
         await read(size);
-        if (await line() !== "") throw Error("image_unreachable");
+        if (await line() !== "") throw new Error("image_unreachable");
       }
     } else if (headers.has("content-length")) {
       await read(Number(headers.get("content-length")));
@@ -118,5 +118,5 @@ export async function download(raw: string) {
     if (response.bytes) return response;
     url = target(new URL(response.location!, url).href);
   }
-  throw Error("image_unreachable");
+  throw new Error("image_unreachable");
 }

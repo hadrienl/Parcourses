@@ -1,6 +1,7 @@
+import { imageSize as inspectDimensions } from "npm:image-size@2.0.2";
 import { assertEquals, assertThrows } from "jsr:@std/assert@1.0.13";
 import { pinned, target } from "../../functions/menu-images/download.ts";
-import { inspect } from "../../functions/menu-images/codec.ts";
+import { encode, inspect } from "../../functions/menu-images/codec.ts";
 import { prepare } from "../../functions/menu-images/prepare.ts";
 
 Deno.test("Images : chaque cible exige un nom HTTPS et une réponse IPv4 intégralement publique", () => {
@@ -89,11 +90,25 @@ Deno.test("Images : identifier seul résolu dans le calendrier, crédit client i
   };
   const { recipe } = await prepare(
     { image: { "@type": "ImageObject", identifier, caption: "Plat" } },
-    () => Promise.reject(Error("aucune requête attendue")),
+    () => Promise.reject(new Error("aucune requête attendue")),
     (ids) => {
       assertEquals(ids, [identifier]);
       return Promise.resolve({ [identifier]: metadata });
     },
   );
   assertEquals(recipe.image, { ...metadata, caption: "Plat" });
+});
+
+Deno.test("Images : deux WebP sans EXIF, XMP ni profil embarqué", async () => {
+  const bytes = await Deno.readFile(
+    new URL("../../../shared/catalog/photos/tomato.webp", import.meta.url),
+  );
+  const { full, thumb } = await encode(bytes);
+  for (const [file, size] of [[full, 512], [thumb, 256]] as const) {
+    const { width, height } = inspectDimensions(file);
+    assertEquals([width, height], [size, size]);
+    const tags = new TextDecoder().decode(file);
+    assertEquals(tags.slice(8, 12), "WEBP");
+    assertEquals(/EXIF|XMP |ICCP/.test(tags), false);
+  }
 });
