@@ -137,7 +137,11 @@ final class AppEnvironment {
 
   private lazy var menus: MenusModel = {
     let sync = sync
-    return MenusModel(gateway: gateway) { await sync?.synchronize() }
+    let lists = lists
+    return MenusModel(gateway: gateway) { id in
+      await sync?.synchronize()
+      return (try? lists.list(id: id)) != nil
+    }
   }()
 
   /// Compte de l'appareil (#87) : liaison d'une adresse, connexion, déconnexion.

@@ -1,5 +1,6 @@
 package fr.parcourses.app
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -16,6 +17,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -63,6 +65,7 @@ fun ParcoursesNavHost(
     coldStart: Boolean = false,
 ) {
     val navigation = rememberAppNavigation()
+    val context = LocalContext.current
     // Menus partagés par l'accueil, Menus et le carnet : même calendrier choisi, mêmes données (#226).
     val accountKind by container.accountKind.kind.collectAsState()
     val accountId by container.emailAccountId.collectAsState(null)
@@ -193,6 +196,12 @@ fun ParcoursesNavHost(
                         onCook = { id -> navigation.recipe = id },
                         onOpenList = { id ->
                             if (navigation.current == key) navigation.openList(id)
+                        },
+                        onGeneratedList = { id ->
+                            if (navigation.current == key) {
+                                navigation.openList(id)
+                                Toast.makeText(context, R.string.menu_shopping_generated, Toast.LENGTH_LONG).show()
+                            }
                         },
                     ),
                 )

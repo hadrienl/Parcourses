@@ -167,6 +167,14 @@ struct RootView: View {
             guard !isStarting, session == nil, pendingStart == nil else { return }
             pickingFor = PickerRequest(listId: listId)
           }
+          .sharingToast(
+            navigation.generatedListConfirmation == id
+              ? String(localized: "C’est parti pour faire les courses !") : nil,
+            revision: 0
+          ) { navigation.generatedListConfirmation = nil }
+          .onDisappear {
+            if navigation.generatedListConfirmation == id { navigation.generatedListConfirmation = nil }
+          }
         }
       }
     }

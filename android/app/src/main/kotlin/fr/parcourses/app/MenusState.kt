@@ -19,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -362,14 +363,21 @@ internal class MenusState(
                         },
                     )
                 }
-            cache.edit().remove(pendingKey).apply()
             if (kind == "calendar_create") awaitedId = result.text("calendar_id").ifBlank { null }
-            if (kind == "shopping_generate") prepareList(result.text("list_id"))
+            if (kind == "shopping_generate") {
+                val id = result.text("list_id")
+                require(id.isNotBlank())
+                prepareList(id)
+            }
+            cache.edit().remove(pendingKey).apply()
             reload()
             if (kind == "invite" && !result.flag("sent")) {
                 error = "Invitation enregistrée dans l’app, mais l’e-mail n’a pas pu être envoyé."
             }
             result
+        } catch (_: TimeoutCancellationException) {
+            error = "La liste attend sa synchronisation. Réessayez."
+            null
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

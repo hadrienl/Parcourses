@@ -60,11 +60,12 @@ internal fun MenuPeriodFields(
     onFrom: (LocalDate) -> Unit,
     until: LocalDate,
     onUntil: (LocalDate) -> Unit,
+    enabled: Boolean = true,
 ) {
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
     Column {
-        PeriodRow("Du", from, TAG_PERIOD_FROM) { picking = FROM }
-        PeriodRow("Au inclus", until, TAG_PERIOD_UNTIL) { picking = UNTIL }
+        PeriodRow("Du", from, TAG_PERIOD_FROM, enabled) { picking = FROM }
+        PeriodRow("Au inclus", until, TAG_PERIOD_UNTIL, enabled) { picking = UNTIL }
         Text(
             "Tous les plats de ces dates seront inclus. La liste sera partagée avec les membres du calendrier. " +
                 "Les changements ultérieurs des menus ne modifieront pas cette liste.",
@@ -83,6 +84,7 @@ private fun PeriodRow(
     label: String,
     day: LocalDate,
     tag: String,
+    enabled: Boolean,
     onPick: () -> Unit,
 ) {
     val text = MenuPeriodRules.dayText(day)
@@ -92,11 +94,11 @@ private fun PeriodRow(
             .testTag(tag)
             .fillMaxWidth()
             .heightIn(min = TicketDimens.touchMin)
-            .clickable(onClick = onPick)
+            .clickable(enabled = enabled, onClick = onPick)
             .clearAndSetSemantics {
                 contentDescription = "$label, $text"
                 role = Role.Button
-                onClick("Changer la date") { onPick().let { true } }
+                if (enabled) onClick("Changer la date") { onPick().let { true } }
             }.padding(vertical = TicketDimens.spaceXs),
         verticalArrangement = Arrangement.Center,
     ) {

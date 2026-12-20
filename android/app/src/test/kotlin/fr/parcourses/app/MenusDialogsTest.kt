@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasContentDescription
@@ -91,6 +92,57 @@ class MenusDialogsTest {
         rule.waitUntil(5_000) { server.requests.any { it.first == "shopping_generate" } }
         assertEquals(week.toString(), sent("shopping_generate").text("start_date"))
         assertEquals(until.toString(), sent("shopping_generate").text("end_date"))
+    }
+
+    @Test
+    fun generatedListOpensOnceAfterTheResponse() {
+        val gate = CompletableDeferred<Unit>()
+        server.gates["shopping_generate"] = gate
+        server.answers["shopping_generate"] = buildJsonObject { put("list_id", "generated") }
+        val state = state().also { it.dialog = "period" }
+        val opened = mutableListOf<String>()
+        rule.setContent { MenuDialogs(state, week, openList = { opened += it }) }
+        rule.onNodeWithTag(TAG_PERIOD_CREATE).performClick()
+        rule.onNodeWithTag(TAG_PERIOD_CREATE).assertIsNotEnabled()
+        rule.onNodeWithText("Annuler").assertIsNotEnabled()
+        gate.complete(Unit)
+        rule.waitUntil(5_000) { opened.isNotEmpty() }
+        assertEquals(listOf("generated"), opened)
+        assertEquals(1, server.requests.count { it.first == "shopping_generate" })
+        assertEquals(null, state.dialog)
+    }
+
+    @Test
+    fun missingGeneratedListKeepsTheDialogAndShowsAnError() {
+        val state = state().also { it.dialog = "period" }
+        val opened = mutableListOf<String>()
+        rule.setContent { MenuDialogs(state, week, openList = { opened += it }) }
+        rule.onNodeWithTag(TAG_PERIOD_CREATE).performClick()
+        rule.waitUntil(5_000) { state.error != null }
+        rule.onNodeWithText(state.error!!).assertExists()
+        assertEquals("period", state.dialog)
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun retryAfterListPreparationFailureReusesTheRequest() {
+        server.answers["shopping_generate"] = buildJsonObject { put("list_id", "generated") }
+        var attempts = 0
+        val state = MenusState(
+            server,
+            ApplicationProvider.getApplicationContext<Application>()
+                .getSharedPreferences("menus-dialogs", Context.MODE_PRIVATE),
+            { if (++attempts == 1) error("Synchronisation indisponible") },
+        ).also { it.dialog = "period" }
+        val opened = mutableListOf<String>()
+        rule.setContent { MenuDialogs(state, week, openList = { opened += it }) }
+        rule.onNodeWithTag(TAG_PERIOD_CREATE).performClick()
+        rule.waitUntil(5_000) { state.error != null }
+        val requestId = sent("shopping_generate").text("request_id")
+        rule.onNodeWithTag(TAG_PERIOD_CREATE).performClick()
+        rule.waitUntil(5_000) { opened.isNotEmpty() }
+        assertEquals(requestId, sent("shopping_generate").text("request_id"))
+        assertEquals(listOf("generated"), opened)
     }
 
     /** Rôle choisi comme sur iOS : Éditeur ou Lecteur, chaque bouton porte son nom et son état. */

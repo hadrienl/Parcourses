@@ -27,6 +27,8 @@ struct MenusView: View {
   @State private var email = ""
   @State private var role = "editor"
   @State private var period = false
+  @State private var generating = false
+  @State private var generatedList: UUID?
   @State private var start = Date.now
   @State private var end = Date.now
   @State private var completing: MenuBatch?
@@ -92,7 +94,15 @@ struct MenusView: View {
         Button("Annuler", role: .cancel) {}
       }
       .sheet(isPresented: $sharing) { sharingSheet }
-      .sheet(isPresented: $period) { periodSheet }
+      .sheet(
+        isPresented: $period,
+        onDismiss: {
+          if let id = generatedList {
+            generatedList = nil
+            navigation.openGeneratedList(id)
+          }
+        }
+      ) { periodSheet }
       .sheet(isPresented: $agents) { AgentsSheet(model: model) { agents = false } }
       .confirmationDialog(
         "Confirmer que les ingrédients sont disponibles ?",
@@ -404,6 +414,7 @@ struct MenusView: View {
       let today = Calendar.current.startOfDay(for: .now)
       start = model.calendar?.suggestedStart.map(MenusModel.date) ?? max(navigation.menusWeek, today)
       end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
+      model.error = nil
       period = true
     } label: {
       KitchenButtonLabel(title: "Faire les courses", systemImage: "cart")
@@ -466,18 +477,30 @@ struct MenusView: View {
         Text(
           "Tous les plats de ces dates seront inclus. La liste sera partagée avec les membres du calendrier. Les changements ultérieurs des menus ne modifieront pas cette liste."
         )
+        if let error = model.error { notice(error) }
+        if generating { ProgressView("Création de la liste…") }
         Button("Créer la liste") {
+          guard !generating, !model.busy else { return }
+          generating = true
           Task {
+            defer { generating = false }
             if let result = await model.perform(
               "shopping_generate", ["start_date": MenusModel.day(start), "end_date": MenusModel.day(end)]),
               let value = result["list_id"] as? String, let id = UUID(uuidString: value)
             {
+              generatedList = id
               period = false
-              navigation.openList(id)
             }
           }
-        }.disabled(model.busy)
-      }.navigationTitle("Faire les courses").toolbar { Button("Annuler") { period = false } }
+        }.disabled(generating || model.busy)
+      }
+      .disabled(generating)
+      .navigationTitle("Faire les courses")
+      .toolbar { Button("Annuler") { period = false }.disabled(generating) }
+      .interactiveDismissDisabled(generating)
+      .onChange(of: model.error) { _, error in
+        if let error { AccessibilityNotification.Announcement(error).post() }
+      }
     }
   }
 }

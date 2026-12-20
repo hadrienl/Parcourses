@@ -1,9 +1,12 @@
 package fr.parcourses.app
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -19,7 +22,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -164,23 +169,35 @@ private fun MenuPeriod(
     val scope = rememberCoroutineScope()
     MarketModal {
         AlertDialog(
-            onDismissRequest = { state.dialog = null },
+            onDismissRequest = { if (!state.busy) state.dialog = null },
             title = { Text("Faire les courses") },
             text = {
-                MenuPeriodFields(
-                    start,
-                    { day ->
-                        from = day.toString()
-                        until = MenuPeriodRules.clampUntil(day, end).toString()
-                    },
-                    end,
-                    { until = it.toString() },
-                )
+                Column {
+                    MenuPeriodFields(
+                        start,
+                        { day ->
+                            from = day.toString()
+                            until = MenuPeriodRules.clampUntil(day, end).toString()
+                        },
+                        end,
+                        { until = it.toString() },
+                        enabled = !state.busy,
+                    )
+                    if (state.busy) CircularProgressIndicator()
+                    state.error?.let { message ->
+                        Text(
+                            message,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
                     enabled = !state.busy,
                     onClick = {
+                        if (state.busy || state.dialog != "period") return@TextButton
                         scope.launch {
                             state
                                 .action(
@@ -202,7 +219,9 @@ private fun MenuPeriod(
                     Text("Créer la liste")
                 }
             },
-            dismissButton = { MenuCancel(state) },
+            dismissButton = {
+                TextButton(enabled = !state.busy, onClick = { state.dialog = null }) { Text("Annuler") }
+            },
         )
     }
 }
