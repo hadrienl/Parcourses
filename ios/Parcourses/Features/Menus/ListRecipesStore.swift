@@ -56,11 +56,14 @@ final class ListRecipesStore {
     do {
       let data = try await gateway.listRecipes(listId: listId)
       // Réponse illisible : rien n'est remplacé, l'ancien cache sert encore.
-      guard (try? JSONDecoder().decode(ListRecipes.self, from: data)) != nil, accountId() == account else {
+      guard let recipes = try? JSONDecoder().decode(ListRecipes.self, from: data), accountId() == account else {
         return .failed
       }
       dropOtherAccounts()
       defaults.set(data, forKey: key)
+      MenuImageCache.shared.activate(account: account, gateway: gateway)
+      MenuImageCache.shared.reconcile(account: account, defaults: defaults)
+      MenuImageCache.shared.prefetchRecipes(recipes.recipes.map(\.recipe))
       return .updated
     } catch RemoteError.forbidden {
       purge(listId: listId)
@@ -76,6 +79,7 @@ final class ListRecipesStore {
     for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Self.prefix) && key.hasSuffix(suffix) {
       defaults.removeObject(forKey: key)
     }
+    if let account = accountId() { MenuImageCache.shared.reconcile(account: account, defaults: defaults) }
   }
 
   /// Garde seulement le cache des listes encore sur l'appareil.
@@ -85,6 +89,7 @@ final class ListRecipesStore {
       guard let list = key.split(separator: ".").last.map(String.init), !kept.contains(list) else { continue }
       defaults.removeObject(forKey: key)
     }
+    if let account = accountId() { MenuImageCache.shared.reconcile(account: account, defaults: defaults) }
   }
 
   /// Tout le cache des recettes de listes, tous comptes confondus (identifiants changés : à relire).

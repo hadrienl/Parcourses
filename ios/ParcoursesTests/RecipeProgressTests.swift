@@ -47,7 +47,7 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
         recipeIngredient: (0..<ingredients).map {
           MenuIngredient(name: "Ingrédient \($0)", value: 100, unitCode: "GRM")
         },
-        recipeInstructions: (instructions ?? (0..<steps).map { "Étape \($0)" }).map(MenuStep.init(text:))),
+        recipeInstructions: (instructions ?? (0..<steps).map { "Étape \($0)" }).map { MenuStep(text: $0) }),
       ready: false, shoppingOutdated: false, revision: revision)
   }
 

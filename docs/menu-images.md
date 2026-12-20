@@ -38,3 +38,24 @@ Préparer une planche commune iOS et Android dans le style Marché de #202. Mont
 - Fiche commune avec photo pleine largeur, légende accessible ou nom du plat, ingrédients et quantités ajustées, durée et ingrédients par étape, photo facultative sous le geste. Au toucher, agrandir avec crédit discret et retour à la même position.
 - Article en courses avec photo privée, standard puis icône du rayon. Comparer les trois états à hauteur constante, y compris en grandes polices. Vignette décorative, description à l’agrandissement.
 - Vérifier les états clair, sombre, chargement, révocation et mode avion. Précharger les deux variantes des 14 jours à venir et les vignettes de la liste à chaque synchronisation. Réserver 100 Mo par compte avec éviction par dernière utilisation hors sélections actives. Utiliser Application Support sans sauvegarde sur iOS et filesDir sur Android.
+
+## Démonstration iPhone locale (Debug)
+
+Le scénario `PARCOURSES_TEST_MENUS=illustrated` ouvre un menu de démonstration sans initialiser le magasin SwiftData, les préférences de menus ni la session de l'utilisateur. Il utilise les photos générées de la maquette #182 (`Features/Menus/DemoPhotos/`) et les vignettes du catalogue, via la passerelle de test et le cache d'images dédié au compte fictif. La carte « Dîner » de « Spaghetti aux tomates cerises et au basilic » ouvre la fiche en consultation, « Cuisiner » l'ouvre en cuisine. La photo du plat et celle de la poêle s'agrandissent au toucher, avec leur crédit. L'action « Agrandir la photo » est aussi proposée sur les ingrédients (menu contextuel et VoiceOver). Les parts sont affichées sans contrôle pour les changer.
+
+Générer le projet avec `xcodegen generate` dans `ios/`, construire en Debug signé pour l'appareil, puis installer :
+
+```sh
+xcodebuild -project ios/Parcourses.xcodeproj -scheme Parcourses -configuration Debug \
+  -destination id=<udid> -allowProvisioningUpdates build
+xcrun devicectl device install app --device <udid> <DerivedData>/Build/Products/Debug-iphoneos/Parcourses.app
+```
+
+Lancer la démonstration et la garder pour les lancements suivants depuis l'icône (`PARCOURSES_DEMO_PERSIST=1`) :
+
+```sh
+xcrun devicectl device process launch --device <udid> --terminate-existing \
+  --environment-variables '{"PARCOURSES_TEST_MENUS":"illustrated","PARCOURSES_DEMO_PERSIST":"1"}' app.parcourses
+```
+
+Le bouton « Quitter la démonstration », en bas de l'écran, efface ce réglage et ferme l'app : le lancement suivant ouvre le vrai parcours. Depuis le Mac, `PARCOURSES_TEST_MENUS=off` produit le même effet. Les tests UI ne mémorisent jamais la démonstration. La fixture fonctionne en mode avion, ses photos sont embarquées. Le cache avec une vraie session et la révocation demandent le serveur #288 déployé.

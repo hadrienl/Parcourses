@@ -52,7 +52,9 @@ personnalisation, ni marketing.
 ## Manifeste de confidentialité
 
 - **App** (`ios/Parcourses/PrivacyInfo.xcprivacy`) : les six types ci-dessus, sans suivi et sans domaine de suivi.
-  `UserDefaults` est déclaré avec la raison `CA92.1` (préférences et curseurs de synchro de l'app). Aucun changement
+  `UserDefaults` est déclaré avec la raison `CA92.1` (préférences et curseurs de synchro de l'app). Les dates des
+  fichiers sont déclarées avec la raison `C617.1` : le cache des photos de recettes (#182) lit et met à jour la date de
+  modification de ses fichiers, dans le conteneur de l'app, pour retirer les moins récemment vues. Aucun changement
   depuis 87.3 : 87.4 (partage) et 87.7 (liens universels) ne collectent pas de nouveau type. L'adresse d'une personne
   invitée relève d'`EmailAddress`, et les listes partagées d'`OtherUserContent`.
 - **Widgets** (`ios/ParcoursesWidgets/PrivacyInfo.xcprivacy`) : ils ne collectent rien et n'appellent aucune API à
