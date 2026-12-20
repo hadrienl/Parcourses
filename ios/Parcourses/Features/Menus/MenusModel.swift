@@ -121,8 +121,8 @@ nonisolated struct MenuSnapshot: Codable {
   var stoppedTimers: [RecipeStoppedTimer] = []
   private let gateway: (any RemoteGateway)?
   private var account: UUID?
-  private let prepareList: (UUID) async -> Bool
-  init(gateway: (any RemoteGateway)?, prepareList: @escaping (UUID) async -> Bool = { _ in true }) {
+  private let prepareList: @MainActor (UUID) async -> Bool
+  init(gateway: (any RemoteGateway)?, prepareList: @escaping @MainActor (UUID) async -> Bool = { _ in true }) {
     self.gateway = gateway
     self.prepareList = prepareList
   }

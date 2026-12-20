@@ -15,7 +15,9 @@ nonisolated final class MenuGenerationUITests: ParcoursesUITestCase {
   @MainActor func testGeneratedListOpensWithConfirmation() {
     let app = openPeriod(variant: "generate")
     app.buttons["Créer la liste"].tap()
-    XCTAssertTrue(app.staticTexts["C’est parti pour faire les courses !"].waitForExistence(timeout: 15))
+    let confirmation = app.staticTexts["sharingToast"]
+    XCTAssertTrue(confirmation.waitForExistence(timeout: 15))
+    XCTAssertEqual(confirmation.label, "C’est parti pour faire les courses !")
     XCTAssertEqual(app.descendants(matching: .any)["listTitle"].label, "Courses générées")
   }
 
@@ -27,6 +29,6 @@ nonisolated final class MenuGenerationUITests: ParcoursesUITestCase {
         .waitForExistence(timeout: 15))
     XCTAssertTrue(app.navigationBars["Faire les courses"].exists)
     XCTAssertTrue(app.buttons["Créer la liste"].isEnabled)
-    XCTAssertFalse(app.staticTexts["C’est parti pour faire les courses !"].exists)
+    XCTAssertFalse(app.staticTexts["sharingToast"].exists)
   }
 }

@@ -128,12 +128,14 @@ class MenusDialogsTest {
     fun retryAfterListPreparationFailureReusesTheRequest() {
         server.answers["shopping_generate"] = buildJsonObject { put("list_id", "generated") }
         var attempts = 0
-        val state = MenusState(
-            server,
-            ApplicationProvider.getApplicationContext<Application>()
-                .getSharedPreferences("menus-dialogs", Context.MODE_PRIVATE),
-            { if (++attempts == 1) error("Synchronisation indisponible") },
-        ).also { it.dialog = "period" }
+        val state =
+            MenusState(
+                server,
+                ApplicationProvider
+                    .getApplicationContext<Application>()
+                    .getSharedPreferences("menus-dialogs", Context.MODE_PRIVATE),
+                { if (++attempts == 1) error("Synchronisation indisponible") },
+            ).also { it.dialog = "period" }
         val opened = mutableListOf<String>()
         rule.setContent { MenuDialogs(state, week, openList = { opened += it }) }
         rule.onNodeWithTag(TAG_PERIOD_CREATE).performClick()

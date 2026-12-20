@@ -388,6 +388,24 @@ internal class MenusState(
         }
     }
 
+    suspend fun generateList(
+        from: String,
+        until: String,
+        openList: (String) -> Unit,
+    ) {
+        if (busy || dialog != "period") return
+        val result =
+            action(
+                "shopping_generate",
+                buildJsonObject {
+                    put("start_date", from)
+                    put("end_date", until)
+                },
+            ) ?: return
+        dialog = null
+        openList(result.text("list_id"))
+    }
+
     private fun requestFor(
         kind: String,
         args: JsonObject,

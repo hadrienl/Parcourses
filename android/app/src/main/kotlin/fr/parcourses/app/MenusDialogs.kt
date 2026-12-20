@@ -3,7 +3,9 @@ package fr.parcourses.app
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -173,7 +175,7 @@ private fun MenuPeriod(
             onDismissRequest = { if (!state.busy) state.dialog = null },
             title = { Text("Faire les courses") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     MenuPeriodFields(
                         start,
                         { day ->
@@ -184,7 +186,10 @@ private fun MenuPeriod(
                         { until = it.toString() },
                         enabled = !state.busy,
                     )
-                    if (state.busy) CircularProgressIndicator()
+                    if (state.busy) {
+                        CircularProgressIndicator()
+                        Text("Création de la liste…")
+                    }
                     state.error?.let { message ->
                         Text(
                             message,
@@ -197,24 +202,7 @@ private fun MenuPeriod(
             confirmButton = {
                 TextButton(
                     enabled = !state.busy,
-                    onClick = {
-                        if (state.busy || state.dialog != "period") return@TextButton
-                        scope.launch {
-                            state
-                                .action(
-                                    "shopping_generate",
-                                    buildJsonObject {
-                                        put("start_date", from)
-                                        put("end_date", until)
-                                    },
-                                )?.text("list_id")
-                                ?.takeIf { it.isNotBlank() }
-                                ?.let {
-                                    state.dialog = null
-                                    openList(it)
-                                }
-                        }
-                    },
+                    onClick = { scope.launch { state.generateList(from, until, openList) } },
                     modifier = Modifier.testTag(TAG_PERIOD_CREATE),
                 ) {
                     Text("Créer la liste")
