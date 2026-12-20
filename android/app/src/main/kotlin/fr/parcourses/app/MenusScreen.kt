@@ -67,10 +67,7 @@ internal fun MenusRoute(
             onCreate = { state.dialog = "create" },
             onShare = { scope.launch { state.show("share") } },
             onAgents = { scope.launch { state.show("agents") } },
-            onShopping = {
-                state.error = null
-                state.dialog = "period"
-            },
+            onShopping = { state.dialog = "period" },
             onOpenList = { id -> scope.launch { state.openList(id, navigation.onOpenList) } },
             onComplete = { state.completing = it },
             onAccept = { answer("invitation_accept", it.id) },

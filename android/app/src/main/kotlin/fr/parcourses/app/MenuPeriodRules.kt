@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import fr.parcourses.core.designsystem.MarketModal
@@ -98,7 +99,11 @@ private fun PeriodRow(
             .clearAndSetSemantics {
                 contentDescription = "$label, $text"
                 role = Role.Button
-                if (enabled) onClick("Changer la date") { onPick().let { true } }
+                if (enabled) {
+                    onClick("Changer la date") { onPick().let { true } }
+                } else {
+                    disabled()
+                }
             }.padding(vertical = TicketDimens.spaceXs),
         verticalArrangement = Arrangement.Center,
     ) {

@@ -167,6 +167,7 @@ private fun MenuPeriod(
     val start = LocalDate.parse(from)
     val end = LocalDate.parse(until)
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { state.error = null }
     MarketModal {
         AlertDialog(
             onDismissRequest = { if (!state.busy) state.dialog = null },
