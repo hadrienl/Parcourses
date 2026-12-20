@@ -4,7 +4,9 @@ import XCTest
 /// fermer, rouvrir, relancer l'app, étape en cours, recette terminée, « Recommencer » puis « Annuler ».
 nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
   @MainActor
-  private func launch(menus: String, dark: Bool = false, arguments: [String] = []) -> XCUIApplication {
+  private func launch(menus: String, dark: Bool = false, arguments: [String] = [], notificationsDenied: Bool = false)
+    -> XCUIApplication
+  {
     let app = XCUIApplication()
     app.launchArguments += arguments
     app.launchEnvironment["PARCOURSES_TEST_SHARING"] = "owner"
@@ -12,6 +14,7 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     app.launchEnvironment["PARCOURSES_TEST_STORE"] = "uitests-recipe"
     app.launchEnvironment["PARCOURSES_TEST_STORE_RESET"] = "1"
     app.launchEnvironment["PARCOURSES_TEST_COLOR_SCHEME"] = dark ? "dark" : "light"
+    if notificationsDenied { app.launchEnvironment["PARCOURSES_TEST_NOTIFICATIONS_DENIED"] = "1" }
     app.launch()
     return app
   }
@@ -132,14 +135,13 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
   /// le second s'arrête et l'app le dit.
   @MainActor
   func testChangedMealKeepsUnchangedTimerAndAnnouncesTheStoppedOne() {
-    var app = launch(menus: "timers")
+    var app = launch(menus: "timers", notificationsDenied: true)
     openRecipe(app)
     row(app, "recipe.step.0").tap()
-    denyNotifications()
     row(app, "recipe.step.1").tap()
     app.terminate()
 
-    app = launch(menus: "timers-changed")
+    app = launch(menus: "timers-changed", notificationsDenied: true)
     openTab("Menus", in: app)
     let stopped = app.descendants(matching: .any)["recipe.timer.stopped"]
     XCTAssertTrue(stopped.waitForExistence(timeout: 10))

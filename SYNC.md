@@ -236,3 +236,10 @@ Copie privée d'une recette, par compte, lue par le serveur dans `snapshot` (`fa
 - Pendant les courses, la notification touchée attend la fin du mode courses au lieu de proposer de le quitter.
 - Une autre feuille de recette ouverte se ferme avant l'ouverture, après 600 ms d'animation.
 - L'autorisation des notifications est demandée au premier rappel, si le système ne l'a jamais posée ; après un refus, rien n'est redemandé.
+
+### Plan Android pour #235
+
+1. Après #294, décoder les champs facultatifs du snapshot et conserver les copies complètes dans le cache du compte. Tester la lecture d’un ancien cache, le redémarrage hors ligne, la suppression du calendrier source et le changement de compte.
+2. Dans `RecipeBookIndex`, `RecipeBook` et `RecipeDetail`, reprendre les filtres, la recherche et les cœurs accessibles. Tester l’état vide, les variantes homonymes, le retrait depuis la copie, les conflits de révision et le refus du 201e favori sans bloquer le retrait.
+3. Proposer la lecture aux agents sur création de jeton et dans leur liste, désactivée par défaut. Après #293 et #294, ajouter la case à l’approbation et appeler `agent_favorites_set` uniquement après succès de l’appairage et consentement explicite. Signaler séparément un échec de cette seconde opération.
+4. Relier `RecipeProgress` au rappel silencieux à une heure et au réglage du compte. Tester le refus système, l’annulation pendant la programmation, la déconnexion et la préservation des minuteurs. Vérifier l’ouverture unique à froid et à chaud, en courses et après perte d’accès.

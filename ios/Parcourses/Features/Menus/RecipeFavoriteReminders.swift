@@ -94,6 +94,21 @@ nonisolated enum RecipeDestinationOutcome: Equatable, Sendable {
   }
 }
 
+nonisolated protocol RecipeReminderCenter: RecipeStepCenter {
+  func pendingIDs() async -> [String]
+  func deliveredIDs() async -> [String]
+}
+
+extension UNUserNotificationCenter: RecipeReminderCenter {
+  nonisolated func pendingIDs() async -> [String] {
+    await pendingNotificationRequests().map(\.identifier)
+  }
+
+  nonisolated func deliveredIDs() async -> [String] {
+    await deliveredNotifications().map(\.request.identifier)
+  }
+}
+
 /// Rappel après une recette (#235) : une heure après la dernière étape cochée sur cet appareil, une notification
 /// propose d'ajouter le plat aux favoris. Un seul par plat ; aucun si le plat est déjà en favori ou si le réglage est
 /// coupé. Retiré dès l'ajout aux favoris, la reprise de la préparation, la coupure du réglage ou la sortie du compte.
@@ -106,12 +121,26 @@ nonisolated enum RecipeDestinationOutcome: Equatable, Sendable {
   private static var scheduling: Set<UUID> = []
 
   static func isEnabled(_ defaults: UserDefaults = .standard) -> Bool {
-    defaults.object(forKey: enabledKey) as? Bool ?? true
+    defaults.object(forKey: enabledKey) as? Bool ?? enabledByDefault
   }
 
-  static func setEnabled(_ enabled: Bool, defaults: UserDefaults = .standard) async {
+  /// Actif par défaut. Pendant les tests UI (Debug, `PARCOURSES_TEST_STORE`), coupé sauf avec
+  /// `PARCOURSES_TEST_FAVORITE_REMINDER` : sa demande d'autorisation, posée à la fin d'une recette, était acceptée
+  /// d'office par XCTest, et l'autorisation restait aux tests suivants (minuteurs « notifications désactivées »).
+  nonisolated static var enabledByDefault: Bool {
+    #if DEBUG
+      let environment = ProcessInfo.processInfo.environment
+      if environment["PARCOURSES_TEST_STORE"] != nil { return environment["PARCOURSES_TEST_FAVORITE_REMINDER"] != nil }
+    #endif
+    return true
+  }
+
+  static func setEnabled(
+    _ enabled: Bool, defaults: UserDefaults = .standard,
+    center: any RecipeReminderCenter = UNUserNotificationCenter.current()
+  ) async {
     defaults.set(enabled, forKey: enabledKey)
-    if !enabled { await cancelAll() }
+    if !enabled { await cancelAll(center: center) }
   }
 
   nonisolated static func id(_ entryId: UUID) -> String { idPrefix + entryId.uuidString }
@@ -171,10 +200,11 @@ nonisolated enum RecipeDestinationOutcome: Equatable, Sendable {
   }
 
   /// Réglage coupé, déconnexion ou suppression du compte : plus aucun rappel, ni en attente ni affiché.
-  static func cancelAll(center: UNUserNotificationCenter = .current()) async {
-    let pending = await center.pendingNotificationRequests().map(\.identifier)
+  static func cancelAll(center: any RecipeReminderCenter = UNUserNotificationCenter.current()) async {
+    scheduling.removeAll()
+    let pending = await center.pendingIDs()
     center.removePendingNotificationRequests(withIdentifiers: pending.filter { $0.hasPrefix(idPrefix) })
-    let delivered = await center.deliveredNotifications().map(\.request.identifier)
+    let delivered = await center.deliveredIDs()
     center.removeDeliveredNotifications(withIdentifiers: delivered.filter { $0.hasPrefix(idPrefix) })
   }
 }

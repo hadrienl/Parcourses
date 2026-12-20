@@ -19,7 +19,14 @@ nonisolated protocol RecipeStepCenter: Sendable {
 
 extension UNUserNotificationCenter: RecipeStepCenter {
   nonisolated func authorizationStatus() async -> UNAuthorizationStatus {
-    await notificationSettings().authorizationStatus
+    #if DEBUG
+      // Le simulateur partagé peut déjà avoir autorisé les notifications lors d’un autre scénario.
+      let environment = ProcessInfo.processInfo.environment
+      if environment["PARCOURSES_TEST_STORE"] != nil, environment["PARCOURSES_TEST_NOTIFICATIONS_DENIED"] == "1" {
+        return .denied
+      }
+    #endif
+    return await notificationSettings().authorizationStatus
   }
 }
 

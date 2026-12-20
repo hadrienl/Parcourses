@@ -6,6 +6,7 @@ import os
 @testable import Parcourses
 
 /// Recettes favorites (#235) : instantané, carnet, rappel après la recette et destination des notifications.
+@Suite(.serialized)
 @MainActor
 struct RecipeFavoritesTests {
   private static let account = UUID()
@@ -199,6 +200,21 @@ struct RecipeFavoritesTests {
     #expect(center.added.isEmpty, "étape décochée pendant la programmation : pas de rappel")
   }
 
+  @Test func disablingCancelsPendingAndInFlightRemindersOnly() async {
+    let center = FakeFavoriteCenter(status: .authorized)
+    let defaults = Self.defaults()
+    center.onStatus = { @MainActor in
+      await RecipeFavoriteReminders.setEnabled(false, defaults: defaults, center: center)
+    }
+    await RecipeFavoriteReminders.schedule(
+      entry: Self.entry("Raclette"), accountId: Self.account, defaults: defaults, center: center)
+    center.onStatus = nil
+    #expect(!RecipeFavoriteReminders.isEnabled(defaults))
+    #expect(center.added.isEmpty)
+    #expect(center.removed == ["recipe-favorite.pending"])
+    #expect(center.deliveredRemoved == ["recipe-favorite.shown"])
+  }
+
   @Test func reminderIsSilent() {
     #expect(
       RecipeFavoriteReminders.request(entry: Self.entry("Raclette"), accountId: Self.account).content.sound == nil)
@@ -210,13 +226,14 @@ struct RecipeFavoritesTests {
 }
 
 /// Centre de notifications enregistreur : statut d'autorisation fixe, réponse à la demande choisie.
-nonisolated private final class FakeFavoriteCenter: RecipeStepCenter {
+nonisolated private final class FakeFavoriteCenter: RecipeReminderCenter {
   private struct State {
     var status: UNAuthorizationStatus
     var grants: Bool
     var requests = 0
     var added: [String] = []
     var removed: [String] = []
+    var deliveredRemoved: [String] = []
   }
   private let state: OSAllocatedUnfairLock<State>
 
@@ -253,5 +270,11 @@ nonisolated private final class FakeFavoriteCenter: RecipeStepCenter {
     state.withLock { $0.removed += identifiers }
   }
 
-  func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {}
+  var deliveredRemoved: [String] { state.withLock { $0.deliveredRemoved } }
+  func pendingIDs() async -> [String] { ["recipe-favorite.pending", "timer"] }
+  func deliveredIDs() async -> [String] { ["recipe-favorite.shown", "timer"] }
+
+  func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
+    state.withLock { $0.deliveredRemoved += identifiers }
+  }
 }
