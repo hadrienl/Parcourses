@@ -2,17 +2,17 @@
 // Approbation d'une connexion dans l'app (#158, lot 2) : la page ouvre un jumelage, montre QR, bouton et code court,
 // puis attend la décision. Aucune session ici : seuls les secrets de ce jumelage, gardés dans l'onglet.
 // Toute panne avant la prise en charge ramène au code e-mail (fonction pas encore déployée comprise).
-(() => {
+function createPairing(env) {
   const POLL_MS = 2000;
   const PREFIX = "parcourses.oauth.pairing.";
-  const q = (id) => document.getElementById(id);
-  const random = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
-    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const q = (id) => env.document.getElementById(id);
+  const random = () => btoa(String.fromCodePoint(...crypto.getRandomValues(new Uint8Array(32))))
+    .replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
   const EXPIRED = "Cette demande a expiré. Relancez la connexion depuis votre agent.";
 
   async function call(body) {
-    const { url, key } = PARCOURSES_OAUTH;
-    const response = await fetch(url + "/functions/v1/oauth-pairing", {
+    const { url, key } = env.PARCOURSES_OAUTH ?? PARCOURSES_OAUTH;
+    const response = await env.fetch(url + "/functions/v1/oauth-pairing", {
       method: "POST",
       headers: { apikey: key, "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -23,7 +23,7 @@
   }
   function stored(key) {
     try {
-      return JSON.parse(sessionStorage.getItem(key) || "null");
+      return JSON.parse(env.sessionStorage.getItem(key) || "null");
     } catch {
       return null;
     }
@@ -31,12 +31,12 @@
   function keep(key, value) {
     // Stockage indisponible : la mémoire de l'onglet suffit, sans survivre à un rechargement.
     try {
-      if (value) sessionStorage.setItem(key, JSON.stringify(value));
-      else sessionStorage.removeItem(key);
+      if (value) env.sessionStorage.setItem(key, JSON.stringify(value));
+      else env.sessionStorage.removeItem(key);
     } catch { /* rien */ }
   }
   function drawQR(container, text) {
-    const code = qrcode(0, "M");
+    const code = env.qrcode(0, "M");
     code.addData(text);
     code.make();
     const size = code.getModuleCount(), ns = "http://www.w3.org/2000/svg";
@@ -44,7 +44,7 @@
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) if (code.isDark(y, x)) path += `M${x} ${y}h1v1h-1z`;
     }
-    const svg = document.createElementNS(ns, "svg"), shape = document.createElementNS(ns, "path");
+    const svg = env.document.createElementNS(ns, "svg"), shape = env.document.createElementNS(ns, "path");
     svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", "QR code à scanner avec l’appareil photo de votre téléphone");
@@ -71,7 +71,7 @@
     const deadline = Date.now() + pairing.expires_in * 1000;
     const stop = () => {
       stopped = true;
-      clearTimeout(timer);
+      env.clearTimeout(timer);
     };
     const end = (message) => {
       stop();
@@ -81,7 +81,7 @@
       page.announce(message);
     };
     const link = `${pairing.claim_secret}.${pairing.code}`;
-    const phone = matchMedia("(pointer: coarse)").matches;
+    const phone = env.matchMedia("(pointer: coarse)").matches;
     q("pairing-open").href = "parcourses://oauth-pairing#" + link;
     q("pairing-open").hidden = !phone;
     q("pairing-qr").hidden = phone;
@@ -97,7 +97,7 @@
 
     q("pairing-copy").addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText(q("pairing-code").textContent);
+        await env.navigator.clipboard.writeText(q("pairing-code").textContent);
         page.announce("Code copié.");
       } catch {
         page.announce("Copie impossible : sélectionnez le code.");
@@ -156,10 +156,14 @@
         if (state === "pending") page.status("En attente de votre accord dans l’app.");
         q("pairing-email").hidden = state === "deciding";
       }
-      timer = setTimeout(poll, POLL_MS);
+      timer = env.setTimeout(poll, POLL_MS);
     };
-    timer = setTimeout(poll, POLL_MS);
+    timer = env.setTimeout(poll, POLL_MS);
   }
 
-  globalThis.ParcoursesPairing = { start };
-})();
+  return { start };
+}
+
+globalThis.ParcoursesPairing = {
+  start: (page, env = globalThis) => createPairing(env).start(page),
+};

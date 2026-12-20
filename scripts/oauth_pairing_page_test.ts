@@ -29,7 +29,7 @@ const element = (): El => {
   return el;
 };
 
-const source = await Deno.readTextFile(new URL("../site/oauth/pairing.js", import.meta.url));
+import "../site/oauth/pairing.js";
 
 async function open(answers: Record<string, unknown>[], phone = true) {
   const elements: Record<string, El> = {};
@@ -54,8 +54,9 @@ async function open(answers: Record<string, unknown>[], phone = true) {
     setTimeout: (fn: () => void) => setTimeout(fn, 1),
     clearTimeout,
   };
-  const target = {} as { ParcoursesPairing: { start(page: unknown): Promise<void> } };
-  new Function("globalThis", ...Object.keys(scope), source)(target, ...Object.values(scope));
+  const target = globalThis as typeof globalThis & {
+    ParcoursesPairing: { start(page: unknown, env: typeof scope): Promise<void> };
+  };
   await target.ParcoursesPairing.start({
     authorizationId: "a",
     enter() {},
@@ -65,7 +66,7 @@ async function open(answers: Record<string, unknown>[], phone = true) {
     status: (text: string) => status.push(text),
     announce() {},
     redirect: (url: string) => redirects.push(url),
-  });
+  }, scope);
   await new Promise((r) => setTimeout(r, 30));
   return { elements, calls, status, redirects, left: () => left };
 }

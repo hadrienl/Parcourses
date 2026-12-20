@@ -18,12 +18,12 @@ const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const CODE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 
 const b64url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_")
-    .replace(/=+$/, "");
+  btoa(String.fromCodePoint(...bytes)).replaceAll("+", "-").replaceAll("/", "_")
+    .replaceAll("=", "");
 const unb64url = (text: string) =>
   Uint8Array.from(
-    atob(text.replace(/-/g, "+").replace(/_/g, "/")),
-    (c) => c.charCodeAt(0),
+    atob(text.replaceAll("-", "+").replaceAll("_", "/")),
+    (c) => c.codePointAt(0)!,
   );
 const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -81,7 +81,8 @@ async function open(secret: string, id: string, sealed: string) {
 // Même destination que la demande : schéma, hôte, port et chemin ; HTTPS ou boucle locale seulement.
 export function matchesRedirect(value: unknown, expected: string) {
   try {
-    const url = new URL(String(value)), want = new URL(expected);
+    if (typeof value !== "string") return false;
+    const url = new URL(value), want = new URL(expected);
     const loopback = url.protocol === "http:" &&
       ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
     return (url.protocol === "https:" || loopback) &&
