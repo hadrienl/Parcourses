@@ -81,6 +81,12 @@
             <div id="calendars"></div>
           </fieldset>
 
+          <fieldset class="calendars favorites">
+            <legend>Recettes favorites</legend>
+            <p class="hint" id="favorites-hint">Facultatif, non coché par défaut. L’assistant pourra lire vos recettes favorites privées pour vous les proposer, tant qu’il garde l’accès à au moins un calendrier. Il ne pourra ni les modifier ni les retirer.</p>
+            <div class="calendar"><label><input id="read-favorites" type="checkbox" aria-describedby="favorites-hint"> Lire mes recettes favorites</label></div>
+          </fieldset>
+
           <p id="consent-error" class="alert" role="alert" hidden></p>
           <div class="actions">
             <button id="approve" class="btn primary" type="button">Autoriser les calendriers sélectionnés</button>
