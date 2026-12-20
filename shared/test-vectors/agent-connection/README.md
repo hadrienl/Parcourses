@@ -1,8 +1,8 @@
-# Vecteurs de la connexion d'un agent IA (#158, lot 1)
+# Vecteurs de la connexion d'un agent IA (#158, lots 1 et 3)
 
 « Agents autorisés → Connecter un agent » construit, à partir de l'adresse du serveur MCP (`menusEndpoint`), le lien
-pré-rempli de Claude et la commande Codex. Mêmes noms sur les deux plateformes : `AgentConnection.claudeURL`,
-`AgentConnection.codexCommand`. Référence TypeScript : `shared/reference/agent_connection.ts`.
+pré-rempli de Claude, la commande Codex OAuth et les configurations Codex par jeton. Mêmes noms sur les deux plateformes : `AgentConnection.claudeURL`,
+`AgentConnection.codexCommand`, `AgentConnection.codexTokenCommand`, `AgentConnection.codexTokenConfig`. Référence TypeScript : `shared/reference/agent_connection.ts`.
 
 Même format que `shared/test-vectors/recipe-progress/` : chaque fichier `NNN-*.json` décrit une fonction (`function`)
 et ses cas (`input` → `expected`) ; les tests des apps lisent **tous** les fichiers et échouent sur une fonction

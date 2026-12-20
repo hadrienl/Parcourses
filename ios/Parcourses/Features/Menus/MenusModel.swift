@@ -212,6 +212,16 @@ nonisolated struct MenuSnapshot: Codable {
     selected = snapshot.calendars.first?.id
   }
 
+  /// Lecture des agents, sans écraser l'intention idempotente d'une création de jeton en attente.
+  func loadGrants() async -> [[String: Any]]? {
+    guard let gateway else { return nil }
+    do {
+      let data = try await gateway.menusRequest(action: "agent_grants", arguments: Data("{}".utf8))
+      let result = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+      return result?["grants"] as? [[String: Any]]
+    } catch { return nil }
+  }
+
   @discardableResult func perform(_ action: String, _ arguments: [String: Any] = [:]) async -> [String: Any]? {
     guard !busy, let gateway else { return nil }
     busy = true
