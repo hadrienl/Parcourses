@@ -83,7 +83,7 @@ select is(menus.recipe_warnings('"pas une recette"'::jsonb),'[]'::jsonb,'Entrée
 select is(menus.recipe_error(:'good'::jsonb),null,'Recette valide : aucune erreur');
 select is(menus.recipe_error(:'bad'::jsonb),null,'Recette vague mais valide : aucune erreur, jamais de refus');
 select is(menus.recipe_error(jsonb_set(:'good'::jsonb,'{recipeIngredient,3,unitCode}','"cuillère"')),'invalid_recipe: recipeIngredient[3].unitCode','Unité inconnue nommée');
-select is(menus.recipe_error(jsonb_set(:'good'::jsonb,'{recipeInstructions,1,timeRequired}','"PT4M"')),'invalid_recipe: recipeInstructions[1].timeRequired','Champ inconnu nommé');
+select is(menus.recipe_error(jsonb_set(:'good'::jsonb,'{recipeInstructions,1,timeUnknown}','"PT4M"')),'invalid_recipe: recipeInstructions[1].timeUnknown','Champ inconnu nommé');
 select is(menus.recipe_error(jsonb_set(:'good'::jsonb,'{recipeIngredient,0,value}','0.0001')),'invalid_recipe: recipeIngredient[0].value','Quantité trop précise nommée');
 select is(menus.recipe_error('{}'::jsonb),'invalid_recipe: @context','Recette vide : premier champ manquant');
 select is(menus.recipe_error(jsonb_set(:'good'::jsonb,'{recipeYield,value}','4')),'invalid_recipe: recipeYield.value','Recette pour plusieurs personnes nommée');

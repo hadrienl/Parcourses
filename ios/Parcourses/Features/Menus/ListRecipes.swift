@@ -43,11 +43,12 @@ nonisolated struct ListRecipe: Decodable, Sendable {
       recipeInstructions: try fields.decodeIfPresent([MenuStep].self, forKey: .recipeInstructions) ?? [],
       prepTime: try? fields.decodeIfPresent(String.self, forKey: .prepTime),
       cookTime: try? fields.decodeIfPresent(String.self, forKey: .cookTime),
-      totalTime: try? fields.decodeIfPresent(String.self, forKey: .totalTime))
+      totalTime: try? fields.decodeIfPresent(String.self, forKey: .totalTime),
+      image: try? fields.decodeIfPresent(MenuImage.self, forKey: .image))
   }
 
   private enum RecipeKey: String, CodingKey {
-    case name, recipeIngredient, recipeInstructions, prepTime, cookTime, totalTime
+    case name, recipeIngredient, recipeInstructions, prepTime, cookTime, totalTime, image
   }
 }
 

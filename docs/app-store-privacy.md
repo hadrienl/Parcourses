@@ -52,7 +52,9 @@ personnalisation, ni marketing.
 ## Manifeste de confidentialité
 
 - **App** (`ios/Parcourses/PrivacyInfo.xcprivacy`) : les six types ci-dessus, sans suivi et sans domaine de suivi.
-  `UserDefaults` est déclaré avec la raison `CA92.1` (préférences et curseurs de synchro de l'app). Aucun changement
+  `UserDefaults` est déclaré avec la raison `CA92.1` (préférences et curseurs de synchro de l'app). Les dates des
+  fichiers sont déclarées avec la raison `C617.1` : le cache des photos de recettes (#182) lit et met à jour la date de
+  modification de ses fichiers, dans le conteneur de l'app, pour retirer les moins récemment vues. Aucun changement
   depuis 87.3 : 87.4 (partage) et 87.7 (liens universels) ne collectent pas de nouveau type. L'adresse d'une personne
   invitée relève d'`EmailAddress`, et les listes partagées d'`OtherUserContent`.
 - **Widgets** (`ios/ParcoursesWidgets/PrivacyInfo.xcprivacy`) : ils ne collectent rien et n'appellent aucune API à
@@ -104,3 +106,7 @@ les services externes.
 - Enregistrer la position : déclarer « Localisation », et revoir #9 §15.
 - Faire appeler une IA par l'app ou par le serveur (génération de recettes, par exemple) : ce serait un partage avec
   un tiers choisi par nous, à déclarer, avec un consentement dans l'app avant tout envoi (5.1.2(i)).
+
+## Photos privées de recettes (#182)
+
+À déclarer avant activation du service. Photos fournies par l’utilisateur ou son agent, liées au compte pour les fonctionnalités de l’app et partagées avec les proches autorisés. Aucun suivi publicitaire. Le serveur récupère les photos distantes, retire les métadonnées et stocke les variantes en privé. Les fichiers envoyés sont supprimés après traitement, les envois abandonnés après une heure et les variantes sept jours après la disparition du dernier rattachement.

@@ -1,3 +1,5 @@
+import { hasImage, prepare } from "../menu-images/prepare.ts";
+
 export interface Config {
   url: string;
   key: string;
@@ -23,6 +25,7 @@ export const serverInstructions = [
   "Étapes : une action par étape, dans l'ordre, que l'on suit devant les fourneaux sans autre source. Chaque étape dit quels ingrédients (avec leur nom de la liste), la taille de coupe, l'ustensile, le mode et l'intensité de cuisson (feu vif, four 180 °C chaleur tournante), la durée et le signe que c'est prêt. Pas de quantité en chiffres dans le texte, elle serait fausse une fois les parts appliquées : écrivez « tout le beurre », « la moitié du lait ». Mauvais : « Couper les ingrédients. », « Faire cuire. » Bon : « Faire dorer le bœuf haché dans une sauteuse à feu vif, 5 à 6 min, en l'émiettant à la spatule, jusqu'à ce qu'il n'y ait plus de rose. » Un geste simple de préparation peut rester court, sans durée ni signe : « Peler et hacher l'ail. »",
   "Assaisonnement : une recette salée dit, dans l'étape concernée, quand saler et poivrer, avec un repère qui reste juste quel que soit le nombre de parts : « une pincée de sel par personne », « tout le cumin », « la moitié du sel », « goûter, puis rectifier ». Même chose pour les épices, les herbes et l'eau de cuisson : « saler l'eau de cuisson avec tout le gros sel ». Tout sel, poivre ou épice employé dans une étape figure aussi dans les ingrédients, un par ligne (« sel » et « poivre » séparés, pour une portion, avec une unité admise : « sel » 1 GRM, « poivre » 0,5 GRM, « gros sel » 10 GRM, « cumin en poudre » 1 GRM) ; inversement, aucun assaisonnement listé ne manque dans les étapes. Si un ingrédient apporte déjà du sel (lardons, parmesan, bouillon cube, sauce soja), l'étape le dit et précise quoi faire : saler moins, goûter avant de rectifier, ou ne pas saler ; le poivre reste indiqué dans tous les cas. Mauvais : « Faire suer l'oignon jaune. » (sel oublié). Bon : « Faire suer l'oignon jaune dans le beurre à feu moyen avec une pincée de sel par personne, 5 min, jusqu'à ce qu'il soit translucide. »",
   "Temps (#225) : chaque recette donne prepTime (travail actif : éplucher, couper, assembler), cookTime (au feu ou au four ; « PT0M » sans cuisson) et totalTime, le temps avant de passer à table : préparation + cuisson + attentes (repos, marinade, levée, refroidissement, mise au frais). En durée ISO 8601, heures et minutes entières : « PT20M », « PT1H5M ». totalTime n'est jamais inférieur à prepTime + cookTime ; il le dépasse quand une attente allonge vraiment la recette. Une attente pendant une autre étape (5 min de repos pendant une cuisson) est déjà comptée : ne l'ajoutez pas. Un temps absent laisse la recette enregistrée avec un warning time_missing ; une forme invalide ou un total trop court est refusé.",
+  "Photos : donnez à chaque recette une photo du plat et une légende. Cherchez une adresse HTTPS directe, de préférence sous licence libre, jamais inventée. Pour un fichier local ou généré, utilisez image_upload_create, PUT du fichier sur upload_url avec le Content-Type annoncé, puis image_upload_complete et mettez son identifier dans image.identifier. Parcourses conserve la photo en privé. Ajoutez une photo de produit uniquement après ingredient_image_missing. En cas de refus, essayez une autre source via calendar_entry_update.",
   "Après une écriture, si la réponse contient des warnings, corrigez la recette avec calendar_entry_update, ou dites à l'utilisateur pourquoi vous la gardez. Un warning peut ne pas s'appliquer : n'allongez ni une durée ni une étape juste pour le faire disparaître. Les achats sont générés depuis l'app.",
 ].join("\n\n");
 export const writePrecision =
@@ -30,7 +33,7 @@ export const writePrecision =
 const ingredientNameDescription =
   "Produit tel qu'acheté, lisible seul dans la liste de courses : espèce + morceau, forme, variété ou conditionnement. Ex. « bœuf haché 5 % MG », « blanc de poulet », « tomates concassées en conserve ». Pas « bœuf », « poulet », « tomates ». Ni préparation, ni quantité. « sel », « poivre » et chaque épice : une ligne chacun, dès qu'une étape les emploie.";
 const stepTextDescription =
-  "Une action, suivie sans autre source : ingrédients (noms de la liste, sans chiffres), coupe, ustensile, feu ou four (°C), durée, signe que c'est prêt. Ex. « Faire dorer le bœuf haché à feu vif, 5 à 6 min, jusqu'à ce qu'il n'y ait plus de rose. » Pas « Faire cuire ». Un geste simple de préparation peut rester court : « Peler et hacher l'ail. » Dites aussi quand saler et poivrer, avec un repère juste quel que soit le nombre de parts (« une pincée de sel par personne », « goûter, puis rectifier ») ; si un ingrédient est déjà salé, saler moins, goûter avant ou ne pas saler, mais poivrer quand même ; idem pour épices, herbes et eau de cuisson.";
+  "Renseignez ingredientRefs et timeRequired quand ils s’appliquent. Une action, suivie sans autre source : ingrédients (noms de la liste, sans chiffres), coupe, ustensile, feu ou four (°C), durée, signe que c'est prêt. Ex. « Faire dorer le bœuf haché à feu vif, 5 à 6 min, jusqu'à ce qu'il n'y ait plus de rose. » Pas « Faire cuire ». Un geste simple de préparation peut rester court : « Peler et hacher l'ail. » Dites aussi quand saler et poivrer, avec un repère juste quel que soit le nombre de parts (« une pincée de sel par personne », « goûter, puis rectifier ») ; si un ingrédient est déjà salé, saler moins, goûter avant ou ne pas saler, mais poivrer quand même ; idem pour épices, herbes et eau de cuisson.";
 // Durée ISO 8601 en heures et minutes entières, au plus 100 h (contrôlée par menus.recipe_minutes). Les trois temps
 // sont attendus mais hors de `required` : un client qui valide le schéma refuserait la recette, alors que le serveur
 // l'enregistre avec un warning time_missing (décision #225).
@@ -38,6 +41,28 @@ const duration = (description: string) => ({
   type: "string",
   pattern: "^PT([0-9]+H)?([0-9]+M)?$",
   description: `Attendu. ${description}`,
+});
+const image = (description: string) => ({
+  type: "object",
+  description,
+  additionalProperties: false,
+  required: ["@type"],
+  oneOf: [{ required: ["contentUrl"] }, { required: ["identifier"] }],
+  properties: {
+    "@type": { const: "ImageObject" },
+    contentUrl: {
+      type: "string",
+      maxLength: 2000,
+      pattern: "^https://",
+      description:
+        "Fichier JPEG, PNG ou WebP direct, pas une page ni une miniature de moteur de recherche.",
+    },
+    identifier: { type: "string", pattern: "^sha256:[0-9a-f]{64}$" },
+    caption: { type: "string", maxLength: 200 },
+    creditText: { type: "string", maxLength: 253 },
+    width: { type: "integer" },
+    height: { type: "integer" },
+  },
 });
 export const recipeSchema = {
   type: "object",
@@ -53,6 +78,9 @@ export const recipeSchema = {
   properties: {
     "@context": { const: "https://schema.org" },
     "@type": { const: "Recipe" },
+    image: image(
+      "Photo du plat, adresse trouvée par recherche ou identifier obtenu par image_upload_complete. Décrivez le plat dans caption.",
+    ),
     name: { type: "string", minLength: 1, maxLength: 200 },
     description: { type: "string", maxLength: 3000 },
     prepTime: duration(
@@ -86,6 +114,9 @@ export const recipeSchema = {
         required: ["@type", "name", "value", "unitCode"],
         properties: {
           "@type": { const: "PropertyValue" },
+          image: image(
+            "Photo du produit à acheter si ingredient_image_missing.",
+          ),
           name: {
             type: "string",
             minLength: 1,
@@ -114,6 +145,19 @@ export const recipeSchema = {
         required: ["@type", "text"],
         properties: {
           "@type": { const: "HowToStep" },
+          image: image("Photo facultative du geste ou du résultat."),
+          timeRequired: {
+            ...duration(""),
+            description:
+              "Durée de cette étape si applicable, par exemple PT6M. Pour une plage, donnez le maximum.",
+          },
+          ingredientRefs: {
+            type: "array",
+            uniqueItems: true,
+            items: { type: "integer", minimum: 0 },
+            description:
+              "Indices des ingrédients utilisés dans cette étape, à partir de zéro dans recipeIngredient.",
+          },
           text: {
             type: "string",
             minLength: 1,
@@ -196,6 +240,30 @@ const tools = [
     "entry_delete",
     false,
   ],
+  [
+    "image_upload_create",
+    "Obtenir une adresse PUT à usage unique (10 min) pour une photo JPEG, PNG ou WebP de 10 Mio au plus.",
+    {
+      ...mutation,
+      content_type: { enum: ["image/jpeg", "image/png", "image/webp"] },
+      bytes: { type: "integer", minimum: 1, maximum: 10485760 },
+    },
+    ["calendar_id", "request_id", "content_type", "bytes"],
+    "image_upload_create",
+    false,
+  ],
+  [
+    "image_upload_complete",
+    "Valider la photo et obtenir son identifier ou le motif du refus.",
+    {
+      ...mutation,
+      upload_id: uuid,
+      caption: { type: "string", maxLength: 200 },
+    },
+    ["calendar_id", "request_id", "upload_id"],
+    "image_upload_complete",
+    false,
+  ],
 ] as const;
 type ToolName = (typeof tools)[number][0];
 /**
@@ -208,6 +276,8 @@ export const toolMeta: Record<
   ToolName,
   { title: string; destructive: boolean }
 > = {
+  image_upload_create: { title: "Préparer un envoi", destructive: false },
+  image_upload_complete: { title: "Valider une photo", destructive: false },
   calendars_list: { title: "Lister les calendriers", destructive: false },
   calendar_entries_list: {
     title: "Lire les menus d'une période",
@@ -285,6 +355,11 @@ export async function handleMcp(
   if (!authorization?.match(/^Bearer [^\s]+$/i)) {
     return json({ error: "authentication_required" }, 401, challenge);
   }
+  const personalToken = authorization.slice(7).startsWith("pcs_");
+  const invalidToken = () =>
+    json({ error: "invalid_token" }, 401, {
+      "WWW-Authenticate": 'Bearer error="invalid_token"',
+    });
   if (Number(request.headers.get("Content-Length") ?? 0) > 160000) {
     return json({ error: "request_too_large" }, 413);
   }
@@ -313,20 +388,28 @@ export async function handleMcp(
     json({ jsonrpc: "2.0", id, error: { code, message } });
   // La vérification est faite même pour initialize/tools/list, sans faire confiance à un JWT décodé.
   const rpc = async (action: string, args: unknown) => {
-    const response = await http(config.url + "/rest/v1/rpc/menus_execute", {
+    const rpcName = personalToken ? "menus_token_execute" : "menus_execute";
+    const response = await http(config.url + "/rest/v1/rpc/" + rpcName, {
       method: "POST",
       headers: {
         apikey: config.key,
-        Authorization: authorization,
+        ...(personalToken ? {} : { Authorization: authorization }),
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ p_action: action, p_args: args }),
+      body: JSON.stringify({
+        p_action: action,
+        p_args: args,
+        ...(personalToken ? { p_token: authorization.slice(7) } : {}),
+      }),
     });
     return { response, data: await response.json() };
   };
   try {
     const identity = await rpc("calendars_list", {});
     if (!identity.response.ok) {
+      if (personalToken && identity.data.message === "invalid_token") {
+        return invalidToken();
+      }
       return json(
         { error: "access_denied" },
         identity.response.status === 401 ? 401 : 403,
@@ -375,7 +458,8 @@ export async function handleMcp(
               readOnlyHint: readOnly,
               destructiveHint: toolMeta[name].destructive,
               idempotentHint: true,
-              openWorldHint: false,
+              openWorldHint: name === "calendar_entry_create" ||
+                name === "calendar_entry_update",
             },
           })),
         },
@@ -396,9 +480,51 @@ export async function handleMcp(
       tool[3].some((key) => !(key in args)) ||
       Object.keys(args).some((key) => !(key in tool[2]))
     ) return error(-32602, "Missing or unknown argument");
+    const images = async () => {
+      const response = await http(config.url + "/functions/v1/menu-images", {
+        method: "POST",
+        headers: {
+          apikey: config.key,
+          Authorization: authorization,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(
+          tool[4].startsWith("image_") ? { ...args, action: tool[4] } : {
+            action: tool[4],
+            calendar_id: args.calendar_id,
+            request_id: args.request_id,
+            args,
+          },
+        ),
+      });
+      const data = await response.json();
+      if (data.error) {
+        return {
+          response: new Response(null, { status: 400 }),
+          data: { message: data.error, code: data.code ?? data.error },
+        };
+      }
+      return { response, data };
+    };
+    const write = ["entry_create", "entry_update"].includes(tool[4]) &&
+      args.recipe;
+    // Seules les recettes illustrées et les outils image_* dépendent de menu-images. Une recette sans image
+    // garde le chemin RPC historique ; les rappels de photo manquante sont calculés ici, sans réseau.
     const { response, data } = tool[4] === "calendars_list"
       ? identity
+      : tool[4].startsWith("image_") || (write && hasImage(args.recipe))
+      ? await images()
       : await rpc(tool[4], args);
+    if (personalToken && !response.ok && data.message === "invalid_token") {
+      return invalidToken();
+    }
+    if (write && response.ok && !hasImage(args.recipe) && data) {
+      const { warnings } = await prepare(
+        structuredClone(args.recipe) as Parameters<typeof prepare>[0],
+        () => Promise.reject(new Error("no_image")),
+      ).catch(() => ({ warnings: [] }));
+      data.warnings = [...(data.warnings ?? []), ...warnings];
+    }
     const payload = response.ok ? data : {
       error: data.message ?? "operation_failed",
       code: data.code ?? "unknown",

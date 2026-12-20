@@ -11,12 +11,18 @@ import {
   writePrecision,
 } from "./protocol.ts";
 const config = { url: "https://test.supabase.co", key: "test-public" };
-const call = (body: unknown, token = true) =>
+const call = (body: unknown, token: boolean | string = true) =>
   new Request("https://test.supabase.co/functions/v1/menus-mcp", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: "Bearer test-token" } : {}),
+      ...(token
+        ? {
+          Authorization: `Bearer ${
+            typeof token === "string" ? token : "test-token"
+          }`,
+        }
+        : {}),
     },
     body: JSON.stringify(body),
   });
@@ -282,8 +288,14 @@ Deno.test("Écriture : warnings transmis tels quels, en contenu structuré et en
   );
   const data = (await r.json()).result;
   assertEquals(data.isError, undefined);
-  assertEquals(data.structuredContent.warnings, warnings);
-  assertEquals(JSON.parse(data.content[0].text).warnings, warnings);
+  // Ceux de la base d'abord, tels quels, puis le rappel de photo du plat (#182), calculé sans réseau.
+  const expected = [...warnings, {
+    path: "image",
+    code: "recipe_image_missing",
+    message: "Ajoutez une photo du plat dans image.contentUrl.",
+  }];
+  assertEquals(data.structuredContent.warnings, expected);
+  assertEquals(JSON.parse(data.content[0].text).warnings, expected);
 });
 Deno.test("Recette refusée : le champ fautif arrive à l'agent", async () => {
   const r = await handleMcp(
@@ -338,6 +350,8 @@ Deno.test("Outils : titre et annotations déclarés pour chacun", async () => {
     ["calendar_entry_create", "Ajouter un plat", false, false],
     ["calendar_entry_update", "Modifier un plat", false, true],
     ["calendar_entry_delete", "Supprimer un plat", false, true],
+    ["image_upload_create", "Préparer un envoi", false, false],
+    ["image_upload_complete", "Valider une photo", false, false],
   ];
   assertEquals(tools.map((t) => t.name), expected.map(([name]) => name));
   for (const [name, title, readOnly, destructive] of expected) {
@@ -348,7 +362,8 @@ Deno.test("Outils : titre et annotations déclarés pour chacun", async () => {
       readOnlyHint: readOnly,
       destructiveHint: destructive,
       idempotentHint: true,
-      openWorldHint: false,
+      openWorldHint: name === "calendar_entry_create" ||
+        name === "calendar_entry_update",
     }, name);
   }
 });
@@ -363,4 +378,138 @@ Deno.test("Initialisation : serveur nommé Parcourses", async () => {
     title: "Parcourses",
     version: "1.1.0",
   });
+});
+
+// Relecture #288 (P0) : une écriture sans image garde le chemin RPC historique, sans menu-images.
+const plainRecipe = {
+  "@context": "https://schema.org",
+  "@type": "Recipe",
+  name: "Salade",
+  recipeYield: { "@type": "QuantitativeValue", value: 1, unitText: "portion" },
+  recipeIngredient: [{
+    "@type": "PropertyValue",
+    name: "xyzzy",
+    value: 1,
+    unitCode: "C62",
+  }],
+  recipeInstructions: [{ "@type": "HowToStep", text: "Servir le xyzzy." }],
+};
+const writeCall = (recipe: unknown) =>
+  call({
+    jsonrpc: "2.0",
+    id: 9,
+    method: "tools/call",
+    params: {
+      name: "calendar_entry_create",
+      arguments: {
+        calendar_id: "c",
+        request_id: "r",
+        date: "2026-12-19",
+        recipe,
+      },
+    },
+  });
+Deno.test("Recette sans image : menus_execute direct, rappels de photo ajoutés localement", async () => {
+  const urls: string[] = [];
+  const http: typeof fetch = (input, init) => {
+    urls.push(String(input));
+    const args = JSON.parse(String(init?.body));
+    return Promise.resolve(Response.json(
+      args.p_action === "calendars_list"
+        ? { calendars: [] }
+        : { id: "e", warnings: [{ code: "time_missing" }] },
+    ));
+  };
+  const r = await handleMcp(writeCall(plainRecipe), config, http);
+  const data = await r.json();
+  assertEquals(
+    urls.every((u) => u.endsWith("/rest/v1/rpc/menus_execute")),
+    true,
+  );
+  const codes = data.result.structuredContent.warnings.map((
+    w: { code: string },
+  ) => w.code);
+  assertEquals(codes, [
+    "time_missing",
+    "recipe_image_missing",
+    "ingredient_image_missing",
+  ]);
+});
+Deno.test("Recette illustrée : menu-images, code métier de la base conservé", async () => {
+  const urls: string[] = [];
+  const http: typeof fetch = (input, init) => {
+    urls.push(String(input));
+    const args = JSON.parse(String(init?.body));
+    return Promise.resolve(Response.json(
+      String(input).endsWith("/menu-images")
+        ? { error: "entry_not_found", code: "P0002" }
+        : args.p_action === "calendars_list"
+        ? { calendars: [] }
+        : {},
+    ));
+  };
+  const r = await handleMcp(
+    writeCall({
+      ...plainRecipe,
+      image: {
+        "@type": "ImageObject",
+        contentUrl: "https://example.org/a.jpg",
+      },
+    }),
+    config,
+    http,
+  );
+  const data = await r.json();
+  assertEquals(urls.at(-1), config.url + "/functions/v1/menu-images");
+  assertEquals(data.result.isError, true);
+  assertEquals(JSON.parse(data.result.content[0].text), {
+    error: "entry_not_found",
+    code: "P0002",
+  });
+});
+
+Deno.test("Jeton personnel : RPC anonyme, secret transmis dans le corps", async () => {
+  const token = "pcs_" + "a".repeat(43);
+  const actions: string[] = [];
+  const response = await handleMcp(
+    call({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "calendar_entry_get",
+        arguments: { calendar_id: "cal", id: "entry" },
+      },
+    }, token),
+    config,
+    (input, init) => {
+      assertEquals(input, config.url + "/rest/v1/rpc/menus_token_execute");
+      const headers = new Headers(init?.headers);
+      assertEquals(headers.get("Authorization"), null);
+      assertEquals(headers.get("apikey"), config.key);
+      const args = JSON.parse(String(init?.body));
+      assertEquals(args.p_token, token);
+      actions.push(args.p_action);
+      return Promise.resolve(Response.json({}));
+    },
+  );
+  assertEquals(response.status, 200);
+  assertEquals(actions, ["calendars_list", "entry_get"]);
+  assert(!(await response.text()).includes(token));
+});
+Deno.test("Jeton personnel refusé : challenge Bearer sans découverte OAuth", async () => {
+  const response = await handleMcp(
+    call({ jsonrpc: "2.0", id: 1, method: "initialize" }, "pcs_invalid"),
+    config,
+    () =>
+      Promise.resolve(
+        Response.json({ message: "invalid_token" }, { status: 401 }),
+      ),
+  );
+  assertEquals(response.status, 401);
+  assertEquals(
+    response.headers.get("WWW-Authenticate"),
+    'Bearer error="invalid_token"',
+  );
+  assertEquals(await response.json(), { error: "invalid_token" });
 });

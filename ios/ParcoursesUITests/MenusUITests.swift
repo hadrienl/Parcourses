@@ -169,6 +169,41 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.buttons["agentsClaudeOpen"].waitForExistence(timeout: 15))
   }
 
+  @MainActor
+  func testCodexPersonalToken() {
+    let app = launchWithMenus("token")
+    openTab("Menus", in: app)
+    let actions = app.buttons["Actions du calendrier"]
+    XCTAssertTrue(actions.waitForExistence(timeout: 15))
+    actions.tap()
+    app.buttons["Agents autorisés"].tap()
+    app.buttons["agentsConnectCodex"].tap()
+    app.buttons["agentsCreateToken"].tap()
+    let submit = app.buttons["agentsTokenSubmit"]
+    reveal(submit, in: app)
+    XCTAssertTrue(submit.isEnabled)
+    submit.tap()
+    XCTAssertTrue(app.navigationBars["Jeton créé"].waitForExistence(timeout: 15))
+    let copy = app.buttons["Copier le jeton"]
+    XCTAssertTrue(copy.exists)
+    copy.tap()
+    XCTAssertTrue(app.staticTexts["Copié pour 10 minutes"].waitForExistence(timeout: 15))
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    XCTAssertTrue(app.buttons["agentsCreateToken"].waitForExistence(timeout: 15))
+    app.buttons["agentsCreateToken"].tap()
+    XCTAssertTrue(app.buttons["agentsTokenSubmit"].waitForExistence(timeout: 15))
+    XCTAssertFalse(app.buttons["Copier le jeton"].exists)
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    let hint = app.staticTexts["Jeton pcs_aaaa…"]
+    reveal(hint, in: app)
+    XCTAssertTrue(hint.exists)
+    let revoke = app.buttons["Révoquer"]
+    reveal(revoke, in: app)
+    revoke.tap()
+    XCTAssertTrue(app.buttons["Actions du calendrier"].waitForExistence(timeout: 15))
+  }
+
   /// Carnet de recettes (#202, lot 3, PR C), onglet Recettes (#212) : filtre « Toutes », libellé lu d'une carte,
   /// recherche par ingrédient, appui qui ouvre la recette par-dessus le carnet.
   @MainActor

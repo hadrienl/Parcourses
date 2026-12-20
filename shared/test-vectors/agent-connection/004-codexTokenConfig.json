@@ -1,0 +1,24 @@
+{
+  "id": "004-codexTokenConfig",
+  "function": "codexTokenConfig",
+  "description": "Configuration Codex avec un jeton personnel.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "adresse locale",
+      "input": {
+        "endpoint": "http://127.0.0.1:54321/functions/v1/menus-mcp",
+        "token": "pcs_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": "[mcp_servers.parcourses]\nurl = \"http://127.0.0.1:54321/functions/v1/menus-mcp\"\nhttp_headers = { Authorization = \"Bearer pcs_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" }"
+    },
+    {
+      "name": "adresse avec requête",
+      "input": {
+        "endpoint": "https://exemple.fr/mcp?a=1&b=été 2",
+        "token": "pcs_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "expected": "[mcp_servers.parcourses]\nurl = \"https://exemple.fr/mcp?a=1&b=été 2\"\nhttp_headers = { Authorization = \"Bearer pcs_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\" }"
+    }
+  ]
+}

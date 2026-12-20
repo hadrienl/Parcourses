@@ -3,10 +3,22 @@ import SwiftUI
 /// Point d'entrée de l'app.
 @main
 struct ParcoursesApp: App {
-  @State private var app = AppModel()
+  @State private var runtime: AppModel?
+
+  /// Lu une fois au lancement : la démonstration (#182, Debug) ne change pas pendant que l'app tourne.
+  private static let illustratedDemo: Bool = {
+    #if DEBUG
+      IllustratedDemoSwitch.isActive
+    #else
+      false
+    #endif
+  }()
   @Environment(\.scenePhase) private var scenePhase
 
   init() {
+    _runtime = State(initialValue: Self.illustratedDemo ? nil : AppModel())
+    // La démo n'ouvre ni le magasin de données ni la session de l'utilisateur.
+    guard !Self.illustratedDemo else { return }
     // Astuces TipKit (#110), avant le premier écran.
     ParcoursesTips.configure()
     RecipeStepNotifications.shared.install()
@@ -18,20 +30,18 @@ struct ParcoursesApp: App {
 
   var body: some Scene {
     WindowGroup {
-      switch app.environment {
-      case .success(let environment):
-        content(environment)
-          // Teinte de l'app : l'accent du ticket (8:1 sur le papier en clair), avec sa variante Contraste augmenté.
-          // Posée à la racine pour que les feuilles et le plein écran en héritent ; l'asset AccentColor (mêmes
-          // valeurs, sans la variante Contraste augmenté) sert aux contrôles système hors de cette hiérarchie (alertes).
-          .tint(Palette.accent)
-          // Tests UI : apparence et réglages d'affichage forcés (Debug seulement).
-          .uiTestOverrides()
-      case .failure(let error):
-        StoreFailureView(error: error)
-      }
+      #if DEBUG
+        if Self.illustratedDemo {
+          IllustratedRecipeDemo()
+        } else {
+          applicationContent
+        }
+      #else
+        applicationContent
+      #endif
     }
     .onChange(of: scenePhase) { _, phase in
+      guard let app = runtime else { return }
       switch phase {
       case .active:
         app.sync?.foreground()
@@ -58,8 +68,25 @@ struct ParcoursesApp: App {
     }
   }
 
+  @ViewBuilder private var applicationContent: some View {
+    if let app = runtime {
+      switch app.environment {
+      case .success(let environment):
+        content(environment, app: app)
+          // Teinte de l'app : l'accent du ticket (8:1 sur le papier en clair), avec sa variante Contraste augmenté.
+          // Posée à la racine pour que les feuilles et le plein écran en héritent ; l'asset AccentColor (mêmes
+          // valeurs, sans la variante Contraste augmenté) sert aux contrôles système hors de cette hiérarchie (alertes).
+          .tint(Palette.accent)
+          // Tests UI : apparence et réglages d'affichage forcés (Debug seulement).
+          .uiTestOverrides()
+      case .failure(let error):
+        StoreFailureView(error: error)
+      }
+    }
+  }
+
   /// Suppression interrompue par un arrêt de l'app : elle reprend avant tout, sans synchronisation ni connexion.
-  @ViewBuilder private func content(_ environment: AppEnvironment) -> some View {
+  @ViewBuilder private func content(_ environment: AppEnvironment, app: AppModel) -> some View {
     if app.isResumingDeletion, let deletion = app.deletion {
       AccountDeletionResumeView(deletion: deletion) {
         app.endDeletionResume()
@@ -97,7 +124,7 @@ struct ParcoursesApp: App {
 
 extension ParcoursesApp {
   private func refreshInBackground() async {
-    guard let sync = app.sync else { return }
+    guard let sync = runtime?.sync else { return }
     // Une seule tâche planifiée à la fois : la suivante se demande ici.
     SyncRuntime.scheduleBackgroundRefresh()
     await sync.backgroundRefresh()

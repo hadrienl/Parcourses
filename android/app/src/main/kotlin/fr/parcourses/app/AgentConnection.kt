@@ -1,5 +1,7 @@
 package fr.parcourses.app
 
+import kotlinx.serialization.json.JsonPrimitive
+
 /** Agent IA à connecter depuis « Agents autorisés » (#158, lot 1). Mêmes noms sur iOS. */
 enum class AgentClient(
     val title: String,
@@ -27,6 +29,20 @@ object AgentConnection {
 
     /** `codex mcp add` détecte OAuth et lance la connexion aussitôt (codex-cli 0.177.4) : une seule commande. */
     fun codexCommand(endpoint: String): String = "codex mcp add parcourses --url " + shellWord(endpoint)
+
+    fun codexTokenCommand(
+        endpoint: String,
+        token: String,
+    ): String =
+        "export PARCOURSES_TOKEN=" + shellWord(token) + "\n" + codexCommand(endpoint) +
+            " --bearer-token-env-var PARCOURSES_TOKEN"
+
+    fun codexTokenConfig(
+        endpoint: String,
+        token: String,
+    ): String =
+        "[mcp_servers.parcourses]\nurl = " + JsonPrimitive(endpoint) +
+            "\nhttp_headers = { Authorization = " + JsonPrimitive("Bearer " + token) + " }"
 
     /** Encodage strict RFC 3986 : seuls `A–Z a–z 0–9 - . _ ~` restent en clair, octets UTF-8 en `%XX` majuscules. */
     fun percentEncode(value: String): String =

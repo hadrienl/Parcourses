@@ -128,6 +128,21 @@ actor SupabaseGateway: RemoteGateway {
     try await mapped { try self.store.set(Data(id.uuidString.utf8), forKey: Self.lastAccountKey) }
   }
 
+  func menuImageData(path: String, account: UUID) async throws -> Data {
+    guard try await existingSessionUser() == account else { throw RemoteError.unauthorized }
+    let token = try await client.auth.session.accessToken
+    let url = restURL.deletingLastPathComponent().deletingLastPathComponent()
+      .appending(path: "storage/v1/object/authenticated/menu-images/" + path)
+    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+    request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+    request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+    let (data, response) = try await URLSession.shared.data(for: request)
+    guard let http = response as? HTTPURLResponse else { throw RemoteError.unexpected }
+    if [401, 403, 404].contains(http.statusCode) { throw RemoteError.forbidden }
+    guard http.statusCode == 200 else { throw RemoteError.unexpected }
+    return data
+  }
+
   func menusEndpoint() async -> URL? {
     restURL.deletingLastPathComponent().deletingLastPathComponent().appending(path: "functions/v1/menus-mcp")
   }

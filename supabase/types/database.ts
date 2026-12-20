@@ -396,11 +396,20 @@ isOneToOne: false
 "list_sharing":
 { Args: { "p_list_id": string }; Returns: Json
                            },
+"menu_image_access":
+{ Args: { "cal": string }; Returns: Json
+                           },
+"menu_image_service":
+{ Args: { "op": string,"p": Json }; Returns: Json
+                           },
 "menus_access_token_hook":
 { Args: { "event": Json }; Returns: Json
                            },
 "menus_execute":
 { Args: { "p_action": string,"p_args"?: Json }; Returns: Json
+                           },
+"menus_token_execute":
+{ Args: { "p_action": string,"p_args"?: Json,"p_token": string }; Returns: Json
                            },
 "moderation_digest":
 { Args: { "p_limit"?: number }; Returns: Json

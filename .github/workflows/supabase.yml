@@ -117,7 +117,8 @@ jobs:
       - name: Démarrage
         # Mailpit et Realtime restent démarrés : les tests de bout en bout de #87 y lisent les codes de connexion et y
         # reçoivent les signaux du partage. L'Edge Function send-invitation est lancée par le test avec Deno.
-        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,storage-api,supavisor
+        # Storage initialise les buckets et les politiques de lecture des images privées (#182).
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
 
       - name: Migrations et seeds depuis zéro
         run: supabase db reset

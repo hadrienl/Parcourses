@@ -14,7 +14,13 @@ struct RecipeHeader: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.s) {
-      if !typeSize.isAccessibilitySize { band }
+      if entry.recipe.image != nil {
+        MenuImageView(photo: entry.recipe.image, variant: .full, label: entry.recipe.name) {
+          if !typeSize.isAccessibilitySize { band }
+        }
+      } else if !typeSize.isAccessibilitySize {
+        band
+      }
       Text(entry.recipe.name)
         .font(Kitchen.Font.recipeTitle)
         .foregroundStyle(Kitchen.ink)

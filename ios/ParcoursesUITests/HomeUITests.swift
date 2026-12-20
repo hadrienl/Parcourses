@@ -42,7 +42,8 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     XCTAssertTrue(recipe.switches["recipe.ingredient.0"].waitForExistence(timeout: 15))
     // Pendant la recette, la feuille couvre la barre d'onglets.
     XCTAssertFalse(tabButton("Menus", in: app).isHittable)
-    recipe.swipeDown(velocity: .fast)
+    // Fermée d'un glissement, depuis sa barre, une fois ouverte (#284).
+    swipeSheetDown(app.navigationBars["Spaghetti bolognaise"], in: app)
     XCTAssertTrue(recipe.waitForNonExistence(timeout: 15))
     XCTAssertTrue(tabButton("Menus", in: app).isSelected)
     let day = app.descendants(matching: .any)["menuDayHeader"]
