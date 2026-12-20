@@ -100,6 +100,42 @@ Deno.test("CRUD : paramètres transmis sans clé privilégiée et erreur métier
   );
   assertEquals(seen, ["calendars_list", "entry_delete"]);
 });
+// #235 : lecture des favoris sans argument, refus transmis tel quel à l'agent.
+Deno.test("Favoris : action favorites_list, refus sans consentement conservé", async () => {
+  const seen: { action: string; args: unknown }[] = [];
+  const http: typeof fetch = (_input, init) => {
+    const body = JSON.parse(String(init?.body));
+    seen.push({ action: body.p_action, args: body.p_args });
+    return Promise.resolve(
+      body.p_action === "calendars_list"
+        ? Response.json({ calendars: [] })
+        : Response.json({
+          message: "favorites_access_denied",
+          code: "42501",
+        }, { status: 403 }),
+    );
+  };
+  const r = await handleMcp(
+    call({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: { name: "recipe_favorites_list", arguments: {} },
+    }),
+    config,
+    http,
+  );
+  const data = await r.json();
+  assertEquals(data.result.isError, true);
+  assertEquals(
+    JSON.parse(data.result.content[0].text).error,
+    "favorites_access_denied",
+  );
+  assertEquals(seen, [
+    { action: "calendars_list", args: {} },
+    { action: "favorites_list", args: {} },
+  ]);
+});
 Deno.test("Argument inconnu : pas d’écriture envoyée à la base", async () => {
   let calls = 0;
   const r = await handleMcp(
@@ -346,6 +382,8 @@ Deno.test("Outils : titre et annotations déclarés pour chacun", async () => {
   const expected: [string, string, boolean, boolean][] = [
     ["calendars_list", "Lister les calendriers", true, false],
     ["calendar_entries_list", "Lire les menus d'une période", true, false],
+    ["recipe_favorites_list", "Lire mes favoris", true, false],
+    ["recipe_favorite_get", "Lire un favori", true, false],
     ["calendar_entry_get", "Lire une recette", true, false],
     ["calendar_entry_create", "Ajouter un plat", false, false],
     ["calendar_entry_update", "Modifier un plat", false, true],
