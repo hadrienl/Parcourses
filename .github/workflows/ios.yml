@@ -165,6 +165,8 @@ jobs:
     # audits à chaque PR, et ceux d'iOS 18 tournent après chaque fusion sur main, la nuit et à la demande
     # (workflow_dispatch).
     runs-on: ${{ matrix.runner }}
+    env:
+      IOS_VERSION: ${{ matrix.ios }}
     strategy:
       fail-fast: false
       matrix:
@@ -250,7 +252,10 @@ jobs:
         # Borne un démarrage de simulateur bloqué (bootstatus attend sans limite).
         timeout-minutes: 130
         run: |
-          udid=$(scripts/simulator.sh "${{ matrix.ios }}")
+          udid=$(scripts/simulator.sh "$IOS_VERSION")
+          # Le diagnostic doit retrouver le simulateur et le début du relevé même si les tests échouent.
+          echo "$udid" > "$RUNNER_TEMP/simulator-udid"
+          date -u '+%Y-%m-%d %H:%M:%S' > "$RUNNER_TEMP/simulator-start"
           xcrun simctl list devices | grep "$udid"
           # Relevé de charge (#79) : les processus les plus gourmands toutes les 30 s, affiché en cas d'échec.
           (while true; do date -u +%FT%TZ; top -l 2 -s 1 -o cpu -n 12 -stats pid,cpu,mem,command | tail -13; sleep 30; done) \
@@ -268,11 +273,15 @@ jobs:
           # Failed »), et toute la suite a tourné 1,6 fois plus lentement. Il démarre donc après la compilation.
           # Fin du démarrage notée dans un fichier : la tâche de fond ne peut pas rendre de variable.
           boot() { xcrun simctl boot "$udid" || true; date +%s > "$RUNNER_TEMP/booted"; }
-          if [[ "${{ matrix.ios }}" != 18 ]]; then (sleep 30; boot) & booting=$!; fi
+          if [[ "$IOS_VERSION" != 18 ]]; then (sleep 30; boot) & booting=$!; fi
           xcodebuild build-for-testing -project Parcourses.xcodeproj -scheme Parcourses \
             -destination "id=$udid" -derivedDataPath DerivedData
-          if [[ "${{ matrix.ios }}" == 18 ]]; then boot; else wait "$booting"; fi
+          if [[ "$IOS_VERSION" == 18 ]]; then boot; else wait "$booting"; fi
           xcrun simctl bootstatus "$udid" -b
+          # #256 : sur le dernier iOS, alléger la préparation de la galerie des fonds d'écran de PosterBoard.
+          if [[ "$IOS_VERSION" != 18 ]]; then
+            scripts/posterboard-keynote.sh "$udid"
+          fi
           settle=$((240 - ($(date +%s) - $(cat "$RUNNER_TEMP/booted"))))
           if ((settle > 0)); then echo "Simulateur démarré depuis peu : $settle s d'attente"; sleep "$settle"; fi
           # Lancement à blanc (#192) : sur un simulateur neuf, le tout premier lancement de l'app dépassait le délai
@@ -290,7 +299,7 @@ jobs:
           # Animations de l'app coupées pendant les tests UI sur le dernier iOS (#188, `UITestAnimations`) : sur iOS 27,
           # XCUITest attendait parfois en vain leur fin, 60 s par action jusqu'à la fin du test (57 fois sur le run de
           # ca89972). iOS 18 n'a pas ce défaut et garde ses animations, pour les captures des PR.
-          if [[ "${{ matrix.ios }}" != 18 ]]; then
+          if [[ "$IOS_VERSION" != 18 ]]; then
             xcrun simctl spawn "$udid" defaults write -g ParcoursesTestAnimations off
           fi
           # Un test bloqué échoue au bout de 15 min (le plus long mesuré : 5 min) au lieu d'épuiser la limite du job.
@@ -298,6 +307,28 @@ jobs:
             -destination "id=$udid" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 900 \
             -maximum-test-execution-time-allowance 900 ${{ matrix.tests }}
+      - name: Diagnostic du simulateur (#256)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        # `log show` relit plus d'une heure de journaux : 3 à 4 min sur les runners, deux extractions sur quatre
+        # perdues avec une borne de 210 s (run 50506409385).
+        timeout-minutes: 12
+        run: |
+          if [[ ! -s "$RUNNER_TEMP/simulator-udid" || ! -s "$RUNNER_TEMP/simulator-start" ]]; then
+            echo "Diagnostic indisponible : simulateur non créé." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          udid=$(cat "$RUNNER_TEMP/simulator-udid")
+          start=$(cat "$RUNNER_TEMP/simulator-start")
+          predicate='(process == "backboardd" AND (eventMessage CONTAINS "digitizer attached" OR eventMessage CONTAINS "unknown digitizer")) OR (process == "SpringBoard" AND eventMessage CONTAINS "posterboardupdate.prewarm") OR (process == "PosterBoard" AND eventMessage CONTAINS "keynote mode") OR (subsystem == "com.apple.dt.xctest" AND process != "SpringBoard")'
+          SECONDS=0
+          if SIMCTL_CHILD_TZ=UTC perl -e 'alarm 600; exec @ARGV' xcrun simctl spawn "$udid" log show --style compact \
+            --start "$start" --predicate "$predicate" > "$RUNNER_TEMP/simulator-diagnostics.log"; then
+            echo "Journaux extraits en $SECONDS s"
+            scripts/simulator-diagnostics.sh "$RUNNER_TEMP/simulator-diagnostics.log" "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Diagnostic indisponible : extraction des journaux en échec ou expirée." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Charge du runner pendant les tests
         if: failure()
         run: cat "$RUNNER_TEMP/charge.log" || true
