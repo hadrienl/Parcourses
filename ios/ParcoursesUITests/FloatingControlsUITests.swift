@@ -14,7 +14,9 @@ nonisolated final class FloatingControlsUITests: ParcoursesUITestCase {
     openTab("Menus", in: app)
     let week = app.descendants(matching: .any)["menusWeek"]
     XCTAssertTrue(week.waitForExistence(timeout: 15))
-    // Une semaine entièrement libre fournit sept cartes, indépendamment du jour du test.
+    // Une semaine entièrement libre fournit sept cartes, indépendamment du jour du test. Deux semaines plus loin : le
+    // dimanche, le plat fictif de demain tombe dans la semaine suivante.
+    app.buttons["menusNextWeek"].tap()
     app.buttons["menusNextWeek"].tap()
     let cards = week.descendants(matching: .any).matching(
       NSPredicate(format: "identifier BEGINSWITH 'menusFreeEvening.'"))
