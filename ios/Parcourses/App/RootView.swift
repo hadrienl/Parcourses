@@ -19,6 +19,9 @@ struct RootView: View {
   @State private var didResume = false
   /// Préparation en cours (jusqu'à 3 s) : bloque tout second départ, source de visites en double.
   @State private var isStarting = false
+  /// Notification de recette touchée (#235), en attente d'être ouverte.
+  @State private var notifications = RecipeNotificationRouter.shared
+  @State private var notifiedRecipeUnavailable = false
 
   init(environment: AppEnvironment) {
     self.environment = environment
@@ -82,6 +85,63 @@ struct RootView: View {
         environment.endOrphanActivities(keeping: session?.visitId)
         isStarting = false
       }
+      // Notification de recette touchée (#235) : ouverte une fois les menus relus, à froid comme à chaud. Pendant les
+      // courses, elle attend leur fin : fermer le mode courses laisserait la visite ouverte.
+      .onChange(of: canOpenNotifiedRecipe, initial: true) { _, ready in
+        if ready { Task { await openNotifiedRecipe() } }
+      }
+      .alert("Recette indisponible", isPresented: $notifiedRecipeUnavailable) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text("Cette recette n’est plus au menu, ou elle appartient à un autre compte.")
+      }
+  }
+
+  private var canOpenNotifiedRecipe: Bool {
+    notifications.pending != nil && session == nil && !isStarting && pickingFor == nil && pendingStart == nil
+      && !navigation.blocksTabChanges
+  }
+
+  /// Menus relus d'abord : le plat a pu changer ou disparaître depuis la notification.
+  private func openNotifiedRecipe() async {
+    await menus.load()
+    guard canOpenNotifiedRecipe, let destination = notifications.consume() else { return }
+    let outcome = RecipeDestinationOutcome.resolve(destination, accountId: menus.accountId, snapshot: menus.snapshot)
+    // La recette visée est déjà ouverte : on la montre, sans la rouvrir.
+    switch outcome {
+    case .openEntry(let id) where navigation.menusRecipe == id:
+      navigation.select(.menus)
+      return
+    case .openEntry(let id) where navigation.bookRecipe == id:
+      navigation.select(.recipes)
+      return
+    case .openFavorite(let id) where navigation.bookFavorite == id:
+      navigation.select(.recipes)
+      return
+    default:
+      break
+    }
+    // Une autre recette est ouverte : sa feuille se ferme d'abord, une seconde ne pourrait pas s'y superposer.
+    if navigation.menusRecipe != nil || navigation.bookRecipe != nil || navigation.bookFavorite != nil {
+      navigation.menusRecipe = nil
+      navigation.bookRecipe = nil
+      navigation.bookFavorite = nil
+      try? await Task.sleep(for: .milliseconds(600))
+    }
+    switch outcome {
+    case .openEntry(let id):
+      guard let entry = menus.snapshot.entries.first(where: { $0.id == id }) else { return }
+      // Le jour ouvert sous la recette montre le calendrier choisi : celui du plat.
+      menus.selected = entry.calendarId
+      // Comme « Cuisiner » depuis l'accueil : le jour du plat, puis sa recette ; la fermer ramène au jour.
+      navigation.cook(entry)
+    case .openFavorite(let id):
+      guard navigation.select(.recipes) else { return }
+      navigation.bookFavorite = id
+    case .unavailable:
+      navigation.select(.menus)
+      notifiedRecipeUnavailable = true
+    }
   }
 
   /// Une opération de compte qui bloquait la fermeture de la feuille bloque aussi le départ vers un autre onglet.
@@ -201,8 +261,11 @@ private struct RecipesTab: View {
 
   var body: some View {
     NavigationStack {
-      RecipeBook(model: model, cooked: cooked) { navigation.bookRecipe = $0.id }
-        .rootChrome()
+      RecipeBook(
+        model: model, cooked: cooked, onOpen: { navigation.bookRecipe = $0.id },
+        onOpenFavorite: { navigation.bookFavorite = $0.id }
+      )
+      .rootChrome()
     }
     .tint(Kitchen.accent)
     .task { await model.load() }
@@ -216,10 +279,16 @@ private struct RecipesTab: View {
       RecipeDetail(
         entry: $0, mode: .cooking, store: model.progressStore,
         upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(.now)),
-        backTitle: "Retour au carnet"
+        backTitle: "Retour au carnet", favorite: model.favoriteControl(for: $0)
       ) { navigation.bookRecipe = $0.id }
     }
     .recipeGoneNotice(model, $navigation.bookRecipe)
+    // Copie privée d'une recette favorite (#235) : ses coches lui sont propres, sans plat suivant.
+    .favoriteSheet(model, $navigation.bookFavorite) {
+      RecipeDetail(
+        entry: $0.menuEntry, mode: .cooking, store: model.progressStore, backTitle: "Retour au carnet",
+        favorite: model.favoriteControl(for: $0.menuEntry, isCopy: true))
+    }
   }
 
   private func refreshCooked() {

@@ -103,6 +103,18 @@ extension UNUserNotificationCenter: RecipeStepCenter {
   nonisolated func userNotificationCenter(
     _ center: UNUserNotificationCenter, willPresent notification: UNNotification
   ) async -> UNNotificationPresentationOptions {
-    notification.request.identifier.hasPrefix("recipe-step.") ? [.banner, .list, .sound] : []
+    let identifier = notification.request.identifier
+    return identifier.hasPrefix("recipe-step.") || identifier.hasPrefix(RecipeFavoriteReminders.idPrefix)
+      ? [.banner, .list, .sound] : []
+  }
+
+  /// Notification de recette touchée (#235) : sa destination attend que l'app l'ouvre, à froid comme à chaud.
+  nonisolated func userNotificationCenter(
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
+  ) async {
+    guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+      let destination = RecipeDestination(userInfo: response.notification.request.content.userInfo)
+    else { return }
+    await MainActor.run { RecipeNotificationRouter.shared.receive(destination) }
   }
 }

@@ -1,0 +1,257 @@
+import Foundation
+import Testing
+import UserNotifications
+import os
+
+@testable import Parcourses
+
+/// Recettes favorites (#235) : instantané, carnet, rappel après la recette et destination des notifications.
+@MainActor
+struct RecipeFavoritesTests {
+  private static let account = UUID()
+  private static let calendar = UUID()
+
+  private static func recipe(_ name: String, _ ingredients: [String]) -> MenuRecipe {
+    MenuRecipe(
+      name: name, recipeIngredient: ingredients.map { MenuIngredient(name: $0, value: 100, unitCode: "GRM") },
+      recipeInstructions: [MenuStep(text: "Cuire.")], prepTime: "PT10M", cookTime: "PT20M", totalTime: "PT30M")
+  }
+
+  private static func entry(_ name: String, favorite: UUID? = nil) -> MenuEntry {
+    MenuEntry(
+      id: UUID(), calendarId: calendar, date: "2027-01-04", position: 0, servings: 4,
+      recipe: recipe(name, ["pommes de terre"]), ready: false, shoppingOutdated: false, revision: 3,
+      favoriteId: favorite)
+  }
+
+  private static func defaults() -> UserDefaults {
+    let name = "RecipeFavoritesTests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: name) ?? .standard
+    defaults.removePersistentDomain(forName: name)
+    return defaults
+  }
+
+  // MARK: - Instantané
+
+  @Test func snapshotDecodesFavoritesAndHearts() throws {
+    let favorite = UUID()
+    let json = """
+      {"calendars":[],"batches":[],"invitations":[],
+       "entries":[{"id":"\(UUID())","calendar_id":"\(Self.calendar)","date":"2027-01-04","position":0,"servings":2,
+         "recipe":{"name":"Raclette","recipeIngredient":[],"recipeInstructions":[]},"ready":false,
+         "shopping_outdated":false,"revision":1,"favorite_id":"\(favorite)"}],
+       "favorites":[{"id":"\(favorite)","servings":2,"created_at":"2026-12-20T10:00:00+00:00",
+         "recipe":{"name":"Raclette","recipeIngredient":[],"recipeInstructions":[],"image":{"identifier":"x"}}}]}
+      """
+    let snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: Data(json.utf8))
+    #expect(snapshot.entries.first?.favoriteId == favorite)
+    #expect(snapshot.favorite(favorite)?.recipe.name == "Raclette")
+  }
+
+  @Test func cacheWithoutFavoritesStaysReadable() throws {
+    let json = #"{"calendars":[],"entries":[],"batches":[],"invitations":[]}"#
+    let snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: Data(json.utf8))
+    #expect(snapshot.favorites.isEmpty)
+  }
+
+  @Test func favoriteOpensAsItsOwnDishWithoutCalendar() {
+    let favorite = MenuFavorite(
+      id: UUID(), recipe: Self.recipe("Raclette", []), servings: 4, createdAt: "2026-12-20T10:00:00+00:00")
+    let entry = favorite.menuEntry
+    #expect(entry.id == favorite.id)
+    #expect(entry.favoriteId == favorite.id)
+    #expect(entry.calendarId == MenuFavorite.noCalendar)
+    #expect(entry.currentRevision == 0)
+    #expect(entry.servings == 4)
+  }
+
+  // MARK: - Carnet
+
+  @Test func favoritesFilterKeepsCalendarDishesInFavorites() {
+    let liked = Self.entry("Raclette", favorite: UUID())
+    let other = Self.entry("Soupe")
+    let items = RecipeBookIndex.items([liked, other], cooked: [], today: "2027-01-01")
+    let shown = RecipeBookIndex.filter(items, .favorites, weekStart: "2027-01-04", weekEnd: "2027-01-10")
+    #expect(shown.map(\.entry.recipe.name) == ["Raclette"])
+    #expect(RecipeBookFilter.allCases.first == .favorites)
+  }
+
+  @Test func favoriteTextsTellVariantsApart() {
+    let favorite = MenuFavorite(
+      id: UUID(), recipe: Self.recipe("Raclette", ["pommes de terre", "raclette", "jambon", "cornichons"]),
+      servings: 4, createdAt: "2026-12-20")
+    #expect(RecipeFavoriteText.ingredients(favorite.recipe) == "pommes de terre, raclette, jambon…")
+    #expect(RecipeFavoriteText.meta(favorite) == "30 min · 4 parts")
+    #expect(
+      RecipeFavoriteText.spoken(favorite) == "Raclette, 30 min · 4 parts, avec pommes de terre, raclette, jambon…")
+    #expect(RecipeFavoriteText.search([favorite], "JAMBON").count == 1)
+    #expect(RecipeFavoriteText.search([favorite], "réglisse").isEmpty)
+  }
+
+  // MARK: - Destination des notifications
+
+  @Test func destinationRoundTripsThroughUserInfo() {
+    let destination = RecipeDestination(
+      accountId: Self.account, calendarId: Self.calendar, entryId: UUID(), revision: 3, source: "favorite_reminder",
+      stepIndex: 2)
+    #expect(RecipeDestination(userInfo: destination.userInfo) == destination)
+  }
+
+  @Test func destinationWithoutRecipeOrAccountIsIgnored() {
+    #expect(RecipeDestination(userInfo: [:]) == nil)
+    let noTarget = RecipeDestination(accountId: Self.account, source: "favorite_reminder").userInfo
+    #expect(RecipeDestination(userInfo: noTarget) == nil)
+    var other = RecipeDestination(accountId: Self.account, entryId: UUID(), source: "x").userInfo
+    other[RecipeDestination.key] = ["kind": "list"]
+    #expect(RecipeDestination(userInfo: other) == nil)
+  }
+
+  @Test func destinationOpensOnlyForTheSameAccountAndAnExistingDish() {
+    let dish = Self.entry("Raclette")
+    let favorite = MenuFavorite(id: UUID(), recipe: Self.recipe("Soupe", []), servings: nil, createdAt: "2026-12-20")
+    let snapshot = MenuSnapshot(entries: [dish], favorites: [favorite])
+    let toDish = RecipeDestination(accountId: Self.account, entryId: dish.id, source: "favorite_reminder")
+    #expect(
+      RecipeDestinationOutcome.resolve(toDish, accountId: Self.account, snapshot: snapshot) == .openEntry(dish.id))
+    #expect(RecipeDestinationOutcome.resolve(toDish, accountId: UUID(), snapshot: snapshot) == .unavailable)
+    let gone = RecipeDestination(accountId: Self.account, entryId: UUID(), source: "favorite_reminder")
+    #expect(RecipeDestinationOutcome.resolve(gone, accountId: Self.account, snapshot: snapshot) == .unavailable)
+    let toFavorite = RecipeDestination(accountId: Self.account, favoriteId: favorite.id, source: "step_timer")
+    #expect(
+      RecipeDestinationOutcome.resolve(toFavorite, accountId: Self.account, snapshot: snapshot)
+        == .openFavorite(favorite.id))
+  }
+
+  @Test func routerOpensANotificationOnlyOnce() {
+    let router = RecipeNotificationRouter()
+    router.receive(RecipeDestination(accountId: Self.account, entryId: UUID(), source: "favorite_reminder"))
+    #expect(router.consume() != nil)
+    #expect(router.consume() == nil)
+  }
+
+  // MARK: - Rappel après la recette
+
+  @Test func reminderAsksToLikeTheDishInOneHour() throws {
+    let dish = Self.entry("Raclette")
+    let request = RecipeFavoriteReminders.request(entry: dish, accountId: Self.account)
+    #expect(request.identifier == "recipe-favorite.\(dish.id.uuidString)")
+    #expect(request.content.title == "C’était bon ?")
+    #expect(request.content.body == "Ajoutez « Raclette » à vos favoris si elle vous a plu.")
+    let trigger = try #require(request.trigger as? UNTimeIntervalNotificationTrigger)
+    #expect(trigger.timeInterval == 3600)
+    let destination = try #require(RecipeDestination(userInfo: request.content.userInfo))
+    #expect(destination.entryId == dish.id)
+    #expect(destination.revision == 3)
+    #expect(destination.source == "favorite_reminder")
+  }
+
+  @Test func reminderIsScheduledOnceAllowedAndNotAlreadyFavorite() async {
+    let center = FakeFavoriteCenter(status: .authorized)
+    let defaults = Self.defaults()
+    await RecipeFavoriteReminders.schedule(
+      entry: Self.entry("Raclette"), accountId: Self.account, defaults: defaults, center: center)
+    #expect(center.added.count == 1)
+    await RecipeFavoriteReminders.schedule(
+      entry: Self.entry("Raclette", favorite: UUID()), accountId: Self.account, defaults: defaults, center: center)
+    #expect(center.added.count == 1, "déjà en favori : pas de rappel")
+    defaults.set(false, forKey: RecipeFavoriteReminders.enabledKey)
+    await RecipeFavoriteReminders.schedule(
+      entry: Self.entry("Soupe"), accountId: Self.account, defaults: defaults, center: center)
+    #expect(center.added.count == 1, "réglage coupé : pas de rappel")
+  }
+
+  @Test func reminderAsksPermissionInContextAndNeverAfterRefusal() async {
+    let undecided = FakeFavoriteCenter(status: .notDetermined, grants: false)
+    await RecipeFavoriteReminders.schedule(
+      entry: Self.entry("Raclette"), accountId: Self.account, defaults: Self.defaults(), center: undecided)
+    #expect(undecided.requests == 1)
+    #expect(undecided.added.isEmpty)
+    let denied = FakeFavoriteCenter(status: .denied)
+    await RecipeFavoriteReminders.schedule(
+      entry: Self.entry("Raclette"), accountId: Self.account, defaults: Self.defaults(), center: denied)
+    #expect(denied.requests == 0)
+    #expect(denied.added.isEmpty)
+  }
+
+  @Test func favoriteCopyNeverGetsAReminder() async {
+    let center = FakeFavoriteCenter(status: .authorized)
+    var copy = MenuFavorite(id: UUID(), recipe: Self.recipe("Raclette", []), servings: 2, createdAt: "2026-12-20")
+      .menuEntry
+    copy.favoriteId = nil
+    await RecipeFavoriteReminders.schedule(
+      entry: copy, accountId: Self.account, defaults: Self.defaults(), center: center)
+    #expect(center.added.isEmpty)
+  }
+
+  @Test func reminderIsCancelledByItsDish() {
+    let center = FakeFavoriteCenter(status: .authorized)
+    let id = UUID()
+    RecipeFavoriteReminders.cancel(entryId: id, center: center)
+    #expect(center.removed == ["recipe-favorite.\(id.uuidString)"])
+  }
+
+  @Test func aCancelWhileSchedulingWins() async {
+    let dish = Self.entry("Raclette")
+    let center = FakeFavoriteCenter(status: .authorized)
+    center.onStatus = { await MainActor.run { RecipeFavoriteReminders.cancel(entryId: dish.id, center: center) } }
+    await RecipeFavoriteReminders.schedule(
+      entry: dish, accountId: Self.account, defaults: Self.defaults(), center: center)
+    #expect(center.added.isEmpty, "étape décochée pendant la programmation : pas de rappel")
+  }
+
+  @Test func reminderIsSilent() {
+    #expect(
+      RecipeFavoriteReminders.request(entry: Self.entry("Raclette"), accountId: Self.account).content.sound == nil)
+  }
+
+  @Test func settingIsOnByDefault() {
+    #expect(RecipeFavoriteReminders.isEnabled(Self.defaults()))
+  }
+}
+
+/// Centre de notifications enregistreur : statut d'autorisation fixe, réponse à la demande choisie.
+nonisolated private final class FakeFavoriteCenter: RecipeStepCenter {
+  private struct State {
+    var status: UNAuthorizationStatus
+    var grants: Bool
+    var requests = 0
+    var added: [String] = []
+    var removed: [String] = []
+  }
+  private let state: OSAllocatedUnfairLock<State>
+
+  init(status: UNAuthorizationStatus, grants: Bool = true) {
+    state = OSAllocatedUnfairLock(uncheckedState: State(status: status, grants: grants))
+  }
+
+  /// Appelé pendant la lecture du statut, pour simuler une annulation concurrente.
+  nonisolated(unsafe) var onStatus: (@Sendable () async -> Void)?
+
+  var requests: Int { state.withLock { $0.requests } }
+  var added: [String] { state.withLock { $0.added } }
+  var removed: [String] { state.withLock { $0.removed } }
+
+  func authorizationStatus() async -> UNAuthorizationStatus {
+    await onStatus?()
+    return state.withLock { $0.status }
+  }
+
+  func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool {
+    state.withLock { state in
+      state.requests += 1
+      state.status = state.grants ? .authorized : .denied
+      return state.grants
+    }
+  }
+
+  func add(_ request: UNNotificationRequest) async throws {
+    let identifier = request.identifier
+    state.withLock { $0.added.append(identifier) }
+  }
+
+  func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
+    state.withLock { $0.removed += identifiers }
+  }
+
+  func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {}
+}

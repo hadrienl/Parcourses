@@ -218,14 +218,13 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     assertChecked(app, "recipe.step.2", "cochée")
     assertChecked(app, "recipe.ingredient.0", "coché")
 
-    // Recommencer depuis le menu « … » : effacé, et le bandeau disparaît seul.
-    app.buttons["recipe.actions"].tap()
-    // L'identifiant ne passe pas toujours aux entrées d'un `Menu` : l'entrée est cherchée par son libellé, hors carte
-    // de fin.
-    app.buttons.matching(
-      NSPredicate(format: "label == %@ AND identifier != %@", "Recommencer", "recipe.finished.reset")
-    )
-    .firstMatch.tap()
+    // Recommencer en cours de recette, en fin d'étapes (#235, il était dans le menu « … ») : la dernière étape
+    // décochée, puis tout effacé, et le bandeau disparaît seul.
+    row(app, "recipe.step.2").tap()
+    assertChecked(app, "recipe.step.2", "non cochée")
+    let resetDuring = app.buttons["recipe.reset"]
+    revealInSheet(resetDuring, in: app)
+    resetDuring.tap()
     XCTAssertTrue(app.buttons["recipe.undo"].waitForExistence(timeout: 3))
     assertChecked(app, "recipe.step.0", "non cochée")
     XCTAssertTrue(row(app, "recipe.step.0").label.hasPrefix("Étape 1 sur 3, en cours."))

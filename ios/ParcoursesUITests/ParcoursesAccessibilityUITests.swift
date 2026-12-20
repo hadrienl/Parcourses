@@ -64,6 +64,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let recipeLinesCutByNavigationBar: Int
     /// Fin de recette lancée en AX5, sur iOS 26 et moins (audits « recette-terminee…-ax5 », règle 10).
     let recipeDoneAtLargestSizeBefore27: Bool
+    /// Recette en cuisine en Contraste augmenté (audits « recette…-contraste… » hors mode courses, règle 11).
+    let recipeWithIncreasedContrast: Bool
     /// Haut du pied de page opaque du choix du magasin (attribution OpenStreetMap, `safeAreaInset`), sous lequel la
     /// liste défile. `nil` hors de cet écran : ailleurs, l'attribution est dans le contenu.
     let pickerFooterTop: CGFloat?
@@ -107,6 +109,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       }
       recipeDoneAtLargestSizeBefore27 =
         modal && name.hasPrefix("recette-terminee") && launchedAtLargestSize && major < 27
+      recipeWithIncreasedContrast =
+        modal && name.hasPrefix("recette") && !name.hasPrefix("recette-liste")
+        && app.launchEnvironment["PARCOURSES_TEST_INCREASE_CONTRAST"] != nil
       // Verre dessiné : ni Réduire la transparence ni Contraste augmenté, qui le remplacent par un fond opaque.
       let environment = app.launchEnvironment
       let glass =
@@ -320,6 +325,17 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         && frame.maxY <= screen.bottom
       {
         return .known("10 fin de recette en AX5, iOS 18")
+      }
+      // 11. « Recommencer » en fin de liste de la recette en cuisine (#235), en Contraste augmenté seulement : signalé
+      //    « rogné » en clair comme en sombre (iOS 27.2 local, 20/12/2026), alors que la capture de l'audit le montre
+      //    entier, sur une ligne, et que le même écran passe à la taille par défaut, en sombre et en AX5. Ni
+      //    `fixedSize`, ni la structure de la carte de fin, ni un lien en pied de section n'y changent rien (ce dernier
+      //    est aussi signalé à la taille par défaut). Bornée à ce bouton, par identifiant, au texte rogné, et à un
+      //    cadre entier à l'écran.
+      if issue.auditType == .textClipped && screen.recipeWithIncreasedContrast && element.identifier == "recipe.reset"
+        && frame.minY >= (screen.navigationBar?.maxY ?? 0) && frame.maxY <= screen.bottom
+      {
+        return .known("11 Recommencer en Contraste augmenté")
       }
       return nil
     default:
@@ -1296,6 +1312,52 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   func testAuditRecipeBookIncreasedContrastDark() {
     auditRecipeBook(arguments: [], suffix: "-contraste-sombre", dark: true, settings: Self.increaseContrast)
+  }
+
+  /// Carnet ouvert d'office sur « Favoris » (#235) : état vide, puis grille d'un favori.
+  @MainActor
+  private func auditRecipeBookFavorites(arguments: [String], suffix: String, dark: Bool = false, filled: Bool) {
+    var settings = ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"]
+    if filled { settings["PARCOURSES_TEST_FAVORITES"] = "1" }
+    let app = launch(reset: true, launchArguments: arguments, dark: dark, settings: settings)
+    openTab("Recettes", in: app)
+    let book = app.descendants(matching: .any)["recipeBook"]
+    XCTAssertTrue(book.waitForExistence(timeout: 15))
+    let shown =
+      filled
+      ? book.buttons["favoriteCard.Spaghetti bolognaise"] : app.descendants(matching: .any)["recipeBookFavoritesEmpty"]
+    XCTAssertTrue(shown.waitForExistence(timeout: 15))
+    audit(app, "carnet-favoris\(filled ? "" : "-vide")\(suffix)")
+  }
+
+  @MainActor
+  func testAuditRecipeBookFavoritesEmpty() {
+    auditRecipeBookFavorites(arguments: [], suffix: "", filled: false)
+  }
+
+  @MainActor
+  func testAuditRecipeBookFavoritesEmptyAX5() {
+    auditRecipeBookFavorites(arguments: Self.ax5, suffix: "-ax5", filled: false)
+  }
+
+  @MainActor
+  func testAuditRecipeBookFavoritesEmptyDark() {
+    auditRecipeBookFavorites(arguments: [], suffix: "-sombre", dark: true, filled: false)
+  }
+
+  @MainActor
+  func testAuditRecipeBookFavorites() {
+    auditRecipeBookFavorites(arguments: [], suffix: "", filled: true)
+  }
+
+  @MainActor
+  func testAuditRecipeBookFavoritesAX5() {
+    auditRecipeBookFavorites(arguments: Self.ax5, suffix: "-ax5", filled: true)
+  }
+
+  @MainActor
+  func testAuditRecipeBookFavoritesDark() {
+    auditRecipeBookFavorites(arguments: [], suffix: "-sombre", dark: true, filled: true)
   }
 
   /// Purge qui échoue toujours (#129) : bandeau « Changement de compte inachevé » de l'écran Compte, puis alerte de la

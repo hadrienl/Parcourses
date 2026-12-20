@@ -75,11 +75,39 @@ nonisolated struct MenuEntry: Codable, Identifiable {
   var revision: Int? = nil
   /// Revision qui vaut pour les coches de la recette (#184).
   var currentRevision: Int { revision ?? 0 }
+  /// Favori dont le contenu est celui de ce repas (#235), calculé par le serveur sur la recette entière.
+  var favoriteId: UUID? = nil
   enum CodingKeys: String, CodingKey {
     case id, date, position, servings, recipe, ready, revision
     case calendarId = "calendar_id"
     case shoppingOutdated = "shopping_outdated"
+    case favoriteId = "favorite_id"
   }
+}
+/// Recette favorite (#235) : copie privée et immuable d'une recette, avec son propre identifiant, indépendante du
+/// calendrier et du repas d'origine.
+nonisolated struct MenuFavorite: Codable, Identifiable, Equatable {
+  /// Favoris par compte au plus (`favorite_limit` du serveur).
+  static let limit = 200
+  let id: UUID
+  let recipe: MenuRecipe
+  let servings: Double?
+  let createdAt: String
+  enum CodingKeys: String, CodingKey {
+    case id, recipe, servings
+    case createdAt = "created_at"
+  }
+
+  /// Le favori présenté comme un plat, pour la recette en cuisine : identifiant du favori (ses coches lui sont
+  /// propres), aucun calendrier, révision 0.
+  var menuEntry: MenuEntry {
+    MenuEntry(
+      id: id, calendarId: Self.noCalendar, date: String(createdAt.prefix(10)), position: 0, servings: servings,
+      recipe: recipe, ready: false, shoppingOutdated: false, revision: 0, favoriteId: id)
+  }
+
+  /// Calendrier d'un favori ouvert en cuisine : aucun.
+  static let noCalendar = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 }
 nonisolated struct MenuBatch: Codable, Identifiable {
   let id: UUID
@@ -107,6 +135,32 @@ nonisolated struct MenuSnapshot: Codable {
   var entries: [MenuEntry] = []
   var batches: [MenuBatch] = []
   var invitations: [MenuInvitation] = []
+  /// Recettes favorites du compte (#235), de la plus récente à la plus ancienne.
+  var favorites: [MenuFavorite] = []
+
+  init(
+    calendars: [MenuCalendar] = [], entries: [MenuEntry] = [], batches: [MenuBatch] = [],
+    invitations: [MenuInvitation] = [], favorites: [MenuFavorite] = []
+  ) {
+    self.calendars = calendars
+    self.entries = entries
+    self.batches = batches
+    self.invitations = invitations
+    self.favorites = favorites
+  }
+
+  /// Un cache antérieur à #235 n'a pas de favoris : il reste lisible.
+  init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    calendars = try container.decode([MenuCalendar].self, forKey: .calendars)
+    entries = try container.decode([MenuEntry].self, forKey: .entries)
+    batches = try container.decode([MenuBatch].self, forKey: .batches)
+    invitations = try container.decode([MenuInvitation].self, forKey: .invitations)
+    favorites = try container.decodeIfPresent([MenuFavorite].self, forKey: .favorites) ?? []
+  }
+
+  /// Favori par son identifiant.
+  func favorite(_ id: UUID) -> MenuFavorite? { favorites.first { $0.id == id } }
 }
 
 @MainActor @Observable final class MenusModel {
@@ -121,6 +175,8 @@ nonisolated struct MenuSnapshot: Codable {
   var stoppedTimers: [RecipeStoppedTimer] = []
   private let gateway: (any RemoteGateway)?
   private var account: UUID?
+  /// Compte dont l'instantané est affiché (cache compris).
+  var accountId: UUID? { account }
   private let synchronize: () async -> Void
   init(gateway: (any RemoteGateway)?, synchronize: @escaping () async -> Void = {}) {
     self.gateway = gateway
@@ -170,14 +226,18 @@ nonisolated struct MenuSnapshot: Codable {
       hasSnapshot = true
       UserDefaults.standard.set(data, forKey: "menus.cache.\(id)")
       // Instantané complet reçu : les coches des plats retirés du calendrier ne servent plus.
-      let revisions = Dictionary(snapshot.entries.map { ($0.id, $0.currentRevision) }) { first, _ in first }
+      // Les favoris (#235) gardent aussi leurs coches, sous leur propre identifiant.
+      let cooking = snapshot.entries + snapshot.favorites.map(\.menuEntry)
+      let revisions = Dictionary(cooking.map { ($0.id, $0.currentRevision) }) { first, _ in first }
       // Parts ou date changées : le minuteur d'une étape inchangée continue, les autres sont arrêtés et annoncés.
-      let steps = Dictionary(snapshot.entries.map { ($0.id, $0.recipe.recipeInstructions.map(\.text)) }) { first, _ in
+      let steps = Dictionary(cooking.map { ($0.id, $0.recipe.recipeInstructions.map(\.text)) }) { first, _ in
         first
       }
       announce(
         RecipeProgressStore(accountId: id).prune(keeping: Set(revisions.keys), revisions: revisions, steps: steps))
       if !snapshot.calendars.contains(where: { $0.id == selected }) { selected = snapshot.calendars.first?.id }
+      // Recette mise en favori ailleurs (autre plat, autre appareil, agent) : plus de rappel pour ses plats (#235).
+      RecipeFavoriteReminders.cancel(entryIds: snapshot.entries.filter { $0.favoriteId != nil }.map(\.id))
       offline = false
       MenuImageCache.shared.reconcile(account: id)
       MenuImageCache.shared.update(entries: snapshot.entries)
@@ -222,7 +282,11 @@ nonisolated struct MenuSnapshot: Codable {
     } catch { return nil }
   }
 
-  @discardableResult func perform(_ action: String, _ arguments: [String: Any] = [:]) async -> [String: Any]? {
+  /// `reportsError` faux : l'appelant montre lui-même l'échec (feuille de recette, feuille des agents), le message
+  /// des menus n'est pas touché.
+  @discardableResult func perform(
+    _ action: String, _ arguments: [String: Any] = [:], reportsError: Bool = true
+  ) async -> [String: Any]? {
     guard !busy, let gateway else { return nil }
     busy = true
     defer { busy = false }
@@ -250,10 +314,35 @@ nonisolated struct MenuSnapshot: Codable {
       }
       return result
     } catch {
-      self.error =
-        "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
+      if reportsError {
+        self.error =
+          "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
+      }
       return nil
     }
+  }
+
+  /// Ajoute la recette du plat aux favoris, ou retire son favori (#235). Le cœur affiché suit ensuite l'instantané
+  /// relu, donc l'état confirmé par le serveur. Faux si l'opération n'a pas abouti : l'instantané est alors relu, pour
+  /// qu'un nouvel essai parte de la révision et du cœur du serveur (plat modifié entre-temps par un proche ou un agent).
+  @discardableResult func toggleFavorite(_ entry: MenuEntry) async -> Bool {
+    let adding = entry.favoriteId == nil
+    let result =
+      if let favoriteId = entry.favoriteId {
+        await perform("favorite_remove", ["favorite_id": favoriteId.uuidString], reportsError: false)
+      } else {
+        await perform(
+          "favorite_add", ["entry_id": entry.id.uuidString, "expected_revision": entry.currentRevision],
+          reportsError: false)
+      }
+    guard result != nil else {
+      await load()
+      return false
+    }
+    // Plat ajouté : le rappel après la recette (#235) n'a plus lieu d'être.
+    if adding { RecipeFavoriteReminders.cancel(entryId: entry.id) }
+    AccessibilityNotification.Announcement(adding ? "Ajoutée aux favoris" : "Retirée des favoris").post()
+    return true
   }
 
   static func day(_ date: Date) -> String {

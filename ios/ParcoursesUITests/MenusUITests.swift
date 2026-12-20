@@ -179,6 +179,10 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     app.buttons["Agents autorisés"].tap()
     app.buttons["agentsConnectCodex"].tap()
     app.buttons["agentsCreateToken"].tap()
+    // Lecture des favoris (#235) : proposée, décochée ; la passerelle de test refuse un jeton qui l'accorderait.
+    let consent = app.switches["agentsTokenFavorites"]
+    reveal(consent, in: app)
+    XCTAssertEqual(consent.value as? String, "0")
     let submit = app.buttons["agentsTokenSubmit"]
     reveal(submit, in: app)
     XCTAssertTrue(submit.isEnabled)
@@ -235,4 +239,51 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.navigationBars["Gratin de courgettes"].waitForExistence(timeout: 15))
     XCTAssertTrue(app.descendants(matching: .any)["recipeDetail"].exists)
   }
+
+  /// Recettes favorites (#235) : « Favoris » choisi d'office et vide, cœur d'une recette, copie dans le carnet, retrait
+  /// confirmé depuis la copie.
+  @MainActor
+  func testRecipeFavorites() {
+    let app = launchWithMenus()
+    openTab("Recettes", in: app)
+    let book = app.descendants(matching: .any)["recipeBook"]
+    XCTAssertTrue(book.waitForExistence(timeout: 15))
+    XCTAssertTrue(book.buttons["recipeBookFilter.favorites"].isSelected)
+    let showAll = app.buttons["recipeBookFavoritesEmpty.all"]
+    XCTAssertTrue(showAll.waitForExistence(timeout: 10))
+    showAll.tap()
+    let spaghetti = book.buttons["recipeCard.Spaghetti bolognaise"]
+    XCTAssertTrue(spaghetti.waitForExistence(timeout: 10))
+    spaghetti.tap()
+
+    let bar = app.navigationBars["Spaghetti bolognaise"]
+    let heart = bar.buttons["recipe.favorite"]
+    XCTAssertTrue(heart.waitForExistence(timeout: 15))
+    XCTAssertEqual(heart.value as? String, "Pas dans les favoris")
+    heart.tap()
+    let filled = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", "Dans les favoris"), object: heart)
+    XCTAssertEqual(XCTWaiter.wait(for: [filled], timeout: 15), .completed, "le cœur se remplit après l'enregistrement")
+    bar.buttons["Fermer"].tap()
+
+    let favorites = book.buttons["recipeBookFilter.favorites"]
+    reveal(favorites, in: app)
+    favorites.tap()
+    let card = book.buttons["favoriteCard.Spaghetti bolognaise"]
+    XCTAssertTrue(card.waitForExistence(timeout: 10))
+    XCTAssertTrue(card.label.hasPrefix("Spaghetti bolognaise, 35 min · 2 parts, avec Bœuf haché"))
+    capture(app, "carnet-favoris")
+    card.tap()
+
+    // La copie : retirer le favori demande confirmation, puis la feuille se ferme d'elle-même.
+    let copyHeart = app.navigationBars["Spaghetti bolognaise"].buttons["recipe.favorite"]
+    XCTAssertTrue(copyHeart.waitForExistence(timeout: 15))
+    XCTAssertEqual(copyHeart.value as? String, "Dans les favoris")
+    copyHeart.tap()
+    let remove = app.buttons["Retirer des favoris"].firstMatch
+    XCTAssertTrue(remove.waitForExistence(timeout: 10))
+    remove.tap()
+    XCTAssertTrue(app.buttons["recipeBookFavoritesEmpty.all"].waitForExistence(timeout: 15))
+  }
+
 }

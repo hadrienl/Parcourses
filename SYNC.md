@@ -209,3 +209,30 @@ Les 395 clés sont toutes atteintes (test des deux côtés).
 Écarts iOS :
 - Le catalogue est copié dans le paquet Domain (`ios/scripts/sync-categories.sh`, vérifié en CI). Les WebP ne sont pas copiés.
 - Le rayon d'un ingrédient de recette, pour l'icône de repli, vient du classifieur (`StandardPhotos.aisle(for:)`).
+
+## #235 — Recettes favorites, agents et rappel (décembre 2026)
+
+Copie privée d'une recette, par compte, lue par le serveur dans `snapshot` (`favorites`, et `favorite_id` sur chaque plat du calendrier dont la recette est en favori). Contrat serveur et MCP : `docs/weekly-menus.md` ; photos : `docs/menu-images.md` ; ouverture depuis une notification : `docs/design/235-recettes-favorites.md`.
+
+**Mêmes noms des deux côtés** :
+- `MenuFavorite(id, recipe, servings, createdAt)`, `MenuEntry.favoriteId`, `MenuSnapshot.favorites` ;
+- `RecipeBookFilter.favorites` (« Favoris · n », premier et choisi d'office) ;
+- `RecipeDestination(accountId, calendarId, entryId, favoriteId, revision, source, stepIndex)`, sous `destination` dans les données de la notification ;
+- réglage `recipeFavoriteReminder.enabled`, rappels `recipe-favorite.<entryId>` ;
+- identifiants de test `recipe.favorite`, `recipe.finished.favorite`, `recipeBookFilter.favorites`, `favoriteCard.<nom>`, `recipeBookFavoritesEmpty`, `recipeBookFavoritesEmpty.all`, `agentsTokenFavorites`, `agentsFavorites.<client>`, `settings.recipeFavoriteReminder`.
+
+| Sujet | Serveur | iOS | Android |
+| --- | --- | --- | --- |
+| `menus.recipe_favorites`, actions `favorite_add`, `favorite_remove`, `favorites_list`, `favorite_get`, `agent_favorites_set`, limite de 200 | ✅ | – | – |
+| Consentement `read_favorites` (OAuth, jeton, `agent_favorites_set`), outils MCP `recipe_favorites_list` et `recipe_favorite_get` | ✅ | ✅ (création de jeton, liste des agents) | ⏳ |
+| Cœur en haut de la recette et de la cuisine, bouton de la carte de fin, retrait confirmé depuis la copie | – | ✅ | ⏳ |
+| « Recommencer » sorti du menu « … » vers la fin des étapes (`recipe.reset`), le cœur seul dans la barre | – | ✅ | ⏳ |
+| Filtre « Favoris » du carnet, cartes (vignette, durée, parts, aperçu des ingrédients), recherche, état vide | – | ✅ | ⏳ |
+| Rappel une heure après la dernière étape, réglage Compte → Réglages, purge à la sortie du compte | – | ✅ | ⏳ |
+| Ouverture depuis une notification (`didReceive`, destination consommée une fois, après relecture des menus) | – | ✅ | ⏳ |
+| Case « Lire mes recettes favorites » de l'approbation d'appairage (#293), par `agent_favorites_set` après approbation | ✅ | ⏳ après fusion de #293 et du serveur #235 | ⏳ idem |
+
+Écarts iOS :
+- Pendant les courses, la notification touchée attend la fin du mode courses au lieu de proposer de le quitter.
+- Une autre feuille de recette ouverte se ferme avant l'ouverture, après 600 ms d'animation.
+- L'autorisation des notifications est demandée au premier rappel, si le système ne l'a jamais posée ; après un refus, rien n'est redemandé.

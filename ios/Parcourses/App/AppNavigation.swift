@@ -40,6 +40,8 @@ struct MenuDayRoute: Hashable {
   var menusRecipe: UUID?
   /// Recette ouverte en cuisine dans l'onglet Recettes, par-dessus le carnet.
   var bookRecipe: UUID?
+  /// Recette favorite (#235) ouverte en cuisine dans l'onglet Recettes, par-dessus le carnet.
+  var bookFavorite: UUID?
 
   /// Onglet demandé (barre d'onglets ou renvoi) : faux, et rien ne change, pendant une opération de compte.
   @discardableResult func select(_ tab: AppTab) -> Bool {
@@ -107,6 +109,7 @@ struct MenuDayRoute: Hashable {
     menus = []
     menusRecipe = nil
     bookRecipe = nil
+    bookFavorite = nil
     menusWeek = MenuWeek.start(of: .now)
   }
 

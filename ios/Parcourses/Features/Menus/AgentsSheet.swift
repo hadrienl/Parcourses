@@ -10,6 +10,9 @@ struct AgentsSheet: View {
   let close: () -> Void
   /// Agents connectés ; `nil` tant qu'ils n'ont pas été lus.
   @State private var grants: [[String: Any]]?
+  /// Lecture des favoris choisie, affichée tout de suite, en attendant la réponse du serveur (#235).
+  @State private var favoriteChoices: [String: Bool] = [:]
+  @State private var favoritesFailed = false
 
   var body: some View {
     let endpoint = model.endpoint?.absoluteString
@@ -44,6 +47,18 @@ struct AgentsSheet: View {
                 )
                 .font(.subheadline).foregroundStyle(.secondary)
               }
+              // Un jeton expiré n'a plus de calendrier : rien à ouvrir.
+              if grant["calendar_id"] is String {
+                Toggle(
+                  "Lire mes recettes favorites",
+                  isOn: Binding(
+                    get: { favoriteChoices[client] ?? (grant["read_favorites"] as? Bool == true) },
+                    set: { value in Task { await setFavorites(client, value) } })
+                )
+                .disabled(model.busy || favoriteChoices[client] != nil)
+                .accessibilityLabel("Lire mes recettes favorites, \(grant["client_name"] as? String ?? "Agent")")
+                .accessibilityIdentifier("agentsFavorites.\(client)")
+              }
               Button("Révoquer", role: .destructive) {
                 Task {
                   _ = await model.perform("agent_revoke", ["client_id": client])
@@ -61,8 +76,25 @@ struct AgentsSheet: View {
         }
       }
       .navigationTitle("Agents autorisés").toolbar { Button("Fermer", action: close) }
+      .alert("Accès aux favoris non modifié", isPresented: $favoritesFailed) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text("Vérifiez la connexion, puis réessayez.")
+      }
       .task { await refreshGrants() }
     }
+  }
+
+  /// Ouvre ou retire la seule lecture des favoris (#235), sans toucher aux calendriers de l'agent.
+  private func setFavorites(_ client: String, _ value: Bool) async {
+    favoriteChoices[client] = value
+    let done =
+      await model.perform(
+        "agent_favorites_set", ["client_id": client, "read_favorites": value], reportsError: false) != nil
+    await refreshGrants()
+    // Échec : l'interrupteur revient à l'état lu sur le serveur.
+    favoriteChoices[client] = nil
+    if !done { favoritesFailed = true }
   }
 
   private func refreshGrants() async {
@@ -218,6 +250,8 @@ private struct AgentTokenDetail: View {
   @State private var name: String
   @State private var days = 90
   @State private var rights: [UUID: Bool]
+  /// Lecture des recettes favorites (#235), jamais accordée d'office.
+  @State private var readFavorites = false
   @State private var token: String?
   @State private var message: String?
   @State private var copiedLabel: String?
@@ -292,6 +326,14 @@ private struct AgentTokenDetail: View {
             }
           }
         }
+        Section {
+          Toggle("Lire mes recettes favorites", isOn: $readFavorites)
+            .accessibilityIdentifier("agentsTokenFavorites")
+        } header: {
+          Text("Recettes favorites")
+        } footer: {
+          Text(AgentFavoritesText.footer)
+        }
         Section("Durée") {
           Picker("Expiration", selection: $days) {
             Text("30 jours").tag(30)
@@ -318,7 +360,10 @@ private struct AgentTokenDetail: View {
   private func create() async {
     message = nil
     let calendars = rights.map { ["id": $0.key.uuidString, "writable": $0.value] as [String: Any] }
-    guard let result = await model.perform("token_create", ["name": name, "days": days, "calendars": calendars]) else {
+    guard
+      let result = await model.perform(
+        "token_create", ["name": name, "days": days, "calendars": calendars, "read_favorites": readFavorites])
+    else {
       message = "Impossible de créer le jeton. Vérifiez la connexion et les droits, puis réessayez."
       return
     }
@@ -342,4 +387,11 @@ private struct AgentTokenDetail: View {
     }
     .buttonStyle(.borderless)
   }
+}
+
+/// Texte de la lecture des favoris par un agent (#235), commun à la création d'un jeton et à la page OAuth.
+enum AgentFavoritesText {
+  static let footer =
+    "L’agent pourra lire vos recettes favorites privées pour vous les proposer, tant qu’il garde l’accès à au moins "
+    + "un calendrier. Il ne pourra ni les modifier ni les retirer."
 }
