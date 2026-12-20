@@ -325,7 +325,7 @@ nonisolated protocol RealtimeTransport: Sendable {
 nonisolated extension RemoteGateway {
   func menusEndpoint() async -> URL? { nil }
   func menusRequest(action: String, arguments: Data) async throws -> Data { throw RemoteError.unexpected }
-  func pairingRequest(_ body: Data) async throws -> Data { throw RemoteError.unexpected }
+  func pairingRequest(_: Data) async throws -> Data { throw RemoteError.unexpected }
   func listRecipes(listId: UUID) async throws -> Data {
     let arguments = try JSONSerialization.data(withJSONObject: ["list_id": listId.uuidString.lowercased()])
     return try await menusRequest(action: "list_recipes", arguments: arguments)
