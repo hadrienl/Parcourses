@@ -27,6 +27,8 @@ struct RecipeDetail: View {
   var backTitle = "Retour au menu"
   /// Cœur de la recette (#235), en cuisine seulement ; `nil` : pas de favori possible (sans compte e-mail).
   var favorite: RecipeFavoriteControl? = nil
+  /// Mise en veille à la fermeture : rendue, sauf si l'écran du dessous (les courses, #235) garde l'écran allumé.
+  var keepsScreenOnAfter: () -> Bool = { false }
   var onOpen: ((MenuEntry) -> Void)? = nil
 
   @Environment(\.dismiss) private var dismiss
@@ -54,7 +56,8 @@ struct RecipeDetail: View {
   init(
     entry: MenuEntry, mode: RecipeDetailMode, store: RecipeProgressStore?, highlighted: Set<Int> = [],
     header: AnyView? = nil, upNext: MenuEntry? = nil, backTitle: String = "Retour au menu",
-    favorite: RecipeFavoriteControl? = nil, onOpen: ((MenuEntry) -> Void)? = nil
+    favorite: RecipeFavoriteControl? = nil, onOpen: ((MenuEntry) -> Void)? = nil,
+    keepsScreenOnAfter: @escaping () -> Bool = { false }
   ) {
     self.entry = entry
     self.mode = mode
@@ -65,6 +68,7 @@ struct RecipeDetail: View {
     self.upNext = upNext
     self.backTitle = backTitle
     self.favorite = favorite
+    self.keepsScreenOnAfter = keepsScreenOnAfter
     self.onOpen = onOpen
     _progress = State(
       initialValue: store?.progress(for: entry) ?? RecipeProgress(entryId: entry.id, revision: entry.currentRevision))
@@ -218,7 +222,7 @@ struct RecipeDetail: View {
       if !cooking && typeSize.isAccessibilitySize { detent = .large }
       applyScreenAlwaysOn()
     }
-    .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    .onDisappear { UIApplication.shared.isIdleTimerDisabled = keepsScreenOnAfter() }
     .onChange(of: scenePhase) { _, _ in applyScreenAlwaysOn() }
     // Relu au retour dans l'app : après la demande du système ou un passage par les réglages.
     .task(id: scenePhase) {

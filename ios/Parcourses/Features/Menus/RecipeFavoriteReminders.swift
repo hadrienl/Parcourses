@@ -69,13 +69,18 @@ nonisolated struct RecipeDestination: Equatable, Sendable {
   func receive(_ destination: RecipeDestination) { pending = destination }
 
   #if DEBUG
-    /// Tests UI : `PARCOURSES_TEST_NOTIFIED_ENTRY` (plat) simule l'appui sur son rappel à chaque retour au premier
-    /// plan, comme le système le livre, sans dépendre des bannières ni de l'autorisation du simulateur.
+    /// Retours au premier plan depuis le lancement, comptés pour les tests UI.
+    private(set) static var uiTestReturns = 0
+
+    /// Tests UI : `PARCOURSES_TEST_NOTIFIED_ENTRY` simule l'appui sur le rappel d'un plat à chaque retour au premier
+    /// plan, comme le système le livre, sans dépendre des bannières ni de l'autorisation du simulateur. Plusieurs plats
+    /// séparés par une virgule : un par retour, le dernier se répète.
     func receiveUITestNotification() {
-      guard
-        let entry = ProcessInfo.processInfo.environment["PARCOURSES_TEST_NOTIFIED_ENTRY"].flatMap(
-          UUID.init(uuidString:))
-      else { return }
+      Self.uiTestReturns += 1
+      let entries = (ProcessInfo.processInfo.environment["PARCOURSES_TEST_NOTIFIED_ENTRY"] ?? "")
+        .split(separator: ",").compactMap { UUID(uuidString: String($0)) }
+      guard let last = entries.last else { return }
+      let entry = entries.count >= Self.uiTestReturns ? entries[Self.uiTestReturns - 1] : last
       receive(RecipeDestination(accountId: UITestSharingGateway.hadrien, entryId: entry, source: "favorite_reminder"))
     }
   #endif

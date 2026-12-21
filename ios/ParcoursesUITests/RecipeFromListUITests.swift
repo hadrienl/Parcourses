@@ -190,6 +190,41 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     XCTAssertEqual(header.label, remaining)
   }
 
+  /// D'un rappel à l'autre pendant les courses, puis visite expirée sous la recette : la recette laisse la place à la
+  /// décision, et les courses se terminent normalement.
+  @MainActor
+  func testReminderRecipeIsReplacedThenLeavesRoomForTheExpiredVisit() {
+    let app = enterShoppingWithRecipes(
+      recipes: "served", menus: "fresh",
+      settings: [
+        "PARCOURSES_TEST_NOTIFIED_ENTRY":
+          "77777777-7777-4777-8777-777777777777,77777777-7777-4777-8777-777777777778",
+        "PARCOURSES_TEST_SHOPPING_EXPIRES_AT_RETURN": "3",
+      ])
+    func leaveAndReturn() {
+      XCUIDevice.shared.press(.home)
+      XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+      app.activate()
+    }
+    let gratin = app.navigationBars["Gratin de courgettes"]
+    leaveAndReturn()
+    XCTAssertTrue(app.navigationBars["Spaghetti bolognaise"].waitForExistence(timeout: 20))
+    leaveAndReturn()
+    XCTAssertTrue(gratin.waitForExistence(timeout: 20))
+    XCTAssertFalse(app.navigationBars["Spaghetti bolognaise"].exists)
+
+    // Troisième retour : visite expirée. Le même rappel, touché encore, attend la décision.
+    leaveAndReturn()
+    let keep = app.buttons["keepRemaining"]
+    XCTAssertTrue(keep.waitForExistence(timeout: 20), "la décision s'affiche à la place de la recette")
+    XCTAssertTrue(gratin.waitForNonExistence(timeout: 10))
+    XCTAssertTrue(keep.isHittable)
+    keep.tap()
+    XCTAssertTrue(gratin.waitForExistence(timeout: 20), "la recette s'ouvre une fois la décision prise")
+    gratin.buttons["Fermer"].tap()
+    XCTAssertTrue(gratin.waitForNonExistence(timeout: 15))
+  }
+
   @MainActor
   func testLongPressOpensTheRecipeOverTheListAndShoppingGoesOn() {
     let app = enterShoppingWithRecipes(recipes: "served")

@@ -353,12 +353,12 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   // MARK: - Ouverture depuis une notification (#235)
 
   @MainActor
-  private func launchNotified(menus: String = "fresh") -> XCUIApplication {
+  private func launchNotified(menus: String = "fresh", then next: String = "") -> XCUIApplication {
     launch(
       reset: true,
       settings: [
         "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": menus,
-        "PARCOURSES_TEST_NOTIFIED_ENTRY": "77777777-7777-4777-8777-777777777777",
+        "PARCOURSES_TEST_NOTIFIED_ENTRY": "77777777-7777-4777-8777-777777777777" + next,
       ])
   }
 
@@ -386,6 +386,21 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     let app = launchNotified()
     XCTAssertTrue(tabButton("Aujourd'hui", in: app).waitForExistence(timeout: 15))
     returnFromReminder(app)
+  }
+
+  /// Rappel d'un autre plat, sa recette remplace celle déjà ouverte par le même écran.
+  @MainActor
+  func testReminderReplacesAnotherRecipe() {
+    let app = launchNotified(then: ",77777777-7777-4777-8777-777777777778")
+    XCTAssertTrue(tabButton("Aujourd'hui", in: app).waitForExistence(timeout: 15))
+    for name in ["Spaghetti bolognaise", "Gratin de courgettes"] {
+      XCUIDevice.shared.press(.home)
+      XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+      app.activate()
+      XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 20), name)
+      XCTAssertTrue(app.navigationBars[name].buttons["Fermer"].isHittable)
+    }
+    XCTAssertFalse(app.navigationBars["Spaghetti bolognaise"].exists)
   }
 
   @MainActor
