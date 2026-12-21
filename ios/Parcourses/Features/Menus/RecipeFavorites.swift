@@ -3,6 +3,20 @@ import SwiftUI
 // Recettes favorites (#235) : cœur de la fiche et de la fin de recette, cartes du filtre « Favoris » du carnet.
 // Un favori est une copie privée de la recette, conservée par le serveur, qui survit au repas et au calendrier.
 
+/// Issue d'un appui sur le cœur. La limite vient de la réponse du serveur, jamais du nombre de favoris affichés : à 200
+/// favoris, une panne de réseau reste une panne de réseau.
+nonisolated enum RecipeFavoriteOutcome: Equatable, Sendable {
+  case done, limitReached, addFailed, removeFailed
+
+  var alertTitle: String { self == .removeFailed ? "Favori non retiré" : "Favori non enregistré" }
+
+  var alertMessage: String {
+    self == .limitReached
+      ? "Vous avez atteint \(MenuFavorite.limit) favoris. Retirez-en un pour en ajouter un autre."
+      : "Vérifiez la connexion, puis réessayez."
+  }
+}
+
 /// Ce que la recette en cuisine sait du favori : état confirmé par le serveur, action, et s'il s'agit de la copie
 /// elle-même (ouverte depuis « Favoris » : la retirer la supprime, après confirmation).
 struct RecipeFavoriteControl {
@@ -11,9 +25,7 @@ struct RecipeFavoriteControl {
   var isCopy = false
   /// Compte des menus, pour le rappel après la recette ; `nil` tant qu'il n'est pas connu.
   var accountId: UUID? = nil
-  /// 200 favoris déjà enregistrés : l'échec d'un ajout vient de la limite du serveur.
-  var limitReached = false
-  let toggle: () async -> Bool
+  let toggle: () async -> RecipeFavoriteOutcome
 }
 
 /// Cœur de la barre de la recette : vide ou plein, état annoncé par VoiceOver.
@@ -126,8 +138,7 @@ extension MenusModel {
   /// Cœur d'un plat du calendrier, ou de la copie ouverte depuis « Favoris » (`isCopy`).
   func favoriteControl(for entry: MenuEntry, isCopy: Bool = false) -> RecipeFavoriteControl {
     RecipeFavoriteControl(
-      isFavorite: entry.favoriteId != nil, isCopy: isCopy, accountId: accountId,
-      limitReached: snapshot.favorites.count >= MenuFavorite.limit
+      isFavorite: entry.favoriteId != nil, isCopy: isCopy, accountId: accountId
     ) { [self] in
       await toggleFavorite(entry)
     }

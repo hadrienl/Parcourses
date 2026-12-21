@@ -166,9 +166,14 @@ actor SupabaseGateway: RemoteGateway {
       return data
     }
     let args = try JSONDecoder().decode([String: AnyJSON].self, from: arguments)
-    return try await rest.rpc(
-      "menus_execute", params: ["p_action": AnyJSON.string(action), "p_args": AnyJSON.object(args)]
-    ).execute().data
+    do {
+      return try await rest.rpc(
+        "menus_execute", params: ["p_action": AnyJSON.string(action), "p_args": AnyJSON.object(args)]
+      ).execute().data
+    } catch let error as PostgrestError where error.message == MenuFavorite.limitCode {
+      // Seul refus que l'app explique à part (#235) ; les autres erreurs gardent leur forme.
+      throw RemoteError.constraint(code: MenuFavorite.limitCode)
+    }
   }
 
   func listRecipes(listId: UUID) async throws -> Data {

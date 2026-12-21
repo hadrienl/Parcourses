@@ -39,6 +39,11 @@
     private var invitationPending: Bool
     private var signedOut = false
     private var agentTokenCreated = false
+    /// `PARCOURSES_TEST_FAVORITES_FAILURE` (#235) : `limit`, ajout refusé, 200 favoris ; `network`, ajout sans réseau ;
+    /// `reread`, écriture réussie puis plus aucune relecture (favoris comme agents).
+    static let favoritesFailureVariable = "PARCOURSES_TEST_FAVORITES_FAILURE"
+    private let favoritesFailure = ProcessInfo.processInfo.environment[favoritesFailureVariable]
+    private var rereadFails = false
     /// Spaghetti bolognaise en favori (#235) : la copie, tant que le cœur reste plein. `PARCOURSES_TEST_FAVORITES`
     /// la pose d'emblée (audit de la grille des favoris).
     private var favoriteRecipe: [String: Any]? =
@@ -198,6 +203,22 @@
       // Démonstration mémorisée (#182) : lancée depuis l'icône, sans variable d'environnement.
       let variant =
         IllustratedDemoSwitch.isActive ? "illustrated" : ProcessInfo.processInfo.environment[Self.menusVariable]
+      if rereadFails, action == "snapshot" || action == "agent_grants" { throw RemoteError.network }
+      // Agent déjà connecté à un calendrier (#235), pour l'interrupteur de lecture des favoris.
+      if favoritesFailure == "reread", action == "agent_grants" {
+        return try JSONSerialization.data(withJSONObject: [
+          "grants": [
+            [
+              "client_id": "test-agent", "client_name": "Claude", "kind": "oauth",
+              "calendar_id": Self.menusCalendarId.uuidString, "read_favorites": false,
+            ]
+          ]
+        ])
+      }
+      if favoritesFailure == "reread", action == "agent_favorites_set" {
+        rereadFails = true
+        return try JSONSerialization.data(withJSONObject: ["ok": true])
+      }
       // Aucun agent connecté : la feuille « Agents autorisés » l'affiche.
       if variant != nil, action == "agent_grants" {
         let grants =
@@ -229,6 +250,9 @@
         if action == "favorite_add" {
           guard args?["entry_id"] as? String == Self.menusEntryId.uuidString, args?["expected_revision"] is Int
           else { throw RemoteError.unexpected }
+          if favoritesFailure == "limit" { throw RemoteError.constraint(code: MenuFavorite.limitCode) }
+          if favoritesFailure == "network" { throw RemoteError.network }
+          rereadFails = favoritesFailure == "reread"
           favoriteRecipe = Self.spaghetti(timed: false, changed: false)
         } else {
           guard args?["favorite_id"] as? String == Self.menusFavoriteId else { throw RemoteError.unexpected }

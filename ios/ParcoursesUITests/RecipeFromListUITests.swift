@@ -150,6 +150,46 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     }
   }
 
+  /// Rappel touché pendant les courses (#235) : la recette s'ouvre par-dessus, même si une feuille des courses est
+  /// ouverte ; la fermer ramène aux courses, inchangées.
+  @MainActor
+  func testReminderOpensItsRecipeOverShopping() {
+    let app = enterShoppingWithRecipes(
+      recipes: "served", menus: "fresh",
+      settings: ["PARCOURSES_TEST_NOTIFIED_ENTRY": "77777777-7777-4777-8777-777777777777"])
+    let header = app.descendants(matching: .any)["shoppingHeader"]
+    XCTAssertTrue(header.waitForExistence(timeout: 15))
+    let remaining = header.label
+    let recipe = app.navigationBars["Spaghetti bolognaise"]
+
+    func returnFromReminder() {
+      XCUIDevice.shared.press(.home)
+      XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+      app.activate()
+      XCTAssertTrue(recipe.waitForExistence(timeout: 20))
+      XCTAssertTrue(recipe.buttons["recipe.favorite"].isHittable)
+    }
+
+    returnFromReminder()
+    capture(app, "rappel-par-dessus-les-courses")
+    recipe.buttons["Fermer"].tap()
+    XCTAssertTrue(recipe.waitForNonExistence(timeout: 15))
+    XCTAssertTrue(app.buttons["finish"].isHittable)
+    XCTAssertEqual(header.label, remaining)
+
+    // Recette d'un article déjà ouverte : elle laisse la place.
+    let ratatouille = menuButton(app, "Recette « Ratatouille »")
+    longPress("Tomates, 6", app, until: ratatouille)
+    ratatouille.tap()
+    XCTAssertTrue(recipeSheet(app).descendants(matching: .any)["recipeUse"].waitForExistence(timeout: 10))
+    returnFromReminder()
+    recipe.buttons["Fermer"].tap()
+    XCTAssertTrue(recipe.waitForNonExistence(timeout: 15))
+    XCTAssertFalse(app.descendants(matching: .any)["recipeUse"].exists)
+    XCTAssertTrue(app.buttons["finish"].isHittable)
+    XCTAssertEqual(header.label, remaining)
+  }
+
   @MainActor
   func testLongPressOpensTheRecipeOverTheListAndShoppingGoesOn() {
     let app = enterShoppingWithRecipes(recipes: "served")

@@ -56,16 +56,11 @@ struct RootView: View {
         if active == true { navigation.closeAccountRoutes() }
       }
       .fullScreenCover(item: $session) { session in
-        ShoppingView(session: session) {
-          self.session = nil
-          // Fin des courses : la liste, dans l'onglet Listes (une visite reprise au lancement partait de l'accueil).
-          navigation.openList(session.listId)
-          // Les écrans déjà ouverts relisent coches, ajouts et retraits.
-          NotificationCenter.default.post(name: .syncDidChangeData, object: nil)
-        }
+        shopping(session)
       }
       .onReceive(NotificationCenter.default.publisher(for: .accountDeletionDidBegin)) { _ in
         // Suppression du compte : le mode courses se ferme sans « Terminer », donc sans clore la visite.
+        navigation.closeShoppingRecipe()
         session = nil
         pickingFor = nil
         pendingStart = nil
@@ -86,27 +81,61 @@ struct RootView: View {
         isStarting = false
       }
       // Notification de recette touchée (#235) : ouverte une fois les menus relus, à froid comme à chaud. Pendant les
-      // courses, elle attend leur fin : fermer le mode courses laisserait la visite ouverte.
+      // courses, elle s'ouvre par-dessus, sans les arrêter.
       .onChange(of: canOpenNotifiedRecipe, initial: true) { _, ready in
         if ready { Task { await openNotifiedRecipe() } }
       }
-      .alert("Recette indisponible", isPresented: $notifiedRecipeUnavailable) {
+      #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+          notifications.receiveUITestNotification()
+        }
+      #endif
+      .alert("Recette indisponible", isPresented: unavailable(overShopping: false)) {
         Button("OK", role: .cancel) {}
       } message: {
-        Text("Cette recette n’est plus au menu, ou elle appartient à un autre compte.")
+        Text(Self.unavailableMessage)
       }
   }
 
   private var canOpenNotifiedRecipe: Bool {
-    notifications.pending != nil && session == nil && !isStarting && pickingFor == nil && pendingStart == nil
+    notifications.pending != nil && !isStarting && pickingFor == nil && pendingStart == nil
       && !navigation.blocksTabChanges
   }
 
   /// Menus relus d'abord : le plat a pu changer ou disparaître depuis la notification.
   private func openNotifiedRecipe() async {
     await menus.load()
+    // Alerte sans réponse ou feuille non fermable : la recette attend.
+    while canOpenNotifiedRecipe, PresentedSheets.areLocked(overShopping: session != nil) {
+      try? await Task.sleep(for: .milliseconds(300))
+    }
     guard canOpenNotifiedRecipe, let destination = notifications.consume() else { return }
     let outcome = RecipeDestinationOutcome.resolve(destination, accountId: menus.accountId, snapshot: menus.snapshot)
+    if session != nil {
+      await openOverShopping(outcome)
+    } else {
+      await openInTabs(outcome)
+    }
+  }
+
+  /// Pendant les courses : la recette s'ouvre par-dessus, en feuille. La visite continue, la fermer y ramène.
+  private func openOverShopping(_ outcome: RecipeDestinationOutcome) async {
+    switch outcome {
+    case .openEntry(let id) where navigation.shoppingRecipe == id: return
+    case .openFavorite(let id) where navigation.shoppingFavorite == id: return
+    default: break
+    }
+    await PresentedSheets.close(overShopping: true)
+    navigation.closeShoppingRecipe()
+    guard session != nil else { return }
+    switch outcome {
+    case .openEntry(let id): navigation.shoppingRecipe = id
+    case .openFavorite(let id): navigation.shoppingFavorite = id
+    case .unavailable: notifiedRecipeUnavailable = true
+    }
+  }
+
+  private func openInTabs(_ outcome: RecipeDestinationOutcome) async {
     // La recette visée est déjà ouverte : on la montre, sans la rouvrir.
     switch outcome {
     case .openEntry(let id) where navigation.menusRecipe == id:
@@ -121,13 +150,12 @@ struct RootView: View {
     default:
       break
     }
-    // Une autre recette est ouverte : sa feuille se ferme d'abord, une seconde ne pourrait pas s'y superposer.
-    if navigation.menusRecipe != nil || navigation.bookRecipe != nil || navigation.bookFavorite != nil {
-      navigation.menusRecipe = nil
-      navigation.bookRecipe = nil
-      navigation.bookFavorite = nil
-      try? await Task.sleep(for: .milliseconds(600))
-    }
+    // Une feuille est ouverte (autre recette, compte, partage, agents) : elle se ferme d'abord, une seconde ne
+    // pourrait pas s'y superposer.
+    await PresentedSheets.close(overShopping: false)
+    navigation.menusRecipe = nil
+    navigation.bookRecipe = nil
+    navigation.bookFavorite = nil
     switch outcome {
     case .openEntry(let id):
       guard let entry = menus.snapshot.entries.first(where: { $0.id == id }) else { return }
@@ -142,6 +170,52 @@ struct RootView: View {
       navigation.select(.menus)
       notifiedRecipeUnavailable = true
     }
+  }
+
+  /// Mode courses, avec la recette d'une notification par-dessus.
+  private func shopping(_ session: ShoppingSession) -> some View {
+    ShoppingView(session: session) {
+      navigation.closeShoppingRecipe()
+      self.session = nil
+      // Fin des courses : la liste, dans l'onglet Listes (une visite reprise au lancement partait de l'accueil).
+      navigation.openList(session.listId)
+      // Les écrans déjà ouverts relisent coches, ajouts et retraits.
+      NotificationCenter.default.post(name: .syncDidChangeData, object: nil)
+    }
+    .recipeSheet(menus, $navigation.shoppingRecipe, onDismiss: { shoppingRecipeDidClose(session) }) {
+      RecipeDetail(
+        entry: $0, mode: .cooking, store: menus.progressStore, backTitle: "Retour aux courses",
+        favorite: menus.favoriteControl(for: $0))
+    }
+    .recipeGoneNotice(menus, $navigation.shoppingRecipe)
+    .favoriteSheet(menus, $navigation.shoppingFavorite, onDismiss: { shoppingRecipeDidClose(session) }) {
+      RecipeDetail(
+        entry: $0.menuEntry, mode: .cooking, store: menus.progressStore, backTitle: "Retour aux courses",
+        favorite: menus.favoriteControl(for: $0.menuEntry, isCopy: true))
+    }
+    // Visite expirée ou liste retirée : les courses demandent une décision, dans leur propre feuille.
+    .onChange(of: session.expired || session.accessLost) { _, needsDecision in
+      if needsDecision { navigation.closeShoppingRecipe() }
+    }
+    .alert("Recette indisponible", isPresented: unavailable(overShopping: true)) {
+      Button("OK", role: .cancel) {}
+    } message: {
+      Text(Self.unavailableMessage)
+    }
+  }
+
+  /// La recette rend la mise en veille à sa fermeture ; les courses en cours gardent l'écran allumé.
+  private func shoppingRecipeDidClose(_ session: ShoppingSession) {
+    UIApplication.shared.isIdleTimerDisabled = self.session != nil && session.summary == nil
+  }
+
+  private static let unavailableMessage = "Cette recette n’est plus au menu, ou elle appartient à un autre compte."
+
+  /// L'alerte vient de l'écran visible : sous le mode courses, celle de la racine ne pourrait pas s'afficher.
+  private func unavailable(overShopping: Bool) -> Binding<Bool> {
+    Binding(
+      get: { notifiedRecipeUnavailable && (session != nil) == overShopping },
+      set: { if !$0 { notifiedRecipeUnavailable = false } })
   }
 
   /// Une opération de compte qui bloquait la fermeture de la feuille bloque aussi le départ vers un autre onglet.

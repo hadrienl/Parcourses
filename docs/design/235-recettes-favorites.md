@@ -23,7 +23,7 @@ fasse de même. Le contrat serveur est dans `docs/weekly-menus.md`, les photos d
 - Carte de fin de recette : bouton « C'était bon ? Ajouter aux favoris ». Une fois la recette en favori, la ligne
   « Dans vos favoris » est un simple état : seul le cœur de la barre retire.
 - Échec : alerte « Favori non enregistré », puis l'instantané est relu, pour qu'un nouvel essai parte de la révision
-  du serveur. 200 favoris déjà enregistrés : « Vous avez atteint 200 favoris. Retirez-en un pour en ajouter un
+  du serveur. Un retrait échoué est titré « Favori non retiré ». Refus `favorite_limit` du serveur : « Vous avez atteint 200 favoris. Retirez-en un pour en ajouter un
   autre. »
 
 ## Carnet
@@ -76,10 +76,14 @@ notification portent, sous `destination` :
 À l'appui sur la notification (action par défaut seulement) :
 
 1. La destination est gardée en attente, que l'app soit lancée à froid ou déjà ouverte. Elle n'est lue qu'une fois.
-2. Elle attend que rien ne bloque : ni mode courses en cours, ni choix du magasin, ni opération de compte. Les
-   menus sont relus d'abord.
+2. Elle attend que rien ne bloque : ni choix du magasin, ni opération de compte, ni alerte sans réponse, ni feuille
+   non fermable, ni jeton d'agent affiché, ni saisie non envoyée (invitation à une liste, connexion). Limite : le
+   formulaire de création d'un jeton, pas encore envoyé, n'est pas retenu. Les menus sont relus d'abord.
 3. Autre compte, plat retiré ou accès perdu : onglet Menus, alerte « Recette indisponible ».
-4. La recette visée est déjà ouverte : son onglet est montré, sans la rouvrir. Une autre feuille de recette est
-   ouverte : elle se ferme d'abord.
+4. La recette visée est déjà ouverte : son onglet est montré, sans la rouvrir. Une autre feuille est ouverte
+   (recette, compte, partage, agents) : elle se ferme d'abord.
 5. Plat présent : son calendrier devient le calendrier choisi, puis son jour s'ouvre dans Menus, et sa recette
    par-dessus (comme « Cuisiner » depuis l'accueil). Favori présent : onglet Recettes, copie ouverte.
+6. Courses en cours (décision du 21/12/2026) : la recette, ou l'alerte, s'ouvre par-dessus le mode courses, sans
+   l'arrêter ni changer d'onglet. La fermer ramène aux courses. Elle se ferme d'elle-même si la visite expire ou si la
+   liste est retirée.

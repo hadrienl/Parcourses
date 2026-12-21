@@ -91,6 +91,10 @@ struct AgentsSheet: View {
     let done =
       await model.perform(
         "agent_favorites_set", ["client_id": client, "read_favorites": value], reportsError: false) != nil
+    // Accordé ou retiré par le serveur : retenu tout de suite, pour rester juste si la relecture échoue.
+    if done, let index = grants?.firstIndex(where: { $0["client_id"] as? String == client }) {
+      grants?[index]["read_favorites"] = value
+    }
     await refreshGrants()
     // Échec : l'interrupteur revient à l'état lu sur le serveur.
     favoriteChoices[client] = nil
@@ -256,6 +260,7 @@ private struct AgentTokenDetail: View {
   @State private var message: String?
   @State private var copiedLabel: String?
   @State private var completed = false
+  @State private var creating = false
 
   init(client: AgentClient, endpoint: String, model: MenusModel, refreshGrants: @escaping () async -> Void) {
     self.client = client
@@ -354,11 +359,15 @@ private struct AgentTokenDetail: View {
       if let message { Section { Text(message).foregroundStyle(.secondary) } }
     }
     .navigationTitle(completed ? "Jeton créé" : "Créer un jeton")
+    // Le jeton n'est montré qu'une fois : une notification touchée (#235) attend que la page soit quittée.
+    .holdsSheet(when: creating || token != nil)
     .onDisappear { token = nil }
   }
 
   private func create() async {
     message = nil
+    creating = true
+    defer { creating = false }
     let calendars = rights.map { ["id": $0.key.uuidString, "writable": $0.value] as [String: Any] }
     guard
       let result = await model.perform(

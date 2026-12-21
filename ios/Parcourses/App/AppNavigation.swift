@@ -42,6 +42,10 @@ struct MenuDayRoute: Hashable {
   var bookRecipe: UUID?
   /// Recette favorite (#235) ouverte en cuisine dans l'onglet Recettes, par-dessus le carnet.
   var bookFavorite: UUID?
+  /// Recette d'une notification (#235) ouverte par-dessus les courses : la visite continue dessous.
+  var shoppingRecipe: UUID?
+  /// Même chose pour une copie favorite.
+  var shoppingFavorite: UUID?
 
   /// Onglet demandé (barre d'onglets ou renvoi) : faux, et rien ne change, pendant une opération de compte.
   @discardableResult func select(_ tab: AppTab) -> Bool {
@@ -104,12 +108,19 @@ struct MenuDayRoute: Hashable {
     }
   }
 
+  /// Courses finies, ou qui attendent une décision : la recette ouverte par-dessus laisse la place.
+  func closeShoppingRecipe() {
+    shoppingRecipe = nil
+    shoppingFavorite = nil
+  }
+
   /// Changement de compte : les routes des menus, données de l'ancien compte, sont vidées. Les listes locales restent.
   func closeMenusRoutes() {
     menus = []
     menusRecipe = nil
     bookRecipe = nil
     bookFavorite = nil
+    closeShoppingRecipe()
     menusWeek = MenuWeek.start(of: .now)
   }
 

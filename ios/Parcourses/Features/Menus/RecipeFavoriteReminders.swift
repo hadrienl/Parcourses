@@ -68,6 +68,18 @@ nonisolated struct RecipeDestination: Equatable, Sendable {
 
   func receive(_ destination: RecipeDestination) { pending = destination }
 
+  #if DEBUG
+    /// Tests UI : `PARCOURSES_TEST_NOTIFIED_ENTRY` (plat) simule l'appui sur son rappel à chaque retour au premier
+    /// plan, comme le système le livre, sans dépendre des bannières ni de l'autorisation du simulateur.
+    func receiveUITestNotification() {
+      guard
+        let entry = ProcessInfo.processInfo.environment["PARCOURSES_TEST_NOTIFIED_ENTRY"].flatMap(
+          UUID.init(uuidString:))
+      else { return }
+      receive(RecipeDestination(accountId: UITestSharingGateway.hadrien, entryId: entry, source: "favorite_reminder"))
+    }
+  #endif
+
   /// La destination, puis plus rien : une notification n'ouvre qu'une fois.
   func consume() -> RecipeDestination? {
     defer { pending = nil }
@@ -196,7 +208,14 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
   ) {
     guard !entryIds.isEmpty else { return }
     scheduling.subtract(entryIds)
-    center.removePendingNotificationRequests(withIdentifiers: entryIds.map(id))
+    let keys = entryIds.map(id)
+    // Tout de suite : un nouveau rappel du même plat peut suivre, sous le même identifiant.
+    center.removePendingNotificationRequests(withIdentifiers: keys)
+    // Rappel déjà affiché : il n'a plus lieu d'être non plus. Hors du fil principal, comme pour les minuteurs : l'appel
+    // au système est synchrone, et cette fonction suit chaque relecture des menus.
+    ProcessInfo.processInfo.performExpiringActivity(withReason: "Retrait d'un rappel de recette") { _ in
+      center.removeDeliveredNotifications(withIdentifiers: keys)
+    }
   }
 
   /// Réglage coupé, déconnexion ou suppression du compte : plus aucun rappel, ni en attente ni affiché.

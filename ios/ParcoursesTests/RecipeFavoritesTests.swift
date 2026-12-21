@@ -97,6 +97,23 @@ struct RecipeFavoritesTests {
     #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path) == ["\(kept)-thumb.webp"])
   }
 
+  /// Écriture confirmée, relecture en échec : le cœur et la copie suivent la réponse, y compris une fois mis en cache.
+  @Test func confirmedFavoriteIsAppliedWithoutRereading() throws {
+    let favorite = UUID()
+    let dish = Self.entry("Raclette")
+    var snapshot = MenuSnapshot(entries: [dish, Self.entry("Raclette"), Self.entry("Soupe")])
+    snapshot.addFavorite(favorite, from: dish)
+    snapshot.addFavorite(favorite, from: dish)
+    #expect(snapshot.entries.map(\.favoriteId) == [favorite, favorite, nil])
+    #expect(snapshot.favorites.map(\.id) == [favorite])
+    let cached = try JSONDecoder().decode(MenuSnapshot.self, from: JSONEncoder().encode(snapshot))
+    #expect(cached.favorites == snapshot.favorites)
+    #expect(cached.entries.map(\.favoriteId) == [favorite, favorite, nil])
+    snapshot.removeFavorite(favorite)
+    #expect(snapshot.entries.allSatisfy { $0.favoriteId == nil })
+    #expect(snapshot.favorites.isEmpty)
+  }
+
   // MARK: - Carnet
 
   @Test func favoritesFilterKeepsCalendarDishesInFavorites() {
@@ -215,11 +232,14 @@ struct RecipeFavoritesTests {
     #expect(center.added.isEmpty)
   }
 
-  @Test func reminderIsCancelledByItsDish() {
+  @Test func reminderIsCancelledByItsDish() async {
     let center = FakeFavoriteCenter(status: .authorized)
     let id = UUID()
     RecipeFavoriteReminders.cancel(entryId: id, center: center)
     #expect(center.removed == ["recipe-favorite.\(id.uuidString)"])
+    // Rappel déjà affiché : retiré aussi, hors du fil principal.
+    for _ in 0..<500 where center.deliveredRemoved.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+    #expect(center.deliveredRemoved == ["recipe-favorite.\(id.uuidString)"])
   }
 
   @Test func aCancelWhileSchedulingWins() async {

@@ -333,7 +333,7 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
   @MainActor
   func enterShoppingWithRecipes(
     recipes: String, menus: String? = nil, arguments: [String] = [], dark: Bool = false, undoSeconds: Int = 60,
-    beforeShopping: (XCUIApplication) -> Void = { _ in }
+    settings: [String: String] = [:], beforeShopping: (XCUIApplication) -> Void = { _ in }
   ) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchEnvironment["PARCOURSES_TEST_SHARING"] = "demo"
@@ -343,6 +343,7 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     app.launchEnvironment["PARCOURSES_TEST_STORE"] = "uitests-list-recipes"
     app.launchEnvironment["PARCOURSES_TEST_STORE_RESET"] = "1"
     app.launchEnvironment["PARCOURSES_TEST_UNDO_SECONDS"] = "\(undoSeconds)"
+    app.launchEnvironment.merge(settings) { _, new in new }
     if dark { app.launchEnvironment["PARCOURSES_TEST_COLOR_SCHEME"] = "dark" }
     app.launchArguments += arguments
     app.launch()

@@ -89,6 +89,8 @@ nonisolated struct MenuEntry: Codable, Identifiable {
 nonisolated struct MenuFavorite: Codable, Identifiable, Equatable {
   /// Favoris par compte au plus (`favorite_limit` du serveur).
   static let limit = 200
+  /// Refus du serveur au-delà de `limit`.
+  static let limitCode = "favorite_limit"
   let id: UUID
   let recipe: MenuRecipe
   let servings: Double?
@@ -157,6 +159,20 @@ nonisolated struct MenuSnapshot: Codable {
     batches = try container.decode([MenuBatch].self, forKey: .batches)
     invitations = try container.decode([MenuInvitation].self, forKey: .invitations)
     favorites = try container.decodeIfPresent([MenuFavorite].self, forKey: .favorites) ?? []
+  }
+
+  /// Ajout confirmé par le serveur : cœur plein sur les plats de même recette, copie en tête des favoris.
+  mutating func addFavorite(_ id: UUID, from entry: MenuEntry, createdAt: String = Date.now.formatted(.iso8601)) {
+    for index in entries.indices where entries[index].recipe == entry.recipe { entries[index].favoriteId = id }
+    guard favorite(id) == nil else { return }
+    favorites.insert(
+      MenuFavorite(id: id, recipe: entry.recipe, servings: entry.servings, createdAt: createdAt), at: 0)
+  }
+
+  /// Retrait confirmé par le serveur.
+  mutating func removeFavorite(_ id: UUID) {
+    for index in entries.indices where entries[index].favoriteId == id { entries[index].favoriteId = nil }
+    favorites.removeAll { $0.id == id }
   }
 
   /// Favori par son identifiant.
@@ -287,32 +303,9 @@ nonisolated struct MenuSnapshot: Codable {
   @discardableResult func perform(
     _ action: String, _ arguments: [String: Any] = [:], reportsError: Bool = true
   ) async -> [String: Any]? {
-    guard !busy, let gateway else { return nil }
-    busy = true
-    defer { busy = false }
-    var args = arguments
-    if let selected { args["calendar_id"] = selected.uuidString }
+    guard !busy, gateway != nil else { return nil }
     do {
-      let user = try await gateway.currentAccountId()
-      let pendingKey = "menus.pending.\(user)"
-      let intent = try JSONSerialization.data(
-        withJSONObject: ["action": action, "arguments": args], options: .sortedKeys)
-      let saved = UserDefaults.standard.dictionary(forKey: pendingKey)
-      let requestId = (saved?["intent"] as? Data == intent ? saved?["id"] as? String : nil) ?? UUID().uuidString
-      UserDefaults.standard.set(["intent": intent, "id": requestId], forKey: pendingKey)
-      args["request_id"] = requestId
-      let data = try JSONSerialization.data(withJSONObject: args)
-      let response = try await gateway.menusRequest(action: action, arguments: data)
-      UserDefaults.standard.removeObject(forKey: pendingKey)
-      let result = try JSONSerialization.jsonObject(with: response) as? [String: Any]
-      if let id = result?["calendar_id"] as? String { selected = UUID(uuidString: id) }
-      busy = false
-      if action == "shopping_generate" { await synchronize() }
-      await load()
-      if action == "invite", result?["sent"] as? Bool == false {
-        error = "Invitation enregistrée dans l’app, mais l’e-mail n’a pas pu être envoyé."
-      }
-      return result
+      return try await request(action, arguments)
     } catch {
       if reportsError {
         self.error =
@@ -322,27 +315,75 @@ nonisolated struct MenuSnapshot: Codable {
     }
   }
 
-  /// Ajoute la recette du plat aux favoris, ou retire son favori (#235). Le cœur affiché suit ensuite l'instantané
-  /// relu, donc l'état confirmé par le serveur. Faux si l'opération n'a pas abouti : l'instantané est alors relu, pour
-  /// qu'un nouvel essai parte de la révision et du cœur du serveur (plat modifié entre-temps par un proche ou un agent).
-  @discardableResult func toggleFavorite(_ entry: MenuEntry) async -> Bool {
-    let adding = entry.favoriteId == nil
-    let result =
-      if let favoriteId = entry.favoriteId {
-        await perform("favorite_remove", ["favorite_id": favoriteId.uuidString], reportsError: false)
-      } else {
-        await perform(
-          "favorite_add", ["entry_id": entry.id.uuidString, "expected_revision": entry.currentRevision],
-          reportsError: false)
+  /// Envoie l'action, puis relit les menus. `confirmed` reçoit la réponse du serveur, avant cette relecture et après
+  /// elle si elle échoue : l'écran ne garde pas un état que le serveur vient de changer.
+  private func request(
+    _ action: String, _ arguments: [String: Any], confirmed: ([String: Any]?) -> Void = { _ in }
+  ) async throws -> [String: Any]? {
+    guard !busy, let gateway else { throw RemoteError.unexpected }
+    busy = true
+    defer { busy = false }
+    var args = arguments
+    if let selected { args["calendar_id"] = selected.uuidString }
+    let user = try await gateway.currentAccountId()
+    let pendingKey = "menus.pending.\(user)"
+    let intent = try JSONSerialization.data(
+      withJSONObject: ["action": action, "arguments": args], options: .sortedKeys)
+    let saved = UserDefaults.standard.dictionary(forKey: pendingKey)
+    let requestId = (saved?["intent"] as? Data == intent ? saved?["id"] as? String : nil) ?? UUID().uuidString
+    UserDefaults.standard.set(["intent": intent, "id": requestId], forKey: pendingKey)
+    args["request_id"] = requestId
+    let data = try JSONSerialization.data(withJSONObject: args)
+    let response = try await gateway.menusRequest(action: action, arguments: data)
+    UserDefaults.standard.removeObject(forKey: pendingKey)
+    let result = try JSONSerialization.jsonObject(with: response) as? [String: Any]
+    if let id = result?["calendar_id"] as? String { selected = UUID(uuidString: id) }
+    busy = false
+    confirmed(result)
+    if action == "shopping_generate" { await synchronize() }
+    await load()
+    if offline { confirmed(result) }
+    if action == "invite", result?["sent"] as? Bool == false {
+      error = "Invitation enregistrée dans l’app, mais l’e-mail n’a pas pu être envoyé."
+    }
+    return result
+  }
+
+  /// Ajoute la recette du plat aux favoris, ou retire son favori (#235). Le cœur affiché suit la réponse du serveur,
+  /// puis l'instantané relu. Si l'opération n'a pas abouti, l'instantané est relu aussi, pour qu'un nouvel essai parte
+  /// de la révision et du cœur du serveur (plat modifié entre-temps par un proche ou un agent).
+  @discardableResult func toggleFavorite(_ entry: MenuEntry) async -> RecipeFavoriteOutcome {
+    let removed = entry.favoriteId
+    let owner = account
+    do {
+      _ = try await request(
+        removed == nil ? "favorite_add" : "favorite_remove",
+        removed.map { ["favorite_id": $0.uuidString] }
+          ?? ["entry_id": entry.id.uuidString, "expected_revision": entry.currentRevision]
+      ) { result in
+        guard account == owner else { return }
+        if let removed {
+          snapshot.removeFavorite(removed)
+        } else if let id = (result?["favorite_id"] as? String).flatMap(UUID.init(uuidString:)) {
+          snapshot.addFavorite(id, from: entry)
+        }
+        cacheSnapshot()
       }
-    guard result != nil else {
+    } catch {
       await load()
-      return false
+      if removed != nil { return .removeFailed }
+      return error as? RemoteError == .constraint(code: MenuFavorite.limitCode) ? .limitReached : .addFailed
     }
     // Plat ajouté : le rappel après la recette (#235) n'a plus lieu d'être.
-    if adding { RecipeFavoriteReminders.cancel(entryId: entry.id) }
-    AccessibilityNotification.Announcement(adding ? "Ajoutée aux favoris" : "Retirée des favoris").post()
-    return true
+    if removed == nil { RecipeFavoriteReminders.cancel(entryId: entry.id) }
+    AccessibilityNotification.Announcement(removed == nil ? "Ajoutée aux favoris" : "Retirée des favoris").post()
+    return .done
+  }
+
+  /// Garde pour une relance hors connexion l'instantané corrigé sur l'appareil.
+  private func cacheSnapshot() {
+    guard let account, let data = try? JSONEncoder().encode(snapshot) else { return }
+    UserDefaults.standard.set(data, forKey: "menus.cache.\(account)")
   }
 
   static func day(_ date: Date) -> String {

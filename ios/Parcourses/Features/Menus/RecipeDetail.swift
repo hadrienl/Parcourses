@@ -44,6 +44,7 @@ struct RecipeDetail: View {
   /// Favori en cours d'ajout ou de retrait (#235).
   @State private var favoriteBusy = false
   @State private var favoriteFailed = false
+  @State private var favoriteOutcome = RecipeFavoriteOutcome.done
   /// Copie ouverte depuis « Favoris » : son retrait la supprime, après confirmation.
   @State private var confirmsCopyRemoval = false
 
@@ -194,14 +195,10 @@ struct RecipeDetail: View {
       } message: {
         Text("La recette enregistrée dans vos favoris sera supprimée.")
       }
-      .alert("Favori non enregistré", isPresented: $favoriteFailed) {
+      .alert(favoriteOutcome.alertTitle, isPresented: $favoriteFailed) {
         Button("OK", role: .cancel) {}
       } message: {
-        if favorite?.limitReached == true && favorite?.isFavorite == false {
-          Text("Vous avez atteint \(MenuFavorite.limit) favoris. Retirez-en un pour en ajouter un autre.")
-        } else {
-          Text("Vérifiez la connexion, puis réessayez.")
-        }
+        Text(favoriteOutcome.alertMessage)
       }
     }
     .sheet(
@@ -630,9 +627,11 @@ struct RecipeDetail: View {
     guard let favorite, !favoriteBusy else { return }
     favoriteBusy = true
     Task {
-      let done = await favorite.toggle()
+      let outcome = await favorite.toggle()
       favoriteBusy = false
-      if !done { favoriteFailed = true }
+      guard outcome != .done else { return }
+      favoriteOutcome = outcome
+      favoriteFailed = true
     }
   }
 

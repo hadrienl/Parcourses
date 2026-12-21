@@ -286,4 +286,192 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.buttons["recipeBookFavoritesEmpty.all"].waitForExistence(timeout: 15))
   }
 
+  // MARK: - Favoris : échecs (#235)
+
+  @MainActor
+  private func openSpaghetti(failure: String) -> (app: XCUIApplication, heart: XCUIElement) {
+    let app = launch(
+      reset: true,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh",
+        "PARCOURSES_TEST_FAVORITES_FAILURE": failure,
+      ])
+    openTab("Menus", in: app)
+    let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
+    reveal(meal, in: app, betweenBars: true)
+    meal.tap()
+    let heart = app.navigationBars["Spaghetti bolognaise"].buttons["recipe.favorite"]
+    XCTAssertTrue(heart.waitForExistence(timeout: 15))
+    heart.tap()
+    return (app, heart)
+  }
+
+  /// Le message de limite vient du serveur ; une panne de réseau n'en parle pas.
+  @MainActor
+  func testFavoriteFailuresTellLimitFromNetwork() {
+    var app = openSpaghetti(failure: "limit").app
+    XCTAssertTrue(app.alerts["Favori non enregistré"].waitForExistence(timeout: 15))
+    XCTAssertTrue(
+      app.alerts.staticTexts["Vous avez atteint 200 favoris. Retirez-en un pour en ajouter un autre."].exists)
+    app.terminate()
+    app = openSpaghetti(failure: "network").app
+    XCTAssertTrue(app.alerts["Favori non enregistré"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.alerts.staticTexts["Vérifiez la connexion, puis réessayez."].exists)
+  }
+
+  /// Écriture réussie, relecture impossible : le cœur et l'accès de l'agent montrent le nouvel état.
+  @MainActor
+  func testConfirmedChangesSurviveAFailedReread() {
+    let (app, heart) = openSpaghetti(failure: "reread")
+    expectation(for: NSPredicate(format: "value == %@", "Dans les favoris"), evaluatedWith: heart)
+    waitForExpectations(timeout: 15)
+    // Au moins une relecture périodique en échec (toutes les 3 s).
+    Thread.sleep(forTimeInterval: 4)
+    XCTAssertEqual(heart.value as? String, "Dans les favoris")
+    app.terminate()
+
+    let agents = launch(
+      reset: true,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh",
+        "PARCOURSES_TEST_FAVORITES_FAILURE": "reread",
+      ])
+    openTab("Menus", in: agents)
+    let actions = agents.buttons["Actions du calendrier"]
+    XCTAssertTrue(actions.waitForExistence(timeout: 15))
+    actions.tap()
+    agents.buttons["Agents autorisés"].tap()
+    let access = agents.switches["agentsFavorites.test-agent"]
+    reveal(access, in: agents)
+    XCTAssertEqual(access.value as? String, "0")
+    // Le contrôle lui-même, à droite de la ligne.
+    access.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    expectation(for: NSPredicate(format: "value == '1' AND isEnabled == true"), evaluatedWith: access)
+    waitForExpectations(timeout: 15)
+  }
+
+  // MARK: - Ouverture depuis une notification (#235)
+
+  @MainActor
+  private func launchNotified(menus: String = "fresh") -> XCUIApplication {
+    launch(
+      reset: true,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": menus,
+        "PARCOURSES_TEST_NOTIFIED_ENTRY": "77777777-7777-4777-8777-777777777777",
+      ])
+  }
+
+  /// Quitte l'app, puis y revient comme par un appui sur le rappel : la recette s'ouvre à la place de `sheet`, et la
+  /// fermer ramène au jour du plat.
+  @MainActor
+  private func returnFromReminder(_ app: XCUIApplication, replacing sheet: XCUIElement? = nil) {
+    if let sheet { XCTAssertTrue(sheet.waitForExistence(timeout: 15)) }
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+    app.activate()
+    let recipe = app.navigationBars["Spaghetti bolognaise"]
+    XCTAssertTrue(recipe.waitForExistence(timeout: 20), "la recette du rappel s'ouvre")
+    XCTAssertTrue(recipe.buttons["recipe.favorite"].isHittable)
+    if let sheet { XCTAssertFalse(sheet.exists) }
+    recipe.buttons["Fermer"].tap()
+    XCTAssertTrue(app.descendants(matching: .any)["menuDay"].waitForExistence(timeout: 15))
+    XCTAssertTrue(tabButton("Menus", in: app).isSelected)
+    XCTAssertTrue(tabButton("Menus", in: app).isHittable)
+    if let sheet { XCTAssertFalse(sheet.exists) }
+  }
+
+  @MainActor
+  func testReminderOpensItsRecipe() {
+    let app = launchNotified()
+    XCTAssertTrue(tabButton("Aujourd'hui", in: app).waitForExistence(timeout: 15))
+    returnFromReminder(app)
+  }
+
+  @MainActor
+  func testReminderOpensItsRecipeOverAgents() {
+    let app = launchNotified()
+    openTab("Menus", in: app)
+    let actions = app.buttons["Actions du calendrier"]
+    let agents = app.navigationBars["Agents autorisés"]
+    XCTAssertTrue(actions.waitForExistence(timeout: 15))
+    actions.tap()
+    app.buttons["Agents autorisés"].tap()
+    returnFromReminder(app, replacing: agents)
+    // La feuille fermée par l'app peut se rouvrir.
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    XCTAssertTrue(actions.waitForExistence(timeout: 15))
+    actions.tap()
+    app.buttons["Agents autorisés"].tap()
+    XCTAssertTrue(agents.waitForExistence(timeout: 15))
+  }
+
+  /// Jeton affiché une seule fois : la recette du rappel attend que sa page soit quittée.
+  @MainActor
+  func testReminderWaitsForTheDisplayedToken() {
+    let app = launchNotified(menus: "token")
+    openTab("Menus", in: app)
+    let actions = app.buttons["Actions du calendrier"]
+    XCTAssertTrue(actions.waitForExistence(timeout: 15))
+    actions.tap()
+    app.buttons["Agents autorisés"].tap()
+    app.buttons["agentsConnectCodex"].tap()
+    app.buttons["agentsCreateToken"].tap()
+    let submit = app.buttons["agentsTokenSubmit"]
+    reveal(submit, in: app)
+    submit.tap()
+    let copy = app.buttons["Copier le jeton"]
+    XCTAssertTrue(copy.waitForExistence(timeout: 15))
+
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+    app.activate()
+    let recipe = app.navigationBars["Spaghetti bolognaise"]
+    XCTAssertFalse(recipe.waitForExistence(timeout: 6), "le jeton reste affiché")
+    XCTAssertTrue(copy.isHittable)
+    copy.tap()
+    app.navigationBars["Jeton créé"].buttons.element(boundBy: 0).tap()
+    XCTAssertTrue(recipe.waitForExistence(timeout: 20), "la recette s'ouvre ensuite")
+  }
+
+  /// Adresse saisie, pas encore envoyée : la recette attend que la feuille de partage soit fermée.
+  @MainActor
+  func testReminderWaitsForTheTypedInvitation() {
+    let app = launchNotified()
+    openDirectoryList("Courses de la semaine", in: app)
+    let members = app.buttons["listMembers"]
+    XCTAssertTrue(members.waitForExistence(timeout: 10))
+    members.tap()
+    let field = app.textFields["shareEmailField"]
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    field.tap()
+    type("lea@exemple.fr", into: field, app)
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+    app.activate()
+    let recipe = app.navigationBars["Spaghetti bolognaise"]
+    XCTAssertFalse(recipe.waitForExistence(timeout: 6), "la saisie reste affichée")
+    XCTAssertEqual(field.value as? String, "lea@exemple.fr")
+    app.buttons["closeShare"].tap()
+    XCTAssertTrue(recipe.waitForExistence(timeout: 20), "la recette s'ouvre ensuite")
+  }
+
+  @MainActor
+  func testReminderOpensItsRecipeOverAccount() {
+    let app = launchNotified()
+    let account = app.buttons["account"].firstMatch
+    XCTAssertTrue(account.waitForExistence(timeout: 15))
+    account.tap()
+    returnFromReminder(app, replacing: app.buttons["closeAccount"])
+  }
+
+  @MainActor
+  func testReminderOpensItsRecipeOverSharing() {
+    let app = launchNotified()
+    openDirectoryList("Courses de la semaine", in: app)
+    let members = app.buttons["listMembers"]
+    XCTAssertTrue(members.waitForExistence(timeout: 10))
+    members.tap()
+    returnFromReminder(app, replacing: app.textFields["shareEmailField"])
+  }
 }

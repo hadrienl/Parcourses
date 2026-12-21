@@ -67,6 +67,7 @@ struct AccountSignInView: View {
     }
     // Rapprochement en cours : rien ne ferme la feuille avant son issue.
     .interactiveDismissDisabled(link.phase == .merging || link.isWorking)
+    .holdsSheet(when: link.phase == .enterCode || (link.phase == .enterEmail && !link.email.isEmpty))
     .onChange(of: link.errorRevision) {
       guard let message = errorMessage else { return }
       if link.phase == .enterCode {

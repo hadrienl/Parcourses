@@ -48,6 +48,7 @@ struct ShareListSheet: View {
       .sharingToast(model.toast, revision: model.toastRevision) { model.dismissToast() }
     }
     .presentationDetents([.large])
+    .holdsSheet(when: !model.email.isEmpty || model.isSending)
     .task {
       center.openSheetListId = model.listId
       await model.load()
