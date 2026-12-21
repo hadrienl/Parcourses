@@ -2,6 +2,7 @@ package fr.parcourses.app
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -63,7 +64,13 @@ class ShoppingRecipeDetailTest {
         rule.setContent {
             val view = LocalView.current
             ParcoursesTheme {
-                shoppingRecipeContent(recipe, listOf(0), { Text("Carte de la ligne") }, {})
+                shoppingRecipeContent(
+                    recipe,
+                    listOf(0),
+                    MaterialTheme.colorScheme.surfaceContainerLow,
+                    { Text("Carte de la ligne") },
+                    {},
+                )
             }
             keepsScreenOn = view.keepScreenOn
         }

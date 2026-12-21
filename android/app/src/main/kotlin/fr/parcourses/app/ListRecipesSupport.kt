@@ -69,7 +69,7 @@ internal fun ListRecipe.asEntry(): JsonObject =
  * Corps de la feuille de recette du mode courses : le composant commun avec l'écran Menus, en lecture seule (pas de
  * cases ni de coches de cuisine), carte « Pour cette recette » en tête, ingrédients consultés marqués.
  */
-internal val shoppingRecipeContent: RecipeContent = { recipe, highlighted, lead, close ->
+internal val shoppingRecipeContent: RecipeContent = { recipe, highlighted, containerColor, lead, close ->
     RecipeDetail(
         entry = recipe.asEntry(),
         mode = RecipeDetailMode.Shopping,
@@ -77,5 +77,6 @@ internal val shoppingRecipeContent: RecipeContent = { recipe, highlighted, lead,
         close = close,
         highlighted = highlighted.toSet(),
         lead = lead,
+        containerColor = containerColor,
     )
 }

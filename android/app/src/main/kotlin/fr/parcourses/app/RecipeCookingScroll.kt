@@ -31,7 +31,7 @@ internal suspend fun LazyListState.bringIntoView(
         if (reducedMotion) scrollToItem(target, offset) else animateScrollToItem(target, offset)
         return
     }
-    val above = row.offset - layoutInfo.viewportStartOffset
+    val above = row.offset - (layoutInfo.viewportStartOffset + layoutInfo.beforeContentPadding)
     val below = row.offset + row.size - (layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding)
     // Ligne plus haute que l'écran : son début d'abord.
     val delta = if (above < 0) above else below.coerceIn(0, above)
@@ -50,7 +50,8 @@ private suspend fun LazyListState.offsetFromBottom(target: Int): Int {
     val offset = firstVisibleItemScrollOffset
     scrollToItem(target)
     val size = layoutInfo.visibleItemsInfo.find { it.index == target }?.size ?: 0
-    val room = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding - layoutInfo.viewportStartOffset
+    val start = layoutInfo.viewportStartOffset + layoutInfo.beforeContentPadding
+    val room = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding - start
     scrollToItem(index, offset)
     return (size - room).coerceAtMost(0)
 }
