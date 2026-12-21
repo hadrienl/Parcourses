@@ -18,6 +18,7 @@ Les vecteurs sont écrits à la main et relus par `reference/quantity.test.ts` (
 | `003` | `quantityUnit(quantity)` | raccourci sélectionné `g` \| `kg` \| `l` \| `null` |
 | `004` | `quantityInput(text)` | quantité du champ libre, nettoyée \| `null` (pas de quantité) |
 | `005` | `entryMergeTarget(entry, items)` | identifiant de l'article à mettre à jour \| `null` (ajout) |
+| `006` | `entryMergeTargets(entries, items)` | pour chaque saisie d'une même phrase dictée, l'article visé \| `null` (#166, §6.2) |
 
 Points d'attention communs :
 
@@ -31,4 +32,4 @@ Points d'attention communs :
   casse, pluriel et mots vides ignorés, quantités du libellé gardées), et même unité ou article sans quantité. Sinon, elle s'ajoute : « 3 pommes »
   ne remplace pas « 1 kg », « pâté » n'est pas « pâtes ».
   Une saisie sans accent (« 2 creme ») vise « crème » si c'est le seul nom de la liste, cochés compris, qui n'en diffère
-  que par les accents. Une quantité vide compte comme absente. « kilo » vaut « kg », mais « g » et « kg » sont deux unités.
+  que par les accents. Une quantité vide, ou faite des blancs de `trim()` en JavaScript (U+FEFF compris, U+0085 non), compte comme absente. « kilo » vaut « kg », mais « g » et « kg » sont deux unités.
