@@ -2,6 +2,7 @@ package fr.parcourses.core.data
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.data.account.AccountDeletionHost
+import fr.parcourses.core.data.account.AccountKindFlag
 import fr.parcourses.core.data.account.AccountSession
 import fr.parcourses.core.data.account.AccountSwitchReplay
 import fr.parcourses.core.data.account.ContinueWithoutAccount
@@ -13,6 +14,7 @@ import fr.parcourses.core.data.account.LocalDataPurge
 import fr.parcourses.core.data.repository.RoomListRepository
 import fr.parcourses.core.data.sync.AccountKind
 import fr.parcourses.core.data.sync.InMemorySyncCursors
+import fr.parcourses.core.data.sync.SyncCursors
 import fr.parcourses.core.data.sync.SyncDependencies
 import fr.parcourses.core.data.sync.SyncEngine
 import fr.parcourses.core.network.StoredSessionAccount
@@ -36,7 +38,22 @@ import kotlin.uuid.Uuid
 @RunWith(AndroidJUnit4::class)
 class AccountFollowupsTest : DataTest() {
     private val gateway = fakeGateway()
-    private val kind = InMemoryAccountKindFlag()
+
+    /** Comptes reconnus par la passerelle à chaque écriture du type : ce que verrait une lecture qu'il déclenche. */
+    private val acknowledgedAtKind = mutableListOf<Pair<AccountKind, List<Uuid>>>()
+    private val kind =
+        object : AccountKindFlag {
+            private val inner = InMemoryAccountKindFlag()
+            override val kind get() = inner.kind
+            override val isSet get() = inner.isSet
+
+            override fun write(kind: AccountKind) {
+                acknowledgedAtKind += kind to gateway.acknowledged.toList()
+                inner.write(kind)
+            }
+
+            override fun clear() = inner.clear()
+        }
     private val switch = InMemoryAccountSwitchFlag()
     private val cursors = InMemorySyncCursors()
     private val lock = Mutex()
@@ -103,7 +120,52 @@ class AccountFollowupsTest : DataTest() {
             assertEquals(AccountKind.Email, cursors.accountKind)
             assertEquals(AccountKind.Email, kind.kind.value)
             assertEquals(listOf(gateway.account), gateway.acknowledged)
+            // #257 : le retour au type « e-mail » relit les invitations, refusées tant que le compte n'est pas reconnu.
+            assertEquals(AccountKind.Email to listOf(gateway.account), acknowledgedAtKind.last())
             assertFalse(switch.isPending)
+        }
+
+    /** Compte non reconnu (stockage de la session refusé) : la purge est faite, le compte reste « e-mail ». */
+    @Test
+    fun aReplayThatCannotAcknowledgeTheAccountKeepsItsKind() =
+        runBlocking {
+            kind.write(AccountKind.Email)
+            cursors.accountId = Uuid.random()
+            switch.write()
+            gateway.email = "tom@exemple.fr"
+            gateway.failNext("acknowledgeAccount", IllegalStateException("Keystore"))
+
+            assertFalse(replay.run())
+
+            assertEquals(1, purges)
+            assertEquals(AccountKind.Email, kind.kind.value)
+            assertEquals(gateway.account, cursors.accountId)
+        }
+
+    /** Curseurs non écrits après la purge, qui a effacé le type : le compte reste « e-mail » aussi. */
+    @Test
+    fun aReplayThatCannotAdoptTheAccountKeepsItsKind() =
+        runBlocking {
+            kind.write(AccountKind.Email)
+            cursors.accountId = Uuid.random()
+            switch.write()
+            gateway.email = "tom@exemple.fr"
+            val unwritable =
+                object : SyncCursors by cursors {
+                    override fun adopt(
+                        accountId: Uuid,
+                        kind: AccountKind,
+                    ) = error("stockage plein")
+                }
+            val failing =
+                AccountSwitchReplay(guarded, switch, unwritable, kind, lock) {
+                    LocalDataPurge(db, cursors, accountKind = kind).run()
+                }
+
+            assertFalse(failing.run())
+
+            assertEquals(AccountKind.Email, kind.kind.value)
+            assertTrue(gateway.acknowledged.isEmpty())
         }
 
     @Test
