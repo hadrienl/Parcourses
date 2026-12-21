@@ -22,12 +22,13 @@ internal class RecipePlace(
 
     /**
      * Ramène l'étape en cours [step] (index de ligne, `null` sans étape) si elle était à l'écran avant la recréation.
+     * Une étape qui remplit déjà l'écran ne bouge pas : la personne en lisait peut-être le milieu (#259).
      * Un geste pendant ce temps l'interrompt : la personne garde la main.
      */
     suspend fun bringBack(step: Int?) {
         if (!returning) return
         try {
-            step?.let { list.bringIntoView(it, reducedMotion = true) }
+            step?.let { list.bringIntoView(it, reducedMotion = true, keepsFilling = true) }
         } finally {
             returning = false
         }

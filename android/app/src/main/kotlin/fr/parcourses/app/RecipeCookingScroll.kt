@@ -18,11 +18,13 @@ internal fun RecipeView.finishItemIndex() = stepItemIndex(steps.size)
 /**
  * Fait apparaître la ligne [target], nouvelle étape en cours ou fin de recette ; saut direct en mouvement réduit.
  * Mesurée une fois la coche affichée : le minuteur qui s'ouvre sous l'étape cochée (#229) la pousse vers le bas. Une
- * ligne en partie visible ne défile que du nécessaire, pour garder ce minuteur à l'écran.
+ * ligne en partie visible ne défile que du nécessaire, pour garder ce minuteur à l'écran. Plus haute que l'écran, elle
+ * montre son début ; avec [keepsFilling], elle ne bouge pas tant qu'elle le remplit.
  */
 internal suspend fun LazyListState.bringIntoView(
     target: Int,
     reducedMotion: Boolean,
+    keepsFilling: Boolean = false,
 ) {
     repeat(FRAMES_TO_LAYOUT) { withFrameNanos {} }
     val row = layoutInfo.visibleItemsInfo.find { it.index == target }
@@ -33,8 +35,15 @@ internal suspend fun LazyListState.bringIntoView(
     }
     val above = row.offset - (layoutInfo.viewportStartOffset + layoutInfo.beforeContentPadding)
     val below = row.offset + row.size - (layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding)
-    // Ligne plus haute que l'écran : son début d'abord.
-    val delta = if (above < 0) above else below.coerceIn(0, above)
+    val delta =
+        when {
+            keepsFilling && above <= 0 && below >= 0 -> 0
+
+            // Ligne plus haute que l'écran : son début d'abord.
+            above < 0 -> above
+
+            else -> below.coerceIn(0, above)
+        }
     if (delta == 0) return
     if (reducedMotion) scrollBy(delta.toFloat()) else animateScrollBy(delta.toFloat())
 }
