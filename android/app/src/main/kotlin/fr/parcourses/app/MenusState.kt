@@ -368,9 +368,15 @@ internal class MenusState(
                 val id = result.text("list_id")
                 require(id.isNotBlank())
                 prepareList(id)
+            } else {
+                cache.edit().remove(pendingKey).apply()
             }
-            cache.edit().remove(pendingKey).apply()
             reload()
+            if (kind == "shopping_generate") {
+                // La rotation peut annuler la relecture : la même période doit alors reprendre la même requête.
+                currentCoroutineContext().ensureActive()
+                cache.edit().remove(pendingKey).apply()
+            }
             if (kind == "invite" && !result.flag("sent")) {
                 error = "Invitation enregistrée dans l’app, mais l’e-mail n’a pas pu être envoyé."
             }

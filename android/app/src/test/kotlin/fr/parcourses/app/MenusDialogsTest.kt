@@ -20,8 +20,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -146,6 +148,31 @@ class MenusDialogsTest {
         assertEquals(requestId, sent("shopping_generate").text("request_id"))
         assertEquals(listOf("generated"), opened)
     }
+
+    @Test
+    fun retryAfterCancelledSnapshotReusesTheRequest() =
+        runBlocking {
+            server.answers["shopping_generate"] = buildJsonObject { put("list_id", "generated") }
+            val state = state()
+            state.reload()
+            state.dialog = "period"
+            server.gates["snapshot"] = CompletableDeferred()
+            val from = week.toString()
+            val until = week.plusDays(MENU_WEEK_DAYS).toString()
+            val opened = mutableListOf<String>()
+            val first = launch { state.generateList(from, until) { opened += it } }
+            withTimeout(5_000) {
+                while (server.requests.count { it.first == "snapshot" } < 2) yield()
+            }
+            val requestId = sent("shopping_generate").text("request_id")
+            first.cancelAndJoin()
+            assertEquals("period", state.dialog)
+            assertTrue(opened.isEmpty())
+            server.gates.remove("snapshot")
+            state.generateList(from, until) { opened += it }
+            assertEquals(requestId, sent("shopping_generate").text("request_id"))
+            assertEquals(listOf("generated"), opened)
+        }
 
     /** Rôle choisi comme sur iOS : Éditeur ou Lecteur, chaque bouton porte son nom et son état. */
     @Test
