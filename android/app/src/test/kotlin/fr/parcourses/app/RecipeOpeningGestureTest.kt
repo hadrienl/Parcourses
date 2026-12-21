@@ -13,6 +13,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -39,6 +40,8 @@ class RecipeOpeningGestureTest {
     @get:Rule
     val rule = createComposeRule()
 
+    private val restoration = StateRestorationTester(rule)
+
     private val preferences = RuntimeEnvironment.getApplication().getSharedPreferences("menus", Context.MODE_PRIVATE)
     private val entry =
         Json
@@ -58,7 +61,7 @@ class RecipeOpeningGestureTest {
     @Before
     fun setContent() {
         val store = RecipeProgressStore(preferences, { "a" })
-        rule.setContent {
+        restoration.setContent {
             ParcoursesTheme {
                 if (open) {
                     val banner = @Composable {
@@ -95,8 +98,11 @@ class RecipeOpeningGestureTest {
     ) = sheet.performTouchInput { swipe(Offset(centerX, height * from), Offset(centerX, height * to), duration) }
 
     /** [gesture] à chaque moment de la montée : la recette finit ouverte, et en haut. */
-    private fun assertStaysOpen(gesture: () -> Unit) {
-        for (delay in 0L..RISE_MS step 10) {
+    private fun assertStaysOpen(
+        until: Long = RISE_MS,
+        gesture: () -> Unit,
+    ) {
+        for (delay in 0L..until step 10) {
             openFor(delay)
             gesture()
             settle()
@@ -118,6 +124,25 @@ class RecipeOpeningGestureTest {
 
     @Test
     fun aSlowSwipeUpWhileTheRecipeOpensKeepsIt() = assertStaysOpen { swipe(from = 0.8f, to = 0.3f, duration = 200) }
+
+    @Test
+    fun aSwipeDownWhileTheRecipeRisesKeepsIt() =
+        assertStaysOpen(until = 300) { swipe(from = 0.4f, to = 0.8f, duration = 60) }
+
+    /** Écran tourné pendant la montée : la recette revient ouverte, et se referme par glissement. */
+    @Test
+    fun aRotationWhileTheRecipeOpensKeepsItClosable() {
+        for (delay in listOf(0L, 100L, 300L)) {
+            openFor(delay)
+            rule.mainClock.autoAdvance = true
+            restoration.emulateSavedInstanceStateRestore()
+            rule.waitForIdle()
+            assertTrue("rotation à $delay ms", open)
+            swipe(from = 0.2f, to = 0.9f, duration = 200)
+            rule.waitForIdle()
+            assertFalse("glissement après une rotation à $delay ms", open)
+        }
+    }
 
     @Test
     fun aTapOnTheScrimWhileTheRecipeOpensKeepsIt() =

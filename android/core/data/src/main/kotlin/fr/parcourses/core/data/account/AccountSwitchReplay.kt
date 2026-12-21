@@ -49,15 +49,17 @@ class AccountSwitchReplay(
                     val session = stored.accountId
                     // Étapes attribuées dans la purge elle-même ; une panne non attribuée reste `unknown`.
                     purgeDevice()
-                    purgeStep(PurgeStep.Preferences) { cursors.adopt(session, AccountKind.Email) }
                     // Reconnu avant le retour au type « e-mail », qui relit les invitations : la passerelle les
-                    // refuserait encore (`AccountChanged`), sans nouvel essai (#257). Même en échec, le compte reste
-                    // un compte e-mail.
+                    // refuserait encore (`AccountChanged`), sans nouvel essai (#257).
                     try {
+                        purgeStep(PurgeStep.Preferences) { cursors.adopt(session, AccountKind.Email) }
                         purgeStep(PurgeStep.Session) { gateway.acknowledgeAccount(session) }
-                    } finally {
-                        purgeStep(PurgeStep.Preferences) { kind.write(AccountKind.Email) }
+                    } catch (e: Throwable) {
+                        // La purge a effacé le type : même en échec, le compte reste un compte e-mail.
+                        runCatching { kind.write(AccountKind.Email) }
+                        throw e
                     }
+                    purgeStep(PurgeStep.Preferences) { kind.write(AccountKind.Email) }
                     Log.i(TAG, "Changement de compte e-mail repris")
                 }
                 purgeStep(PurgeStep.Preferences) { flag.clear() }

@@ -14,6 +14,7 @@ import fr.parcourses.core.data.account.LocalDataPurge
 import fr.parcourses.core.data.repository.RoomListRepository
 import fr.parcourses.core.data.sync.AccountKind
 import fr.parcourses.core.data.sync.InMemorySyncCursors
+import fr.parcourses.core.data.sync.SyncCursors
 import fr.parcourses.core.data.sync.SyncDependencies
 import fr.parcourses.core.data.sync.SyncEngine
 import fr.parcourses.core.network.StoredSessionAccount
@@ -139,6 +140,32 @@ class AccountFollowupsTest : DataTest() {
             assertEquals(1, purges)
             assertEquals(AccountKind.Email, kind.kind.value)
             assertEquals(gateway.account, cursors.accountId)
+        }
+
+    /** Curseurs non écrits après la purge, qui a effacé le type : le compte reste « e-mail » aussi. */
+    @Test
+    fun aReplayThatCannotAdoptTheAccountKeepsItsKind() =
+        runBlocking {
+            kind.write(AccountKind.Email)
+            cursors.accountId = Uuid.random()
+            switch.write()
+            gateway.email = "tom@exemple.fr"
+            val unwritable =
+                object : SyncCursors by cursors {
+                    override fun adopt(
+                        account: Uuid,
+                        kind: AccountKind,
+                    ) = error("stockage plein")
+                }
+            val failing =
+                AccountSwitchReplay(guarded, switch, unwritable, kind, lock) {
+                    LocalDataPurge(db, cursors, accountKind = kind).run()
+                }
+
+            assertFalse(failing.run())
+
+            assertEquals(AccountKind.Email, kind.kind.value)
+            assertTrue(gateway.acknowledged.isEmpty())
         }
 
     @Test
