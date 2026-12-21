@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
@@ -90,6 +91,8 @@ internal class PairingState(
                     .orEmpty()
                     .map { it.jsonObject }
                     .associate { it.text("calendar_id") to it.flag("writable") }
+                    // Rôle réduit à la lecture depuis : l'ancien droit d'écriture ne se propose plus.
+                    .mapValues { (id, writable) -> writable && calendars.any { it.id == id && it.canWrite } }
             rights.clear()
             rights.putAll(initialRights(grants, calendars.map { it.id }))
             phase = PairingPhase.Ready
@@ -97,6 +100,9 @@ internal class PairingState(
             throw e
         } catch (e: Refusal) {
             if (e.code == "account_required") phase = PairingPhase.NeedsAccount else fail(text(e.code))
+        } catch (_: RemoteError.Unauthorized) {
+            // Aucune session sur cet appareil : même issue qu'un compte sans e-mail.
+            phase = PairingPhase.NeedsAccount
         } catch (_: Exception) {
             fail(text(""))
         }
@@ -108,24 +114,30 @@ internal class PairingState(
         busy = true
         message = null
         try {
-            call(
-                buildJsonObject {
-                    put("action", "decide")
-                    put("attempt_id", attempt)
-                    put("decision", if (approve) "approve" else "deny")
-                    if (approve) {
-                        putJsonArray("calendars") {
-                            rights.forEach { (id, writable) ->
-                                addJsonObject {
-                                    put("id", id)
-                                    put("writable", writable)
+            val data =
+                call(
+                    buildJsonObject {
+                        put("action", "decide")
+                        put("attempt_id", attempt)
+                        put("decision", if (approve) "approve" else "deny")
+                        if (approve) {
+                            putJsonArray("calendars") {
+                                rights.forEach { (id, writable) ->
+                                    addJsonObject {
+                                        put("id", id)
+                                        put("writable", writable)
+                                    }
                                 }
                             }
                         }
-                    }
-                },
-            )
-            phase = if (approve) PairingPhase.Approved else PairingPhase.Denied
+                    },
+                )
+            // La décision rendue par le serveur, pas celle demandée : après une réponse perdue, la première l'emporte.
+            when (data.text("state")) {
+                "approved" -> phase = PairingPhase.Approved
+                "denied" -> phase = PairingPhase.Denied
+                else -> message = text("")
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Refusal) {

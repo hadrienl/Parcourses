@@ -16,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.data.sync.AccountKind
 import fr.parcourses.core.database.ParcoursesDatabaseFactory
+import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
 import fr.parcourses.core.network.StoredSessionAccount
 import kotlinx.coroutines.CompletableDeferred
@@ -32,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.uuid.Uuid
 
@@ -177,9 +179,16 @@ internal class MenusServer : RemoteGateway by unreachable() {
 
     val pairingRequests = mutableListOf<JsonObject>()
 
+    /** Décision rendue par le serveur, quelle que soit celle demandée ; `null` : réponse perdue. */
+    var pairingDecision: String? = "approved"
+
+    /** Aucune session sur l'appareil. */
+    var pairingSignedOut = false
+
     /** Approbation d'une connexion (#158, lot 2) : une demande fictive, acceptée. */
     override suspend fun pairingRequest(body: JsonObject): JsonObject {
         pairingRequests += body
+        if (pairingSignedOut) throw RemoteError.Unauthorized(noLocalSession = true)
         return when (body["action"]?.jsonPrimitive?.content) {
             "claim" -> {
                 buildJsonObject {
@@ -192,7 +201,8 @@ internal class MenusServer : RemoteGateway by unreachable() {
             }
 
             else -> {
-                buildJsonObject { put("state", "approved") }
+                val decision = pairingDecision ?: throw IOException("réponse perdue")
+                buildJsonObject { put("state", decision) }
             }
         }
     }

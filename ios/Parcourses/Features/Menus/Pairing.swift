@@ -114,6 +114,9 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
       phase = .ready
     } catch let refusal as Refusal {
       phase = refusal.code == "account_required" ? .needsAccount : .failed(Self.text(refusal.code))
+    } catch RemoteError.unauthorized {
+      // Aucune session sur cet appareil : même issue qu'un compte sans e-mail.
+      phase = .needsAccount
     } catch {
       phase = .failed(Self.text(""))
     }
@@ -122,9 +125,13 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   /// Droits déjà accordés à ce client, sinon le calendrier unique en lecture seule ; l'écriture se choisit toujours.
   static func initialRights(grants: [PairingGrant], calendars: [MenuCalendar]) -> [UUID: Bool] {
     let known = Set(calendars.map(\.id))
+    // Rôle réduit à la lecture depuis : l'ancien droit d'écriture ne se propose plus.
+    let editable = Set(calendars.filter { $0.role == "owner" || $0.role == "editor" }.map(\.id))
     let existing = grants.filter { known.contains($0.calendarId) }
     if !existing.isEmpty {
-      return Dictionary(existing.map { ($0.calendarId, $0.writable) }) { first, _ in first }
+      return Dictionary(existing.map { ($0.calendarId, $0.writable && editable.contains($0.calendarId)) }) { first, _ in
+        first
+      }
     }
     return calendars.count == 1 ? [calendars[0].id: false] : [:]
   }
@@ -139,8 +146,12 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     ]
     if approve { body["calendars"] = rights.map { ["id": $0.key.uuidString.lowercased(), "writable": $0.value] } }
     do {
-      _ = try await call(body)
-      phase = approve ? .approved : .denied
+      // La décision rendue par le serveur, pas celle demandée : après une réponse perdue, la première l'emporte.
+      switch try JSONDecoder().decode(Decision.self, from: await call(body)).state {
+      case "approved": phase = .approved
+      case "denied": phase = .denied
+      default: message = Self.text("")
+      }
     } catch let refusal as Refusal {
       switch refusal.code {
       case "calendar_access_denied", "in_progress", "rate_limited": message = Self.text(refusal.code)
@@ -159,6 +170,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   }
 
   private struct Refusal: Error { let code: String }
+  private nonisolated struct Decision: Decodable { let state: String }
 
   private func call(_ body: [String: Any]) async throws -> Data {
     let data = try await send(JSONSerialization.data(withJSONObject: body))

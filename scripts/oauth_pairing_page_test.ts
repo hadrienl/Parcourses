@@ -31,7 +31,8 @@ const element = (): El => {
 
 import "../site/oauth/pairing.js";
 
-async function open(answers: Record<string, unknown>[], phone = true) {
+type Fetch = (url: string, init: { body: string; signal: AbortSignal }) => Promise<Response>;
+async function open(answers: Record<string, unknown>[], phone = true, over: { fetch?: Fetch; qrcode?: undefined } = {}) {
   const elements: Record<string, El> = {};
   const calls: string[] = [], status: string[] = [], redirects: string[] = [];
   let left = false;
@@ -53,6 +54,8 @@ async function open(answers: Record<string, unknown>[], phone = true) {
     // Sondage immédiat : le test n'attend pas les deux secondes.
     setTimeout: (fn: () => void) => setTimeout(fn, 1),
     clearTimeout,
+    PAIRING_TIMEOUT_MS: 20,
+    ...over,
   };
   const target = globalThis as typeof globalThis & {
     ParcoursesPairing: { start(page: unknown, env: typeof scope): Promise<void> };
@@ -99,4 +102,23 @@ Deno.test("Expiration : arrêt du sondage et message", async () => {
   const page = await open([started, { state: "expired" }]);
   assertEquals(page.calls, ["start", "poll"]);
   assert(page.status.at(-1)!.includes("expiré"));
+});
+
+Deno.test("Pannes de start : toutes ramènent au code e-mail", async () => {
+  const failures: Record<string, Fetch> = {
+    "réseau ou CORS": () => Promise.reject(new TypeError("Failed to fetch")),
+    "corps HTML": () => Promise.resolve(new Response("<html>", { status: 502 })),
+    "requête sans réponse": (_url, { signal }) =>
+      new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))),
+  };
+  for (const [name, fetch] of Object.entries(failures)) {
+    assert((await open([], true, { fetch })).left(), name);
+  }
+});
+
+Deno.test("QR indisponible : le code court reste affiché", async () => {
+  const page = await open([started, { state: "expired" }], false, { qrcode: undefined });
+  assertEquals(page.elements["pairing-qr"].hidden, true);
+  assertEquals(page.elements["pairing-code"].textContent, "7K3M-9QXZ");
+  assert(page.elements["pairing-hint"].textContent.startsWith("Saisissez le code"));
 });

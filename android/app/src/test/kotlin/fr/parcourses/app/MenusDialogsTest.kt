@@ -386,6 +386,55 @@ class PairingDialogTest {
         )
     }
 
+    /** Accord accepté dont la réponse s'est perdue : un refus envoyé ensuite montre l'accord, seul enregistré. */
+    @Test
+    fun theServerDecisionIsShownAfterALostResponse() =
+        runBlocking {
+            val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+            state.claim()
+            server.pairingDecision = null
+            state.decide(approve = true)
+            assertEquals(PairingPhase.Ready, state.phase)
+            server.pairingDecision = "approved"
+            state.decide(approve = false)
+            assertEquals(PairingPhase.Approved, state.phase)
+        }
+
+    @Test
+    fun anUnknownDecisionIsNeverShownAsDone() =
+        runBlocking {
+            val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+            state.claim()
+            server.pairingDecision = "autre"
+            state.decide(approve = true)
+            assertEquals(PairingPhase.Ready, state.phase)
+            assertEquals(PairingState.text(""), state.message)
+        }
+
+    @Test
+    fun withoutASessionTheDialogOffersToSignIn() =
+        runBlocking {
+            server.pairingSignedOut = true
+            val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+            state.claim()
+            assertEquals(PairingPhase.NeedsAccount, state.phase)
+        }
+
+    /** Rotation : le dialogue recomposé avec le même état ne reprend pas la demande déjà décidée. */
+    @Test
+    fun aDecidedRequestIsNotClaimedAgain() {
+        val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+        runBlocking {
+            state.claim()
+            state.decide(approve = true)
+        }
+        val sent = server.pairingRequests.size
+        rule.setContent { PairingDialog(state, "moi@exemple.fr", PairingActions({}, {}, {})) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("pairingResult").assertExists()
+        assertEquals(sent, server.pairingRequests.size)
+    }
+
     @Test
     fun onlyASingleCalendarIsPreselected() {
         assertEquals(mapOf("a" to false), PairingState.initialRights(emptyMap(), listOf("a")))

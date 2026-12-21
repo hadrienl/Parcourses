@@ -4,6 +4,8 @@
 // Toute panne avant la prise en charge ramène au code e-mail (fonction pas encore déployée comprise).
 function createPairing(env) {
   const POLL_MS = 2000;
+  // Au-delà, l'appel est abandonné : la page revient au code e-mail ou reprend son sondage.
+  const TIMEOUT_MS = env.PAIRING_TIMEOUT_MS ?? 10000;
   const PREFIX = "parcourses.oauth.pairing.";
   const q = (id) => env.document.getElementById(id);
   const random = () => btoa(String.fromCodePoint(...crypto.getRandomValues(new Uint8Array(32))))
@@ -16,6 +18,7 @@ function createPairing(env) {
       method: "POST",
       headers: { apikey: key, "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const data = await response.json();
     if (!response.ok || data.error) throw new Error(data.error || "unavailable");
@@ -85,10 +88,22 @@ function createPairing(env) {
     q("pairing-open").href = "parcourses://oauth-pairing#" + link;
     q("pairing-open").hidden = !phone;
     q("pairing-qr").hidden = phone;
-    if (!phone) drawQR(q("pairing-qr"), "https://parcourses.hadrien.eu/p/#" + link);
+    let drawn = !phone;
+    if (!phone) {
+      try {
+        drawQR(q("pairing-qr"), "https://parcourses.hadrien.eu/p/#" + link);
+      } catch {
+        // Script du QR code non chargé : le code court suffit.
+        drawn = false;
+        q("pairing-qr").hidden = true;
+      }
+    }
+    const computerHint = drawn
+      ? "Scannez ce code avec l’appareil photo de votre téléphone, où Parcourses est installé."
+      : "Saisissez le code ci-dessous dans Parcourses, sur votre téléphone.";
     q("pairing-hint").textContent = (phone
       ? "Ouvrez Parcourses sur ce téléphone pour choisir les calendriers."
-      : "Scannez ce code avec l’appareil photo de votre téléphone, où Parcourses est installé.") +
+      : computerHint) +
       (pairing.loopback ? " Gardez cette page ouverte sur la machine où tourne votre agent." : "");
     q("pairing-code").textContent = pairing.code.slice(0, 4) + "-" + pairing.code.slice(4);
     q("pairing").hidden = false;

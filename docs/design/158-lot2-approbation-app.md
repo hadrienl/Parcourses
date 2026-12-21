@@ -93,9 +93,13 @@ Constatés sur le serveur OAuth local de Supabase Auth, puis appliqués :
 - Colonnes : un `attempt_id` remplace `claim_attempt_id` et `decision_request_id` ; pas de `delivered_at` (état `delivered`).
 - Pas de compteur de débit par interrogation de l'état.
 - La réponse de `claim` ne rend pas le code : l'app affiche celui du lien ou celui saisi.
+- L'app affiche la décision **rendue par le serveur** (`state`), pas celle demandée : après une réponse perdue, la première décision l'emporte.
+- La lecture des recettes favorites (#235) ne se propose pas dans l'app : jamais ouverte par cette voie, et gardée si elle avait déjà été accordée à cet agent.
 
 - Risque résiduel : l’auteur d’une demande peut envoyer son lien de jumelage à quelqu’un et recevoir le retour dans son propre navigateur, ce que la liaison de session du client empêche d’ordinaire sur la voie web. Seules protections : l’écran de l’app (client, hôte, code, confirmation) et la consigne « Si quelqu’un vous a envoyé ce lien ou ce code, refusez. ».
 
 ## 9. Déploiement
 
 Migration `20261220100001_oauth_pairings.sql`, puis fonction `oauth-pairing` avec le nouveau secret `OAUTH_PAIRING_SECRET` (origine par défaut : `https://parcourses.hadrien.eu`), avant les apps. Sans la fonction, la page `/oauth/` garde le code par e-mail sans rien signaler. À vérifier en recette sur le serveur hébergé : la décision de consentement depuis la fonction, sans en-tête `Origin`.
+
+Si `20261220140001_recipe_favorites.sql` (#235) est déjà appliquée, `supabase db push` demande `--include-all` pour cette migration plus ancienne ; les deux ne redéfinissent aucun objet commun. Celle de #235 est requise : `finish` appelle `menus.dispatch`.

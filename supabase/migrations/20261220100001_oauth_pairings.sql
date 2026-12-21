@@ -139,7 +139,9 @@ begin
   if j.calendars is not null then
    perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
    perform set_config('request.jwt.claim.sub',u::text,true);
-   perform menus.run('agent_grant',jsonb_build_object('client_id',j.client_id::text,'calendars',j.calendars,'request_id',attempt));
+   -- La lecture des favoris (#235) ne se choisit pas dans l'app : un accord déjà donné à cet agent est gardé.
+   perform menus.dispatch('agent_grant',jsonb_build_object('client_id',j.client_id::text,'calendars',j.calendars,'request_id',attempt,
+    'read_favorites',exists(select 1 from menus.agent_grants g where g.user_id=u and g.client_id=j.client_id::text and g.read_favorites)));
   end if;
   update menus.oauth_pairings set state=case when j.calendars is null then 'denied' else 'approved' end,
    redirect_ciphertext=p->>'redirect_ciphertext' where id=j.id;

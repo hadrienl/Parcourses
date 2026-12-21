@@ -86,3 +86,61 @@ struct AgentConnectionTests {
       ])
   }
 }
+
+/// Approbation d'une connexion (#158, lot 2), sans réseau : mêmes cas que `PairingDialogTest` sur Android.
+@MainActor struct PairingModelTests {
+  private static let claimed = Data(
+    #"{"attempt_id":"a","client_name":"Claude","redirect_host":"claude.ai","scope":"email","already_consented":false,"grants":[]}"#
+      .utf8)
+
+  /// Prise en charge acceptée, puis les réponses données, dans l'ordre.
+  private func ready(_ answers: [Result<String, RemoteError>]) async -> PairingModel {
+    var answers = answers
+    var isClaimed = false
+    let model = PairingModel(secret: PairingSecret(claimSecret: nil, code: "7K3M9QXZ")) { _ in
+      guard isClaimed else {
+        isClaimed = true
+        return Self.claimed
+      }
+      return Data(try answers.removeFirst().get().utf8)
+    }
+    await model.claim(calendars: [])
+    #expect(model.phase == .ready)
+    return model
+  }
+
+  /// Accord accepté dont la réponse s'est perdue : un refus envoyé ensuite montre l'accord, seul enregistré.
+  @Test func theServerDecisionIsShownAfterALostResponse() async {
+    let model = await ready([.failure(.network), .success(#"{"state":"approved"}"#)])
+    await model.decide(approve: true)
+    #expect(model.phase == .ready)
+    await model.decide(approve: false)
+    #expect(model.phase == .approved)
+  }
+
+  @Test func anUnknownDecisionIsNeverShownAsDone() async {
+    let model = await ready([.success(#"{"state":"autre"}"#)])
+    await model.decide(approve: true)
+    #expect(model.phase == .ready)
+    #expect(model.message == PairingModel.text(""))
+  }
+
+  @Test func withoutASessionTheSheetOffersToSignIn() async {
+    let model = PairingModel(secret: PairingSecret(claimSecret: nil, code: "7K3M9QXZ")) { _ in
+      throw RemoteError.unauthorized
+    }
+    await model.claim(calendars: [])
+    #expect(model.phase == .needsAccount)
+  }
+
+  @Test func aLostEditorRoleDropsTheOldWriteRight() {
+    let id = UUID()
+    let grants = [PairingGrant(calendarId: id, writable: true)]
+    func rights(_ role: String) -> [UUID: Bool] {
+      PairingModel.initialRights(
+        grants: grants, calendars: [MenuCalendar(id: id, name: "Maison", role: role, suggestedStart: nil)])
+    }
+    #expect(rights("viewer") == [id: false])
+    #expect(rights("editor") == [id: true])
+  }
+}
