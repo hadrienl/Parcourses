@@ -630,7 +630,7 @@ class ShoppingViewModel(
     /** Analyseur de saisie, pour la dictée (#166). */
     val analyzer: EntryAnalyzer get() = deps.analyzer
 
-    /** Libellés que la dictée ne coupe jamais sur « et » (#166, §6.1, règle 2) : ceux de la liste, puis l'historique. */
+    /** Libellés que la dictée ne coupe jamais sur « et » (#166, §6.1) : ceux de la liste, puis l'historique. */
     suspend fun knownLabels(): List<String> =
         attempt { deps.lists.items(listId) + deps.lists.observeItemHistory().first() }
             .orEmpty()
@@ -639,7 +639,7 @@ class ShoppingViewModel(
 
     /**
      * Articles dictés et relus (#166, §6.2), même effet que le clavier pour chacun : place estimée sans déplacer les
-     * autres, repère, Live Update. Les saisies d'une même phrase ne fusionnent jamais entre elles, et un article présent
+     * autres, repère, Live Update. Les saisies d'une même phrase ne fusionnent jamais entre elles ; un article présent
      * avant la phrase ne sert de cible qu'une fois (`entryMergeTargets`). La saisie en cours au clavier n'est pas
      * touchée. Rend le nombre d'articles écrits.
      */
@@ -648,6 +648,7 @@ class ShoppingViewModel(
             withContext(NonCancellable) { lock.withLock { addAll(entries) } }
         }
 
+    @Suppress("ReturnCount") // gardes de sortie anticipée
     private suspend fun addAll(entries: List<AnalyzedEntry>): Int {
         if (entries.isEmpty() || shoppingStopped) return 0
         val items = attempt { deps.lists.items(listId) }.orEmpty()
@@ -699,8 +700,8 @@ class ShoppingViewModel(
         )
 
     /**
-     * Donne aux articles [added] leur place estimée sans déplacer ceux de [previous] : chacun derrière ses prédécesseurs
-     * dans l'ordre estimé, ceux de la liste comme ceux ajoutés avec lui.
+     * Donne aux articles [added] leur place estimée sans déplacer ceux de [previous] : chacun derrière ses
+     * prédécesseurs dans l'ordre estimé, ceux de la liste comme ceux ajoutés avec lui.
      */
     private suspend fun place(
         added: List<String>,

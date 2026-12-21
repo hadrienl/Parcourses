@@ -4,7 +4,10 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -28,6 +31,22 @@ fun DictateButton(
                 .testTag(TAG_DICTATE),
     ) {
         Icon(painterResource(R.drawable.ic_mic), contentDescription = stringResource(R.string.dictation_button))
+    }
+}
+
+/** « Ouvrir le clavier », depuis le panneau de dictée : le champ de [focus] reprend la main. */
+@Composable
+fun OpenKeyboardEffect(
+    dictation: ScreenDictation,
+    focus: FocusRequester,
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(dictation.wantsKeyboard) {
+        if (dictation.wantsKeyboard) {
+            focus.requestFocus()
+            keyboard?.show()
+            dictation.keyboardOpened()
+        }
     }
 }
 

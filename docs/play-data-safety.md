@@ -46,7 +46,7 @@ Ces données ne sont pas de la collecte au sens de Play.
 - **Télémétrie** : aucune. Pas de Crashlytics, pas de SDK d'analyse ni de publicité (#10 §16 : « rien au MVP »).
 - **Identifiants d'appareil** : aucun. Ni Android ID, ni identifiant publicitaire, ni identifiant d'installation Firebase.
 - **Sans configuration Supabase** (build sans URL), l'app est entièrement locale et rien ne part.
-- **Voix** (#166) : l'audio n'est ni envoyé ni enregistré par Parcourses. Android 13 et plus : reconnaissance sur l'appareil (`SpeechRecognizer.createOnDeviceSpeechRecognizer`). Sinon, la dictée du système (`RecognizerIntent`) enregistre dans sa propre fenêtre, selon les règles de son éditeur ; l'app n'en reçoit que le texte. Seuls les articles relus et ajoutés sont synchronisés, comme ceux tapés au clavier.
+- **Voix** (#166) : l'audio n'est ni envoyé ni enregistré par Parcourses. Android 13 et plus : reconnaissance sur l'appareil (`SpeechRecognizer.createOnDeviceSpeechRecognizer`). Sinon, la dictée du système (`RecognizerIntent`) enregistre dans sa propre fenêtre, selon les règles de son éditeur ; l'app n'en reçoit que le texte et ne lui transmet aucun libellé. Seuls les articles relus et ajoutés sont synchronisés, comme ceux tapés au clavier.
 - **Contacts** (#87) : jamais lus. L'adresse d'une personne invitée est saisie à la main.
 - **Signaux temps réel** (#87) : le serveur prévient les membres d'une liste qu'elle a changé, par un canal privé par
   compte. Le signal ne porte que l'identifiant de la liste et le type de changement, jamais de libellé. L'app relit

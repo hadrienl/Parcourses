@@ -32,7 +32,8 @@ class ScreenDictation(
     fun dictate() {
         val current = model?.takeUnless { it.isClosed }
         if (current != null) {
-            current.finishListening()
+            // Panneau pas encore là : un double toucher n'arrête pas l'écoute qu'il vient d'ouvrir.
+            if (current.isPresented) current.finishListening()
             return
         }
         model = center.makeModel(analyzer, knownLabels)?.also { it.start() }

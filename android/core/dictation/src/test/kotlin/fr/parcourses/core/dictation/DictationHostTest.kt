@@ -1,5 +1,6 @@
 package fr.parcourses.core.dictation
 
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
@@ -7,20 +8,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -76,7 +75,7 @@ class DictationHostTest {
         compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty() }
 
     @Test
-    fun `relire, retirer, puis ajouter ; la liste derrière reste utilisable`() {
+    fun `relire, retirer, puis ajouter, la liste derrière reste utilisable`() {
         show(Script.Says("du lait, trois yaourts et du pain"))
         waitFor(TAG_TRANSCRIPT)
         compose.onNodeWithText("Derrière").performClick()
@@ -86,10 +85,28 @@ class DictationHostTest {
         compose.onNodeWithTag(TAG_TITLE).assertTextEquals("3 articles proposés")
         assertTrue(added.isEmpty())
         compose.onAllNodesWithTag(TAG_REMOVE).onFirst().performClick()
-        compose.onNodeWithTag(TAG_ADD).assertTextEquals("Ajouter 2 articles").assertIsDisplayed().performClick()
+        compose.onNodeWithTag(TAG_ADD).assertTextEquals("Ajouter 2 articles").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithTag(TAG_ADD).performClick()
         waitGone(TAG_PANEL)
         assertEquals(2, added.size)
         assertEquals("3", added[0].quantity)
+    }
+
+    @Test
+    fun `un toucher juste à l'arrivée de la relecture n'ajoute rien`() {
+        show(Script.Says("du lait"))
+        waitFor(TAG_TRANSCRIPT)
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag(TAG_DONE).performClick()
+        compose.waitUntil(WAIT_MS) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.onAllNodesWithTag(TAG_ADD).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(TAG_ADD).performClick()
+        compose.mainClock.advanceTimeBy(100)
+        assertTrue(added.isEmpty())
+        assertEquals(false, dictation.model?.isClosed)
     }
 
     @Test

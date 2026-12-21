@@ -153,6 +153,8 @@ private fun ReviewRow(
                 .weight(1f)
                 .clickable(onClick = onEdit)
                 .heightIn(min = TicketDimens.rowMin)
+                // Avant la sémantique, qui efface ce qui la suit.
+                .testTag(TAG_ENTRY)
                 .clearAndSetSemantics {
                     role = Role.Button
                     contentDescription = dictated.accessibilityLabel
@@ -162,8 +164,7 @@ private fun ReviewRow(
                             CustomAccessibilityAction(editLabel) { onEdit().let { true } },
                             CustomAccessibilityAction(removeLabel) { onRemove().let { true } },
                         )
-                }.testTag(TAG_ENTRY)
-                .padding(start = TicketDimens.spaceM, top = 6.dp, bottom = 6.dp),
+                }.padding(start = TicketDimens.spaceM, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
         ) {
@@ -226,7 +227,14 @@ internal fun message(model: DictationModel): PanelMessage? =
         }
 
         DictationModel.Phase.Offline -> {
-            PanelMessage(R.string.dictation_offline_title, R.string.dictation_offline_body)
+            PanelMessage(
+                R.string.dictation_offline_title,
+                if (model.canUseSystemDialog) {
+                    R.string.dictation_offline_body_system
+                } else {
+                    R.string.dictation_offline_body
+                },
+            )
         }
 
         else -> {

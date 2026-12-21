@@ -20,6 +20,7 @@ import java.io.IOException
  * de l'app est de 2 s de silence ([DictationTiming]) : l'écoute reprend donc aussitôt, et les phrases s'ajoutent les
  * unes aux autres, jusqu'à [stop]. Une pause de cette longueur sépare deux articles : elle devient une virgule.
  */
+@Suppress("TooManyFunctions") // Neuf viennent de `RecognitionListener`.
 internal class RecognitionSession(
     context: Context,
     private val recognizer: SpeechRecognizer,
@@ -148,7 +149,8 @@ internal class RecognitionSession(
         if (isStopping || (error in RESUMABLE && failures <= MAX_FAILURES)) {
             phraseEnded()
         } else {
-            finish(IOException("Reconnaissance vocale : erreur $error"))
+            val message = "Reconnaissance vocale : erreur $error"
+            finish(if (error in LANGUAGE) LanguageUnavailableException(message) else IOException(message))
         }
     }
 
@@ -166,6 +168,8 @@ internal class RecognitionSession(
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
                 SpeechRecognizer.ERROR_CLIENT,
             )
+        val LANGUAGE =
+            setOf(SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
         const val MAX_FAILURES = 5
         const val RESUME_DELAY_MS = 50L
         const val STOP_TIMEOUT_MS = 2_000L
@@ -182,7 +186,7 @@ internal class RecognitionSession(
                 .orEmpty()
                 .trim()
 
-        /** Ponctuation demandée au service (Android 13+) : « du lait, du pain » se découpe mieux que « du lait du pain ». */
+        /** Ponctuation demandée au service (Android 13+) : « du lait, du pain » se découpe mieux. */
         fun Intent.withPunctuation(): Intent =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_LATENCY)

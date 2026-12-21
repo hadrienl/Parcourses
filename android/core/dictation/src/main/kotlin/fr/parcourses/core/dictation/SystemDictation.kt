@@ -8,15 +8,16 @@ import android.speech.RecognizerIntent
 import androidx.activity.result.contract.ActivityResultContract
 
 /**
- * Dictée du système (#166, §3.2, chemin 2) : c'est son activité qui enregistre, l'app ne reçoit que le texte. Entrée :
- * libellés connus. Sortie : la phrase, vide si rien n'a été compris, `null` si la personne a fermé la fenêtre.
+ * Dictée du système (#166, §3.2, chemin 2) : c'est son activité qui enregistre, l'app ne reçoit que le texte. Les
+ * libellés de la liste ne lui sont pas passés : une autre app, peut-être en ligne, les recevrait. Sortie : la phrase,
+ * vide si rien n'a été compris, `null` si la personne a fermé la fenêtre.
  */
-class SystemDictation : ActivityResultContract<List<String>, String?>() {
+class SystemDictation : ActivityResultContract<Unit, String?>() {
     override fun createIntent(
         context: Context,
-        input: List<String>,
+        input: Unit,
     ): Intent =
-        recognitionIntent(FRENCH, input)
+        recognitionIntent(FRENCH)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.dictation_system_prompt))
 
     override fun parseResult(

@@ -386,7 +386,7 @@ class ListDetailViewModel(
         return added + updated
     }
 
-    /** Libellés que la dictée ne coupe jamais sur « et » (#166, §6.1, règle 2) : ceux de la liste, puis l'historique. */
+    /** Libellés que la dictée ne coupe jamais sur « et » (#166, §6.1) : ceux de la liste, puis l'historique. */
     suspend fun knownLabels(): List<String> =
         perform { lists.items(currentListId.value) + lists.observeItemHistory().first() }
             .orEmpty()

@@ -32,6 +32,7 @@
     <string name="dictation_allow">Autoriser le micro</string>
     <string name="dictation_offline_title">La dictée n\'est pas prête hors connexion.</string>
     <string name="dictation_offline_body">Utilisez la dictée du clavier.</string>
+    <string name="dictation_offline_body_system">Utilisez la dictée du téléphone, ou celle du clavier.</string>
     <string name="dictation_open_keyboard">Ouvrir le clavier</string>
     <!-- Invite de la dictée du système (RecognizerIntent). -->
     <string name="dictation_system_prompt">Dites vos articles à la suite</string>

@@ -192,6 +192,39 @@ class DictationModelTest {
         }
 
     @Test
+    fun `téléchargement en échec, la dictée du système reste proposée`() =
+        runTest {
+            val model = center(Script.Offline, hasSystemDialog = true).model()
+            model.start()
+            advanceUntilIdle()
+            assertEquals(Phase.Offline, model.phase)
+            model.startWithSystemDialog()
+            runCurrent()
+            assertEquals(DictationRequest.SystemDialog, model.requests.first())
+            model.answerSystemDialog("du lait")
+            advanceUntilIdle()
+            assertEquals(Phase.Review, model.phase)
+        }
+
+    @Test
+    fun `derrière une autre app, le micro attend le retour`() =
+        runTest {
+            val model = center(Script.Download("lait")).model()
+            model.start()
+            advanceTimeBy(100)
+            model.enterBackground()
+            advanceUntilIdle()
+            assertEquals(Phase.Preparing, model.phase)
+            assertEquals(0, engine.starts)
+            model.enterForeground()
+            advanceTimeBy(200)
+            assertEquals(Phase.Listening, model.phase)
+            model.enterBackground()
+            advanceUntilIdle()
+            assertEquals(Phase.Review, model.phase)
+        }
+
+    @Test
     fun `Dicter maintenant pendant le téléchargement passe par la dictée du système`() =
         runTest {
             val model = center(Script.Download("jamais dit"), hasSystemDialog = true).model(listOf("Beurre"))
@@ -202,7 +235,7 @@ class DictationModelTest {
             runCurrent()
             assertEquals(Phase.SystemDialog, model.phase)
             assertFalse("rien par-dessus la fenêtre du système", model.isPresented)
-            assertEquals(DictationRequest.SystemDialog(listOf("Beurre")), model.requests.first())
+            assertEquals(DictationRequest.SystemDialog, model.requests.first())
             model.answerSystemDialog("deux baguettes et du lait")
             advanceUntilIdle()
             assertEquals(Phase.Review, model.phase)
@@ -212,12 +245,12 @@ class DictationModelTest {
         }
 
     @Test
-    fun `sans modèle, dictée du système sans demander le micro ; fermée, elle n'ajoute rien`() =
+    fun `sans modèle, dictée du système sans demander le micro, fermée, elle n'ajoute rien`() =
         runTest {
             val model = center(Script.Unsupported, hasSystemDialog = true, granted = false).model()
             model.start()
             runCurrent()
-            assertEquals(DictationRequest.SystemDialog(emptyList()), model.requests.first())
+            assertEquals(DictationRequest.SystemDialog, model.requests.first())
             model.answerSystemDialog(null)
             advanceUntilIdle()
             assertTrue(model.isClosed)

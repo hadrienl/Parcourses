@@ -41,7 +41,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -59,6 +58,7 @@ import fr.parcourses.core.designsystem.dockFieldTextStyle
 import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.designsystem.type
 import fr.parcourses.core.dictation.DictateButton
+import fr.parcourses.core.dictation.OpenKeyboardEffect
 import fr.parcourses.core.dictation.ScreenDictation
 
 /**
@@ -74,15 +74,7 @@ internal fun Dock(
     dictation: ScreenDictation? = null,
 ) {
     val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    // « Ouvrir le clavier », depuis le panneau de dictée.
-    LaunchedEffect(dictation?.wantsKeyboard) {
-        if (dictation?.wantsKeyboard == true) {
-            focus.requestFocus()
-            keyboard?.show()
-            dictation.keyboardOpened()
-        }
-    }
+    dictation?.let { OpenKeyboardEffect(it, focus) }
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(focused) {
         snapshotFlow { input.text.isNotEmpty() }.collect { actions.onEditing(focused) }
@@ -136,7 +128,7 @@ internal fun Dock(
     }
 }
 
-/** Ajout en route : le champ dans la barre flottante, et son bouton « Ajouter », ou le micro sur un champ vide (#166). */
+/** Ajout en route : le champ dans la barre flottante, et « Ajouter », ou le micro sur un champ vide (#166). */
 @Composable
 private fun EntryField(
     input: TextFieldState,

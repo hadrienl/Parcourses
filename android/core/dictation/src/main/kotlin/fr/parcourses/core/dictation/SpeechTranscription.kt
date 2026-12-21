@@ -1,6 +1,7 @@
 package fr.parcourses.core.dictation
 
 import kotlinx.coroutines.flow.Flow
+import java.io.IOException
 
 /** Ce que rend le moteur pendant l'écoute (#166). */
 sealed interface SpeechEvent {
@@ -23,6 +24,11 @@ sealed interface SpeechEvent {
         ): String = listOf(settled, volatile).map(String::trim).filter(String::isNotEmpty).joinToString(" ")
     }
 }
+
+/** Le modèle français annoncé par le service manque à l'écoute. */
+class LanguageUnavailableException(
+    message: String,
+) : IOException(message)
 
 /** Comment la reconnaissance du français peut se faire sur cet appareil. */
 enum class SpeechPreparation {

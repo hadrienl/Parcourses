@@ -288,19 +288,22 @@ class ItemEditViewModelTest : ListsTest() {
     fun dictatedEntriesUpdateOnceThenAddAndLeaveTheFieldAlone() =
         runBlocking {
             val id = lists.createList("Courses", clock).id
-            lists.addItem(id, "Lait", "lait", "1", null, "dairy", clock)
+            lists.addItem(id, "Pommes", "pomme", "2 kg", null, "produce", clock)
             val model = detailModel(id)
             model.uiState.await { it.isLoaded }
             model.type("beur")
 
-            // Deux fois « lait » dans la phrase : la première vise l'article présent, la seconde en ajoute un.
-            val written = model.submit(analyzer.analyzeSpoken("3 lait, 2 lait et du pain", emptyList()))
+            // Deux fois des pommes : le kilo vise l'article présent, les trois autres en ajoutent un.
+            val written =
+                model.submit(
+                    analyzer.analyzeSpoken("un kilo de pommes, trois pommes et du pain", emptyList()),
+                )
             pumpMain({ "écriture" }) { written.isCompleted }
 
             assertEquals(3, written.await())
             val items = lists.items(id)
             assertEquals(3, items.size)
-            assertEquals("Lait" to "3", items[0].label to items[0].quantity)
+            assertEquals("Pommes" to "1 kg", items[0].label to items[0].quantity)
             assertEquals("beur", model.input.text.toString())
         }
 

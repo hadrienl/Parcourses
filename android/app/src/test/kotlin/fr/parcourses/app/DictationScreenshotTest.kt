@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import fr.parcourses.core.data.EntryAnalyzer
 import fr.parcourses.core.designsystem.ParcoursesTheme
@@ -152,7 +153,10 @@ class DictationScreenshotTest {
         capture("dictation-offline-light")
     }
 
+    private val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f))
+
     private companion object {
+        const val SETTLE_MS = 1_000L
         const val PHRASE = "du lait, trois yaourts nature et du pain de campagne"
         const val WAIT_MS = 10_000L
     }

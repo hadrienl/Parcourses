@@ -75,6 +75,13 @@ class RecognitionSessionTest {
     }
 
     @Test
+    fun `un modèle français absent est distingué d'un silence`() {
+        session.onError(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
+        transcripts()
+        assertTrue(session.events.tryReceive().exceptionOrNull() is LanguageUnavailableException)
+    }
+
+    @Test
     fun `un service muet ne retient pas la fin`() {
         session.onPartialResults(text("du lait"))
         session.stop()
@@ -94,11 +101,13 @@ class RecognitionSessionTest {
     }
 
     @Test
-    fun `la demande est en français et porte les libellés connus`() {
-        val intent = SystemDictation().createIntent(context, List(300) { "Article $it" })
+    fun `seule la reconnaissance sur l'appareil reçoit les libellés connus`() {
+        val intent = SystemDictation().createIntent(context, Unit)
         assertEquals(RecognizerIntent.ACTION_RECOGNIZE_SPEECH, intent.action)
         assertEquals("fr-FR", intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE))
-        assertEquals(100, intent.getStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS)?.size)
+        assertNull(intent.getStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS))
+        val onDevice = recognitionIntent(FRENCH, List(300) { "Article $it" })
+        assertEquals(100, onDevice.getStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS)?.size)
     }
 
     @Test

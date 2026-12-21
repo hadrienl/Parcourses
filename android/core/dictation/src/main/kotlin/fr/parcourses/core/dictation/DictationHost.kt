@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import fr.parcourses.core.data.AnalyzedEntry
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -72,19 +74,9 @@ fun DictationHost(
     DisposableEffect(dictation, activity) {
         onDispose { if (activity?.isChangingConfigurations != true) dictation.cancel() }
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { model?.enterForeground() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        // L'app passe derrière : le micro ne s'ouvre ni ne reste ouvert, la relecture attend le retour.
-        if (activity?.isChangingConfigurations == true) return@LifecycleEventEffect
-        when (model?.phase) {
-            DictationModel.Phase.Listening -> model.finishListening()
-
-            // La fenêtre d'autorisation peut arrêter l'écran : elle ne compte pas.
-            DictationModel.Phase.Starting -> if (context.isMicrophoneGranted()) model.finishListening()
-
-            DictationModel.Phase.Preparing -> model.cancel()
-
-            else -> Unit
-        }
+        if (activity?.isChangingConfigurations != true) model?.enterBackground()
     }
     // Micro autorisé dans les réglages : le panneau a fini son travail. Le micro ne s'ouvre qu'à un toucher.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -109,16 +101,22 @@ fun DictationHost(
             exit = slideOutVertically { it },
         ) {
             shown?.let { panel ->
-                DictationPanel(
-                    model = panel,
-                    screenHeight = screenHeight,
-                    onAdd = {
-                        val entries = panel.confirm()
-                        if (entries.isNotEmpty()) scope.launch { added = currentOnAdd(entries) }
-                    },
-                    onKeyboard = dictation::openKeyboard,
-                    onSettings = { context.openAppSettings() },
-                )
+                // Un panneau par écoute : un glissement ne décale pas le suivant.
+                key(panel) {
+                    DictationPanel(
+                        model = panel,
+                        screenHeight = screenHeight,
+                        onAdd = {
+                            val entries = panel.confirm()
+                            if (entries.isNotEmpty()) {
+                                // Sans attendre : l'écriture part même si l'écran disparaît aussitôt.
+                                scope.launch(start = CoroutineStart.UNDISPATCHED) { added = currentOnAdd(entries) }
+                            }
+                        },
+                        onKeyboard = dictation::openKeyboard,
+                        onSettings = { context.openAppSettings() },
+                    )
+                }
             }
         }
     }
@@ -183,7 +181,7 @@ private fun DictationRequests(dictation: ScreenDictation) {
 
                 is DictationRequest.SystemDialog -> {
                     try {
-                        system.launch(request.contextualStrings)
+                        system.launch(Unit)
                     } catch (ignored: ActivityNotFoundException) {
                         // App de dictée retirée entre-temps : rien compris, le clavier reste.
                         model.answerSystemDialog("")

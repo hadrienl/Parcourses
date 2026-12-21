@@ -132,9 +132,9 @@ class DeviceTranscription(
 
     override suspend fun install() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) throw IOException("Pas de modèle avant Android 13")
-        if (!isOnline()) throw IOException("Modèle français absent, pas de réseau")
-        withTimeoutOrNull(INSTALL_TIMEOUT) { withRecognizer { download(it) } }
-            ?: throw IOException("Modèle français non installé")
+        val installed =
+            if (isOnline()) withTimeoutOrNull(INSTALL_TIMEOUT) { withRecognizer { download(it) } } else null
+        if (installed == null) throw IOException("Modèle français non installé")
     }
 
     /**

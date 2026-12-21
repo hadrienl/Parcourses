@@ -1,6 +1,7 @@
 package fr.parcourses.core.dictation
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -26,7 +27,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +57,7 @@ import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.floatingBarInsets
 import fr.parcourses.core.designsystem.isLargeText
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -166,6 +170,8 @@ private fun DismissibleSurface(
         color = Ticket.colors.paper,
         contentColor = Ticket.colors.ink,
         shadowElevation = 12.dp,
+        // Sans voile : le bord se voit aussi en sombre, où l'ombre disparaît.
+        border = BorderStroke(1.dp, Ticket.colors.inkMuted.copy(alpha = EDGE_ALPHA)),
     ) {
         Column(Modifier.windowInsetsPadding(floatingBarInsets)) { content(handle) }
     }
@@ -239,14 +245,20 @@ private fun primaryAction(
         }
 
         DictationModel.Phase.Offline -> {
-            PrimaryAction(stringResource(R.string.dictation_open_keyboard), TAG_KEYBOARD, actions.onKeyboard)
+            useSystemAction(model)
+                ?: PrimaryAction(stringResource(R.string.dictation_open_keyboard), TAG_KEYBOARD, actions.onKeyboard)
         }
 
         DictationModel.Phase.Preparing -> {
-            PrimaryAction(stringResource(R.string.dictation_use_system), TAG_USE_SYSTEM, model::startWithSystemDialog)
-                .takeIf { model.canUseSystemDialog }
+            useSystemAction(model)
         }
     }
+
+/** « Dicter maintenant » ; `null` si aucune app du système ne dicte. */
+@Composable
+private fun useSystemAction(model: DictationModel): PrimaryAction? =
+    PrimaryAction(stringResource(R.string.dictation_use_system), TAG_USE_SYSTEM, model::startWithSystemDialog)
+        .takeIf { model.canUseSystemDialog }
 
 /** « Annuler » et l'action, à portée du pouce ; empilés quand le texte est très agrandi. */
 @Composable
@@ -262,15 +274,23 @@ private fun PanelButtons(
     }
     val action: @Composable (Modifier) -> Unit = { modifier ->
         if (primary != null) {
-            Button(
-                onClick = primary.perform,
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = Ticket.colors.accent,
-                        contentColor = Ticket.colors.onAccent,
-                    ),
-                modifier = modifier.heightIn(min = TicketDimens.primaryAction).testTag(primary.tag),
-            ) { Text(primary.title, textAlign = TextAlign.Center) }
+            // « Ajouter » prend la place de « Terminé » : un appui commencé sur l'un, ou doublé, ne valide pas l'autre.
+            key(primary.tag) {
+                var isArmed by remember { mutableStateOf(primary.tag != TAG_ADD) }
+                LaunchedEffect(Unit) {
+                    delay(ARMING_MS)
+                    isArmed = true
+                }
+                Button(
+                    onClick = { if (isArmed) primary.perform() },
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = Ticket.colors.accent,
+                            contentColor = Ticket.colors.onAccent,
+                        ),
+                    modifier = modifier.heightIn(min = TicketDimens.primaryAction).testTag(primary.tag),
+                ) { Text(primary.title, textAlign = TextAlign.Center) }
+            }
         }
     }
     val margins =
@@ -292,10 +312,14 @@ private fun PanelButtons(
     }
 }
 
+/** Temps laissé à la relecture avant que « Ajouter » réponde. */
+private const val ARMING_MS = 500L
+
 private val PANEL_RADIUS = 28.dp
 
 /** Écran trop bas (paysage) pour une demi-hauteur utile. */
 private val SHORT_SCREEN = 480.dp
+private const val EDGE_ALPHA = 0.35f
 private const val HALF_SHARE = 0.55f
 private const val TALL_SHARE = 0.92f
 

@@ -263,5 +263,4 @@ class ShoppingItemEditTest : ShoppingTest() {
         }
 
     // endregion
-
 }

@@ -52,7 +52,6 @@ import fr.parcourses.core.designsystem.rememberSwipeLanes
 import fr.parcourses.core.designsystem.rememberThreadTrackState
 import fr.parcourses.core.designsystem.threadTrack
 import fr.parcourses.core.designsystem.withMargins
-import fr.parcourses.core.dictation.DictationHost
 import fr.parcourses.core.dictation.ScreenDictation
 import fr.parcourses.feature.shopping.recipes.RecipeMenu
 import fr.parcourses.feature.shopping.recipes.recipeMenu
@@ -153,13 +152,7 @@ internal fun ShoppingContent(
             ShoppingList(state, actions, list, padding)
         }
     }
-    // Panneau de dictée (#166), non modal ; une autre feuille, une erreur ou la fin des courses le ferme.
-    dictation?.let {
-        val blocked =
-            showsRemaining || state.editing != null || state.recipeSheet != null || state.errorMessage != null ||
-                state.expired || state.accessEnd != null
-        DictationHost(it, blocked, actions.onDictated)
-    }
+    dictation?.let { ShoppingDictation(it, state, showsRemaining, actions) }
     ShoppingOverlays(state, actions, showsRemaining, onCancelRemaining = { showsRemaining = false })
 }
 

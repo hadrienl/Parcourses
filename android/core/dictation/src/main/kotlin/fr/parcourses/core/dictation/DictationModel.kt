@@ -16,6 +16,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
@@ -53,9 +55,7 @@ sealed interface DictationRequest {
     ) : DictationRequest
 
     /** Dictée du système ([SystemDictation]). */
-    data class SystemDialog(
-        val contextualStrings: List<String>,
-    ) : DictationRequest
+    data object SystemDialog : DictationRequest
 }
 
 enum class MicrophoneAnswer {
@@ -131,7 +131,7 @@ class DictationModel internal constructor(
     var isClosed by mutableStateOf(false)
         private set
 
-    /** « Dicter maintenant » pendant le téléchargement du modèle. */
+    /** « Dicter maintenant » pendant le téléchargement du modèle, ou s'il échoue. */
     val canUseSystemDialog: Boolean by lazy { engine.hasSystemDialog }
 
     private val requestChannel = Channel<DictationRequest>(Channel.UNLIMITED)
@@ -149,12 +149,18 @@ class DictationModel internal constructor(
     private var stopRequested = false
     private var isStreaming = false
 
+    /** Le français dit installé ne l'est pas : aucune écoute possible sur l'appareil. */
+    private var languageMissing = false
+
+    /** L'écran est visible : le micro ne s'ouvre jamais derrière une autre app. */
+    private val inForeground = MutableStateFlow(true)
+
     val isListening: Boolean get() = phase == Phase.Starting || phase == Phase.Listening
 
     /** Ouvre l'écoute (premier toucher du micro, « Réessayer »). */
     fun start() = launchRun(useSystemDialog = false)
 
-    /** « Dicter maintenant » : la dictée du système, pendant que le modèle se télécharge. */
+    /** « Dicter maintenant » : la dictée du système, faute de modèle français. */
     fun startWithSystemDialog() = launchRun(useSystemDialog = true)
 
     private fun launchRun(useSystemDialog: Boolean) {
@@ -185,6 +191,16 @@ class DictationModel internal constructor(
     fun cancel() {
         isClosed = true
         run?.cancel()
+    }
+
+    /** L'app passe derrière : l'écoute s'arrête, la relecture attend le retour ; un téléchargement continue. */
+    fun enterBackground() {
+        inForeground.value = false
+        if (phase == Phase.Listening) finishListening()
+    }
+
+    fun enterForeground() {
+        inForeground.value = true
     }
 
     fun answerMicrophone(answer: MicrophoneAnswer) {
@@ -251,6 +267,7 @@ class DictationModel internal constructor(
         heard = ""
         entries = emptyList()
         stopRequested = false
+        languageMissing = false
         microphoneAnswer = CompletableDeferred()
         explanationRead = CompletableDeferred()
         systemText = CompletableDeferred()
@@ -264,7 +281,7 @@ class DictationModel internal constructor(
     private suspend fun listenWithSystemDialog(labels: List<String>) {
         phase = Phase.SystemDialog
         isPresented = false
-        requestChannel.send(DictationRequest.SystemDialog(labels))
+        requestChannel.send(DictationRequest.SystemDialog)
         val text = systemText.await()
         if (text == null) isClosed = true else review(text, labels)
     }
@@ -278,34 +295,33 @@ class DictationModel internal constructor(
             phase = Phase.Denied
             return
         }
-        val current = if (preparation == SpeechPreparation.NeedsMicrophone) engine.preparation() else preparation
-        when (current) {
+        when (if (preparation == SpeechPreparation.NeedsMicrophone) engine.preparation() else preparation) {
             SpeechPreparation.Ready -> {
-                Unit
+                listenAndReview(labels)
             }
 
             SpeechPreparation.NeedsDownload -> {
                 phase = Phase.Preparing
-                if (!install()) {
-                    phase = Phase.Offline
-                    return
-                }
+                if (install()) listenAndReview(labels) else phase = Phase.Offline
             }
 
             SpeechPreparation.SystemDialog -> {
-                return listenWithSystemDialog(labels)
+                listenWithSystemDialog(labels)
             }
 
             SpeechPreparation.NeedsMicrophone, SpeechPreparation.Unavailable -> {
                 phase = Phase.Offline
-                return
             }
         }
+    }
+
+    private suspend fun listenAndReview(labels: List<String>) {
+        inForeground.first { it }
         phase = Phase.Listening
         if (isTouchExploring()) delay(timing.talkBackPause)
         // « Terminé » avant l'ouverture du micro : on ne l'ouvre pas.
         if (!stopRequested) hear(labels)
-        review(SpeechEvent.joined(settled, volatile), labels)
+        if (languageMissing) phase = Phase.Offline else review(SpeechEvent.joined(settled, volatile), labels)
     }
 
     private suspend fun obtainMicrophone(): Boolean {
@@ -366,6 +382,8 @@ class DictationModel internal constructor(
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (ignored: LanguageUnavailableException) {
+            languageMissing = settled.isEmpty() && volatile.isEmpty()
         } catch (ignored: Exception) {
             // Appel, autre app, service en panne.
         } finally {

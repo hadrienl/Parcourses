@@ -64,7 +64,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -129,6 +128,7 @@ import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.dictation.DictateButton
 import fr.parcourses.core.dictation.DictationCenter
 import fr.parcourses.core.dictation.DictationHost
+import fr.parcourses.core.dictation.OpenKeyboardEffect
 import fr.parcourses.core.dictation.ScreenDictation
 import fr.parcourses.core.dictation.rememberScreenDictation
 import kotlinx.coroutines.launch
@@ -601,15 +601,7 @@ private fun Dock(
     dictation: ScreenDictation?,
 ) {
     val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    // « Ouvrir le clavier », depuis le panneau de dictée.
-    LaunchedEffect(dictation?.wantsKeyboard) {
-        if (dictation?.wantsKeyboard == true) {
-            focus.requestFocus()
-            keyboard?.show()
-            dictation.keyboardOpened()
-        }
-    }
+    dictation?.let { OpenKeyboardEffect(it, focus) }
     // Gardé quand on change d'onglet : au retour, le clavier ne cache pas la barre.
     var focused by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(focusOnStart) {
@@ -684,7 +676,7 @@ private fun Suggestions(
     }
 }
 
-/** Saisie rapide : le champ dans la barre flottante, et son bouton « Ajouter », ou le micro sur un champ vide (#166). */
+/** Saisie rapide : le champ dans la barre flottante, et « Ajouter », ou le micro sur un champ vide (#166). */
 @Composable
 private fun EntryField(
     input: TextFieldState,
