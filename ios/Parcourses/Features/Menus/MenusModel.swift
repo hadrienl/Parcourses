@@ -194,18 +194,64 @@ nonisolated struct MenuSnapshot: Codable {
   /// Compte dont l'instantané est affiché (cache compris).
   var accountId: UUID? { account }
   private let synchronize: () async -> Void
-  init(gateway: (any RemoteGateway)?, synchronize: @escaping () async -> Void = {}) {
+  @ObservationIgnored private let defaults: UserDefaults
+  init(
+    gateway: (any RemoteGateway)?, defaults: UserDefaults = .standard, synchronize: @escaping () async -> Void = {}
+  ) {
     self.gateway = gateway
+    self.defaults = defaults
     self.synchronize = synchronize
   }
   var calendar: MenuCalendar? { snapshot.calendars.first { $0.id == selected } }
   var canWrite: Bool { calendar?.role == "owner" || calendar?.role == "editor" }
   /// Coches des recettes du compte (#184), sur l'appareil seulement.
-  var progressStore: RecipeProgressStore? { account.map { RecipeProgressStore(accountId: $0) } }
+  var progressStore: RecipeProgressStore? { account.map { RecipeProgressStore(accountId: $0, defaults: defaults) } }
   /// Lecture en cours, partagée : l'accueil, Menus et le carnet lisent le même modèle (#212).
   @ObservationIgnored private var loading: Task<Void, Never>?
   /// Lecture demandée pendant une autre : elle sera refaite une fois, pour ne rien manquer de récent.
   @ObservationIgnored private var reloadRequested = false
+  /// Instantanés reçus du serveur depuis le lancement.
+  @ObservationIgnored private var snapshotsRead = 0
+
+  /// Témoin des données de menus sur l'appareil. Sous le préfixe `menus.`, il part avec elles à la déconnexion ou à la
+  /// suppression du compte (`LocalDataPurge`) : une réponse partie avant l'effacement ne retrouve plus son témoin, et
+  /// rien de l'ancien compte n'est réécrit.
+  private static let purgeMarkerKey = "menus.purge-marker"
+
+  private func purgeMarker() -> String {
+    if let marker = defaults.string(forKey: Self.purgeMarkerKey) { return marker }
+    let marker = UUID().uuidString
+    defaults.set(marker, forKey: Self.purgeMarkerKey)
+    return marker
+  }
+
+  private func wasPurged(since marker: String) -> Bool { defaults.string(forKey: Self.purgeMarkerKey) != marker }
+
+  /// Relit les menus en attendant `limit` au plus ; vrai si le serveur a répondu à temps. Sinon l'instantané gardé sur
+  /// l'appareil est montré, et la lecture continue derrière.
+  func load(within limit: Duration) async -> Bool {
+    let before = snapshotsRead
+    let (first, end) = AsyncStream.makeStream(of: Void.self)
+    // Pas de groupe de tâches : il attendrait la fin de la lecture, partagée et non annulable.
+    let reading = Task {
+      await load()
+      end.finish()
+    }
+    let timeout = Task {
+      try? await Task.sleep(for: limit)
+      end.finish()
+    }
+    for await _ in first {}
+    timeout.cancel()
+    _ = reading
+    if snapshotsRead > before { return true }
+    // À froid, le compte lui-même peut attendre le réseau : celui de la session gardée suffit à lire le cache.
+    let marker = purgeMarker()
+    if account == nil, let id = try? await gateway?.localSessionAccountId(), account == nil, !wasPurged(since: marker) {
+      loadCachedAccount(id)
+    }
+    return false
+  }
 
   /// Lit l'instantané des menus. Les appels simultanés se rejoignent : une seule requête à la fois, et aucune réponse
   /// plus ancienne n'écrase une plus récente.
@@ -232,15 +278,26 @@ nonisolated struct MenuSnapshot: Codable {
       error = "Connectez-vous pour accéder aux menus partagés."
       return
     }
+    let marker = purgeMarker()
     do {
       endpoint = await gateway.menusEndpoint()
       let id = try await gateway.currentAccountId()
+      guard !wasPurged(since: marker) else {
+        reloadRequested = true
+        return
+      }
       loadCachedAccount(id)
       MenuImageCache.shared.activate(account: id, gateway: gateway)
       let data = try await gateway.menusRequest(action: "snapshot", arguments: Data("{}".utf8))
+      // Compte quitté pendant la lecture : sa réponse n'est ni montrée ni gardée, les menus sont relus.
+      guard !wasPurged(since: marker) else {
+        reloadRequested = true
+        return
+      }
       snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: data)
       hasSnapshot = true
-      UserDefaults.standard.set(data, forKey: "menus.cache.\(id)")
+      snapshotsRead += 1
+      defaults.set(data, forKey: "menus.cache.\(id)")
       // Instantané complet reçu : les coches des plats retirés du calendrier ne servent plus.
       // Les favoris (#235) gardent aussi leurs coches, sous leur propre identifiant.
       let cooking = snapshot.entries + snapshot.favorites.map(\.menuEntry)
@@ -250,18 +307,21 @@ nonisolated struct MenuSnapshot: Codable {
         first
       }
       announce(
-        RecipeProgressStore(accountId: id).prune(keeping: Set(revisions.keys), revisions: revisions, steps: steps))
+        RecipeProgressStore(accountId: id, defaults: defaults).prune(
+          keeping: Set(revisions.keys), revisions: revisions, steps: steps))
       if !snapshot.calendars.contains(where: { $0.id == selected }) { selected = snapshot.calendars.first?.id }
       // Recette mise en favori ailleurs (autre plat, autre appareil, agent) : plus de rappel pour ses plats (#235).
       RecipeFavoriteReminders.cancel(entryIds: snapshot.entries.filter { $0.favoriteId != nil }.map(\.id))
       offline = false
-      MenuImageCache.shared.reconcile(account: id)
+      MenuImageCache.shared.reconcile(account: id, defaults: defaults)
       MenuImageCache.shared.update(entries: snapshot.entries)
     } catch {
-      if (error as? RemoteError) == .network, let id = try? await gateway.localSessionAccountId() {
+      if (error as? RemoteError) == .network, let id = try? await gateway.localSessionAccountId(),
+        !wasPurged(since: marker)
+      {
         loadCachedAccount(id)
         MenuImageCache.shared.activate(account: id, gateway: gateway)
-        MenuImageCache.shared.reconcile(account: id)
+        MenuImageCache.shared.reconcile(account: id, defaults: defaults)
       }
       offline = true
       if snapshot.calendars.isEmpty {
@@ -280,7 +340,7 @@ nonisolated struct MenuSnapshot: Codable {
     guard account != id else { return }
     account = id
     stoppedTimers = []
-    let cached = UserDefaults.standard.data(forKey: "menus.cache.\(id)")
+    let cached = defaults.data(forKey: "menus.cache.\(id)")
       .flatMap { try? JSONDecoder().decode(MenuSnapshot.self, from: $0) }
     // Sans cache, rien n'est encore connu de ce compte : ses rappels (#225) attendent la première réponse.
     hasSnapshot = cached != nil
@@ -325,24 +385,28 @@ nonisolated struct MenuSnapshot: Codable {
     defer { busy = false }
     var args = arguments
     if let selected { args["calendar_id"] = selected.uuidString }
+    let marker = purgeMarker()
     let user = try await gateway.currentAccountId()
+    guard !wasPurged(since: marker) else { throw RemoteError.accountChanged }
     let pendingKey = "menus.pending.\(user)"
     let intent = try JSONSerialization.data(
       withJSONObject: ["action": action, "arguments": args], options: .sortedKeys)
-    let saved = UserDefaults.standard.dictionary(forKey: pendingKey)
+    let saved = defaults.dictionary(forKey: pendingKey)
     let requestId = (saved?["intent"] as? Data == intent ? saved?["id"] as? String : nil) ?? UUID().uuidString
-    UserDefaults.standard.set(["intent": intent, "id": requestId], forKey: pendingKey)
+    defaults.set(["intent": intent, "id": requestId], forKey: pendingKey)
     args["request_id"] = requestId
     let data = try JSONSerialization.data(withJSONObject: args)
     let response = try await gateway.menusRequest(action: action, arguments: data)
-    UserDefaults.standard.removeObject(forKey: pendingKey)
+    // Compte quitté pendant l'opération : sa réponse ne touche plus à l'appareil.
+    guard !wasPurged(since: marker) else { throw RemoteError.accountChanged }
+    defaults.removeObject(forKey: pendingKey)
     let result = try JSONSerialization.jsonObject(with: response) as? [String: Any]
     if let id = result?["calendar_id"] as? String { selected = UUID(uuidString: id) }
     busy = false
     confirmed(result)
     if action == "shopping_generate" { await synchronize() }
     await load()
-    if offline { confirmed(result) }
+    if offline, !wasPurged(since: marker) { confirmed(result) }
     if action == "invite", result?["sent"] as? Bool == false {
       error = "Invitation enregistrée dans l’app, mais l’e-mail n’a pas pu être envoyé."
     }
@@ -383,7 +447,7 @@ nonisolated struct MenuSnapshot: Codable {
   /// Garde pour une relance hors connexion l'instantané corrigé sur l'appareil.
   private func cacheSnapshot() {
     guard let account, let data = try? JSONEncoder().encode(snapshot) else { return }
-    UserDefaults.standard.set(data, forKey: "menus.cache.\(account)")
+    defaults.set(data, forKey: "menus.cache.\(account)")
   }
 
   static func day(_ date: Date) -> String {

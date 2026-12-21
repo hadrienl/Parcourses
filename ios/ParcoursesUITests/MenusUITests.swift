@@ -388,6 +388,29 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     returnFromReminder(app)
   }
 
+  /// Réseau trop lent : la recette gardée sur l'appareil s'ouvre vite ; inconnue de l'appareil, elle n'est pas annoncée
+  /// comme disparue.
+  @MainActor
+  func testReminderDoesNotWaitForASlowServer() {
+    for (slow, isKnown) in [("reread", true), ("always", false)] {
+      let app = launch(
+        reset: true,
+        settings: [
+          "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh", "PARCOURSES_TEST_SLOW_MENUS": slow,
+          "PARCOURSES_TEST_NOTIFIED_ENTRY": "77777777-7777-4777-8777-777777777777",
+        ])
+      XCTAssertTrue(tabButton("Aujourd'hui", in: app).waitForExistence(timeout: 15))
+      if isKnown { XCTAssertTrue(app.buttons["tonightTomorrow"].waitForExistence(timeout: 15)) }
+      XCUIDevice.shared.press(.home)
+      XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+      app.activate()
+      let expected = isKnown ? app.navigationBars["Spaghetti bolognaise"] : app.alerts["Recette pas encore chargée"]
+      XCTAssertTrue(expected.waitForExistence(timeout: 20), slow)
+      XCTAssertFalse(app.alerts["Recette indisponible"].exists)
+      app.terminate()
+    }
+  }
+
   /// Rappel d'un autre plat, sa recette remplace celle déjà ouverte par le même écran.
   @MainActor
   func testReminderReplacesAnotherRecipe() {

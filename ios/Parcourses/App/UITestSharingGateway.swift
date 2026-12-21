@@ -44,6 +44,10 @@
     static let favoritesFailureVariable = "PARCOURSES_TEST_FAVORITES_FAILURE"
     private let favoritesFailure = ProcessInfo.processInfo.environment[favoritesFailureVariable]
     private var rereadFails = false
+    /// `PARCOURSES_TEST_SLOW_MENUS` (#235) : relecture des menus sans réponse avant 60 s, `always` dès la première,
+    /// `reread` après la première.
+    static let slowMenusVariable = "PARCOURSES_TEST_SLOW_MENUS"
+    private var snapshotsServed = 0
     /// Spaghetti bolognaise en favori (#235) : la copie, tant que le cœur reste plein. `PARCOURSES_TEST_FAVORITES`
     /// la pose d'emblée (audit de la grille des favoris).
     private var favoriteRecipe: [String: Any]? =
@@ -264,6 +268,9 @@
         throw RemoteError.unexpected
       }
       if variant == "timers-offline" { throw RemoteError.network }
+      snapshotsServed += 1
+      let slow = ProcessInfo.processInfo.environment[Self.slowMenusVariable]
+      if slow == "always" || (slow == "reread" && snapshotsServed > 1) { try await Task.sleep(for: .seconds(60)) }
       guard variant != "empty" else {
         return try JSONSerialization.data(withJSONObject: [
           "calendars": [], "entries": [], "batches": [], "invitations": [],

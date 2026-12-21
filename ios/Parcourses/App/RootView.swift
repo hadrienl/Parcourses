@@ -22,6 +22,8 @@ struct RootView: View {
   /// Notification de recette touchée (#235), en attente d'être ouverte.
   @State private var notifications = RecipeNotificationRouter.shared
   @State private var notifiedRecipeUnavailable = false
+  /// Ce qu'en dit l'alerte : recette disparue, ou pas encore chargée.
+  @State private var notifiedRecipeFailure = RecipeDestinationOutcome.unavailable
 
   init(environment: AppEnvironment) {
     self.environment = environment
@@ -90,10 +92,10 @@ struct RootView: View {
           notifications.receiveUITestNotification()
         }
       #endif
-      .alert("Recette indisponible", isPresented: unavailable(overShopping: false)) {
+      .alert(notifiedRecipeFailure.alertTitle, isPresented: unavailable(overShopping: false)) {
         Button("OK", role: .cancel) {}
       } message: {
-        Text(Self.unavailableMessage)
+        Text(notifiedRecipeFailure.alertMessage)
       }
   }
 
@@ -108,21 +110,18 @@ struct RootView: View {
     return session.expired || session.accessLost
   }
 
-  /// Menus relus d'abord : le plat a pu changer ou disparaître depuis la notification.
+  /// Menus relus d'abord : le plat a pu changer ou disparaître depuis la notification. Sans réponse rapide du serveur,
+  /// la recette gardée sur l'appareil s'ouvre.
   private func openNotifiedRecipe() async {
-    await menus.load()
-    // Alerte sans réponse ou feuille non fermable : la recette attend.
-    var waited = false
-    while canOpenNotifiedRecipe,
-      needsShoppingDecision || PresentedSheets.areLocked(overShopping: session != nil)
-    {
-      waited = true
-      try? await Task.sleep(for: .milliseconds(300))
-    }
-    // L'attente a pu durer, ou finir sur une connexion : le compte et les plats sont relus.
-    if waited { await menus.load() }
+    let isFresh = await RecipeNotificationRouter.readAndWait(
+      // Alerte sans réponse, feuille non fermable ou décision des courses : la recette attend.
+      isBlocked: {
+        canOpenNotifiedRecipe && (needsShoppingDecision || PresentedSheets.areLocked(overShopping: session != nil))
+      },
+      read: { await menus.load(within: RecipeNotificationRouter.readLimit) })
     guard canOpenNotifiedRecipe, let destination = notifications.consume() else { return }
-    let outcome = RecipeDestinationOutcome.resolve(destination, accountId: menus.accountId, snapshot: menus.snapshot)
+    let outcome = RecipeDestinationOutcome.resolve(
+      destination, accountId: menus.accountId, snapshot: menus.snapshot, isFresh: isFresh)
     if session != nil {
       await openOverShopping(outcome)
     } else {
@@ -145,7 +144,7 @@ struct RootView: View {
     switch outcome {
     case .openEntry(let id): navigation.shoppingRecipe = id
     case .openFavorite(let id): navigation.shoppingFavorite = id
-    case .unavailable: notifiedRecipeUnavailable = true
+    case .unavailable, .notLoaded: failNotifiedRecipe(outcome)
     }
   }
 
@@ -188,9 +187,9 @@ struct RootView: View {
     case .openFavorite(let id):
       guard navigation.select(.recipes) else { return }
       navigation.bookFavorite = id
-    case .unavailable:
+    case .unavailable, .notLoaded:
       navigation.select(.menus)
-      notifiedRecipeUnavailable = true
+      failNotifiedRecipe(outcome)
     }
   }
 
@@ -220,10 +219,10 @@ struct RootView: View {
     .onChange(of: session.expired || session.accessLost) { _, needsDecision in
       if needsDecision { navigation.closeShoppingRecipe() }
     }
-    .alert("Recette indisponible", isPresented: unavailable(overShopping: true)) {
+    .alert(notifiedRecipeFailure.alertTitle, isPresented: unavailable(overShopping: true)) {
       Button("OK", role: .cancel) {}
     } message: {
-      Text(Self.unavailableMessage)
+      Text(notifiedRecipeFailure.alertMessage)
     }
   }
 
@@ -232,7 +231,10 @@ struct RootView: View {
     self.session != nil && session.summary == nil
   }
 
-  private static let unavailableMessage = "Cette recette n’est plus au menu, ou elle appartient à un autre compte."
+  private func failNotifiedRecipe(_ outcome: RecipeDestinationOutcome) {
+    notifiedRecipeFailure = outcome
+    notifiedRecipeUnavailable = true
+  }
 
   /// L'alerte vient de l'écran visible : sous le mode courses, celle de la racine ne pourrait pas s'afficher.
   private func unavailable(overShopping: Bool) -> Binding<Bool> {

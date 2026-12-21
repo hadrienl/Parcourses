@@ -85,6 +85,20 @@ nonisolated struct RecipeDestination: Equatable, Sendable {
     }
   #endif
 
+  /// Attente maximale du serveur avant d'ouvrir la recette gardée sur l'appareil.
+  static let readLimit = Duration.seconds(3)
+
+  /// Relit les menus (`read`), puis attend la fin d'un blocage (alerte, feuille à garder). L'attente a pu durer, ou finir
+  /// sur une connexion : les menus sont alors relus. Rend la fraîcheur de la dernière lecture.
+  static func readAndWait(
+    isBlocked: () -> Bool, read: () async -> Bool, pause: Duration = .milliseconds(300)
+  ) async -> Bool {
+    let isFresh = await read()
+    guard isBlocked() else { return isFresh }
+    while isBlocked() { try? await Task.sleep(for: pause) }
+    return await read()
+  }
+
   /// La destination, puis plus rien : une notification n'ouvre qu'une fois.
   func consume() -> RecipeDestination? {
     defer { pending = nil }
@@ -98,16 +112,30 @@ nonisolated enum RecipeDestinationOutcome: Equatable, Sendable {
   case openFavorite(UUID)
   /// Autre compte, plat retiré ou accès perdu : retour aux menus, avec un message.
   case unavailable
+  /// Pas sur l'appareil, et le serveur n'a pas répondu : rien ne dit que la recette a disparu.
+  case notLoaded
 
-  static func resolve(_ destination: RecipeDestination, accountId: UUID?, snapshot: MenuSnapshot) -> Self {
-    guard destination.accountId == accountId else { return .unavailable }
+  /// `isFresh` : l'instantané vient d'être relu sur le serveur. Sinon, une absence ne prouve rien.
+  static func resolve(
+    _ destination: RecipeDestination, accountId: UUID?, snapshot: MenuSnapshot, isFresh: Bool = true
+  ) -> Self {
+    let missing = isFresh ? Self.unavailable : .notLoaded
+    guard destination.accountId == accountId else { return missing }
     if let entryId = destination.entryId, snapshot.entries.contains(where: { $0.id == entryId }) {
       return .openEntry(entryId)
     }
     if let favoriteId = destination.favoriteId, snapshot.favorite(favoriteId) != nil {
       return .openFavorite(favoriteId)
     }
-    return .unavailable
+    return missing
+  }
+
+  var alertTitle: String { self == .notLoaded ? "Recette pas encore chargée" : "Recette indisponible" }
+
+  var alertMessage: String {
+    self == .notLoaded
+      ? "La connexion est absente ou trop lente, et cette recette n’est pas encore sur cet appareil. Retrouvez-la dans Menus une fois la connexion revenue."
+      : "Cette recette n’est plus au menu, ou elle appartient à un autre compte."
   }
 }
 

@@ -72,10 +72,11 @@ struct RecipeFavoritesTests {
     let account = UUID()
     let kept = String(repeating: "a", count: 64)
     let gone = String(repeating: "b", count: 64)
-    let directory = URL.applicationSupportDirectory
-      .appending(path: "menu-images/\(account.uuidString)", directoryHint: .isDirectory)
+    // Dossier propre au test : une purge d'un autre test vide celui de l'app.
+    let root = URL.temporaryDirectory.appending(path: "menu-images-\(account)", directoryHint: .isDirectory)
+    let directory = root.appending(path: account.uuidString, directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: directory) }
+    defer { try? FileManager.default.removeItem(at: root) }
     let photo = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).pngData {
       $0.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
     }
@@ -88,7 +89,7 @@ struct RecipeFavoritesTests {
       """
     let defaults = Self.defaults()
     defaults.set(Data(json.utf8), forKey: "menus.cache." + account.uuidString)
-    let cache = MenuImageCache()
+    let cache = MenuImageCache(root: root)
     cache.activate(account: account, gateway: ScriptedSyncGateway())
     cache.reconcile(account: account, defaults: defaults)
     let image = { (hash: String) in MenuImage(identifier: "sha256:" + hash, width: 2, height: 2, creditText: "Test") }
@@ -169,6 +170,137 @@ struct RecipeFavoritesTests {
     #expect(
       RecipeDestinationOutcome.resolve(toFavorite, accountId: Self.account, snapshot: snapshot)
         == .openFavorite(favorite.id))
+  }
+
+  /// Sans réponse du serveur, une recette absente de l'appareil n'est pas annoncée comme disparue.
+  @Test func missingDishIsOnlyUnavailableOnAFreshSnapshot() {
+    let dish = Self.entry("Raclette")
+    let snapshot = MenuSnapshot(entries: [dish])
+    let known = RecipeDestination(accountId: Self.account, entryId: dish.id, source: "favorite_reminder")
+    let missing = RecipeDestination(accountId: Self.account, entryId: UUID(), source: "favorite_reminder")
+    let resolve = { (destination: RecipeDestination, account: UUID?, fresh: Bool) in
+      RecipeDestinationOutcome.resolve(destination, accountId: account, snapshot: snapshot, isFresh: fresh)
+    }
+    #expect(resolve(known, Self.account, false) == .openEntry(dish.id))
+    #expect(resolve(missing, Self.account, false) == .notLoaded)
+    #expect(resolve(known, nil, false) == .notLoaded)
+    #expect(resolve(missing, Self.account, true) == .unavailable)
+  }
+
+  @Test func menusAreReadAgainAfterAWait() async {
+    var checks = 0
+    var reads = 0
+    let read = {
+      reads += 1
+      return reads == 2
+    }
+    let isFresh = await RecipeNotificationRouter.readAndWait(
+      isBlocked: {
+        checks += 1
+        return checks <= 3
+      }, read: read, pause: .milliseconds(1))
+    #expect(reads == 2, "relus après l'attente")
+    #expect(isFresh, "la seconde lecture fait foi")
+    reads = 0
+    _ = await RecipeNotificationRouter.readAndWait(isBlocked: { false }, read: read)
+    #expect(reads == 1, "sans attente, une seule lecture")
+  }
+
+  // MARK: - Lecture des menus
+
+  private static func snapshotData(_ dish: MenuEntry) throws -> Data {
+    try JSONEncoder().encode(MenuSnapshot(entries: [dish]))
+  }
+
+  /// Réseau lent : l'attente est bornée, et la recette gardée sur l'appareil est là, même à froid.
+  @Test func slowServerFallsBackToTheDeviceCopy() async throws {
+    let gateway = ScriptedSyncGateway()
+    let account = await gateway.account
+    let defaults = Self.defaults()
+    let dish = Self.entry("Raclette")
+    defaults.set(try Self.snapshotData(dish), forKey: "menus.cache.\(account)")
+    let release = Gate()
+    let empty = try JSONEncoder().encode(MenuSnapshot())
+    await gateway.setMenus { _ in
+      await release.wait()
+      return empty
+    }
+    let model = MenusModel(gateway: gateway, defaults: defaults)
+    let clock = ContinuousClock()
+    let start = clock.now
+    #expect(await model.load(within: .milliseconds(200)) == false)
+    #expect(clock.now - start < .seconds(5))
+    #expect(model.accountId == account)
+    #expect(model.snapshot.entries.map(\.id) == [dish.id])
+    await release.open()
+    #expect(await model.load(within: .seconds(20)), "réponse arrivée à temps")
+    #expect(model.snapshot.entries.isEmpty)
+  }
+
+  // MARK: - Déconnexion pendant une requête
+
+  /// Efface les données comme une déconnexion, pendant que la requête `action` attend sa réponse.
+  private static func purge(_ defaults: UserDefaults) throws {
+    try LocalDataPurge(
+      container: PersistenceStack.makeContainer(storage: .inMemory), keychain: MemorySecureStore(), defaults: defaults,
+      urlCache: URLCache(memoryCapacity: 1 << 20, diskCapacity: 0)
+    ).run()
+  }
+
+  private static func cachedMenus(_ defaults: UserDefaults) -> [String] {
+    defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("menus.") && $0 != "menus.purge-marker" }
+  }
+
+  @Test func signingOutDuringAReadLeavesNoRecipe() async throws {
+    let gateway = ScriptedSyncGateway()
+    let defaults = Self.defaults()
+    let data = try Self.snapshotData(Self.entry("Raclette"))
+    let started = Gate()
+    let release = Gate()
+    let answered = OSAllocatedUnfairLock(initialState: false)
+    await gateway.setMenus { _ in
+      // Après la déconnexion, plus de session.
+      if answered.withLock({ $0 }) { throw RemoteError.unauthorized }
+      await started.open()
+      await release.wait()
+      answered.withLock { $0 = true }
+      return data
+    }
+    let model = MenusModel(gateway: gateway, defaults: defaults)
+    let reading = Task { await model.load() }
+    await started.wait()
+    try Self.purge(defaults)
+    await release.open()
+    await reading.value
+    #expect(Self.cachedMenus(defaults).isEmpty)
+    #expect(model.snapshot.entries.isEmpty)
+  }
+
+  @Test func signingOutWhileAddingAFavoriteLeavesNoRecipe() async throws {
+    let gateway = ScriptedSyncGateway()
+    let defaults = Self.defaults()
+    let dish = Self.entry("Raclette")
+    let data = try Self.snapshotData(dish)
+    let started = Gate()
+    let release = Gate()
+    let answered = OSAllocatedUnfairLock(initialState: false)
+    await gateway.setMenus { action in
+      if answered.withLock({ $0 }) { throw RemoteError.unauthorized }
+      guard action == "favorite_add" else { return data }
+      await started.open()
+      await release.wait()
+      answered.withLock { $0 = true }
+      return Data(#"{"favorite_id":"99999999-9999-4999-8999-999999999999"}"#.utf8)
+    }
+    let model = MenusModel(gateway: gateway, defaults: defaults)
+    await model.load()
+    #expect(!Self.cachedMenus(defaults).isEmpty)
+    let adding = Task { await model.toggleFavorite(dish) }
+    await started.wait()
+    try Self.purge(defaults)
+    await release.open()
+    #expect(await adding.value == .addFailed)
+    #expect(Self.cachedMenus(defaults).isEmpty)
   }
 
   @Test func routerOpensANotificationOnlyOnce() {
@@ -273,6 +405,23 @@ struct RecipeFavoritesTests {
 
   @Test func settingIsOnByDefault() {
     #expect(RecipeFavoriteReminders.isEnabled(Self.defaults()))
+  }
+}
+
+/// Porte ouverte par le test : retient une réponse du serveur.
+private actor Gate {
+  private var isOpen = false
+  private var waiting: [CheckedContinuation<Void, Never>] = []
+
+  func open() {
+    isOpen = true
+    for continuation in waiting { continuation.resume() }
+    waiting = []
+  }
+
+  func wait() async {
+    guard !isOpen else { return }
+    await withCheckedContinuation { waiting.append($0) }
   }
 }
 

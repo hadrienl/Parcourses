@@ -28,7 +28,13 @@ nonisolated struct MenuImage: Codable, Equatable, Hashable {
   @ObservationIgnored private var prefetch: Task<Void, Never>?
   @ObservationIgnored private var allowedHashes: Set<String>?
 
-  private var root: URL { URL.applicationSupportDirectory.appending(path: "menu-images", directoryHint: .isDirectory) }
+  @ObservationIgnored private let root: URL
+
+  /// `root` : dossier propre à un test.
+  init(root: URL = .applicationSupportDirectory.appending(path: "menu-images", directoryHint: .isDirectory)) {
+    self.root = root
+  }
+
   private var directory: URL? { account.map { root.appending(path: $0.uuidString, directoryHint: .isDirectory) } }
 
   func activate(account: UUID, gateway: any RemoteGateway) {

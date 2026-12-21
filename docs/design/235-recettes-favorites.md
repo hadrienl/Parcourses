@@ -79,7 +79,10 @@ notification portent, sous `destination` :
 2. Elle attend que rien ne bloque : ni choix du magasin, ni opération de compte, ni alerte sans réponse, ni feuille
    non fermable, ni jeton d'agent affiché, ni saisie non envoyée (invitation à une liste, connexion). Limite : le
    formulaire de création d'un jeton, pas encore envoyé, n'est pas retenu. Les menus sont relus d'abord.
-3. Autre compte, plat retiré ou accès perdu : onglet Menus, alerte « Recette indisponible ».
+   Le serveur a 3 s pour répondre ; ensuite, la recette gardée sur l'appareil s'ouvre. Après une attente, les menus
+   sont relus.
+3. Autre compte, plat retiré ou accès perdu : onglet Menus, alerte « Recette indisponible ». Recette absente de
+   l'appareil et serveur sans réponse : alerte « Recette pas encore chargée », jamais « indisponible ».
 4. La recette visée est déjà ouverte : son onglet est montré, sans la rouvrir. Une autre feuille est ouverte
    (recette, compte, partage, agents) : elle se ferme d'abord.
 5. Plat présent : son calendrier devient le calendrier choisi, puis son jour s'ouvre dans Menus, et sa recette
