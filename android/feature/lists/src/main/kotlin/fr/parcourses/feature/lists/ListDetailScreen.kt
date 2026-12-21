@@ -61,8 +61,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -85,6 +87,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.parcourses.core.data.AnalyzedEntry
 import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.designsystem.AisleLine
 import fr.parcourses.core.designsystem.Bead
@@ -123,6 +126,11 @@ import fr.parcourses.core.designsystem.threadMarkerLane
 import fr.parcourses.core.designsystem.threadTrack
 import fr.parcourses.core.designsystem.type
 import fr.parcourses.core.designsystem.withMargins
+import fr.parcourses.core.dictation.DictateButton
+import fr.parcourses.core.dictation.DictationCenter
+import fr.parcourses.core.dictation.DictationHost
+import fr.parcourses.core.dictation.ScreenDictation
+import fr.parcourses.core.dictation.rememberScreenDictation
 import kotlinx.coroutines.launch
 import fr.parcourses.core.designsystem.R as DesignR
 
@@ -134,6 +142,7 @@ fun ListDetailRoute(
     modifier: Modifier = Modifier,
     onStartShopping: ((listId: String) -> Unit)? = null,
     onShare: ((listId: String) -> Unit)? = null,
+    dictationCenter: DictationCenter? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ListDetailScreen(
@@ -149,6 +158,8 @@ fun ListDetailRoute(
         onStartShopping = onStartShopping?.let { start -> { start(viewModel.listId.value) } },
         onShare = onShare?.let { share -> { share(viewModel.listId.value) } },
         onAcknowledge = viewModel::acknowledge,
+        dictation = rememberScreenDictation(dictationCenter, viewModel.analyzer, viewModel::knownLabels),
+        onDictated = { viewModel.submit(it).await() },
         itemEditing =
             remember(viewModel) {
                 ItemEditing(
@@ -193,6 +204,8 @@ fun ListDetailScreen(
     onShare: (() -> Unit)? = null,
     onAcknowledge: (AccessChange) -> Unit = {},
     itemEditing: ItemEditing = ItemEditing(),
+    dictation: ScreenDictation? = null,
+    onDictated: suspend (List<AnalyzedEntry>) -> Int = { 0 },
 ) {
     ListSurface {
         val colors = Ticket.colors
@@ -229,7 +242,7 @@ fun ListDetailScreen(
             topBar = {
                 DetailTopBar(state, onBack, onShare.takeIf { !state.isMissing })
             },
-            bottomBar = { DetailBottomBar(state, input, onSubmit, onSuggestion, onStartShopping) },
+            bottomBar = { DetailBottomBar(state, input, onSubmit, onSuggestion, onStartShopping, dictation) },
         ) { padding ->
             // Même papier que le fond : le ticket va de bord à bord, sans coins qui couperaient la liste sous la barre.
             Box(Modifier.fillMaxSize().padding(horizontal = TicketDimens.ticketMargin)) {
@@ -237,6 +250,12 @@ fun ListDetailScreen(
                     ItemActions(!capabilities.canEditItems, onToggle, onDelete, onReadOnlyTap, itemEditing.onEdit)
                 DetailContent(state, removed, actions, onAcknowledge, onBack, itemEditing.onDismissTip, scroll, padding)
             }
+        }
+        // Panneau de dictée (#166), non modal ; une autre feuille, une erreur ou la lecture seule le ferme.
+        dictation?.let {
+            val blocked =
+                state.editing != null || state.errorDetail != null || state.isMissing || !capabilities.canEditItems
+            DictationHost(it, blocked, onDictated)
         }
         state.editing?.let { target ->
             ItemEditSheet(target, onSave = itemEditing.onSave, onDismiss = itemEditing.onClose)
@@ -253,6 +272,7 @@ private fun DetailBottomBar(
     onSubmit: () -> Unit,
     onSuggestion: (ItemSuggestion) -> Unit,
     onStartShopping: (() -> Unit)?,
+    dictation: ScreenDictation?,
 ) {
     val capabilities = state.sharing.capabilities
     when {
@@ -272,6 +292,7 @@ private fun DetailBottomBar(
                 onSuggestion = onSuggestion,
                 focusOnStart = state.isLoaded && state.isEmpty,
                 onStartShopping = onStartShopping.takeIf { !state.isEmpty && capabilities.canShop },
+                dictation = dictation,
             )
         }
     }
@@ -577,8 +598,18 @@ private fun Dock(
     onSuggestion: (ItemSuggestion) -> Unit,
     focusOnStart: Boolean,
     onStartShopping: (() -> Unit)?,
+    dictation: ScreenDictation?,
 ) {
     val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // « Ouvrir le clavier », depuis le panneau de dictée.
+    LaunchedEffect(dictation?.wantsKeyboard) {
+        if (dictation?.wantsKeyboard == true) {
+            focus.requestFocus()
+            keyboard?.show()
+            dictation.keyboardOpened()
+        }
+    }
     // Gardé quand on change d'onglet : au retour, le clavier ne cache pas la barre.
     var focused by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(focusOnStart) {
@@ -595,7 +626,9 @@ private fun Dock(
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
     ) {
         if (suggestions.isNotEmpty()) Suggestions(suggestions, onSuggestion)
-        val field: @Composable (Modifier) -> Unit = { modifier -> EntryField(input, onSubmit, focus, modifier) }
+        val field: @Composable (
+            Modifier,
+        ) -> Unit = { modifier -> EntryField(input, onSubmit, focus, dictation, modifier) }
         // Libellé court à l'écran (« Courses », comme la maquette) ; le nom complet le contient (WCAG 2.5.3).
         val shopLabel = stringResource(R.string.detail_start_shopping)
         val shop: @Composable (Modifier) -> Unit = { modifier ->
@@ -651,14 +684,16 @@ private fun Suggestions(
     }
 }
 
-/** Saisie rapide : le champ dans la barre flottante, et son bouton « Ajouter ». */
+/** Saisie rapide : le champ dans la barre flottante, et son bouton « Ajouter », ou le micro sur un champ vide (#166). */
 @Composable
 private fun EntryField(
     input: TextFieldState,
     onSubmit: () -> Unit,
     focus: FocusRequester,
+    dictation: ScreenDictation?,
     modifier: Modifier,
 ) {
+    val focusManager = LocalFocusManager.current
     // Lu à travers `derivedStateOf` : seul le passage vide ↔ non vide recompose le bouton, pas chaque frappe (#54).
     val canSubmit by remember(input) { derivedStateOf { input.text.isNotBlank() } }
     DockPill(modifier) {
@@ -675,12 +710,22 @@ private fun EntryField(
             colors = dockFieldColors(),
             modifier = Modifier.weight(1f).focusRequester(focus).testTag(TAG_QUICK_ENTRY),
         )
-        IconButton(
-            onClick = onSubmit,
-            enabled = canSubmit,
-            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(TAG_ADD),
-        ) {
-            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.detail_add))
+        if (dictation?.isAvailable == true && !canSubmit) {
+            DictateButton(
+                onClick = {
+                    // Le clavier se ferme : il cacherait le panneau.
+                    focusManager.clearFocus()
+                    dictation.dictate()
+                },
+            )
+        } else {
+            IconButton(
+                onClick = onSubmit,
+                enabled = canSubmit,
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(TAG_ADD),
+            ) {
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.detail_add))
+            }
         }
     }
 }

@@ -230,6 +230,17 @@ class ItemEditTest : DataTest() {
             assertTrue(failure.exceptionOrNull() is RepositoryException.ListDeleted)
         }
 
+    @Test
+    fun spokenEntriesFitTheServerLimits() {
+        val analyzer = EntryAnalyzer()
+        val entries = analyzer.analyzeSpoken("du lait, trois yaourts et du sel et poivre", listOf("Sel et poivre"))
+        assertEquals(3, entries.size)
+        assertEquals("3", entries[1].quantity)
+        val long = analyzer.analyzeSpoken("x".repeat(500), emptyList()).single()
+        assertEquals(ItemEdit.MAX_LABEL_LENGTH, long.label.codePointCount(0, long.label.length))
+        assertTrue(analyzer.analyzeSpoken("  ", emptyList()).isEmpty())
+    }
+
     private companion object {
         const val PRODUCT = "11111111-1111-4111-8111-111111111111"
         const val OTHER = "22222222-2222-4222-8222-222222222222"

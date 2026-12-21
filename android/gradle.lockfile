@@ -1,7 +1,7 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
-# To regenerate this file, run: ./gradlew resolveAndLockAll --write-locks
+# To regenerate this file, run: ./gradlew :dependencies --write-locks
 org.robolectric:android-all-instrumented:12.1-robolectric-8229987-i7=robolectricSdk32
 org.robolectric:android-all-instrumented:13-robolectric-9030017-i7=robolectricSdk33
 org.robolectric:android-all-instrumented:14-robolectric-10818077-i7=robolectricSdk34

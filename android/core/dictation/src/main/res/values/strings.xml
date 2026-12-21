@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dictée des articles (#166) : mêmes textes qu'iOS (DictationSheet), sauf mention contraire. -->
+<resources>
+    <string name="dictation_button">Dicter des articles</string>
+    <!-- TalkBack : « Appuyez deux fois pour … ». -->
+    <string name="dictation_button_action">ouvrir l\'écoute, puis dire plusieurs articles séparés par «\u00A0et\u00A0»</string>
+    <string name="dictation_listening">À l\'écoute</string>
+    <string name="dictation_example">Dites vos articles à la suite, par exemple «\u00A0du lait, trois yaourts et du pain\u00A0».</string>
+    <string name="dictation_done">Terminé</string>
+    <string name="dictation_cancel">Annuler</string>
+    <string name="dictation_heard">«\u00A0%1$s\u00A0»</string>
+    <string name="dictation_heard_spoken">Entendu\u00A0: %1$s</string>
+    <string name="dictation_edit">Modifier</string>
+    <!-- TalkBack : « Appuyez deux fois pour … ». -->
+    <string name="dictation_edit_action">corriger l\'article</string>
+    <string name="dictation_remove">Retirer</string>
+    <string name="dictation_remove_item">Retirer %1$s</string>
+    <string name="dictation_preparing_title">Préparation de la dictée…</string>
+    <string name="dictation_preparing_body">Le français se télécharge, une seule fois.</string>
+    <!-- Android seulement (maquette #262) : la dictée du système en attendant. -->
+    <string name="dictation_preparing_body_system">Le français se télécharge, une seule fois. En attendant, vous pouvez utiliser la dictée du téléphone.</string>
+    <string name="dictation_preparing_progress">Téléchargement en cours</string>
+    <string name="dictation_use_system">Dicter maintenant</string>
+    <string name="dictation_nothing_title">Je n\'ai rien entendu.</string>
+    <string name="dictation_nothing_body">Rapprochez le téléphone et parlez normalement.</string>
+    <string name="dictation_retry">Réessayer</string>
+    <string name="dictation_denied_title">Le micro n\'est pas autorisé.</string>
+    <string name="dictation_denied_body">Autorisez-le dans les réglages pour dicter vos articles. Vous pouvez toujours les écrire.</string>
+    <string name="dictation_open_settings">Ouvrir les réglages</string>
+    <!-- Android seulement (§8.1) : déjà refusé une fois, l'explication vient avant une nouvelle demande. -->
+    <string name="dictation_explain_body">Le micro sert seulement quand vous touchez le bouton de dictée, pour transformer votre voix en articles. Rien n\'est enregistré.</string>
+    <string name="dictation_allow">Autoriser le micro</string>
+    <string name="dictation_offline_title">La dictée n\'est pas prête hors connexion.</string>
+    <string name="dictation_offline_body">Utilisez la dictée du clavier.</string>
+    <string name="dictation_open_keyboard">Ouvrir le clavier</string>
+    <!-- Invite de la dictée du système (RecognizerIntent). -->
+    <string name="dictation_system_prompt">Dites vos articles à la suite</string>
+    <plurals name="dictation_proposed">
+        <item quantity="one">%1$d article proposé</item>
+        <item quantity="many">%1$d articles proposés</item>
+        <item quantity="other">%1$d articles proposés</item>
+    </plurals>
+    <plurals name="dictation_add">
+        <item quantity="one">Ajouter %1$d article</item>
+        <item quantity="many">Ajouter %1$d articles</item>
+        <item quantity="other">Ajouter %1$d articles</item>
+    </plurals>
+    <plurals name="dictation_added">
+        <item quantity="one">%1$d article ajouté</item>
+        <item quantity="many">%1$d articles ajoutés</item>
+        <item quantity="other">%1$d articles ajoutés</item>
+    </plurals>
+</resources>

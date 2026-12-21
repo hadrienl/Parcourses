@@ -58,6 +58,7 @@ import fr.parcourses.core.data.sync.WorkManagerSyncScheduler
 import fr.parcourses.core.database.ParcoursesDatabase
 import fr.parcourses.core.database.ParcoursesDatabaseFactory
 import fr.parcourses.core.database.open
+import fr.parcourses.core.dictation.DictationCenter
 import fr.parcourses.core.location.LocationProvider
 import fr.parcourses.core.location.SystemLocationProvider
 import fr.parcourses.core.model.ListRole
@@ -395,6 +396,9 @@ class AppContainer(
     val products: ProductRepository by lazy { RoomProductRepository(database) }
     val categories: CategoryRepository by lazy { RoomCategoryRepository(database) }
     val analyzer: EntryAnalyzer by lazy { EntryAnalyzer() }
+
+    /** Dictée des articles (#166) : un moteur pour l'app, qui survit à une suppression de compte. */
+    val dictation: DictationCenter by lazy { DictationCenter.live(context) }
     val stores: StoreRepository by lazy { RoomStoreRepository(database) }
 
     /** Position ponctuelle : Google Play Services, sinon le gestionnaire du système (API 30+). */

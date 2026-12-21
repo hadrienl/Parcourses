@@ -317,6 +317,7 @@ fun ParcoursesNavHost(
                                 navigation.signIn(container, AfterSignIn.Share(listId))
                             }
                         }.takeIf { container.gateway != null },
+                    dictationCenter = container.dictation,
                 )
             }
             entry<Route.ShareList>(clazzContentKey = { it.slot }) { key ->
@@ -445,6 +446,7 @@ fun ParcoursesNavHost(
                         onBack = { lists.popIfTop(key.slot) },
                         onClose = { lists.popIfTop(key.slot) },
                         onFinished = { summary -> lists.finishShopping(key.slot, summary) },
+                        dictationCenter = container.dictation,
                     )
                 }
                 // Live Update : seulement avec un magasin (une visite à suivre).

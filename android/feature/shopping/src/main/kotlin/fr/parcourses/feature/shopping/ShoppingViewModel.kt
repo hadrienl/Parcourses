@@ -9,6 +9,7 @@ import fr.parcourses.core.categorizer.ItemQuantity
 import fr.parcourses.core.categorizer.QuantityEntry
 import fr.parcourses.core.categorizer.QuantityItem
 import fr.parcourses.core.categorizer.effectiveCategory
+import fr.parcourses.core.data.AnalyzedEntry
 import fr.parcourses.core.data.EntryAnalyzer
 import fr.parcourses.core.data.ItemEdit
 import fr.parcourses.core.data.applyEdit
@@ -46,16 +47,19 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -163,7 +167,9 @@ class ShoppingViewModel(
      * décocher, aucune correspondance ne le nommera).
      */
     private var undoAwaitingRemap: ShoppingUndo? = null
-    private var highlighted: String? = null
+
+    /** Articles tout juste ajoutés ou mis à jour : un au clavier, plusieurs à la voix (#166). */
+    private var highlighted: Set<String> = emptySet()
     private var expired = false
     private var summary: ShoppingSummary? = null
     private var reorder: ReorderAnnouncement? = null
@@ -609,35 +615,106 @@ class ShoppingViewModel(
             if (entry.label.isEmpty()) return@actDurably
             if (mergeQuantity(entry.label, entry.quantity)) return@actDurably
             var added: String? = null
-            val succeeded =
-                perform {
-                    added =
-                        deps.lists
-                            .addItem(
-                                listId,
-                                entry.label,
-                                entry.normalizedName,
-                                entry.quantity,
-                                null,
-                                entry.categoryId,
-                                now(),
-                            ).id
-                }
+            val succeeded = perform { added = addItem(entry).id }
             val id = added
             if (!succeeded || id == null) return@actDurably
             input.clearText()
             // Lignes juste cochées comprises : elles gardent leur place.
             val previous = toBuy.map { it.id }
             reloadRows()
-            val estimated = computeOrder(previous)
-            val predecessors = estimated.takeWhile { it != id }.toSet()
-            val order = previous.toMutableList()
-            order.add(order.indexOfLast { it in predecessors } + 1, id)
-            arrange(order)
-            settledOrder = toBuy.filter { !it.isChecked }.map { it.id }
+            place(listOf(id), previous)
             highlight(id)
             publish()
         }
+
+    /** Analyseur de saisie, pour la dictée (#166). */
+    val analyzer: EntryAnalyzer get() = deps.analyzer
+
+    /** Libellés que la dictée ne coupe jamais sur « et » (#166, §6.1, règle 2) : ceux de la liste, puis l'historique. */
+    suspend fun knownLabels(): List<String> =
+        attempt { deps.lists.items(listId) + deps.lists.observeItemHistory().first() }
+            .orEmpty()
+            .map { it.label }
+            .distinct()
+
+    /**
+     * Articles dictés et relus (#166, §6.2), même effet que le clavier pour chacun : place estimée sans déplacer les
+     * autres, repère, Live Update. Les saisies d'une même phrase ne fusionnent jamais entre elles, et un article présent
+     * avant la phrase ne sert de cible qu'une fois (`entryMergeTargets`). La saisie en cours au clavier n'est pas
+     * touchée. Rend le nombre d'articles écrits.
+     */
+    fun submit(entries: List<AnalyzedEntry>): Deferred<Int> =
+        viewModelScope.async(start = CoroutineStart.ATOMIC) {
+            withContext(NonCancellable) { lock.withLock { addAll(entries) } }
+        }
+
+    private suspend fun addAll(entries: List<AnalyzedEntry>): Int {
+        if (entries.isEmpty() || shoppingStopped) return 0
+        val items = attempt { deps.lists.items(listId) }.orEmpty()
+        val targets =
+            ItemQuantity.entryMergeTargets(
+                entries.map { QuantityEntry(it.label, it.quantity) },
+                items.map { QuantityItem(it.id, it.label, it.quantity, it.checkedAt != null) },
+                deps.analyzer.normalizer,
+            )
+        val updated = mutableListOf<String>()
+        val added = mutableListOf<String>()
+        entries.zip(targets).forEach { (entry, targetId) ->
+            val target = items.firstOrNull { it.id == targetId }
+            perform {
+                if (target != null) {
+                    deps.lists.updateItem(
+                        target.id,
+                        target.label,
+                        target.normalizedName,
+                        target.categoryId,
+                        entry.quantity,
+                        now(),
+                    )
+                    updated += target.id
+                } else {
+                    added += addItem(entry).id
+                }
+            }
+        }
+        if (updated.isEmpty() && added.isEmpty()) return 0
+        // Lignes juste cochées comprises : elles gardent leur place.
+        val previous = toBuy.map { it.id }
+        reloadRows()
+        if (added.isNotEmpty()) place(added, previous)
+        highlight((updated + added).toSet())
+        publish()
+        return updated.size + added.size
+    }
+
+    private suspend fun addItem(entry: AnalyzedEntry): ListItemEntity =
+        deps.lists.addItem(
+            listId,
+            entry.label,
+            entry.normalizedName,
+            entry.quantity,
+            null,
+            entry.categoryId,
+            now(),
+        )
+
+    /**
+     * Donne aux articles [added] leur place estimée sans déplacer ceux de [previous] : chacun derrière ses prédécesseurs
+     * dans l'ordre estimé, ceux de la liste comme ceux ajoutés avec lui.
+     */
+    private suspend fun place(
+        added: List<String>,
+        previous: List<String>,
+    ) {
+        val estimated = computeOrder(previous)
+        val order = previous.toMutableList()
+        estimated.filter { it in added }.forEach { id ->
+            val predecessors = estimated.takeWhile { it != id }.toSet()
+            order.add(order.indexOfLast { it in predecessors } + 1, id)
+        }
+        arrange(order)
+        settledOrder = toBuy.filter { !it.isChecked }.map { it.id }
+    }
 
     /**
      * Met à jour la quantité de l'article visé par `entryMergeTarget` (libellé inchangé). Les articles sont ceux de la
@@ -1012,14 +1089,16 @@ class ShoppingViewModel(
         undo = null
     }
 
-    private fun highlight(id: String) {
-        highlighted = id
+    private fun highlight(id: String) = highlight(setOf(id))
+
+    private fun highlight(ids: Set<String>) {
+        highlighted = ids
         highlightJob?.cancel()
         highlightJob =
             viewModelScope.launch {
                 delay(timings.highlight)
                 lock.withLock {
-                    highlighted = null
+                    highlighted = emptySet()
                     publish()
                 }
             }
@@ -1120,7 +1199,7 @@ class ShoppingViewModel(
         val renamed = settlingIds.map { remap[it] }
         settlingIds.clear()
         settlingIds += renamed
-        highlighted = highlighted?.let { remap[it] }
+        highlighted = highlighted.map { remap[it] }.toSet()
         undo = undo?.renamed(remap)
         expiredVisitId = expiredVisitId?.let { remap[it] }
         editing = editing?.let { it.copy(id = remap[it.id]) }
@@ -1224,7 +1303,7 @@ class ShoppingViewModel(
                 groupsByAisle = groups,
                 knowledge = knowledge,
                 undo = undo,
-                highlightedItemId = highlighted,
+                highlightedItemIds = highlighted,
                 expired = expired,
                 summary = summary,
                 reorder = reorder,

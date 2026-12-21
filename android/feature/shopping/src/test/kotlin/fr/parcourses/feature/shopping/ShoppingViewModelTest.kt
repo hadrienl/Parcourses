@@ -313,12 +313,15 @@ class ShoppingViewModelTest : ShoppingTest() {
             // Rayon boulangerie : juste après les fruits, avant le pain, sans bouger les autres lignes.
             assertEquals(listOf("pommes", "baguettes", "pain", "lait"), state.labels())
             assertEquals("2", state.row("baguettes").quantity)
-            assertEquals(state.row("baguettes").id, state.highlightedItemId)
+            assertEquals(setOf(state.row("baguettes").id), state.highlightedItemIds)
             assertEquals("", model.input.text.toString())
             assertEquals(4, lists.items(listId).size)
             // Le repère disparaît seul.
             after(301)
-            assertNull(model.uiState.value.highlightedItemId)
+            assertTrue(
+                model.uiState.value.highlightedItemIds
+                    .isEmpty(),
+            )
         }
 
     @Test
