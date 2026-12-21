@@ -234,6 +234,7 @@ class MenusDialogsTest {
         val args = sent("token_create")
         assertEquals("90", args.text("days"))
         assertEquals(false, args.rows("calendars").single().flag("writable"))
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Copier le jeton").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Copier le jeton").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Copié").fetchSemanticsNodes().isNotEmpty() }
         val clip =
