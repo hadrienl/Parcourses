@@ -54,7 +54,8 @@ private fun LazyListState.showsWhole(index: Int?): Boolean {
     val info = layoutInfo
     val row = info.visibleItemsInfo.find { it.index == index } ?: return false
     val end = info.viewportEndOffset - info.afterContentPadding
-    val top = row.offset >= info.viewportStartOffset
+    val start = info.viewportStartOffset + info.beforeContentPadding
+    val top = row.offset >= start
     val bottom = row.offset + row.size <= end
-    return (top && bottom) || (row.offset <= info.viewportStartOffset && row.offset + row.size >= end)
+    return (top && bottom) || (row.offset <= start && row.offset + row.size >= end)
 }

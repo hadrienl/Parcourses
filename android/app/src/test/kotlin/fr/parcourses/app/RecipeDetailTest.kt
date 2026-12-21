@@ -32,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -133,6 +134,34 @@ class RecipeDetailTest {
         // Défilée jusqu'aux étapes : l'en-tête est parti, la barre garde le nom.
         step(3)
         rule.onNode(hasTestTag(TAG_RECIPE_BAR_TITLE)).assert(hasAnyDescendant(hasText("Spaghetti bolognaise")))
+    }
+
+    /** La liste passe derrière les commandes fixes et son dernier élément se dégage de la barre d'étapes. */
+    @Test
+    fun cookingScrollsBehindBothBars() {
+        show()
+        val list = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        val viewport = list.getUnclippedBoundsInRoot()
+        val title = rule.onNodeWithTag(TAG_RECIPE_BAR_TITLE).getUnclippedBoundsInRoot()
+        val footer = rule.onNodeWithText("Étape faite").getUnclippedBoundsInRoot()
+        assertTrue(viewport.top < title.top)
+        assertTrue(viewport.bottom > footer.bottom)
+        list.performScrollToIndex(10)
+        val last = rule.onNodeWithTag(recipeStepTag(3)).getUnclippedBoundsInRoot()
+        assertTrue(last.bottom <= footer.top)
+    }
+
+    /** Même traitement pour la fiche consultée pendant les courses. */
+    @Test
+    fun shoppingRecipeScrollsBehindItsHeader() {
+        rule.setContent {
+            ParcoursesTheme { RecipeDetail(entry, RecipeDetailMode.Shopping, null, close = {}) }
+        }
+        val list = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        val title = rule.onNodeWithText("Spaghetti bolognaise").getUnclippedBoundsInRoot()
+        assertTrue(list.getUnclippedBoundsInRoot().top <= title.top)
+        val first = rule.onNodeWithTag(recipeIngredientTag(0)).getUnclippedBoundsInRoot()
+        assertTrue(first.top >= title.bottom)
     }
 
     private fun reopen() {

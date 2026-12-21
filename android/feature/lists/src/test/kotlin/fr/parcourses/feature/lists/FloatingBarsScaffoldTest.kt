@@ -152,6 +152,19 @@ class FloatingBarsScaffoldTest {
         assertFalse(isBare("bottom"))
     }
 
+    /** La bande laisse transparaître le contenu : un aplat opaque passerait le test de lisibilité seul. */
+    @Test
+    fun bothStripsShowTheContentThroughTheirTint() {
+        scroll = LazyListState(firstVisibleItemIndex = 10)
+        show()
+        for (edge in listOf("top", "bottom")) {
+            val image = rule.onNodeWithTag(edge).captureToImage().toPixelMap()
+            val y = if (edge == "top") image.height / 2 else image.height - 3
+            val pixel = image[image.width / 2, y]
+            assertTrue("$edge: $pixel", pixel.green > 0.5f && pixel.green < 0.98f)
+        }
+    }
+
     /** Même chose quand la liste se remplit après l'ouverture. */
     @Test
     fun theStripComesWithTheContent() {
