@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 import UserNotifications
 import os
 
@@ -64,6 +65,36 @@ struct RecipeFavoritesTests {
     #expect(entry.calendarId == MenuFavorite.noCalendar)
     #expect(entry.currentRevision == 0)
     #expect(entry.servings == 4)
+  }
+
+  /// Recette gardée en entier : ses photos survivent au retrait du plat du calendrier, celles d'un plat disparu non.
+  @Test func favoriteKeepsItsPhotosWithoutItsCalendarDish() async throws {
+    let account = UUID()
+    let kept = String(repeating: "a", count: 64)
+    let gone = String(repeating: "b", count: 64)
+    let directory = URL.applicationSupportDirectory
+      .appending(path: "menu-images/\(account.uuidString)", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let photo = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).pngData {
+      $0.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+    }
+    for hash in [kept, gone] { try photo.write(to: directory.appending(path: "\(hash)-thumb.webp")) }
+    let json = """
+      {"calendars":[],"entries":[],"batches":[],"invitations":[],
+       "favorites":[{"id":"\(UUID())","servings":2,"created_at":"2026-12-20T10:00:00+00:00",
+         "recipe":{"name":"Raclette","recipeIngredient":[],"recipeInstructions":[],
+           "image":{"identifier":"sha256:\(kept)","width":2,"height":2,"creditText":"Test"}}}]}
+      """
+    let defaults = Self.defaults()
+    defaults.set(Data(json.utf8), forKey: "menus.cache." + account.uuidString)
+    let cache = MenuImageCache()
+    cache.activate(account: account, gateway: ScriptedSyncGateway())
+    cache.reconcile(account: account, defaults: defaults)
+    let image = { (hash: String) in MenuImage(identifier: "sha256:" + hash, width: 2, height: 2, creditText: "Test") }
+    #expect(await cache.image(image(kept), variant: .thumb) != nil)
+    #expect(await cache.image(image(gone), variant: .thumb) == nil)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path) == ["\(kept)-thumb.webp"])
   }
 
   // MARK: - Carnet

@@ -116,12 +116,20 @@ extension UNUserNotificationCenter: RecipeStepCenter {
   }
 
   /// Notification de recette touchée (#235) : sa destination attend que l'app l'ouvre, à froid comme à chaud.
+  /// Variante à rappel, et non `async` : celle-ci rend la main hors du fil principal, ce que UIKit refuse en levant
+  /// une exception. Vaut pour toutes les notifications touchées, minuteurs et rappels de début compris.
   nonisolated func userNotificationCenter(
-    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-  ) async {
-    guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-      let destination = RecipeDestination(userInfo: response.notification.request.content.userInfo)
-    else { return }
-    await MainActor.run { RecipeNotificationRouter.shared.receive(destination) }
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    let destination =
+      response.actionIdentifier == UNNotificationDefaultActionIdentifier
+      ? RecipeDestination(userInfo: response.notification.request.content.userInfo) : nil
+    // Rappelé une seule fois, sur le fil principal.
+    nonisolated(unsafe) let done = completionHandler
+    DispatchQueue.main.async {
+      if let destination { RecipeNotificationRouter.shared.receive(destination) }
+      done()
+    }
   }
 }

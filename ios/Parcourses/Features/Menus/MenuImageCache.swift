@@ -78,10 +78,11 @@ nonisolated struct MenuImage: Codable, Equatable, Hashable {
   /// Après une synchronisation réussie, les recettes encore accessibles déterminent les fichiers conservés.
   func reconcile(account id: UUID, defaults: UserDefaults = .standard) {
     guard account == id, let directory else { return }
-    let entries =
+    let snapshot =
       defaults.data(forKey: "menus.cache." + id.uuidString)
-      .flatMap { try? JSONDecoder().decode(MenuSnapshot.self, from: $0) }?.entries ?? []
-    var recipes = entries.map(\.recipe)
+      .flatMap { try? JSONDecoder().decode(MenuSnapshot.self, from: $0) } ?? MenuSnapshot()
+    // Un favori (#235) garde ses photos même si son plat a quitté le calendrier.
+    var recipes = snapshot.entries.map(\.recipe) + snapshot.favorites.map(\.recipe)
     let prefix = ListRecipesStore.prefix + id.uuidString.lowercased() + "."
     for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
       if let data = defaults.data(forKey: key), let list = try? JSONDecoder().decode(ListRecipes.self, from: data) {
