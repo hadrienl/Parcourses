@@ -10,7 +10,7 @@
   "head_words": ["avec", "alors", "donc", "ben", "bah", "voila"],
   "closers": ["aussi", "egalement", "a la liste", "a ma liste", "a notre liste", "sur la liste", "sur ma liste", "dans la liste", "dans ma liste", "a la liste de courses", "a la liste des courses", "a ma liste de courses", "sur la liste de courses", "sur la liste des courses", "sur ma liste de courses", "dans la liste de courses", "dans la liste des courses", "dans ma liste de courses", "s il te plait", "s il vous plait", "stp", "svp", "merci"],
   "articles": ["du", "de", "des", "d", "le", "la", "les", "l'", "un", "une", "un peu de", "un peu d", "pas mal de", "pas mal d"],
-  "cut_articles": ["du", "de la", "de l'", "des", "un", "une", "le", "la", "les", "l'"],
+  "cut_articles": ["du", "de la", "de l'", "des", "un", "une", "le", "la", "les", "l'", "pas mal de", "pas mal d"],
   "title_names": ["le", "la", "les", "l'", "merci"],
   "prepositions": ["de", "d", "a", "au", "aux", "avec", "sans", "pour", "en", "par", "sur", "sous", "dans", "contre", "comme", "ou", "x", "chez", "que", "qu", "ne"],
   "complements": ["marque", "maison", "ferme", "region", "jour"],

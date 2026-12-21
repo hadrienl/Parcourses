@@ -79,6 +79,9 @@ targets:
         NSLocationWhenInUseUsageDescription: "Parcourses utilise votre position une seule fois pour trouver le magasin où vous êtes. Elle n'est ni conservée ni envoyée ailleurs que pour cette recherche."
         NSLocationTemporaryUsageDescriptionDictionary:
           StorePicker: "La position précise permet de proposer le magasin où vous êtes. Elle n'est pas conservée."
+        # Dictée des articles (#166, §8.1) : micro seulement, reconnaissance sur l'appareil (`SpeechAnalyzer`), donc pas
+        # de NSSpeechRecognitionUsageDescription (D4).
+        NSMicrophoneUsageDescription: "Le micro sert seulement quand vous touchez le bouton de dictée, pour transformer votre voix en articles. Rien n'est enregistré."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)

@@ -1,0 +1,257 @@
+{
+  "id": "006-entry-merge-targets",
+  "function": "entryMergeTargets",
+  "description": "Saisies d'une même phrase dictée (#166, §6.2, règle 1) : chacune suit entryMergeTarget parmi les articles présents avant la phrase ; un article ne sert de cible qu'une fois, et les saisies ne fusionnent jamais entre elles.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "une phrase sans saisie",
+      "input": {
+        "entries": [],
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "lait",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "un article ne sert de cible qu'une fois : « un kilo de pommes et trois pommes »",
+      "input": {
+        "entries": [
+          {
+            "label": "pommes",
+            "quantity": "1 kg"
+          },
+          {
+            "label": "pommes",
+            "quantity": "3"
+          }
+        ],
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pommes",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": [
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        null
+      ]
+    },
+    {
+      "name": "les saisies de la phrase ne fusionnent pas entre elles",
+      "input": {
+        "entries": [
+          {
+            "label": "pommes",
+            "quantity": "1 kg"
+          },
+          {
+            "label": "pommes",
+            "quantity": "3"
+          }
+        ],
+        "items": []
+      },
+      "expected": [
+        null,
+        null
+      ]
+    },
+    {
+      "name": "deux articles de même nom : chacun sert une fois, l'unité d'abord",
+      "input": {
+        "entries": [
+          {
+            "label": "lait",
+            "quantity": "2 l"
+          },
+          {
+            "label": "lait",
+            "quantity": "1 l"
+          }
+        ],
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "lait",
+            "quantity": "1 l",
+            "checked": false
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "lait",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": [
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      ]
+    },
+    {
+      "name": "une saisie sans quantité ne prend pas la cible de la suivante",
+      "input": {
+        "entries": [
+          {
+            "label": "lait",
+            "quantity": null
+          },
+          {
+            "label": "lait",
+            "quantity": "2"
+          }
+        ],
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "lait",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": [
+        null,
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+      ]
+    },
+    {
+      "name": "un article déjà visé départage encore une saisie sans accent",
+      "input": {
+        "entries": [
+          {
+            "label": "pâtes",
+            "quantity": "2 paquets"
+          },
+          {
+            "label": "pate",
+            "quantity": "3"
+          }
+        ],
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "pâtes",
+            "quantity": null,
+            "checked": false
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "pâté",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": [
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        null
+      ]
+    },
+    {
+      "name": "saisie sans accent, seul nom proche",
+      "input": {
+        "entries": [
+          {
+            "label": "creme",
+            "quantity": "20 cl"
+          },
+          {
+            "label": "lait",
+            "quantity": "1 l"
+          }
+        ],
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "crème",
+            "quantity": null,
+            "checked": false
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "lait",
+            "quantity": "2 l",
+            "checked": false
+          }
+        ]
+      },
+      "expected": [
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      ]
+    },
+    {
+      "name": "article coché : jamais une cible",
+      "input": {
+        "entries": [
+          {
+            "label": "lait",
+            "quantity": "2"
+          }
+        ],
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "lait",
+            "quantity": null,
+            "checked": true
+          }
+        ]
+      },
+      "expected": [
+        null
+      ]
+    },
+    {
+      "name": "ordre de la phrase : la première saisie choisit la première",
+      "input": {
+        "entries": [
+          {
+            "label": "yaourt",
+            "quantity": "4"
+          },
+          {
+            "label": "yaourts",
+            "quantity": "8"
+          }
+        ],
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "yaourts",
+            "quantity": "2",
+            "checked": false
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "yaourt",
+            "quantity": "6",
+            "checked": false
+          },
+          {
+            "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            "label": "pain",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": [
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      ]
+    }
+  ]
+}

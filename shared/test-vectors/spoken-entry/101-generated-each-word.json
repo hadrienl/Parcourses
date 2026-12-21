@@ -248,6 +248,8 @@
     {"name":"cut_articles : la (1)","input":{"text":"du pain la lait","knownLabels":[]},"expected":["pain","lait"]},
     {"name":"cut_articles : les (1)","input":{"text":"du pain les lait","knownLabels":[]},"expected":["pain","lait"]},
     {"name":"cut_articles : l' (1)","input":{"text":"du pain l' lait","knownLabels":[]},"expected":["pain","lait"]},
+    {"name":"cut_articles : pas mal de (1)","input":{"text":"du pain pas mal de lait","knownLabels":[]},"expected":["pain","lait"]},
+    {"name":"cut_articles : pas mal d (1)","input":{"text":"du pain pas mal d lait","knownLabels":[]},"expected":["pain","lait"]},
     {"name":"title_names : le (1)","input":{"text":"du pain et Le bidulos","knownLabels":[]},"expected":["pain","Le bidulos"]},
     {"name":"title_names : le (2)","input":{"text":"des bidulos Le","knownLabels":[]},"expected":["bidulos Le"]},
     {"name":"title_names : la (1)","input":{"text":"du pain et La bidulos","knownLabels":[]},"expected":["pain","La bidulos"]},
