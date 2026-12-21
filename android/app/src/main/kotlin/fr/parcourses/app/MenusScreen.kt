@@ -77,7 +77,7 @@ internal fun MenusRoute(
         ),
         chrome,
     )
-    MenuDialogs(state, start, openList = navigation.onOpenList)
+    MenuDialogs(state, start, openList = navigation.onGeneratedList)
 }
 
 /** Vue d'un jour des menus, posée sur sa semaine. */

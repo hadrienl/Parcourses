@@ -217,6 +217,12 @@
         agentTokenCreated = true
         return try JSONSerialization.data(withJSONObject: ["token": "pcs_" + String(repeating: "a", count: 43)])
       }
+      if variant == "generate", action == "shopping_generate" {
+        let id = UUID()
+        lists.append(ListRow(id: id, ownerId: me, name: "Courses générées", createdAt: .now, updatedAt: .now))
+        return try JSONSerialization.data(withJSONObject: ["list_id": id.uuidString])
+      }
+      if variant == "generate-error", action == "shopping_generate" { throw RemoteError.network }
       guard variant != nil, action == "snapshot" else {
         throw RemoteError.unexpected
       }

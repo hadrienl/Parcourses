@@ -121,10 +121,10 @@ nonisolated struct MenuSnapshot: Codable {
   var stoppedTimers: [RecipeStoppedTimer] = []
   private let gateway: (any RemoteGateway)?
   private var account: UUID?
-  private let synchronize: () async -> Void
-  init(gateway: (any RemoteGateway)?, synchronize: @escaping () async -> Void = {}) {
+  private let prepareList: @MainActor (UUID) async -> Bool
+  init(gateway: (any RemoteGateway)?, prepareList: @escaping @MainActor (UUID) async -> Bool = { _ in true }) {
     self.gateway = gateway
-    self.synchronize = synchronize
+    self.prepareList = prepareList
   }
   var calendar: MenuCalendar? { snapshot.calendars.first { $0.id == selected } }
   var canWrite: Bool { calendar?.role == "owner" || calendar?.role == "editor" }
@@ -225,6 +225,7 @@ nonisolated struct MenuSnapshot: Codable {
   @discardableResult func perform(_ action: String, _ arguments: [String: Any] = [:]) async -> [String: Any]? {
     guard !busy, let gateway else { return nil }
     busy = true
+    error = nil
     defer { busy = false }
     var args = arguments
     if let selected { args["calendar_id"] = selected.uuidString }
@@ -239,11 +240,18 @@ nonisolated struct MenuSnapshot: Codable {
       args["request_id"] = requestId
       let data = try JSONSerialization.data(withJSONObject: args)
       let response = try await gateway.menusRequest(action: action, arguments: data)
-      UserDefaults.standard.removeObject(forKey: pendingKey)
       let result = try JSONSerialization.jsonObject(with: response) as? [String: Any]
       if let id = result?["calendar_id"] as? String { selected = UUID(uuidString: id) }
+      if action == "shopping_generate" {
+        guard let value = result?["list_id"] as? String, let id = UUID(uuidString: value),
+          await prepareList(id)
+        else {
+          error = "La liste attend sa synchronisation. Réessayez."
+          return nil
+        }
+      }
+      UserDefaults.standard.removeObject(forKey: pendingKey)
       busy = false
-      if action == "shopping_generate" { await synchronize() }
       await load()
       if action == "invite", result?["sent"] as? Bool == false {
         error = "Invitation enregistrée dans l’app, mais l’e-mail n’a pas pu être envoyé."

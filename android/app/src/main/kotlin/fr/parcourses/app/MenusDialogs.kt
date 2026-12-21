@@ -1,9 +1,14 @@
 package fr.parcourses.app
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -19,7 +24,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -162,47 +169,48 @@ private fun MenuPeriod(
     val start = LocalDate.parse(from)
     val end = LocalDate.parse(until)
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { state.error = null }
     MarketModal {
         AlertDialog(
-            onDismissRequest = { state.dialog = null },
+            onDismissRequest = { if (!state.busy) state.dialog = null },
             title = { Text("Faire les courses") },
             text = {
-                MenuPeriodFields(
-                    start,
-                    { day ->
-                        from = day.toString()
-                        until = MenuPeriodRules.clampUntil(day, end).toString()
-                    },
-                    end,
-                    { until = it.toString() },
-                )
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    MenuPeriodFields(
+                        start,
+                        { day ->
+                            from = day.toString()
+                            until = MenuPeriodRules.clampUntil(day, end).toString()
+                        },
+                        end,
+                        { until = it.toString() },
+                        enabled = !state.busy,
+                    )
+                    if (state.busy) {
+                        CircularProgressIndicator()
+                        Text("Création de la liste…")
+                    }
+                    state.error?.let { message ->
+                        Text(
+                            message,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
                     enabled = !state.busy,
-                    onClick = {
-                        scope.launch {
-                            state
-                                .action(
-                                    "shopping_generate",
-                                    buildJsonObject {
-                                        put("start_date", from)
-                                        put("end_date", until)
-                                    },
-                                )?.text("list_id")
-                                ?.takeIf { it.isNotBlank() }
-                                ?.let {
-                                    state.dialog = null
-                                    openList(it)
-                                }
-                        }
-                    },
+                    onClick = { scope.launch { state.generateList(from, until, openList) } },
                     modifier = Modifier.testTag(TAG_PERIOD_CREATE),
                 ) {
                     Text("Créer la liste")
                 }
             },
-            dismissButton = { MenuCancel(state) },
+            dismissButton = {
+                TextButton(enabled = !state.busy, onClick = { state.dialog = null }) { Text("Annuler") }
+            },
         )
     }
 }
