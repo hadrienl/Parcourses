@@ -18,6 +18,7 @@ const functions: Record<string, (input: never) => unknown> = {
   quantityUnit: decisions.quantityUnit,
   quantityInput: decisions.quantityInput,
   entryMergeTarget: decisions.entryMergeTarget,
+  entryMergeTargets: decisions.entryMergeTargets,
 };
 
 const vectors: Vector[] = [...Deno.readDirSync(DIR)]

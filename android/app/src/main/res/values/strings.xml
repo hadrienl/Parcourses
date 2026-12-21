@@ -226,4 +226,5 @@
     <string name="store_failure_retry">Réessayer</string>
     <string name="store_failure_retrying">Ouverture…</string>
     <string name="store_failure_again">Vos listes ne s’ouvrent toujours pas.</string>
+    <string name="menu_shopping_generated">C’est parti pour faire les courses !</string>
 </resources>

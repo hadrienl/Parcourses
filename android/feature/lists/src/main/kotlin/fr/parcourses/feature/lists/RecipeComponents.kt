@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +50,7 @@ import fr.parcourses.core.designsystem.StandardPhotos
 import fr.parcourses.core.designsystem.StepNumber
 import fr.parcourses.core.designsystem.StepPhase
 import fr.parcourses.core.designsystem.TicketDimens
+import fr.parcourses.core.designsystem.floatingBarInsets
 import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.model.RecipeTimes
 import fr.parcourses.core.model.TimeChip
@@ -352,8 +353,7 @@ fun RecipeStepBar(
     Column(
         modifier
             .fillMaxWidth()
-            .background(Kitchen.colors.canvas)
-            .navigationBarsPadding()
+            .windowInsetsPadding(floatingBarInsets)
             .padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
     ) {
         KitchenButtonRow {

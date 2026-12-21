@@ -38,7 +38,8 @@ personnalisation, ni marketing.
 - les contacts : jamais lus ;
 - les identifiants d'appareil et publicitaires ;
 - les diagnostics : ni journal de plantage ni mesure de performance ne sont envoyés ;
-- l'historique de recherche : la recherche de magasin n'est pas conservée.
+- l'historique de recherche : la recherche de magasin n'est pas conservée ;
+- l'audio : la dictée des articles (#166) ne l'envoie pas (voir plus bas).
 
 ## URL à saisir
 
@@ -52,7 +53,9 @@ personnalisation, ni marketing.
 ## Manifeste de confidentialité
 
 - **App** (`ios/Parcourses/PrivacyInfo.xcprivacy`) : les six types ci-dessus, sans suivi et sans domaine de suivi.
-  `UserDefaults` est déclaré avec la raison `CA92.1` (préférences et curseurs de synchro de l'app). Aucun changement
+  `UserDefaults` est déclaré avec la raison `CA92.1` (préférences et curseurs de synchro de l'app). Les dates des
+  fichiers sont déclarées avec la raison `C617.1` : le cache des photos de recettes (#182) lit et met à jour la date de
+  modification de ses fichiers, dans le conteneur de l'app, pour retirer les moins récemment vues. Aucun changement
   depuis 87.3 : 87.4 (partage) et 87.7 (liens universels) ne collectent pas de nouveau type. L'adresse d'une personne
   invitée relève d'`EmailAddress`, et les listes partagées d'`OtherUserContent`.
 - **Widgets** (`ios/ParcoursesWidgets/PrivacyInfo.xcprivacy`) : ils ne collectent rien et n'appellent aucune API à
@@ -97,6 +100,21 @@ une IA tierce. Ce que fait le code :
 La politique de confidentialité (`/confidentialite/`, section « Les assistants IA ») décrit ces trois points et nomme
 les services externes.
 
+## Dictée des articles (#166)
+
+Le bouton micro des écrans Liste et Courses (iOS 26 et plus) transforme une phrase dite en articles, relus avant
+l'ajout. La reconnaissance se fait **sur l'appareil**, par `SpeechAnalyzer` (`SpeechTranscriber`, ou
+`DictationTranscriber` en repli) : l'audio ne quitte pas l'appareil, n'est jamais écrit sur disque, et l'app ne garde
+que le texte, qui devient des articles. Seuls ces articles partent au serveur, comme ceux tapés au clavier.
+
+- Aucun type de donnée nouveau : les articles dictés relèvent d'`OtherUserContent`, déjà déclaré. Apple ne demande de
+  déclarer un type que s'il est transmis hors de l'appareil.
+- Autorisation : `NSMicrophoneUsageDescription` seulement, demandée au premier toucher du micro. Pas de
+  `SFSpeechRecognizer`, donc pas de `NSSpeechRecognitionUsageDescription` ni d'audio envoyé à Apple (D4).
+- Le modèle de reconnaissance du français est téléchargé une fois par le système (`AssetInventory`), partagé entre
+  les apps : l'app n'envoie rien pour l'obtenir.
+- `PrivacyInfo.xcprivacy` : rien à ajouter, le micro n'est pas une API à raison obligatoire.
+
 ## Points à revoir si le code change
 
 - Ajouter des notifications push : le jeton d'appareil devient un identifiant à déclarer.
@@ -104,6 +122,8 @@ les services externes.
 - Enregistrer la position : déclarer « Localisation », et revoir #9 §15.
 - Faire appeler une IA par l'app ou par le serveur (génération de recettes, par exemple) : ce serait un partage avec
   un tiers choisi par nous, à déclarer, avec un consentement dans l'app avant tout envoi (5.1.2(i)).
+- Passer la dictée à une reconnaissance serveur, ou faire découper la phrase par une IA en ligne (#166, §8.3) : l'audio
+  ou le texte quitteraient l'appareil, à déclarer (« Audio », ou partage avec un tiers).
 
 ## Photos privées de recettes (#182)
 

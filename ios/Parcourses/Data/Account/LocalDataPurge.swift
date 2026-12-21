@@ -102,6 +102,7 @@ struct LocalDataPurge {
         }
         defaults.removeObject(forKey: key)
       }
+      try MenuImageCache.shared.purge()
       urlCache.removeAllCachedResponses()
       // Rappels « à lancer la veille » (#225) : ils nomment les plats du compte quitté. Le centre de notifications
       // ne se lit qu'en asynchrone ; le retrait suit de peu, sans retenir la purge.

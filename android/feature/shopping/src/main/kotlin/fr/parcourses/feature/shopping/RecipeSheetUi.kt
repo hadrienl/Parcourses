@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -53,6 +54,7 @@ import java.util.Locale
 typealias RecipeContent = @Composable (
     recipe: ListRecipe,
     highlighted: List<Int>,
+    containerColor: Color,
     lead: @Composable () -> Unit,
     close: () -> Unit,
 ) -> Unit
@@ -62,6 +64,7 @@ val LocalRecipeContent =
     staticCompositionLocalOf<RecipeContent> {
         {
             recipe,
+            _,
             _,
             lead,
             close,
@@ -107,15 +110,19 @@ internal fun RecipeSheetHost(
     val large = LocalDensity.current.fontScale >= LARGE_FONT
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = large)
     val content = LocalRecipeContent.current
+    // Même fond pour la poignée de la feuille et les bandes floutées de son contenu.
+    val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ModalBottomSheet(
         onDismissRequest = actions.onCloseRecipe,
         sheetState = sheetState,
+        containerColor = containerColor,
         modifier = Modifier.testTag(TAG_RECIPE_SHEET),
     ) {
         ListSurface(theme = ListSurfaceTheme.Ticket) {
             content(
                 open.recipe,
                 open.sheet.entry.ingredientIndexes,
+                containerColor,
                 {
                     ListSurface {
                         RecipeUseCard(

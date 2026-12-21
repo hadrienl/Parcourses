@@ -168,24 +168,33 @@ nonisolated final class RootTabsUITests: ParcoursesUITestCase {
     XCTAssertTrue(week.waitForExistence(timeout: 10))
   }
 
+  /// « Nouvelle liste » reste derrière la modale, à sa place et hors d'atteinte : le clavier le recouvre sans le
+  /// déplacer. La modale garde son champ et son nom saisi.
   @MainActor
-  func testNewListButtonReturnsAfterCancellation() {
+  func testNewListButtonStaysInPlaceBehindCreation() {
     let app = launch(reset: true)
     let button = app.buttons["newList"]
     let keyboard = app.keyboards.firstMatch
     for tab in ["Aujourd'hui", "Listes"] {
       openTab(tab, in: app)
       XCTAssertTrue(button.waitForExistence(timeout: 15))
-      button.tap()
+      let place = button.frame
       let alert = app.alerts.firstMatch
-      XCTAssertTrue(alert.textFields.firstMatch.waitForExistence(timeout: 15))
+      let name = alert.textFields.firstMatch
+      tap(button, until: name)
       XCTAssertTrue(keyboard.waitForExistence(timeout: 15))
-      capture(app, "creation-\(tab)")
-      XCTAssertFalse(button.exists)
       XCTAssertFalse(alert.buttons["Créer"].isEnabled)
+      type("Semaine", into: name, app)
+      capture(app, "creation-\(tab)")
+      XCTAssertTrue(button.exists, "bouton retiré derrière la modale")
+      XCTAssertEqual(button.frame, place, "bouton déplacé par le clavier")
+      XCTAssertFalse(button.isHittable)
+      XCTAssertEqual(name.value as? String, "Semaine")
+      XCTAssertLessThanOrEqual(alert.buttons["Créer"].frame.maxY, keyboard.frame.minY)
       alert.buttons["Annuler"].tap()
       XCTAssertTrue(alert.waitForNonExistence(timeout: 15))
       XCTAssertTrue(keyboard.waitForNonExistence(timeout: 15))
+      XCTAssertEqual(button.frame, place)
       XCTAssertTrue(button.isHittable)
     }
   }

@@ -48,7 +48,6 @@ import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.floatingBarInsets
 import fr.parcourses.core.designsystem.withMargins
-import fr.parcourses.core.model.MenuBatch
 import fr.parcourses.core.model.MenuCalendar
 import fr.parcourses.core.model.MenuEntry
 import fr.parcourses.core.model.MenuInvitation
@@ -93,8 +92,6 @@ class MenusActions(
     val onShare: () -> Unit = {},
     val onAgents: () -> Unit = {},
     val onShopping: () -> Unit = {},
-    val onOpenList: (String) -> Unit = {},
-    val onComplete: (MenuBatch) -> Unit = {},
     val onAccept: (MenuInvitation) -> Unit = {},
     val onDecline: (MenuInvitation) -> Unit = {},
     val onRetry: () -> Unit = {},
@@ -102,7 +99,7 @@ class MenusActions(
 
 /**
  * Écran Menus, direction « Marché » (#202, lot 3 ; Android #226) : semaine du lundi au dimanche, cartes de plat, soirée
- * libre, jours passés repliés, courses préparées, état vide illustré. Même nom qu'iOS.
+ * libre, jours passés repliés, état vide illustré. Même nom qu'iOS.
  */
 @Composable
 fun MenusView(
@@ -154,7 +151,6 @@ private fun MenusWeek(
 
             menus.calendar != null -> {
                 week(menus, actions, showsPast, onTogglePast = { showsPast = !showsPast })
-                batches(menus, actions)
             }
 
             // Calendrier choisi introuvable : on attend la relecture, sans inviter à en créer un de plus.
@@ -220,26 +216,6 @@ private fun LazyListScope.week(
         items(day.entries, key = { "dish.${it.id}" }) { entry ->
             DishCard(entry, entry.id in menus.cooked, menus.photosReady, onOpen = { actions.onCook(entry) })
         }
-    }
-}
-
-private fun LazyListScope.batches(
-    menus: MenusUi,
-    actions: MenusActions,
-) {
-    val batches = menus.snapshot.batches.filter { it.calendarId == menus.calendarId }
-    if (batches.isEmpty()) return
-    item(key = "batchesTitle") {
-        HomeSectionTitle("Courses préparées", Modifier.padding(top = TicketDimens.spaceS))
-    }
-    items(batches, key = { "batch.${it.id}" }) { batch ->
-        MenuBatchCard(
-            batch,
-            canComplete = menus.calendar?.canWrite == true,
-            enabled = !menus.busy,
-            onOpenList = actions.onOpenList,
-            onComplete = { actions.onComplete(batch) },
-        )
     }
 }
 

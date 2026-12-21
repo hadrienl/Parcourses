@@ -101,8 +101,10 @@ final class ShoppingSession: Identifiable {
   private(set) var notFound: [ShoppingRow] = []
   private(set) var knowledge = RouteKnowledge.noStore
   private(set) var undo: ShoppingUndo?
-  /// Article tout juste ajouté, à repérer pendant 300 ms.
-  private(set) var highlightedItemId: UUID?
+  /// Articles tout juste ajoutés ou mis à jour (un au clavier, plusieurs à la voix), à repérer pendant 300 ms.
+  private(set) var highlightedItemIds: Set<UUID> = []
+  /// Le seul article mis en évidence, s'il n'y en a qu'un.
+  var highlightedItemId: UUID? { highlightedItemIds.count == 1 ? highlightedItemIds.first : nil }
   /// Visite terminée d'office après 45 min : il ne reste qu'à décider des articles restants.
   private(set) var expired = false
   private(set) var summary: ShoppingSummary?
@@ -226,7 +228,7 @@ final class ShoppingSession: Identifiable {
       activityState = nil
     }
     settlingIds = Set(settlingIds.map { remap[$0] })
-    highlightedItemId = highlightedItemId.map { remap[$0] }
+    highlightedItemIds = Set(highlightedItemIds.map { remap[$0] })
     undo = undo.map {
       ShoppingUndo(
         kind: $0.kind, itemId: remap[$0.itemId], label: $0.label, checkId: $0.checkId.map { remap[$0] }, index: $0.index
@@ -641,6 +643,69 @@ final class ShoppingSession: Identifiable {
     publishActivity()
   }
 
+  /// Articles dictés et relus (#166, §6.2), même effet que le clavier pour chacun : place estimée sans déplacer les
+  /// autres, mise en évidence, Live Activity. Les saisies d'une même phrase ne fusionnent jamais entre elles, et un
+  /// article présent avant la phrase ne sert de cible qu'une fois (`ItemQuantity.entryMergeTargets`). La saisie en
+  /// cours au clavier n'est pas touchée. Rend le nombre d'articles écrits.
+  @discardableResult func submit(entries: [AnalyzedEntry]) async -> Int {
+    guard !entries.isEmpty, !accessLost, summary == nil, !expired else { return 0 }
+    let items = (try? lists.items(listId: listId)) ?? []
+    let targets = ItemQuantity.entryMergeTargets(
+      entries: entries.map { ($0.label, $0.quantity) }, items: items.map(\.mergeCandidate),
+      normalizer: analyzer.normalizer)
+    let date = now()
+    var updated: [UUID] = []
+    var added: [UUID] = []
+    for (entry, targetId) in zip(entries, targets) {
+      if let targetId, let target = items.first(where: { $0.id == targetId }) {
+        let succeeded = perform {
+          try lists.updateItem(
+            itemId: target.id, label: target.label, normalizedName: target.normalizedName,
+            categoryId: target.categoryId, quantity: entry.quantity, at: date)
+        }
+        if succeeded { updated.append(target.id) }
+      } else {
+        var id: UUID?
+        perform {
+          id =
+            try lists.addItem(
+              listId: listId, label: entry.label, normalizedName: entry.normalizedName, quantity: entry.quantity,
+              productId: nil, categoryId: entry.categoryId, at: date
+            ).id
+        }
+        if let id { added.append(id) }
+      }
+    }
+    guard !(updated.isEmpty && added.isEmpty) else { return 0 }
+    // Lignes juste cochées comprises : elles gardent leur place. Chaque ajout se place derrière ses prédécesseurs dans
+    // l'ordre estimé, ceux de la liste comme ceux de la même phrase.
+    let previous = toBuy.map(\.id)
+    reloadRows()
+    if !added.isEmpty {
+      let estimated = await computeOrder(previous: previous)
+      var order = previous
+      for id in estimated where added.contains(id) {
+        let predecessors = Set(estimated.prefix { $0 != id })
+        order.insert(id, at: (order.lastIndex { predecessors.contains($0) } ?? -1) + 1)
+      }
+      arrange(order)
+    }
+    highlight(Set(updated + added))
+    publishActivity()
+    return updated.count + added.count
+  }
+
+  /// Analyseur de saisie, pour la dictée (#166).
+  var entryAnalyzer: EntryAnalyzer { analyzer }
+
+  /// Libellés que la dictée ne coupe jamais sur « et » (#166, §6.1 règle 2) : articles de la liste et historique.
+  var knownLabels: [String] {
+    let current = (try? lists.items(listId: listId)) ?? []
+    let history = (try? lists.itemHistory()) ?? []
+    var seen = Set<String>()
+    return (current + history).map(\.label).filter { seen.insert($0).inserted }
+  }
+
   func performUndo() {
     guard let undo else { return }
     clearUndo()
@@ -914,12 +979,16 @@ final class ShoppingSession: Identifiable {
   }
 
   private func highlight(_ id: UUID) {
-    highlightedItemId = id
+    highlight(Set([id]))
+  }
+
+  private func highlight(_ ids: Set<UUID>) {
+    highlightedItemIds = ids
     highlightTask?.cancel()
     highlightTask = Task { [highlightDelay] in
       try? await Task.sleep(for: highlightDelay)
       guard !Task.isCancelled else { return }
-      highlightedItemId = nil
+      highlightedItemIds = []
     }
   }
 

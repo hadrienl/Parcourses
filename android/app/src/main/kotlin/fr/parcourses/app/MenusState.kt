@@ -19,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -371,14 +372,27 @@ internal class MenusState(
                         },
                     )
                 }
-            cache.edit().remove(pendingKey).apply()
             if (kind == "calendar_create") awaitedId = result.text("calendar_id").ifBlank { null }
-            if (kind == "shopping_generate") prepareList(result.text("list_id"))
+            if (kind == "shopping_generate") {
+                val id = result.text("list_id")
+                require(id.isNotBlank())
+                prepareList(id)
+            } else {
+                cache.edit().remove(pendingKey).apply()
+            }
             reload()
+            if (kind == "shopping_generate") {
+                // La rotation peut annuler la relecture : la même période doit alors reprendre la même requête.
+                currentCoroutineContext().ensureActive()
+                cache.edit().remove(pendingKey).apply()
+            }
             if (kind == "invite" && !result.flag("sent")) {
                 error = "Invitation enregistrée dans l’app, mais l’e-mail n’a pas pu être envoyé."
             }
             result
+        } catch (_: TimeoutCancellationException) {
+            error = "La liste attend sa synchronisation. Réessayez."
+            null
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -387,6 +401,24 @@ internal class MenusState(
         } finally {
             busy = false
         }
+    }
+
+    suspend fun generateList(
+        from: String,
+        until: String,
+        openList: (String) -> Unit,
+    ) {
+        if (busy || dialog != "period") return
+        val result =
+            action(
+                "shopping_generate",
+                buildJsonObject {
+                    put("start_date", from)
+                    put("end_date", until)
+                },
+            ) ?: return
+        dialog = null
+        openList(result.text("list_id"))
     }
 
     private fun requestFor(

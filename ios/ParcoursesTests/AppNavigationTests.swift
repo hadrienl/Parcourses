@@ -38,6 +38,18 @@ struct AppNavigationTests {
     #expect(navigation.lists == [.list(second)])
   }
 
+  @Test func generatedListOpensWithConfirmation() {
+    let navigation = AppNavigation()
+    let id = UUID()
+    navigation.select(.menus)
+    navigation.openGeneratedList(id)
+    #expect(navigation.tab == .lists)
+    #expect(navigation.lists == [.list(id)])
+    #expect(navigation.generatedListConfirmation == id)
+    navigation.closeAccountRoutes()
+    #expect(navigation.generatedListConfirmation == nil)
+  }
+
   /// Un jour ouvert depuis l'accueil : Menus, ce jour sur sa semaine ; « Menus » revient à la semaine en cours.
   @Test func openDayThenWeek() throws {
     let navigation = AppNavigation()

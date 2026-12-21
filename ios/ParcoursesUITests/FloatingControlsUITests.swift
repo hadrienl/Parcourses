@@ -9,12 +9,15 @@ nonisolated final class FloatingControlsUITests: ParcoursesUITestCase {
       launchArguments: arguments.isEmpty
         ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"] : arguments,
       dark: true,
-      settings: settings.merging(["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"]) { _, rhs in rhs
-      })
+      settings: settings.merging([
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh", "PARCOURSES_TEST_LIST_RECIPES": "served",
+      ]) { _, rhs in rhs })
     openTab("Menus", in: app)
     let week = app.descendants(matching: .any)["menusWeek"]
     XCTAssertTrue(week.waitForExistence(timeout: 15))
-    // Une semaine entièrement libre fournit sept cartes, indépendamment du jour du test.
+    // Une semaine entièrement libre fournit sept cartes, indépendamment du jour du test. Deux semaines plus loin : le
+    // dimanche, le plat fictif de demain tombe dans la semaine suivante.
+    app.buttons["menusNextWeek"].tap()
     app.buttons["menusNextWeek"].tap()
     let cards = week.descendants(matching: .any).matching(
       NSPredicate(format: "identifier BEGINSWITH 'menusFreeEvening.'"))
@@ -36,6 +39,8 @@ nonisolated final class FloatingControlsUITests: ParcoursesUITestCase {
       week.swipeUp()
     }
     XCTAssertTrue(last.isHittable)
+    XCTAssertFalse(week.staticTexts["Courses préparées"].exists)
+    XCTAssertFalse(week.buttons["Ouvrir la liste"].exists)
     XCTAssertLessThanOrEqual(last.frame.maxY, action.frame.minY - 4, "Dernière carte masquée par l’action")
     XCTAssertEqual(action.frame, fixedFrame, "L’action doit rester fixe pendant le défilement")
     XCTAssertLessThanOrEqual(action.frame.maxY, app.tabBars.firstMatch.frame.minY)
@@ -48,6 +53,7 @@ nonisolated final class FloatingControlsUITests: ParcoursesUITestCase {
     let closed = app.navigationBars["Faire les courses"].waitForNonExistence(timeout: 15)
     XCTAssertTrue(closed, "feuille encore ouverte après « Annuler »")
     for name in Self.tabLabels { openTab(name, in: app) }
+    openDirectoryList("Courses de la semaine", in: app)
   }
 
   @MainActor

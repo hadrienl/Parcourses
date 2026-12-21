@@ -152,6 +152,7 @@ nonisolated struct AuthRequestError: Error, Sendable, Equatable {
 /// Preuve d'appareil (#137) : `AttestationGateway`.
 nonisolated protocol RemoteGateway: AttestationGateway {
   /// Calendriers : JSON partagé avec le MCP, vérifié côté serveur.
+  func menuImageData(path: String, account: UUID) async throws -> Data
   func menusEndpoint() async -> URL?
   func menusRequest(action: String, arguments: Data) async throws -> Data
   /// Jumelage d'une connexion d'agent (#158, lot 2) : corps et réponse de la fonction `oauth-pairing`.
@@ -323,6 +324,7 @@ nonisolated protocol RealtimeTransport: Sendable {
 }
 
 nonisolated extension RemoteGateway {
+  func menuImageData(path: String, account: UUID) async throws -> Data { throw RemoteError.unexpected }
   func menusEndpoint() async -> URL? { nil }
   func menusRequest(action: String, arguments: Data) async throws -> Data { throw RemoteError.unexpected }
   func pairingRequest(_: Data) async throws -> Data { throw RemoteError.unexpected }

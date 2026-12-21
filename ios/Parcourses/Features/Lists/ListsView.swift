@@ -63,12 +63,10 @@ struct ListsView: View {
         }
       }
       .onChange(of: account?.kind) { _, _ in loadMenus() }
-      .floatingActionBar {
-        // La modale reste ouverte même quand le clavier se replie.
-        if !isCreating && renaming == nil && members == nil && model.errorMessage == nil {
-          createButton
-        }
-      }
+      .floatingActionBar { createButton }
+      // Seules les alertes de cet écran ont un champ de saisie, et elles évitent le clavier d'elles-mêmes. Derrière
+      // elles, « Nouvelle liste » garde sa place : le clavier le recouvre sans le faire monter.
+      .ignoresSafeArea(.keyboard, edges: .bottom)
       // Relancé à chaque retour sur l'écran, pour des compteurs à jour.
       .task {
         model.load()

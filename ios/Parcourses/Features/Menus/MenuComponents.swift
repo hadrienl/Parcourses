@@ -67,6 +67,17 @@ struct DishThumbnail: View {
   ]
 
   var body: some View {
+    if let photo = recipe.image {
+      // Photo du plat du contrat v2 (#182) ; la composition de photos standard sert de repli.
+      MenuImageView(photo: photo, variant: .thumb, label: recipe.name, decorative: true) { standard }
+        .frame(width: size, height: size)
+        .clipShape(clip)
+    } else {
+      standard
+    }
+  }
+
+  @ViewBuilder private var standard: some View {
     let photos = DishPhotos.photos(for: recipe)
     let places = Self.layouts[photos.count] ?? []
     ZStack(alignment: .topLeading) {

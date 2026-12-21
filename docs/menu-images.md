@@ -10,7 +10,9 @@ Pour le lot 4, coordonner d’abord la maquette de la carte, de la recette et de
 
 ## Favoris persistants (#235)
 
-À la création du favori, vérifier l’accès à la source et copier le JSON v2 complet. Dans la même transaction, créer des références autonomes vers chaque empreinte avec la clé stable du favori. Étendre `menus.image_refs` et `menus.can_read_image` au propriétaire du favori avant activation de #235. Aucun lien en cascade vers le calendrier pour ces références. À la réutilisation, contrôler le mandat du compte et le calendrier cible puis rattacher les empreintes avant l’insertion. Tester la suppression du calendrier source, le changement de proches et la suppression du dernier favori. Aucun partage public implicite.
+`favorite_add` vérifie que le compte lit le calendrier du repas, à la révision affichée, puis copie le JSON v2 complet dans `menus.recipe_favorites`. Dans la même transaction, chaque empreinte de la recette reçoit une référence autonome dans `menus.recipe_favorite_images` (clé : favori et empreinte, avec le crédit), sans lien vers un calendrier. Table à part : `menus.image_refs` garde sa clé d'unicité, sur laquelle s'appuie `attach`. `menus.ref_changed` ne rend une image orpheline qu'en l'absence de référence de calendrier, de liste et de favori ; `sweep` et `remove` vérifient aussi l'absence de référence de favori. `menus.can_read_image` ouvre les photos d'un favori à son propriétaire, depuis l'app seulement.
+
+À la réutilisation, `menu-images` transmet à `resolve` le `client` lu par `menu_image_access` (`null` pour l'app). Si l'app, ou un agent dont le mandat autorise la lecture des favoris (`menus.favorites_readable`), réutilise un favori, les empreintes des favoris du compte sont rattachées au calendrier cible par une référence d'un jour, comme un import, avant l'écriture du plat. Le contrôle d'écriture sur ce calendrier et la limite de 2 000 photos par calendrier s'appliquent. Sans clé `client`, rien n'est rattaché. Retirer le dernier favori d'une photo la rend orpheline ; elle est balayée sept jours plus tard. Une photo privée d'un autre membre suit le favori qui la contient, comme la recette : son titulaire la garde après son départ du calendrier et peut la replanifier ailleurs. Aucun partage public implicite.
 
 ## Exploitation
 
@@ -38,3 +40,24 @@ Préparer une planche commune iOS et Android dans le style Marché de #202. Mont
 - Fiche commune avec photo pleine largeur, légende accessible ou nom du plat, ingrédients et quantités ajustées, durée et ingrédients par étape, photo facultative sous le geste. Au toucher, agrandir avec crédit discret et retour à la même position.
 - Article en courses avec photo privée, standard puis icône du rayon. Comparer les trois états à hauteur constante, y compris en grandes polices. Vignette décorative, description à l’agrandissement.
 - Vérifier les états clair, sombre, chargement, révocation et mode avion. Précharger les deux variantes des 14 jours à venir et les vignettes de la liste à chaque synchronisation. Réserver 100 Mo par compte avec éviction par dernière utilisation hors sélections actives. Utiliser Application Support sans sauvegarde sur iOS et filesDir sur Android.
+
+## Démonstration iPhone locale (Debug)
+
+Le scénario `PARCOURSES_TEST_MENUS=illustrated` ouvre un menu de démonstration sans initialiser le magasin SwiftData, les préférences de menus ni la session de l'utilisateur. Il utilise les photos générées de la maquette #182 (`Features/Menus/DemoPhotos/`) et les vignettes du catalogue, via la passerelle de test et le cache d'images dédié au compte fictif. La carte « Dîner » de « Spaghetti aux tomates cerises et au basilic » ouvre la fiche en consultation, « Cuisiner » l'ouvre en cuisine. La photo du plat et celle de la poêle s'agrandissent au toucher, avec leur crédit. L'action « Agrandir la photo » est aussi proposée sur les ingrédients (menu contextuel et VoiceOver). Les parts sont affichées sans contrôle pour les changer.
+
+Générer le projet avec `xcodegen generate` dans `ios/`, construire en Debug signé pour l'appareil, puis installer :
+
+```sh
+xcodebuild -project ios/Parcourses.xcodeproj -scheme Parcourses -configuration Debug \
+  -destination id=<udid> -allowProvisioningUpdates build
+xcrun devicectl device install app --device <udid> <DerivedData>/Build/Products/Debug-iphoneos/Parcourses.app
+```
+
+Lancer la démonstration et la garder pour les lancements suivants depuis l'icône (`PARCOURSES_DEMO_PERSIST=1`) :
+
+```sh
+xcrun devicectl device process launch --device <udid> --terminate-existing \
+  --environment-variables '{"PARCOURSES_TEST_MENUS":"illustrated","PARCOURSES_DEMO_PERSIST":"1"}' app.parcourses
+```
+
+Le bouton « Quitter la démonstration », en bas de l'écran, efface ce réglage et ferme l'app : le lancement suivant ouvre le vrai parcours. Depuis le Mac, `PARCOURSES_TEST_MENUS=off` produit le même effet. Les tests UI ne mémorisent jamais la démonstration. La fixture fonctionne en mode avion, ses photos sont embarquées. Le cache avec une vraie session et la révocation demandent le serveur #288 déployé.

@@ -16,11 +16,15 @@ nonisolated struct MenuIngredient: Codable, Equatable {
   let name: String
   let value: Double
   let unitCode: String
+  var image: MenuImage? = nil
   var unit: String {
     ["GRM": "g", "KGM": "kg", "MLT": "ml", "CLT": "cl", "LTR": "l", "C62": "pièce(s)"][unitCode] ?? unitCode
   }
 }
-nonisolated struct MenuStep: Codable, Equatable { let text: String }
+nonisolated struct MenuStep: Codable, Equatable {
+  let text: String
+  var image: MenuImage? = nil
+}
 nonisolated struct MenuRecipe: Codable, Equatable {
   let name: String
   let recipeIngredient: [MenuIngredient]
@@ -30,10 +34,11 @@ nonisolated struct MenuRecipe: Codable, Equatable {
   var prepTime: String? = nil
   var cookTime: String? = nil
   var totalTime: String? = nil
+  var image: MenuImage? = nil
 
   init(
     name: String, recipeIngredient: [MenuIngredient], recipeInstructions: [MenuStep], prepTime: String? = nil,
-    cookTime: String? = nil, totalTime: String? = nil
+    cookTime: String? = nil, totalTime: String? = nil, image: MenuImage? = nil
   ) {
     self.name = name
     self.recipeIngredient = recipeIngredient
@@ -41,6 +46,7 @@ nonisolated struct MenuRecipe: Codable, Equatable {
     self.prepTime = prepTime
     self.cookTime = cookTime
     self.totalTime = totalTime
+    self.image = image
   }
 
   /// Durées lues sans exiger leur type : le serveur ne le vérifie pas, et une valeur qui n'est pas du texte (un
@@ -53,6 +59,7 @@ nonisolated struct MenuRecipe: Codable, Equatable {
     prepTime = try? container.decodeIfPresent(String.self, forKey: .prepTime)
     cookTime = try? container.decodeIfPresent(String.self, forKey: .cookTime)
     totalTime = try? container.decodeIfPresent(String.self, forKey: .totalTime)
+    image = try? container.decodeIfPresent(MenuImage.self, forKey: .image)
   }
 }
 nonisolated struct MenuEntry: Codable, Identifiable {
@@ -114,10 +121,10 @@ nonisolated struct MenuSnapshot: Codable {
   var stoppedTimers: [RecipeStoppedTimer] = []
   private let gateway: (any RemoteGateway)?
   private var account: UUID?
-  private let synchronize: () async -> Void
-  init(gateway: (any RemoteGateway)?, synchronize: @escaping () async -> Void = {}) {
+  private let prepareList: @MainActor (UUID) async -> Bool
+  init(gateway: (any RemoteGateway)?, prepareList: @escaping @MainActor (UUID) async -> Bool = { _ in true }) {
     self.gateway = gateway
-    self.synchronize = synchronize
+    self.prepareList = prepareList
   }
   var calendar: MenuCalendar? { snapshot.calendars.first { $0.id == selected } }
   var canWrite: Bool { calendar?.role == "owner" || calendar?.role == "editor" }
@@ -157,6 +164,7 @@ nonisolated struct MenuSnapshot: Codable {
       endpoint = await gateway.menusEndpoint()
       let id = try await gateway.currentAccountId()
       loadCachedAccount(id)
+      MenuImageCache.shared.activate(account: id, gateway: gateway)
       let data = try await gateway.menusRequest(action: "snapshot", arguments: Data("{}".utf8))
       snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: data)
       hasSnapshot = true
@@ -171,9 +179,13 @@ nonisolated struct MenuSnapshot: Codable {
         RecipeProgressStore(accountId: id).prune(keeping: Set(revisions.keys), revisions: revisions, steps: steps))
       if !snapshot.calendars.contains(where: { $0.id == selected }) { selected = snapshot.calendars.first?.id }
       offline = false
+      MenuImageCache.shared.reconcile(account: id)
+      MenuImageCache.shared.update(entries: snapshot.entries)
     } catch {
       if (error as? RemoteError) == .network, let id = try? await gateway.localSessionAccountId() {
         loadCachedAccount(id)
+        MenuImageCache.shared.activate(account: id, gateway: gateway)
+        MenuImageCache.shared.reconcile(account: id)
       }
       offline = true
       if snapshot.calendars.isEmpty {
@@ -219,6 +231,7 @@ nonisolated struct MenuSnapshot: Codable {
   @discardableResult func perform(_ action: String, _ arguments: [String: Any] = [:]) async -> [String: Any]? {
     guard !busy, let gateway else { return nil }
     busy = true
+    error = nil
     defer { busy = false }
     var args = arguments
     if let selected { args["calendar_id"] = selected.uuidString }
@@ -233,11 +246,18 @@ nonisolated struct MenuSnapshot: Codable {
       args["request_id"] = requestId
       let data = try JSONSerialization.data(withJSONObject: args)
       let response = try await gateway.menusRequest(action: action, arguments: data)
-      UserDefaults.standard.removeObject(forKey: pendingKey)
       let result = try JSONSerialization.jsonObject(with: response) as? [String: Any]
       if let id = result?["calendar_id"] as? String { selected = UUID(uuidString: id) }
+      if action == "shopping_generate" {
+        guard let value = result?["list_id"] as? String, let id = UUID(uuidString: value),
+          await prepareList(id)
+        else {
+          error = "La liste attend sa synchronisation. Réessayez."
+          return nil
+        }
+      }
+      UserDefaults.standard.removeObject(forKey: pendingKey)
       busy = false
-      if action == "shopping_generate" { await synchronize() }
       await load()
       if action == "invite", result?["sent"] as? Bool == false {
         error = "Invitation enregistrée dans l’app, mais l’e-mail n’a pas pu être envoyé."

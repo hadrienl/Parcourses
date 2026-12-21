@@ -37,6 +37,7 @@ import fr.parcourses.core.model.MenuRecipe
 import fr.parcourses.core.model.MenuSnapshot
 import fr.parcourses.core.model.RecipeTimes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,8 +104,6 @@ class MenusViewTest {
                     onCreate = { events += "create" },
                     onAgents = { events += "agents" },
                     onShopping = { events += "shopping" },
-                    onOpenList = { events += "list $it" },
-                    onComplete = { events += "complete ${it.id}" },
                     onAccept = { events += "accept ${it.id}" },
                     onDecline = { events += "decline ${it.id}" },
                     onRetry = { events += "retry" },
@@ -185,23 +184,20 @@ class MenusViewTest {
     }
 
     @Test
-    fun preparedShoppingOpensItsListOrIsDeclaredDone() {
+    fun preparedShoppingIsNotShownInTheCalendar() {
         show()
-        scrollTo(hasText("Du 7 au 13 décembre"))
-        // Fin de la semaine : tout se dégage du bouton « Faire les courses », posé par-dessus la liste.
-        scrollTo(hasText("Achats terminés"))
-        rule.onNodeWithText("Ouvrir la liste").performClick()
-        rule.onNodeWithText("Déclarer les achats terminés").performClick()
-        rule.onNodeWithText("Du 14 au 20 décembre").assertDoesNotExist()
-        assertEquals(listOf("list list", "complete open"), events)
+        // La recherche parcourt toute la liste paresseuse, même les éléments hors écran.
+        assertThrows(AssertionError::class.java) { scrollTo(hasText("Courses préparées")) }
+        rule.onNodeWithText("Ouvrir la liste").assertDoesNotExist()
+        rule.onNodeWithText("Déclarer les achats terminés").assertDoesNotExist()
+        rule.onNodeWithTag(TAG_MENUS_SHOPPING).assertIsEnabled().performClick()
+        assertEquals(listOf("shopping"), events)
     }
 
     @Test
-    fun aViewerReadsWithoutShoppingNorDeclaring() {
+    fun aViewerReadsWithoutShopping() {
         show(ui.copy(snapshot = snapshot.copy(calendars = listOf(MenuCalendar("cal", "Menus", "viewer")))))
         rule.onNodeWithTag(TAG_MENUS_SHOPPING).assertIsNotEnabled()
-        scrollTo(hasText("Ouvrir la liste"))
-        rule.onNodeWithText("Déclarer les achats terminés").assertDoesNotExist()
         rule.onNodeWithTag(TAG_MENUS_ACTIONS).performClick()
         rule.onNodeWithText("Partager").assertIsNotEnabled()
     }
@@ -220,7 +216,7 @@ class MenusViewTest {
     @Test
     fun anErrorScrollsBackToTheTop() {
         show()
-        scrollTo(hasText("Achats terminés"))
+        scrollTo(hasTestTag("$TAG_MENUS_DAY.2026-12-13"))
         rule.onNodeWithTag(TAG_MENUS_WEEK_TITLE).assertDoesNotExist()
         rule.runOnIdle { ui = ui.copy(error = "L’opération n’a pas abouti.") }
         rule.onNodeWithText("L’opération n’a pas abouti.").assertIsDisplayed()
@@ -230,7 +226,7 @@ class MenusViewTest {
     @Test
     fun theSameErrorAgainScrollsBackToo() {
         show(ui.copy(error = "L’opération n’a pas abouti.", errorCount = 1))
-        scrollTo(hasText("Achats terminés"))
+        scrollTo(hasTestTag("$TAG_MENUS_DAY.2026-12-13"))
         rule.onNodeWithText("L’opération n’a pas abouti.").assertDoesNotExist()
         rule.runOnIdle { ui = ui.copy(errorCount = 2) }
         rule
@@ -239,14 +235,12 @@ class MenusViewTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
     }
 
-    /** Une action en cours ferait refuser la déclaration : le bouton attend. */
     @Test
-    fun shoppingIsNotDeclaredDoneDuringAnotherAction() {
+    fun shoppingWaitsDuringAnotherAction() {
         show(ui.copy(busy = true))
-        scrollTo(hasText("Déclarer les achats terminés"))
-        rule.onNodeWithText("Déclarer les achats terminés").assertIsNotEnabled()
+        rule.onNodeWithTag(TAG_MENUS_SHOPPING).assertIsNotEnabled()
         rule.runOnIdle { ui = ui.copy(busy = false) }
-        rule.onNodeWithText("Déclarer les achats terminés").assertIsEnabled()
+        rule.onNodeWithTag(TAG_MENUS_SHOPPING).assertIsEnabled()
     }
 
     /** Calendrier choisi absent de l'instantané : ce n'est pas « aucun calendrier ». */

@@ -998,6 +998,84 @@
         ]
       },
       "expected": null
+    },
+    {
+      "name": "blancs de JavaScript : saisie faite d'une espace sans chasse (U+FEFF), sans quantité",
+      "input": {
+        "entry": {
+          "label": "lait",
+          "quantity": "\ufeff"
+        },
+        "items": [
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "lait",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "blancs de JavaScript : U+0085 n'est pas un blanc, la saisie a une quantité",
+      "input": {
+        "entry": {
+          "label": "lait",
+          "quantity": "\u0085"
+        },
+        "items": [
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "lait",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    },
+    {
+      "name": "blancs de JavaScript : article dont la quantité est U+0085, pas vide",
+      "input": {
+        "entry": {
+          "label": "lait",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "lait",
+            "quantity": "\u0085",
+            "checked": false
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "label": "lait",
+            "quantity": null,
+            "checked": false
+          }
+        ]
+      },
+      "expected": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    },
+    {
+      "name": "blancs de JavaScript : article dont la quantité est U+FEFF, vide",
+      "input": {
+        "entry": {
+          "label": "lait",
+          "quantity": "2"
+        },
+        "items": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "label": "lait",
+            "quantity": "\ufeff",
+            "checked": false
+          }
+        ]
+      },
+      "expected": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
     }
   ]
 }
