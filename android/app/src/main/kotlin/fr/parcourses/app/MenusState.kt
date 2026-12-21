@@ -153,6 +153,15 @@ internal class MenusState(
 
     /** Agent dont la feuille des agents montre la marche à suivre (#158, lot 1) ; `null` : la liste. */
     var agentClient by mutableStateOf<AgentClient?>(null)
+
+    /** Code saisi dans la feuille des agents (#158, lot 2) : la racine présente la demande. */
+    var pairingRequested by mutableStateOf<PairingSecret?>(null)
+
+    fun approvePairing(secret: PairingSecret) {
+        pairingRequested = secret
+        dialog = null
+    }
+
     var members by mutableStateOf(emptyList<JsonObject>())
     private var accountId = ""
 

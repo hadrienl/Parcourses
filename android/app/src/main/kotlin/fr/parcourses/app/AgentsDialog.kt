@@ -124,6 +124,11 @@ private fun AgentList(state: MenusState) {
             )
         }
     }
+    var codeEntry by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { codeEntry = !codeEntry }, modifier = Modifier.testTag("agentsApprove")) {
+        Text("Approuver une connexion")
+    }
+    if (codeEntry) PairingCodeEntry { state.approvePairing(it) }
     AgentHeading("Agents connectés")
     if (state.grantsLoaded && state.grants.isEmpty()) {
         Text("Aucun agent connecté pour l’instant.")

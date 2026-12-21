@@ -212,6 +212,12 @@ nonisolated struct MenuSnapshot: Codable {
     selected = snapshot.calendars.first?.id
   }
 
+  /// Appel à la fonction de jumelage (#158, lot 2) ; les refus sont dans la réponse (`error`).
+  func pairingRequest(_ body: Data) async throws -> Data {
+    guard let gateway else { throw RemoteError.unexpected }
+    return try await gateway.pairingRequest(body)
+  }
+
   /// Lecture des agents, sans écraser l'intention idempotente d'une création de jeton en attente.
   func loadGrants() async -> [[String: Any]]? {
     guard let gateway else { return nil }

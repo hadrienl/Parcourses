@@ -17,8 +17,8 @@ import javax.xml.parsers.DocumentBuilderFactory
  * unitaires ne voient que le build courant ; cette tâche vérifie aussi la variante à hôte vide, lancée en CI avec
  * `-Pparcourses.invitationHost=`.
  *
- * - Hôte défini : alias `InvitationAppLinks` actif, filtre `autoVerify`, VIEW + DEFAULT + BROWSABLE, une seule
- *   donnée `https` sur [invitationHost] avec le chemin exact `/i/`.
+ * - Hôte défini : alias `InvitationAppLinks` actif, filtre `autoVerify`, VIEW + DEFAULT + BROWSABLE, liens `https`
+ *   sur [invitationHost] aux seuls chemins exacts `/i/` (invitations) et `/p/` (approbation d'un agent, #158).
  * - Hôte vide : alias désactivé et sans `autoVerify`.
  * - Dans les deux cas, aucun autre composant ne reçoit de lien `http`/`https`.
  */
@@ -56,21 +56,7 @@ abstract class InvitationAppLinksCheck : DefaultTask() {
         expect(filter.android("autoVerify") == enabled.toString(), "android:autoVerify ≠ $enabled")
         expect(filter.names("action") == setOf(VIEW), "actions attendues : $VIEW")
         expect(filter.names("category") == setOf(DEFAULT, BROWSABLE), "catégories attendues : DEFAULT, BROWSABLE")
-        val data = filter.children("data")
-        expect(data.size == 1, "une seule balise data attendue")
-        val entry = data.single()
-        expect(entry.android("scheme") == "https", "schéma attendu : https")
-        expect(entry.android("path") == "/i/", "chemin exact attendu : android:path=\"/i/\"")
-        expect(
-            listOf(
-                "pathPrefix",
-                "pathPattern",
-                "pathAdvancedPattern",
-                "pathSuffix",
-            ).all { entry.android(it).isEmpty() },
-            "seul android:path est admis",
-        )
-        if (enabled) expect(entry.android("host") == host, "hôte attendu : $host")
+        checkData(filter.children("data"), host)
         // Aucun autre composant ne capte de lien web : le https passe uniquement par l'alias.
         components.filter { it !== alias }.forEach { component ->
             val web =
@@ -80,6 +66,21 @@ abstract class InvitationAppLinksCheck : DefaultTask() {
             expect(!web, "${component.android("name")} ne doit pas recevoir de lien web")
         }
         report.get().asFile.writeText("$ALIAS enabled=$enabled host=${host.ifEmpty { "(vide)" }}\n")
+    }
+
+    /** Android réunit les attributs des balises `data` d'un filtre : un schéma, un hôte, deux chemins exacts. */
+    private fun checkData(
+        data: List<Element>,
+        host: String,
+    ) {
+        fun values(name: String) = data.map { it.android(name) }.filter { it.isNotEmpty() }
+        expect(values("scheme") == listOf("https"), "schéma attendu : https")
+        expect(values("path").sorted() == listOf("/i/", "/p/"), "chemins exacts attendus : /i/ et /p/")
+        expect(
+            listOf("pathPrefix", "pathPattern", "pathAdvancedPattern", "pathSuffix").all { values(it).isEmpty() },
+            "seul android:path est admis",
+        )
+        if (host.isNotEmpty()) expect(values("host") == listOf(host), "hôte attendu : $host")
     }
 
     private fun Element.android(name: String): String = getAttributeNS(ANDROID_NS, name)

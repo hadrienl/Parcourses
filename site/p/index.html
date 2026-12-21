@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Approuver une connexion · Parcourses</title>
+  <link rel="stylesheet" href="/assets.css">
+  <script src="/p/pairing-help.js" defer></script>
+</head>
+<body>
+  <!-- Page /p/ (#158, lot 2) : ouverte par le QR quand l'app ne la prend pas. Aucun appel réseau : le secret reste
+       dans le fragment, jamais envoyé à l'hébergeur. -->
+  <main>
+    <p class="brand">Parcourses</p>
+    <div id="pairing">
+      <h1>Approuver une connexion</h1>
+      <a id="open" class="button primary" href="parcourses://oauth-pairing" hidden>Ouvrir dans l'app</a>
+      <p>Ou, dans Parcourses : Menus, « Agents autorisés », « Approuver une connexion », puis saisissez ce code :</p>
+      <p><strong id="code"></strong></p>
+      <p>N'approuvez que si vous venez de lancer vous-même cette connexion.</p>
+    </div>
+    <div id="broken" class="broken" hidden>
+      <h1>Lien incomplet</h1>
+      <p>Ce lien est incomplet. Scannez de nouveau le code affiché par la page de connexion.</p>
+    </div>
+    <noscript><p class="note">Sans JavaScript, ouvrez l'app et saisissez le code affiché par la page de connexion.</p></noscript>
+  </main>
+</body>
+</html>

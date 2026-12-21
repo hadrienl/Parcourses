@@ -191,3 +191,9 @@ body.oauth { display: flex; flex-direction: column; min-height: 100vh; min-heigh
 /* Écran « demande de l'agent plus valable » : respiration entre le titre et les paragraphes. */
 #refused h2, #retry h2, #suspended h2 { margin-top: 1.25rem; }
 #refused p, #retry p, #suspended p { margin: 0 0 .75rem; }
+
+/* #158, lot 2 : QR et code court. Le QR reste noir sur blanc, y compris en thème sombre (lecture par l'appareil photo). */
+.qr { width: min(15rem, 100%); margin: 1rem auto; padding: 0.75rem; background: #fff; border-radius: 0.5rem; }
+.qr svg { display: block; width: 100%; height: auto; fill: #000; }
+.pairing-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.75rem; font-weight: 700; letter-spacing: 0.08em; text-align: center; user-select: all; }
+#pairing a.btn { display: inline-block; text-decoration: none; }

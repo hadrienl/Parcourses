@@ -1,0 +1,179 @@
+package fr.parcourses.app
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import fr.parcourses.core.designsystem.MarketModal
+import kotlinx.coroutines.launch
+
+/** Approbation d'une connexion d'agent (#158, lot 2), comme la feuille d'iOS (`PairingView`). */
+@Composable
+internal fun PairingDialog(
+    state: PairingState,
+    accountEmail: String?,
+    actions: PairingActions,
+) {
+    // Une recréation de l'activité retrouve l'état : une demande déjà prise en charge ou décidée ne se relit pas.
+    LaunchedEffect(state) { if (state.phase == PairingPhase.Loading) state.claim() }
+    val scope = rememberCoroutineScope()
+    val close: () -> Unit = {
+        scope.launch {
+            state.release()
+            actions.close()
+        }
+    }
+    val ready = state.phase == PairingPhase.Ready
+    MarketModal {
+        AlertDialog(
+            onDismissRequest = close,
+            title = { Text("Approuver une connexion") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                    PairingContent(state, accountEmail, actions)
+                }
+            },
+            confirmButton = {
+                if (ready) {
+                    TextButton(
+                        onClick = { scope.launch { state.decide(approve = true) } },
+                        enabled = !state.busy && state.confirmed && state.rights.isNotEmpty(),
+                        modifier = Modifier.testTag("pairingApprove"),
+                    ) { Text("Autoriser") }
+                } else {
+                    TextButton(onClick = close) { Text("Fermer") }
+                }
+            },
+            dismissButton =
+                if (ready) {
+                    {
+                        TextButton(
+                            onClick = { scope.launch { state.decide(approve = false) } },
+                            enabled = !state.busy,
+                            modifier = Modifier.testTag("pairingDeny"),
+                        ) { Text("Refuser") }
+                    }
+                } else {
+                    null
+                },
+        )
+    }
+}
+
+@Composable
+private fun PairingContent(
+    state: PairingState,
+    accountEmail: String?,
+    actions: PairingActions,
+) {
+    val scope = rememberCoroutineScope()
+    when (state.phase) {
+        PairingPhase.Loading -> {
+            Text("Lecture de la demande…")
+        }
+
+        PairingPhase.NeedsAccount -> {
+            Text("Connectez-vous avec votre compte e-mail pour approuver cette connexion.")
+            TextButton(onClick = actions.signIn, modifier = Modifier.testTag("pairingSignIn")) {
+                Text("Se connecter")
+            }
+        }
+
+        PairingPhase.Ready -> {
+            PairingRequest(state, accountEmail) {
+                scope.launch {
+                    state.release()
+                    actions.switchAccount()
+                }
+            }
+        }
+
+        PairingPhase.Approved -> {
+            Result("Connexion approuvée. Revenez à l’agent sur l’écran qui a lancé la connexion.")
+        }
+
+        PairingPhase.Denied -> {
+            Result("Connexion refusée.")
+        }
+
+        PairingPhase.Failed -> {
+            Result(state.failure)
+        }
+    }
+}
+
+@Composable
+private fun PairingRequest(
+    state: PairingState,
+    accountEmail: String?,
+    switchAccount: () -> Unit,
+) {
+    AgentHeading("${state.clientName} demande un accès")
+    if (state.alreadyConsented) Text("Agent déjà autorisé. Confirmez son retour.")
+    Text("Retour vers ${state.redirectHost}.")
+    Text("Code : ${state.secret.displayCode}", fontFamily = FontFamily.Monospace)
+    Text("Si quelqu’un vous a envoyé ce lien ou ce code, refusez.", fontWeight = FontWeight.Bold)
+    AgentNote("Informations d’identité transmises : ${state.scope.ifBlank { "aucune" }}.")
+    AgentHeading("Compte")
+    if (accountEmail != null) Text(accountEmail)
+    TextButton(onClick = switchAccount) { Text("Changer de compte") }
+    AgentHeading("Calendriers")
+    if (state.calendars.isEmpty()) Text("Créez d’abord un calendrier.")
+    state.calendars.forEach { calendar ->
+        CheckLine(calendar.name, calendar.id in state.rights, "pairingCalendar") { checked ->
+            if (checked) state.rights[calendar.id] = false else state.rights.remove(calendar.id)
+        }
+        if (calendar.id in state.rights && calendar.canWrite) {
+            CheckLine("Autoriser l’écriture", state.rights[calendar.id] == true, "pairingWrite") {
+                state.rights[calendar.id] = it
+            }
+        }
+    }
+    CheckLine("J’ai lancé moi-même cette connexion", state.confirmed, "pairingConfirm") { state.confirmed = it }
+    state.message?.let { AgentNote(it) }
+}
+
+@Composable
+private fun CheckLine(
+    label: String,
+    checked: Boolean,
+    tag: String,
+    change: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = change)
+            .testTag(tag),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text(label)
+    }
+}
+
+@Composable
+private fun Result(text: String) {
+    Text(text, Modifier.testTag("pairingResult").semantics { liveRegion = LiveRegionMode.Polite })
+}

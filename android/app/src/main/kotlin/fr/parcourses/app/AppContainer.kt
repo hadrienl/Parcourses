@@ -811,6 +811,41 @@ class AppContainer(
         )
     }
 
+    /** Connexion d'agent à approuver (#158, lot 2), gardée pendant une connexion ou un changement de compte. */
+    val pendingPairing = MutableStateFlow<PairingSecret?>(null)
+
+    /** Compte pour lequel le dialogue est mis de côté (vide : sans compte e-mail) ; `null` : à montrer. */
+    val pairingHeldFor = MutableStateFlow<String?>(null)
+
+    /** Lien ouvert ou code saisi : la demande est montrée, même déjà mise de côté. */
+    fun offerPairing(secret: PairingSecret) {
+        pairingState = null
+        pairingHeldFor.value = null
+        pendingPairing.value = secret
+    }
+
+    /** État du dialogue, gardé ici pour survivre à une recréation de l'activité (rotation). */
+    private var pairingState: Pair<String?, PairingState>? = null
+
+    internal fun pairingState(
+        secret: PairingSecret,
+        accountEmail: String?,
+    ): PairingState {
+        pairingState?.let { (email, state) -> if (email == accountEmail && state.secret == secret) return state }
+        return PairingState(secret, gateway).also { pairingState = accountEmail to it }
+    }
+
+    /** Dialogue mis de côté jusqu'au changement de compte : la demande sera reprise de zéro. */
+    fun holdPairing(accountEmail: String?) {
+        pairingState = null
+        pairingHeldFor.value = accountEmail.orEmpty()
+    }
+
+    fun closePairing() {
+        pairingState = null
+        pendingPairing.value = null
+    }
+
     /** Jeton d'une invitation ouverte par son lien : en mémoire seulement, jamais écrit sur le disque (#87 §1.3). */
     val pendingInvitation: StateFlow<String?> get() = invitationToken
     private val invitationToken = MutableStateFlow<String?>(null)

@@ -15,6 +15,7 @@ struct MenusView: View {
   @State var model: MenusModel
   @Bindable var navigation: AppNavigation
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(PairingCenter.self) private var pairing: PairingCenter?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var typeSize
   /// Jours passés de la semaine en cours, repliés par défaut.
@@ -102,7 +103,13 @@ struct MenusView: View {
           }
         }
       ) { periodSheet }
-      .sheet(isPresented: $agents) { AgentsSheet(model: model) { agents = false } }
+      .sheet(isPresented: $agents) {
+        AgentsSheet(model: model, close: { agents = false }) { secret in
+          pairing?.keep(secret)
+          agents = false
+          navigation.select(.account)
+        }
+      }
     }
     .tint(Kitchen.accent)
     // Sur la pile entière, et non sur la semaine : ouverte d'emblée sur une vue jour (depuis l'accueil), la semaine

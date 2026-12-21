@@ -16,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.data.sync.AccountKind
 import fr.parcourses.core.database.ParcoursesDatabaseFactory
+import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
 import fr.parcourses.core.network.StoredSessionAccount
 import kotlinx.coroutines.CompletableDeferred
@@ -23,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import org.junit.After
@@ -31,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.uuid.Uuid
 
@@ -173,6 +176,36 @@ internal class MenusServer : RemoteGateway by unreachable() {
     override suspend fun accountEmail(): String = "anne@exemple.test"
 
     override suspend fun displayName(): String = "Anne"
+
+    val pairingRequests = mutableListOf<JsonObject>()
+
+    /** Décision rendue par le serveur, quelle que soit celle demandée ; `null` : réponse perdue. */
+    var pairingDecision: String? = "approved"
+
+    /** Aucune session sur l'appareil. */
+    var pairingSignedOut = false
+
+    /** Approbation d'une connexion (#158, lot 2) : une demande fictive, acceptée. */
+    override suspend fun pairingRequest(body: JsonObject): JsonObject {
+        pairingRequests += body
+        if (pairingSignedOut) throw RemoteError.Unauthorized(noLocalSession = true)
+        return when (body["action"]?.jsonPrimitive?.content) {
+            "claim" -> {
+                buildJsonObject {
+                    put("attempt_id", "11111111-1111-4111-8111-111111111111")
+                    put("client_name", "Claude")
+                    put("redirect_host", "claude.ai")
+                    put("scope", "email")
+                    put("already_consented", false)
+                }
+            }
+
+            else -> {
+                val decision = pairingDecision ?: throw IOException("réponse perdue")
+                buildJsonObject { put("state", decision) }
+            }
+        }
+    }
 
     override suspend fun menusRequest(
         action: String,
