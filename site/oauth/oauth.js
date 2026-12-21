@@ -216,7 +216,7 @@
   // Sans session conservée : l'accord dans l'app d'abord ; le code e-mail reste le secours.
   const pairing=globalThis.ParcoursesPairing;
   if(!pairing||flow.loadSession(store,Date.now()))void guarded(resume);
-  else pairing.start({
+  else void pairing.start({
    authorizationId,
    redirect,
    status:say,
