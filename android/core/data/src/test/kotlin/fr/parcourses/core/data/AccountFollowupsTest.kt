@@ -153,7 +153,7 @@ class AccountFollowupsTest : DataTest() {
             val unwritable =
                 object : SyncCursors by cursors {
                     override fun adopt(
-                        account: Uuid,
+                        accountId: Uuid,
                         kind: AccountKind,
                     ) = error("stockage plein")
                 }
