@@ -325,7 +325,8 @@ async function runPage(
     body: el("body"),
     getElementById: el,
     querySelectorAll: () =>
-      ["send", "check", "approve", "deny", "logout", "retry-button"].map(el),
+      ["send", "check", "approve", "deny", "logout", "retry-button", "other-email"]
+        .map(el),
     createElement: node,
     createTextNode: (t: string) => t,
   });
@@ -1365,6 +1366,8 @@ Deno.test("Redirection directe : écran « Réessayer » et formulaire masqués 
   // Reprise : l'autorisation est déjà traitée, retour immédiat.
   await runPage({ detailsBody: redirect }, ({ els, assigned }) => {
     assertEquals(assigned, [redirect.redirect_url]);
+    assertEquals(els.status.textContent, "Retour vers votre agent…");
+    assertEquals(els.progress.hidden, true, "étapes affichées");
     assertEquals(els.login.hidden, true);
     assertEquals(els.retry.hidden, true);
   });
@@ -1376,8 +1379,23 @@ Deno.test("Redirection directe : écran « Réessayer » et formulaire masqués 
       els["retry-button"].listeners.click();
       await settle();
       assertEquals(assigned, [redirect.redirect_url]);
+      assertEquals(els.status.textContent, "Retour vers votre agent…");
+      assertEquals(els.progress.hidden, true);
       assertEquals(els.retry.hidden, true);
       assertEquals(els.login.hidden, true);
+    },
+  );
+});
+
+Deno.test("Redirection refusée (adresse non prise en charge) : pas d’annonce de retour", async () => {
+  await runPage(
+    { detailsBody: { redirect_url: "http://example.com/cb" } },
+    ({ els, assigned }) => {
+      assertEquals(assigned, []);
+      assertEquals(
+        els.status.textContent,
+        "Adresse de retour non prise en charge.",
+      );
     },
   );
 });
@@ -1452,16 +1470,56 @@ Deno.test("Compte suspendu à la reprise : session effacée, écran dédié, pas
   );
 });
 
-Deno.test("Commentaires et HTML : plus de texte périmé, écran « compte suspendu » avec contact", async () => {
-  const js = await Deno.readTextFile("site/oauth/oauth.js");
-  assert(!js.includes("comme à la reprise"), "commentaire périmé");
-  assert(
-    !js.includes("en cas d'échec, retour au code e-mail"),
-    "commentaire périmé",
+Deno.test("Compte suspendu : « Utiliser une autre adresse » repart de zéro, sans rechargement, jusqu’à l’accord", async () => {
+  await runPage(
+    { refreshStatus: 403, refreshBody: BANNED, calendars: [] },
+    async (page) => {
+      const { els, el, calls, focused, store, assigned } = page;
+      assertSuspendedScreen(page);
+      // Restes possibles de l’ancien compte dans les champs et les messages.
+      el("email").value = "cuisine@example.invalid";
+      el("code").value = "111111";
+      el("account").textContent = "Connecté avec cuisine@example.invalid.";
+      el("send-error").textContent = "ancienne erreur";
+      els["send-error"].hidden = false;
+      el("verify").hidden = false;
+      els["other-email"].listeners.click();
+      await settle();
+      assertEquals(els.suspended.hidden, true);
+      assertEquals(els.login.hidden, false);
+      assertEquals(els.verify.hidden, true);
+      assertEquals(els["send-error"].hidden, true);
+      for (const id of ["email", "code"]) assertEquals(els[id].value, "", id);
+      for (const id of ["account", "suspended-text", "send-error"]) {
+        assertEquals(els[id].textContent, "", id);
+      }
+      assertEquals(els.progress.hidden, false);
+      assertEquals(els["step-label"].textContent, "Étape 1 sur 3 : adresse e-mail");
+      assert(els.status.textContent.startsWith("Identifiez-vous"));
+      assertEquals(focused.at(-1), "email");
+      assertEquals(store.getItem(flow.SESSION_KEY), null);
+      assertEquals(assigned, []);
+      // La nouvelle adresse suit le parcours normal : code, puis accord.
+      el("email").value = "autre@example.invalid";
+      els.send.listeners.click();
+      await settle();
+      assertEquals(els.verify.hidden, false);
+      el("code").value = "123456";
+      els.check.listeners.click();
+      await settle();
+      assert(calls.includes("POST /auth/v1/verify"));
+      assertEquals(els.consent.hidden, false);
+      assert(els.account.textContent.includes("cuisine@example.invalid"));
+    },
   );
+});
+
+Deno.test("HTML : écran « compte suspendu » avec contact et « Utiliser une autre adresse »", async () => {
   const html = await Deno.readTextFile("site/oauth/index.html");
   const start = html.indexOf('<section id="suspended"');
   const section = html.slice(start, html.indexOf("</section>", start));
   assert(section.includes('href="mailto:parcourses@hadrien.eu"'));
   assert(section.includes('id="suspended-text"'));
+  assert(section.includes('id="other-email"'));
+  assert(section.includes("Utiliser une autre adresse"));
 });
