@@ -282,6 +282,56 @@ class ItemEditViewModelTest : ListsTest() {
 
     // endregion
 
+    // region Articles dictés (#166)
+
+    @Test
+    fun dictatedEntriesUpdateOnceThenAddAndLeaveTheFieldAlone() =
+        runBlocking {
+            val id = lists.createList("Courses", clock).id
+            lists.addItem(id, "Pommes", "pomme", "2 kg", null, "produce", clock)
+            val model = detailModel(id)
+            model.uiState.await { it.isLoaded }
+            model.type("beur")
+
+            // Deux fois des pommes : le kilo vise l'article présent, les trois autres en ajoutent un.
+            val written =
+                model.submit(
+                    analyzer.analyzeSpoken("un kilo de pommes, trois pommes et du pain", emptyList()),
+                )
+            pumpMain({ "écriture" }) { written.isCompleted }
+
+            assertEquals(3, written.await())
+            val items = lists.items(id)
+            assertEquals(3, items.size)
+            assertEquals("Pommes" to "1 kg", items[0].label to items[0].quantity)
+            assertEquals("beur", model.input.text.toString())
+        }
+
+    @Test
+    fun dictatedEntriesAreRefusedOnAReadOnlyList() =
+        runBlocking {
+            val id = lists.createList("Partagée", clock).id
+            val model = detailModel(id)
+            model.uiState.await { it.isLoaded }
+            db.lists().setRole(id, ListRole.Viewer)
+            val written = model.submit(analyzer.analyzeSpoken("du pain", emptyList()))
+            pumpMain({ "écriture" }) { written.isCompleted }
+            assertEquals(0, written.await())
+            assertTrue(lists.items(id).isEmpty())
+        }
+
+    @Test
+    fun knownLabelsAreTheListThenTheHistory() =
+        runBlocking {
+            val other = lists.createList("Avant", clock).id
+            lists.addItem(other, "Sel et poivre", "sel et poivre", null, null, "savory-grocery", clock)
+            val id = lists.createList("Courses", clock).id
+            lists.addItem(id, "Lait", "lait", null, null, "dairy", clock)
+            assertEquals(listOf("Lait", "Sel et poivre"), detailModel(id).knownLabels())
+        }
+
+    // endregion
+
     private companion object {
         const val PRODUCT = "11111111-1111-4111-8111-111111111111"
     }

@@ -168,7 +168,7 @@ class ShoppingItemEditTest : ShoppingTest() {
             assertEquals(3, lists.items(listId).size)
             assertEquals("3", state.row("lait").quantity)
             assertEquals("lait", lists.items(listId).first { it.id == items[0].id }.label)
-            assertEquals(items[0].id, state.highlightedItemId)
+            assertEquals(setOf(items[0].id), state.highlightedItemIds)
             assertEquals("", model.input.text.toString())
             assertEquals(order, state.labels())
         }
@@ -235,6 +235,31 @@ class ShoppingItemEditTest : ShoppingTest() {
             model.submit()
             runCurrent()
             assertEquals(5, lists.items(listId).size)
+        }
+
+    // endregion
+    // region Articles dictés (#166)
+
+    @Test
+    fun dictatedEntriesFindTheirPlaceWithoutMovingTheOthersAndAreAllHighlighted() =
+        runTest(main) {
+            val (listId, items) = groceries()
+            val model = model(listId)
+            started(model)
+            val order = model.uiState.value.labels()
+            model.input.setTextAndPlaceCursorAtEnd("beur")
+
+            val written = model.submit(analyzer.analyzeSpoken("3 lait, du beurre et des bananes", emptyList()))
+            runCurrent()
+
+            val state = model.uiState.value
+            assertEquals(3, written.await())
+            assertEquals(5, state.toBuy.size)
+            assertEquals("3", state.row("lait").quantity)
+            assertEquals("les autres ne bougent pas", order, state.labels().filter { it in order })
+            assertEquals(3, state.highlightedItemIds.size)
+            assertTrue(items[0].id in state.highlightedItemIds)
+            assertEquals("beur", model.input.text.toString())
         }
 
     // endregion

@@ -20,5 +20,6 @@ rootProject.name = "Parcourses"
 include(":app")
 include(":core:model", ":core:sorting", ":core:categorizer")
 include(":core:database", ":core:network", ":core:data", ":core:location", ":core:designsystem")
+include(":core:dictation")
 include(":feature:onboarding", ":feature:lists", ":feature:storepicker", ":feature:shopping")
 include(":baselineprofile")

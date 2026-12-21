@@ -1,7 +1,9 @@
 package fr.parcourses.core.data
 
 import fr.parcourses.core.categorizer.CategoryClassifier
+import fr.parcourses.core.categorizer.ItemQuantity
 import fr.parcourses.core.categorizer.QuickEntryParser
+import fr.parcourses.core.categorizer.SpokenEntrySplitter
 
 /** Saisie rapide analysée : quantité, libellé, forme normalisée et catégorie. */
 data class AnalyzedEntry(
@@ -19,6 +21,24 @@ class EntryAnalyzer(
 ) {
     /** Normaliseur du classifieur, pour comparer des libellés avec les mêmes règles. */
     val normalizer get() = classifier.normalizer
+
+    private val splitter by lazy { SpokenEntrySplitter(classifier) }
+
+    /**
+     * Phrase dictée (#166) → saisies analysées, dans l'ordre dit, chacune lue comme une saisie au clavier. Les libellés
+     * connus (liste, historique) ne sont jamais coupés sur « et ». Chaque saisie est coupée aux limites du serveur
+     * (`list_items` : libellé de 200 points de code, quantité de 50) : 30 s de parole sans séparateur reconnu
+     * donneraient sinon un libellé qu'il refuserait pour toujours. `analyze(spoken:knownLabels:)` d'iOS.
+     */
+    fun analyzeSpoken(
+        text: String,
+        knownLabels: List<String>,
+    ): List<AnalyzedEntry> =
+        splitter
+            .split(text, knownLabels)
+            .map { analyze(ItemEdit.cut(it)) }
+            .filter { it.label.isNotEmpty() }
+            .map { entry -> entry.copy(quantity = entry.quantity?.let(ItemQuantity::quantityInput)) }
 
     fun analyze(raw: String): AnalyzedEntry {
         val entry = parser.parse(raw)

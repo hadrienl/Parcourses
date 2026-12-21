@@ -1,5 +1,7 @@
 package fr.parcourses.feature.shopping
 
+import fr.parcourses.core.data.AnalyzedEntry
+
 /** Ce que l'écran peut demander. Une seule valeur à passer, stable d'une recomposition à l'autre. */
 class ShoppingActions(
     val onBack: () -> Unit = {},
@@ -7,6 +9,8 @@ class ShoppingActions(
     val onNotFound: (ShoppingRow) -> Unit = {},
     val onRestore: (ShoppingRow) -> Unit = {},
     val onSubmit: () -> Unit = {},
+    /** Articles dictés et relus (#166) ; rend le nombre d'articles écrits. */
+    val onDictated: suspend (List<AnalyzedEntry>) -> Int = { 0 },
     val onUndo: () -> Unit = {},
     val onFinish: (keepRemaining: Boolean) -> Unit = {},
     val onDismissError: () -> Unit = {},

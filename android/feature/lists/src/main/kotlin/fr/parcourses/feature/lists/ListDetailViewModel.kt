@@ -11,6 +11,7 @@ import fr.parcourses.core.categorizer.CategoryClassifier
 import fr.parcourses.core.categorizer.ItemQuantity
 import fr.parcourses.core.categorizer.QuantityEntry
 import fr.parcourses.core.categorizer.QuantityItem
+import fr.parcourses.core.data.AnalyzedEntry
 import fr.parcourses.core.data.EntryAnalyzer
 import fr.parcourses.core.data.ItemEdit
 import fr.parcourses.core.data.applyEdit
@@ -31,9 +32,11 @@ import fr.parcourses.core.model.ListRole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,6 +44,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -189,7 +193,7 @@ class ListDetailViewModel(
     private val lists: ListRepository,
     products: ProductRepository,
     categories: CategoryRepository,
-    private val analyzer: EntryAnalyzer,
+    val analyzer: EntryAnalyzer,
     remaps: Flow<IdentifierRemap> = emptyFlow(),
     private val now: () -> Instant = { Clock.System.now() },
     computation: CoroutineDispatcher = Dispatchers.Default,
@@ -322,6 +326,72 @@ class ListDetailViewModel(
             mergesQuantity = true,
         )
     }
+
+    /**
+     * Articles dictés et relus (#166, §6.2) : chacun suit la règle d'une saisie au clavier, mais les saisies d'une même
+     * phrase ne fusionnent jamais entre elles, et un article présent avant la phrase ne sert de cible qu'une fois
+     * (`entryMergeTargets`, vecteurs `quantity/006`). La saisie en cours au clavier n'est pas touchée. Rend le nombre
+     * d'articles écrits ; l'écriture va au bout même si l'écran se ferme entre-temps.
+     */
+    fun submit(entries: List<AnalyzedEntry>): Deferred<Int> =
+        viewModelScope.async(start = CoroutineStart.ATOMIC) {
+            withContext(NonCancellable) { writes.withLock { writeAll(entries) } }
+        }
+
+    private suspend fun writeAll(entries: List<AnalyzedEntry>): Int {
+        val listId = currentListId.value
+        val items =
+            perform {
+                // Le rôle est relu : la liste a pu passer en lecture seule depuis le début de l'écoute.
+                val role = lists.list(listId)?.role
+                if (role != null && SharingDecisions.roleCapabilities(role).canEditItems) lists.items(listId) else null
+            } ?: return 0
+        val targets =
+            ItemQuantity.entryMergeTargets(
+                entries.map { QuantityEntry(it.label, it.quantity) },
+                items.map { QuantityItem(it.id, it.label, it.quantity, it.checkedAt != null) },
+                analyzer.normalizer,
+            )
+        val at = now()
+        var added = 0
+        var updated = 0
+        entries.zip(targets).forEach { (entry, targetId) ->
+            val target = items.firstOrNull { it.id == targetId }
+            if (target != null) {
+                perform {
+                    lists.updateItem(
+                        target.id,
+                        target.label,
+                        target.normalizedName,
+                        target.categoryId,
+                        entry.quantity,
+                        at,
+                    )
+                }?.let { updated++ }
+            } else {
+                perform {
+                    lists.addItem(
+                        listId,
+                        entry.label,
+                        entry.normalizedName,
+                        entry.quantity,
+                        null,
+                        entry.categoryId,
+                        at,
+                    )
+                }?.let { added++ }
+            }
+        }
+        if (added > 0) quantityTip.itemAdded()
+        return added + updated
+    }
+
+    /** Libellés que la dictée ne coupe jamais sur « et » (#166, §6.1) : ceux de la liste, puis l'historique. */
+    suspend fun knownLabels(): List<String> =
+        perform { lists.items(currentListId.value) + lists.observeItemHistory().first() }
+            .orEmpty()
+            .map { it.label }
+            .distinct()
 
     /** Ajoute une proposition en gardant la quantité déjà tapée. */
     fun add(suggestion: ItemSuggestion) {

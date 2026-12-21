@@ -239,6 +239,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:network"))
     implementation(project(":core:data"))
+    implementation(project(":core:dictation"))
     implementation(project(":core:location"))
     implementation(project(":feature:lists"))
     implementation(project(":feature:storepicker"))

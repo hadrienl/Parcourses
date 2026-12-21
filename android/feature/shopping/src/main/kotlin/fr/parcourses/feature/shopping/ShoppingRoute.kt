@@ -14,6 +14,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.parcourses.core.dictation.DictationCenter
+import fr.parcourses.core.dictation.rememberScreenDictation
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -28,6 +30,7 @@ fun ShoppingRoute(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onFinished: (ShoppingSummary) -> Unit = {},
+    dictationCenter: DictationCenter? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
@@ -60,6 +63,7 @@ fun ShoppingRoute(
                 onNotFound = viewModel::markNotFound,
                 onRestore = viewModel::restore,
                 onSubmit = viewModel::submit,
+                onDictated = { viewModel.submit(it).await() },
                 onUndo = viewModel::performUndo,
                 onFinish = viewModel::finish,
                 onDismissError = viewModel::dismissError,
@@ -78,7 +82,8 @@ fun ShoppingRoute(
                 onDismissRecipeTip = viewModel::dismissRecipeTip,
             )
         }
-    ShoppingScreen(state, viewModel.input, actions, modifier)
+    val dictation = rememberScreenDictation(dictationCenter, viewModel.analyzer, viewModel::knownLabels)
+    ShoppingScreen(state, viewModel.input, actions, modifier, dictation = dictation)
 }
 
 /** L'écran reste allumé pendant les courses, et seulement alors. */

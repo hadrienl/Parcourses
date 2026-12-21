@@ -277,6 +277,25 @@ l'arrête aussi.
 - **Faux moteur** `ScriptedTranscription` (Debug seulement), lancé par `PARCOURSES_TEST_DICTATION` : une phrase, ou
   `denied`, `nothing`, `offline`, `unsupported`, `download:<phrase>`.
 
+### 7.3 ter Lot 4 (Android) : choix de réalisation
+
+- **Module `:core:dictation`**, commun à l'écran Liste et au mode courses : moteur, modèle, panneau, manifeste
+  (`RECORD_AUDIO`, `<queries>`, micro facultatif). Mêmes noms, états, textes et délais que le lot 3.
+- **Moteur** : `DeviceTranscription`. `SpeechRecognizer.createOnDeviceSpeechRecognizer` seulement, jamais
+  `createSpeechRecognizer`, qui peut passer par un service en ligne. Le service s'arrête après une courte pause : l'app
+  relance l'écoute et ajoute les phrases, séparées par une virgule, jusqu'aux 2 s de silence.
+- **Repli** : la dictée du système (`RecognizerIntent`), sans autorisation du micro pour l'app. C'est cette app-là qui
+  écoute, selon ses propres règles ; Parcourses n'en reçoit que le texte, qui passe par la même relecture. Les libellés
+  de la liste ne lui sont pas transmis. Il reste proposé si le téléchargement du français échoue.
+- **« Ajouter » prend la place de « Terminé »** : il ne répond qu'après 0,5 s, pour qu'un double toucher ne valide rien.
+- **Micro déjà refusé une fois** : le panneau dit à quoi il sert avant de redemander. Refus définitif : réglages.
+- **Panneau non modal**, contre `ModalBottomSheet` au §3.3 : la liste derrière doit rester utilisable (maquette #262).
+  Retour, glisser vers le bas et « Annuler » n'ajoutent rien ; une autre feuille, une erreur, la lecture seule ou la fin
+  des courses le ferment. Une rotation garde l'écoute ; passer à une autre app l'arrête, la relecture
+  attend, et le micro ne s'ouvre jamais derrière une autre app.
+- **Écart avec iOS, TalkBack** : le volet est annoncé et lu en premier, mais « Terminé » ne prend pas le focus seul (§7.3).
+- **Écart avec iOS en mode courses** : le « + » y est déjà dans le champ, le micro le remplace donc exactement.
+
 ### 7.4 Maquette
 
 À produire par `product-designer` au premier lot UI (panneau d'écoute et de relecture, deux plateformes), après
