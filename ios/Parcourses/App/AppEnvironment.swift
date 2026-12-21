@@ -348,12 +348,29 @@ struct AnalyzedEntry: Equatable {
 struct EntryAnalyzer {
   private let parser: QuickEntryParser
   private let classifier: CategoryClassifier
+  private let splitter: SpokenEntrySplitter
   /// Normaliseur du classifieur, pour comparer des libellés avec les mêmes règles.
   var normalizer: LabelNormalizer { classifier.normalizer }
 
   init() throws {
     parser = try QuickEntryParser()
     classifier = try CategoryClassifier()
+    splitter = try SpokenEntrySplitter(classifier: classifier)
+  }
+
+  /// Phrase dictée (#166) → saisies analysées, dans l'ordre dit, chacune lue comme une saisie au clavier. Les libellés
+  /// connus (liste, historique) ne sont jamais coupés sur « et ». Chaque saisie est coupée aux limites du serveur
+  /// (`list_items` : libellé de 200 points de code, quantité de 50) : 30 s de parole sans séparateur reconnu donnent
+  /// sinon un libellé que le serveur refuserait pour toujours (23514).
+  func analyze(spoken text: String, knownLabels: [String]) -> [AnalyzedEntry] {
+    splitter.split(text, knownLabels: knownLabels)
+      .map { analyze(ItemEdit.cut($0)) }
+      .filter { !$0.label.isEmpty }
+      .map { entry in
+        AnalyzedEntry(
+          quantity: entry.quantity.flatMap(ItemQuantity.quantityInput), label: entry.label,
+          normalizedName: entry.normalizedName, categoryId: entry.categoryId, organic: entry.organic)
+      }
   }
 
   func analyze(_ raw: String) -> AnalyzedEntry {

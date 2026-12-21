@@ -13,6 +13,7 @@
 <body>
   <!-- Politique de confidentialité (#87, lot 87.8). Texte validé par l'éditeur le 16 novembre 2026.
        Menus et accès des assistants IA (#158) ajoutés le 8 décembre 2026, à valider par l'éditeur.
+       Dictée des articles (#166) ajoutée le 18 décembre 2026, à valider par l'éditeur.
        Source des faits : docs/play-data-safety.md, docs/data-model.md, docs/weekly-menus.md. -->
   <main class="doc">
     <div class="top">
@@ -20,7 +21,7 @@
       <a href="/">Accueil</a>
     </div>
     <h1>Politique de confidentialité</h1>
-    <p class="note">Version du 8 décembre 2026.</p>
+    <p class="note">Version du 18 décembre 2026.</p>
 
     <p>Parcourses est une app de liste de courses qui range la liste dans l'ordre des rayons du magasin. Cet ordre est appris à partir des courses de tous. L'app tient aussi des calendriers de menus, d'où elle tire les listes de courses. Cette page dit ce que l'app enregistre, pourquoi, combien de temps, et comment le supprimer.</p>
 
@@ -69,6 +70,9 @@
       <li><strong>sur Android</strong>, par Play Integrity de Google : les services Google Play envoient à Google des informations sur l'app (nom, version, certificat de signature, licence Google Play) et sur l'appareil (attestation de son intégrité). Google nous renvoie un verdict chiffré, que nous lui faisons déchiffrer.</li>
     </ul>
     <p>Nous vérifions la preuve, puis ne gardons que sa date et le système. Ni la clé, ni le jeton, ni le verdict ne sont conservés. Apple et Google traitent ces informations selon leurs propres règles ; Google indique ne pas les partager et interdit de s'en servir pour suivre une personne ou un appareil. Si la preuve n'est pas possible (appareil sans services Google, par exemple), rien ne vous est demandé et l'app fonctionne normalement.</p>
+
+    <h2>La dictée des articles</h2>
+    <p>Sur iPhone, le bouton micro des listes vous laisse dire vos articles d'une traite (« du lait, trois yaourts et du pain »). Le micro ne s'ouvre que quand vous touchez ce bouton, et se ferme à la fin de la phrase. Votre voix est transformée en texte sur le téléphone même, par la reconnaissance vocale d'Apple intégrée au système : l'audio n'est ni envoyé, ni enregistré. Le texte obtenu vous est montré sous forme d'articles, que vous pouvez corriger ou retirer ; seuls les articles que vous ajoutez sont enregistrés, comme ceux que vous tapez.</p>
 
     <h2>Le plan commun des rayons</h2>
     <p>Les visites de tous sont combinées en un plan de chaque magasin : quels rayons se suivent, et dans quel ordre. Ce plan ne contient aucun identifiant de personne. Les dates y sont arrondies au jour, et le plan d'un magasin n'est montré à tous qu'une fois que deux personnes au moins y ont contribué. Quand vous supprimez votre compte, votre contribution à ce plan reste, puisqu'elle n'est plus rattachée à vous.</p>

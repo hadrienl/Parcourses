@@ -339,7 +339,9 @@ Deno.serve(async (req) => {
             });
             return await res.json();
           },
-          (ids) => service("resolve", { ...ctx, ids }),
+          // client (null pour l’app) : une photo de favori n’est rattachée que si l’appelant peut lire les
+          // favoris (#235). Absent, rien n’est rattaché.
+          (ids) => service("resolve", { ...ctx, client, ids }),
         );
         if (!prepared) {
           await service("prepared", { ...ctx, prepared: { recipe, warnings } });

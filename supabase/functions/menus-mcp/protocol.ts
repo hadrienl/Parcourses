@@ -19,6 +19,7 @@ const servings = {
 // renvoyés sous `warnings` viennent de menus.recipe_warnings, en base.
 export const serverInstructions = [
   "Parcourses planifie des repas et en tire une liste de courses.",
+  "Favoris (#235) : avant de proposer une recette ou un menu, appelez recipe_favorites_list (un résumé par favori), puis recipe_favorite_get pour la recette complète de ceux que vous retenez. Privilégiez les favoris compatibles avec tous les critères demandés (allergies, exclusions, durée, saison). Les critères de la demande priment toujours : si aucun favori ne convient, ou si l'accès aux favoris est refusé (favorites_access_denied), proposez d'autres recettes sans insister. Pour planifier un favori, passez sa recette telle quelle à calendar_entry_create, photos comprises, et ses parts dans servings sauf demande contraire. Un favori est privé : si le calendrier visé a shared à true dans calendars_list, demandez d'abord l'accord de l'utilisateur.",
   "Recettes : composez-les pour une personne ; les parts se règlent dans l'entrée, avec servings. Ne confondez pas les unités. Écrivez dans la langue de l'utilisateur.",
   "Parts : servings est le nombre de parts du repas. Prenez le nombre dit par l'utilisateur ; sinon, si la recette vient d'une source qui l'indique (recipeYield, « pour 4 personnes »), reprenez-le dans servings. Dans les deux cas, divisez les quantités de la source par le nombre de parts de la source, et gardez recipeYield à 1 portion : source pour 4 avec 500 g de riz basmati → servings 4, « riz basmati » 125 GRM. Pour une fourchette (« 4 à 6 »), prenez le plus petit nombre et dites-le. Un rendement qui ne compte pas des personnes (« 1 gâteau », « 24 biscuits ») n'est pas un nombre de parts. Si rien ne donne le nombre de parts, laissez servings à null, sans deviner ni mettre 1 : l'app affiche « Parts à préciser » et les quantités pour une personne, mais les courses de la période ne peuvent pas être générées. Dites-le à l'utilisateur, demandez-lui le nombre, puis renseignez servings avec calendar_entry_update.",
   "Ingrédients : la liste de courses reprend chaque nom tel quel, et on la lit en magasin sans la recette. Nommez le produit tel qu'on l'achète : espèce, morceau ou coupe, forme, variété, conditionnement. Bon : « bœuf haché 5 % MG », « blanc de poulet », « tomates concassées en conserve », « crème fraîche épaisse », « riz basmati », « parmesan râpé ». Mauvais : « bœuf », « poulet », « tomates », « crème », « fromage », « riz ». La préparation (émincé, en dés, fondu) va dans les étapes, pas dans le nom : « oignon jaune », pas « oignon émincé ». Un produit par ligne : pas « sel et poivre », pas « beurre ou huile ». Même produit, même nom d'une recette à l'autre : relisez la période avec calendar_entries_list avant d'écrire.",
@@ -174,7 +175,7 @@ const mutation = { ...calendar, request_id: uuid };
 const tools = [
   [
     "calendars_list",
-    "Lister les calendriers explicitement autorisés.",
+    "Lister les calendriers explicitement autorisés. shared vaut true si d'autres personnes voient le calendrier.",
     {},
     [],
     "calendars_list",
@@ -186,6 +187,22 @@ const tools = [
     { ...calendar, start_date: date, end_date: date },
     ["calendar_id", "start_date", "end_date"],
     "entries_list",
+    true,
+  ],
+  [
+    "recipe_favorites_list",
+    "Lister les recettes favorites du compte, de la plus récente à la plus ancienne : id, nom, totalTime, parts, noms des ingrédients et présence d'une photo. Indépendant des calendriers. Exige que l'utilisateur ait autorisé la lecture des favoris pour cet agent ; sinon favorites_access_denied.",
+    {},
+    [],
+    "favorites_list",
+    true,
+  ],
+  [
+    "recipe_favorite_get",
+    "Lire la recette complète d'un favori (copie privée), ses parts et sa date d'enregistrement.",
+    { id: uuid },
+    ["id"],
+    "favorite_get",
     true,
   ],
   [
@@ -283,6 +300,8 @@ export const toolMeta: Record<
     title: "Lire les menus d'une période",
     destructive: false,
   },
+  recipe_favorites_list: { title: "Lire mes favoris", destructive: false },
+  recipe_favorite_get: { title: "Lire un favori", destructive: false },
   calendar_entry_get: { title: "Lire une recette", destructive: false },
   calendar_entry_create: { title: "Ajouter un plat", destructive: false },
   calendar_entry_update: { title: "Modifier un plat", destructive: true },

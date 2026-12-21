@@ -1,9 +1,11 @@
 package fr.parcourses.core.categorizer
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -71,8 +73,8 @@ class ItemQuantityVectorTest {
         case: JsonObject,
     ): String? {
         val input = case.getValue("input").jsonObject
-        val want = case.getValue("expected").stringOrNull()
-        val got =
+        val want = case.getValue("expected")
+        val result: Any? =
             when (function) {
                 "stepQuantity" -> {
                     ItemQuantity.stepQuantity(input.string("quantity"), input.getValue("delta").jsonPrimitive.int)
@@ -95,32 +97,55 @@ class ItemQuantityVectorTest {
                     entryMergeTarget(input)
                 }
 
+                "entryMergeTargets" -> {
+                    entryMergeTargets(input)
+                }
+
                 else -> {
                     return "$fileName : fonction inconnue $function"
                 }
             }
+        val got = json(result)
         val name = case.getValue("name").jsonPrimitive.content
         return if (got == want) null else "$fileName « $name » : attendu $want, obtenu $got"
     }
 
     private fun entryMergeTarget(input: JsonObject): String? {
         val entry = input.getValue("entry").jsonObject
-        val items =
-            input.getValue("items").jsonArray.map {
-                val item = it.jsonObject
-                QuantityItem(
-                    id = item.getValue("id").jsonPrimitive.content,
-                    label = item.getValue("label").jsonPrimitive.content,
-                    quantity = item.string("quantity"),
-                    checked = item.getValue("checked").jsonPrimitive.boolean,
-                )
-            }
         return ItemQuantity.entryMergeTarget(
             QuantityEntry(entry.getValue("label").jsonPrimitive.content, entry.string("quantity")),
-            items,
+            items(input),
             normalizer,
         )
     }
+
+    private fun entryMergeTargets(input: JsonObject): List<String?> {
+        val entries =
+            input.getValue("entries").jsonArray.map {
+                val entry = it.jsonObject
+                QuantityEntry(entry.getValue("label").jsonPrimitive.content, entry.string("quantity"))
+            }
+        return ItemQuantity.entryMergeTargets(entries, items(input), normalizer)
+    }
+
+    private fun items(input: JsonObject): List<QuantityItem> =
+        input.getValue("items").jsonArray.map {
+            val item = it.jsonObject
+            QuantityItem(
+                id = item.getValue("id").jsonPrimitive.content,
+                label = item.getValue("label").jsonPrimitive.content,
+                quantity = item.string("quantity"),
+                checked = item.getValue("checked").jsonPrimitive.boolean,
+            )
+        }
+
+    /** Résultat vu comme l'attendu d'un vecteur : texte, `null` ou liste. */
+    private fun json(value: Any?): JsonElement =
+        when (value) {
+            null -> JsonNull
+            is List<*> -> JsonArray(value.map(::json))
+            else -> JsonPrimitive(value.toString())
+        }
 
     private fun JsonObject.string(key: String): String? = getValue(key).stringOrNull()
 
@@ -128,6 +153,13 @@ class ItemQuantityVectorTest {
 
     private companion object {
         val KNOWN_FUNCTIONS =
-            setOf("stepQuantity", "setQuantityUnit", "quantityUnit", "quantityInput", "entryMergeTarget")
+            setOf(
+                "stepQuantity",
+                "setQuantityUnit",
+                "quantityUnit",
+                "quantityInput",
+                "entryMergeTarget",
+                "entryMergeTargets",
+            )
     }
 }

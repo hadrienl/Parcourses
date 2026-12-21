@@ -184,6 +184,54 @@ final class ListDetailModel {
       categoryId: entry.categoryId)
   }
 
+  /// Articles dictés et relus (#166, §6.2) : chacun suit la règle d'une saisie au clavier, mais les saisies d'une même
+  /// phrase ne fusionnent jamais entre elles, et un article présent avant la phrase ne sert de cible qu'une fois
+  /// (`ItemQuantity.entryMergeTargets`, vecteurs `quantity/006`). La saisie en cours au clavier n'est pas touchée.
+  /// Rend l'effet de chaque saisie écrite, dans l'ordre.
+  @discardableResult func submit(entries: [AnalyzedEntry]) -> [EntryOutcome] {
+    guard access.capabilities.canEditItems, !entries.isEmpty,
+      let items = attempt({ try lists.items(listId: listId) })
+    else { return [] }
+    let targets = ItemQuantity.entryMergeTargets(
+      entries: entries.map { ($0.label, $0.quantity) }, items: items.map(\.mergeCandidate),
+      normalizer: analyzer.normalizer)
+    var outcomes: [EntryOutcome] = []
+    let date = now()
+    for (entry, targetId) in zip(entries, targets) {
+      if let targetId, let target = items.first(where: { $0.id == targetId }) {
+        let written: Void? = attempt {
+          try lists.updateItem(
+            itemId: target.id, label: target.label, normalizedName: target.normalizedName,
+            categoryId: target.categoryId, quantity: entry.quantity, at: date)
+        }
+        if written != nil { outcomes.append(.updated(target.id)) }
+      } else {
+        let added = attempt {
+          try lists.addItem(
+            listId: listId, label: entry.label, normalizedName: entry.normalizedName, quantity: entry.quantity,
+            productId: nil, categoryId: entry.categoryId, at: date
+          ).id
+        }
+        if let added { outcomes.append(.added(added)) }
+      }
+    }
+    reloadItems()
+    rebuildIndex()
+    return outcomes
+  }
+
+  /// Analyseur de saisie, pour la dictée (#166).
+  var entryAnalyzer: EntryAnalyzer { analyzer }
+
+  /// Libellés que la dictée ne coupe jamais sur « et » (#166, §6.1 règle 2) : articles de la liste et historique des
+  /// listes, qui nourrit les suggestions.
+  var knownLabels: [String] {
+    let current = (try? lists.items(listId: listId)) ?? []
+    let history = (try? lists.itemHistory()) ?? []
+    var seen = Set<String>()
+    return (current + history).map(\.label).filter { seen.insert($0).inserted }
+  }
+
   /// Ajoute une proposition en gardant la quantité déjà tapée.
   @discardableResult func add(_ suggestion: ItemSuggestion) -> EntryOutcome? {
     let entry = analyzer.analyze(input)
@@ -262,12 +310,16 @@ final class ListDetailModel {
   }
 
   @discardableResult private func perform(_ work: () throws -> Void) -> Bool {
+    attempt(work) != nil
+  }
+
+  /// Variante qui rend la valeur produite ; `nil` après une erreur, affichée.
+  private func attempt<T>(_ work: () throws -> T) -> T? {
     do {
-      try work()
-      return true
+      return try work()
     } catch {
       errorMessage = "L'opération a échoué : \(error.localizedDescription)"
-      return false
+      return nil
     }
   }
 }

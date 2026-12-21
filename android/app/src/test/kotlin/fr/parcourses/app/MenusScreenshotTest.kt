@@ -5,11 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -98,12 +95,10 @@ class MenusScreenshotTest {
             calendarId = null,
         )
 
-    /** [scrollTo] : texte à faire défiler jusqu'à l'écran avant la capture. */
     private fun capture(
         name: String,
         dark: Boolean = false,
         fontScale: Float = 1f,
-        scrollTo: String? = null,
         content: @Composable () -> Unit,
     ) {
         val context = ApplicationProvider.getApplicationContext<Application>()
@@ -116,7 +111,6 @@ class MenusScreenshotTest {
             }
         }
         rule.mainClock.advanceTimeBy(SETTLE_MS)
-        scrollTo?.let { rule.onNodeWithTag("menusWeek").performScrollToNode(hasText(it)) }
         rule.onRoot().captureRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
     }
 
@@ -165,20 +159,6 @@ class MenusScreenshotTest {
     @Test
     @Config(qualifiers = "w360dp-h780dp-xxhdpi")
     fun weekNarrow() = capture("menus-week-360", content = view)
-
-    @Test
-    fun shoppingLight() = capture("menus-shopping-light", scrollTo = "Achats terminés", content = view)
-
-    @Test
-    fun shoppingDark() = capture("menus-shopping-dark", dark = true, scrollTo = "Achats terminés", content = view)
-
-    @Test
-    fun shoppingLarge() =
-        capture("menus-shopping-200", fontScale = 2f, scrollTo = "Déclarer les achats terminés", content = view)
-
-    @Test
-    @Config(qualifiers = "w360dp-h780dp-xxhdpi")
-    fun shoppingNarrow() = capture("menus-shopping-360", scrollTo = "Achats terminés", content = view)
 
     @Test
     fun dayLight() = capture("menu-day-light", content = day)

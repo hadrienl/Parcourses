@@ -31,7 +31,6 @@ struct MenusView: View {
   @State private var generatedList: UUID?
   @State private var start = Date.now
   @State private var end = Date.now
-  @State private var completing: MenuBatch?
   @State private var agents = false
   @State private var members: [[String: String]] = []
 
@@ -104,22 +103,6 @@ struct MenusView: View {
         }
       ) { periodSheet }
       .sheet(isPresented: $agents) { AgentsSheet(model: model) { agents = false } }
-      .confirmationDialog(
-        "Confirmer que les ingrédients sont disponibles ?",
-        isPresented: Binding(get: { completing != nil }, set: { if !$0 { completing = nil } })
-      ) {
-        if let batch = completing {
-          Button("Oui, les achats sont terminés") {
-            completing = nil
-            Task { _ = await model.perform("shopping_complete", ["id": batch.id.uuidString, "confirm_missing": true]) }
-          }
-        }
-        Button("Annuler", role: .cancel) { completing = nil }
-      } message: {
-        Text(
-          "Les plats concernés seront prêts à cuisiner. Confirmez uniquement si les ingrédients sont disponibles, même si certaines lignes ne sont pas cochées."
-        )
-      }
     }
     .tint(Kitchen.accent)
     // Sur la pile entière, et non sur la semaine : ouverte d'emblée sur une vue jour (depuis l'accueil), la semaine
@@ -165,7 +148,6 @@ struct MenusView: View {
         if showsPast { ForEach(past) { daySection($0) } }
       }
       ForEach(days.filter { !past.contains($0) }) { daySection($0) }
-      batches
     } else if !model.busy {
       MenusEmptyState(onCreate: { creating = true }, onAgents: { agents = true })
     }
@@ -339,7 +321,7 @@ struct MenusView: View {
     return parts.joined(separator: ", ")
   }
 
-  // MARK: - Invitations et courses préparées
+  // MARK: - Invitations
 
   private var invitations: some View {
     VStack(alignment: .leading, spacing: Space.xs) {
@@ -365,38 +347,6 @@ struct MenusView: View {
       }
     }
     .padding(.top, Space.xs)
-  }
-
-  @ViewBuilder private var batches: some View {
-    let batches = model.snapshot.batches.filter { $0.calendarId == model.selected }
-    if !batches.isEmpty {
-      HomeSectionTitle(title: "Courses préparées")
-        .padding(.top, Space.s)
-      ForEach(batches) { batch in
-        VStack(alignment: .leading, spacing: Space.xs) {
-          Text(MenuWeek.period(start: batch.startDate, end: batch.endDate))
-            .font(Kitchen.Font.dishName)
-            .foregroundStyle(Kitchen.ink)
-          if batch.completedAt != nil {
-            Label("Achats terminés", systemImage: "checkmark.circle")
-              .font(Kitchen.Font.meta)
-              .foregroundStyle(Kitchen.herb)
-          }
-          twoButtons {
-            if let id = batch.listId {
-              Button("Ouvrir la liste") { navigation.openList(id) }
-                .kitchenButton(.tonal)
-            }
-            if batch.completedAt == nil, model.canWrite, batch.listId != nil {
-              Button("Déclarer les achats terminés") { completing = batch }
-                .kitchenButton(.tonal)
-            }
-          }
-        }
-        .padding(.vertical, Space.s)
-        .kitchenCard()
-      }
-    }
   }
 
   /// Deux boutons côte à côte, l'un sous l'autre aux tailles d'accessibilité.
