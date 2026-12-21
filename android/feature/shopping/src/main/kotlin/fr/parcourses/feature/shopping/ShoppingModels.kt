@@ -143,7 +143,7 @@ data class ShoppingUiState(
     val knowledge: RouteKnowledge = RouteKnowledge.NoStore,
     val undo: ShoppingUndo? = null,
     /** Article tout juste ajouté, à repérer un court instant. */
-    val highlightedItemId: String? = null,
+    val highlightedItemIds: Set<String> = emptySet(),
     /** Visite terminée d'office après 45 min : il ne reste qu'à décider des articles restants. */
     val expired: Boolean = false,
     val summary: ShoppingSummary? = null,

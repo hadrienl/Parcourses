@@ -46,6 +46,7 @@ Ces données ne sont pas de la collecte au sens de Play.
 - **Télémétrie** : aucune. Pas de Crashlytics, pas de SDK d'analyse ni de publicité (#10 §16 : « rien au MVP »).
 - **Identifiants d'appareil** : aucun. Ni Android ID, ni identifiant publicitaire, ni identifiant d'installation Firebase.
 - **Sans configuration Supabase** (build sans URL), l'app est entièrement locale et rien ne part.
+- **Voix** (#166) : l'audio n'est ni envoyé ni enregistré par Parcourses. Android 13 et plus : reconnaissance sur l'appareil (`SpeechRecognizer.createOnDeviceSpeechRecognizer`). Sinon, la dictée du système (`RecognizerIntent`) enregistre dans sa propre fenêtre, selon les règles de son éditeur ; l'app n'en reçoit que le texte et ne lui transmet aucun libellé. Seuls les articles relus et ajoutés sont synchronisés, comme ceux tapés au clavier.
 - **Contacts** (#87) : jamais lus. L'adresse d'une personne invitée est saisie à la main.
 - **Signaux temps réel** (#87) : le serveur prévient les membres d'une liste qu'elle a changé, par un canal privé par
   compte. Le signal ne porte que l'identifiant de la liste et le type de changement, jamais de libellé. L'app relit
@@ -203,6 +204,16 @@ Deux points à valider :
 
 Proposition : ne déclarer **aucun type de donnée nouveau**. Ce que garde Parcourses, la plateforme et la date d'une attestation, est un attribut du compte, pas un type de la liste de Google. Il faut en revanche ajouter la finalité **« Prévention des fraudes, sécurité et conformité »** à « ID utilisateur » (§4.2). Les signaux de Play Integrity sont collectés par Google Play services selon les conditions de Google, qui ne les partage pas ; l'app ne les voit pas. La page `/confidentialite/` le dit. À valider par l'utilisateur au moment de remplir la Play Console.
 
+### 5.8 Dictée des articles (#166)
+
+Rien n'est encore déclaré dans la Play Console. À faire par l'éditeur avant la publication d'une version avec la dictée :
+
+1. **Audio** : ne pas déclarer « Enregistrements vocaux ou sonores ». L'app ne transmet pas l'audio (§2). À confirmer pour le repli `RecognizerIntent`, où une autre app écoute à la demande de la personne.
+2. **Autorisation `RECORD_AUDIO`** : la fiche doit dire à quoi sert le micro (« dicter ses articles, au toucher du bouton »).
+3. **Politique de confidentialité** : la section « La dictée des articles » de `/confidentialite/` ne parle que de l'iPhone. Elle est publiée dès la fusion sur `main` ; le texte ci-dessous est donc proposé, pas publié. À ajouter après validation :
+
+   > Sur Android, votre voix est transformée en texte sur le téléphone même quand il sait reconnaître le français (Android 13 et plus) : l'audio n'est ni envoyé, ni enregistré. Sinon, le bouton ouvre la dictée du téléphone, fournie par une autre app (Google le plus souvent), qui traite votre voix selon ses propres règles ; Parcourses n'en reçoit que le texte.
+
 ## 6. Points à revoir si le code change
 
 - Ajouter Crashlytics, un SDK d'analyse ou de publicité : nouvelles déclarations (« Informations et performances de l'application », « Analyse »).
@@ -210,6 +221,7 @@ Proposition : ne déclarer **aucun type de donnée nouveau**. Ce que garde Parco
 - ~~Ajouter les listes partagées~~ : fait (#87, §3, §4.2 et §5.6).
 - Ajouter les notifications push (hors #87) : jeton d'appareil, nouvelle déclaration.
 - Play Integrity (#137) : activer les `environmentDetails` (activité des apps, Play Protect), exiger la licence ou garder le verdict changerait §3 et §5.7.
+- Dictée (#166) : utiliser `SpeechRecognizer.createSpeechRecognizer` ou un service en ligne ferait sortir l'audio de l'appareil ; §2, §5.8 et la page `/confidentialite/` seraient à refaire.
 - Changer de prestataire d'e-mail (Resend) : mettre à jour §3 et la page `/confidentialite/`.
 - Ajouter le géorepérage (`ACCESS_BACKGROUND_LOCATION`) : la position n'est plus ponctuelle, déclaration et justification Play à refaire.
 - Journaliser les requêtes HTTP : les coordonnées ne seraient plus éphémères. `install(Logging)` reste interdit dans `:core:network`.

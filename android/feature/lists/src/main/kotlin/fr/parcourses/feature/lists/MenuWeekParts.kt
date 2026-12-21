@@ -56,7 +56,6 @@ import fr.parcourses.core.designsystem.KitchenKicker
 import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.kitchenCard
-import fr.parcourses.core.model.MenuBatch
 import fr.parcourses.core.model.MenuInvitation
 import java.time.LocalDate
 
@@ -279,41 +278,6 @@ internal fun MenuInvitationCard(
         KitchenButtonRow {
             KitchenButton("Accepter", onAccept, enabled = enabled)
             KitchenButton("Refuser", onDecline, kind = KitchenButtonKind.Tonal, enabled = enabled)
-        }
-    }
-}
-
-/** Courses préparées : période, « Achats terminés » ou les deux actions. */
-@Composable
-internal fun MenuBatchCard(
-    batch: MenuBatch,
-    canComplete: Boolean,
-    enabled: Boolean,
-    onOpenList: (String) -> Unit,
-    onComplete: () -> Unit,
-) {
-    val colors = Kitchen.colors
-    MenuCard(MenuWeek.period(batch.startDate, batch.endDate)) {
-        if (batch.completedAt != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(Icons.Filled.Check, contentDescription = null, tint = colors.herb, modifier = Modifier.size(20.dp))
-                Text("Achats terminés", style = Kitchen.Type.meta, color = colors.herb)
-            }
-        }
-        val listId = batch.listId ?: return@MenuCard
-        KitchenButtonRow {
-            KitchenButton("Ouvrir la liste", { onOpenList(listId) }, kind = KitchenButtonKind.Tonal)
-            if (batch.completedAt == null && canComplete) {
-                KitchenButton(
-                    "Déclarer les achats terminés",
-                    onComplete,
-                    kind = KitchenButtonKind.Tonal,
-                    enabled = enabled,
-                )
-            }
         }
     }
 }

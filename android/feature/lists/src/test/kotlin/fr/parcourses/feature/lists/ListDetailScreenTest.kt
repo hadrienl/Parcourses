@@ -16,10 +16,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,6 +87,29 @@ class ListDetailScreenTest : ListsTest() {
         rule.onNodeWithText("Crèmerie, œufs, ultra-frais").assertExists()
         rule.onNodeWithText("laits demi-écrémé").assertExists()
         rule.onNodeWithText("2").assertExists()
+    }
+
+    /** Le vrai ticket, avec les lignes balayables et leurs photos, défile encore derrière sa barre et son dock. */
+    @Test
+    fun theLongListScrollsUnderTheChromeAndClearsTheDockAtTheEnd() {
+        val rows = List(30) { milk.copy(id = "item$it", label = "lait $it") }
+        show(
+            ListDetailUiState(
+                name = "Semaine",
+                sections = listOf(ItemSection("dairy", "Crèmerie", rows)),
+                isLoaded = true,
+            ),
+            withShopping = true,
+        )
+        val list = rule.onNodeWithTag(TAG_ITEMS)
+        val title = rule.onNodeWithText("Semaine").fetchSemanticsNode().boundsInRoot
+        val dock = rule.onNodeWithTag(TAG_QUICK_ENTRY).fetchSemanticsNode().boundsInRoot
+        val viewport = list.fetchSemanticsNode().boundsInRoot
+        assertTrue(viewport.top < title.top)
+        assertTrue(viewport.bottom > dock.bottom)
+        list.performScrollToIndex(32)
+        val last = rule.onNodeWithContentDescription("lait 29, 2").fetchSemanticsNode().boundsInRoot
+        assertTrue(last.bottom <= dock.top)
     }
 
     @Test

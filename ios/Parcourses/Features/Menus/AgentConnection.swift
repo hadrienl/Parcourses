@@ -66,6 +66,21 @@ enum AgentConnection {
       + "\nhttp_headers = { Authorization = " + quoted("Bearer " + token) + " }"
   }
 
+  /// Code court d'une connexion à approuver (#158, lot 2) : 8 caractères Crockford, sans espace ni tiret.
+  static func pairingCode(text: String) -> String? {
+    let code = text.filter { !$0.isWhitespace && $0 != "-" }
+    let upper = String(code.map { $0.isASCII ? Character($0.uppercased()) : $0 })
+    return upper.wholeMatch(of: /[0-9A-HJKMNP-TV-Z]{8}/) == nil ? nil : upper
+  }
+
+  /// Lien du QR ou du bouton « Ouvrir dans Parcourses » : hôte et chemin exacts, secret et code dans le fragment.
+  static func pairingLink(url: String) -> PairingSecret? {
+    let pattern =
+      /(?:https:\/\/parcourses\.hadrien\.eu\/p\/|parcourses:\/\/oauth-pairing)#([A-Za-z0-9_-]{43})\.([0-9A-HJKMNP-TV-Z]{8})/
+    guard let match = url.wholeMatch(of: pattern) else { return nil }
+    return PairingSecret(claimSecret: String(match.1), code: String(match.2))
+  }
+
   /// Encodage strict RFC 3986 : seuls `A–Z a–z 0–9 - . _ ~` restent en clair, octets UTF-8 en `%XX` majuscules.
   static func percentEncode(_ value: String) -> String {
     value.utf8.map { byte in

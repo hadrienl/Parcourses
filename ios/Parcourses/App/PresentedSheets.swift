@@ -12,8 +12,8 @@ import UIKit
     if active { holds.insert(id) } else { holds.remove(id) }
   }
 
-  /// Vrai tant qu'une présentation doit rester : saisie non enregistrée ou secret affiché, alerte sans réponse, feuille non fermable (opération de compte, liste
-  /// retirée pendant les courses) ou animation en cours.
+  /// Vrai tant qu'une présentation doit rester : saisie non enregistrée ou secret affiché, alerte sans réponse, feuille
+  /// non fermable (opération de compte, liste retirée pendant les courses) ou animation en cours.
   static func areLocked(overShopping: Bool) -> Bool {
     guard holds.isEmpty else { return true }
     guard let base = base(overShopping: overShopping), !base.isBeingPresented, !base.isBeingDismissed else {

@@ -399,6 +399,10 @@ enabled = false
 # domain = "example.clerk.accounts.dev"
 
 # OAuth server configuration
+# #158, lot 2 : la page /oauth/ appelle sans session ; l'app est vérifiée par la fonction auprès d'Auth.
+[functions.oauth-pairing]
+verify_jwt = false
+
 [auth.oauth_server]
 # #158 : OAuth des clients MCP
 enabled = true

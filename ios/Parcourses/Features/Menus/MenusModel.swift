@@ -193,14 +193,15 @@ nonisolated struct MenuSnapshot: Codable {
   private var account: UUID?
   /// Compte dont l'instantané est affiché (cache compris).
   var accountId: UUID? { account }
-  private let synchronize: () async -> Void
+  private let prepareList: @MainActor (UUID) async -> Bool
   @ObservationIgnored private let defaults: UserDefaults
   init(
-    gateway: (any RemoteGateway)?, defaults: UserDefaults = .standard, synchronize: @escaping () async -> Void = {}
+    gateway: (any RemoteGateway)?, defaults: UserDefaults = .standard,
+    prepareList: @escaping @MainActor (UUID) async -> Bool = { _ in true }
   ) {
     self.gateway = gateway
     self.defaults = defaults
-    self.synchronize = synchronize
+    self.prepareList = prepareList
   }
   var calendar: MenuCalendar? { snapshot.calendars.first { $0.id == selected } }
   var canWrite: Bool { calendar?.role == "owner" || calendar?.role == "editor" }
@@ -348,6 +349,12 @@ nonisolated struct MenuSnapshot: Codable {
     selected = snapshot.calendars.first?.id
   }
 
+  /// Appel à la fonction de jumelage (#158, lot 2) ; les refus sont dans la réponse (`error`).
+  func pairingRequest(_ body: Data) async throws -> Data {
+    guard let gateway else { throw RemoteError.unexpected }
+    return try await gateway.pairingRequest(body)
+  }
+
   /// Lecture des agents, sans écraser l'intention idempotente d'une création de jeton en attente.
   func loadGrants() async -> [[String: Any]]? {
     guard let gateway else { return nil }
@@ -364,16 +371,22 @@ nonisolated struct MenuSnapshot: Codable {
     _ action: String, _ arguments: [String: Any] = [:], reportsError: Bool = true
   ) async -> [String: Any]? {
     guard !busy, gateway != nil else { return nil }
+    if reportsError { error = nil }
     do {
       return try await request(action, arguments)
     } catch {
       if reportsError {
         self.error =
-          "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
+          error is ListNotReady
+          ? "La liste attend sa synchronisation. Réessayez."
+          : "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
       }
       return nil
     }
   }
+
+  /// Liste générée par le serveur, pas encore sur l'appareil.
+  private struct ListNotReady: Error {}
 
   /// Envoie l'action, puis relit les menus. `confirmed` reçoit la réponse du serveur, avant cette relecture et après
   /// elle si elle échoue : l'écran ne garde pas un état que le serveur vient de changer.
@@ -399,12 +412,17 @@ nonisolated struct MenuSnapshot: Codable {
     let response = try await gateway.menusRequest(action: action, arguments: data)
     // Compte quitté pendant l'opération : sa réponse ne touche plus à l'appareil.
     guard !wasPurged(since: marker) else { throw RemoteError.accountChanged }
-    defaults.removeObject(forKey: pendingKey)
     let result = try JSONSerialization.jsonObject(with: response) as? [String: Any]
     if let id = result?["calendar_id"] as? String { selected = UUID(uuidString: id) }
+    if action == "shopping_generate" {
+      // L'intention est gardée tant que la liste n'est pas sur l'appareil : un nouvel essai rend la même liste.
+      guard let value = result?["list_id"] as? String, let id = UUID(uuidString: value), await prepareList(id) else {
+        throw ListNotReady()
+      }
+    }
+    defaults.removeObject(forKey: pendingKey)
     busy = false
     confirmed(result)
-    if action == "shopping_generate" { await synchronize() }
     await load()
     if offline, !wasPurged(since: marker) { confirmed(result) }
     if action == "invite", result?["sent"] as? Bool == false {

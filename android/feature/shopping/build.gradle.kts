@@ -17,6 +17,8 @@ dependencies {
     api(project(":core:model"))
     implementation(project(":core:sorting"))
     implementation(project(":core:designsystem"))
+    // Dictée des articles (#166).
+    implementation(project(":core:dictation"))
     implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

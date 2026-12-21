@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Dictée des articles (#166) : demandée au premier toucher du micro, jamais au lancement. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Modèle français à télécharger : inutile d'essayer sans réseau. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Le micro est facultatif : le clavier reste. Sans cette ligne, RECORD_AUDIO exclurait des appareils sur Play. -->
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+
+    <!-- Visibilité des paquets (Android 11+) : service de reconnaissance, et dictée du système en repli. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+</manifest>

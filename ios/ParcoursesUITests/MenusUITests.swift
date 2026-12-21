@@ -169,6 +169,65 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.buttons["agentsClaudeOpen"].waitForExistence(timeout: 15))
   }
 
+  /// Approbation d'une connexion par le code court (#158, lot 2) : lecture seule précochée, confirmation exigée.
+  @MainActor
+  func testApproveConnectionByCode() {
+    let app = launchWithMenus("token")
+    approveByCode(app, favorites: false)
+    XCTAssertFalse(app.staticTexts["Cet agent peut lire vos recettes favorites."].exists)
+    capture(app, "agents-connexion-approuvee")
+  }
+
+  /// Favoris demandés à l'approbation (#235) : enregistrés ensuite ; un échec laisse la connexion valable et prévient.
+  @MainActor
+  func testApproveConnectionWithFavorites() {
+    var app = launchWithMenus("token")
+    approveByCode(app, favorites: true)
+    XCTAssertTrue(app.staticTexts["Cet agent peut lire vos recettes favorites."].waitForExistence(timeout: 15))
+    app.terminate()
+    app = launch(
+      reset: true,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token",
+        "PARCOURSES_TEST_FAVORITES_FAILURE": "network",
+      ])
+    approveByCode(app, favorites: true)
+    XCTAssertTrue(app.staticTexts["pairingFavoritesFailed"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.staticTexts["pairingResult"].label.hasPrefix("Connexion approuvée"))
+    capture(app, "agents-connexion-favoris-echec")
+  }
+
+  @MainActor
+  private func approveByCode(_ app: XCUIApplication, favorites: Bool) {
+    openTab("Menus", in: app)
+    let actions = app.buttons["Actions du calendrier"]
+    XCTAssertTrue(actions.waitForExistence(timeout: 15))
+    actions.tap()
+    app.buttons["Agents autorisés"].tap()
+    let entry = app.buttons["agentsApprove"]
+    reveal(entry, in: app)
+    entry.tap()
+    let field = app.textFields["pairingCodeField"]
+    XCTAssertTrue(field.waitForExistence(timeout: 15))
+    field.tap()
+    field.typeText("7k3m-9qxz")
+    app.buttons["pairingCodeSubmit"].tap()
+    XCTAssertTrue(app.staticTexts["pairingClient"].waitForExistence(timeout: 15))
+    let approve = app.buttons["pairingApprove"]
+    reveal(approve, in: app)
+    XCTAssertFalse(approve.isEnabled)
+    let reads = app.switches["pairingFavorites"]
+    reveal(reads, in: app)
+    XCTAssertEqual(reads.value as? String, "0", "décochée par défaut")
+    if favorites { reads.switches.firstMatch.tap() }
+    let confirm = app.switches["pairingConfirm"]
+    reveal(confirm, in: app)
+    confirm.switches.firstMatch.tap()
+    XCTAssertTrue(approve.isEnabled)
+    approve.tap()
+    XCTAssertTrue(app.staticTexts["pairingResult"].waitForExistence(timeout: 15))
+  }
+
   @MainActor
   func testCodexPersonalToken() {
     let app = launchWithMenus("token")

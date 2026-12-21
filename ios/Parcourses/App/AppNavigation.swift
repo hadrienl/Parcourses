@@ -32,6 +32,7 @@ struct MenuDayRoute: Hashable {
   var blocksTabChanges = false
   /// Pile de l'onglet Listes.
   var lists: [Route] = []
+  var generatedListConfirmation: UUID?
   /// Pile de l'onglet Menus : vues jour poussées sur la semaine.
   var menus: [MenuDayRoute] = []
   /// Lundi de la semaine affichée par l'onglet Menus.
@@ -68,6 +69,12 @@ struct MenuDayRoute: Hashable {
     if lists != [.list(id)] { lists = [.list(id)] }
   }
 
+  func openGeneratedList(_ id: UUID) {
+    guard select(.lists) else { return }
+    openList(id)
+    generatedListConfirmation = id
+  }
+
   /// `onInvitations()` : invitations reçues, dans la pile Listes.
   func openInvitations() {
     guard select(.lists) else { return }
@@ -100,6 +107,7 @@ struct MenuDayRoute: Hashable {
 
   /// Changement d'identifiant d'une liste (synchronisation) : la pile Listes suit.
   func remap(_ remap: IdentifierRemap) {
+    generatedListConfirmation = generatedListConfirmation.map { remap[$0] }
     lists = lists.map { route in
       switch route {
       case .list(let id): .list(remap[id])
@@ -128,5 +136,6 @@ struct MenuDayRoute: Hashable {
   func closeAccountRoutes() {
     closeMenusRoutes()
     lists = []
+    generatedListConfirmation = nil
   }
 }

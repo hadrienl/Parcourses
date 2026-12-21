@@ -5,6 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasContentDescription
@@ -19,8 +21,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -93,6 +97,84 @@ class MenusDialogsTest {
         assertEquals(until.toString(), sent("shopping_generate").text("end_date"))
     }
 
+    @Test
+    fun generatedListOpensOnceAfterTheResponse() {
+        val gate = CompletableDeferred<Unit>()
+        server.gates["shopping_generate"] = gate
+        server.answers["shopping_generate"] = buildJsonObject { put("list_id", "generated") }
+        val state = state().also { it.dialog = "period" }
+        val opened = mutableListOf<String>()
+        rule.setContent { MenuDialogs(state, week, openList = { opened += it }) }
+        rule.onNodeWithTag(TAG_PERIOD_CREATE).performClick()
+        rule.onNodeWithTag(TAG_PERIOD_CREATE).assertIsNotEnabled()
+        rule.onNodeWithText("Annuler").assertIsNotEnabled()
+        gate.complete(Unit)
+        rule.waitUntil(5_000) { opened.isNotEmpty() }
+        assertEquals(listOf("generated"), opened)
+        assertEquals(1, server.requests.count { it.first == "shopping_generate" })
+        assertEquals(null, state.dialog)
+    }
+
+    @Test
+    fun missingGeneratedListKeepsTheDialogAndShowsAnError() {
+        val state = state().also { it.dialog = "period" }
+        val opened = mutableListOf<String>()
+        rule.setContent { MenuDialogs(state, week, openList = { opened += it }) }
+        rule.onNodeWithTag(TAG_PERIOD_CREATE).performClick()
+        rule.waitUntil(5_000) { state.error != null }
+        rule.onNodeWithText(state.error!!).assertExists()
+        assertEquals("period", state.dialog)
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun retryAfterListPreparationFailureReusesTheRequest() {
+        server.answers["shopping_generate"] = buildJsonObject { put("list_id", "generated") }
+        var attempts = 0
+        val state =
+            MenusState(
+                server,
+                ApplicationProvider
+                    .getApplicationContext<Application>()
+                    .getSharedPreferences("menus-dialogs", Context.MODE_PRIVATE),
+                { if (++attempts == 1) error("Synchronisation indisponible") },
+            ).also { it.dialog = "period" }
+        val opened = mutableListOf<String>()
+        rule.setContent { MenuDialogs(state, week, openList = { opened += it }) }
+        rule.onNodeWithTag(TAG_PERIOD_CREATE).performClick()
+        rule.waitUntil(5_000) { state.error != null }
+        val requestId = sent("shopping_generate").text("request_id")
+        rule.onNodeWithTag(TAG_PERIOD_CREATE).performClick()
+        rule.waitUntil(5_000) { opened.isNotEmpty() }
+        assertEquals(requestId, sent("shopping_generate").text("request_id"))
+        assertEquals(listOf("generated"), opened)
+    }
+
+    @Test
+    fun retryAfterCancelledSnapshotReusesTheRequest() =
+        runBlocking {
+            server.answers["shopping_generate"] = buildJsonObject { put("list_id", "generated") }
+            val state = state()
+            state.reload()
+            state.dialog = "period"
+            server.gates["snapshot"] = CompletableDeferred()
+            val from = week.toString()
+            val until = week.plusDays(MENU_WEEK_DAYS).toString()
+            val opened = mutableListOf<String>()
+            val first = launch { state.generateList(from, until) { opened += it } }
+            withTimeout(5_000) {
+                while (server.requests.count { it.first == "snapshot" } < 2) yield()
+            }
+            val requestId = sent("shopping_generate").text("request_id")
+            first.cancelAndJoin()
+            assertEquals("period", state.dialog)
+            assertTrue(opened.isEmpty())
+            server.gates.remove("snapshot")
+            state.generateList(from, until) { opened += it }
+            assertEquals(requestId, sent("shopping_generate").text("request_id"))
+            assertEquals(listOf("generated"), opened)
+        }
+
     /** Rôle choisi comme sur iOS : Éditeur ou Lecteur, chaque bouton porte son nom et son état. */
     @Test
     fun theInvitedRoleIsChosenByName() {
@@ -153,6 +235,7 @@ class MenusDialogsTest {
         val args = sent("token_create")
         assertEquals("90", args.text("days"))
         assertEquals(false, args.rows("calendars").single().flag("writable"))
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Copier le jeton").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Copier le jeton").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Copié").fetchSemanticsNodes().isNotEmpty() }
         val clip =
@@ -259,4 +342,103 @@ class MenusDialogsTest {
                     ),
             ),
         )
+}
+
+/** Approbation d'une connexion (#158, lot 2) : lecture seule précochée, confirmation exigée. */
+@RunWith(AndroidJUnit4::class)
+@Config(application = Application::class)
+class PairingDialogTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val server =
+        MenusServer().apply {
+            answers["calendars_list"] =
+                buildJsonObject {
+                    putJsonArray("calendars") {
+                        add(
+                            buildJsonObject {
+                                put("id", "c1")
+                                put("name", "Maison")
+                                put("role", "owner")
+                            },
+                        )
+                    }
+                }
+        }
+
+    @Test
+    fun approvalNeedsTheConfirmation() {
+        val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+        rule.setContent { PairingDialog(state, "moi@exemple.fr", PairingActions({}, {}, {})) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Claude demande un accès").assertExists()
+        rule.onNodeWithTag("pairingApprove").assertIsNotEnabled()
+        rule.onNodeWithTag("pairingConfirm").performScrollTo().performClick()
+        rule.onNodeWithTag("pairingApprove").assertIsEnabled().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("pairingResult").assertExists()
+        val decision = server.pairingRequests.last()
+        assertEquals("approve", decision.getValue("decision").jsonPrimitive.content)
+        assertEquals(
+            """[{"id":"c1","writable":false}]""",
+            decision.getValue("calendars").toString(),
+        )
+    }
+
+    /** Accord accepté dont la réponse s'est perdue : un refus envoyé ensuite montre l'accord, seul enregistré. */
+    @Test
+    fun theServerDecisionIsShownAfterALostResponse() =
+        runBlocking {
+            val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+            state.claim()
+            server.pairingDecision = null
+            state.decide(approve = true)
+            assertEquals(PairingPhase.Ready, state.phase)
+            server.pairingDecision = "approved"
+            state.decide(approve = false)
+            assertEquals(PairingPhase.Approved, state.phase)
+        }
+
+    @Test
+    fun anUnknownDecisionIsNeverShownAsDone() =
+        runBlocking {
+            val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+            state.claim()
+            server.pairingDecision = "autre"
+            state.decide(approve = true)
+            assertEquals(PairingPhase.Ready, state.phase)
+            assertEquals(PairingState.text(""), state.message)
+        }
+
+    @Test
+    fun withoutASessionTheDialogOffersToSignIn() =
+        runBlocking {
+            server.pairingSignedOut = true
+            val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+            state.claim()
+            assertEquals(PairingPhase.NeedsAccount, state.phase)
+        }
+
+    /** Rotation : le dialogue recomposé avec le même état ne reprend pas la demande déjà décidée. */
+    @Test
+    fun aDecidedRequestIsNotClaimedAgain() {
+        val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+        runBlocking {
+            state.claim()
+            state.decide(approve = true)
+        }
+        val sent = server.pairingRequests.size
+        rule.setContent { PairingDialog(state, "moi@exemple.fr", PairingActions({}, {}, {})) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("pairingResult").assertExists()
+        assertEquals(sent, server.pairingRequests.size)
+    }
+
+    @Test
+    fun onlyASingleCalendarIsPreselected() {
+        assertEquals(mapOf("a" to false), PairingState.initialRights(emptyMap(), listOf("a")))
+        assertEquals(emptyMap<String, Boolean>(), PairingState.initialRights(emptyMap(), listOf("a", "b")))
+        assertEquals(mapOf("b" to true), PairingState.initialRights(mapOf("b" to true, "x" to true), listOf("a", "b")))
+    }
 }

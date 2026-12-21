@@ -37,7 +37,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -54,6 +57,9 @@ import fr.parcourses.core.designsystem.dockFieldColors
 import fr.parcourses.core.designsystem.dockFieldTextStyle
 import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.designsystem.type
+import fr.parcourses.core.dictation.DictateButton
+import fr.parcourses.core.dictation.OpenKeyboardEffect
+import fr.parcourses.core.dictation.ScreenDictation
 
 /**
  * Bas de l'écran, à portée du pouce (#6, B3 Android) : la barre « Annuler » au-dessus, puis la barre flottante de
@@ -65,7 +71,10 @@ internal fun Dock(
     input: TextFieldState,
     actions: ShoppingActions,
     onFinish: () -> Unit,
+    dictation: ScreenDictation? = null,
 ) {
+    val focus = remember { FocusRequester() }
+    dictation?.let { OpenKeyboardEffect(it, focus) }
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(focused) {
         snapshotFlow { input.text.isNotEmpty() }.collect { actions.onEditing(focused) }
@@ -86,7 +95,7 @@ internal fun Dock(
             )
         }
         val field: @Composable (Modifier) -> Unit = { modifier ->
-            EntryField(input, actions, onFocus = { focused = it }, modifier)
+            EntryField(input, actions, onFocus = { focused = it }, dictation, modifier.focusRequester(focus))
         }
         val finish: @Composable (Modifier) -> Unit = { modifier ->
             ExtendedFloatingActionButton(
@@ -119,14 +128,16 @@ internal fun Dock(
     }
 }
 
-/** Ajout en route : le champ dans la barre flottante, et son bouton « Ajouter ». */
+/** Ajout en route : le champ dans la barre flottante, et « Ajouter », ou le micro sur un champ vide (#166). */
 @Composable
 private fun EntryField(
     input: TextFieldState,
     actions: ShoppingActions,
     onFocus: (Boolean) -> Unit,
+    dictation: ScreenDictation?,
     modifier: Modifier,
 ) {
+    val focusManager = LocalFocusManager.current
     // Comme l'écran Liste : seul le passage vide ↔ non vide recompose le bouton, pas chaque frappe (#54).
     val canSubmit by remember(input) { derivedStateOf { input.text.isNotBlank() } }
     DockPill(modifier) {
@@ -142,8 +153,18 @@ private fun EntryField(
             colors = dockFieldColors(),
             modifier = Modifier.weight(1f).onFocusChanged { onFocus(it.isFocused) }.testTag(TAG_ENTRY),
         )
-        IconButton(onClick = actions.onSubmit, enabled = canSubmit) {
-            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.shopping_add))
+        if (dictation?.isAvailable == true && !canSubmit) {
+            DictateButton(
+                onClick = {
+                    // Le clavier se ferme : il cacherait le panneau.
+                    focusManager.clearFocus()
+                    dictation.dictate()
+                },
+            )
+        } else {
+            IconButton(onClick = actions.onSubmit, enabled = canSubmit) {
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.shopping_add))
+            }
         }
     }
 }

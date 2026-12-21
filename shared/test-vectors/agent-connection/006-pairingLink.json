@@ -1,0 +1,84 @@
+{
+  "id": "006-pairingLink",
+  "function": "pairingLink",
+  "description": "Lien d'approbation lu par l'app : hôte et chemin exacts, secret et code dans le fragment.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "QR",
+      "input": {
+        "url": "https://parcourses.hadrien.eu/p/#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_-9.7K3M9QXZ"
+      },
+      "expected": {
+        "claimSecret": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_-9",
+        "code": "7K3M9QXZ"
+      }
+    },
+    {
+      "name": "bouton",
+      "input": {
+        "url": "parcourses://oauth-pairing#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_-9.7K3M9QXZ"
+      },
+      "expected": {
+        "claimSecret": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_-9",
+        "code": "7K3M9QXZ"
+      }
+    },
+    {
+      "name": "autre hôte",
+      "input": {
+        "url": "https://exemple.fr/p/#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_-9.7K3M9QXZ"
+      },
+      "expected": null
+    },
+    {
+      "name": "autre chemin",
+      "input": {
+        "url": "https://parcourses.hadrien.eu/i/#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_-9.7K3M9QXZ"
+      },
+      "expected": null
+    },
+    {
+      "name": "http",
+      "input": {
+        "url": "http://parcourses.hadrien.eu/p/#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_-9.7K3M9QXZ"
+      },
+      "expected": null
+    },
+    {
+      "name": "sans fragment",
+      "input": {
+        "url": "https://parcourses.hadrien.eu/p/"
+      },
+      "expected": null
+    },
+    {
+      "name": "secret court",
+      "input": {
+        "url": "parcourses://oauth-pairing#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_-.7K3M9QXZ"
+      },
+      "expected": null
+    },
+    {
+      "name": "code invalide",
+      "input": {
+        "url": "parcourses://oauth-pairing#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_-9.7K3M9QXI"
+      },
+      "expected": null
+    },
+    {
+      "name": "suite ajoutée",
+      "input": {
+        "url": "parcourses://oauth-pairing#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_-9.7K3M9QXZ&x=1"
+      },
+      "expected": null
+    },
+    {
+      "name": "invitation",
+      "input": {
+        "url": "parcourses://invitation#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_-9"
+      },
+      "expected": null
+    }
+  ]
+}

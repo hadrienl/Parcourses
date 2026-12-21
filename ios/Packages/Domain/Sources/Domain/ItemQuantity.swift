@@ -27,7 +27,7 @@ public enum ItemQuantity {
   }
 
   private static func parse(_ quantity: String) -> Parsed? {
-    let scalars = Array(quantity.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars)
+    let scalars = Array(JavaScriptBlanks.trim(quantity).unicodeScalars)
     var index = 0
     func digits() -> String {
       var out = ""
@@ -48,7 +48,7 @@ public enum ItemQuantity {
       fraction = digits()
     }
     var gap = ""
-    while index < scalars.count, scalars[index].properties.isWhitespace {
+    while index < scalars.count, JavaScriptBlanks.contains(scalars[index]) {
       gap.unicodeScalars.append(scalars[index])
       index += 1
     }
@@ -112,11 +112,14 @@ public enum ItemQuantity {
   /// Quantité du champ libre : blancs de bord retirés, blancs intérieurs réduits à une espace, coupée à 50 points de
   /// code, sans blanc final. Vide : pas de quantité.
   public static func quantityInput(_ text: String) -> String? {
-    let collapsed = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    let collapsed = String(
+      String.UnicodeScalarView(
+        JavaScriptBlanks.trim(text).unicodeScalars.split(whereSeparator: JavaScriptBlanks.contains)
+          .joined(separator: [" "])))
     guard !collapsed.isEmpty else { return nil }
     var cut = ""
     cut.unicodeScalars.append(contentsOf: collapsed.unicodeScalars.prefix(maxLength))
-    while let last = cut.unicodeScalars.last, last.properties.isWhitespace { cut.unicodeScalars.removeLast() }
+    while let last = cut.unicodeScalars.last, JavaScriptBlanks.contains(last) { cut.unicodeScalars.removeLast() }
     return cut
   }
 
@@ -153,9 +156,9 @@ public enum ItemQuantity {
     return unit.isEmpty ? parsed.rest : unitSynonyms[unit] ?? unit
   }
 
-  /// Quantité vide ou faite de blancs : absente.
+  /// Quantité vide ou faite de blancs (ceux de JavaScript) : absente.
   private static func isEmpty(_ quantity: String?) -> Bool {
-    quantity?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true
+    quantity.map { JavaScriptBlanks.trim($0).isEmpty } ?? true
   }
 
   /// Nom de la liste que vise la saisie : le même, accents compris. Saisie sans accent (« creme ») : un nom qui n'en
@@ -181,5 +184,25 @@ public enum ItemQuantity {
     let unit = unitKey(quantity, normalizer)
     let sameUnit = same.first { !isEmpty($0.quantity) && $0.quantity.map { unitKey($0, normalizer) } == unit }
     return (sameUnit ?? same.first { isEmpty($0.quantity) })?.id
+  }
+
+  /// Saisies d'une même phrase dictée (#166, §6.2, règle 1) : chacune suit `entryMergeTarget`, parmi les articles
+  /// présents **avant** la phrase. Un article ne sert de cible qu'une fois, et les saisies ne fusionnent jamais entre
+  /// elles : « un kilo de pommes et trois pommes » ne vise qu'une fois l'article « pommes ». Un article déjà visé compte
+  /// comme coché : son nom sert encore à départager une saisie sans accent (« pâtes », puis « pate » n'est pas « pâté »).
+  public static func entryMergeTargets<ID: Hashable>(
+    entries: [(label: String, quantity: String?)], items: [MergeCandidate<ID>], normalizer: LabelNormalizer
+  ) -> [ID?] {
+    var used = Set<ID>()
+    return entries.map { entry in
+      let available = items.map { item in
+        used.contains(item.id)
+          ? MergeCandidate(id: item.id, label: item.label, quantity: item.quantity, checked: true) : item
+      }
+      let target = entryMergeTarget(
+        label: entry.label, quantity: entry.quantity, items: available, normalizer: normalizer)
+      if let target { used.insert(target) }
+      return target
+    }
   }
 }

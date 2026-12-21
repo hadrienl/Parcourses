@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -23,7 +25,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import fr.parcourses.core.designsystem.DishPhotos
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenButton
 import fr.parcourses.core.designsystem.KitchenButtonKind
@@ -50,6 +52,7 @@ import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.StepPhase
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
+import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.model.MenuEntry
 import fr.parcourses.feature.lists.CookingIngredientRow
 import fr.parcourses.feature.lists.CookingStepRow
@@ -118,20 +121,17 @@ internal fun RecipeCookingView(
         Unit
     }
 
-    Surface(
-        modifier.fillMaxWidth().testTag(TAG_RECIPE_DETAIL),
+    FloatingBarsScaffold(
         color = Kitchen.colors.canvas,
-        contentColor = Kitchen.colors.ink,
-    ) {
-        Column {
-            CookingTopBar(recipe, canRestart = !cooking.progress.isEmpty, restart, close)
-            if (cooking.timersNotify) RecipeTimerNotificationControls(cooking.progress.stepTimers.values)
-            Box(Modifier.weight(1f)) {
-                CookingList(recipe, cooking, kitchen, listState, { toggleStep(it, false) }) {
-                    RecipeEnd(kitchen, restart, close)
-                }
-                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(TicketDimens.spaceM))
+        scroll = listState,
+        modifier = modifier.testTag(TAG_RECIPE_DETAIL),
+        topBar = {
+            Column(Modifier.statusBarsPadding()) {
+                CookingTopBar(recipe, canRestart = !cooking.progress.isEmpty, restart, close)
+                if (cooking.timersNotify) RecipeTimerNotificationControls(cooking.progress.stepTimers.values)
             }
+        },
+        bottomBar = {
             if (!cooking.finished && recipe.steps.isNotEmpty()) {
                 RecipeStepBar(
                     last = cooking.progress.checkedSteps.maxOrNull(),
@@ -139,6 +139,11 @@ internal fun RecipeCookingView(
                     onToggle = { toggleStep(it, true) },
                 )
             }
+        },
+        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(TicketDimens.spaceM)) },
+    ) { bars ->
+        CookingList(recipe, cooking, kitchen, listState, bars, { toggleStep(it, false) }) {
+            RecipeEnd(kitchen, restart, close)
         }
     }
 }
@@ -255,6 +260,7 @@ private fun CookingList(
     cooking: RecipeCooking,
     kitchen: RecipeKitchen,
     listState: LazyListState,
+    bars: PaddingValues,
     toggleStep: (Int) -> Unit,
     end: @Composable () -> Unit,
 ) {
@@ -267,13 +273,9 @@ private fun CookingList(
     val stepsA11y = stringResource(R.string.recipe_steps_heading_a11y, progress.checkedSteps.size, recipe.steps.size)
     val alertsOff = cooking.timersNotify && !stepAlertsEnabled()
     LazyColumn(
+        modifier = Modifier.fillMaxSize(),
         state = listState,
-        contentPadding =
-            PaddingValues(
-                start = TicketDimens.spaceM,
-                end = TicketDimens.spaceM,
-                bottom = TicketDimens.spaceM,
-            ),
+        contentPadding = bars.withMargins(horizontal = TicketDimens.spaceM, bottom = TicketDimens.spaceM),
     ) {
         item(key = "header") {
             val photos = if (kitchen.photosReady) DishPhotos.photos(names) else emptyList()

@@ -52,6 +52,7 @@ import fr.parcourses.core.designsystem.rememberSwipeLanes
 import fr.parcourses.core.designsystem.rememberThreadTrackState
 import fr.parcourses.core.designsystem.threadTrack
 import fr.parcourses.core.designsystem.withMargins
+import fr.parcourses.core.dictation.ScreenDictation
 import fr.parcourses.feature.shopping.recipes.RecipeMenu
 import fr.parcourses.feature.shopping.recipes.recipeMenu
 import kotlinx.coroutines.delay
@@ -69,6 +70,7 @@ fun ShoppingScreen(
     actions: ShoppingActions,
     modifier: Modifier = Modifier,
     announce: ((String) -> Unit)? = rememberAnnouncer(),
+    dictation: ScreenDictation? = null,
 ) {
     ListSurface {
         val summary = state.summary
@@ -78,7 +80,7 @@ fun ShoppingScreen(
         } else {
             // Une seule ligne ouverte par le balayage dans tout l'écran.
             CompositionLocalProvider(LocalShoppingLanes provides rememberSwipeLanes()) {
-                ShoppingContent(state, input, actions, announce, modifier)
+                ShoppingContent(state, input, actions, announce, modifier, dictation)
             }
         }
     }
@@ -92,6 +94,7 @@ internal fun ShoppingContent(
     actions: ShoppingActions,
     announce: ((String) -> Unit)?,
     modifier: Modifier,
+    dictation: ScreenDictation? = null,
 ) {
     var showsRemaining by rememberSaveable { mutableStateOf(false) }
     val reorderText = state.reorder?.let { stringResource(R.string.shopping_reordered, it.next) }
@@ -140,6 +143,7 @@ internal fun ShoppingContent(
                 input = input,
                 actions = actions,
                 onFinish = { onFinishTapped(state, askRemaining = { showsRemaining = true }, actions.onFinish) },
+                dictation = dictation,
             )
         },
     ) { padding ->
@@ -148,6 +152,7 @@ internal fun ShoppingContent(
             ShoppingList(state, actions, list, padding)
         }
     }
+    dictation?.let { ShoppingDictation(it, state, showsRemaining, actions) }
     ShoppingOverlays(state, actions, showsRemaining, onCancelRemaining = { showsRemaining = false })
 }
 
@@ -271,7 +276,7 @@ internal fun ShoppingList(
                 item(key = "recipe-tip", contentType = "tip") { RecipeTip(actions.onDismissRecipeTip) }
             }
             val recipes = RowRecipes(state)
-            toBuy(view, state.highlightedItemId, actions, recipes)
+            toBuy(view, state.highlightedItemIds, actions, recipes)
             notFound(state.notFound, view.reduced, actions, recipes)
             if (state.basket.isNotEmpty()) {
                 item(key = "basket-header", contentType = "basket") {
@@ -301,7 +306,7 @@ private class RowRecipes(
 
 private fun LazyListScope.toBuy(
     view: ThreadView,
-    highlightedItemId: String?,
+    highlightedItemIds: Set<String>,
     actions: ShoppingActions,
     recipes: RowRecipes,
 ) {
@@ -325,7 +330,7 @@ private fun LazyListScope.toBuy(
                         bead = view.bead(index, row),
                         threadKey = stop.key,
                         isNext = index == view.next,
-                        highlighted = highlightedItemId == row.id,
+                        highlighted = row.id in highlightedItemIds,
                     )
                 item(key = stop.key, contentType = "row") {
                     ItemRow(row, look, actions, Modifier.ticketMotion(this, view.reduced), recipes.of(row))

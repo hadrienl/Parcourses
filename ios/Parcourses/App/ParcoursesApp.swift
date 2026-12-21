@@ -13,6 +13,10 @@ struct ParcoursesApp: App {
       false
     #endif
   }()
+  /// Dictée des articles (#166) : un moteur pour l'app, qui survit à une suppression de compte.
+  @State private var dictation = DictationCenter.live()
+  /// Connexion d'agent à approuver (#158, lot 2), hors de l'environnement remis à neuf.
+  @State private var pairing = PairingCenter()
   @Environment(\.scenePhase) private var scenePhase
 
   init() {
@@ -96,10 +100,14 @@ struct ParcoursesApp: App {
         .environment(app.deletion)
         .environment(app.account)
         .environment(app.sharing)
+        .environment(pairing)
+        .environment(dictation)
         // Lien d'invitation par le schéma de l'app (#87 §5) ou lien universel (lot 87.7) : la racine présente la carte.
-        .onOpenURL { url in _ = app.sharing?.open(url: url) }
+        .onOpenURL { url in
+          if !pairing.open(url: url) { _ = app.sharing?.open(url: url) }
+        }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-          _ = app.sharing?.open(userActivity: activity)
+          if !pairing.open(userActivity: activity) { _ = app.sharing?.open(userActivity: activity) }
         }
         .task {
           // Scène déjà active au premier affichage : le canal temps réel peut s'ouvrir. Connectée en arrière-plan, il

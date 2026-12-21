@@ -3,10 +3,13 @@ package fr.parcourses.app
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -16,12 +19,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.TicketDimens
+import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.model.RecipeTimes
 import kotlinx.serialization.json.JsonObject
 import java.text.NumberFormat
@@ -165,16 +171,21 @@ internal fun RecipeDetail(
     highlighted: Set<Int> = emptySet(),
     kitchen: RecipeKitchen = RecipeKitchen(),
     lead: (@Composable () -> Unit)? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
 ) {
     val recipe = remember(entry) { RecipeView(entry) }
     if (mode == RecipeDetailMode.Cooking && store != null) {
         RecipeCookingView(recipe, store, kitchen, close, modifier)
         return
     }
-    Column(modifier.fillMaxWidth().testTag(TAG_RECIPE_DETAIL)) {
-        ShoppingRecipeHeader(recipe, close)
-        HorizontalDivider()
-        ShoppingRecipeList(recipe, highlighted, lead)
+    val scroll = rememberLazyListState()
+    FloatingBarsScaffold(
+        color = containerColor,
+        scroll = scroll,
+        modifier = modifier.testTag(TAG_RECIPE_DETAIL),
+        topBar = { Column(Modifier.statusBarsPadding()) { ShoppingRecipeHeader(recipe, close) } },
+    ) { bars ->
+        ShoppingRecipeList(recipe, highlighted, lead, scroll, bars)
     }
 }
 
@@ -183,9 +194,20 @@ private fun ShoppingRecipeList(
     recipe: RecipeView,
     highlighted: Set<Int>,
     lead: (@Composable () -> Unit)?,
+    scroll: LazyListState,
+    bars: PaddingValues,
 ) {
     val consulted = stringResource(R.string.recipe_ingredient_consulted)
-    LazyColumn(contentPadding = PaddingValues(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs)) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        state = scroll,
+        contentPadding =
+            bars.withMargins(
+                horizontal = TicketDimens.spaceM,
+                top = TicketDimens.spaceXs,
+                bottom = TicketDimens.spaceXs,
+            ),
+    ) {
         if (lead != null) item(key = "lead") { lead() }
         item(key = "ingredients") { SectionHeader(stringResource(R.string.recipe_ingredients)) }
         recipe.ingredients.forEachIndexed { index, ingredient ->

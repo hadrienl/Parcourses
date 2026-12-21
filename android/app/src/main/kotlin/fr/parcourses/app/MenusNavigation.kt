@@ -21,6 +21,7 @@ internal class MenusNavigation(
     /** Ouvre la recette du plat, par son identifiant. */
     val onCook: (String) -> Unit,
     val onOpenList: (String) -> Unit,
+    val onGeneratedList: (String) -> Unit = onOpenList,
 )
 
 /**

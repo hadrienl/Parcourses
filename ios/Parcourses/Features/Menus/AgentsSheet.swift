@@ -10,6 +10,10 @@ struct AgentsSheet: View {
   let close: () -> Void
   /// Agents connectés ; `nil` tant qu'ils n'ont pas été lus.
   @State private var grants: [[String: Any]]?
+  /// « Changer de compte » pendant une approbation : la demande est gardée.
+  var switchAccount: (PairingSecret) -> Void = { _ in
+    // Sans changement de compte.
+  }
   /// Lecture des favoris choisie, affichée tout de suite, en attendant la réponse du serveur (#235).
   @State private var favoriteChoices: [String: Bool] = [:]
   @State private var favoritesFailed = false
@@ -30,6 +34,12 @@ struct AgentsSheet: View {
               .accessibilityIdentifier(client.testTag)
             }
           }
+        }
+        Section {
+          NavigationLink("Approuver une connexion") {
+            PairingCodeEntry(menus: model, switchAccount: switchAccount, close: close)
+          }
+          .accessibilityIdentifier("agentsApprove")
         }
         Section("Agents connectés") {
           if grants?.isEmpty == true {
@@ -398,9 +408,16 @@ private struct AgentTokenDetail: View {
   }
 }
 
-/// Texte de la lecture des favoris par un agent (#235), commun à la création d'un jeton et à la page OAuth.
+/// Texte de la lecture des favoris par un agent (#235), commun à la création d'un jeton et à l'approbation d'une connexion.
 enum AgentFavoritesText {
   static let footer =
     "L’agent pourra lire vos recettes favorites privées pour vous les proposer, tant qu’il garde l’accès à au moins "
     + "un calendrier. Il ne pourra ni les modifier ni les retirer."
+  /// Approbation d'un agent déjà connu : le serveur garde l'accès donné auparavant.
+  static let knownAgent =
+    " Si cet agent les lit déjà, laisser cette case décochée ne lui retire pas l’accès : faites-le dans « Agents "
+    + "autorisés »."
+  static let pairingFailed =
+    "La connexion est valable, mais l’accès à vos recettes favorites n’a pas pu être enregistré. Réglez-le dans "
+    + "« Agents autorisés »."
 }

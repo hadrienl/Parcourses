@@ -90,6 +90,17 @@ private func run(_ function: String, _ input: JSONValue) -> JSONValue? {
       ItemQuantity.entryMergeTarget(
         label: label, quantity: input["entry"]["quantity"].string, items: candidates,
         normalizer: classifier.normalizer))
+  case "entryMergeTargets":
+    guard case .array(let entries) = input["entries"], case .array(let items) = input["items"] else { return nil }
+    let candidates = items.map { item in
+      ItemQuantity.MergeCandidate(
+        id: item["id"].string ?? "", label: item["label"].string ?? "", quantity: item["quantity"].string,
+        checked: item["checked"] == .bool(true))
+    }
+    let targets = ItemQuantity.entryMergeTargets(
+      entries: entries.map { (label: $0["label"].string ?? "", quantity: $0["quantity"].string) },
+      items: candidates, normalizer: classifier.normalizer)
+    return .array(targets.map(wrap))
   default:
     return nil
   }
@@ -97,7 +108,10 @@ private func run(_ function: String, _ input: JSONValue) -> JSONValue? {
 
 @Test func itemQuantityVectorsCoverEveryFunction() throws {
   let functions = Set(try loadItemQuantityVectors().map(\.function))
-  #expect(functions == ["stepQuantity", "setQuantityUnit", "quantityUnit", "quantityInput", "entryMergeTarget"])
+  #expect(
+    functions == [
+      "stepQuantity", "setQuantityUnit", "quantityUnit", "quantityInput", "entryMergeTarget", "entryMergeTargets",
+    ])
 }
 
 @Test(arguments: try loadItemQuantityVectors())

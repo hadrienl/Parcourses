@@ -68,8 +68,6 @@ internal fun MenusRoute(
             onShare = { scope.launch { state.show("share") } },
             onAgents = { scope.launch { state.show("agents") } },
             onShopping = { state.dialog = "period" },
-            onOpenList = { id -> scope.launch { state.openList(id, navigation.onOpenList) } },
-            onComplete = { state.completing = it },
             onAccept = { answer("invitation_accept", it.id) },
             onDecline = { answer("invitation_decline", it.id) },
             onRetry = {
@@ -79,7 +77,7 @@ internal fun MenusRoute(
         ),
         chrome,
     )
-    MenuDialogs(state, start, openList = navigation.onOpenList)
+    MenuDialogs(state, start, openList = navigation.onGeneratedList)
 }
 
 /** Vue d'un jour des menus, posée sur sa semaine. */

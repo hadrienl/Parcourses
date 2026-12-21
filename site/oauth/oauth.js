@@ -212,5 +212,17 @@
   token='';email='';details=null;expired=false;q('consent').hidden=true;q('retry').hidden=true;q('login').hidden=false;q('verify').hidden=true;sendError('');codeError('');step(1);say('Identifiez-vous avec l’adresse de votre compte Parcourses.');q('email').focus();
  }));
  if(!authorizationId){q('login').hidden=true;step(0);say('Ouvrez cette page depuis la connexion du connecteur MCP Parcourses dans votre agent.');}
- else void guarded(resume);
+ else {
+  // Sans session conservée : l'accord dans l'app d'abord ; le code e-mail reste le secours.
+  const pairing=globalThis.ParcoursesPairing;
+  if(!pairing||flow.loadSession(store,Date.now()))void guarded(resume);
+  else void pairing.start({
+   authorizationId,
+   redirect,
+   status:say,
+   announce,
+   enter(){q('login').hidden=true;step(0);},
+   leave(message){q('login').hidden=false;step(1);say(message||'Identifiez-vous avec l’adresse de votre compte Parcourses.');q('email').focus();},
+  });
+ }
 })();

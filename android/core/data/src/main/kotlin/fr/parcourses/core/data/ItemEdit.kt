@@ -29,6 +29,14 @@ data class ItemEdit(
         /** `list_items.label` : 200 caractères au plus (`char_length`, en points de code). */
         const val MAX_LABEL_LENGTH = 200
 
+        /** Coupe un libellé à [MAX_LABEL_LENGTH] points de code. Même nom qu'iOS. */
+        fun cut(label: String): String =
+            if (label.codePointCount(0, label.length) > MAX_LABEL_LENGTH) {
+                label.substring(0, label.offsetByCodePoints(0, MAX_LABEL_LENGTH))
+            } else {
+                label
+            }
+
         /**
          * Valeurs du formulaire comparées à l'instantané d'ouverture ([originalLabel], [originalQuantity]) ; `null` si
          * le libellé est vide.
@@ -43,13 +51,7 @@ data class ItemEdit(
             // ligne. Même règle qu'iOS (`Character.isNewline`).
             val trimmed = label.replace(NEWLINES, " ").trim()
             if (trimmed.isEmpty()) return null
-            val end =
-                if (trimmed.codePointCount(0, trimmed.length) > MAX_LABEL_LENGTH) {
-                    trimmed.offsetByCodePoints(0, MAX_LABEL_LENGTH)
-                } else {
-                    trimmed.length
-                }
-            val newLabel = trimmed.substring(0, end)
+            val newLabel = cut(trimmed)
             val quantity = ItemQuantity.quantityInput(quantityText)
             return ItemEdit(
                 label = newLabel.takeIf { it != originalLabel },

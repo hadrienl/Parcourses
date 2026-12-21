@@ -183,6 +183,22 @@
         ? nil : URL(string: "https://parcourses.test/functions/v1/menus-mcp")
     }
 
+    /// Approbation d'une connexion (#158, lot 2) : une demande fictive, acceptée.
+    func pairingRequest(_ body: Data) async throws -> Data {
+      let request = try JSONSerialization.jsonObject(with: body) as? [String: Any]
+      switch request?["action"] as? String {
+      case "claim":
+        return try JSONSerialization.data(withJSONObject: [
+          "attempt_id": "11111111-1111-4111-8111-111111111111", "client_name": "Claude",
+          "redirect_host": "claude.ai", "scope": "email", "already_consented": false, "grants": [],
+        ])
+      case "decide":
+        return try JSONSerialization.data(withJSONObject: ["state": "approved", "client_id": "test-agent"])
+      default:
+        return try JSONSerialization.data(withJSONObject: ["ok": true])
+      }
+    }
+
     func menuImageData(path: String, account: UUID) async throws -> Data {
       guard account == me, IllustratedDemoSwitch.isActive else {
         throw RemoteError.forbidden
@@ -219,6 +235,12 @@
           ]
         ])
       }
+      if favoritesFailure == nil, action == "agent_favorites_set" {
+        let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
+        guard args?["client_id"] as? String == "test-agent" else { throw RemoteError.unexpected }
+        return try JSONSerialization.data(withJSONObject: ["client_id": "test-agent", "read_favorites": true])
+      }
+      if favoritesFailure == "network", action == "agent_favorites_set" { throw RemoteError.network }
       if favoritesFailure == "reread", action == "agent_favorites_set" {
         rereadFails = true
         return try JSONSerialization.data(withJSONObject: ["ok": true])
@@ -264,6 +286,12 @@
         }
         return try JSONSerialization.data(withJSONObject: ["favorite_id": Self.menusFavoriteId])
       }
+      if variant == "generate", action == "shopping_generate" {
+        let id = UUID()
+        lists.append(ListRow(id: id, ownerId: me, name: "Courses générées", createdAt: .now, updatedAt: .now))
+        return try JSONSerialization.data(withJSONObject: ["list_id": id.uuidString])
+      }
+      if variant == "generate-error", action == "shopping_generate" { throw RemoteError.network }
       guard variant != nil, action == "snapshot" else {
         throw RemoteError.unexpected
       }
