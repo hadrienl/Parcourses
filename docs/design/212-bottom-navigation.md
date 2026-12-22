@@ -123,6 +123,13 @@ Compte (onglet et feuille) et À propos réutilisent `marketListSurface`, `ticke
 `kitchenRow` et les couleurs Marché. Les actions destructives gardent leur rôle et leurs confirmations ; les opérations
 et données ne changent pas. Le défilement Liquid Glass validé par l’utilisateur est conservé.
 
+### Retrait des raccourcis compte (15 décembre)
+
+Après essai sur iPhone, l'utilisateur demande de retirer partout le bouton en haut à gauche. Les raccourcis compte et
+connexion disparaissent des quatre autres onglets, connecté comme anonyme : cette décision remplace leur maintien décrit
+plus haut. L'onglet Compte est le seul accès ; la feuille Compte, qui n'a plus d'entrée, est retirée. Le bandeau de session
+perdue reste en tête des racines : il signale une synchro arrêtée et n'apparaît que dans ce cas.
+
 ### Préparation des parcours CI sous le verre
 
 Le répertoire Listes porte un repère distinct de l’accueil ; les tests recettes/partage ouvrent leurs fixtures dans

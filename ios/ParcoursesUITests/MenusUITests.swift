@@ -646,10 +646,8 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   @MainActor
   func testReminderOpensItsRecipeOverAccount() {
     let app = launchNotified()
-    let account = app.buttons["account"].firstMatch
-    XCTAssertTrue(account.waitForExistence(timeout: 15))
-    account.tap()
-    returnFromReminder(app, replacing: app.buttons["closeAccount"])
+    openAccount(app)
+    returnFromReminder(app)
   }
 
   @MainActor

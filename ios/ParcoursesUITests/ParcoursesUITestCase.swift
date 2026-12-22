@@ -105,6 +105,13 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
   }
 
+  /// Racine de l'onglet Compte, seul accès au compte et à la connexion (#212).
+  @MainActor
+  func openAccount(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    openTab("Compte", in: app, file: file, line: line)
+    XCTAssertTrue(app.navigationBars["Compte"].waitForExistence(timeout: 15), file: file, line: line)
+  }
+
   /// À propos est une destination de la pile Compte, conservée entre les onglets.
   @MainActor
   func openAbout(_ app: XCUIApplication) {

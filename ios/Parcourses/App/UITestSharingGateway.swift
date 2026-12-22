@@ -58,6 +58,8 @@
       ProcessInfo.processInfo.environment["PARCOURSES_TEST_FAVORITES"] == nil
       ? nil : UITestSharingGateway.spaghetti(timed: false, changed: false)
     static let menusFavoriteId = "99999999-9999-4999-8999-999999999999"
+    /// Prénom modifié depuis l'écran Compte : relu à chaque retour sur l'onglet, comme sur le vrai serveur.
+    private var editedName: String?
 
     /// `nil` hors scénario de partage.
     static func fromEnvironment() -> UITestSharingGateway? {
@@ -170,7 +172,9 @@
     }
 
     private func names() -> [UUID: String] {
-      [Self.hadrien: "Hadrien", Self.lea: "Léa", Self.tom: "Tom"]
+      var names = [Self.hadrien: "Hadrien", Self.lea: "Léa", Self.tom: "Tom"]
+      if let editedName { names[me] = editedName }
+      return names
     }
 
     // MARK: - Session
@@ -646,7 +650,7 @@
       throw RemoteError.network
     }
     func displayName() async throws -> String? { scenario == .anonymous || signedOut ? nil : names()[me] }
-    func setDisplayName(_ name: String) async throws {}
+    func setDisplayName(_ name: String) async throws { editedName = name }
     func signOut() async throws { signedOut = true }
     func deleteAccount(accessToken: String) async throws {}
 

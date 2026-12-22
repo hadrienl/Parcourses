@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Racine (#212) : cinq onglets, Aujourd'hui · Menus · Recettes · Listes · Compte, chacun avec sa propre pile.
-/// Le choix du magasin, le mode courses, la carte d'invitation et les raccourcis du compte sont présentés ici,
-/// au-dessus des onglets. Le mode courses est un plein écran : la barre d'onglets n'y paraît pas.
+/// Le choix du magasin, le mode courses, la carte d'invitation et la connexion sont présentés ici, au-dessus
+/// des onglets. Le mode courses est un plein écran : la barre d'onglets n'y paraît pas.
 struct RootView: View {
   let environment: AppEnvironment
   @Environment(SharingCenter.self) private var sharing: SharingCenter?

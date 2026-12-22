@@ -25,7 +25,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   /// Boutons « OK » des feuilles, en `.confirmationAction`, et « Fermer » de la recette (#184), en
   /// `.cancellationAction`, même capsule de verre (exception 1 bis).
   private static let sheetConfirmButtons: Set<String> = [
-    "closeAccount", "closeSupportAddress", "closeRecipe",
+    "closeSupportAddress", "closeRecipe",
   ]
 
   /// Titre et salutation de la fin de recette (#202, règle 10).
@@ -174,7 +174,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     if issue.auditType == .contrast && issue.compactDescription.localizedCaseInsensitiveContains("nearly") {
       return .known("1 contraste limite")
     }
-    // 1 bis. Bouton « OK » (`.confirmationAction`) des feuilles À propos, Compte et adresse du support, sur iOS 27
+    // 1 bis. Bouton « OK » (`.confirmationAction`) de la feuille de l'adresse du support, sur iOS 27
     //    seulement : « Contrast failed » alors que, sur les captures de l'audit, le texte est à 7,9:1 en clair (accent
     //    #2340C8 sur le verre du bouton, #F7F7FC, `testAuditAbout`) et à 4,9:1 en sombre (#8FA6FF sur #3A3A3C,
     //    `testAuditAccountDark`), mesuré le 20/11/2026 sur le simulateur iOS 27.0. L'audit mesure apparemment la
@@ -984,20 +984,16 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     auditSharing(arguments: [], suffix: "-sombre", dark: true)
   }
 
-  /// Écran Compte d'un compte e-mail (#108). Mes listes avec la pastille du compte est auditée par `auditSharing`
-  /// (« invitation » : Léa, compte e-mail).
+  /// Onglet Compte d'un compte e-mail (#108, « invitation » : Léa).
   @MainActor
   private func auditAccount(arguments: [String], suffix: String, dark: Bool = false) {
     let app = launch(
       reset: true, launchArguments: arguments, dark: dark, settings: ["PARCOURSES_TEST_SHARING": "invitation"])
     XCTAssertTrue(app.descendants(matching: .any)["invitationCard"].waitForExistence(timeout: 15))
-    let account = app.buttons["account"]
-    XCTAssertTrue(account.waitForExistence(timeout: 15))
-    account.tap()
-    XCTAssertTrue(app.navigationBars["Compte"].waitForExistence(timeout: 15))
+    openAccount(app)
     // En AX5, « Se déconnecter » est sous le pli : l'adresse, en tête, suffit à dire que l'écran est prêt.
     XCTAssertTrue(app.descendants(matching: .any)["accountEmail"].waitForExistence(timeout: 15))
-    audit(app, "compte\(suffix)", modal: true)
+    audit(app, "onglet-compte\(suffix)")
   }
 
   @MainActor
@@ -1485,14 +1481,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_PENDING_SWITCH": "1",
         "PARCOURSES_TEST_PURGE_FAILURES": "10",
       ])
-    let account = app.buttons["account"]
-    XCTAssertTrue(account.waitForExistence(timeout: 15))
+    XCTAssertTrue(tabButton("Compte", in: app).waitForExistence(timeout: 15))
     // Rejeu du changement de compte en échec au lancement, puis à deux retours au premier plan : seuil atteint.
     Thread.sleep(forTimeInterval: 2)
     for _ in 0..<2 { returnToForeground(app) }
-    tap(account, until: app.navigationBars["Compte"])
+    openAccount(app)
     XCTAssertTrue(app.descendants(matching: .any)["switchBlocked"].waitForExistence(timeout: 15))
-    audit(app, "compte-changement-bloque\(suffix)", modal: true)
+    audit(app, "onglet-compte-changement-bloque\(suffix)")
 
     let signOut = app.buttons["signOut"]
     // Bouton entier à l'écran : en AX5, il ne dépassait que de 14 pt en bas et l'appui tombait à 7 pt du bord, sur la

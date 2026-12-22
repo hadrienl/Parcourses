@@ -12,7 +12,7 @@ struct AccountTab: View {
   var body: some View {
     Group {
       if let account, account.isAvailable, account.kind == .email {
-        AccountView(account: account, isTab: true) { accountIsBlocking = $0 }
+        AccountView(account: account) { accountIsBlocking = $0 }
       } else {
         NavigationStack {
           List {
@@ -40,6 +40,7 @@ struct AccountTab: View {
       }
     }
     .marketListSurface()
+    // Le message de fin suit le type de compte noté dans le drapeau de suppression (#122), pas `account.kind`, purgé.
     .accountDeletionPresentation(deletion, isHidden: !isActive)
     .signOutFailurePresentation(account, isHidden: !isActive)
     .overlay {
