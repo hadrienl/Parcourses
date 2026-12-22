@@ -123,6 +123,9 @@ pas la file, je ne les ai donc pas chiffrées.
 
 ## Conception proposée
 
+Texte soumis à validation. Là où il diffère de « Décisions », en fin de page, c'est « Décisions » qui vaut : preuves venant
+aussi de main et de la nuit, passage de nuit sauté si le contenu est déjà validé, sélection des tests d'iOS 18.
+
 ### Lot 1 : workflow seul
 
 **A. Preuve de contenu validé.**
@@ -189,12 +192,14 @@ Les trois recommandations ci-dessous sont acceptées. Conditions ajoutées, et c
   Laissés à la nuit : À propos, suppression du compte, dictée, accueil, contrôles flottants, rappels, minuteurs, recette
   ouverte depuis la liste, connexion d'agents, partage en grand texte ou en sombre, et tous les audits.
 - **Nuit.** Un échec réel ouvre un ticket ou complète celui déjà ouvert, sans mention. Une nuit restée sans machine après une
-  relance est signalée aussi. Le passage est sauté si le contenu a déjà passé la CI complète.
+  relance est signalée aussi, comme un job arrêté par son délai. Si la relance elle-même ne part pas, une nuit sans machine
+  ne laisse de trace que dans l'onglet Actions. Le passage est sauté si le contenu a déjà passé la CI complète.
 - **Contenu identique.** L'empreinte couvre tout le dépôt sauf une liste de dossiers que la CI iOS ne lit pas : un oubli fait
   relancer, jamais sauter. Un job que la PR n'a pas eu à lancer n'est pas compté comme validé : main le joue.
 - **Version de Xcode.** `changes` tourne sur Ubuntu et ne peut pas connaître l'image de la prochaine machine macOS. La preuve
   est donc comparée aux dernières versions relevées par la CI iOS. Une image changée que personne n'a encore utilisée passe
-  inaperçue jusqu'au passage suivant ; la durée de vie de 7 jours borne ce cas.
+  inaperçue jusqu'au passage suivant ; la durée de vie des preuves borne ce cas : 7 jours,
+  3 pour la nuit.
 - **Relance.** Jobs sans machine seulement, trois tentatives en tout. Le jeton ne peut écrire que sur les exécutions
   (`actions: write`), et seul le script de la branche par défaut est exécuté.
 - **Trouvé en route :** trois dossiers de vecteurs lus par `ParcoursesTests` (`recipe-progress`, `recipe-times`,

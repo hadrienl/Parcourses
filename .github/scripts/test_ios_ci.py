@@ -144,6 +144,13 @@ class Verdict(unittest.TestCase):
         mixed[-1]["outils"]["xcode-27/xcode"] = "Xcode 27.4"
         self.assertEqual(self.verdict(needs(), r=mixed), [])
 
+    def test_an_incomplete_record_proves_nothing(self):
+        for index in range(len(records())):
+            for tools in ({}, {"xcode-27/simulateur": "x"}):
+                r = records()
+                r[index]["outils"] = tools
+                self.assertEqual(self.verdict(needs(), r=r), [], (r[index]["job"], tools))
+
     def test_unknown_event(self):
         self.assertEqual(self.verdict(needs(), "pull_request_target", records()), [])
 
@@ -193,6 +200,10 @@ class Lookup(unittest.TestCase):
         self.assertEqual(self.covered(head=2), set())
         self.assertEqual(self.covered(expired=True), set())
         self.assertEqual(self.covered(created="2026-12-15T10:00:00Z"), set())
+
+    def test_the_night_wants_a_recent_proof(self):
+        github = FakeGitHub({"actions/artifacts": {"artifacts": [artifact(1, "ios-valide-f", "2026-12-19T10:00:00Z")]}})
+        self.assertEqual(ios_ci_proof.covered_jobs(github, "f", NOW, ios_ci_proof.NIGHT_MAX_AGE_DAYS), set())
 
     def test_other_content(self):
         self.assertEqual(self.covered(proof={"empreinte": "g"}), set())
@@ -336,7 +347,10 @@ class Night(unittest.TestCase):
         failed = [job("app", "failure")]
         [(path, body)] = self.posts(failed, [self.ticket()])
         self.assertEqual(path, "issues/9/comments")
-        self.assertEqual(self.posts(failed, [self.ticket()], [{"body": body["body"]}]), [])
+        self.assertEqual(self.posts(failed, [self.ticket()], [{"user": self.BOT, "body": body["body"]}]), [])
+        # Le même texte écrit par quelqu'un d'autre ne fait pas taire le signalement.
+        copied = {"user": {"login": "inconnu"}, "body": body["body"]}
+        self.assertEqual(len(self.posts(failed, [self.ticket()], [copied])), 1)
         self.assertEqual(self.posts(failed, [self.ticket(body=body["body"])]), [])
 
     def test_a_foreign_marker_is_ignored(self):
@@ -348,6 +362,28 @@ class Night(unittest.TestCase):
         self.assertEqual(self.posts([job()]), [])
         [(_, body)] = self.posts([job()], attempt=2)
         self.assertIn("aucune machine libre", body["body"])
+
+    def test_a_job_stopped_by_its_timeout_is_a_failure(self):
+        [(_, body)] = self.posts([job("packages", runner_id=5, steps=["x"])], annotations=[])
+        self.assertIn("packages", body["body"])
+        [(_, body)] = self.posts([job("changes", runner_id=5)], annotations=[{"message": "exceeded the maximum time"}])
+        self.assertIn("changes", body["body"])
+
+    def test_one_wanted_cancellation_explains_the_others(self):
+        jobs = [job("lint", job_id=1), job("app", runner_id=5, job_id=2)]
+        self.assertEqual(ios_ci_night.sort_jobs(jobs, {1: [{"message": "The run was canceled by @x."}], 2: []}), ([], []))
+
+    def test_a_silent_api_does_not_hide_a_failure(self):
+        github = FakeGitHub({
+            "actions/runs/7/attempts": {"jobs": [job("app", "failure"), job("lint", job_id=2)]},
+            "actions/runs/7": run(event="schedule"), "issues?": [self.ticket()],
+        })
+        with mock.patch.object(ios_ci_api.GitHub, "from_env", return_value=github), mock.patch("builtins.print"):
+            ios_ci_night.main(7, 1)
+        self.assertEqual([p for p, _ in github.posts], ["issues/9/comments"])
+
+    def test_the_proof_job_is_not_a_test(self):
+        self.assertEqual(self.posts([job("proof", "failure"), job("night-report", "failure")]), [])
 
     def test_wanted_cancellation_is_silent(self):
         self.assertEqual(self.posts([job()], attempt=2, annotations=[{"message": "The run was canceled by @x."}]), [])

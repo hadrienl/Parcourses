@@ -10,6 +10,8 @@ runner=${2:?runner}
 out=${3:?fichier de sortie}
 udid=${4:-}
 
+# Relevé vide d'abord : s'il échoue plus bas, il remplace celui d'une tentative précédente au lieu de le laisser valoir.
+jq -n --arg job "$job" '{job: $job, outils: {}}' > "$out"
 xcode=$(xcodebuild -version | paste -sd ' ' -)
 simulator=""
 if [[ -n "$udid" ]]; then

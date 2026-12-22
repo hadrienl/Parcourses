@@ -88,13 +88,20 @@ qu'une partie des tests. Depuis la branche à publier, une fois poussée :
 
 ```sh
 branch=$(git branch --show-current)
-git fetch origin "$branch" && git status -sb  # ni avance, ni retard, ni fichier modifié
-gh workflow run iOS --ref "$branch"  # lance toujours tout, environ 1 h 30
-gh run list --workflow ios.yml --event workflow_dispatch --commit "$(git rev-parse HEAD)" \
-  --json conclusion,headSha,url
+git fetch origin "$branch"
+git status -sb
+gh workflow run iOS --ref "$branch"
 ```
 
-La dernière commande doit montrer `"conclusion": "success"` pour ce commit. Si un commit s'ajoute ensuite, recommencer.
+`git status` ne doit montrer ni avance, ni retard, ni fichier modifié. Le lancement joue toujours tout, en 1 h 30 environ,
+plus l'attente des machines. Une fois terminé :
+
+```sh
+gh run list --workflow ios.yml --event workflow_dispatch --commit "$(git rev-parse HEAD)" --json conclusion,headSha,url
+```
+
+La première ligne, la plus récente, doit montrer `"conclusion": "success"`. Tant que l'exécution tourne, `conclusion` est
+vide : relancer la commande plus tard. Si un commit s'ajoute ensuite, tout recommencer.
 
 ## Envoyer un build sur TestFlight
 

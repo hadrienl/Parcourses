@@ -6,7 +6,7 @@ preuve pour le contenu à tester et retire les jobs déjà validés. Une preuve 
 - l'empreinte est la même : tous les fichiers suivis par git, sauf ceux d'IGNORED, que la CI iOS ne lit pas ;
 - l'exécution qui l'a déposée est celle de ce workflow, dans ce dépôt (pas un fork), terminée et entièrement verte ;
 - ses versions de Xcode et du simulateur sont celles relevées en dernier par la CI iOS ;
-- elle a moins de MAX_AGE_DAYS jours.
+- elle a moins de MAX_AGE_DAYS jours (NIGHT_MAX_AGE_DAYS pour le passage de nuit).
 Au moindre doute, ou si l'API ne répond pas, tout est lancé.
 
 Usage :
@@ -31,6 +31,8 @@ from ios_ci_api import GitHub
 JOBS = ios_ci_scope.JOBS
 EVENTS = ("pull_request", "push", "schedule", "workflow_dispatch")
 MAX_AGE_DAYS = 7
+# La nuit rejoue plus tôt un contenu inchangé : un changement d'image macOS ne se voit qu'en lançant un job.
+NIGHT_MAX_AGE_DAYS = 3
 # Ce que la CI iOS ne lit pas. Liste d'exclusion à dessein : un nouveau dossier compte tant qu'on ne l'a pas écarté.
 # supabase/migrations n'y est pas : RemoteContractTests le lit.
 IGNORED = ("android/", "docs/", "site/", "supabase/functions/", "SYNC.md", "README.md", "CLAUDE.md")
@@ -107,6 +109,10 @@ def verdict(needs: dict, event: str, records: list, workflow: str) -> tuple:
     expected = expected_records(covered, event, workflow)
     if set(seen) != expected or len(seen) != len(expected):
         return [], f"relevés attendus {sorted(expected)}, obtenus {sorted(seen)}"
+    for r in records:
+        keys = {k.split("/")[1] for k in r["outils"]}
+        if keys != ({"xcode", "simulateur"} if r["job"].startswith("app") else {"xcode"}):
+            return [], f"relevé incomplet : {r['job']}"
     several = {k: v for k, v in merge_records(records).items() if len(v) != 1 or not v[0].strip()}
     if several:
         return [], f"versions d'outils différentes d'un job à l'autre : {several}"
@@ -171,12 +177,12 @@ def current_tools(github, keys: set) -> dict:
     return tools
 
 
-def covered_jobs(github, wanted: str, now: datetime) -> set:
+def covered_jobs(github, wanted: str, now: datetime, max_age_days: int = MAX_AGE_DAYS) -> set:
     covered = set()
     for artifact in own_artifacts(github, proof_name(wanted)):
         run_id = int(artifact["workflow_run"]["id"])
         created = datetime.fromisoformat(artifact["created_at"].replace("Z", "+00:00"))
-        if now - created > timedelta(days=MAX_AGE_DAYS):
+        if now - created > timedelta(days=max_age_days):
             continue
         if not trusted_run(github.get(f"actions/runs/{run_id}"), github.repository):
             print(f"Preuve de l'exécution {run_id} écartée : pas entièrement verte ou pas de confiance", file=sys.stderr)
@@ -212,7 +218,8 @@ def print_plan(event: str) -> None:
     try:
         current = fingerprint()
         if event in ("pull_request", "push", "schedule") and any(scope.values()):
-            result = plan(event, scope, covered_jobs(GitHub.from_env(), current, datetime.now(timezone.utc)))
+            max_age = NIGHT_MAX_AGE_DAYS if event == "schedule" else MAX_AGE_DAYS
+            result = plan(event, scope, covered_jobs(GitHub.from_env(), current, datetime.now(timezone.utc), max_age))
     except Exception as error:  # au moindre doute, tout ce qui était prévu est lancé
         print(f"::warning::Preuve illisible ({type(error).__name__}) : rien n'est sauté.", file=sys.stderr)
         result = dict(scope)

@@ -105,6 +105,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.packages == 'true'
     runs-on: xcode-27
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Dernier Xcode stable
@@ -141,6 +142,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.lint == 'true' || needs.changes.outputs.app == 'true'
     runs-on: xcode-27
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Dernier Xcode stable
@@ -453,7 +455,7 @@ jobs:
           path: ios/TestResults.xcresult
 
   # Preuve que ce contenu a passé la CI iOS, relue par le job « changes » des exécutions suivantes (#188). Une preuve
-  # manquante ne fait que relancer les tests : ce job ne rend jamais l'exécution rouge.
+  # manquante ne fait que relancer les tests.
   proof:
     needs: [changes, packages, lint, app]
     if: ${{ !cancelled() }}

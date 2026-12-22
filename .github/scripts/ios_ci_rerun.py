@@ -62,11 +62,12 @@ def main(run_id: int) -> None:
     jobs = github.pages(f"actions/runs/{run_id}/jobs?filter=latest", "jobs")
     annotations = {j["id"]: github.get(f"check-runs/{int(j['id'])}/annotations") for j in not_green(jobs)}
     branch = quote(run["head_branch"] or "", safe="")
-    same = github.get(f"actions/workflows/ios.yml/runs?branch={branch}&event={quote(run['event'])}&per_page=20")
     heads = set()
     if run["event"] == "pull_request":
         owner = quote(github.repository.split("/")[0])
         heads = {p["head"]["sha"] for p in github.get(f"pulls?state=open&head={owner}:{branch}")}
+    # Lu en dernier : relancer après un nouveau push annulerait l'exécution de celui-ci.
+    same = github.get(f"actions/workflows/ios.yml/runs?branch={branch}&event={quote(run['event'])}&per_page=20")
     latest = max((r["id"] for r in same["workflow_runs"]), default=0)
     reason = refusal(run, jobs, annotations, latest, heads, github.repository)
     if reason:

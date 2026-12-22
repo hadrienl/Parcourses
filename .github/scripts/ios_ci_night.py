@@ -2,7 +2,8 @@
 """Suivi du passage iOS de nuit (#188) : un échec ouvre un ticket, ou complète celui qui est déjà ouvert.
 
 iOS 18 n'est testé en entier que la nuit : un échec doit se voir sans qu'on le cherche. Une nuit restée sans machine
-malgré une relance est signalée aussi, puisque rien n'a alors été testé. Une annulation voulue ne l'est pas.
+malgré une relance est signalée aussi, puisque rien n'a alors été testé. Un job arrêté en route (GitHub annule ce qui
+dépasse son délai) compte comme un échec, sauf si l'exécution porte la trace d'une annulation voulue.
 
 Usage : ios_ci_night.py <identifiant de l'exécution> <tentative>
 """
@@ -19,6 +20,38 @@ TITLE = "CI iOS de nuit : échec sur main"
 FAILURES = ("failure", "timed_out", "startup_failure")
 FAILED_TEST = re.compile(r"Test Case '-\[\w+\.(\w+) (\w+)\]' failed")
 MAX_TESTS = 30
+WANTED = re.compile(r"canceled by|canceling since", re.IGNORECASE)
+
+
+def is_test_job(name: str) -> bool:
+    """Les jobs qui testent. « proof » ne teste rien : son échec ne dit rien de l'app."""
+    return name in ("changes", "packages", "lint") or name.startswith("app")
+
+
+def sort_jobs(jobs: list, annotations: dict) -> tuple:
+    """(jobs en échec, jobs restés sans machine). `annotations` : id -> liste, ou None si illisible."""
+    wanted = any(WANTED.search(a.get("message") or "") for found in annotations.values() for a in found or [])
+    failed, idle = [], []
+    for job in jobs:
+        if not is_test_job(job["name"]):
+            continue
+        if job["conclusion"] in FAILURES:
+            failed.append(job)
+        elif job["conclusion"] == "cancelled":
+            if never_started(job, annotations.get(job["id"]) or []):
+                idle.append(job)
+            elif not wanted:
+                failed.append(job)
+    return failed, idle
+
+
+def attempted(what: str, read, default):
+    """Lecture facultative : une API qui répond mal ne doit jamais taire un échec déjà trouvé."""
+    try:
+        return read()
+    except Exception as error:
+        print(f"{what} illisible ({type(error).__name__})")
+        return default
 
 
 def failed_tests(log: str) -> list:
@@ -35,7 +68,7 @@ def report(run: dict, attempt: int, failed: dict, idle: list) -> str | None:
         f"[exécution {run['id']}]({run['html_url']}).", "",
     ]
     for job, tests in failed.items():
-        lines.append(f"- **{job}** : échec")
+        lines.append(f"- **{job}** : échec ou arrêt en cours de route")
         lines += [f"  - `{t}`" for t in tests[:MAX_TESTS]]
         if len(tests) > MAX_TESTS:
             lines.append(f"  - et {len(tests) - MAX_TESTS} autres")
@@ -61,18 +94,16 @@ def main(run_id: int, attempt: int) -> None:
     github = GitHub.from_env()
     run = github.get(f"actions/runs/{run_id}")
     jobs = github.pages(f"actions/runs/{run_id}/attempts/{attempt}/jobs", "jobs")
-    failed, idle = {}, []
-    for job in jobs:
-        if job["conclusion"] in FAILURES:
-            try:
-                failed[job["name"]] = failed_tests(github.text(f"actions/jobs/{int(job['id'])}/logs"))
-            except Exception as error:  # sans journal, l'échec est signalé quand même
-                print(f"Journal de {job['name']} illisible ({type(error).__name__})")
-                failed[job["name"]] = []
-        elif job["conclusion"] == "cancelled" and never_started(
-            job, github.get(f"check-runs/{int(job['id'])}/annotations")):
-            idle.append(job["name"])
-    text = report(run, attempt, failed, idle)
+    annotations = {
+        j["id"]: attempted("Annotation", lambda i=int(j["id"]): github.get(f"check-runs/{i}/annotations"), None)
+        for j in jobs if j["conclusion"] == "cancelled"
+    }
+    broken, idle = sort_jobs(jobs, annotations)
+    failed = {
+        j["name"]: attempted("Journal", lambda i=int(j["id"]): failed_tests(github.text(f"actions/jobs/{i}/logs")), [])
+        for j in broken
+    }
+    text = report(run, attempt, failed, [j["name"] for j in idle])
     if not text:
         print("Rien à signaler.")
         return
@@ -81,8 +112,10 @@ def main(run_id: int, attempt: int) -> None:
         github.post("issues", {"title": TITLE, "body": text})
         print("Ticket ouvert.")
         return
-    comments = github.pages(f"issues/{ticket['number']}/comments")
-    if any(marker(run_id, attempt) in (c.get("body") or "") for c in [ticket, *comments]):
+    comments = attempted("Commentaires", lambda: github.pages(f"issues/{ticket['number']}/comments"), [])
+    # Seuls nos propres messages comptent : sinon un inconnu ferait taire le signalement en recopiant le marqueur.
+    own = [c for c in [ticket, *comments] if c["user"]["login"] == AUTHOR]
+    if any(marker(run_id, attempt) in (c.get("body") or "") for c in own):
         print(f"Déjà signalé dans #{ticket['number']}.")
         return
     github.post(f"issues/{ticket['number']}/comments", {"body": text})
