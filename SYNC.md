@@ -235,7 +235,7 @@ Copie privée d'une recette, par compte, lue par le serveur dans `snapshot` (`fa
 
 | Sujet | Serveur | iOS | Android |
 | --- | --- | --- | --- |
-| `menus.recipe_favorites`, actions `favorite_add`, `favorite_remove`, `favorites_list`, `favorite_get`, `agent_favorites_set`, limite de 200 | ✅ | – | – |
+| `menus.recipe_favorites`, actions `favorite_add`, `favorite_remove`, `favorites_list`, `favorite_get`, limite de 200 ; `agent_favorites_set` acceptée pour les anciennes apps, sans effet (#320) | ✅ | – | – |
 | Lecture des favoris par tout agent connecté, sans autorisation à part (#320), annoncée à la création d'un jeton et à l'approbation (« Dans tous les cas, l’agent pourra lire toutes vos recettes favorites, sans les modifier. », `agentsFavoritesNote`) ; outils MCP `recipe_favorites_list` et `recipe_favorite_get` | ✅ (à déployer) | ✅ | ✅ |
 | Cœur en haut de la recette et de la cuisine, bouton de la carte de fin, retrait confirmé depuis la copie | – | ✅ | ✅ |
 | « Recommencer » sorti du menu « … » vers la fin des étapes (`recipe.reset`), le cœur seul dans la barre | – | ✅ | ✅ |

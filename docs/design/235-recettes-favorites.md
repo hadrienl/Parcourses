@@ -37,8 +37,8 @@ les écarts d'Android sont à la fin. Le contrat serveur est dans `docs/weekly-m
 
 ## Agents
 
-La lecture des favoris ne se choisit pas : tout agent connecté lit les favoris du compte, sans les modifier (décision du
-22 décembre 2026, #320). La création d'un jeton et l'approbation d'une connexion l'annoncent sous les calendriers :
+Sur iOS comme sur Android, la lecture des favoris ne se choisit pas : tout agent connecté lit les favoris du compte, sans
+les modifier (décision du 22 décembre 2026, #320). iOS a retiré ses interrupteurs ; Android n'en a jamais eu. La création d'un jeton et l'approbation d'une connexion l'annoncent sous les calendriers :
 « Dans tous les cas, l’agent pourra lire toutes vos recettes favorites, sans les modifier. » Les apps déjà installées
 peuvent encore envoyer `read_favorites` ou `agent_favorites_set` : le serveur l'accepte, sans effet.
 
