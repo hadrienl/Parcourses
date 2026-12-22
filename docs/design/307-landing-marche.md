@@ -30,8 +30,11 @@ Code lu dans `main` (`98bec191`) et, pour les favoris, dans la branche de la PR 
 | Dictée, dans la liste et en courses | iOS 26 et plus | oui | #300, #303 | présent, limite iOS dite |
 | Assistant relié aux menus | oui | oui | #165, #283 | présent |
 | Approuver la connexion depuis l'app (QR, code court) | oui | oui | #293 (`Pairing.swift`, `PairingDialog.kt`) | présent |
-| Photos de recette fournies par l'assistant | oui | **non** | `MenuImageView.swift` ; rien côté Android, `SYNC.md` du 19 décembre | présent, « sur iPhone » |
-| Recettes favorites, lues par l'assistant avec accord | PR #301, pas fusionnée | **non** | branche `feat/235-favoris-ios` | présent, « sur iPhone » |
+| Photos de recette fournies par l'assistant | oui | **non** | `MenuImageView.swift` ; rien côté Android, `SYNC.md` du 19 décembre | présent, sans mention de plateforme |
+| Recettes favorites, lues par l'assistant avec accord | PR #301, pas fusionnée | **non** | branche `feat/235-favoris-ios` | présent, sans mention de plateforme |
+
+Décision de l'utilisateur (22 décembre 2026) : photos et favoris seront aussi sur Android à la release, la page ne les limite
+pas à l'iPhone.
 
 Deux limites que la page dit :
 
@@ -80,7 +83,8 @@ Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou 
       avant, et une revue refusée la rendrait fausse.
 - [ ] Les Menus sont visibles dans cette version : #179 (les cacher derrière un interrupteur) est abandonné ou désactivé.
 - [ ] La PR #301 (favoris iOS) est fusionnée et dans le build.
-- [ ] « Sur iPhone » est encore juste pour les photos de recette et les favoris ; l'enlever si Android les a reçus.
+- [ ] Les **photos de recettes (#182) sont livrées sur Android** et dans le build : rien n'existe au 22 décembre 2026.
+- [ ] Les **recettes favorites (#235) sont livrées sur Android** et dans le build : rien n'existe au 22 décembre 2026.
 - [ ] La dictée marche sur un vrai iPhone (iOS 26 et plus) et un vrai Android, en français.
 
 **Serveur hébergé** (action de l'utilisateur, jamais d'un agent)
@@ -117,7 +121,7 @@ ils disent d'où vient la liste.
 | 2 | Travée | Les mêmes rayons, vus du magasin | nouvelle, décorative |
 | 3 | Comment ça marche | Saisie, **dictée**, magasin, apprentissage sur le fil ; puis partage, hors ligne, écran verrouillé | six textes gardés, dictée ajoutée |
 | 4 | Menus | Semaine → liste générée ; l'assistant qui prépare les menus | nouvelle |
-| 5 | En cuisine | Étapes, minuteurs ; photos et favoris sur iPhone | nouvelle |
+| 5 | En cuisine | Étapes, minuteurs ; photos et favoris | nouvelle |
 | 6 | Histoire | Le ticket du samedi | textes repris mot pour mot |
 | 7 | Confidentialité | Jamais / Gardé | textes repris ; ajouts : voix, menus, assistant, adresse e-mail, suppression |
 | 8 | Télécharger | Stores, couverture | texte réécrit |
