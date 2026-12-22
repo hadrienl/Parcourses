@@ -178,7 +178,7 @@ pas chiffrer ce gain : elle dépend aussi des machines disponibles chez GitHub.
 
 - `ios_ci_scope.py --self-test` étendu : empreinte sensible à chaque chemin déclencheur, refus d'un artefact de fork ou d'une
   exécution rouge, répartition iOS 18 de PR et de nuit.
-- Règle de relance testée sur les réponses d'API enregistrées des 21 exécutions touchées. La relance
+- Règles rejouées sur les réponses d'API enregistrées des 70 exécutions (voir « Décisions »). La relance
   des « jobs en échec » reprend bien les jobs annulés sans refaire les verts : constaté sur 51008115270 et 50131341209.
 - Mêmes mesures refaites une semaine après la fusion.
 
@@ -202,6 +202,9 @@ Les trois recommandations ci-dessous sont acceptées. Conditions ajoutées, et c
   3 pour la nuit.
 - **Relance.** Jobs sans machine seulement, trois tentatives en tout. Le jeton ne peut écrire que sur les exécutions
   (`actions: write`), et seul le script de la branche par défaut est exécuté.
+- **Rejeu sur les exécutions mesurées.** L'empreinte réelle est plus large que celle des mesures : 10 fusions sur 17 auraient
+  été sautées, et non 13, soit environ 49 h de machine au lieu de 56. La relance se serait déclenchée 9 fois, seulement sur
+  des exécutions dont tous les jobs manquants étaient restés sans machine.
 - **Trouvé en route :** trois dossiers de vecteurs lus par `ParcoursesTests` (`recipe-progress`, `recipe-times`,
   `list-recipes`) ne déclenchaient pas la CI iOS. Ils la déclenchent maintenant.
 
