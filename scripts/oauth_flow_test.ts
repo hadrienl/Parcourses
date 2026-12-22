@@ -1556,6 +1556,16 @@ Deno.test("Autre adresse, demande déjà rattachée au compte suspendu : écran 
   );
 });
 
+Deno.test("QR du jumelage : modules noirs sur fond blanc avec marge, sans le contour des icônes du site", async () => {
+  const css = await Deno.readTextFile("site/oauth/oauth.css");
+  const rule = (selector: string) =>
+    css.split("\n").find((line) => line.startsWith(selector + " {")) ?? "";
+  assert(rule(".qr svg").includes("fill: #000;"));
+  assert(rule(".qr svg").includes("stroke: none;"));
+  assert(rule(".qr").includes("background: #fff;"));
+  assert(rule(".qr").includes("padding:"));
+});
+
 Deno.test("HTML : écran « compte suspendu » avec contact et « Utiliser une autre adresse »", async () => {
   const html = await Deno.readTextFile("site/oauth/index.html");
   const start = html.indexOf('<section id="suspended"');
