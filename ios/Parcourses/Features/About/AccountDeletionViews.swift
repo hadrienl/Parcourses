@@ -67,14 +67,17 @@ private struct AccountDeletionPresentation: ViewModifier {
   let isHidden: Bool
   @Environment(\.openURL) private var openURL
   @State private var outcome: AccountDeletionOutcome?
-  /// Laisse l'alerte se fermer et l'action de son bouton changer le statut. Même marge que
-  /// `SignOutFailurePresentation` : iOS 27 abandonne sans rien dire une alerte représentée pendant sa fermeture.
+  /// « Réessayer » ou « Annuler » touché, action pas encore finie : le voile couvre l'écran, et l'alerte ne revient pas
+  /// d'elle-même.
+  @State private var isActing = false
+  /// Durée laissée à l'alerte pour se fermer. Même marge que `SignOutFailurePresentation` : iOS 27 abandonne sans rien
+  /// dire une alerte représentée pendant sa fermeture.
   private static let dismissalDelay = Duration.seconds(1)
 
   func body(content: Content) -> some View {
     content
       .overlay {
-        if !isHidden, deletion?.status == .deleting { AccountDeletionVeil() }
+        if !isHidden, isActing || deletion?.status == .deleting { AccountDeletionVeil() }
       }
       // Chaque issue publiée, même identique à la précédente (« Réessayez dans un instant »), est présentée.
       .onChange(of: deletion?.revision) {
@@ -85,18 +88,18 @@ private struct AccountDeletionPresentation: ViewModifier {
       }
       // Alerte fermée sans bouton (par le système) : l'issue n'est pas lue et l'onglet Compte reste bloqué. Elle revient
       // tant que le statut n'a pas changé (#248).
-      .task(id: outcome == nil) {
-        guard outcome == nil, !isHidden, deletion.flatMap({ AccountDeletionOutcome($0) }) != nil else { return }
+      .task(id: isUnread) {
+        guard isUnread else { return }
         try? await Task.sleep(for: Self.dismissalDelay)
-        guard !Task.isCancelled, outcome == nil, !isHidden else { return }
+        guard !Task.isCancelled, isUnread else { return }
         outcome = deletion.flatMap { AccountDeletionOutcome($0) }
       }
       .alert(outcome?.title ?? "", isPresented: isPresented, presenting: outcome) { outcome in
         switch outcome.kind {
         case .doubt:
-          Button("Réessayer") { Task { await deletion?.retry() } }
+          Button("Réessayer") { act { await deletion?.retry() } }
             .accessibilityIdentifier("retryDeletion")
-          Button("Annuler", role: .cancel) { Task { await deletion?.cancel() } }
+          Button("Annuler", role: .cancel) { act { await deletion?.cancel() } }
             .accessibilityIdentifier("abandonDeletion")
         case .writeToUs:
           // L'adresse est aussi dans le message : sans app Mail, elle reste lisible.
@@ -116,6 +119,21 @@ private struct AccountDeletionPresentation: ViewModifier {
       } message: { outcome in
         if let message = outcome.message { Text(message) }
       }
+  }
+
+  /// Une issue attend d'être lue et rien ne la montre.
+  private var isUnread: Bool {
+    outcome == nil && !isActing && !isHidden && deletion.flatMap { AccountDeletionOutcome($0) } != nil
+  }
+
+  /// L'action part une fois l'alerte fermée : refusée tout de suite, elle la représentait pendant sa fermeture (#248).
+  private func act(_ action: @escaping () async -> Void) {
+    isActing = true
+    Task {
+      try? await Task.sleep(for: Self.dismissalDelay)
+      await action()
+      isActing = false
+    }
   }
 
   private var isPresented: Binding<Bool> {
