@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity() {
      * notification garde ce lien comme intention de départ : relancée depuis les apps récentes, elle ne le rejoue pas.
      */
     private fun offerLink(intent: Intent?): Boolean {
-        if (offerPairing(intent) || offerInvitation(intent)) return false
+        if (offerPairing(intent) || offerInvitation(intent) || offerRecipe(intent)) return false
         val visitId = AppLinkIntents.shoppingVisit(intent)
         visitId?.let(container::offerShoppingLink)
         return visitId != null
@@ -130,6 +130,14 @@ class MainActivity : ComponentActivity() {
         val pairing = AppLinkIntents.pairing(intent) ?: return false
         container.offerPairing(pairing)
         intent?.data = null
+        return true
+    }
+
+    /** Notification de recette touchée (#243). Une visite ouverte se reprend dessous. */
+    private fun offerRecipe(intent: Intent?): Boolean {
+        val destination = RecipeDestination.of(intent) ?: return false
+        container.recipeNotifications.receive(destination)
+        intent?.removeExtra(RecipeDestination.KEY)
         return true
     }
 

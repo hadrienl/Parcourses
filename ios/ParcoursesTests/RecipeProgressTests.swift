@@ -257,6 +257,43 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     #expect(sink.pending == [timer.id])
   }
 
+  /// L'alerte ouvre sa recette à l'étape terminée (#243), quel que soit l'écran ; reprogrammée, elle vise la révision
+  /// à jour.
+  @Test func timerAlertPointsToItsStep() throws {
+    let sink = StepNotificationSpy()
+    let store = RecipeProgressStore(accountId: account, defaults: defaults, notifications: sink)
+    let id = UUID()
+    let steps = ["Couper.", "Enfourner 45 min"]
+    let meal = entry(id: id, revision: 4, instructions: steps)
+    let timer = try #require(store.toggleStep(1, in: meal).stepTimers?[1])
+    #expect(
+      sink.destinations[timer.id]
+        == RecipeDestination(
+          accountId: account, calendarId: meal.calendarId, entryId: id, revision: 4, source: "step_timer", stepIndex: 1)
+    )
+    store.prune(keeping: [id], revisions: [id: 5], steps: [id: steps])
+    sink.forget()
+    store.rearmFuture()
+    #expect(sink.destinations[timer.id]?.revision == 5)
+    #expect(sink.destinations[timer.id]?.stepIndex == 1)
+    #expect(sink.destinations[timer.id]?.calendarId == meal.calendarId)
+  }
+
+  /// Copie cuisinée depuis « Favoris » : l'alerte ouvre la copie, pas un plat du calendrier.
+  @Test func favoriteTimerAlertPointsToTheCopy() throws {
+    let sink = StepNotificationSpy()
+    let store = RecipeProgressStore(accountId: account, defaults: defaults, notifications: sink)
+    let copy = MenuFavorite(
+      id: UUID(), recipe: entry(instructions: ["Enfourner 45 min"]).recipe, servings: 2, createdAt: "2026-12-20")
+    let timer = try #require(store.toggleStep(0, in: copy.menuEntry).stepTimers?[0])
+    let destination = try #require(sink.destinations[timer.id])
+    #expect(destination.favoriteId == copy.id)
+    #expect(destination.entryId == nil)
+    #expect(destination.calendarId == nil)
+    let target = try #require(RecipeStepTarget(destination, recipeId: copy.id))
+    #expect(target.step(in: copy.menuEntry) == 0)
+  }
+
   /// Déconnexion ou suppression du compte : les alertes programmées partent avec les coches, pour tous les comptes.
   @Test func accountPurgeCancelsEveryTimer() throws {
     let sink = StepNotificationSpy()
@@ -360,9 +397,16 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
 
   func alertsOff() async -> Bool { isOff }
 
-  func forget() { pending = [] }
+  /// Dernière destination de chaque minuteur.
+  private(set) var destinations: [UUID: RecipeDestination] = [:]
 
-  func schedule(_ timer: RecipeStepTimer) {
+  func forget() {
+    pending = []
+    destinations = [:]
+  }
+
+  func schedule(_ timer: RecipeStepTimer, destination: RecipeDestination) {
+    destinations[timer.id] = destination
     pending.insert(timer.id)
   }
 

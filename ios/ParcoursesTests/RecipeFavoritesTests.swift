@@ -172,6 +172,41 @@ struct RecipeFavoritesTests {
         == .openFavorite(favorite.id))
   }
 
+  /// Session perdue ou compte quitté (#243) : les menus gardés sur l'appareil ne s'ouvrent pas.
+  @Test func lostSessionNeverOpensTheDeviceCopy() {
+    let dish = Self.entry("Raclette")
+    let destination = RecipeDestination(accountId: Self.account, entryId: dish.id, source: "step_timer")
+    for isFresh in [true, false] {
+      #expect(
+        RecipeDestinationOutcome.resolve(
+          destination, accountId: Self.account, snapshot: MenuSnapshot(entries: [dish]), isFresh: isFresh,
+          sessionLost: true) == .unavailable)
+    }
+  }
+
+  /// Étape de l'alerte d'un minuteur (#243) : visée seulement si la recette n'a pas changé depuis.
+  @Test func stepIsShownOnlyForTheSameRevision() throws {
+    let dish = Self.entry("Raclette")
+    func step(revision: Int?, index: Int?) -> Int? {
+      let destination = RecipeDestination(
+        accountId: Self.account, entryId: dish.id, revision: revision, source: "step_timer", stepIndex: index)
+      return RecipeStepTarget(destination, recipeId: dish.id)?.step(in: dish)
+    }
+    #expect(step(revision: 3, index: 0) == 0)
+    #expect(step(revision: 2, index: 0) == nil, "recette modifiée")
+    #expect(step(revision: 3, index: 1) == nil, "étape disparue")
+    #expect(step(revision: nil, index: 0) == nil)
+    #expect(step(revision: 3, index: nil) == nil, "rappel sans étape")
+    let destination = RecipeDestination(
+      accountId: Self.account, entryId: dish.id, revision: 3, source: "step_timer", stepIndex: 0)
+    #expect(RecipeStepTarget(destination, recipeId: dish.id)?.step(in: Self.entry("Soupe")) == nil)
+  }
+
+  /// Alerte programmée par une version antérieure, sans contexte : elle n'ouvre aucune recette au hasard.
+  @Test func alertWithoutContextOpensNothing() {
+    #expect(RecipeDestination(userInfo: ["aps": ["alert": "Étape 1 terminée"]]) == nil)
+  }
+
   /// Sans réponse du serveur, une recette absente de l'appareil n'est pas annoncée comme disparue.
   @Test func missingDishIsOnlyUnavailableOnAFreshSnapshot() {
     let dish = Self.entry("Raclette")

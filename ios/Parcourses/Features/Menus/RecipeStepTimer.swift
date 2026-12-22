@@ -96,14 +96,21 @@ nonisolated struct RecipeStepTimer: Codable, Equatable, Sendable {
   let body: String
   /// Texte de l'étape au lancement : le minuteur survit à une recette modifiée s'il n'a pas changé.
   let step: String
+  /// Calendrier du plat, pour ouvrir la recette depuis l'alerte (#243) ; `MenuFavorite.noCalendar` pour une copie
+  /// favorite. Absent d'un minuteur lancé par une version antérieure.
+  let calendarId: UUID?
 
-  init(durationSeconds: Int, now: Date, id: UUID = UUID(), title: String = "", body: String = "", step: String = "") {
+  init(
+    durationSeconds: Int, now: Date, id: UUID = UUID(), title: String = "", body: String = "", step: String = "",
+    calendarId: UUID? = nil
+  ) {
     self.id = id
     self.durationSeconds = durationSeconds
     self.endsAt = now.addingTimeInterval(Double(durationSeconds))
     self.title = title
     self.body = body
     self.step = step
+    self.calendarId = calendarId
   }
 
   /// Textes absents d'un minuteur enregistré par une version d'essai : vides, sans perdre les coches.
@@ -115,6 +122,7 @@ nonisolated struct RecipeStepTimer: Codable, Equatable, Sendable {
     title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
     body = try container.decodeIfPresent(String.self, forKey: .body) ?? ""
     step = try container.decodeIfPresent(String.self, forKey: .step) ?? ""
+    calendarId = try container.decodeIfPresent(UUID.self, forKey: .calendarId)
   }
 
   func remainingSeconds(at now: Date) -> Int {

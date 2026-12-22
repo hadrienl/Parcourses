@@ -19,6 +19,7 @@ internal interface RecipeStepNotifying {
         account: String,
         entry: String,
         index: Int,
+        revision: Long,
         timer: RecipeStepTimer,
     )
 
@@ -47,6 +48,7 @@ internal class RecipeStepNotifications(
         account: String,
         entry: String,
         index: Int,
+        revision: Long,
         timer: RecipeStepTimer,
     ) {
         val intent =
@@ -54,6 +56,7 @@ internal class RecipeStepNotifications(
                 .putExtra(ACCOUNT, account)
                 .putExtra(ENTRY, entry)
                 .putExtra(INDEX, index)
+                .putExtra(REVISION, revision)
         val pending =
             PendingIntent.getBroadcast(
                 context,
@@ -96,7 +99,7 @@ internal class RecipeStepNotifications(
             for (account in storedAccounts()) {
                 for ((entry, progress) in store(account).storedProgress()) {
                     for ((index, timer) in progress.stepTimers) {
-                        if (timer.endsAt > now) schedule(account, entry, index, timer)
+                        if (timer.endsAt > now) schedule(account, entry, index, progress.revision, timer)
                     }
                 }
             }
@@ -120,19 +123,31 @@ internal class RecipeStepNotifications(
             val id =
                 intent.data?.schemeSpecificPart?.let { runCatching { UUID.fromString(it) }.getOrNull() }
                     ?: return@synchronized
-            val timer = store(account).storedProgress()[entry]?.stepTimers?.get(index) ?: return@synchronized
+            val progress = store(account).storedProgress()[entry] ?: return@synchronized
+            val timer = progress.stepTimers[index] ?: return@synchronized
+            // Révision des coches au réveil ; absente d'une alarme posée par une version antérieure.
+            val revision = intent.getLongExtra(REVISION, progress.revision)
             if (timer.id != id) return@synchronized
             if (RecipeStepTimer.isDue(id, timer, Instant.now())) {
-                post(timer)
+                post(
+                    timer,
+                    RecipeDestination(
+                        accountId = account,
+                        entryId = entry,
+                        revision = revision,
+                        source = RecipeDestination.STEP_TIMER,
+                        stepIndex = index,
+                    ),
+                )
             } else {
-                schedule(account, entry, index, timer)
+                schedule(account, entry, index, revision, timer)
             }
         }
 
     private fun alarmIntent(id: UUID) =
         Intent(context, RecipeStepAlarmReceiver::class.java)
             .setAction(FIRE)
-            .setData(Uri.fromParts("parcourses-recipe-step", id.toString(), null))
+            .setData(Uri.fromParts(SCHEME, id.toString(), null))
 
     private fun store(account: String) = RecipeProgressStore(prefs, { account })
 
@@ -142,7 +157,10 @@ internal class RecipeStepNotifications(
             .map { it.removePrefix("progress.") }
 
     @SuppressLint("MissingPermission")
-    private fun post(timer: RecipeStepTimer) {
+    private fun post(
+        timer: RecipeStepTimer,
+        destination: RecipeDestination,
+    ) {
         if (!RecipeStartReminders.permitted(context)) return
         notifications.createNotificationChannel(
             NotificationChannel(
@@ -151,12 +169,21 @@ internal class RecipeStepNotifications(
                 NotificationManager.IMPORTANCE_HIGH,
             ),
         )
+        // Ouvre la recette à son étape (#243). Adresse propre au minuteur : sans elle, deux notifications partageraient
+        // la même intention. Mêmes drapeaux que les liens relayés (`AppLinkIntents.relayed`) : l'activité ouverte
+        // reçoit la destination par `onNewIntent`, sans seconde instance.
         val open =
             PendingIntent.getActivity(
                 context,
                 0,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                PendingIntent.FLAG_IMMUTABLE,
+                Intent(context, MainActivity::class.java)
+                    .setData(Uri.fromParts(SCHEME, timer.id.toString(), null))
+                    .putExtra(RecipeDestination.KEY, destination.toJson())
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                    ),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         val notification =
             NotificationCompat
@@ -179,6 +206,8 @@ internal class RecipeStepNotifications(
         private const val ACCOUNT = "account"
         private const val ENTRY = "entry"
         private const val INDEX = "index"
+        private const val REVISION = "revision"
+        private const val SCHEME = "parcourses-recipe-step"
         private const val NOTIFICATION_ID = 0
         private const val NANOS_PER_MILLISECOND = 1_000_000
 

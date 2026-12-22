@@ -19,6 +19,7 @@ import org.robolectric.shadows.ShadowAlarmManager
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class, sdk = [32])
@@ -167,6 +168,55 @@ class RecipeStepNotificationsTest {
         RecipeStepAlarmReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
 
         assertEquals(setOf(baking.id.toString(), other.id.toString()), pendingIds())
+    }
+
+    /** L'alerte porte sa recette et son étape (#243) ; deux alertes affichées ensemble gardent chacune la leur. */
+    @Test
+    fun eachAlertOpensItsOwnRecipeAndStep() {
+        val account = UUID.randomUUID().toString()
+        val meals = List(2) { UUID.randomUUID().toString() }
+        val store = RecipeProgressStore(prefs, { account }, Clock.fixed(start, ZoneOffset.UTC), notifications)
+        meals.forEachIndexed { index, meal -> store.toggleStep(meal, 4L + index, index, 1, "Gâteau") }
+        alarms.scheduledAlarms.map { shadowOf(it.operation).savedIntent }.forEach {
+            RecipeStepAlarmReceiver().onReceive(context, it)
+        }
+        val opened =
+            manager.activeNotifications
+                .map { shadowOf(it.notification.contentIntent).savedIntent }
+                .onEach { assertEquals(MainActivity::class.java.name, it.component?.className) }
+                .map(RecipeDestination::of)
+        assertEquals(
+            meals
+                .mapIndexed { index, meal ->
+                    RecipeDestination(
+                        accountId = account,
+                        entryId = meal,
+                        revision = 4L + index,
+                        source = "step_timer",
+                        stepIndex = index,
+                    )
+                }.toSet(),
+            opened.toSet(),
+        )
+    }
+
+    /** Parts changées pendant la cuisson : l'alerte garde la révision de sa programmation, comme sur iOS. */
+    @Test
+    fun aChangedMealKeepsTheRevisionOfItsAlarm() {
+        val account = UUID.randomUUID().toString()
+        val meal = UUID.randomUUID().toString()
+        val store = RecipeProgressStore(prefs, { account }, Clock.fixed(start, ZoneOffset.UTC), notifications)
+        store.toggleStep(meal, 1, 0, 1, step = "Cuire")
+        val delivery = shadowOf(alarms.scheduledAlarms.single().operation).savedIntent
+        store.prune(setOf(meal), mapOf(meal to 2L), mapOf(meal to listOf("Cuire")))
+        RecipeStepAlarmReceiver().onReceive(context, delivery)
+        val intent =
+            shadowOf(
+                manager.activeNotifications
+                    .single()
+                    .notification.contentIntent,
+            ).savedIntent
+        assertEquals(1L, RecipeDestination.of(intent)?.revision)
     }
 
     @Test

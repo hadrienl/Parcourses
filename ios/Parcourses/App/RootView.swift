@@ -139,19 +139,28 @@ struct RootView: View {
       read: { await menus.load(within: RecipeNotificationRouter.readLimit) })
     guard canOpenNotifiedRecipe, let destination = notifications.consume() else { return }
     let outcome = RecipeDestinationOutcome.resolve(
-      destination, accountId: menus.accountId, snapshot: menus.snapshot, isFresh: isFresh)
+      destination, accountId: menus.accountId, snapshot: menus.snapshot, isFresh: isFresh,
+      sessionLost: isSessionLost)
     if session != nil {
-      await openOverShopping(outcome)
+      await openOverShopping(outcome, destination)
     } else {
-      await openInTabs(outcome)
+      await openInTabs(outcome, destination)
     }
   }
 
+  /// Plus de compte e-mail connecté : la recette d'une notification ne s'ouvre pas.
+  private var isSessionLost: Bool {
+    guard let account else { return false }
+    return account.kind != .email || account.needsSignIn || account.isSigningOut
+  }
+
   /// Pendant les courses : la recette s'ouvre par-dessus, en feuille. La visite continue, la fermer y ramène.
-  private func openOverShopping(_ outcome: RecipeDestinationOutcome) async {
+  private func openOverShopping(_ outcome: RecipeDestinationOutcome, _ destination: RecipeDestination) async {
     switch outcome {
-    case .openEntry(let id) where navigation.shoppingRecipe == id: return
-    case .openFavorite(let id) where navigation.shoppingFavorite == id: return
+    case .openEntry(let id) where navigation.shoppingRecipe == id,
+      .openFavorite(let id) where navigation.shoppingFavorite == id:
+      navigation.stepTarget = RecipeStepTarget(destination, recipeId: id)
+      return
     default: break
     }
     await PresentedSheets.close(overShopping: true)
@@ -163,10 +172,14 @@ struct RootView: View {
       try? await Task.sleep(for: .milliseconds(300))
     }
     // Courses finies entre-temps : la recette s'ouvre dans les onglets.
-    guard session != nil else { return await openInTabs(outcome) }
+    guard session != nil else { return await openInTabs(outcome, destination) }
     switch outcome {
-    case .openEntry(let id): navigation.shoppingRecipe = id
-    case .openFavorite(let id): navigation.shoppingFavorite = id
+    case .openEntry(let id):
+      navigation.stepTarget = RecipeStepTarget(destination, recipeId: id)
+      navigation.shoppingRecipe = id
+    case .openFavorite(let id):
+      navigation.stepTarget = RecipeStepTarget(destination, recipeId: id)
+      navigation.shoppingFavorite = id
     case .unavailable, .notLoaded: failNotifiedRecipe(outcome)
     }
   }
@@ -178,16 +191,19 @@ struct RootView: View {
     try? await Task.sleep(for: .milliseconds(200))
   }
 
-  private func openInTabs(_ outcome: RecipeDestinationOutcome) async {
-    // La recette visée est déjà ouverte : on la montre, sans la rouvrir.
+  private func openInTabs(_ outcome: RecipeDestinationOutcome, _ destination: RecipeDestination) async {
+    // La recette visée est déjà ouverte : on la montre, à l'étape de la notification, sans la rouvrir.
     switch outcome {
     case .openEntry(let id) where navigation.menusRecipe == id:
+      navigation.stepTarget = RecipeStepTarget(destination, recipeId: id)
       navigation.select(.menus)
       return
     case .openEntry(let id) where navigation.bookRecipe == id:
+      navigation.stepTarget = RecipeStepTarget(destination, recipeId: id)
       navigation.select(.recipes)
       return
     case .openFavorite(let id) where navigation.bookFavorite == id:
+      navigation.stepTarget = RecipeStepTarget(destination, recipeId: id)
       navigation.select(.recipes)
       return
     default:
@@ -205,10 +221,12 @@ struct RootView: View {
       guard let entry = menus.snapshot.entries.first(where: { $0.id == id }) else { return }
       // Le jour ouvert sous la recette montre le calendrier choisi : celui du plat.
       menus.selected = entry.calendarId
+      navigation.stepTarget = RecipeStepTarget(destination, recipeId: id)
       // Comme « Cuisiner » depuis l'accueil : le jour du plat, puis sa recette ; la fermer ramène au jour.
       navigation.cook(entry)
     case .openFavorite(let id):
       guard navigation.select(.recipes) else { return }
+      navigation.stepTarget = RecipeStepTarget(destination, recipeId: id)
       navigation.bookFavorite = id
     case .unavailable, .notLoaded:
       navigation.select(.menus)
@@ -229,13 +247,14 @@ struct RootView: View {
     .recipeSheet(menus, $navigation.shoppingRecipe, onDismiss: {}) {
       RecipeDetail(
         entry: $0, mode: .cooking, store: menus.progressStore, backTitle: "Retour aux courses",
-        favorite: menus.favoriteControl(for: $0), keepsScreenOnAfter: { shoppingKeepsScreenOn(session) })
+        favorite: menus.favoriteControl(for: $0), stepTarget: $navigation.stepTarget,
+        keepsScreenOnAfter: { shoppingKeepsScreenOn(session) })
     }
     .recipeGoneNotice(menus, $navigation.shoppingRecipe)
     .favoriteSheet(menus, $navigation.shoppingFavorite) {
       RecipeDetail(
         entry: $0.menuEntry, mode: .cooking, store: menus.progressStore, backTitle: "Retour aux courses",
-        favorite: menus.favoriteControl(for: $0.menuEntry, isCopy: true),
+        favorite: menus.favoriteControl(for: $0.menuEntry, isCopy: true), stepTarget: $navigation.stepTarget,
         keepsScreenOnAfter: { shoppingKeepsScreenOn(session) })
     }
     // Visite expirée ou liste retirée : les courses demandent une décision, dans leur propre feuille.
@@ -415,7 +434,8 @@ private struct RecipesTab: View {
       RecipeDetail(
         entry: $0, mode: .cooking, store: model.progressStore,
         upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(.now)),
-        backTitle: "Retour au carnet", favorite: model.favoriteControl(for: $0)
+        backTitle: "Retour au carnet", favorite: model.favoriteControl(for: $0),
+        stepTarget: $navigation.stepTarget
       ) { navigation.bookRecipe = $0.id }
     }
     .recipeGoneNotice(model, $navigation.bookRecipe)
@@ -423,7 +443,7 @@ private struct RecipesTab: View {
     .favoriteSheet(model, $navigation.bookFavorite) {
       RecipeDetail(
         entry: $0.menuEntry, mode: .cooking, store: model.progressStore, backTitle: "Retour au carnet",
-        favorite: model.favoriteControl(for: $0.menuEntry, isCopy: true))
+        favorite: model.favoriteControl(for: $0.menuEntry, isCopy: true), stepTarget: $navigation.stepTarget)
     }
   }
 

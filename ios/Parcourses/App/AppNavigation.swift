@@ -48,6 +48,9 @@ struct MenuDayRoute: Hashable {
   /// Même chose pour une copie favorite.
   var shoppingFavorite: UUID?
 
+  /// Étape à montrer dans la recette ouverte par l'alerte d'un minuteur (#243) ; effacée une fois montrée.
+  var stepTarget: RecipeStepTarget?
+
   /// Onglet demandé (barre d'onglets ou renvoi) : faux, et rien ne change, pendant une opération de compte.
   @discardableResult func select(_ tab: AppTab) -> Bool {
     guard !blocksTabChanges || tab == self.tab else { return false }
@@ -128,6 +131,7 @@ struct MenuDayRoute: Hashable {
     menusRecipe = nil
     bookRecipe = nil
     bookFavorite = nil
+    stepTarget = nil
     closeShoppingRecipe()
     menusWeek = MenuWeek.start(of: .now)
   }

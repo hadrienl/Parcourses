@@ -135,7 +135,12 @@ struct AppNavigationTests {
     navigation.openList(list)
     navigation.cook(Self.entry(day: "2026-12-10"))
     navigation.bookRecipe = UUID()
+    let timer = RecipeDestination(
+      accountId: UUID(), entryId: UUID(), revision: 1, source: RecipeDestination.stepTimer, stepIndex: 0)
+    navigation.stepTarget = RecipeStepTarget(timer, recipeId: UUID())
+    #expect(navigation.stepTarget != nil)
     navigation.closeMenusRoutes()
+    #expect(navigation.stepTarget == nil)
     #expect(navigation.menus.isEmpty)
     #expect(navigation.menusRecipe == nil)
     #expect(navigation.bookRecipe == nil)

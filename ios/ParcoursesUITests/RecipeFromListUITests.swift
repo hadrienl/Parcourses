@@ -190,6 +190,33 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     XCTAssertEqual(header.label, remaining)
   }
 
+  /// Alerte d'un minuteur touchée pendant les courses (#243) : sa recette s'ouvre par-dessus, à l'étape, sans question ;
+  /// la fermer ramène aux courses, inchangées.
+  @MainActor
+  func testTimerAlertOpensItsStepOverShopping() {
+    let app = enterShoppingWithRecipes(
+      recipes: "served", menus: "fresh",
+      settings: [
+        "PARCOURSES_TEST_NOTIFIED_ENTRY": "77777777-7777-4777-8777-777777777777",
+        "PARCOURSES_TEST_NOTIFIED_STEP": "2", "PARCOURSES_TEST_NOTIFIED_REVISION": "1",
+      ])
+    let header = app.descendants(matching: .any)["shoppingHeader"]
+    XCTAssertTrue(header.waitForExistence(timeout: 15))
+    let remaining = header.label
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+    app.activate()
+    let recipe = app.navigationBars["Spaghetti bolognaise"]
+    XCTAssertTrue(recipe.waitForExistence(timeout: 20))
+    let step = app.switches["recipe.step.2"]
+    expectation(for: NSPredicate(format: "exists == true AND isHittable == true"), evaluatedWith: step)
+    waitForExpectations(timeout: 15)
+    recipe.buttons["Fermer"].tap()
+    XCTAssertTrue(recipe.waitForNonExistence(timeout: 15))
+    XCTAssertTrue(app.buttons["finish"].isHittable)
+    XCTAssertEqual(header.label, remaining)
+  }
+
   /// D'un rappel à l'autre pendant les courses, puis visite expirée sous la recette : la recette laisse la place à la
   /// décision, et les courses se terminent normalement.
   @MainActor

@@ -219,6 +219,12 @@
     <string name="recipe_gone_title">Cette recette n\'est plus au menu</string>
     <string name="recipe_gone_text">Elle a été retirée du calendrier depuis un autre appareil.</string>
 
+    <!-- Recette d'une notification impossible à ouvrir (#243), mêmes textes qu'iOS. -->
+    <string name="recipe_unavailable_title">Recette indisponible</string>
+    <string name="recipe_unavailable_text">Cette recette n’est plus au menu, ou elle appartient à un autre compte.</string>
+    <string name="recipe_not_loaded_title">Recette pas encore chargée</string>
+    <string name="recipe_not_loaded_text">La connexion est absente ou trop lente, et cette recette n’est pas encore sur cet appareil. Retrouvez-la dans Menus une fois la connexion revenue.</string>
+
     <!-- Base locale impossible à ouvrir (`StoreFailureView` d'iOS ; « Réessayer » en plus). -->
     <string name="store_failure_title">Impossible d’ouvrir vos listes</string>
     <string name="store_failure_advice">Fermez l’app puis rouvrez-la. Si le problème persiste, redémarrez le téléphone ou installez une version à jour.</string>

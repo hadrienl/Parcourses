@@ -31,6 +31,9 @@ import os
 
 @MainActor struct RecipeStepNotificationsTests {
   private let center = FakeStepCenter()
+  private let destination = RecipeDestination(
+    accountId: UUID(), calendarId: UUID(), entryId: UUID(), revision: 2, source: RecipeDestination.stepTimer,
+    stepIndex: 0)
 
   private func timer() -> RecipeStepTimer {
     RecipeStepTimer(durationSeconds: 600, now: .now, title: "Gâteau", body: "Étape 1 terminée", step: "Repos 10 min")
@@ -53,10 +56,10 @@ import os
     let notifications = RecipeStepNotifications(center: center)
     let cancelled = timer()
     let kept = timer()
-    notifications.schedule(cancelled)
-    notifications.schedule(kept)
+    notifications.schedule(cancelled, destination: destination)
+    notifications.schedule(kept, destination: destination)
     // Retour dans l'app pendant la demande : pas de seconde programmation.
-    notifications.schedule(kept)
+    notifications.schedule(kept, destination: destination)
     await wait { center.isAsking }
     #expect(center.added.isEmpty)
     notifications.cancel([cancelled.id])
@@ -73,7 +76,7 @@ import os
     let notifications = RecipeStepNotifications(center: center)
     let running = timer()
     let key = "recipe-step.\(running.id.uuidString)"
-    notifications.schedule(running)
+    notifications.schedule(running, destination: destination)
     await wait { center.isAdding }
     notifications.cancel([running.id])
     await wait { !center.removed.isEmpty }
@@ -87,7 +90,7 @@ import os
   @Test func refusalSchedulesNothingAndIsReported() async {
     let notifications = RecipeStepNotifications(center: center)
     #expect(await !notifications.alertsOff())
-    notifications.schedule(timer())
+    notifications.schedule(timer(), destination: destination)
     await wait { center.isAsking }
     center.answer(false)
     try? await Task.sleep(for: .milliseconds(100))
@@ -95,11 +98,19 @@ import os
     #expect(await notifications.alertsOff())
   }
 
+  /// L'alerte porte sa recette et son étape (#243) : la toucher les ouvre.
+  @Test func alertCarriesItsRecipeAndStep() async {
+    let center = FakeStepCenter(status: .authorized)
+    RecipeStepNotifications(center: center).schedule(timer(), destination: destination)
+    await wait { !center.added.isEmpty }
+    #expect(center.destinations == [destination])
+  }
+
   /// Les rappels de la veille (#225) se retirent par préfixe : celui des minuteurs ne doit pas y répondre.
   @Test func timersAndEveRemindersNeverShareAnIdentifier() async {
     let notifications = RecipeStepNotifications(center: center)
     let running = timer()
-    notifications.schedule(running)
+    notifications.schedule(running, destination: destination)
     await wait { center.isAsking }
     center.answer(true)
     await wait { !center.added.isEmpty }
@@ -120,6 +131,7 @@ nonisolated private final class FakeStepCenter: RecipeStepCenter {
     var pending: CheckedContinuation<Bool, Never>?
     var requests = 0
     var added: [String] = []
+    var destinations: [RecipeDestination] = []
     var removed: [String] = []
     var removedAfterAdd: [String] = []
     var removedOnMainThread: Bool?
@@ -130,6 +142,7 @@ nonisolated private final class FakeStepCenter: RecipeStepCenter {
     state = OSAllocatedUnfairLock(uncheckedState: State(status: status, holdsAdd: holdsAdd))
   }
 
+  var destinations: [RecipeDestination] { state.withLock { $0.destinations } }
   var isAdding: Bool { state.withLock { $0.adding != nil } }
   var removedAfterAdd: [String] { state.withLock { $0.removedAfterAdd } }
 
@@ -172,7 +185,11 @@ nonisolated private final class FakeStepCenter: RecipeStepCenter {
     if state.withLock({ $0.holdsAdd }) {
       await withCheckedContinuation { continuation in state.withLock { $0.adding = continuation } }
     }
-    state.withLock { $0.added.append(id) }
+    let destination = RecipeDestination(userInfo: request.content.userInfo)
+    state.withLock {
+      $0.added.append(id)
+      if let destination { $0.destinations.append(destination) }
+    }
   }
 
   func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {

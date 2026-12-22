@@ -23,6 +23,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -33,6 +34,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.time.LocalDate
 import java.util.UUID
+import kotlin.time.Duration
 
 internal const val MENU_WEEK_DAYS = 7L
 
@@ -167,7 +169,13 @@ internal class MenusState(
     }
 
     var members by mutableStateOf(emptyList<JsonObject>())
-    private var accountId = ""
+
+    /** Compte dont l'instantané est affiché, cache compris ; vide tant qu'il est inconnu. */
+    var accountId = ""
+        private set
+
+    /** Instantanés reçus du serveur. */
+    private var snapshotsRead = 0
 
     /** Minuteurs arrêtés par une modification du calendrier (#229), affichés jusqu'à leur lecture. */
     var stoppedTimers by mutableStateOf(emptyList<RecipeStoppedTimer>())
@@ -260,6 +268,7 @@ internal class MenusState(
             snapshot = received
             settleSelection(asked)
             hasSnapshot = true
+            snapshotsRead++
             text?.let {
                 cache.edit().putString(id, it).apply()
                 images?.reconcile(id)
@@ -283,6 +292,19 @@ internal class MenusState(
         } catch (_: Exception) {
             markOffline()
         }
+    }
+
+    /**
+     * Relit les menus en attendant [limit] au plus ; vrai si le serveur a répondu à temps. Sinon l'instantané gardé sur
+     * l'appareil est montré (#243).
+     */
+    suspend fun reloadWithin(limit: Duration): Boolean {
+        val before = snapshotsRead
+        withTimeoutOrNull(limit) { reload() }
+        if (snapshotsRead > before) return true
+        // À froid, le compte lui-même peut attendre le réseau : celui de la session gardée suffit à lire le cache.
+        if (accountId.isEmpty()) showStoredAccount()
+        return false
     }
 
     /** Sans réseau, le compte gardé sur l'appareil retrouve ses menus et ses minuteurs (#229). */
