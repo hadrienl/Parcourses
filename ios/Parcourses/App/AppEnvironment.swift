@@ -308,9 +308,18 @@ final class AppEnvironment {
         undoDelay = .seconds(seconds)
       }
     #endif
+    var now: () -> Date = { .now }
+    #if DEBUG
+      // Tests UI : visite expirée au n-ième retour au premier plan (#235), l'horloge avance d'un jour.
+      if let count = ProcessInfo.processInfo.environment["PARCOURSES_TEST_SHOPPING_EXPIRES_AT_RETURN"].flatMap(Int.init)
+      {
+        now = { RecipeNotificationRouter.uiTestReturns >= count ? .now.addingTimeInterval(86_400) : .now }
+      }
+    #endif
     let session = ShoppingSession(
       listId: listId, storeId: storeId, lists: lists, visits: visits, stores: stores, categories: categories,
-      analyzer: entryAnalyzer, cache: GraphSnapshotCache(graphs: graphs, gateway: gateway), undoDelay: undoDelay,
+      analyzer: entryAnalyzer, cache: GraphSnapshotCache(graphs: graphs, gateway: gateway), now: now,
+      undoDelay: undoDelay,
       activity: shoppingActivity, accountId: accountId, recipes: listRecipes)
     currentSession = session
     return session

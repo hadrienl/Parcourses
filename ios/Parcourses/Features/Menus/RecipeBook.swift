@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Carnet de recettes (#202, lot 3, PR C) : les recettes des menus du calendrier choisi, réunies par nom. Recherche
-/// par recette ou par ingrédient, filtres « Cette semaine · n », « Prêtes », « Déjà cuisinées », « Toutes », grille de
+/// Carnet de recettes (#202, lot 3, PR C) : les recettes des menus du calendrier choisi, réunies par nom, et les
+/// recettes favorites du compte (#235), choisies d'office. Recherche par recette ou par ingrédient, filtres
+/// « Favoris · n », « Cette semaine · n », « Prêtes », « Déjà cuisinées », « Toutes », grille de
 /// cartes (une seule colonne aux tailles d'accessibilité). Un appui ouvre la recette en cuisine sur son dernier jour
 /// prévu. Sans `NavigationStack` propre : poussée dans la feuille Menus (ou placée dans un
 /// onglet), elle hérite de la pile de son hôte, qui présente la recette (`onOpen`).
@@ -10,6 +11,8 @@ struct RecipeBook: View {
   /// Plats cuisinés sur ce téléphone, calculés par l'hôte (`RecipeProgressStore.cookedEntryIds`).
   let cooked: Set<UUID>
   let onOpen: (MenuEntry) -> Void
+  /// Copie d'une recette favorite (#235), ouverte en cuisine par l'hôte.
+  var onOpenFavorite: (MenuFavorite) -> Void = { _ in }
   @State private var query = ""
   @State private var filter: RecipeBookFilter?
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -22,18 +25,21 @@ struct RecipeBook: View {
     let entries = model.snapshot.entries.filter { $0.calendarId == model.calendar?.id }
     let all = RecipeBookIndex.items(entries, cooked: cooked, today: today)
     let thisWeek = RecipeBookIndex.filter(all, .thisWeek, weekStart: range.0, weekEnd: range.1)
-    // Sans choix : « Cette semaine » s'il y a des recettes cette semaine, sinon « Toutes ».
-    let current = filter ?? (thisWeek.isEmpty ? .all : .thisWeek)
+    let favorites = model.snapshot.favorites
+    // Sans choix : « Favoris » (#235), même vide : l'état vide mène à « Toutes ».
+    let current = filter ?? .favorites
     // Une recherche porte sur tout le carnet : une recette prévue dans trois semaines doit se trouver même si le
     // filtre choisi est « Cette semaine ».
     let searching = !RecipeBookIndex.key(query).isEmpty
     let shown =
       searching
       ? RecipeBookIndex.search(all, query)
-      : RecipeBookIndex.filter(all, current, weekStart: range.0, weekEnd: range.1)
+      : current == .favorites ? [] : RecipeBookIndex.filter(all, current, weekStart: range.0, weekEnd: range.1)
+    let shownFavorites =
+      searching ? RecipeFavoriteText.search(favorites, query) : current == .favorites ? favorites : []
     ScrollView {
       VStack(alignment: .leading, spacing: Space.s) {
-        if let name = model.calendar?.name, model.snapshot.calendars.count > 1 {
+        if let name = model.calendar?.name, model.snapshot.calendars.count > 1, searching || current != .favorites {
           Text("Calendrier « \(name) »")
             .font(Kitchen.Font.meta)
             .foregroundStyle(Kitchen.inkMuted)
@@ -47,9 +53,24 @@ struct RecipeBook: View {
             .font(Kitchen.Font.meta)
             .foregroundStyle(Kitchen.inkMuted)
             .fixedSize(horizontal: false, vertical: true)
-          filters(current: current, weekCount: thisWeek.count)
+          filters(current: current, weekCount: thisWeek.count, favoriteCount: favorites.count)
         }
-        if shown.isEmpty {
+        if searching {
+          if shown.isEmpty && shownFavorites.isEmpty {
+            emptyState(all: false)
+          } else {
+            if !shownFavorites.isEmpty {
+              groupTitle("Favoris")
+              favoriteGrid(shownFavorites)
+            }
+            if !shown.isEmpty {
+              if !shownFavorites.isEmpty { groupTitle("Recettes des menus") }
+              grid(shown, today: today)
+            }
+          }
+        } else if current == .favorites {
+          if favorites.isEmpty { favoritesEmptyState } else { favoriteGrid(favorites) }
+        } else if shown.isEmpty {
           emptyState(all: all.isEmpty)
         } else {
           grid(shown, today: today)
@@ -70,12 +91,15 @@ struct RecipeBook: View {
 
   // MARK: - Filtres
 
-  /// Puces de filtre sur deux rangées fixes, sans défilement horizontal qui cacherait la dernière : « Cette semaine ·
-  /// n » et « Toutes », puis « Prêtes » et « Déjà cuisinées ». Tailles d'accessibilité : une puce par ligne.
+  /// Puces de filtre sur trois rangées fixes, sans défilement horizontal qui cacherait la dernière : « Favoris · n »
+  /// et « Toutes », « Cette semaine · n » et « Prêtes », puis « Déjà cuisinées ». Tailles d'accessibilité : une puce
+  /// par ligne.
   @ViewBuilder
-  private func filters(current: RecipeBookFilter, weekCount: Int) -> some View {
+  private func filters(current: RecipeBookFilter, weekCount: Int, favoriteCount: Int) -> some View {
     let chip = { (option: RecipeBookFilter) in
-      filterChip(option, selected: option == current, count: option == .thisWeek ? weekCount : nil)
+      filterChip(
+        option, selected: option == current,
+        count: option == .thisWeek ? weekCount : option == .favorites ? favoriteCount : nil)
     }
     if typeSize.isAccessibilitySize {
       VStack(alignment: .leading, spacing: Space.xs) {
@@ -84,13 +108,14 @@ struct RecipeBook: View {
     } else {
       VStack(alignment: .leading, spacing: 6) {
         HStack(spacing: 6) {
-          chip(.thisWeek)
+          chip(.favorites)
           chip(.all)
         }
         HStack(spacing: 6) {
+          chip(.thisWeek)
           chip(.ready)
-          chip(.cooked)
         }
+        chip(.cooked)
       }
     }
   }
@@ -142,6 +167,66 @@ struct RecipeBook: View {
         .accessibilityIdentifier("recipeCard.\(item.entry.recipe.name)")
       }
     }
+  }
+
+  /// Titre d'un groupe de résultats de recherche : « Favoris », « Recettes des menus ».
+  private func groupTitle(_ title: String) -> some View {
+    Text(title)
+      .font(Kitchen.Font.sectionTitle)
+      .foregroundStyle(Kitchen.ink)
+      .accessibilityAddTraits(.isHeader)
+      .padding(.top, Space.xs)
+  }
+
+  /// Une carte par favori, même pour deux variantes de même nom.
+  private func favoriteGrid(_ favorites: [MenuFavorite]) -> some View {
+    let columns =
+      typeSize.isAccessibilitySize
+      ? [GridItem(.flexible())]
+      : [GridItem(.flexible(), spacing: Space.xs), GridItem(.flexible(), spacing: Space.xs)]
+    return LazyVGrid(columns: columns, alignment: .leading, spacing: Space.xs) {
+      ForEach(favorites) { favorite in
+        Button {
+          onOpenFavorite(favorite)
+        } label: {
+          RecipeFavoriteCard(favorite: favorite)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(RecipeFavoriteText.spoken(favorite))
+        .accessibilityHint("Ouvre la recette enregistrée")
+        .accessibilityIdentifier("favoriteCard.\(favorite.recipe.name)")
+      }
+    }
+  }
+
+  /// Aucun favori : comment en ajouter, et l'accès à toutes les recettes.
+  private var favoritesEmptyState: some View {
+    VStack(spacing: Space.s) {
+      Image(systemName: "heart")
+        .font(.system(size: 44, weight: .regular))
+        .foregroundStyle(Kitchen.accent)
+        .accessibilityHidden(true)
+      Text("Pas encore de favori")
+        .font(Kitchen.Font.sectionTitle)
+        .foregroundStyle(Kitchen.ink)
+        .accessibilityAddTraits(.isHeader)
+      Text("Touchez le cœur d’une recette pour la garder ici, même quand elle n’est plus au menu.")
+        .font(Kitchen.Font.meta)
+        .foregroundStyle(Kitchen.inkMuted)
+      Button {
+        filter = .all
+      } label: {
+        Text("Voir toutes les recettes").frame(maxWidth: .infinity)
+      }
+      .kitchenButton(.tonal)
+      .accessibilityIdentifier("recipeBookFavoritesEmpty.all")
+    }
+    .multilineTextAlignment(.center)
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(maxWidth: .infinity)
+    .padding(.top, Space.l)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("recipeBookFavoritesEmpty")
   }
 
   private func emptyState(all: Bool) -> some View {

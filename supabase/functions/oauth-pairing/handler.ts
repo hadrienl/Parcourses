@@ -339,7 +339,8 @@ export async function handlePairing(
           await service("fail", { ...user, attempt_id }).catch(() => {});
           throw error;
         }
-        return reply({ state });
+        // L'app ouvre ensuite les favoris à cet agent précis (#235), sans le deviner par son nom.
+        return reply({ state, client_id: begun.client_id });
       }
       default:
         throw new Refusal("invalid_request");

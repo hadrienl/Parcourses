@@ -140,7 +140,8 @@ Deno.test("Jumelage : accord, refus, agent déjà autorisé, secrets", async () 
     calendars: [{ id: calendar, writable: false }],
   };
   const decided = await pairing(decide, jwt);
-  assertEquals(decided.data, { state: "approved" });
+  // L'app reçoit l'identifiant de l'agent accepté, pour lui ouvrir ensuite les favoris (#235).
+  assertEquals(decided.data, { state: "approved", client_id: client });
   assertEquals((await pairing(decide, jwt)).data, { state: "approved" });
   const polled = await pairing({ action: "poll", ...first.browser });
   assert(polled.data.redirect_url.startsWith(callback + "?code="));
@@ -159,6 +160,13 @@ Deno.test("Jumelage : accord, refus, agent déjà autorisé, secrets", async () 
   const grants = (await rpc("agent_grants", {})).grants;
   assertEquals(grants.length, 1);
   assertEquals(grants[0].writable, false);
+  // Lecture des favoris sans choix (#320) : vraie d'office, l'ancien réglage reste accepté sans effet.
+  assertEquals(grants[0].read_favorites, true);
+  await rpc("agent_favorites_set", {
+    client_id: decided.data.client_id,
+    read_favorites: true,
+  });
+  assertEquals((await rpc("agent_grants", {})).grants[0].read_favorites, true);
 
   // Agent déjà autorisé : la prise en charge ne livre rien, il faut un accord explicite.
   const again = await begin();
@@ -192,7 +200,7 @@ Deno.test("Jumelage : accord, refus, agent déjà autorisé, secrets", async () 
     attempt_id: refused.data.attempt_id,
     decision: "deny",
   }, jwt);
-  assertEquals(denied.data, { state: "denied" }, JSON.stringify(denied.data));
+  assertEquals(denied.data.state, "denied", JSON.stringify(denied.data));
   assert(
     (await pairing({ action: "poll", ...third.browser })).data.redirect_url
       .includes("error=access_denied"),

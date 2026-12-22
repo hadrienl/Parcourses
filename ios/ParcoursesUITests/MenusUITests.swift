@@ -173,6 +173,44 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   @MainActor
   func testApproveConnectionByCode() {
     let app = launchWithMenus("token")
+    approveByCode(app, favorites: false)
+    XCTAssertFalse(app.staticTexts["Cet agent peut lire vos recettes favorites."].exists)
+    capture(app, "agents-connexion-approuvee")
+  }
+
+  /// Favoris demandés à l'approbation (#235) : enregistrés ensuite ; un échec laisse la connexion valable et prévient.
+  @MainActor
+  func testApproveConnectionWithFavorites() {
+    var app = launchWithMenus("token")
+    approveByCode(app, favorites: true)
+    XCTAssertTrue(app.staticTexts["Cet agent peut lire vos recettes favorites."].waitForExistence(timeout: 15))
+    app.terminate()
+    app = launch(
+      reset: true,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token",
+        "PARCOURSES_TEST_FAVORITES_FAILURE": "network",
+      ])
+    approveByCode(app, favorites: true)
+    XCTAssertTrue(app.staticTexts["pairingFavoritesFailed"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.staticTexts["pairingResult"].label.hasPrefix("Connexion approuvée"))
+    capture(app, "agents-connexion-favoris-echec")
+  }
+
+  /// Allume un interrupteur et le vérifie. Sur une machine de CI très lente, l'appui se perdait : la suite approuvait
+  /// sans la case (run 50970598586). Refait une fois, seulement si l'interrupteur est resté éteint.
+  @MainActor
+  private func switchOn(_ element: XCUIElement, line: UInt = #line) {
+    let isOn = NSPredicate(format: "value == %@", "1")
+    for _ in 0..<2 where element.value as? String == "0" {
+      element.switches.firstMatch.tap()
+      _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isOn, object: element)], timeout: 10)
+    }
+    XCTAssertEqual(element.value as? String, "1", "interrupteur allumé", line: line)
+  }
+
+  @MainActor
+  private func approveByCode(_ app: XCUIApplication, favorites: Bool) {
     openTab("Menus", in: app)
     let actions = app.buttons["Actions du calendrier"]
     XCTAssertTrue(actions.waitForExistence(timeout: 15))
@@ -190,13 +228,17 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     let approve = app.buttons["pairingApprove"]
     reveal(approve, in: app)
     XCTAssertFalse(approve.isEnabled)
+    let reads = app.switches["pairingFavorites"]
+    reveal(reads, in: app)
+    XCTAssertEqual(reads.value as? String, "0", "décochée par défaut")
+    if favorites { switchOn(reads) }
     let confirm = app.switches["pairingConfirm"]
     reveal(confirm, in: app)
-    confirm.switches.firstMatch.tap()
+    switchOn(confirm)
+    XCTAssertEqual(reads.value as? String, favorites ? "1" : "0", "choix gardé jusqu'à l'approbation")
     XCTAssertTrue(approve.isEnabled)
     approve.tap()
     XCTAssertTrue(app.staticTexts["pairingResult"].waitForExistence(timeout: 15))
-    capture(app, "agents-connexion-approuvee")
   }
 
   @MainActor
@@ -209,6 +251,10 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     app.buttons["Agents autorisés"].tap()
     app.buttons["agentsConnectCodex"].tap()
     app.buttons["agentsCreateToken"].tap()
+    // Lecture des favoris (#235) : proposée, décochée ; la passerelle de test refuse un jeton qui l'accorderait.
+    let consent = app.switches["agentsTokenFavorites"]
+    reveal(consent, in: app)
+    XCTAssertEqual(consent.value as? String, "0")
     let submit = app.buttons["agentsTokenSubmit"]
     reveal(submit, in: app)
     XCTAssertTrue(submit.isEnabled)
@@ -264,5 +310,278 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     gratin.tap()
     XCTAssertTrue(app.navigationBars["Gratin de courgettes"].waitForExistence(timeout: 15))
     XCTAssertTrue(app.descendants(matching: .any)["recipeDetail"].exists)
+  }
+
+  /// Recettes favorites (#235) : « Favoris » choisi d'office et vide, cœur d'une recette, copie dans le carnet, retrait
+  /// confirmé depuis la copie.
+  @MainActor
+  func testRecipeFavorites() {
+    let app = launchWithMenus()
+    openTab("Recettes", in: app)
+    let book = app.descendants(matching: .any)["recipeBook"]
+    XCTAssertTrue(book.waitForExistence(timeout: 15))
+    XCTAssertTrue(book.buttons["recipeBookFilter.favorites"].isSelected)
+    let showAll = app.buttons["recipeBookFavoritesEmpty.all"]
+    XCTAssertTrue(showAll.waitForExistence(timeout: 10))
+    showAll.tap()
+    let spaghetti = book.buttons["recipeCard.Spaghetti bolognaise"]
+    XCTAssertTrue(spaghetti.waitForExistence(timeout: 10))
+    spaghetti.tap()
+
+    let bar = app.navigationBars["Spaghetti bolognaise"]
+    let heart = bar.buttons["recipe.favorite"]
+    XCTAssertTrue(heart.waitForExistence(timeout: 15))
+    XCTAssertEqual(heart.value as? String, "Pas dans les favoris")
+    heart.tap()
+    let filled = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", "Dans les favoris"), object: heart)
+    XCTAssertEqual(XCTWaiter.wait(for: [filled], timeout: 15), .completed, "le cœur se remplit après l'enregistrement")
+    bar.buttons["Fermer"].tap()
+
+    let favorites = book.buttons["recipeBookFilter.favorites"]
+    reveal(favorites, in: app)
+    favorites.tap()
+    let card = book.buttons["favoriteCard.Spaghetti bolognaise"]
+    XCTAssertTrue(card.waitForExistence(timeout: 10))
+    XCTAssertTrue(card.label.hasPrefix("Spaghetti bolognaise, 35 min · 2 parts, avec Bœuf haché"))
+    capture(app, "carnet-favoris")
+    card.tap()
+
+    // La copie : retirer le favori demande confirmation, puis la feuille se ferme d'elle-même.
+    let copyHeart = app.navigationBars["Spaghetti bolognaise"].buttons["recipe.favorite"]
+    XCTAssertTrue(copyHeart.waitForExistence(timeout: 15))
+    XCTAssertEqual(copyHeart.value as? String, "Dans les favoris")
+    copyHeart.tap()
+    let remove = app.buttons["Retirer des favoris"].firstMatch
+    XCTAssertTrue(remove.waitForExistence(timeout: 10))
+    remove.tap()
+    XCTAssertTrue(app.buttons["recipeBookFavoritesEmpty.all"].waitForExistence(timeout: 15))
+  }
+
+  // MARK: - Favoris : échecs (#235)
+
+  @MainActor
+  private func openSpaghetti(failure: String) -> (app: XCUIApplication, heart: XCUIElement) {
+    let app = launch(
+      reset: true,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh",
+        "PARCOURSES_TEST_FAVORITES_FAILURE": failure,
+      ])
+    openTab("Menus", in: app)
+    let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
+    reveal(meal, in: app, betweenBars: true)
+    meal.tap()
+    let heart = app.navigationBars["Spaghetti bolognaise"].buttons["recipe.favorite"]
+    XCTAssertTrue(heart.waitForExistence(timeout: 15))
+    heart.tap()
+    return (app, heart)
+  }
+
+  /// Le message de limite vient du serveur ; une panne de réseau n'en parle pas.
+  @MainActor
+  func testFavoriteFailuresTellLimitFromNetwork() {
+    var app = openSpaghetti(failure: "limit").app
+    XCTAssertTrue(app.alerts["Favori non enregistré"].waitForExistence(timeout: 15))
+    XCTAssertTrue(
+      app.alerts.staticTexts["Vous avez atteint 200 favoris. Retirez-en un pour en ajouter un autre."].exists)
+    app.terminate()
+    app = openSpaghetti(failure: "network").app
+    XCTAssertTrue(app.alerts["Favori non enregistré"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.alerts.staticTexts["Vérifiez la connexion, puis réessayez."].exists)
+  }
+
+  /// Écriture réussie, relecture impossible : le cœur et l'accès de l'agent montrent le nouvel état.
+  @MainActor
+  func testConfirmedChangesSurviveAFailedReread() {
+    let (app, heart) = openSpaghetti(failure: "reread")
+    expectation(for: NSPredicate(format: "value == %@", "Dans les favoris"), evaluatedWith: heart)
+    waitForExpectations(timeout: 15)
+    // Au moins une relecture périodique en échec (toutes les 3 s).
+    Thread.sleep(forTimeInterval: 4)
+    XCTAssertEqual(heart.value as? String, "Dans les favoris")
+    app.terminate()
+
+    let agents = launch(
+      reset: true,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh",
+        "PARCOURSES_TEST_FAVORITES_FAILURE": "reread",
+      ])
+    openTab("Menus", in: agents)
+    let actions = agents.buttons["Actions du calendrier"]
+    XCTAssertTrue(actions.waitForExistence(timeout: 15))
+    actions.tap()
+    agents.buttons["Agents autorisés"].tap()
+    let access = agents.switches["agentsFavorites.test-agent"]
+    reveal(access, in: agents)
+    XCTAssertEqual(access.value as? String, "0")
+    // Le contrôle lui-même, à droite de la ligne.
+    access.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    expectation(for: NSPredicate(format: "value == '1' AND isEnabled == true"), evaluatedWith: access)
+    waitForExpectations(timeout: 15)
+  }
+
+  // MARK: - Ouverture depuis une notification (#235)
+
+  @MainActor
+  private func launchNotified(menus: String = "fresh", then next: String = "") -> XCUIApplication {
+    launch(
+      reset: true,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": menus,
+        "PARCOURSES_TEST_NOTIFIED_ENTRY": "77777777-7777-4777-8777-777777777777" + next,
+      ])
+  }
+
+  /// Quitte l'app, puis y revient comme par un appui sur le rappel : la recette s'ouvre à la place de `sheet`, et la
+  /// fermer ramène au jour du plat.
+  @MainActor
+  private func returnFromReminder(_ app: XCUIApplication, replacing sheet: XCUIElement? = nil) {
+    if let sheet { XCTAssertTrue(sheet.waitForExistence(timeout: 15)) }
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+    app.activate()
+    let recipe = app.navigationBars["Spaghetti bolognaise"]
+    XCTAssertTrue(recipe.waitForExistence(timeout: 20), "la recette du rappel s'ouvre")
+    XCTAssertTrue(recipe.buttons["recipe.favorite"].isHittable)
+    if let sheet { XCTAssertFalse(sheet.exists) }
+    recipe.buttons["Fermer"].tap()
+    XCTAssertTrue(app.descendants(matching: .any)["menuDay"].waitForExistence(timeout: 15))
+    XCTAssertTrue(tabButton("Menus", in: app).isSelected)
+    XCTAssertTrue(tabButton("Menus", in: app).isHittable)
+    if let sheet { XCTAssertFalse(sheet.exists) }
+  }
+
+  @MainActor
+  func testReminderOpensItsRecipe() {
+    let app = launchNotified()
+    XCTAssertTrue(tabButton("Aujourd'hui", in: app).waitForExistence(timeout: 15))
+    returnFromReminder(app)
+  }
+
+  /// Réseau trop lent : la recette gardée sur l'appareil s'ouvre vite ; inconnue de l'appareil, elle n'est pas annoncée
+  /// comme disparue.
+  @MainActor
+  func testReminderDoesNotWaitForASlowServer() {
+    for (slow, isKnown) in [("reread", true), ("always", false)] {
+      let app = launch(
+        reset: true,
+        settings: [
+          "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh", "PARCOURSES_TEST_SLOW_MENUS": slow,
+          "PARCOURSES_TEST_NOTIFIED_ENTRY": "77777777-7777-4777-8777-777777777777",
+        ])
+      XCTAssertTrue(tabButton("Aujourd'hui", in: app).waitForExistence(timeout: 15))
+      if isKnown { XCTAssertTrue(app.buttons["tonightTomorrow"].waitForExistence(timeout: 15)) }
+      XCUIDevice.shared.press(.home)
+      XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+      app.activate()
+      let expected = isKnown ? app.navigationBars["Spaghetti bolognaise"] : app.alerts["Recette pas encore chargée"]
+      XCTAssertTrue(expected.waitForExistence(timeout: 20), slow)
+      XCTAssertFalse(app.alerts["Recette indisponible"].exists)
+      app.terminate()
+    }
+  }
+
+  /// Rappel d'un autre plat, sa recette remplace celle déjà ouverte par le même écran.
+  @MainActor
+  func testReminderReplacesAnotherRecipe() {
+    let app = launchNotified(then: ",77777777-7777-4777-8777-777777777778")
+    XCTAssertTrue(tabButton("Aujourd'hui", in: app).waitForExistence(timeout: 15))
+    for name in ["Spaghetti bolognaise", "Gratin de courgettes"] {
+      XCUIDevice.shared.press(.home)
+      XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+      app.activate()
+      XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 20), name)
+      XCTAssertTrue(app.navigationBars[name].buttons["Fermer"].isHittable)
+    }
+    XCTAssertFalse(app.navigationBars["Spaghetti bolognaise"].exists)
+  }
+
+  @MainActor
+  func testReminderOpensItsRecipeOverAgents() {
+    let app = launchNotified()
+    openTab("Menus", in: app)
+    let actions = app.buttons["Actions du calendrier"]
+    let agents = app.navigationBars["Agents autorisés"]
+    XCTAssertTrue(actions.waitForExistence(timeout: 15))
+    actions.tap()
+    app.buttons["Agents autorisés"].tap()
+    returnFromReminder(app, replacing: agents)
+    // La feuille fermée par l'app peut se rouvrir.
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    XCTAssertTrue(actions.waitForExistence(timeout: 15))
+    actions.tap()
+    app.buttons["Agents autorisés"].tap()
+    XCTAssertTrue(agents.waitForExistence(timeout: 15))
+  }
+
+  /// Jeton affiché une seule fois : la recette du rappel attend que sa page soit quittée.
+  @MainActor
+  func testReminderWaitsForTheDisplayedToken() {
+    let app = launchNotified(menus: "token")
+    openTab("Menus", in: app)
+    let actions = app.buttons["Actions du calendrier"]
+    XCTAssertTrue(actions.waitForExistence(timeout: 15))
+    actions.tap()
+    app.buttons["Agents autorisés"].tap()
+    app.buttons["agentsConnectCodex"].tap()
+    app.buttons["agentsCreateToken"].tap()
+    let submit = app.buttons["agentsTokenSubmit"]
+    reveal(submit, in: app)
+    submit.tap()
+    let copy = app.buttons["Copier le jeton"]
+    XCTAssertTrue(copy.waitForExistence(timeout: 15))
+
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+    app.activate()
+    let recipe = app.navigationBars["Spaghetti bolognaise"]
+    XCTAssertFalse(recipe.waitForExistence(timeout: 6), "le jeton reste affiché")
+    XCTAssertTrue(copy.isHittable)
+    copy.tap()
+    app.navigationBars["Jeton créé"].buttons.element(boundBy: 0).tap()
+    XCTAssertTrue(recipe.waitForExistence(timeout: 20), "la recette s'ouvre ensuite")
+  }
+
+  /// Adresse saisie, pas encore envoyée : la recette attend que la feuille de partage soit fermée.
+  @MainActor
+  func testReminderWaitsForTheTypedInvitation() {
+    let app = launchNotified()
+    openDirectoryList("Courses de la semaine", in: app)
+    let members = app.buttons["listMembers"]
+    XCTAssertTrue(members.waitForExistence(timeout: 10))
+    members.tap()
+    let field = app.textFields["shareEmailField"]
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    field.tap()
+    type("lea@exemple.fr", into: field, app)
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+    app.activate()
+    let recipe = app.navigationBars["Spaghetti bolognaise"]
+    XCTAssertFalse(recipe.waitForExistence(timeout: 6), "la saisie reste affichée")
+    XCTAssertEqual(field.value as? String, "lea@exemple.fr")
+    app.buttons["closeShare"].tap()
+    XCTAssertTrue(recipe.waitForExistence(timeout: 20), "la recette s'ouvre ensuite")
+  }
+
+  @MainActor
+  func testReminderOpensItsRecipeOverAccount() {
+    let app = launchNotified()
+    let account = app.buttons["account"].firstMatch
+    XCTAssertTrue(account.waitForExistence(timeout: 15))
+    account.tap()
+    returnFromReminder(app, replacing: app.buttons["closeAccount"])
+  }
+
+  @MainActor
+  func testReminderOpensItsRecipeOverSharing() {
+    let app = launchNotified()
+    openDirectoryList("Courses de la semaine", in: app)
+    let members = app.buttons["listMembers"]
+    XCTAssertTrue(members.waitForExistence(timeout: 10))
+    members.tap()
+    returnFromReminder(app, replacing: app.textFields["shareEmailField"])
   }
 }

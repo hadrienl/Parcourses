@@ -70,7 +70,10 @@ struct AccountView: View {
             confirmsDeletion = true
           }.kitchenRow()
         }
-        if isTab { Section { AccountAboutLink() }.kitchenRow() }
+        if isTab {
+          RecipeFavoriteReminderSetting().kitchenRow()
+          Section { AccountAboutLink() }.kitchenRow()
+        }
       }
       .accessibilityIdentifier("accountContent")
       .font(.body)

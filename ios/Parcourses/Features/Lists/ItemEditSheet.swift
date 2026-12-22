@@ -130,6 +130,8 @@ struct ItemEditSheet: View {
       }
       .ticketBackground()
       .navigationTitle("Article")
+      // Modification pas encore enregistrée : une notification de recette (#235) attend.
+      .holdsSheet(when: label != target.label || quantityText != (target.quantity ?? ""))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         // Pictogrammes, comme les autres feuilles : la barre plafonne la taille de ses textes, l'appui long montre la

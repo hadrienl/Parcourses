@@ -1,8 +1,10 @@
 import Foundation
 
-/// Filtre du carnet de recettes (#202, lot 3, PR C) : « Cette semaine · n », « Prêtes », « Déjà cuisinées »,
-/// « Toutes ».
+/// Filtre du carnet de recettes (#202, lot 3, PR C) : « Favoris · n » (#235, choisi d'office), « Cette semaine · n »,
+/// « Prêtes », « Déjà cuisinées », « Toutes ».
 nonisolated enum RecipeBookFilter: Hashable, CaseIterable, Sendable {
+  /// Copies privées enregistrées par le compte, tous calendriers confondus (#235).
+  case favorites
   case thisWeek
   case ready
   case cooked
@@ -10,6 +12,7 @@ nonisolated enum RecipeBookFilter: Hashable, CaseIterable, Sendable {
 
   var title: String {
     switch self {
+    case .favorites: "Favoris"
     case .thisWeek: "Cette semaine"
     case .ready: "Prêtes"
     case .cooked: "Déjà cuisinées"
@@ -91,6 +94,8 @@ enum RecipeBookIndex {
     _ items: [RecipeBookItem], _ filter: RecipeBookFilter, weekStart: String, weekEnd: String
   ) -> [RecipeBookItem] {
     switch filter {
+    // Les favoris eux-mêmes sont des copies (`MenuSnapshot.favorites`) ; ici, les plats du calendrier en favori.
+    case .favorites: items.filter { $0.entries.contains { $0.favoriteId != nil } }
     case .thisWeek: items.filter { $0.entries.contains { $0.date >= weekStart && $0.date <= weekEnd } }
     case .ready: items.filter { $0.next?.ready == true }
     case .cooked: items.filter(\.cooked)

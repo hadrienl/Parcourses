@@ -106,7 +106,11 @@ struct LocalDataPurge {
       urlCache.removeAllCachedResponses()
       // Rappels « à lancer la veille » (#225) : ils nomment les plats du compte quitté. Le centre de notifications
       // ne se lit qu'en asynchrone ; le retrait suit de peu, sans retenir la purge.
-      Task { @MainActor in await RecipeStartReminders.cancelAll() }
+      Task { @MainActor in
+        await RecipeStartReminders.cancelAll()
+        // Rappels après une recette (#235) : ils nomment aussi les plats du compte quitté.
+        await RecipeFavoriteReminders.cancelAll()
+      }
     }
     try checkpoint(.preferencesPurged)
   }
