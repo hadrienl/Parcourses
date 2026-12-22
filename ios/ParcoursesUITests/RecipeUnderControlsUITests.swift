@@ -12,6 +12,29 @@ nonisolated final class RecipeUnderControlsUITests: ParcoursesUITestCase {
       thenHoldForDuration: 0.3)
   }
 
+  /// Contraste du libellé d'un bouton, au pire point du fond : l'encre, couleur la plus éloignée du fond au milieu du
+  /// bouton, contre chaque pixel des bandes nues juste au-dessus et au-dessous du libellé.
+  @MainActor
+  private func labelContrast(_ pixels: Pixels, _ frame: CGRect) -> Double {
+    let xs = Array(stride(from: frame.midX - 45, through: frame.midX + 45, by: 0.5))
+    let rows = { (ys: [CGFloat]) in ys.flatMap { y in xs.map { pixels[CGPoint(x: $0, y: frame.minY + y)] } } }
+    let bare = rows([6, 8, 10, frame.height - 10, frame.height - 8, frame.height - 6])
+    let middle = bare.map(Self.luminance).sorted()[bare.count / 2]
+    let label = rows(Array(stride(from: 14, through: frame.height - 14, by: 0.5)))
+    let ink = label.map(Self.luminance).max { abs($0 - middle) < abs($1 - middle) } ?? middle
+    let ratios = bare.map(Self.luminance).map { (max($0, ink) + 0.05) / (min($0, ink) + 0.05) }
+    return ratios.min() ?? 0
+  }
+
+  @MainActor
+  private static func luminance(_ color: Pixels.Color) -> Double {
+    let linear = [color.red, color.green, color.blue].map { value -> Double in
+      let part = Double(value) / 255
+      return part <= 0.04045 ? part / 12.92 : pow((part + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+  }
+
   /// Plus grand écart de couleur, bouton par bouton, entre des arrêts du défilement. Un bouton posé sur un fond opaque
   /// garde les mêmes pixels : écart nul.
   @MainActor
@@ -22,12 +45,14 @@ nonisolated final class RecipeUnderControlsUITests: ParcoursesUITestCase {
     let frames = buttons.map(\.frame)
     let first = try XCTUnwrap(Pixels(app.screenshot().image, points: size))
     capture(app, "318-\(name)-0")
+    var contrasts = frames.map { labelContrast(first, $0) }
     var widest = frames.map { _ in 0.0 }
     for stop in 1...5 {
       drag(list, by: 70)
       let next = try XCTUnwrap(Pixels(app.screenshot().image, points: size))
       capture(app, "318-\(name)-\(stop)")
       for (index, frame) in frames.enumerated() {
+        contrasts[index] = min(contrasts[index], labelContrast(next, frame))
         // Sans les bouts arrondis : la liste se voit dans les coins du cadre, hors du bouton.
         for x in stride(from: frame.minX + frame.height / 2, through: frame.maxX - frame.height / 2, by: 3) {
           for y in stride(from: frame.minY + 4, to: frame.maxY - 4, by: 3) {
@@ -36,6 +61,10 @@ nonisolated final class RecipeUnderControlsUITests: ParcoursesUITestCase {
           }
         }
       }
+    }
+    print("CONTRASTE[\(name)] \(contrasts)")
+    for (button, contrast) in zip(buttons, contrasts) where button.identifier == "recipe.stepDone" {
+      XCTAssertGreaterThanOrEqual(contrast, TextContrast.minimum, "libellé de « \(button.label) » sur ce qui défile")
     }
     return widest
   }

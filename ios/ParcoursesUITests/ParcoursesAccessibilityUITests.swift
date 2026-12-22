@@ -185,6 +185,17 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     {
       return .known("1 bis bouton OK de feuille, iOS 27")
     }
+    // 1 ter. « Précédente » et « Étape faite » en verre (#318) : « Contrast failed » en clair comme en sombre, au gré de
+    //    ce qui passe dessous (anneau de progression, coins autour de la capsule), alors que le libellé est à 12,5:1 en
+    //    clair et 10:1 en sombre sur les captures de l'audit (iOS 27.2 local, 22/12/2026). `RecipeUnderControlsUITests`
+    //    mesure le contraste réel de « Étape faite » à chaque arrêt du défilement, 4,5:1 au moins. Bornée à ces boutons,
+    //    à ce type et au verre : pleins en Contraste augmenté, ils restent audités, comme sur iOS 18.
+    if issue.auditType == .contrast, !screen.recipeWithIncreasedContrast, let id = issue.element?.identifier,
+      ["recipe.previousStep", "recipe.stepDone"].contains(id),
+      ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26
+    {
+      return .known("1 ter boutons d'étape en verre, mesurés à part")
+    }
     guard let element = issue.element else {
       // Problèmes sans élément localisé (iOS 18 surtout, qui ne relie pas le nœud SwiftUI à un élément XCUI).
       // 2. Écran présenté en modal : même cause qu'en 3 ci-dessous, la taille de texte changée à chaud n'atteint
@@ -993,7 +1004,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     openAccount(app)
     // En AX5, « Se déconnecter » est sous le pli : l'adresse, en tête, suffit à dire que l'écran est prêt.
     XCTAssertTrue(app.descendants(matching: .any)["accountEmail"].waitForExistence(timeout: 15))
-    audit(app, "onglet-compte\(suffix)")
+    audit(app, "onglet-compte\(suffix)", texts: .account)
   }
 
   @MainActor

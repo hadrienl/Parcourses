@@ -547,7 +547,7 @@ struct RecipeDetail: View {
   }
 
   /// Barre basse en cuisine : « Précédente » décoche la dernière étape faite, « Étape faite » coche l'étape en cours.
-  /// L'étape en cours, en orange, passe sous « Étape faite » : sans voile, le libellé tombait à 4,9:1 en sombre.
+  /// L'étape en cours, en orange, passe sous « Étape faite » : sans voile, le libellé tombait à 3,9:1 en sombre.
   private static let stepButtonVeil = 0.35
 
   private var stepBar: some View {
