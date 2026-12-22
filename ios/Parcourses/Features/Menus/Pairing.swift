@@ -88,39 +88,18 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   /// Calendrier → écriture permise. Absent : non partagé.
   var rights: [UUID: Bool] = [:]
   var confirmed = false
-  /// Lecture des recettes favorites (#235), jamais accordée d'office.
-  var readFavorites = false
-  private(set) var favorites = FavoritesAccess.unchanged
-
-  /// Accès aux favoris, enregistré après l'approbation. Son échec ne défait pas la connexion.
-  enum FavoritesAccess: Equatable { case unchanged, saving, saved, failed }
 
   private let send: (Data) async throws -> Data
 
   static let gone = "Cette demande n’est plus valable. Relancez la connexion depuis votre agent."
 
-  private let grantFavorites: (String) async -> Bool
-  private let reportMissedFailure: () -> Void
-  /// Écran affiché : fermé pendant l'enregistrement des favoris, il ne pourrait plus en montrer l'échec.
-  var isShown = true
-
-  /// `grantFavorites` : ouvre les favoris à l'agent dont l'identifiant est donné ; vrai si le serveur l'a enregistré.
-  /// `reportMissedFailure` : prévient ailleurs si l'écran est déjà fermé.
-  init(
-    secret: PairingSecret, send: @escaping (Data) async throws -> Data,
-    grantFavorites: @escaping (String) async -> Bool = { _ in false },
-    reportMissedFailure: @escaping () -> Void = {}
-  ) {
+  init(secret: PairingSecret, send: @escaping (Data) async throws -> Data) {
     self.secret = secret
     self.send = send
-    self.grantFavorites = grantFavorites
-    self.reportMissedFailure = reportMissedFailure
   }
 
-  /// Décision, accès en cours d'enregistrement ou échec à lire : la feuille ne se ferme pas pour une notification.
-  var needsAttention: Bool {
-    phase == .loading || phase == .ready || favorites == .saving || favorites == .failed
-  }
+  /// Décision à prendre : la feuille ne se ferme pas pour une notification.
+  var needsAttention: Bool { phase == .loading || phase == .ready }
 
   func claim(calendars: [MenuCalendar]) async {
     phase = .loading
@@ -174,9 +153,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
       // La décision rendue par le serveur, pas celle demandée : après une réponse perdue, la première l'emporte.
       let decision = try JSONDecoder().decode(Decision.self, from: await call(body))
       switch decision.state {
-      case "approved":
-        phase = .approved
-        if approve, readFavorites { await saveFavorites(clientId: decision.clientId) }
+      case "approved": phase = .approved
       case "denied": phase = .denied
       default: message = Self.text("")
       }
@@ -191,17 +168,6 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     }
   }
 
-  /// Sans identifiant (réponse rejouée, serveur plus ancien), aucun agent n'est deviné : l'accès est à régler ensuite.
-  private func saveFavorites(clientId: String?) async {
-    favorites = .saving
-    guard let clientId, await grantFavorites(clientId) else {
-      favorites = .failed
-      if !isShown { reportMissedFailure() }
-      return
-    }
-    favorites = .saved
-  }
-
   /// Feuille fermée sans décision : la demande redevient disponible.
   func release() async {
     guard let info, phase == .ready, !busy else { return }
@@ -209,14 +175,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   }
 
   private struct Refusal: Error { let code: String }
-  private nonisolated struct Decision: Decodable {
-    let state: String
-    let clientId: String?
-    enum CodingKeys: String, CodingKey {
-      case state
-      case clientId = "client_id"
-    }
-  }
+  private nonisolated struct Decision: Decodable { let state: String }
 
   private func call(_ body: [String: Any]) async throws -> Data {
     let data = try await send(JSONSerialization.data(withJSONObject: body))
@@ -254,13 +213,7 @@ struct PairingView: View {
     self.close = close
     _model = State(
       initialValue: PairingModel(
-        secret: secret, send: { [menus] body in try await menus.pairingRequest(body) },
-        grantFavorites: { [menus] client in
-          await menus.perform(
-            "agent_favorites_set", ["client_id": client, "read_favorites": true], reportsError: false) != nil
-        },
-        // Le bandeau de l'onglet Menus prend le relais.
-        reportMissedFailure: { [menus] in menus.error = AgentFavoritesText.pairingFailed }))
+        secret: secret, send: { [menus] body in try await menus.pairingRequest(body) }))
   }
 
   var body: some View {
@@ -279,7 +232,6 @@ struct PairingView: View {
         ready
       case .approved:
         result("Connexion approuvée. Revenez à l’agent sur l’écran qui a lancé la connexion.")
-        favoritesResult
       case .denied:
         result("Connexion refusée.")
       case .failed(let text):
@@ -290,11 +242,7 @@ struct PairingView: View {
     .navigationBarTitleDisplayMode(.inline)
     .holdsSheet(when: model.needsAttention)
     .task { await load() }
-    .onAppear { model.isShown = true }
-    .onDisappear {
-      model.isShown = false
-      Task { await model.release() }
-    }
+    .onDisappear { Task { await model.release() } }
     .sheet(item: $signIn) { link in
       AccountSignInView(link: link) {
         Task {
@@ -339,7 +287,7 @@ struct PairingView: View {
           }
         }
       }
-      Section("Calendriers") {
+      Section {
         if menus.snapshot.calendars.isEmpty { Text("Créez d’abord un calendrier.") }
         ForEach(menus.snapshot.calendars) { calendar in
           Toggle(
@@ -352,16 +300,10 @@ struct PairingView: View {
               isOn: Binding(get: { model.rights[calendar.id] == true }, set: { model.rights[calendar.id] = $0 }))
           }
         }
-      }
-      Section {
-        Toggle("Lire mes recettes favorites", isOn: $model.readFavorites)
-          .accessibilityIdentifier("pairingFavorites")
       } header: {
-        Text("Recettes favorites")
+        Text("Calendriers")
       } footer: {
-        Text(
-          info.alreadyConsented || !info.grants.isEmpty
-            ? AgentFavoritesText.footer + AgentFavoritesText.knownAgent : AgentFavoritesText.footer)
+        Text(AgentFavoritesText.note).accessibilityIdentifier("agentsFavoritesNote")
       }
       Section {
         Toggle("J’ai lancé moi-même cette connexion", isOn: $model.confirmed)
@@ -375,19 +317,6 @@ struct PairingView: View {
           .accessibilityIdentifier("pairingDeny")
       }
       if let message = model.message { Section { Text(message).foregroundStyle(.secondary) } }
-    }
-  }
-
-  @ViewBuilder private var favoritesResult: some View {
-    switch model.favorites {
-    case .unchanged: EmptyView()
-    case .saving: Section { ProgressView("Enregistrement de l’accès aux favoris…") }
-    case .saved: Section { Text("Cet agent peut lire vos recettes favorites.") }
-    case .failed:
-      Section {
-        Text(AgentFavoritesText.pairingFailed).accessibilityIdentifier("pairingFavoritesFailed")
-          .onAppear { AccessibilityNotification.Announcement(AgentFavoritesText.pairingFailed).post() }
-      }
     }
   }
 

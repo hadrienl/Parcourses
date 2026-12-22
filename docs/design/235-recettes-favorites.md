@@ -37,16 +37,10 @@ les écarts d'Android sont à la fin. Le contrat serveur est dans `docs/weekly-m
 
 ## Agents
 
-- Création d'un jeton personnel : interrupteur « Lire mes recettes favorites », décoché, envoyé en
-  `read_favorites` à `token_create`.
-- Liste des agents : même interrupteur par agent qui a encore un calendrier, envoyé à `agent_favorites_set`. Le
-  choix s'affiche tout de suite ; en cas d'échec, l'interrupteur revient en arrière avec une alerte. VoiceOver lit le
-  nom de l'agent avec l'interrupteur.
-
-- Approbation d'une connexion (#158, lot 2) : même case, décochée. Cochée, l'accès est enregistré après
-  l'approbation par `agent_favorites_set`, pour le `client_id` rendu par la décision (`oauth-pairing`). Échec, ou
-  identifiant absent : la connexion reste valable et l'écran renvoie à « Agents autorisés ». Laissée décochée pour un
-  agent qui lit déjà les favoris, elle ne retire rien, et le texte de la case le dit.
+La lecture des favoris ne se choisit pas : tout agent connecté lit les favoris du compte, sans les modifier (décision du
+22 décembre 2026, #320). La création d'un jeton et l'approbation d'une connexion l'annoncent sous les calendriers :
+« Dans tous les cas, l’agent pourra lire toutes vos recettes favorites, sans les modifier. » Les apps déjà installées
+peuvent encore envoyer `read_favorites` ou `agent_favorites_set` : le serveur l'accepte, sans effet.
 
 ## Rappel après une recette
 

@@ -382,26 +382,21 @@ nonisolated struct MenuSnapshot: Codable {
     } catch { return nil }
   }
 
-  /// `reportsError` faux : l'appelant montre lui-même l'échec (feuille de recette, feuille des agents), le message
-  /// des menus n'est pas touché. Une action demandée pendant une autre n'est pas envoyée, et le dit (#251).
-  @discardableResult func perform(
-    _ action: String, _ arguments: [String: Any] = [:], reportsError: Bool = true
-  ) async -> [String: Any]? {
+  /// Une action demandée pendant une autre n'est pas envoyée, et le dit (#251).
+  @discardableResult func perform(_ action: String, _ arguments: [String: Any] = [:]) async -> [String: Any]? {
     guard !busy else {
-      if reportsError { error = Self.busyMessage }
+      error = Self.busyMessage
       return nil
     }
     guard gateway != nil else { return nil }
-    if reportsError { error = nil }
+    error = nil
     do {
       return try await request(action, arguments)
     } catch {
-      if reportsError {
-        self.error =
-          error is ListNotReady
-          ? "La liste attend sa synchronisation. Réessayez."
-          : "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
-      }
+      self.error =
+        error is ListNotReady
+        ? "La liste attend sa synchronisation. Réessayez."
+        : "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
       return nil
     }
   }

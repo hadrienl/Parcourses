@@ -1327,7 +1327,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     auditMenus(arguments: [], suffix: "-contraste-sombre", dark: true, settings: Self.increaseContrast)
   }
 
-  /// Approbation d'une connexion d'agent (#158, lot 2) et sa case des favoris (#235).
+  /// Approbation d'une connexion d'agent (#158, lot 2) et l'annonce de la lecture des favoris (#320).
   @MainActor
   private func auditPairing(arguments: [String], suffix: String, dark: Bool = false) {
     let app = launch(
@@ -1348,7 +1348,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     field.typeText("7k3m-9qxz")
     app.buttons["pairingCodeSubmit"].tap()
     XCTAssertTrue(app.staticTexts["pairingClient"].waitForExistence(timeout: 15))
-    reveal(app.switches["pairingFavorites"], in: app)
+    reveal(app.staticTexts["agentsFavoritesNote"], in: app)
     audit(app, "agents-approbation\(suffix)", modal: true)
   }
 

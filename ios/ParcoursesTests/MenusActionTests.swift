@@ -31,10 +31,7 @@ struct MenusActionTests {
     while !model.busy { await Task.yield() }
     #expect(await model.perform("calendar_create") == nil)
     #expect(model.error == "Une autre action est en cours. Réessayez dans un instant.")
-    // L'appelant montre lui-même l'échec : le message des menus n'est pas touché.
     model.error = nil
-    #expect(await model.perform("agent_favorites_set", reportsError: false) == nil)
-    #expect(model.error == nil)
     // Le message ne survit pas à l'action qu'il attendait.
     #expect(await model.perform("calendar_create") == nil)
     #expect(model.error != nil)

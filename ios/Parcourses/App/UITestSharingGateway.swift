@@ -44,7 +44,7 @@
     private var signedOut = false
     private var agentTokenCreated = false
     /// `PARCOURSES_TEST_FAVORITES_FAILURE` (#235) : `limit`, ajout refusé, 200 favoris ; `network`, ajout sans réseau ;
-    /// `reread`, écriture réussie puis plus aucune relecture (favoris comme agents).
+    /// `reread`, écriture réussie puis plus aucune relecture.
     static let favoritesFailureVariable = "PARCOURSES_TEST_FAVORITES_FAILURE"
     private let favoritesFailure = ProcessInfo.processInfo.environment[favoritesFailureVariable]
     private var rereadFails = false
@@ -242,27 +242,6 @@
       let variant =
         IllustratedDemoSwitch.isActive ? "illustrated" : ProcessInfo.processInfo.environment[Self.menusVariable]
       if rereadFails, action == "snapshot" || action == "agent_grants" { throw RemoteError.network }
-      // Agent déjà connecté à un calendrier (#235), pour l'interrupteur de lecture des favoris.
-      if favoritesFailure == "reread", action == "agent_grants" {
-        return try JSONSerialization.data(withJSONObject: [
-          "grants": [
-            [
-              "client_id": "test-agent", "client_name": "Claude", "kind": "oauth",
-              "calendar_id": Self.menusCalendarId.uuidString, "read_favorites": false,
-            ]
-          ]
-        ])
-      }
-      if favoritesFailure == nil, action == "agent_favorites_set" {
-        let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
-        guard args?["client_id"] as? String == "test-agent" else { throw RemoteError.unexpected }
-        return try JSONSerialization.data(withJSONObject: ["client_id": "test-agent", "read_favorites": true])
-      }
-      if favoritesFailure == "network", action == "agent_favorites_set" { throw RemoteError.network }
-      if favoritesFailure == "reread", action == "agent_favorites_set" {
-        rereadFails = true
-        return try JSONSerialization.data(withJSONObject: ["ok": true])
-      }
       // Aucun agent connecté : la feuille « Agents autorisés » l'affiche.
       if variant != nil, action == "agent_grants" {
         let grants =
@@ -281,7 +260,7 @@
       }
       if variant == "token", action == "token_create" {
         let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
-        guard args?["days"] as? Int == 90, args?["read_favorites"] as? Bool == false,
+        guard args?["days"] as? Int == 90, args?["read_favorites"] == nil,
           let calendars = args?["calendars"] as? [[String: Any]], calendars.count == 1,
           calendars[0]["writable"] as? Bool == false
         else { throw RemoteError.unexpected }

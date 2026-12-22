@@ -202,28 +202,8 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   @MainActor
   func testApproveConnectionByCode() {
     let app = launchWithMenus("token")
-    approveByCode(app, favorites: false)
-    XCTAssertFalse(app.staticTexts["Cet agent peut lire vos recettes favorites."].exists)
+    approveByCode(app)
     capture(app, "agents-connexion-approuvee")
-  }
-
-  /// Favoris demandés à l'approbation (#235) : enregistrés ensuite ; un échec laisse la connexion valable et prévient.
-  @MainActor
-  func testApproveConnectionWithFavorites() {
-    var app = launchWithMenus("token")
-    approveByCode(app, favorites: true)
-    XCTAssertTrue(app.staticTexts["Cet agent peut lire vos recettes favorites."].waitForExistence(timeout: 15))
-    app.terminate()
-    app = launch(
-      reset: true,
-      settings: [
-        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token",
-        "PARCOURSES_TEST_FAVORITES_FAILURE": "network",
-      ])
-    approveByCode(app, favorites: true)
-    XCTAssertTrue(app.staticTexts["pairingFavoritesFailed"].waitForExistence(timeout: 15))
-    XCTAssertTrue(app.staticTexts["pairingResult"].label.hasPrefix("Connexion approuvée"))
-    capture(app, "agents-connexion-favoris-echec")
   }
 
   /// Allume un interrupteur et le vérifie. Sur une machine de CI très lente, l'appui se perdait : la suite approuvait
@@ -238,8 +218,21 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertEqual(element.value as? String, "1", "interrupteur allumé", line: line)
   }
 
+  /// Lecture des favoris annoncée, sans interrupteur à part (#320).
   @MainActor
-  private func approveByCode(_ app: XCUIApplication, favorites: Bool) {
+  private func checkFavoritesNote(_ app: XCUIApplication, line: UInt = #line) {
+    let note = app.staticTexts["agentsFavoritesNote"]
+    reveal(note, in: app)
+    XCTAssertEqual(
+      note.label, "Dans tous les cas, l’agent pourra lire toutes vos recettes favorites, sans les modifier.", line: line
+    )
+    XCTAssertEqual(
+      app.switches.matching(NSPredicate(format: "label CONTAINS[c] %@", "favori")).count, 0, "aucun choix à part",
+      line: line)
+  }
+
+  @MainActor
+  private func approveByCode(_ app: XCUIApplication) {
     openTab("Menus", in: app)
     let actions = app.buttons["Actions du calendrier"]
     XCTAssertTrue(actions.waitForExistence(timeout: 15))
@@ -257,14 +250,10 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     let approve = app.buttons["pairingApprove"]
     reveal(approve, in: app)
     XCTAssertFalse(approve.isEnabled)
-    let reads = app.switches["pairingFavorites"]
-    reveal(reads, in: app)
-    XCTAssertEqual(reads.value as? String, "0", "décochée par défaut")
-    if favorites { switchOn(reads) }
+    checkFavoritesNote(app)
     let confirm = app.switches["pairingConfirm"]
     reveal(confirm, in: app)
     switchOn(confirm)
-    XCTAssertEqual(reads.value as? String, favorites ? "1" : "0", "choix gardé jusqu'à l'approbation")
     XCTAssertTrue(approve.isEnabled)
     approve.tap()
     XCTAssertTrue(app.staticTexts["pairingResult"].waitForExistence(timeout: 15))
@@ -280,10 +269,8 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     app.buttons["Agents autorisés"].tap()
     app.buttons["agentsConnectOther"].tap()
     app.buttons["agentsCreateToken"].tap()
-    // Lecture des favoris (#235) : proposée, décochée ; la passerelle de test refuse un jeton qui l'accorderait.
-    let consent = app.switches["agentsTokenFavorites"]
-    reveal(consent, in: app)
-    XCTAssertEqual(consent.value as? String, "0")
+    // La passerelle de test refuse un jeton qui enverrait encore un choix pour les favoris.
+    checkFavoritesNote(app)
     let submit = app.buttons["agentsTokenSubmit"]
     reveal(submit, in: app)
     XCTAssertTrue(submit.isEnabled)
@@ -425,7 +412,7 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.alerts.staticTexts["Vérifiez la connexion, puis réessayez."].exists)
   }
 
-  /// Écriture réussie, relecture impossible : le cœur et l'accès de l'agent montrent le nouvel état.
+  /// Écriture réussie, relecture impossible : le cœur montre le nouvel état.
   @MainActor
   func testConfirmedChangesSurviveAFailedReread() {
     let (app, heart) = openSpaghetti(failure: "reread")
@@ -434,26 +421,6 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     // Au moins une relecture périodique en échec (toutes les 3 s).
     Thread.sleep(forTimeInterval: 4)
     XCTAssertEqual(heart.value as? String, "Dans les favoris")
-    app.terminate()
-
-    let agents = launch(
-      reset: true,
-      settings: [
-        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh",
-        "PARCOURSES_TEST_FAVORITES_FAILURE": "reread",
-      ])
-    openTab("Menus", in: agents)
-    let actions = agents.buttons["Actions du calendrier"]
-    XCTAssertTrue(actions.waitForExistence(timeout: 15))
-    actions.tap()
-    agents.buttons["Agents autorisés"].tap()
-    let access = agents.switches["agentsFavorites.test-agent"]
-    reveal(access, in: agents)
-    XCTAssertEqual(access.value as? String, "0")
-    // Le contrôle lui-même, à droite de la ligne.
-    access.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-    expectation(for: NSPredicate(format: "value == '1' AND isEnabled == true"), evaluatedWith: access)
-    waitForExpectations(timeout: 15)
   }
 
   // MARK: - Ouverture depuis une notification (#235)

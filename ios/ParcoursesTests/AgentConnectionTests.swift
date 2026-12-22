@@ -108,55 +108,22 @@ struct AgentConnectionTests {
     #expect(model.phase == .approved)
   }
 
-  /// Approbation avec la case des favoris (#235), `answer` étant la réponse à la décision.
-  private func decided(
-    _ answer: String, approve: Bool = true, reads: Bool, saves: Bool = true, isShown: Bool = true
-  ) async -> (model: PairingModel, granted: [String], reported: Bool) {
-    var granted: [String] = []
-    var reported = false
-    var answers = [Self.claimed, Data(answer.utf8)]
-    let model = PairingModel(
-      secret: PairingSecret(claimSecret: nil, code: "7K3M9QXZ"), send: { _ in answers.removeFirst() },
-      grantFavorites: {
-        granted.append($0)
-        return saves
-      }, reportMissedFailure: { reported = true })
-    model.isShown = isShown
+  /// Seuls les calendriers se choisissent : la lecture des favoris va avec la connexion (#320).
+  @Test func theDecisionSendsNoFavoritesChoice() async throws {
+    var sent: [Data] = []
+    var answers = [Self.claimed, Data(#"{"state":"approved","client_id":"agent-1"}"#.utf8)]
+    let model = PairingModel(secret: PairingSecret(claimSecret: nil, code: "7K3M9QXZ")) {
+      sent.append($0)
+      return answers.removeFirst()
+    }
     await model.claim(calendars: [])
-    #expect(!model.readFavorites, "jamais accordée d'office")
-    model.readFavorites = reads
-    await model.decide(approve: approve)
-    return (model, granted, reported)
-  }
-
-  @Test func favoritesAreOpenedOnlyToTheApprovedAgentAndOnlyWhenAsked() async {
-    let approved = #"{"state":"approved","client_id":"agent-1"}"#
-    let asked = await decided(approved, reads: true)
-    #expect(asked.granted == ["agent-1"])
-    #expect(asked.model.favorites == .saved)
-    #expect(!asked.model.needsAttention)
-    let unasked = await decided(approved, reads: false)
-    #expect(unasked.granted.isEmpty)
-    #expect(unasked.model.favorites == .unchanged)
-    let denied = await decided(#"{"state":"denied","client_id":"agent-1"}"#, approve: false, reads: true)
-    #expect(denied.granted.isEmpty)
-    #expect(denied.model.phase == .denied)
-  }
-
-  /// Accès non enregistré, ou agent non identifié : la connexion reste approuvée et la personne est prévenue.
-  @Test func aFavoritesFailureKeepsTheConnection() async {
-    let failed = await decided(#"{"state":"approved","client_id":"agent-1"}"#, reads: true, saves: false)
-    #expect(failed.model.phase == .approved)
-    #expect(failed.model.favorites == .failed)
-    #expect(failed.model.needsAttention)
-    #expect(!failed.reported, "l'écran le montre déjà")
-    let closed = await decided(
-      #"{"state":"approved","client_id":"agent-1"}"#, reads: true, saves: false, isShown: false)
-    #expect(closed.reported, "écran fermé : prévenue ailleurs")
-    let unknown = await decided(#"{"state":"approved"}"#, reads: true)
-    #expect(unknown.model.phase == .approved)
-    #expect(unknown.model.favorites == .failed)
-    #expect(unknown.granted.isEmpty, "aucun agent deviné")
+    #expect(model.needsAttention)
+    await model.decide(approve: true)
+    #expect(model.phase == .approved)
+    #expect(!model.needsAttention)
+    let decision = try #require(try JSONSerialization.jsonObject(with: try #require(sent.last)) as? [String: Any])
+    #expect(Set(decision.keys) == ["action", "attempt_id", "decision", "calendars"])
+    #expect(sent.count == 2)
   }
 
   @Test func anUnknownDecisionIsNeverShownAsDone() async {
