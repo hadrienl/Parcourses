@@ -177,17 +177,19 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     app.buttons["menusConnectAgent"].tap()
     XCTAssertTrue(app.navigationBars["Agents autorisés"].waitForExistence(timeout: 15))
     XCTAssertTrue(app.staticTexts["Aucun agent connecté pour l’instant."].waitForExistence(timeout: 15))
-    for tag in ["agentsConnectClaude", "agentsConnectCodex", "agentsConnectChatGPT", "agentsConnectOther"] {
+    for tag in ["agentsConnectClaude", "agentsConnectGrok", "agentsConnectChatGPT", "agentsConnectOther"] {
       XCTAssertTrue(app.buttons[tag].exists, tag)
     }
-    // Codex (#158, lot 1) : une seule commande, copiée avec une confirmation.
-    app.buttons["agentsConnectCodex"].tap()
-    let command = app.staticTexts["agentsCodexCommand"]
-    XCTAssertTrue(command.waitForExistence(timeout: 15))
-    XCTAssertEqual(
-      command.label, "codex mcp add parcourses --url https://parcourses.test/functions/v1/menus-mcp")
-    capture(app, "agents-codex")
-    let copy = app.buttons["agentsCodexCopy"]
+    XCTAssertFalse(app.staticTexts["Codex"].exists)
+    // Grok (#313) : la marche à suivre et l'adresse, copiée avec une confirmation.
+    app.buttons["agentsConnectGrok"].tap()
+    let endpoint = app.staticTexts["menusAgentsEndpoint"]
+    XCTAssertTrue(endpoint.waitForExistence(timeout: 15))
+    XCTAssertEqual(endpoint.label, "https://parcourses.test/functions/v1/menus-mcp")
+    XCTAssertTrue(
+      app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "grok.com/connectors")).firstMatch.exists)
+    capture(app, "agents-grok")
+    let copy = app.buttons["agentsEndpointCopy"]
     reveal(copy, in: app)
     copy.tap()
     XCTAssertTrue(app.descendants(matching: .any)["agentsCopied"].waitForExistence(timeout: 15))
@@ -269,14 +271,14 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   }
 
   @MainActor
-  func testCodexPersonalToken() {
+  func testPersonalToken() {
     let app = launchWithMenus("token")
     openTab("Menus", in: app)
     let actions = app.buttons["Actions du calendrier"]
     XCTAssertTrue(actions.waitForExistence(timeout: 15))
     actions.tap()
     app.buttons["Agents autorisés"].tap()
-    app.buttons["agentsConnectCodex"].tap()
+    app.buttons["agentsConnectOther"].tap()
     app.buttons["agentsCreateToken"].tap()
     // Lecture des favoris (#235) : proposée, décochée ; la passerelle de test refuse un jeton qui l'accorderait.
     let consent = app.switches["agentsTokenFavorites"]
@@ -291,6 +293,9 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(copy.exists)
     copy.tap()
     XCTAssertTrue(app.staticTexts["Copié pour 10 minutes"].waitForExistence(timeout: 15))
+    let header = app.buttons["Copier l’en-tête"]
+    reveal(header, in: app)
+    XCTAssertTrue(header.exists)
     app.navigationBars.buttons.element(boundBy: 0).tap()
     XCTAssertTrue(app.buttons["agentsCreateToken"].waitForExistence(timeout: 15))
     app.buttons["agentsCreateToken"].tap()
@@ -301,6 +306,8 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     let hint = app.staticTexts["Jeton pcs_aaaa…"]
     reveal(hint, in: app)
     XCTAssertTrue(hint.exists)
+    // Agent connecté avant #313 : toujours listé sous son nom, et révocable.
+    XCTAssertTrue(app.staticTexts["Codex"].exists)
     let revoke = app.buttons["Révoquer"]
     reveal(revoke, in: app)
     revoke.tap()
@@ -595,7 +602,7 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(actions.waitForExistence(timeout: 15))
     actions.tap()
     app.buttons["Agents autorisés"].tap()
-    app.buttons["agentsConnectCodex"].tap()
+    app.buttons["agentsConnectOther"].tap()
     app.buttons["agentsCreateToken"].tap()
     let submit = app.buttons["agentsTokenSubmit"]
     reveal(submit, in: app)

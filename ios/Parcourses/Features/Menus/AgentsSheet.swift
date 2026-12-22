@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// « Agents autorisés » (#158, lot 1) : connecter un agent (Claude, Codex, ChatGPT, autre), puis les agents connectés,
+/// « Agents autorisés » (#158, lot 1) : connecter un agent (Claude, Grok, ChatGPT, autre), puis les agents connectés,
 /// révocables. Même structure sur Android (`MenuAgents`).
 struct AgentsSheet: View {
   let model: MenusModel
@@ -122,7 +122,7 @@ struct AgentsSheet: View {
   }
 }
 
-/// Marche à suivre pour un agent : lien, commande ou adresse, avec de quoi les copier ou les envoyer.
+/// Marche à suivre pour un agent : lien ou adresse, avec de quoi les copier ou les envoyer.
 struct AgentConnectDetail: View {
   let client: AgentClient
   let endpoint: String
@@ -136,7 +136,7 @@ struct AgentConnectDetail: View {
     List {
       switch client {
       case .claude: claude
-      case .codex: codex
+      case .grok: grok
       case .chatgpt: chatGPT
       case .other: other
       }
@@ -166,22 +166,16 @@ struct AgentConnectDetail: View {
     }
   }
 
-  @ViewBuilder private var codex: some View {
-    let command = AgentConnection.codexCommand(endpoint: endpoint)
-    Section("Avec un jeton (recommandé)") {
-      tokenLink("Créer un jeton")
-    }
-    Section("Avec le navigateur") {
-      Text("Dans un terminal, sur la machine où tourne Codex (CLI, app ou extension) :")
-      Text(command).font(.callout.monospaced()).textSelection(.enabled).accessibilityIdentifier("agentsCodexCommand")
-    }
+  @ViewBuilder private var grok: some View {
     Section {
-      copyButton("Copier la commande", command, done: "Commande copiée", id: "agentsCodexCopy")
-      ShareLink("Partager la commande", item: command)
-    } footer: {
       Text(
-        "Votre navigateur s’ouvre : choisissez vos calendriers dans les 5 minutes. Si le navigateur est sur une autre machine, lancez ensuite « codex mcp login parcourses --no-browser »."
+        "Sur grok.com/connectors : « New Connector », puis « Custom ». Collez l’adresse ci-dessous, puis connectez-vous à Parcourses et choisissez vos calendriers."
       )
+    }
+    address
+    Section {
+      Text("Grok Business ou Enterprise : un administrateur de l’équipe doit d’abord ajouter le connecteur.")
+        .font(.subheadline).foregroundStyle(.secondary)
     }
   }
 
@@ -224,7 +218,7 @@ struct AgentConnectDetail: View {
     }
   }
 
-  /// Copie dans le presse-papiers universel, pour coller sur l'ordinateur : ni lien ni commande ne portent de secret.
+  /// Copie dans le presse-papiers universel, pour coller sur l'ordinateur : ni lien ni adresse ne portent de secret.
   @ViewBuilder private func copyButton(_ title: String, _ text: String, done: String, id: String) -> some View {
     Button(title) {
       UIPasteboard.general.string = text
@@ -290,27 +284,16 @@ private struct AgentTokenDetail: View {
             "Ce jeton donne accès à vos menus comme vous l’avez choisi. Ne le partagez pas ; il ne sera plus affiché.")
           secret(token, label: "Copier le jeton")
         }
-        if client == .codex {
-          Section("Terminal (CLI)") {
-            Text("Ajoutez la variable à votre ~/.zshrc pour la conserver.")
-            secret(AgentConnection.codexTokenCommand(endpoint: endpoint, token: token), label: "Copier la commande")
-          }
-          Section("App Codex ou extension") {
-            Text("Dans ~/.codex/config.toml :")
-            secret(AgentConnection.codexTokenConfig(endpoint: endpoint, token: token), label: "Copier la configuration")
-          }
-        } else {
-          Section("Adresse MCP") {
-            Text(endpoint).textSelection(.enabled)
-            ShareLink("Partager l’adresse", item: endpoint)
-            if client == .claude {
-              Text("Dans Claude, choisissez « API key », collez le jeton et sélectionnez « Authorization: Bearer ».")
-              if let url = AgentConnection.claudeURL(endpoint: endpoint) {
-                ShareLink("Envoyer le lien vers mon ordinateur", item: url)
-              }
-            } else {
-              secret("Authorization: Bearer " + token, label: "Copier l’en-tête")
+        Section("Adresse MCP") {
+          Text(endpoint).textSelection(.enabled)
+          ShareLink("Partager l’adresse", item: endpoint)
+          if client == .claude {
+            Text("Dans Claude, choisissez « API key », collez le jeton et sélectionnez « Authorization: Bearer ».")
+            if let url = AgentConnection.claudeURL(endpoint: endpoint) {
+              ShareLink("Envoyer le lien vers mon ordinateur", item: url)
             }
+          } else {
+            secret("Authorization: Bearer " + token, label: "Copier l’en-tête")
           }
         }
       } else if !completed {

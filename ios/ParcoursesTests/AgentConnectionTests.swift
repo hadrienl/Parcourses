@@ -25,7 +25,7 @@ nonisolated struct AgentConnectionVectorFile: Sendable, CustomTestStringConverti
   }()
 }
 
-/// Lien Claude et commande Codex de « Connecter un agent » (#158, lot 1) : vecteurs communs avec Android.
+/// Lien Claude et connexions à approuver de « Connecter un agent » (#158) : vecteurs communs avec Android.
 struct AgentConnectionTests {
   /// Toutes les fonctions des vecteurs sont prises en charge : un fichier ajouté doit l'être des deux côtés.
   @Test func everyFunctionOfTheVectorsIsKnown() throws {
@@ -34,10 +34,7 @@ struct AgentConnectionTests {
       #expect(object["format_version"] as? Int == 1, "\(file.name)")
       return try #require(object["function"] as? String)
     }
-    #expect(
-      Set(functions) == [
-        "claudeURL", "codexCommand", "codexTokenCommand", "codexTokenConfig", "pairingCode", "pairingLink",
-      ])
+    #expect(Set(functions) == ["claudeURL", "pairingCode", "pairingLink"])
   }
 
   @Test(arguments: AgentConnectionVectorFile.all)
@@ -65,13 +62,6 @@ struct AgentConnectionTests {
       let expected = try #require(testCase["expected"] as? String)
       switch object["function"] as? String {
       case "claudeURL": #expect(AgentConnection.claudeURL(endpoint: endpoint)?.absoluteString == expected, "\(name)")
-      case "codexCommand": #expect(AgentConnection.codexCommand(endpoint: endpoint) == expected, "\(name)")
-      case "codexTokenCommand":
-        let token = try #require(input["token"] as? String)
-        #expect(AgentConnection.codexTokenCommand(endpoint: endpoint, token: token) == expected, "\(name)")
-      case "codexTokenConfig":
-        let token = try #require(input["token"] as? String)
-        #expect(AgentConnection.codexTokenConfig(endpoint: endpoint, token: token) == expected, "\(name)")
       default: Issue.record("fonction inconnue dans \(file.name)")
       }
     }
@@ -79,10 +69,10 @@ struct AgentConnectionTests {
 
   /// Les quatre agents, dans l'ordre de la liste, avec les identifiants de test d'Android.
   @Test func clientsKeepTheirOrderAndTags() {
-    #expect(AgentClient.allCases.map(\.title) == ["Claude", "Codex", "ChatGPT", "Autre agent"])
+    #expect(AgentClient.allCases.map(\.title) == ["Claude", "Grok", "ChatGPT", "Autre agent"])
     #expect(
       AgentClient.allCases.map(\.testTag) == [
-        "agentsConnectClaude", "agentsConnectCodex", "agentsConnectChatGPT", "agentsConnectOther",
+        "agentsConnectClaude", "agentsConnectGrok", "agentsConnectChatGPT", "agentsConnectOther",
       ])
   }
 }
