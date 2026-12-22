@@ -202,7 +202,7 @@ class Lookup(unittest.TestCase):
         self.assertEqual(self.covered(created="2026-12-15T10:00:00Z"), set())
 
     def test_the_night_wants_a_recent_proof(self):
-        github = FakeGitHub({"actions/artifacts": {"artifacts": [artifact(1, "ios-valide-f", "2026-12-19T10:00:00Z")]}})
+        github = FakeGitHub({"actions/artifacts": {"artifacts": [artifact(1, "ios-valide-f", "2026-12-20T10:00:00Z")]}})
         self.assertEqual(ios_ci_proof.covered_jobs(github, "f", NOW, ios_ci_proof.NIGHT_MAX_AGE_DAYS), set())
 
     def test_other_content(self):
@@ -349,6 +349,7 @@ class Night(unittest.TestCase):
         self.assertEqual(path, "issues/9/comments")
         self.assertEqual(self.posts(failed, [self.ticket()], [{"user": self.BOT, "body": body["body"]}]), [])
         # Le même texte écrit par quelqu'un d'autre ne fait pas taire le signalement.
+        self.assertEqual(len(self.posts(failed, [self.ticket()], [{"user": None, "body": body["body"]}])), 1)
         copied = {"user": {"login": "inconnu"}, "body": body["body"]}
         self.assertEqual(len(self.posts(failed, [self.ticket()], [copied])), 1)
         self.assertEqual(self.posts(failed, [self.ticket(body=body["body"])]), [])
@@ -430,6 +431,21 @@ class Api(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+    def test_a_read_is_retried_once_unless_refused(self):
+        def error(code):
+            return ios_ci_api.urllib.error.HTTPError("u", code, "", {}, None)
+
+        github = ios_ci_api.GitHub(REPO, "x")
+        with mock.patch.object(ios_ci_api.time, "sleep"), mock.patch.object(github, "_open") as read:
+            read.side_effect = [error(502), b"[1]"]
+            self.assertEqual(github.get("issues"), [1])
+            for answers, calls in (([error(502), error(502)], 2), ([error(404)], 1)):
+                read.reset_mock()
+                read.side_effect = answers
+                with self.assertRaises(ios_ci_api.urllib.error.HTTPError):
+                    github.get("issues")
+                self.assertEqual(read.call_count, calls)
 
     def test_a_truncated_list_is_an_error(self):
         github = ios_ci_api.GitHub(REPO, "x")

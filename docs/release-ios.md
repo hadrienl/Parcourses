@@ -90,10 +90,15 @@ qu'une partie des tests. Depuis la branche à publier, une fois poussée :
 branch=$(git branch --show-current)
 git fetch origin "$branch"
 git status -sb
+```
+
+`git status` ne doit montrer ni avance, ni retard, ni fichier modifié. Une fois ce point vérifié, et pas avant :
+
+```sh
 gh workflow run iOS --ref "$branch"
 ```
 
-`git status` ne doit montrer ni avance, ni retard, ni fichier modifié. Le lancement joue toujours tout, en 1 h 30 environ,
+Le lancement joue toujours tout, en 1 h 30 environ,
 plus l'attente des machines. Une fois terminé :
 
 ```sh

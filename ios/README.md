@@ -113,7 +113,7 @@ TestFlight, fiche App Store et captures passent par fastlane, depuis `ios/` : `b
 GitHub ne donne que 5 jobs macOS à la fois à tout le dépôt : les économiser compte plus que paralléliser (mesures et choix
 dans `docs/design/188-duree-ci-ios.md`).
 
-**Contenu déjà validé.** Une exécution entièrement verte dépose une preuve, valable 7 jours (3 pour la nuit) : l'empreinte de tous les
+**Contenu déjà validé.** Une exécution entièrement verte dépose une preuve, valable 7 jours (2 pour la nuit, soit un passage au moins toutes les 3 nuits) : l'empreinte de tous les
 fichiers du dépôt, sauf ceux que la CI iOS ne lit pas (`IGNORED` dans `.github/scripts/ios_ci_proof.py`), et les versions de
 Xcode et du simulateur de chaque job. Sur main, un job dont le contenu exact a une preuve n'est pas rejoué. Au moindre doute
 (fichier différent, exécution pas entièrement verte, autre Xcode relevé depuis, API muette), tout est lancé. Si la CI iOS

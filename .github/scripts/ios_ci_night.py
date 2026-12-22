@@ -85,7 +85,7 @@ def open_ticket(issues: list) -> dict | None:
     """Le ticket ouvert par ce script. L'auteur compte : n'importe qui peut écrire le marqueur dans un ticket public."""
     own = [
         i for i in issues
-        if "pull_request" not in i and i["user"]["login"] == AUTHOR and (i.get("body") or "").startswith(MARKER)
+        if "pull_request" not in i and (i.get("user") or {}).get("login") == AUTHOR and (i.get("body") or "").startswith(MARKER)
     ]
     return min(own, key=lambda i: i["number"], default=None)
 
@@ -114,7 +114,7 @@ def main(run_id: int, attempt: int) -> None:
         return
     comments = attempted("Commentaires", lambda: github.pages(f"issues/{ticket['number']}/comments"), [])
     # Seuls nos propres messages comptent : sinon un inconnu ferait taire le signalement en recopiant le marqueur.
-    own = [c for c in [ticket, *comments] if c["user"]["login"] == AUTHOR]
+    own = [c for c in [ticket, *comments] if (c.get("user") or {}).get("login") == AUTHOR]
     if any(marker(run_id, attempt) in (c.get("body") or "") for c in own):
         print(f"Déjà signalé dans #{ticket['number']}.")
         return

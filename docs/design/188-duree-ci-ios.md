@@ -199,7 +199,7 @@ Les trois recommandations ci-dessous sont acceptées. Conditions ajoutées, et c
 - **Version de Xcode.** `changes` tourne sur Ubuntu et ne peut pas connaître l'image de la prochaine machine macOS. La preuve
   est donc comparée aux dernières versions relevées par la CI iOS. Une image changée que personne n'a encore utilisée passe
   inaperçue jusqu'au passage suivant ; la durée de vie des preuves borne ce cas : 7 jours,
-  3 pour la nuit.
+  2 pour la nuit, soit un passage au moins toutes les 3 nuits.
 - **Relance.** Jobs sans machine seulement, trois tentatives en tout. Le jeton ne peut écrire que sur les exécutions
   (`actions: write`), et seul le script de la branche par défaut est exécuté.
 - **Rejeu sur les exécutions mesurées.** L'empreinte réelle est plus large que celle des mesures : 10 fusions sur 17 auraient

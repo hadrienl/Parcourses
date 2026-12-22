@@ -3,12 +3,14 @@
 import io
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 import zipfile
 
 ROOT = "https://api.github.com/"
 MAX_BYTES = 200 * 1024 * 1024
+RETRY_AFTER_S = 5
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -49,6 +51,13 @@ class GitHub:
             return response.read(MAX_BYTES)
 
     def get(self, path: str):
+        """Lecture, retentée une fois si GitHub est indisponible. Une réponse 4xx est définitive."""
+        try:
+            return json.loads(self._open(path))
+        except OSError as error:  # HTTPError et URLError compris
+            if isinstance(error, urllib.error.HTTPError) and error.code < 500:
+                raise
+        time.sleep(RETRY_AFTER_S)
         return json.loads(self._open(path))
 
     def post(self, path: str, body: dict | None = None) -> None:

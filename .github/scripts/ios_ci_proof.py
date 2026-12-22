@@ -31,8 +31,9 @@ from ios_ci_api import GitHub
 JOBS = ios_ci_scope.JOBS
 EVENTS = ("pull_request", "push", "schedule", "workflow_dispatch")
 MAX_AGE_DAYS = 7
-# La nuit rejoue plus tôt un contenu inchangé : un changement d'image macOS ne se voit qu'en lançant un job.
-NIGHT_MAX_AGE_DAYS = 3
+# La nuit rejoue plus tôt un contenu inchangé : un changement d'image macOS ne se voit qu'en lançant un job. La preuve
+# est écrite en fin de passage, donc après l'heure prévue : 2 jours donnent un passage toutes les 3 nuits.
+NIGHT_MAX_AGE_DAYS = 2
 # Ce que la CI iOS ne lit pas. Liste d'exclusion à dessein : un nouveau dossier compte tant qu'on ne l'a pas écarté.
 # supabase/migrations n'y est pas : RemoteContractTests le lit.
 IGNORED = ("android/", "docs/", "site/", "supabase/functions/", "SYNC.md", "README.md", "CLAUDE.md")
