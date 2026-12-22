@@ -1514,6 +1514,36 @@ Deno.test("Compte suspendu : « Utiliser une autre adresse » repart de zéro, s
   );
 });
 
+Deno.test("Autre adresse, demande déjà rattachée au compte suspendu : écran « demande refusée », relancer depuis l’agent", async () => {
+  // Supabase ne montre une autorisation qu’au compte qui l’a ouverte : 404 pour le suivant.
+  await runPage(
+    {
+      refreshStatus: 403,
+      refreshBody: BANNED,
+      authorizationStatus: 404,
+      authorizationBody: { error_code: "oauth_authorization_not_found" },
+    },
+    async ({ els, el, focused }) => {
+      els["other-email"].listeners.click();
+      el("email").value = "autre@example.invalid";
+      els.send.listeners.click();
+      await settle();
+      el("code").value = "123456";
+      els.check.listeners.click();
+      await settle();
+      assertEquals(els.refused.hidden, false);
+      assertEquals(els.login.hidden, true);
+      assertEquals(els.suspended.hidden, true);
+      assert(
+        els["refused-text"].textContent.includes(
+          "Relancez la connexion depuis votre agent",
+        ),
+      );
+      assertEquals(focused.at(-1), "refused-title");
+    },
+  );
+});
+
 Deno.test("HTML : écran « compte suspendu » avec contact et « Utiliser une autre adresse »", async () => {
   const html = await Deno.readTextFile("site/oauth/index.html");
   const start = html.indexOf('<section id="suspended"');
