@@ -128,4 +128,4 @@ que le texte, qui devient des articles. Seuls ces articles partent au serveur, c
 
 ## Photos privées de recettes (#182)
 
-À déclarer avant activation du service. Photos fournies par l’utilisateur ou son agent, liées au compte pour les fonctionnalités de l’app et partagées avec les proches autorisés. Aucun suivi publicitaire. Le serveur récupère les photos distantes, retire les métadonnées et stocke les variantes en privé. Les fichiers envoyés sont supprimés après traitement, les envois abandonnés après une heure et les variantes sept jours après la disparition du dernier rattachement.
+À déclarer avant activation du service. Photos ajoutées par un assistant IA autorisé, jamais par l’app, liées au compte pour les fonctionnalités de l’app et partagées avec les proches autorisés. Aucun suivi publicitaire. Le serveur récupère les photos distantes, retire les métadonnées et stocke les variantes en privé. Les fichiers envoyés sont supprimés après traitement, les envois abandonnés après une heure et les variantes sept jours après la disparition du dernier rattachement.
