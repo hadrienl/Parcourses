@@ -203,8 +203,9 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
   nonisolated static let idPrefix = "recipe-favorite."
   nonisolated static let delay: TimeInterval = 3600
   /// Plats dont le rappel est en cours de programmation, avec le jeton de la demande : une annulation pendant l'attente
-  /// du centre l'emporte, et une demande qui finit n'efface pas la suivante.
-  private static var scheduling: [UUID: UUID] = [:]
+  /// du centre l'emporte, et une demande qui finit n'efface pas la suivante. Avec son centre aussi : tout annuler dans un
+  /// centre ne touche pas aux demandes d'un autre. L'app n'en a qu'un ; les tests, qui tournent ensemble, un chacun.
+  private static var scheduling: [UUID: (token: UUID, center: ObjectIdentifier)] = [:]
   /// Retraits, dans l'ordre demandé et jamais sur le fil principal : ces appels attendent la réponse du système. Quand il
   /// tardait, l'app entière restait figée au toucher du cœur (plus de deux minutes, run 50970598586).
   nonisolated private static let removals = DispatchQueue(
@@ -260,8 +261,8 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
   ) async {
     guard isEnabled(defaults), entry.favoriteId == nil, entry.calendarId != MenuFavorite.noCalendar else { return }
     let token = UUID()
-    scheduling[entry.id] = token
-    defer { if scheduling[entry.id] == token { scheduling[entry.id] = nil } }
+    scheduling[entry.id] = (token, ObjectIdentifier(center as AnyObject))
+    defer { if scheduling[entry.id]?.token == token { scheduling[entry.id] = nil } }
     switch await center.authorizationStatus() {
     case .notDetermined:
       guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
@@ -272,7 +273,7 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
     }
     // Même identifiant qu'un rappel qui vient d'être annulé : son retrait passe d'abord, il emporterait le nouveau.
     await removalsDone()
-    guard scheduling[entry.id] == token else { return }
+    guard scheduling[entry.id]?.token == token else { return }
     try? await center.add(request(entry: entry, accountId: accountId))
     // Annulé pendant l'ajout : le rappel tout juste posé est retiré.
     if scheduling[entry.id] == nil { remove(pending: [id(entry.id)], center: center) }
@@ -312,7 +313,8 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
 
   /// Réglage coupé, déconnexion ou suppression du compte : plus aucun rappel, ni en attente ni affiché.
   static func cancelAll(center: any RecipeReminderCenter = UNUserNotificationCenter.current()) async {
-    scheduling.removeAll()
+    let key = ObjectIdentifier(center as AnyObject)
+    scheduling = scheduling.filter { $0.value.center != key }
     let pending = await center.pendingIDs()
     remove(pending: pending.filter { $0.hasPrefix(idPrefix) }, center: center)
     let delivered = await center.deliveredIDs()

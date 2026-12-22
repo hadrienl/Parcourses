@@ -417,6 +417,21 @@ struct RecipeFavoritesTests {
     #expect(center.added.count == 1, "réglage coupé : pas de rappel")
   }
 
+  /// Une purge d'un autre test annule tous les rappels du centre du système pendant cette programmation : elle emportait
+  /// aussi celui-ci, et `reminderIsScheduledOnceAllowedAndNotAlreadyFavorite` échouait de temps en temps.
+  @Test func cancellingEverythingInAnotherCenterKeepsThisReminder() async {
+    let center = FakeFavoriteCenter(status: .authorized)
+    let other = FakeFavoriteCenter(status: .authorized)
+    center.onStatus = { await RecipeFavoriteReminders.cancelAll(center: other) }
+    await RecipeFavoriteReminders.schedule(
+      entry: Self.entry("Raclette"), accountId: Self.account, defaults: Self.defaults(), center: center)
+    #expect(center.added.count == 1)
+    center.onStatus = { await RecipeFavoriteReminders.cancelAll(center: center) }
+    await RecipeFavoriteReminders.schedule(
+      entry: Self.entry("Soupe"), accountId: Self.account, defaults: Self.defaults(), center: center)
+    #expect(center.added.count == 1, "tout annulé dans son propre centre : pas de rappel")
+  }
+
   @Test func reminderAsksPermissionInContextAndNeverAfterRefusal() async {
     let undecided = FakeFavoriteCenter(status: .notDetermined, grants: false)
     await RecipeFavoriteReminders.schedule(
