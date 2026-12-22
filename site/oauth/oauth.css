@@ -194,7 +194,8 @@ body.oauth { display: flex; flex-direction: column; min-height: 100vh; min-heigh
 #suspended .btn { margin-bottom: .5rem; }
 
 /* #158, lot 2 : QR et code court. Le QR reste noir sur blanc, y compris en thème sombre (lecture par l'appareil photo). */
-.qr { width: min(15rem, 100%); margin: 1rem auto; padding: 0.75rem; background: #fff; border-radius: 0.5rem; }
+/* Marge d'au moins 4 modules (ISO/IEC 18004), et fond blanc maintenu en contraste élevé. */
+.qr { width: min(15rem, 100%); margin: 1rem auto; padding: 1.25rem; background: #fff; border-radius: 0.5rem; forced-color-adjust: none; }
 /* stroke: none : le contour des icônes de landing.css recouvrirait les modules et rendrait le code illisible (#269). */
 .qr svg { display: block; width: 100%; height: auto; fill: #000; stroke: none; }
 .pairing-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.75rem; font-weight: 700; letter-spacing: 0.08em; text-align: center; user-select: all; }

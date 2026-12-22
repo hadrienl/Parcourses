@@ -1563,7 +1563,8 @@ Deno.test("QR du jumelage : modules noirs sur fond blanc avec marge, sans le con
   assert(rule(".qr svg").includes("fill: #000;"));
   assert(rule(".qr svg").includes("stroke: none;"));
   assert(rule(".qr").includes("background: #fff;"));
-  assert(rule(".qr").includes("padding:"));
+  assert(rule(".qr").includes("padding: 1.25rem;"));
+  assert(rule(".qr").includes("forced-color-adjust: none;"));
 });
 
 Deno.test("HTML : écran « compte suspendu » avec contact et « Utiliser une autre adresse »", async () => {
