@@ -500,10 +500,11 @@ jobs:
           retention-days: 7
           overwrite: true
 
-  # iOS 18 n'est testé en entier que la nuit : un échec ouvre un ticket, ou complète celui déjà ouvert (#188).
-  night-report:
+  # Les PR ne testent qu'une partie d'iOS 18 : un échec sur main ou la nuit ouvre un ticket, ou complète celui déjà
+  # ouvert (#188). Jamais sur une PR : ce job peut écrire des tickets.
+  main-report:
     needs: [changes, packages, lint, app]
-    if: ${{ always() && github.event_name == 'schedule' }}
+    if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Suivi du passage iOS de nuit (#188) : un échec ouvre un ticket, ou complète celui qui est déjà ouvert.
+"""Suivi de la CI iOS sur main et la nuit (#188) : un échec ouvre un ticket, ou complète celui déjà ouvert.
 
-iOS 18 n'est testé en entier que la nuit : un échec doit se voir sans qu'on le cherche. Une nuit restée sans machine
+Les PR ne testent qu'une partie d'iOS 18 : un échec du reste doit se voir sans qu'on le cherche. Une nuit restée sans machine
 malgré une relance est signalée aussi, puisque rien n'a alors été testé. Un job arrêté en route (GitHub annule ce qui
 dépasse son délai) compte comme un échec, sauf si l'exécution porte la trace d'une annulation voulue.
 
@@ -16,7 +16,7 @@ from ios_ci_rerun import never_started
 
 MARKER = "<!-- ci-ios-nuit -->"
 AUTHOR = "github-actions[bot]"
-TITLE = "CI iOS de nuit : échec sur main"
+TITLE = "CI iOS : échec sur main"
 FAILURES = ("failure", "timed_out", "startup_failure")
 FAILED_TEST = re.compile(r"Test Case '-\[\w+\.(\w+) (\w+)\]' failed")
 MAX_TESTS = 30
@@ -60,11 +60,12 @@ def failed_tests(log: str) -> list:
 
 def report(run: dict, attempt: int, failed: dict, idle: list) -> str | None:
     """Texte du signalement, ou None s'il n'y a rien à dire. `failed` : job -> tests en échec."""
-    if not failed and not (idle and attempt > 1):
+    # Sur main, un job sans machine n'est pas signalé : aucune preuve n'est déposée, et la nuit rejoue tout.
+    if not failed and not (idle and attempt > 1 and run["event"] == "schedule"):
         return None
     lines = [
         MARKER, marker(run["id"], attempt),
-        f"Passage de nuit du {run['created_at'][:10]}, commit {run['head_sha']}, tentative {attempt} :",
+        f"{'Passage de nuit' if run['event'] == 'schedule' else 'Fusion sur main'} du {run['created_at'][:10]}, commit {run['head_sha']}, tentative {attempt} :",
         f"[exécution {run['id']}]({run['html_url']}).", "",
     ]
     for job, tests in failed.items():

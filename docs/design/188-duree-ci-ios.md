@@ -194,6 +194,11 @@ Les trois recommandations ci-dessous sont acceptées. Conditions ajoutées, et c
 - **Nuit.** Un échec réel ouvre un ticket ou complète celui déjà ouvert, sans mention. Une nuit restée sans machine après une
   relance est signalée aussi, comme un job arrêté par son délai. Si la relance elle-même ne part pas, une nuit sans machine
   ne laisse de trace que dans l'onglet Actions. Le passage est sauté si le contenu a déjà passé la CI complète.
+- **Ce que la PR n'a pas lancé n'est jamais tenu pour validé.** Sa preuve ne vaut que pour la suite réduite, et seule une
+  preuve complète permet de sauter la nuit. Après une fusion identique à une PR verte, main ne joue rien : un défaut
+  propre au reste d'iOS 18 est donc vu la nuit suivante, au pire environ 33 h après la fusion (fusion juste après l'heure
+  du passage, départ retardé de 7 h par GitHub comme observé, puis 2 h 20 de tests). Une nuit sans machine ajoute 24 h.
+  Après une fusion différente, main joue tout et l'échec est signalé à la fin de l'exécution.
 - **Contenu identique.** L'empreinte couvre tout le dépôt sauf une liste de dossiers que la CI iOS ne lit pas : un oubli fait
   relancer, jamais sauter. Un job que la PR n'a pas eu à lancer n'est pas compté comme validé : main le joue.
 - **Version de Xcode.** `changes` tourne sur Ubuntu et ne peut pas connaître l'image de la prochaine machine macOS. La preuve

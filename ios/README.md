@@ -120,7 +120,9 @@ Xcode et du simulateur de chaque job. Sur main, un job dont le contenu exact a u
 se met à lire un dossier d'`IGNORED`, l'en retirer.
 
 **Nuit.** Le passage complet, iOS 18 compris, est prévu à 19 h 23 UTC. Il est sauté si ce contenu a déjà passé la CI
-complète. Un échec ouvre le ticket « CI iOS de nuit : échec sur main », ou complète celui qui est déjà ouvert.
+complète. Un échec, la nuit ou après une fusion, ouvre le
+ticket « CI iOS : échec sur main », ou complète celui qui est déjà ouvert. Une preuve de PR ne vaut jamais pour les tests
+d'iOS 18 que la PR n'a pas lancés : la nuit les joue.
 
 **À la main.** `gh workflow run iOS --ref <branche ou étiquette>` lance toujours tout. À faire avant chaque livraison
 (`docs/release-ios.md`).

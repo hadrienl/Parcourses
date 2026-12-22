@@ -232,6 +232,11 @@ class Plan(unittest.TestCase):
         self.assertEqual(self.launched("schedule", ["lint", "app-complet"]), {"packages", "lint", "app"})
         self.assertEqual(self.launched("schedule", ["packages", "lint", "app-complet"]), set())
 
+    def test_what_a_pr_did_not_run_is_never_validated(self):
+        covered, _ = ios_ci_proof.verdict(needs(), "pull_request", records(), WORKFLOW)
+        self.assertNotIn("app-complet", covered)
+        self.assertIn("app", self.launched("schedule", covered))
+
     def test_by_hand_always_runs(self):
         self.assertEqual(self.launched("workflow_dispatch", ["packages", "lint", "app-complet"]), set(self.ALL))
 
@@ -325,9 +330,9 @@ class Night(unittest.TestCase):
     LOG = "x Test Case '-[ParcoursesUITests.MenusUITests testRecipeBook]' failed (3 seconds).\n"
     BOT = {"login": "github-actions[bot]"}
 
-    def posts(self, jobs, issues=(), comments=(), attempt=1, annotations=NO_MACHINE):
+    def posts(self, jobs, issues=(), comments=(), attempt=1, annotations=NO_MACHINE, event="schedule"):
         github = FakeGitHub({
-            "actions/runs/7/attempts": {"jobs": jobs}, "actions/runs/7": run(event="schedule"),
+            "actions/runs/7/attempts": {"jobs": jobs}, "actions/runs/7": run(event=event),
             "actions/jobs/": self.LOG, "check-runs/": list(annotations), "issues?": list(issues), "issues/": list(comments),
         })
         with mock.patch.object(ios_ci_api.GitHub, "from_env", return_value=github), mock.patch("builtins.print"):
@@ -338,13 +343,19 @@ class Night(unittest.TestCase):
         return {"number": 9, "user": self.BOT, "body": ios_ci_night.MARKER + "\n…"} | changes
 
     def test_green_or_running_is_silent(self):
-        self.assertEqual(self.posts([job(conclusion="success"), job("night-report", None)]), [])
+        self.assertEqual(self.posts([job(conclusion="success"), job("main-report", None)]), [])
 
     def test_failure_opens_a_ticket_naming_the_tests(self):
         [(path, body)] = self.posts([job("app (iOS 18, audits)", "failure")])
         self.assertEqual(path, "issues")
         self.assertIn("MenusUITests/testRecipeBook", body["body"])
         self.assertTrue(body["body"].startswith(ios_ci_night.MARKER))
+
+    def test_a_failure_after_a_merge_is_told_too(self):
+        [(path, body)] = self.posts([job("app (iOS 18, audits)", "failure")], event="push")
+        self.assertEqual(path, "issues")
+        self.assertIn("Fusion sur main", body["body"])
+        self.assertEqual(self.posts([job()], attempt=2, event="push"), [])
 
     def test_no_mention(self):
         [(_, body)] = self.posts([job("app @hadrienl", "failure")])
@@ -391,7 +402,7 @@ class Night(unittest.TestCase):
         self.assertEqual([p for p, _ in github.posts], ["issues/9/comments"])
 
     def test_the_proof_job_is_not_a_test(self):
-        self.assertEqual(self.posts([job("proof", "failure"), job("night-report", "failure")]), [])
+        self.assertEqual(self.posts([job("proof", "failure"), job("main-report", "failure")]), [])
 
     def test_wanted_cancellation_is_silent(self):
         self.assertEqual(self.posts([job()], attempt=2, annotations=[{"message": "The run was canceled by @x."}]), [])
