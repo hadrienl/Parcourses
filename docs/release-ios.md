@@ -87,9 +87,9 @@ Les PR ne testent qu'une partie d'iOS 18, la version minimale de l'app (#188). U
 qu'une partie des tests. Depuis la branche à publier, une fois poussée :
 
 ```sh
-branche=$(git branch --show-current)
-git fetch origin "$branch" && git status -sb                    # ni avance, ni retard, ni fichier modifié
-gh workflow run iOS --ref "$branch"                             # lance toujours tout, environ 1 h 30
+branch=$(git branch --show-current)
+git fetch origin "$branch" && git status -sb  # ni avance, ni retard, ni fichier modifié
+gh workflow run iOS --ref "$branch"  # lance toujours tout, environ 1 h 30
 gh run list --workflow ios.yml --event workflow_dispatch --commit "$(git rev-parse HEAD)" \
   --json conclusion,headSha,url
 ```

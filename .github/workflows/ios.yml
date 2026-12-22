@@ -5,8 +5,8 @@ name: iOS
 # les seuls dossiers qu'elle consomme), puis le job « changes » (ubuntu) lance chaque job macOS seulement si l'une de
 # ses entrées a changé (.github/scripts/ios_ci_scope.py) et si ce contenu exact n'a pas déjà passé cette CI
 # (.github/scripts/ios_ci_proof.py, #188). Un push sur main et le run de nuit lancent tout, sauf ce qui est déjà validé ;
-# un lancement à la main lance toujours tout. Aucune vérification n'est requise sur main ni release/0.1 : un job sauté ne bloque pas une PR. Liste à
-# tenir à jour avec la règle du script.
+# un lancement à la main lance toujours tout. Aucune vérification n'est requise sur main ni release/0.1 : un job sauté ne
+# bloque pas une PR. Liste à tenir à jour avec la règle du script.
 on:
   pull_request:
     paths: &ios-inputs
@@ -125,8 +125,10 @@ jobs:
         working-directory: ios/Packages/SortEngine
         run: swift test -c release --filter PerformanceTests
       - name: Relevé des outils (#188)
+        continue-on-error: true
         run: scripts/tool-versions.sh packages xcode-27 "$RUNNER_TEMP/outils.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
         with:
           name: ios-outils-packages
           path: ${{ runner.temp }}/outils.json
@@ -170,8 +172,10 @@ jobs:
           codesign --force --sign - "$app"
           codesign --verify --deep --strict "$app"
       - name: Relevé des outils (#188)
+        continue-on-error: true
         run: scripts/tool-versions.sh lint xcode-27 "$RUNNER_TEMP/outils.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
         with:
           name: ios-outils-lint
           path: ${{ runner.temp }}/outils.json
@@ -393,11 +397,13 @@ jobs:
             -maximum-test-execution-time-allowance 900 \
             ${{ github.event_name == 'pull_request' && matrix.tests_pr || matrix.tests }}
       - name: Relevé des outils (#188)
+        continue-on-error: true
         env:
           PART: ${{ matrix.part }}
           RUNNER_LABEL: ${{ matrix.runner }}
         run: scripts/tool-versions.sh "app-$IOS_VERSION-$PART" "$RUNNER_LABEL" "$RUNNER_TEMP/outils.json" "$(cat "$RUNNER_TEMP/simulator-udid")"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
         with:
           name: ios-outils-app-${{ matrix.ios }}-${{ matrix.part }}
           path: ${{ runner.temp }}/outils.json
