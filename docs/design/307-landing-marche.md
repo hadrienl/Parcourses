@@ -109,10 +109,12 @@ Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou 
 - [ ] Les offres ChatGPT acceptées et l'ouverture de Grok à tous n'ont pas changé depuis le 22 décembre 2026.
 - [ ] L'éditeur a relu `/confidentialite/` : dictée Android, assistants cités (dont xAI), **recettes favorites, photos de
       recettes, accord dans l'app et jetons**, complétés le 22 décembre 2026. Mettre sa date au jour de la publication.
-- [ ] `/supprimer-mes-donnees/` ne cite ni menus, ni favoris, ni photos, ni accès des assistants. À compléter (texte à
-      valider par l'éditeur).
-- [ ] Play Console, « Sécurité des données » : réponses et texte de `docs/play-data-safety.md` §5.9 reportés. À trancher :
-      déclarer « Photos » par prudence (proposé) ou non, et faire le même choix pour l'App Store.
+- [ ] L'éditeur a relu `/supprimer-mes-donnees/`, complétée le 22 décembre 2026 : menus, favoris, photos, accès et jetons
+      des assistants, ce qui reste, suppression partielle.
+- [ ] Signalements : le code ne les efface jamais, et les deux pages le disent désormais. Garder ce choix, ou fixer une durée
+      (purge côté serveur) et corriger les textes.
+- [ ] Déclarer « Photos » par prudence (choix retenu, modifiable) : Play Console avec `docs/play-data-safety.md` §5.9,
+      App Store Connect avec `docs/app-store-privacy.md`. Ajouter avant le type au manifeste iOS et à son test.
 - [ ] Les fiches des stores en ligne ne disent plus « d'abord dans le Gers » et présentent les nouveautés.
 - [ ] `og.png`, titre et description correspondent à la page (à revoir si le texte change d'ici là).
 

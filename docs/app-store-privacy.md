@@ -28,7 +28,8 @@ personnalisation, ni marketing.
 | --- | --- | --- | --- |
 | Coordonnées | Adresse e-mail | `NSPrivacyCollectedDataTypeEmailAddress` | L'adresse du compte, facultative (connexion par code, #87), et celle d'une personne invitée à une liste ou à un calendrier de menus |
 | Coordonnées | Nom | `NSPrivacyCollectedDataTypeName` | Le prénom, facultatif, montré aux membres des listes partagées |
-| Contenu utilisateur | Autre contenu utilisateur | `NSPrivacyCollectedDataTypeOtherUserContent` | Listes, libellés et quantités ; suggestions masquées (#191) ; calendriers de menus et leurs recettes (#158) ; partagés avec les membres invités |
+| Contenu utilisateur | Autre contenu utilisateur | `NSPrivacyCollectedDataTypeOtherUserContent` | Listes, libellés et quantités, calendriers de menus et leurs recettes (#158), partagés avec les membres invités ; suggestions masquées (#191) et recettes favorites (#235), privées |
+| Contenu utilisateur | Photos ou vidéos | `NSPrivacyCollectedDataTypePhotosorVideos` (**à ajouter au manifeste**) | Les photos de recettes (#182), déclarées par prudence : voir la fin du document |
 | Identifiants | Identifiant utilisateur | `NSPrivacyCollectedDataTypeUserID` | UUID du compte Supabase (anonyme ou e-mail) |
 | Achats | Historique d'achats | `NSPrivacyCollectedDataTypePurchaseHistory` | Les articles cochés en magasin, pendant une visite |
 | Données d'utilisation | Interaction avec le produit | `NSPrivacyCollectedDataTypeProductInteraction` | Visites (magasin, début et fin) et ordre des coches |
@@ -52,7 +53,7 @@ personnalisation, ni marketing.
 
 ## Manifeste de confidentialité
 
-- **App** (`ios/Parcourses/PrivacyInfo.xcprivacy`) : les six types ci-dessus, sans suivi et sans domaine de suivi.
+- **App** (`ios/Parcourses/PrivacyInfo.xcprivacy`) : les types ci-dessus sauf « Photos ou vidéos », pas encore ajouté, sans suivi et sans domaine de suivi.
   `UserDefaults` est déclaré avec la raison `CA92.1` (préférences et curseurs de synchro de l'app). Les dates des
   fichiers sont déclarées avec la raison `C617.1` : le cache des photos de recettes (#182) lit et met à jour la date de
   modification de ses fichiers, dans le conteneur de l'app, pour retirer les moins récemment vues. Aucun changement
@@ -128,4 +129,6 @@ que le texte, qui devient des articles. Seuls ces articles partent au serveur, c
 
 ## Photos privées de recettes (#182)
 
-À déclarer avant activation du service. Photos ajoutées par un assistant IA autorisé, jamais par l’app, liées au compte pour les fonctionnalités de l’app et partagées avec les proches autorisés. Aucun suivi publicitaire. Le serveur récupère les photos distantes, retire les métadonnées et stocke les variantes en privé. Les fichiers envoyés sont supprimés après traitement, les envois abandonnés après une heure et les variantes sept jours après la disparition du dernier rattachement.
+Choix retenu le 22 décembre 2026, que l'utilisateur peut encore changer : les déclarer par prudence, comme sur Google Play (`docs/play-data-safety.md` §5.9), sous « Photos ou vidéos », liées à l'utilisateur, sans suivi, pour le fonctionnement de l'app. L'app n'envoie aucune photo, mais une photo peut venir de la personne, par son assistant, et reste liée à son compte. Rien n'est saisi dans App Store Connect. À faire dans un lot iOS avant la release : ajouter `NSPrivacyCollectedDataTypePhotosorVideos` à `PrivacyInfo.xcprivacy` et au test `PrivacyManifestTests`.
+
+Photos ajoutées par un assistant IA autorisé, jamais par l’app, liées au compte pour les fonctionnalités de l’app et partagées avec les proches autorisés. Aucun suivi publicitaire. Le serveur récupère les photos distantes, retire les métadonnées et stocke les variantes en privé. Les fichiers envoyés sont supprimés après traitement, les envois abandonnés après une heure et les variantes sept jours après la disparition du dernier rattachement.
