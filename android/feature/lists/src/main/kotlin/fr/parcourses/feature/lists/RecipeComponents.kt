@@ -2,7 +2,9 @@ package fr.parcourses.feature.lists
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -29,29 +31,35 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.DishPhoto
 import fr.parcourses.core.designsystem.DishThumbnail
+import fr.parcourses.core.designsystem.IngredientPhoto
+import fr.parcourses.core.designsystem.IngredientPhotoActions
+import fr.parcourses.core.designsystem.IngredientPhotoMenu
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenButton
 import fr.parcourses.core.designsystem.KitchenButtonKind
 import fr.parcourses.core.designsystem.KitchenButtonRow
 import fr.parcourses.core.designsystem.KitchenCheck
 import fr.parcourses.core.designsystem.KitchenIcons
-import fr.parcourses.core.designsystem.ProductPhoto
+import fr.parcourses.core.designsystem.MenuImageView
 import fr.parcourses.core.designsystem.ProgressRing
-import fr.parcourses.core.designsystem.StandardPhotos
 import fr.parcourses.core.designsystem.StepNumber
 import fr.parcourses.core.designsystem.StepPhase
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.floatingBarInsets
 import fr.parcourses.core.designsystem.isLargeText
+import fr.parcourses.core.model.MenuImage
 import fr.parcourses.core.model.RecipeTimes
 import fr.parcourses.core.model.TimeChip
 import fr.parcourses.core.model.chips
@@ -60,9 +68,9 @@ import fr.parcourses.core.model.chips
 // état : l'app garde les coches, les minuteurs et l'écran allumé.
 
 /**
- * En-tête de recette : bandeau photo, titre, puces de temps et de parts. Tant qu'il n'existe pas de photo du plat, la
- * vignette est composée des ingrédients, et la légende le dit. Grand texte : ni bandeau ni légende, les ingrédients
- * remontent sous le titre. Même nom qu'iOS.
+ * En-tête de recette : photo du plat ([image], #182), titre, puces de temps et de parts. Sans photo du plat, un bandeau
+ * composé des ingrédients, et la légende le dit ; en grand texte, ni bandeau ni légende, les ingrédients remontent sous
+ * le titre. Même nom qu'iOS.
  */
 @Composable
 fun RecipeHeader(
@@ -71,30 +79,11 @@ fun RecipeHeader(
     times: RecipeTimes,
     servings: Double?,
     modifier: Modifier = Modifier,
+    image: MenuImage? = null,
 ) {
     val colors = Kitchen.colors
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS)) {
-        if (!isLargeText()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Kitchen.Radius.card))
-                    .background(if (Kitchen.isDark) colors.band else colors.photoBackdrop)
-                    .padding(TicketDimens.spaceS),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
-            ) {
-                DishThumbnail(photos, Kitchen.Metrics.recipeHeader, announces = true)
-                if (photos.isNotEmpty()) {
-                    Text(
-                        "Ingrédients principaux · photo du plat à venir",
-                        style = Kitchen.Type.chip.copy(fontWeight = FontWeight.Normal),
-                        color = colors.inkMuted,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
+        if (image == null) IngredientsBand(photos) else MenuImageView(image, name) { IngredientsBand(photos) }
         Text(name, style = Kitchen.Type.recipeTitle, color = colors.ink, modifier = Modifier.semantics { heading() })
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
@@ -104,6 +93,32 @@ fun RecipeHeader(
             val portions =
                 if (servings == null) "Quantités pour une personne · parts à préciser" else DishMeta.servings(servings)
             RecipeChip(portions, portions, KitchenIcons.servings)
+        }
+    }
+}
+
+/** Bandeau composé des ingrédients, quand la photo du plat manque ; masqué en grand texte. */
+@Composable
+private fun IngredientsBand(photos: List<DishPhoto>) {
+    if (isLargeText()) return
+    val colors = Kitchen.colors
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Kitchen.Radius.card))
+            .background(if (Kitchen.isDark) colors.band else colors.photoBackdrop)
+            .padding(TicketDimens.spaceS),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
+    ) {
+        DishThumbnail(photos, Kitchen.Metrics.recipeHeader, announces = true)
+        if (photos.isNotEmpty()) {
+            Text(
+                "Ingrédients principaux · photo du plat à venir",
+                style = Kitchen.Type.chip.copy(fontWeight = FontWeight.Normal),
+                color = colors.inkMuted,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
@@ -203,7 +218,8 @@ private fun Modifier.recipeRow(place: RecipeRowPlace): Modifier =
 
 /**
  * Ingrédient à cocher : toute la ligne est la case (48 dp au moins). Grand texte : la quantité passe sous le nom.
- * [spoken] : nom et quantité en toutes lettres.
+ * [spoken] : nom et quantité en toutes lettres. [image] : photo donnée par la recette (#182), à agrandir par l'appui
+ * long.
  */
 @Composable
 fun CookingIngredientRow(
@@ -214,21 +230,22 @@ fun CookingIngredientRow(
     place: RecipeRowPlace,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
-) {
+    image: MenuImage? = null,
+) = IngredientPhotoMenu(name, image) { photo ->
     val colors = Kitchen.colors
     val color = if (checked) colors.inkMuted else colors.ink
     val row =
         Modifier
             .recipeRow(place)
             .then(modifier)
-            .toggleable(checked, role = Role.Checkbox, onValueChange = { onToggle() })
+            .ingredientToggle(checked, onToggle, photo)
             .heightIn(min = TicketDimens.touchMin)
             .padding(horizontal = TicketDimens.spaceS, vertical = TicketDimens.spaceXs)
             .spokenRow(spoken)
     // Case puis vignette du produit (#182), atténuée une fois l'ingrédient coché.
     val mark = @Composable {
         KitchenCheck(checked)
-        ProductPhoto(StandardPhotos.key(name), StandardPhotos.aisle(name), colors.inkMuted, dimmed = checked)
+        IngredientPhoto(name, image, colors.inkMuted, dimmed = checked)
     }
     val text = @Composable { textModifier: Modifier ->
         FlowRow(
@@ -261,6 +278,26 @@ fun CookingIngredientRow(
     }
 }
 
+/** Case de la ligne ; avec une photo à agrandir, `toggleable` laisse la place à une case qui accepte l'appui long. */
+private fun Modifier.ingredientToggle(
+    checked: Boolean,
+    onToggle: () -> Unit,
+    photo: IngredientPhotoActions,
+) = if (photo.onLongClick == null) {
+    toggleable(checked, role = Role.Checkbox, onValueChange = { onToggle() })
+} else {
+    combinedClickable(
+        role = Role.Checkbox,
+        onLongClickLabel = "Agrandir la photo",
+        onLongClick = photo.onLongClick,
+        hapticFeedbackEnabled = true,
+        onClick = onToggle,
+    ).semantics {
+        toggleableState = ToggleableState(checked)
+        customActions = photo.custom
+    }
+}
+
 /**
  * Libellé de la ligne, sans toucher à l'état de la case. Les textes, eux, sont masqués : annoncée d'elle-même
  * (`liveRegion`), la ligne se lirait deux fois, libellé puis textes.
@@ -271,7 +308,8 @@ private fun Modifier.spokenRow(spoken: String) = semantics(mergeDescendants = tr
  * Étape à cocher : numéro rond, « En cours » et fond `accentContainer` pour l'étape en cours. Une étape faite passe en
  * texte secondaire, pas barrée : on relit parfois l'étape d'avant.
  *
- * [below] : sous le texte et hors de la case, pour la barre du minuteur (#229) : elle se lit et se touche à part.
+ * [photo] (#182) puis [below], barre du minuteur (#229) : sous le texte et hors de la case, ils se lisent et se
+ * touchent à part. [photo] porte ses marges, pour ne rien laisser quand elle ne se lit pas.
  */
 @Composable
 fun CookingStepRow(
@@ -282,6 +320,7 @@ fun CookingStepRow(
     place: RecipeRowPlace,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    photo: (@Composable () -> Unit)? = null,
     below: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val colors = Kitchen.colors
@@ -326,6 +365,7 @@ fun CookingStepRow(
                 )
             }
         }
+        photo?.invoke()
         below?.let { content ->
             Row(Modifier.padding(horizontal = TicketDimens.spaceXs)) {
                 // Sous le texte : aligné après le numéro, sauf en grand texte où toute la largeur sert.

@@ -279,7 +279,7 @@ private fun CookingList(
     ) {
         item(key = "header") {
             val photos = if (kitchen.photosReady) DishPhotos.photos(names) else emptyList()
-            RecipeHeader(recipe.name, photos, recipe.times, recipe.servings)
+            RecipeHeader(recipe.name, photos, recipe.times, recipe.servings, image = recipe.image)
         }
         item(key = "ingredients") {
             RecipeSectionTitle(ingredientsTitle, progress.checkedIngredients.size, names.size, ingredientsA11y)
@@ -293,6 +293,7 @@ private fun CookingList(
                     checked = index in progress.checkedIngredients,
                     place = RecipeRowPlace.of(index, names.size),
                     onToggle = { cooking.toggleIngredient(index) },
+                    image = ingredient.menuImage(),
                     modifier = Modifier.testTag(recipeIngredientTag(index)),
                 )
             }
@@ -342,6 +343,7 @@ private fun LazyListScope.cookingSteps(
             place = RecipeRowPlace.of(index, recipe.steps.size),
             onToggle = { toggleStep(index) },
             modifier = Modifier.testTag(recipeStepTag(index)),
+            photo = recipe.stepImages[index]?.let { { StepPhoto(index, it, Modifier.padding(TicketDimens.spaceXs)) } },
             below = timer?.let { { RecipeStepTimerBar(it, index + 1, alertsOff = alertsOff) } },
         )
     }

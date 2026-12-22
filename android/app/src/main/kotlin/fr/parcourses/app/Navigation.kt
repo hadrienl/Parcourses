@@ -71,9 +71,12 @@ fun ParcoursesNavHost(
     val accountId by container.emailAccountId.collectAsState(null)
     val switches = followAccount(accountKind, accountId, navigation)
     val menus =
-        rememberMenusState(container.gateway, emailAccount = accountKind == AccountKind.Email, switches) { id ->
-            container.prepareMenuList(id)
-        }
+        rememberMenusState(
+            container.gateway,
+            emailAccount = accountKind == AccountKind.Email,
+            switches,
+            container.menuImages,
+        ) { id -> container.prepareMenuList(id) }
     val deletion by container.accountDeletion.state.collectAsState()
     val signOutFlow = remember(container) { container.accountSignOut?.state ?: NoSignOut }
     val signOut by signOutFlow.collectAsState()

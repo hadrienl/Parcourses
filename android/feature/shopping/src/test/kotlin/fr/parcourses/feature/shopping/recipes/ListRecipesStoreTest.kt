@@ -22,6 +22,9 @@ class ListRecipesStoreTest {
     private var response: () -> JsonObject = { RESPONSE }
     private val fetched = mutableListOf<String>()
 
+    /** Changements annoncés (#182) : compte, et nombre de recettes lues ou reçues. */
+    private val changes = mutableListOf<Pair<String, Int?>>()
+
     private fun store() =
         ListRecipesStore(
             root = tmp.root.resolve("list-recipes"),
@@ -32,6 +35,7 @@ class ListRecipesStoreTest {
             },
             isAccessDenied = { it is SecurityException },
             listFromBatch = { _, listId -> listId == LIST },
+            onChange = { owner, loaded -> changes += owner to loaded?.recipes?.size },
         )
 
     @Test
@@ -66,6 +70,27 @@ class ListRecipesStoreTest {
             response = { throw SecurityException("42501 list_access_denied") }
             assertEquals(ListRecipesRefresh.AccessDenied, store.refresh(LIST))
             assertNull(store.load(LIST))
+        }
+
+    /** Les photos des recettes (#182) suivent leur cache : lu, remplacé, refusé ou élagué. */
+    @Test
+    fun everyCacheChangeIsAnnouncedForThePhotos() =
+        runTest {
+            val store = store()
+            val owner = checkNotNull(account)
+            store.load(LIST)
+            assertEquals("rien en cache", emptyList<Any>(), changes)
+            store.refresh(LIST)
+            store.load(LIST)
+            assertEquals(listOf(owner to 2, owner to 2), changes)
+            response = { throw IOException("hors ligne") }
+            store.refresh(LIST)
+            store.prune(setOf(LIST))
+            assertEquals("rien n’a changé", 2, changes.size)
+            store.prune(emptySet())
+            response = { throw SecurityException("42501 list_access_denied") }
+            store.refresh(LIST)
+            assertEquals(listOf(owner to null, owner to null), changes.drop(2))
         }
 
     @Test

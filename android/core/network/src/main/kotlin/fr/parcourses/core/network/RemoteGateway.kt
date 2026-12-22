@@ -45,6 +45,16 @@ interface RemoteGateway {
         arguments: kotlinx.serialization.json.JsonObject,
     ): kotlinx.serialization.json.JsonObject = throw RemoteError.Unauthorized()
 
+    /**
+     * Photo privée d'une recette (#182), lue dans le bucket `menu-images` avec le jeton de [account].
+     * [RemoteError.Forbidden] si elle n'est pas lisible par ce compte ; [RemoteError.AccountChanged] si la session est
+     * celle d'un autre.
+     */
+    suspend fun menuImageData(
+        path: String,
+        account: Uuid,
+    ): ByteArray = throw RemoteError.Unauthorized()
+
     /** Jumelage d'une connexion d'agent (#158, lot 2) : corps et réponse de la fonction `oauth-pairing`. */
     suspend fun pairingRequest(body: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject =
         throw RemoteError.Unauthorized()

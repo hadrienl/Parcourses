@@ -44,6 +44,7 @@ class BackupRulesTest {
     private val expected =
         setOf(
             "file:datastore/",
+            "file:$MENU_IMAGES_DIR/",
             "sharedpref:$keyset",
             "sharedpref:$deletionFlag",
             "sharedpref:$signOutFlag",

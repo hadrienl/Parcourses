@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -33,6 +34,7 @@ import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.MarketModal
+import fr.parcourses.core.designsystem.MenuImageView
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.model.RecipeTimes
@@ -80,6 +82,10 @@ internal class RecipeView(
     val date = runCatching { LocalDate.parse(entry.text("date")) }.getOrNull()
     val ingredients = recipe.rows("recipeIngredient")
     val steps = recipe.rows("recipeInstructions").map { it.text("text") }
+
+    /** Photo du plat et photos des étapes (#182), `null` là où la recette n'en donne pas. */
+    val image = recipe.menuImage()
+    val stepImages = recipe.rows("recipeInstructions").map { it.menuImage() }
 
     /** Temps de préparation, de cuisson et avant de passer à table (#225). */
     val times = RecipeTimes.of(recipe)
@@ -263,6 +269,11 @@ private fun ShoppingRecipeList(
                 bottom = TicketDimens.spaceXs,
             ),
     ) {
+        recipe.image?.let { image ->
+            item(key = "photo") {
+                MenuImageView(image, recipe.name, Modifier.padding(vertical = TicketDimens.spaceXs))
+            }
+        }
         if (lead != null) item(key = "lead") { lead() }
         item(key = "ingredients") { SectionHeader(stringResource(R.string.recipe_ingredients)) }
         recipe.ingredients.forEachIndexed { index, ingredient ->
@@ -277,6 +288,7 @@ private fun ShoppingRecipeList(
                             consulted.takeIf { index in highlighted },
                         ).joinToString(", "),
                     highlighted = index in highlighted,
+                    image = ingredient.menuImage(),
                     modifier = Modifier.testTag(recipeIngredientTag(index)),
                 )
             }
@@ -286,6 +298,7 @@ private fun ShoppingRecipeList(
         recipe.steps.forEachIndexed { index, text ->
             item(key = "s$index") {
                 StepRow(index + 1, recipe.steps.size, text, Modifier.testTag(recipeStepTag(index)))
+                recipe.stepImages[index]?.let { StepPhoto(index, it, Modifier.padding(TicketDimens.spaceXs)) }
             }
         }
     }

@@ -340,7 +340,7 @@ internal fun RecipeCard(
             },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        DishThumbnail(photos, photo, Modifier.padding(bottom = 4.dp))
+        DishThumbnail(photos, photo, Modifier.padding(bottom = 4.dp), image = entry.recipe.image)
         Text(entry.recipe.name, style = Kitchen.Type.dishName, color = colors.ink)
         Text(DishMeta.compact(entry), style = Kitchen.Type.meta, color = colors.inkMuted)
         if (tag != null || item.cooked) {

@@ -74,7 +74,7 @@ fun DishCard(
     val size = minOf(Kitchen.Metrics.dishCard * LocalDensity.current.fontScale, Kitchen.Metrics.dishCardMax)
     if (isLargeText()) {
         Column(content, verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs)) {
-            DishThumbnail(homePhotos(entry, photosReady), size)
+            DishThumbnail(homePhotos(entry, photosReady), size, image = entry.recipe.image)
             DishCardTexts(entry, cooked)
         }
     } else {
@@ -83,7 +83,7 @@ fun DishCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
         ) {
-            DishThumbnail(homePhotos(entry, photosReady), size)
+            DishThumbnail(homePhotos(entry, photosReady), size, image = entry.recipe.image)
             DishCardTexts(entry, cooked, Modifier.weight(1f))
         }
     }
@@ -170,6 +170,7 @@ fun DayDishCard(
             DishThumbnail(
                 homePhotos(entry, photosReady),
                 if (dark) Kitchen.Metrics.dayBandTile else Kitchen.Metrics.dayBand,
+                image = entry.recipe.image,
             )
         }
         Column(
