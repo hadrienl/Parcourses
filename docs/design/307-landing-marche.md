@@ -39,6 +39,37 @@ Deux limites que la page dit :
 - **ChatGPT** : Business, Enterprise ou Edu. Pro ne fait que lire ; Free, Go et Plus ne peuvent pas ajouter Parcourses
   (texte de l'app, `AgentsSheet.swift`).
 
+## Assistants cités
+
+Décision de l'utilisateur : ne plus citer Codex, qui est le même agent que ChatGPT ; ajouter Grok et Gemini si leur
+application grand public accepte notre serveur. Pages consultées le 22 décembre 2026.
+
+| | Grok : **ajouté** | Gemini : **pas ajouté** |
+| --- | --- | --- |
+| Serveur MCP ajouté par l'utilisateur | oui, grok.com/connectors → « New Connector » → « Custom » [1] | oui, gemini.google.com → « Connected Apps » → « Add a custom app » [3] |
+| Abonnement | « available to all Grok users » ; en Business et Enterprise, un administrateur l'ajoute d'abord [1] | compte Google personnel, 18 ans ou plus, historique activé [3] |
+| Web ou mobile | ajout décrit sur le web ; connecteurs disponibles sur le web, iOS et Android [1][2] | ajout sur le web, puis utilisable sur mobile [3] |
+| France | aucune restriction de pays écrite, aucune confirmation non plus | **non** : « Be 18 or over and in the US », en anglais seulement [3] |
+| Authentification | URL, puis « any required authentication » ; OAuth cité [1][4] | OAuth, enregistrement dynamique ou identifiants saisis [3] |
+
+1. https://docs.grok.com/grok/connectors
+2. https://grok.com/news/grok-connectors
+3. https://support.google.com/gemini/answer/17209137
+4. https://docs.grok.com/grok/connectors/custom-mcp-tunneling
+
+**Compatibilité de Grok avec notre serveur** : rien ne s'y oppose dans le code, mais rien n'a été essayé.
+
+- Transport : `menus-mcp` répond en HTTP, sans SSE. La page sur les tunnels admet Streamable HTTP.
+- Enregistrement du client : dynamique, activé dans `supabase/config.toml` (`allow_dynamic_registration`). La doc de Grok ne
+  dit pas quelle méthode il emploie ; des projets tiers rapportent un enregistrement dynamique.
+- Adresse de retour : non documentée par Grok, et les projets tiers en citent plusieurs sous `https://grok.com/`. Notre page
+  `/oauth/` accepte tout retour en `https` (`isAllowedRedirect`, `site/oauth/flow.js`), sans liste fermée.
+- Point à surveiller : `menus-mcp` refuse (403) un en-tête `Origin` autre que Claude ou Parcourses. Sans effet si Grok appelle
+  depuis ses serveurs sans cet en-tête ; l'essai le dira.
+- Dans l'app, Grok passe par « Autre agent » : il n'a pas d'entrée à son nom.
+
+Gemini est à revoir quand Google ouvrira les apps personnalisées à la France et au français.
+
 ## À vérifier avant de publier
 
 Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou retirer la fonction de la page.
@@ -57,12 +88,17 @@ Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou 
 - [ ] Approbation depuis l'app : migration `20261220100001`, fonction `oauth-pairing`, secret `OAUTH_PAIRING_SECRET`.
 - [ ] Favoris : migration `20261220140001`, et version de `oauth-pairing` de la PR #301.
 - [ ] Photos de recette : serveur de #288 (fonction `menu-images`, bucket privé, secrets de `docs/menu-images.md`).
-- [ ] `menus-mcp` à jour ; un parcours complet réussi avec Claude, Codex et un ChatGPT Business, Enterprise ou Edu.
+- [ ] `menus-mcp` à jour ; le parcours suivant réussi avec **chaque assistant cité** : ajouter l'adresse, approuver la
+      connexion depuis l'app, faire ajouter un plat, le voir dans Parcourses, retirer l'accès.
+  - [ ] Claude
+  - [ ] ChatGPT Business, Enterprise ou Edu
+  - [ ] Grok, depuis la France, sur grok.com avec un compte **gratuit** puis dans l'app mobile. En cas d'échec, le retirer
+        de la page.
 - [ ] L'import des magasins est sain (`stores-sync`, mode `health`).
 
 **Textes**
 
-- [ ] Les offres ChatGPT acceptées n'ont pas changé depuis le 22 décembre 2026.
+- [ ] Les offres ChatGPT acceptées et l'ouverture de Grok à tous n'ont pas changé depuis le 22 décembre 2026.
 - [ ] `/confidentialite/` décrit la dictée **sur Android** (aujourd'hui iPhone seulement), les favoris et les photos.
 - [ ] Les fiches des stores en ligne ne disent plus « d'abord dans le Gers » et présentent les nouveautés.
 - [ ] `og.png`, titre et description correspondent à la page.
