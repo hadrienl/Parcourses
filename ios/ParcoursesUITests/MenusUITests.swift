@@ -55,6 +55,33 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.navigationBars["Spaghetti bolognaise"].exists)
   }
 
+  /// Action en échec depuis le bas de la semaine : l'écran remonte à son message, même identique au précédent (#251).
+  @MainActor
+  func testASecondIdenticalFailureIsShownAgain() {
+    let app = launchWithMenus()
+    openTab("Menus", in: app)
+    let week = app.descendants(matching: .any)["menusWeek"]
+    XCTAssertTrue(week.waitForExistence(timeout: 15))
+    let message = week.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "L’opération n’a pas abouti."))
+      .firstMatch
+    for attempt in 1...2 {
+      week.swipeUp()
+      week.swipeUp()
+      if attempt == 2 { XCTAssertFalse(message.isHittable, "la semaine est défilée") }
+      app.buttons["Actions du calendrier"].firstMatch.tap()
+      let create = app.buttons["Nouveau calendrier"].firstMatch
+      XCTAssertTrue(create.waitForExistence(timeout: 10))
+      create.tap()
+      let confirm = app.alerts.buttons["Créer"].firstMatch
+      XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+      confirm.tap()
+      XCTAssertTrue(message.waitForExistence(timeout: 15))
+      expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: message)
+      waitForExpectations(timeout: 10)
+    }
+    capture(app, "menus-echec-repete")
+  }
+
   /// Un appui sur un jour de la bande de la semaine ouvre sa vue jour.
   @MainActor
   func testWeekDayOpensItsDayView() {

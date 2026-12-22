@@ -25,21 +25,23 @@ import UserNotifications
 
   /// Programme les rappels des plats de tous les calendriers.
   static func schedule(
-    entries: [MenuEntry], now: Date = .now, center: UNUserNotificationCenter = .current()
+    entries: [MenuEntry], now: Date = .now,
+    center: any RecipeReminderCenter = UNUserNotificationCenter.current()
   ) async {
     let reminders = RecipeStart.startReminders(
       now: RecipeStart.localStamp(now), entries: entries.map(RecipeStart.Entry.init))
     await enqueue {
-      let settings = await center.notificationSettings()
-      guard [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus) else {
+      guard [.authorized, .provisional, .ephemeral].contains(await center.authorizationStatus()) else {
         scheduled = nil
         return
       }
       guard reminders != scheduled else { return }
-      let pending = await center.pendingNotificationRequests().map(\.identifier)
+      let pending = await center.pendingIDs()
       let wanted = Set(reminders.map(\.id))
-      center.removePendingNotificationRequests(
-        withIdentifiers: pending.filter { $0.hasPrefix(RecipeStart.idPrefix) && !wanted.contains($0) })
+      ReminderRemovals.remove(
+        pending: pending.filter { $0.hasPrefix(RecipeStart.idPrefix) && !wanted.contains($0) }, center: center)
+      // Les identifiants resservent (`recipe-start-<repas>`) : un retrait en retard emporterait le nouveau rappel.
+      await ReminderRemovals.done()
       var complete = true
       for reminder in reminders {
         let content = UNMutableNotificationContent()
@@ -59,14 +61,16 @@ import UserNotifications
     }
   }
 
-  /// Déconnexion ou suppression du compte : plus aucun rappel, ni en attente ni affiché.
-  static func cancelAll(center: UNUserNotificationCenter = .current()) async {
+  /// Déconnexion ou suppression du compte : plus aucun rappel, ni en attente ni affiché. Rend la main une fois les
+  /// retraits terminés.
+  static func cancelAll(center: any RecipeReminderCenter = UNUserNotificationCenter.current()) async {
     await enqueue {
       scheduled = nil
-      let pending = await center.pendingNotificationRequests().map(\.identifier)
-      center.removePendingNotificationRequests(withIdentifiers: pending.filter { $0.hasPrefix(RecipeStart.idPrefix) })
-      let delivered = await center.deliveredNotifications().map(\.request.identifier)
-      center.removeDeliveredNotifications(withIdentifiers: delivered.filter { $0.hasPrefix(RecipeStart.idPrefix) })
+      let pending = await center.pendingIDs()
+      ReminderRemovals.remove(pending: pending.filter { $0.hasPrefix(RecipeStart.idPrefix) }, center: center)
+      let delivered = await center.deliveredIDs()
+      ReminderRemovals.remove(delivered: delivered.filter { $0.hasPrefix(RecipeStart.idPrefix) }, center: center)
+      await ReminderRemovals.done()
     }
   }
 

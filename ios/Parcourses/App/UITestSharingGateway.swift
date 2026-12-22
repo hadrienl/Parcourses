@@ -13,9 +13,13 @@
   ///
   /// `PARCOURSES_TEST_PENDING_SWITCH=1` : changement de compte interrompu (drapeau `account.switch` posé), rejoué au
   /// lancement vers le compte du scénario (#129).
+  ///
+  /// `PARCOURSES_TEST_PENDING_DELETION` : suppression du compte interrompue, reprise au lancement (#248). `offline`,
+  /// abandonnée faute de réseau ; `doubt`, issue impossible à confirmer ; `done`, compte déjà supprimé du serveur.
   actor UITestSharingGateway: RemoteGateway {
     static let variable = "PARCOURSES_TEST_SHARING"
     static let pendingSwitchVariable = "PARCOURSES_TEST_PENDING_SWITCH"
+    static let pendingDeletionVariable = "PARCOURSES_TEST_PENDING_DELETION"
 
     nonisolated enum Scenario: String {
       case owner, viewer, invitation, anonymous, demo
@@ -85,7 +89,17 @@
           defaults.removeObject(forKey: key)
         }
       }
-      return UITestSharingGateway(scenario: scenario)
+      let gateway = UITestSharingGateway(scenario: scenario)
+      let deletionFlags = UserDefaultsAccountDeletionFlagStore()
+      if let deletion = ProcessInfo.processInfo.environment[pendingDeletionVariable] {
+        deletionFlags.save(
+          AccountDeletionFlag(
+            accountId: gateway.me, phase: deletion == "done" ? .serverDeleted : .requested,
+            rpcAttempted: deletion == "doubt", accountKind: .email))
+      } else {
+        deletionFlags.clear()
+      }
+      return gateway
     }
 
     init(scenario: Scenario) {
@@ -507,7 +521,10 @@
     func deleteAccount() async throws { throw RemoteError.notSent }
     func signOutLocally() async throws {}
     func localSessionAccountId() async throws -> UUID? { me }
-    func confirmAccountDeleted() async throws -> Bool { false }
+    func confirmAccountDeleted() async throws -> Bool {
+      if ProcessInfo.processInfo.environment[Self.pendingDeletionVariable] == "doubt" { throw RemoteError.network }
+      return false
+    }
 
     // MARK: - Listes et articles
 

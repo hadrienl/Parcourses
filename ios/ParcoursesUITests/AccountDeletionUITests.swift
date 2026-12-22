@@ -48,6 +48,44 @@ nonisolated final class AccountDeletionUITests: ParcoursesUITestCase {
     XCTAssertTrue(relaunched.staticTexts["Aucune liste"].waitForExistence(timeout: 15))
   }
 
+  /// Lien d'invitation touché pendant la reprise d'une suppression (#248) : sa carte s'ouvre une fois le message lu, que
+  /// le compte soit gardé ou supprimé.
+  @MainActor
+  func testLinkOpenedWhileADeletionResumesShowsItsCard() throws {
+    let link = try XCTUnwrap(URL(string: "parcourses://invitation#AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCde"))
+    for (outcome, title) in [("offline", "Connexion requise."), ("done", "Vos données ont été supprimées.")] {
+      let app = launch(
+        reset: true, settings: ["PARCOURSES_TEST_SHARING": "invitation", "PARCOURSES_TEST_PENDING_DELETION": outcome])
+      let message = app.alerts[title]
+      XCTAssertTrue(message.waitForExistence(timeout: 20), outcome)
+      app.open(link)
+      XCTAssertTrue(message.waitForExistence(timeout: 20), outcome)
+      let card = app.buttons["closeInvitationSheet"]
+      XCTAssertFalse(card.exists, "la carte attend que le message soit lu")
+      message.buttons["OK"].firstMatch.tap()
+      XCTAssertTrue(card.waitForExistence(timeout: 20), outcome)
+      capture(app, "lien-apres-reprise-\(outcome)")
+      app.terminate()
+    }
+  }
+
+  /// « Annuler » refusé tout de suite (envoi trop récent) : le message « Réessayez dans un instant » s'affiche, l'écran
+  /// ne reste pas sans issue (#248).
+  @MainActor
+  func testRefusedCancelShowsItsMessage() {
+    let app = launch(
+      reset: true, settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_PENDING_DELETION": "doubt"])
+    let alert = app.alerts["La suppression n'a pas pu être confirmée."]
+    XCTAssertTrue(alert.waitForExistence(timeout: 20))
+    alert.buttons["Annuler"].firstMatch.tap()
+    let retry = alert.staticTexts["Réessayez dans un instant."]
+    XCTAssertTrue(retry.waitForExistence(timeout: 15))
+    // Encore une fois : même issue, même texte.
+    alert.buttons["Annuler"].firstMatch.tap()
+    Thread.sleep(forTimeInterval: 3)
+    XCTAssertTrue(retry.exists)
+  }
+
   /// Libellés lus par VoiceOver : section, bouton et son indice, confirmation et ses boutons.
   @MainActor
   func testVoiceOverLabels() {

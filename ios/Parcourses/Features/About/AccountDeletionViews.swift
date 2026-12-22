@@ -67,6 +67,9 @@ private struct AccountDeletionPresentation: ViewModifier {
   let isHidden: Bool
   @Environment(\.openURL) private var openURL
   @State private var outcome: AccountDeletionOutcome?
+  /// Laisse l'alerte se fermer et l'action de son bouton changer le statut. Même marge que
+  /// `SignOutFailurePresentation` : iOS 27 abandonne sans rien dire une alerte représentée pendant sa fermeture.
+  private static let dismissalDelay = Duration.seconds(1)
 
   func body(content: Content) -> some View {
     content
@@ -79,6 +82,14 @@ private struct AccountDeletionPresentation: ViewModifier {
       }
       .onChange(of: isHidden) { _, hidden in
         outcome = hidden ? nil : deletion.flatMap { AccountDeletionOutcome($0) }
+      }
+      // Alerte fermée sans bouton (par le système) : l'issue n'est pas lue et l'onglet Compte reste bloqué. Elle revient
+      // tant que le statut n'a pas changé (#248).
+      .task(id: outcome == nil) {
+        guard outcome == nil, !isHidden, deletion.flatMap({ AccountDeletionOutcome($0) }) != nil else { return }
+        try? await Task.sleep(for: Self.dismissalDelay)
+        guard !Task.isCancelled, outcome == nil, !isHidden else { return }
+        outcome = deletion.flatMap { AccountDeletionOutcome($0) }
       }
       .alert(outcome?.title ?? "", isPresented: isPresented, presenting: outcome) { outcome in
         switch outcome.kind {

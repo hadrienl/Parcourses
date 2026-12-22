@@ -184,7 +184,11 @@ nonisolated struct MenuSnapshot: Codable {
   var snapshot = MenuSnapshot()
   var endpoint: URL?
   var selected: UUID?
-  var error: String?
+  var error: String? {
+    didSet { if error != nil { errorCount += 1 } }
+  }
+  /// Nombre d'erreurs signalées : deux échecs de suite portent le même texte, l'écran doit voir le second (#251).
+  private(set) var errorCount = 0
   var offline = false
   var busy = false
   /// Minuteurs arrêtés par une modification du calendrier (#229), affichés jusqu'à leur lecture.
@@ -336,7 +340,8 @@ nonisolated struct MenuSnapshot: Codable {
         MenuImageCache.shared.reconcile(account: id, defaults: defaults)
       }
       offline = true
-      if snapshot.calendars.isEmpty {
+      // Relu toutes les 3 s : l'erreur déjà affichée n'est ni remplacée, ni signalée de nouveau.
+      if snapshot.calendars.isEmpty, self.error == nil {
         self.error = "Menus indisponibles. Vérifiez votre connexion et connectez-vous à un compte e-mail."
       }
     }
@@ -377,11 +382,15 @@ nonisolated struct MenuSnapshot: Codable {
   }
 
   /// `reportsError` faux : l'appelant montre lui-même l'échec (feuille de recette, feuille des agents), le message
-  /// des menus n'est pas touché.
+  /// des menus n'est pas touché. Une action demandée pendant une autre n'est pas envoyée, et le dit (#251).
   @discardableResult func perform(
     _ action: String, _ arguments: [String: Any] = [:], reportsError: Bool = true
   ) async -> [String: Any]? {
-    guard !busy, gateway != nil else { return nil }
+    guard !busy else {
+      if reportsError { error = "Une autre action est en cours. Réessayez dans un instant." }
+      return nil
+    }
+    guard gateway != nil else { return nil }
     if reportsError { error = nil }
     do {
       return try await request(action, arguments)

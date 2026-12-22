@@ -118,9 +118,8 @@ nonisolated final class DictationUITests: ParcoursesUITestCase {
     capture(app, "3-correction")
 
     // Ajout : le kilo met à jour les pommes de la liste, les yaourts s'ajoutent ; rien d'autre.
-    add.tap()
+    tap(add, until: item(app, "pommes, 1 kg", "non coché"))
     XCTAssertTrue(add.waitForNonExistence(timeout: 15))
-    XCTAssertTrue(item(app, "pommes, 1 kg", "non coché").waitForExistence(timeout: 15))
     XCTAssertTrue(item(app, "yaourts nature, 4", "non coché").exists)
     XCTAssertFalse(item(app, "lait", "non coché").exists)
     XCTAssertFalse(item(app, "pommes", "non coché").exists)
@@ -138,6 +137,23 @@ nonisolated final class DictationUITests: ParcoursesUITestCase {
     app.buttons["cancelDictation"].tap()
     XCTAssertTrue(app.buttons["dictationAdd"].waitForNonExistence(timeout: 15))
     XCTAssertTrue(app.staticTexts["Liste vide"].exists)
+  }
+
+  /// Double appui sur « Terminé » : « Ajouter N articles » prend sa place, rien ne s'ajoute sans relecture.
+  @MainActor
+  func testDoubleTapOnDoneKeepsTheReview() throws {
+    try XCTSkipUnless(dictationIsSupported, "pas de micro avant iOS 26")
+    let app = openList(
+      ["PARCOURSES_TEST_DICTATION": Self.sentence, "PARCOURSES_TEST_DICTATION_SILENCE": "600"], items: [])
+    let microphone = app.buttons["dictate"]
+    XCTAssertTrue(microphone.waitForExistence(timeout: 15))
+    microphone.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["dictationTranscript"].waitForExistence(timeout: 15))
+    app.buttons["dictationDone"].doubleTap()
+    let add = app.buttons["dictationAdd"]
+    XCTAssertTrue(add.waitForExistence(timeout: 15))
+    XCTAssertFalse(add.waitForNonExistence(timeout: 3), "la relecture reste affichée")
+    XCTAssertFalse(item(app, "lait", "non coché").exists)
   }
 
   /// Panneau non modal : un appui long sur un article de la liste, derrière lui, ferme la dictée sans rien ajouter,
@@ -208,9 +224,9 @@ nonisolated final class DictationUITests: ParcoursesUITestCase {
     let add = app.buttons["dictationAdd"]
     XCTAssertTrue(add.waitForExistence(timeout: 15))
     XCTAssertEqual(add.label, "Ajouter 2 articles")
-    add.tap()
+    // « Ajouter » ignore un appui dans l'instant où il remplace « Terminé » : `tap(_:until:)` le refait.
+    tap(add, until: item(app, "lait, 2 l", "non coché", in: "shoppingList"))
     XCTAssertTrue(add.waitForNonExistence(timeout: 15))
-    XCTAssertTrue(item(app, "lait, 2 l", "non coché", in: "shoppingList").waitForExistence(timeout: 15))
     XCTAssertTrue(item(app, "pain", "non coché", in: "shoppingList").exists)
     capture(app, "courses-ajoutes")
   }

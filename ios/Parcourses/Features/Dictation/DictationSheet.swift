@@ -207,7 +207,10 @@ struct DictationSheet: View {
     case .starting, .listening:
       Action(title: "Terminé", identifier: "dictationDone") { model.finishListening() }
     case .review:
-      Action(title: model.addTitle, identifier: "dictationAdd") { onAdd(model.confirm()) }
+      Action(title: model.addTitle, identifier: "dictationAdd") {
+        let entries = model.confirm()
+        if !entries.isEmpty { onAdd(entries) }
+      }
     case .nothingHeard:
       Action(title: "Réessayer", identifier: "dictationRetry") { model.start() }
     case .denied:

@@ -34,6 +34,7 @@ struct MenusView: View {
   @State private var end = Date.now
   @State private var agents = false
   @State private var members: [[String: String]] = []
+  private static let topId = "menusTop"
 
   init(model: MenusModel, navigation: AppNavigation) {
     _model = State(initialValue: model)
@@ -42,10 +43,21 @@ struct MenusView: View {
 
   var body: some View {
     NavigationStack(path: $navigation.menus) {
-      ScrollView {
-        VStack(alignment: .leading, spacing: Space.s) { content }
-          .padding(.horizontal, Space.m)
-          .padding(.bottom, Space.m)
+      ScrollViewReader { proxy in
+        ScrollView {
+          VStack(alignment: .leading, spacing: Space.s) { content }
+            .padding(.horizontal, Space.m)
+            .padding(.bottom, Space.m)
+            .id(Self.topId)
+        }
+        // Une erreur s'affiche en tête : y remonter, même pour un texte identique au précédent. Sinon une action lancée
+        // du bas de l'écran échoue sans rien dire (#251).
+        .onChange(of: model.errorCount) {
+          guard let error = model.error else { return }
+          proxy.scrollTo(Self.topId, anchor: .top)
+          // La feuille de la période annonce elle-même la sienne ; un autre onglet n'a pas à lire celle-ci.
+          if !period, navigation.tab == .menus { AccessibilityNotification.Announcement(error).post() }
+        }
       }
       .background(Kitchen.canvas)
       .accessibilityIdentifier("menusWeek")
@@ -73,8 +85,7 @@ struct MenusView: View {
                 }
                 sharing = true
               }
-            }.disabled(
-              model.calendar?.role != "owner")
+            }.disabled(model.busy || model.calendar?.role != "owner")
             Button("Agents autorisés", systemImage: "key") { agents = true }
           } label: {
             Image(systemName: "ellipsis.circle").accessibilityLabel("Actions du calendrier")
@@ -344,10 +355,12 @@ struct MenusView: View {
               Task { _ = await model.perform("invitation_accept", ["id": invite.id.uuidString]) }
             }
             .kitchenButton(.primary)
+            .disabled(model.busy)
             Button("Refuser", role: .destructive) {
               Task { _ = await model.perform("invitation_decline", ["id": invite.id.uuidString]) }
             }
             .kitchenButton(.tonal)
+            .disabled(model.busy)
           }
         }
         .padding(.vertical, Space.s)
@@ -422,6 +435,7 @@ struct MenusView: View {
                 if await model.perform("member_remove", ["user_id": id]) != nil { members.removeAll { $0["id"] == id } }
               }
             }
+            .disabled(model.busy)
           }
         }
       }.navigationTitle("Partager les menus").toolbar { Button("Fermer") { sharing = false } }

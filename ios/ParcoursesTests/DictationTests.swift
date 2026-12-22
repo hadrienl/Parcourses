@@ -10,7 +10,7 @@ private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 /// Délais courts : le faux moteur parle en quelques millisecondes.
 private let fast = DictationTiming(
   silence: .milliseconds(150), initialSilence: .milliseconds(300), maximum: .seconds(10),
-  voiceOverPause: .milliseconds(1), tick: .milliseconds(10))
+  voiceOverPause: .milliseconds(1), reviewPause: .zero, tick: .milliseconds(10))
 
 /// Attend une condition, au plus `timeout`.
 @MainActor
@@ -230,6 +230,27 @@ private func waitUntil(_ condition: () -> Bool, timeout: Duration = .seconds(5))
     let confirmed = model.confirm()
     #expect(confirmed.map(\.label) == ["pâtes"])
     #expect(model.isClosed)
+  }
+
+  /// Double appui sur « Terminé » : « Ajouter N articles » prend sa place, le second appui n'ajoute rien sans relecture.
+  @Test func aSecondTapOnDoneAddsNothing() async {
+    var timing = fast
+    timing.silence = .seconds(60)
+    timing.reviewPause = .milliseconds(500)
+    let (model, _) = model(.says("du pain"), timing: timing)
+    model.start()
+    await waitUntil { !model.volatile.isEmpty || !model.settled.isEmpty }
+    model.finishListening()
+    await waitUntil { model.phase == .review }
+    #expect(model.confirm().isEmpty)
+    #expect(!model.isClosed)
+    #expect(model.phase == .review)
+
+    // Relecture affichée depuis un moment : l'appui compte, une seule fois.
+    try? await Task.sleep(for: .milliseconds(600))
+    #expect(model.confirm().map { $0.label.lowercased() } == ["pain"])
+    #expect(model.isClosed)
+    #expect(model.confirm().isEmpty)
   }
 
   @Test func removingTheLastEntryClosesWithoutAdding() async throws {

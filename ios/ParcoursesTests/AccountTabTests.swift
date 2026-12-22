@@ -27,10 +27,12 @@ final class AccountTabHost {
   func appears() async -> Bool { await waits { self.hasAppeared } }
 
   /// Titre de l'alerte présentée.
-  var alertTitle: String? {
+  var alertTitle: String? { alert?.title }
+
+  var alert: UIAlertController? {
     var controller = window.rootViewController
     while let next = controller?.presentedViewController { controller = next }
-    return (controller as? UIAlertController)?.title
+    return controller as? UIAlertController
   }
 
   /// Attend un rendu qui remplit `condition`, au plus 10 s.
@@ -70,6 +72,26 @@ final class AccountTabHost {
     deletion.acknowledge()
     #expect(await host.waits(until: { !host.navigation.blocksTabChanges }))
     #expect(host.navigation.select(.today))
+  }
+
+  /// Message de fin fermé par le système, sans bouton (#248) : il revient, sinon l'onglet resterait bloqué sans rien à
+  /// l'écran.
+  @Test func anUnreadOutcomeComesBackWhenItsAlertIsClosed() async throws {
+    let app = try DeletionHarness()
+    let deletion = app.makeDeletion()
+    let host = try AccountTabHost(deletion: deletion)
+    defer { host.close() }
+    #expect(await host.appears())
+    await deletion.delete()
+    #expect(await host.waits(until: { host.alert != nil }))
+    let first = try #require(host.alert)
+    first.dismiss(animated: false)
+    #expect(await host.waits(until: { host.alert != nil && host.alert !== first }))
+    #expect(host.alertTitle == first.title)
+    #expect(host.navigation.blocksTabChanges)
+
+    deletion.acknowledge()
+    #expect(await host.waits(until: { !host.navigation.blocksTabChanges }))
   }
 
   /// « Supprimer toutes vos données ? » affichée : un lien reçu ne présente pas sa carte par-dessus.
