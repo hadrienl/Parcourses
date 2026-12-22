@@ -80,6 +80,22 @@ de la fiche.
 Rien de tout cela ne va dans le dépôt : `*.p8` et `*.env` sont ignorés par git. En cas de fuite, révoquer la clé sur
 la même page d'App Store Connect et en générer une autre.
 
+## Avant d'envoyer : CI iOS complète et verte sur le commit publié
+
+Les PR ne testent qu'une partie d'iOS 18, la version minimale de l'app (#188). Un build ne part que si la CI iOS
+**complète** est verte sur **le commit exact** qui sera publié. Un passage de PR ou de main ne suffit pas : il a pu ne rejouer
+qu'une partie des tests. Depuis la branche à publier, une fois poussée :
+
+```sh
+branche=$(git branch --show-current)
+git fetch origin "$branch" && git status -sb                    # ni avance, ni retard, ni fichier modifié
+gh workflow run iOS --ref "$branch"                             # lance toujours tout, environ 1 h 30
+gh run list --workflow ios.yml --event workflow_dispatch --commit "$(git rev-parse HEAD)" \
+  --json conclusion,headSha,url
+```
+
+La dernière commande doit montrer `"conclusion": "success"` pour ce commit. Si un commit s'ajoute ensuite, recommencer.
+
 ## Envoyer un build sur TestFlight
 
 ```sh

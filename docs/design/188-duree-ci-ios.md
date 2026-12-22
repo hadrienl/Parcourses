@@ -1,6 +1,6 @@
 # Durée de la CI iOS (#188)
 
-Conception à valider avant toute modification des workflows. Mesures du 22 décembre 2026.
+Conception validée le 22 décembre 2026, avec les conditions de « Décisions » en fin de page. Mesures du même jour.
 
 ## En bref
 
@@ -175,11 +175,35 @@ pas chiffrer ce gain : elle dépend aussi des machines disponibles chez GitHub.
 
 - `ios_ci_scope.py --self-test` étendu : empreinte sensible à chaque chemin déclencheur, refus d'un artefact de fork ou d'une
   exécution rouge, répartition iOS 18 de PR et de nuit.
-- Règle de relance testée sur les réponses d'API enregistrées des 21 exécutions touchées. À confirmer en réel : la relance
-  des « jobs en échec » reprend bien les jobs annulés. Sinon, relance job par job.
+- Règle de relance testée sur les réponses d'API enregistrées des 21 exécutions touchées. La relance
+  des « jobs en échec » reprend bien les jobs annulés sans refaire les verts : constaté sur 51008115270 et 50131341209.
 - Mêmes mesures refaites une semaine après la fusion.
 
-## Points à trancher
+## Décisions
+
+Les trois recommandations ci-dessous sont acceptées. Conditions ajoutées, et ce qui a été fait :
+
+- **iOS 18 sur les PR : lancement, connexion, courses et un parcours recettes et menus.** Le tout tient en environ 29 min de
+  tests, d'après les médianes mesurées : `ParcoursesUITests`, `AccountScreenUITests`, `RootTabsUITests` en entier, 3 tests
+  d'`ItemEditUITests`, 3 de `SharingUITests`, 3 de `MenusUITests`, `testStepBarFinishAndUpNext` et les tests unitaires.
+  Laissés à la nuit : À propos, suppression du compte, dictée, accueil, contrôles flottants, rappels, minuteurs, recette
+  ouverte depuis la liste, connexion d'agents, partage en grand texte ou en sombre, et tous les audits.
+- **Nuit.** Un échec réel ouvre un ticket ou complète celui déjà ouvert, sans mention. Une nuit restée sans machine après une
+  relance est signalée aussi. Le passage est sauté si le contenu a déjà passé la CI complète.
+- **Contenu identique.** L'empreinte couvre tout le dépôt sauf une liste de dossiers que la CI iOS ne lit pas : un oubli fait
+  relancer, jamais sauter. Un job que la PR n'a pas eu à lancer n'est pas compté comme validé : main le joue.
+- **Version de Xcode.** `changes` tourne sur Ubuntu et ne peut pas connaître l'image de la prochaine machine macOS. La preuve
+  est donc comparée aux dernières versions relevées par la CI iOS. Une image changée que personne n'a encore utilisée passe
+  inaperçue jusqu'au passage suivant ; la durée de vie de 7 jours borne ce cas.
+- **Relance.** Jobs sans machine seulement, trois tentatives en tout. Le jeton ne peut écrire que sur les exécutions
+  (`actions: write`), et seul le script de la branche par défaut est exécuté.
+- **Trouvé en route :** trois dossiers de vecteurs lus par `ParcoursesTests` (`recipe-progress`, `recipe-times`,
+  `list-recipes`) ne déclenchaient pas la CI iOS. Ils la déclenchent maintenant.
+
+À constater après la fusion, faute de pouvoir l'essayer avant : `workflow_run` ne part que depuis la branche par défaut, et
+la seconde relance dépend de ce que GitHub émet à la fin d'une exécution relancée par un workflow.
+
+## Points tranchés
 
 1. **iOS 18 sur les PR (E).** Je recommande le sous-ensemble. Sans E, le reste tient, mais une PR dure encore environ 84 min
    à cause d'iOS 18.
