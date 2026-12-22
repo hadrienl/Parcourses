@@ -4,6 +4,10 @@
 > pré-cochage du calendrier unique **en lecture seule**, jamais en écriture ; annuaires reportés.
 > Aucune migration, aucune table. Lots suivants : 3 (jeton personnel), puis 2 (approbation dans l'app).
 
+> **2026-12-22 (#313)** : dans les apps, Grok remplace Codex, dont les commandes et la configuration ont été retirées.
+> Marche à suivre de Grok : grok.com/connectors, « New Connector », « Custom », adresse du serveur, connexion
+> (https://docs.grok.com/grok/connectors). Le texte ci-dessous décrit la version d'origine.
+
 ## 1. Périmètre
 
 | Partie | Contenu |
