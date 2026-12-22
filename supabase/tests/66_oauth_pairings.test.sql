@@ -45,15 +45,14 @@ select is((select count(*) from menus.agent_grants where user_id=:'owner' and no
 select is(public.oauth_pairing_service('poll','{"id":"00000000-0000-4000-8000-0000000000a1","poll_hash":"aa"}')->>'redirect_ciphertext','x.y','Le navigateur reçoit le retour');
 select public.oauth_pairing_service('ack','{"id":"00000000-0000-4000-8000-0000000000a1","poll_hash":"aa"}');
 select is((select redirect_ciphertext from menus.oauth_pairings where id='00000000-0000-4000-8000-0000000000a1'),null,'Effacé à l’accusé de réception');
-select is((select bool_or(read_favorites) from menus.agent_grants where user_id=:'owner'),false,'Favoris jamais ouverts par l’app');
--- Nouvelle connexion du même agent, favoris accordés entre-temps sur le web.
-update menus.agent_grants set read_favorites=true where user_id=:'owner';
+select ok(menus.favorites_readable(:'owner','00000000-0000-4000-8000-00000000000c'),'Agent approuvé dans l’app : favoris lisibles, sans choix à part (#320)');
+-- Nouvelle connexion du même agent.
 insert into auth.oauth_authorizations(id,authorization_id,client_id,redirect_uri,scope,state,code_challenge,code_challenge_method,expires_at)
 values(gen_random_uuid(),'auth-test-0002','00000000-0000-4000-8000-00000000000c','http://127.0.0.1:7777/cb','email','s','d','s256',now()+interval '3 minutes');
 select public.oauth_pairing_service('start','{"id":"00000000-0000-4000-8000-0000000000a2","authorization_id":"auth-test-0002","ip":"1.2.3.4","poll_hash":"a2","claim_hash":"b2","code_hash":"c2"}');
 select public.oauth_pairing_service('claim',:'me'::jsonb||'{"claim_hash":"b2","attempt_id":"00000000-0000-4000-8000-0000000000b4"}');
 select public.oauth_pairing_service('begin',:'me'::jsonb||:'decision'::jsonb||'{"attempt_id":"00000000-0000-4000-8000-0000000000b4"}');
 select public.oauth_pairing_service('finish',:'me'::jsonb||'{"attempt_id":"00000000-0000-4000-8000-0000000000b4","redirect_ciphertext":"x.y"}');
-select is((select bool_and(read_favorites) from menus.agent_grants where user_id=:'owner'),true,'Accord aux favoris gardé');
+select ok(menus.favorites_readable(:'owner','00000000-0000-4000-8000-00000000000c'),'Agent reconnecté : favoris toujours lisibles');
 select * from finish();
 rollback;
