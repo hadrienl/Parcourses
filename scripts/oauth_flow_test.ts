@@ -1472,7 +1472,16 @@ Deno.test("Compte suspendu à la reprise : session effacée, écran dédié, pas
 
 Deno.test("Compte suspendu : « Utiliser une autre adresse » repart de zéro, sans rechargement, jusqu’à l’accord", async () => {
   await runPage(
-    { refreshStatus: 403, refreshBody: BANNED, calendars: [] },
+    {
+      refreshStatus: 403,
+      refreshBody: BANNED,
+      calendars: [],
+      verifyBody: {
+        access_token: "jeton",
+        refresh_token: "apres-code",
+        user: { email: "autre@example.invalid" },
+      },
+    },
     async (page) => {
       const { els, el, calls, focused, store, assigned } = page;
       assertSuspendedScreen(page);
@@ -1509,7 +1518,10 @@ Deno.test("Compte suspendu : « Utiliser une autre adresse » repart de zéro, s
       await settle();
       assert(calls.includes("POST /auth/v1/verify"));
       assertEquals(els.consent.hidden, false);
-      assert(els.account.textContent.includes("cuisine@example.invalid"));
+      assertEquals(
+        els.account.textContent,
+        "Connecté avec autre@example.invalid.",
+      );
     },
   );
 });
