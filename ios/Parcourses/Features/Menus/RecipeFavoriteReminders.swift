@@ -278,10 +278,9 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
   static func cancelAll(center: any RecipeReminderCenter = UNUserNotificationCenter.current()) async {
     scheduling.removeAll()
     let pending = await center.pendingIDs()
+    remove(pending: pending.filter { $0.hasPrefix(idPrefix) }, center: center)
     let delivered = await center.deliveredIDs()
-    remove(
-      pending: pending.filter { $0.hasPrefix(idPrefix) }, delivered: delivered.filter { $0.hasPrefix(idPrefix) },
-      center: center)
+    remove(pending: [], delivered: delivered.filter { $0.hasPrefix(idPrefix) }, center: center)
     await removalsDone()
   }
 }

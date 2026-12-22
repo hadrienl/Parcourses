@@ -401,12 +401,14 @@ struct RecipeFavoritesTests {
     center.stall()
     RecipeFavoriteReminders.cancel(entryId: dish.id, center: center)
     #expect(center.removed.isEmpty, "rendu sans attendre le système")
-    async let next: Void = RecipeFavoriteReminders.schedule(
-      entry: dish, accountId: Self.account, defaults: Self.defaults(), center: center)
+    let next = Task { @MainActor in
+      await RecipeFavoriteReminders.schedule(
+        entry: dish, accountId: Self.account, defaults: Self.defaults(), center: center)
+    }
     try? await Task.sleep(for: .milliseconds(200))
     #expect(center.added.isEmpty)
     center.release()
-    await next
+    await next.value
     #expect(center.removed == [key])
     #expect(center.added == [key])
     #expect(!center.touchedMainThread)

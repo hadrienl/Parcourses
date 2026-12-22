@@ -451,6 +451,8 @@ nonisolated struct MenuSnapshot: Codable {
         guard account == owner else { return }
         if let removed {
           snapshot.removeFavorite(removed)
+          // Remis en favori ailleurs, le plat comptera comme un nouveau favori : son rappel sera retiré.
+          knownFavorites.formIntersection(snapshot.entries.filter { $0.favoriteId != nil }.map(\.id))
         } else if let id = (result?["favorite_id"] as? String).flatMap(UUID.init(uuidString:)) {
           snapshot.addFavorite(id, from: entry)
         }
