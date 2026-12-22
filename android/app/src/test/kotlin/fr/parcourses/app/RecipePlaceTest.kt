@@ -28,9 +28,11 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -142,7 +144,35 @@ class RecipePlaceTest {
         rule.onNodeWithTag(recipeStepTag(CURRENT)).assertDoesNotExist()
     }
 
+    /** Étape plus haute que l'écran, lue en son milieu : elle le remplit déjà, la place ne bouge pas (#259). */
+    @Test
+    fun aStepTallerThanTheScreenKeepsItsReadingPlace() {
+        rule.runOnIdle { entry = tallStep }
+        rule.waitForIdle()
+        rule.runOnIdle { runBlocking { place.list.scrollToItem(TALL_STEP_ROW, TALL_STEP_OFFSET) } }
+        rule.waitForIdle()
+        rule.runOnIdle { assertTrue("l'étape remplit l'écran", place.stepShown) }
+        val before = rule.runOnIdle { place }
+        rotate(to = PORTRAIT)
+        rule.runOnIdle {
+            assertNotSame(before, place)
+            assertEquals(
+                TALL_STEP_ROW to TALL_STEP_OFFSET,
+                place.list.firstVisibleItemIndex to place.list.firstVisibleItemScrollOffset,
+            )
+        }
+    }
+
     private companion object {
+        /** En-tête et deux titres de section, sans ingrédient. */
+        const val TALL_STEP_ROW = 3
+        const val TALL_STEP_OFFSET = 900
+        val tallStep =
+            Json
+                .parseToJsonElement(
+                    """{"id":"e2","date":"2026-12-17","servings":2,"revision":1,"recipe":{"name":"Gratin",
+                    "recipeIngredient":[],"recipeInstructions":[{"text":"${"Remuer.\\n".repeat(120)}"}]}}""",
+                ).jsonObject
         const val CURRENT = 7
         const val PORTRAIT = 700
         const val LANDSCAPE = 330

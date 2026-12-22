@@ -4,22 +4,26 @@ import fr.parcourses.core.model.SortInput
 import fr.parcourses.core.model.SortOutput
 import fr.parcourses.core.model.SortStart
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
+import java.lang.management.ManagementFactory
+import java.lang.management.ThreadMXBean
+import java.util.PriorityQueue
 
 class SortPerformanceTest {
-    // Budget #10 §5 : 80 articles et 3 000 arêtes sous 20 ms sur la JVM. Le seuil n'est pas relevé pour absorber un
-    // dépassement. On compare le meilleur des 21 passages : la charge de la machine (CI, autre build) ne fait
-    // qu'allonger un passage, jamais l'écourter, alors que la médiane la suit (#54, échec en local sous charge).
-    // La médiane reste affichée pour suivre l'objectif de 5 ms. La mesure sur appareil est celle de
-    // :baselineprofile (ShoppingBenchmark, A12).
+    // Budget #10 §5 : 80 articles et 3 000 arêtes sous 20 ms sur la JVM, objectif 5 ms. Une machine de CI peut être
+    // plusieurs fois plus lente (#242) : la durée du tri est rapportée à celle d'un calcul de référence, mesuré en
+    // alternance avec lui, donc ralenti autant que lui. Chaque limite vaut environ cinq fois le rapport mesuré : un tri
+    // dix fois plus lent la dépasse partout.
+    // Les millisecondes sont affichées pour suivre l'objectif. La mesure sur appareil est celle de :baselineprofile
+    // (ShoppingBenchmark, A12).
     @Test
     fun sharedVectorsWithinBudget() {
         for (id in listOf("031-large-80-items-partial-graph", "032-large-80-items-recompute-with-previous")) {
             val vector = SortVectors.byId(id)
             assertEquals(SyntheticStore.ITEMS, vector.input.items.size)
             assertEquals(vector.expected, sortItems(vector.input))
-            assertMinWithinBudget(id) { sortItems(vector.input) }
+            assertWithinReference(id, maxRatio = 0.4) { sortItems(vector.input) }
         }
     }
 
@@ -28,7 +32,7 @@ class SortPerformanceTest {
     fun denseGraphWithinBudget() {
         val input = SyntheticStore.input(products = SyntheticStore.ITEMS)
         assertSyntheticOutput(input, DENSE_COST, DENSE_HEAD)
-        assertMinWithinBudget("dense-80-produits") { sortItems(input) }
+        assertWithinReference("dense-80-produits", maxRatio = 2.2) { sortItems(input) }
     }
 
     // #30 : magasin de 400 produits, 3 000 arêtes, 80 articles. Premier tri d'une visite, sans précalcul : les
@@ -37,7 +41,7 @@ class SortPerformanceTest {
     fun largeStoreFirstSortWithinBudget() {
         val input = SyntheticStore.input(products = SyntheticStore.STORE_PRODUCTS)
         assertSyntheticOutput(input, STORE_COST, STORE_HEAD)
-        assertMinWithinBudget("magasin-400-produits, premier tri") { sortItems(input) }
+        assertWithinReference("magasin-400-produits, premier tri", maxRatio = 3.6) { sortItems(input) }
     }
 
     // #30 : recalcul après une coche avec le magasin préparé ; les distances viennent du cache.
@@ -54,7 +58,10 @@ class SortPerformanceTest {
                 previousOrder = first.order.drop(1),
             )
         assertEquals(sortItems(recompute), sortItems(recompute, prepared))
-        assertMinWithinBudget("magasin-400-produits, recalcul préparé") { sortItems(recompute, prepared) }
+        assertWithinReference(
+            "magasin-400-produits, recalcul préparé",
+            maxRatio = 0.07,
+        ) { sortItems(recompute, prepared) }
     }
 
     // Même coût et même début d'ordre qu'iOS (PerformanceTests.swift) sur le même graphe.
@@ -71,28 +78,84 @@ class SortPerformanceTest {
         assertEquals(head, output.order.take(head.size))
     }
 
-    private fun assertMinWithinBudget(
+    /**
+     * Le tri coûte au plus [maxRatio] fois le calcul de référence. Une série trop lente est remesurée : un à-coup de la
+     * machine passe, une vraie régression dépasse la limite à chaque série.
+     */
+    private fun assertWithinReference(
         name: String,
+        maxRatio: Double,
         sort: () -> SortOutput,
     ) {
-        repeat(WARMUP) { sort() }
-        val timings =
-            List(RUNS) {
-                val t0 = System.nanoTime()
-                sort()
-                System.nanoTime() - t0
-            }.sorted()
-        val minMs = timings.first() / NANOS_PER_MS
-        val medianMs = timings[RUNS / 2] / NANOS_PER_MS
-        println("sortItems $name : min $minMs ms, médiane $medianMs ms")
-        assertTrue("$name : min $minMs ms >= $THRESHOLD_MS ms (médiane $medianMs ms)", minMs < THRESHOLD_MS)
+        repeat(WARMUP) {
+            sort()
+            ReferenceWork.run()
+        }
+        val ratios = mutableListOf<Double>()
+        repeat(SERIES) {
+            val sorts = LongArray(RUNS)
+            val references = LongArray(RUNS)
+            repeat(RUNS) { run ->
+                references[run] = cpuTime { ReferenceWork.run() }
+                sorts[run] = cpuTime { sort() }
+            }
+            val ratio = sorts.min().toDouble() / references.min()
+            val medianMs = sorts.sorted()[RUNS / 2] / NANOS_PER_MS
+            println("sortItems $name : min ${sorts.min() / NANOS_PER_MS} ms, médiane $medianMs ms")
+            println("  référence ${references.min() / NANOS_PER_MS} ms, rapport $ratio (limite $maxRatio)")
+            if (ratio < maxRatio) return
+            ratios += ratio
+        }
+        fail("$name : $ratios fois le calcul de référence, limite $maxRatio")
+    }
+
+    /** Temps de calcul du fil de test : l'attente du processeur, sur une machine chargée, n'y entre pas. */
+    private inline fun cpuTime(work: () -> Unit): Long {
+        val start = threads.currentThreadCpuTime
+        work()
+        return threads.currentThreadCpuTime - start
+    }
+
+    /**
+     * Calcul de référence, indépendant du code de tri : ne pas l'optimiser ni le modifier sans remesurer les limites.
+     * Même genre de travail que le tri (plus courts chemins, tables et file de priorité) sur le graphe du magasin.
+     */
+    private object ReferenceWork {
+        private val neighbors: Map<String, List<Pair<String, Long>>> =
+            requireNotNull(SyntheticStore.input(SyntheticStore.STORE_PRODUCTS).snapshot)
+                .edges
+                .flatMap { listOf(it.a to (it.b to it.weightQ), it.b to (it.a to it.weightQ)) }
+                .groupBy({ it.first }, { it.second })
+
+        /** Rendu et vérifié : la JVM ne peut pas supprimer le calcul. */
+        fun run() {
+            var total = 0L
+            repeat(SOURCES) { total += distancesFrom(SyntheticStore.productId(it)).values.sum() }
+            check(total > 0)
+        }
+
+        private fun distancesFrom(source: String): Map<String, Long> {
+            val distances = HashMap<String, Long>()
+            val queue = PriorityQueue<Pair<String, Long>>(compareBy { it.second })
+            queue.add(source to 0L)
+            while (true) {
+                val (product, distance) = queue.poll() ?: return distances
+                if (distances.putIfAbsent(product, distance) != null) continue
+                for ((next, weight) in neighbors[product].orEmpty()) {
+                    if (next !in distances) queue.add(next to distance + weight)
+                }
+            }
+        }
+
+        private const val SOURCES = 20
     }
 
     private companion object {
         const val WARMUP = 50
         const val RUNS = 21
         const val NANOS_PER_MS = 1_000_000.0
-        const val THRESHOLD_MS = 20.0
+        const val SERIES = 5
+        val threads: ThreadMXBean = ManagementFactory.getThreadMXBean()
         const val DENSE_COST = 13_683L
         val DENSE_HEAD = listOf("i-7", "i-78", "i-13", "i-76", "i-58")
         const val STORE_COST = 22_848L

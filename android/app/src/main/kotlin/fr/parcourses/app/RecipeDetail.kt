@@ -1,5 +1,6 @@
 package fr.parcourses.app
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -11,13 +12,19 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -29,6 +36,8 @@ import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.model.RecipeTimes
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -87,7 +96,32 @@ internal class RecipeView(
     }
 }
 
-/** Feuille dépliée de la recette en cuisine, ouverte depuis l'accueil, les menus ou le carnet. */
+/** Ce qui peut refermer la feuille de la recette, voir [RecipeDetailSheet]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Stable
+private class RecipeSheetGate {
+    /** Arrivée en haut une première fois, ou refermée par Retour. */
+    var closable by mutableStateOf(false)
+
+    /** Fermetures refusées pendant la montée : la feuille redescend peut-être. */
+    var refusals by mutableIntStateOf(0)
+        private set
+
+    fun allows(value: SheetValue): Boolean {
+        val allowed = value != SheetValue.Hidden || closable
+        if (!allowed) refusals++
+        return allowed
+    }
+}
+
+/**
+ * Feuille dépliée de la recette en cuisine, ouverte depuis l'accueil, les menus ou le carnet.
+ *
+ * Un geste pendant qu'elle monte ne la referme pas (#258) : Material prend pour une fermeture l'appui sur le voile
+ * encore découvert, la montée interrompue par un défilement, et le geste vers le haut quand la feuille dépasse un
+ * instant sa place. Une fermeture refusée la ramène à son état d'avant, « fermée » : la montée est donc relancée.
+ * Retour et « Fermer » la referment toujours ; une fois en haut, le glissement et le voile aussi.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RecipeDetailSheet(
@@ -97,9 +131,30 @@ internal fun RecipeDetailSheet(
     banner: @Composable () -> Unit = {},
     close: () -> Unit,
 ) = KitchenTheme {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val gate = remember { RecipeSheetGate() }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = gate::allows)
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(sheetState) {
+        // « Visible » pour Material : arrivée en haut une première fois.
+        snapshotFlow { sheetState.isVisible }.first { it }
+        gate.closable = true
+    }
+    LaunchedEffect(gate.refusals) {
+        // Seulement si elle redescend : relancer une montée en cours l'interromprait, avec un nouveau refus.
+        if (gate.refusals > 0 && sheetState.targetValue == SheetValue.Hidden) sheetState.show()
+    }
     MarketModal {
-        ModalBottomSheet(onDismissRequest = close, sheetState = sheetState, containerColor = Kitchen.colors.canvas) {
+        ModalBottomSheet(
+            // Montée interrompue par un geste : elle reprend.
+            onDismissRequest = { if (gate.closable) close() else scope.launch { sheetState.show() } },
+            sheetState = sheetState,
+            containerColor = Kitchen.colors.canvas,
+        ) {
+            // Retour pendant la montée ; ensuite, celui de la feuille, prédictif, reprend la main.
+            BackHandler(enabled = !gate.closable) {
+                gate.closable = true
+                scope.launch { sheetState.hide() }.invokeOnCompletion { close() }
+            }
             // Bandeau « Minuteur arrêté » en tête de la recette, comme iOS : la feuille couvre celui de l'écran.
             Column(Modifier.fillMaxHeight()) {
                 banner()
