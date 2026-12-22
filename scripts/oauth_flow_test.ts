@@ -706,26 +706,22 @@ Deno.test("Page : écriture choisie, accord avec écriture", async () => {
   });
 });
 
-// #235 : la lecture des favoris est un accord distinct, jamais donné d'office.
-Deno.test("Page : favoris non partagés sans case cochée", async () => {
+// #320 : un agent connecté lit les favoris, sans case à part ; la page le dit, et n'envoie plus de choix.
+Deno.test("Page : lecture des favoris annoncée, sans case", async () => {
+  const html = await Deno.readTextFile("site/oauth/index.html");
+  assert(!html.includes("read-favorites"));
+  assert(html.includes("lire toutes vos recettes favorites"));
+  assert(html.includes('aria-describedby="favorites-note"'));
   await runPage({ calendars: CALENDARS }, async ({ els, rpcs }) => {
-    assertEquals(els["read-favorites"].checked, false, "case décochée");
+    assertEquals(
+      els.status.textContent,
+      "Seuls les calendriers cochés seront accessibles.",
+    );
     (rows(els)[0].querySelector("input") as Node).checked = true;
     els.approve.listeners.click();
     await settle();
     const grant = rpcs.find((r) => r.p_action === "agent_grant");
-    assertEquals(grant?.p_args.read_favorites, false);
-  });
-});
-
-Deno.test("Page : lecture des favoris accordée si cochée", async () => {
-  await runPage({ calendars: CALENDARS }, async ({ els, rpcs }) => {
-    (rows(els)[0].querySelector("input") as Node).checked = true;
-    els["read-favorites"].checked = true;
-    els.approve.listeners.click();
-    await settle();
-    const grant = rpcs.find((r) => r.p_action === "agent_grant");
-    assertEquals(grant?.p_args.read_favorites, true);
+    assertEquals("read_favorites" in (grant?.p_args ?? {}), false);
   });
 });
 
