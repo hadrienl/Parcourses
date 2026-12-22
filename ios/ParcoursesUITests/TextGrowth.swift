@@ -4,15 +4,22 @@ import XCTest
 /// Écrans de compte dont l'audit à chaud ne peut pas mesurer tous les textes : longs, ils sortent de l'écran quand
 /// l'audit agrandit le texte, et leur liste recrée les cellules.
 nonisolated enum AccountTextScreen: Hashable {
-  case account, aboutEmail, aboutAnonymous
+  /// `accountBlocked` : Compte avec le bandeau « Changement de compte inachevé » (#129).
+  case account, accountBlocked, aboutEmail, aboutAnonymous
+
+  var isAccount: Bool { self == .account || self == .accountBlocked }
 
   /// Liste de l'écran : celles des autres onglets, et Compte sous À propos, restent dans l'arbre d'accessibilité.
-  var list: String { self == .account ? "accountContent" : "aboutContent" }
+  var list: String { isAccount ? "accountContent" : "aboutContent" }
 
   /// Textes qui doivent avoir été mesurés, partie de la clé « identifiant|libellé » : un texte propre à l'écran, et le
   /// dernier de la liste, qui prouve qu'elle a été parcourue jusqu'au bout.
   var required: [String] {
-    self == .account ? ["|Adresse e-mail", "|À propos"] : ["aboutPrivacyDetails|", "|Version"]
+    switch self {
+    case .account: ["|Adresse e-mail", "|À propos"]
+    case .accountBlocked: ["Changement de compte inachevé", "|À propos"]
+    case .aboutEmail, .aboutAnonymous: ["aboutPrivacyDetails|", "|Version"]
+    }
   }
 }
 
@@ -136,6 +143,22 @@ nonisolated struct TextGrowth {
 }
 
 extension ParcoursesUITestCase {
+  /// Changement de compte interrompu au lancement, et toutes les purges en échec (#129).
+  static let blockedSwitch = [
+    "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_PENDING_SWITCH": "1", "PARCOURSES_TEST_PURGE_FAILURES": "10",
+  ]
+
+  /// Onglet Compte avec son bandeau « Changement de compte inachevé », app lancée avec `blockedSwitch`.
+  @MainActor
+  func openBlockedAccount(_ app: XCUIApplication) {
+    XCTAssertTrue(tabButton("Compte", in: app).waitForExistence(timeout: 15))
+    // Rejeu du changement de compte en échec au lancement, puis à deux retours au premier plan : seuil atteint.
+    Thread.sleep(forTimeInterval: 2)
+    for _ in 0..<2 { returnToForeground(app) }
+    openAccount(app)
+    XCTAssertTrue(app.descendants(matching: .any)["switchBlocked"].waitForExistence(timeout: 15))
+  }
+
   /// Mesure directe des textes d'un écran de compte, sans l'audit et sans changement de taille à chaud : l'app est
   /// lancée à chaque taille, et chaque texte est amené à l'écran.
   @MainActor
@@ -143,9 +166,10 @@ extension ParcoursesUITestCase {
     let measures = ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"].map { size in
       let app = launch(
         reset: true, launchArguments: ["-UIPreferredContentSizeCategoryName", size],
-        settings: screen == .aboutAnonymous ? [:] : ["PARCOURSES_TEST_SHARING": "owner"])
-      openTab("Compte", in: app)
-      if screen != .account { openAbout(app) }
+        settings: screen == .aboutAnonymous
+          ? [:] : screen == .accountBlocked ? Self.blockedSwitch : ["PARCOURSES_TEST_SHARING": "owner"])
+      if screen == .accountBlocked { openBlockedAccount(app) } else { openTab("Compte", in: app) }
+      if !screen.isAccount { openAbout(app) }
       // L'écran poussé finit d'arriver : ses cadres bougent sinon.
       Thread.sleep(forTimeInterval: 1)
       return measureTexts(in: app, list: screen.list)

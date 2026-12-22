@@ -1486,19 +1486,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   /// déconnexion au-delà du seuil, avec son message d'aide et « Nous écrire ». Toutes les purges échouent.
   @MainActor
   private func auditPurgeHelp(arguments: [String], suffix: String) {
-    let app = launch(
-      reset: true, launchArguments: arguments,
-      settings: [
-        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_PENDING_SWITCH": "1",
-        "PARCOURSES_TEST_PURGE_FAILURES": "10",
-      ])
-    XCTAssertTrue(tabButton("Compte", in: app).waitForExistence(timeout: 15))
-    // Rejeu du changement de compte en échec au lancement, puis à deux retours au premier plan : seuil atteint.
-    Thread.sleep(forTimeInterval: 2)
-    for _ in 0..<2 { returnToForeground(app) }
-    openAccount(app)
-    XCTAssertTrue(app.descendants(matching: .any)["switchBlocked"].waitForExistence(timeout: 15))
-    audit(app, "onglet-compte-changement-bloque\(suffix)")
+    let app = launch(reset: true, launchArguments: arguments, settings: Self.blockedSwitch)
+    openBlockedAccount(app)
+    audit(app, "onglet-compte-changement-bloque\(suffix)", texts: .accountBlocked)
+    // La mesure des textes relance l'app : retour au même état.
+    if !app.descendants(matching: .any)["switchBlocked"].exists { openBlockedAccount(app) }
 
     let signOut = app.buttons["signOut"]
     // Bouton entier à l'écran : en AX5, il ne dépassait que de 14 pt en bas et l'appui tombait à 7 pt du bord, sur la
