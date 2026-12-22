@@ -19,8 +19,11 @@ import fr.parcourses.core.database.ParcoursesDatabaseFactory
 import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
 import fr.parcourses.core.network.StoredSessionAccount
+import fr.parcourses.core.network.dto.EmailCodePurpose
+import fr.parcourses.core.network.dto.VerifiedCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -28,6 +31,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -135,6 +141,112 @@ class MenusJourneyTest {
         rule.onNodeWithText("Nouveau calendrier").assertExists()
         rule.onNodeWithText("Vacances").assertExists()
     }
+
+    private val secret = PairingSecret("s".repeat(43), "7K3M9QXZ")
+
+    private fun claims() = app.server.pairingRequests.count { it["action"]?.jsonPrimitive?.content == "claim" }
+
+    private fun offer(secret: PairingSecret) {
+        rule.runOnUiThread { app.container.offerPairing(secret) }
+        rule.waitForIdle()
+    }
+
+    private fun stateOf(secret: PairingSecret) = app.container.pairingState(secret, EMAIL)
+
+    /** Session perdue, adresse encore connue : « Se connecter » depuis la demande (#305, R3). */
+    private fun signInFromThePairing() {
+        rule.waitUntil(5_000) { app.container.accountSession.current.email == EMAIL }
+        app.server.pairingSignedOut = true
+        offer(secret)
+        awaitText("pairingSignIn")
+        rule.onNodeWithTag("pairingSignIn").performClick()
+        awaitText(TAG_LINK_EMAIL)
+    }
+
+    /** Lien rouvert sur une demande décidée : le résultat reste, même après une rotation (#305, R2). */
+    @Test
+    fun reopeningTheLinkKeepsADecidedPairing() {
+        rule.waitUntil(5_000) { app.container.accountSession.current.email == EMAIL }
+        offer(secret)
+        awaitText("pairingDeny")
+        app.server.pairingDecision = "denied"
+        rule.onNodeWithTag("pairingDeny").performClick()
+        awaitText("Connexion refusée.")
+        val state = stateOf(secret)
+        offer(secret)
+        assertSame(state, stateOf(secret))
+        rotate()
+        awaitText("Connexion refusée.")
+        assertEquals(1, claims())
+        val other = PairingSecret("t".repeat(43), "7K3M9QXZ")
+        offer(other)
+        assertNotSame(state, stateOf(other))
+        awaitText("pairingDeny")
+        assertEquals(2, claims())
+    }
+
+    /** Adresse relue après la connexion : la demande lue garde son état ; sans compte, elle est relue (#305, R3). */
+    @Test
+    fun anAddressKnownLaterKeepsThePairing() =
+        runBlocking {
+            val ready = app.container.pairingState(secret, null)
+            ready.claim()
+            assertSame(ready, stateOf(secret))
+            assertEquals(PairingPhase.Ready, ready.phase)
+            assertNotSame(ready, app.container.pairingState(secret, "lea@exemple.test"))
+            app.server.pairingSignedOut = true
+            val other = PairingSecret("t".repeat(43), "7K3M9QXZ")
+            val signedOut = app.container.pairingState(other, null)
+            signedOut.claim()
+            assertEquals(PairingPhase.NeedsAccount, signedOut.phase)
+            assertSame(signedOut, stateOf(other))
+            assertEquals(PairingPhase.Loading, signedOut.phase)
+        }
+
+    /** Demande en échec encore affichée : son lien rouvert la relit (#305, R2). */
+    @Test
+    fun reopeningTheLinkRetriesAFailedPairing() {
+        rule.waitUntil(5_000) { app.container.accountSession.current.email == EMAIL }
+        app.server.pairingOffline = true
+        offer(secret)
+        awaitText("Le service Parcourses est indisponible")
+        app.server.pairingOffline = false
+        offer(secret)
+        awaitText("pairingApprove")
+        assertEquals(2, claims())
+    }
+
+    /** Même adresse avant et après la connexion : le dialogue revient (#305, R3). */
+    @Test
+    fun thePairingReturnsAfterSigningInWithTheSameAddress() {
+        signInFromThePairing()
+        rule.onNodeWithTag(TAG_LINK_EMAIL).performTextInput(EMAIL)
+        rule.onNodeWithTag(TAG_LINK_SEND).performClick()
+        awaitText(TAG_CODE_FIELD)
+        rule.onNodeWithTag(TAG_CODE_FIELD).performTextInput("123456")
+        awaitText(TAG_LINK_DONE)
+        rule.onNodeWithTag(TAG_LINK_DONE).performClick()
+        // Adresse oubliée à la connexion, puis relue : le dialogue est là une fois qu'elle est de nouveau connue.
+        rule.waitUntil(5_000) { app.container.accountSession.current.email == EMAIL }
+        rule.waitForIdle()
+        awaitText("pairingApprove")
+    }
+
+    /** Connexion abandonnée : la demande reste de côté, sans se rouvrir en boucle (#305, R3). */
+    @Test
+    fun givingUpOnSigningInKeepsThePairingAside() {
+        signInFromThePairing()
+        rule.onNodeWithTag(TAG_LINK_CLOSE).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(TAG_LINK_CLOSE).assertDoesNotExist()
+        rule.onNodeWithTag("pairingSignIn").assertDoesNotExist()
+        assertEquals(1, claims())
+        assertEquals(secret, app.container.pendingPairing.value)
+    }
+
+    private companion object {
+        const val EMAIL = "anne@exemple.test"
+    }
 }
 
 /** [ParcoursesApp] branchée sur [MenusServer], base en mémoire. */
@@ -185,10 +297,30 @@ internal class MenusServer : RemoteGateway by unreachable() {
     /** Aucune session sur l'appareil. */
     var pairingSignedOut = false
 
+    /** Le service du jumelage ne répond pas. */
+    var pairingOffline = false
+
+    override suspend fun signInWithEmail(email: String) = Unit
+
+    override suspend fun verifyCode(
+        email: String,
+        code: String,
+        purpose: EmailCodePurpose,
+    ): VerifiedCode {
+        pairingSignedOut = false
+        return VerifiedCode(account, previousAnonymousToken = null)
+    }
+
     /** Approbation d'une connexion (#158, lot 2) : une demande fictive, acceptée. */
     override suspend fun pairingRequest(body: JsonObject): JsonObject {
         pairingRequests += body
-        if (pairingSignedOut) throw RemoteError.Unauthorized(noLocalSession = true)
+        val failure =
+            when {
+                pairingSignedOut -> RemoteError.Unauthorized(noLocalSession = true)
+                pairingOffline -> IOException("hors ligne")
+                else -> null
+            }
+        if (failure != null) throw failure
         return when (body["action"]?.jsonPrimitive?.content) {
             "claim" -> {
                 buildJsonObject {
