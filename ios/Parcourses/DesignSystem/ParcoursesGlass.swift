@@ -54,12 +54,16 @@ extension View {
   }
 
   /// Action de premier plan : verre teinté interactif, matériau sur iOS 18, aplat si la transparence est réduite.
-  func floatingActionButton() -> some View {
-    buttonStyle(FloatingActionButtonStyle())
+  /// `tonal` : action secondaire, verre sans teinte. `veil` : opacité d'un voile `canvas` sur le verre, là où des
+  /// textes et des aplats vifs passent juste sous le libellé.
+  func floatingActionButton(_ kind: KitchenButtonKind = .primary, veil: Double = 0) -> some View {
+    buttonStyle(FloatingActionButtonStyle(kind: kind, veil: veil))
   }
 }
 
 private struct FloatingActionButtonStyle: ButtonStyle {
+  let kind: KitchenButtonKind
+  let veil: Double
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @Environment(\.colorSchemeContrast) private var contrast
@@ -70,6 +74,9 @@ private struct FloatingActionButtonStyle: ButtonStyle {
       .contentShape(Capsule())
   }
 
+  private var solidText: Color { kind == .primary ? Kitchen.onAccent : Kitchen.onAccentContainer }
+  private var solidFill: Color { kind == .primary ? Kitchen.accent : Kitchen.accentContainer }
+
   @ViewBuilder private func label(_ configuration: Configuration) -> some View {
     let label = configuration.label
       .font(.body.weight(.bold))
@@ -78,12 +85,15 @@ private struct FloatingActionButtonStyle: ButtonStyle {
       .frame(minHeight: TicketMetrics.touchMin + 4)
     if reduceTransparency || contrast == .increased {
       label
-        .foregroundStyle(isEnabled ? Kitchen.onAccent : Kitchen.inkMuted)
-        .background(isEnabled ? Kitchen.accent : Kitchen.band, in: Capsule())
+        // Désactivé en Contraste augmenté : l'encre, car le filet fonce (comme `KitchenButtonStyle`).
+        .foregroundStyle(isEnabled ? solidText : (contrast == .increased ? Kitchen.ink : Kitchen.inkMuted))
+        .background(isEnabled ? solidFill : Kitchen.band, in: Capsule())
     } else if #available(iOS 26, *) {
       label
         .foregroundStyle(isEnabled ? Kitchen.ink : Kitchen.inkMuted)
-        .glassEffect(.regular.tint(Kitchen.accent.opacity(isEnabled ? 0.18 : 0)).interactive(), in: Capsule())
+        .background(Kitchen.canvas.opacity(veil), in: Capsule())
+        .glassEffect(
+          .regular.tint(Kitchen.accent.opacity(isEnabled && kind == .primary ? 0.18 : 0)).interactive(), in: Capsule())
     } else {
       label
         .foregroundStyle(isEnabled ? Kitchen.accent : Kitchen.inkMuted)

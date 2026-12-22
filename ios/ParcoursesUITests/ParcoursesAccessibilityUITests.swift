@@ -1031,6 +1031,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     reveal(meal, in: app, betweenBars: true)
     meal.tap()
     let first = app.switches["recipe.ingredient.0"]
+    XCTAssertTrue(app.buttons["recipe.stepDone"].waitForExistence(timeout: 15))
+    // En AX5, l'en-tête remplit l'écran : la liste ne crée la première ligne qu'en défilant.
+    if !first.waitForExistence(timeout: 5) { app.swipeUp(velocity: .slow) }
     XCTAssertTrue(first.waitForExistence(timeout: 15))
     first.tap()
     let current = app.switches["recipe.step.1"]

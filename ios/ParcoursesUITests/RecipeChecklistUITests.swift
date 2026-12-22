@@ -436,7 +436,7 @@ private struct MarchePalette {
 }
 
 /// Pixels d'une capture, en RVB 8 bits sRGB, lus par coordonnées en points.
-private struct Pixels {
+struct Pixels {
   struct Color: CustomStringConvertible {
     let red: Int, green: Int, blue: Int
     var description: String { "rgb(\(red), \(green), \(blue))" }
