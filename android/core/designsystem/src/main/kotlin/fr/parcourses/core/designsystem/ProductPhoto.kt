@@ -2,6 +2,7 @@ package fr.parcourses.core.designsystem
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -13,6 +14,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import fr.parcourses.core.model.MenuImage
 
 /**
  * Photo standard d'un produit, sinon l'icône de son rayon, à la même taille pour garder l'alignement (#182).
@@ -45,6 +47,28 @@ fun ProductPhoto(
                 modifier = Modifier.size(side * PhotoMetrics.MISSING_ICON_SHARE).testTag("$TAG_PRODUCT_AISLE.$aisleId"),
             )
         }
+    }
+}
+
+/**
+ * Vignette d'un ingrédient de recette (#182) : [image], la photo donnée par la recette, sinon celle de [ProductPhoto]
+ * pour son nom, à la même taille.
+ */
+@Composable
+fun IngredientPhoto(
+    name: String,
+    image: MenuImage?,
+    tint: Color,
+    dimmed: Boolean = false,
+) {
+    val standard = @Composable {
+        ProductPhoto(StandardPhotos.key(name), StandardPhotos.aisle(name), tint, dimmed = dimmed)
+    }
+    if (image == null) {
+        standard()
+    } else {
+        val shape = RoundedCornerShape(PhotoMetrics.thumbnailRadius)
+        MenuImageThumbnail(image, productPhotoSide(), shape, dimmed = dimmed) { standard() }
     }
 }
 

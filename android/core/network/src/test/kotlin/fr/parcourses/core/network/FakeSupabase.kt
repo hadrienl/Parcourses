@@ -34,6 +34,8 @@ class MemorySecureStateStore(
     }
 }
 
+private const val STORAGE = "/storage/v1/object/authenticated/"
+
 /** Faux serveur Supabase : enregistre les requêtes et répond par un gestionnaire par chemin. */
 class FakeSupabase {
     val requests = mutableListOf<HttpRequestData>()
@@ -57,6 +59,10 @@ class FakeSupabase {
 
     /** Réponses REST, par `méthode chemin`. Absent : `200 []`. */
     val rest = mutableMapOf<String, MutableList<Reply>>()
+
+    /** Fichiers de Storage, par chemin ; absent : [filesStatus], 400 comme le vrai serveur. */
+    val files = mutableMapOf<String, ByteArray>()
+    var filesStatus = HttpStatusCode.BadRequest
 
     class Reply(
         val status: HttpStatusCode = HttpStatusCode.OK,
@@ -133,6 +139,11 @@ class FakeSupabase {
 
                 path.endsWith("/auth/v1/user") -> {
                     json("""{"id":"$userId","aud":"authenticated"}""")
+                }
+
+                path.startsWith(STORAGE) -> {
+                    files[path.removePrefix(STORAGE)]?.let { respond(it, HttpStatusCode.OK) }
+                        ?: respond("""{"statusCode":"404","error":"not_found"}""", filesStatus)
                 }
 
                 path.startsWith("/functions/v1/") || path.startsWith("/rest/v1/") -> {

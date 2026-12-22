@@ -156,6 +156,7 @@ internal fun rememberMenusState(
     gateway: RemoteGateway?,
     emailAccount: Boolean,
     switches: Int = 0,
+    images: MenuImageAccess? = null,
     prepareList: suspend (String) -> Unit,
 ): MenusState {
     val context = LocalContext.current
@@ -175,6 +176,7 @@ internal fun rememberMenusState(
                     DishPhotos.prepare(app, density, entries.map { it.recipe.ingredients })
                 }
             },
+            images = images,
         )
     }
 }

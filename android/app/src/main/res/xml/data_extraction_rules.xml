@@ -6,11 +6,13 @@
     Le drapeau de suppression du compte (`account_deletion.xml`, #68) ne suit pas non plus : restauré ailleurs, il y
     bloquerait la synchronisation et lancerait une purge que personne n'a demandée.
     L'état de l'attestation d'appareil (`device_attestation.xml`, #137) prouve cet appareil-ci : il ne suit pas non plus.
+    Les photos privées des recettes (`menu-images/`, #182) se retéléchargent avec le compte : elles ne suivent pas.
     Les noms sont vérifiés contre SessionStorageFiles et SharedPreferencesAccountDeletionFlag par BackupRulesTest.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="datastore/" />
+        <exclude domain="file" path="menu-images/" />
         <exclude domain="sharedpref" path="parcourses_tink_keyset.xml" />
         <exclude domain="sharedpref" path="account_deletion.xml" />
         <exclude domain="sharedpref" path="account_sign_out.xml" />
@@ -19,6 +21,7 @@
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="datastore/" />
+        <exclude domain="file" path="menu-images/" />
         <exclude domain="sharedpref" path="parcourses_tink_keyset.xml" />
         <exclude domain="sharedpref" path="account_deletion.xml" />
         <exclude domain="sharedpref" path="account_sign_out.xml" />

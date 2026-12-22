@@ -58,6 +58,7 @@ import fr.parcourses.core.data.sync.WorkManagerSyncScheduler
 import fr.parcourses.core.database.ParcoursesDatabase
 import fr.parcourses.core.database.ParcoursesDatabaseFactory
 import fr.parcourses.core.database.open
+import fr.parcourses.core.designsystem.MenuImageCache
 import fr.parcourses.core.dictation.DictationCenter
 import fr.parcourses.core.location.LocationProvider
 import fr.parcourses.core.location.SystemLocationProvider
@@ -421,6 +422,24 @@ class AppContainer(
                 cursors = cursors,
                 menus = context.getSharedPreferences("menus", 0),
                 fetch = { listId -> remote.menusRequest("list_recipes", buildJsonObject { put("list_id", listId) }) },
+                onChange = { account, loaded -> menuImages?.listRecipesChanged(account, loaded) },
+            )
+        }
+    }
+
+    /** Photos privées des recettes (#182), vidées avec le cache des menus. `null` sans Supabase. */
+    internal val menuImages: MenuImageAccess? by lazy {
+        gateway?.let { remote ->
+            MenuImageAccess(
+                MenuImageCache(
+                    root = File(context.filesDir, MENU_IMAGES_DIR),
+                    scope = maintenanceScope,
+                    // Compte en train de se fermer : une relecture des menus ne rouvre pas son cache après la purge.
+                    isClosed = { signOutFlag.isPending || deletionFlag.isPending },
+                    download = remote::menuImageOrNull,
+                ),
+                menus = context.getSharedPreferences("menus", 0),
+                listRecipes = File(context.filesDir, LIST_RECIPES_DIR),
             )
         }
     }
@@ -600,6 +619,7 @@ class AppContainer(
             attestation = attestationStore,
             purgeMenus = {
                 RecipeStepNotifications(context).clearMenus()
+                menuImages?.cache?.purge()
                 // Rappels « à lancer la veille » (#225) : ils nommaient les plats de ce compte.
                 RecipeStartReminders.cancelAll(context)
                 // Recettes des listes (#181) : rangées avec les menus, effacées avec eux.

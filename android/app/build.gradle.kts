@@ -315,6 +315,14 @@ tasks.withType<Test>().configureEach {
 
 // Images de la fiche Google Play (`PlayListingImagesTest`) : écrites dans la fiche fr-FR de fastlane seulement avec
 // `-Pparcourses.playListing` (lane `fastlane android screenshots`). Sans elle, les tests les composent sans rien écrire.
+// Photos de la maquette des recettes illustrées (#182), affichées par les tests et les captures.
+val recipePhotos = rootProject.layout.projectDirectory.dir("../design/182")
+
+tasks.withType<Test>().configureEach {
+    inputs.files(recipePhotos.file("plat.webp"), recipePhotos.file("cuisson.webp"), recipePhotos.file("tomates.webp"))
+    systemProperty("parcourses.recipePhotos", recipePhotos.asFile.absolutePath)
+}
+
 val playListingImages = rootProject.layout.projectDirectory.dir("fastlane/metadata/android/fr-FR/images")
 val writesPlayListing = providers.gradleProperty("parcourses.playListing").isPresent
 

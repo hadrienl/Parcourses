@@ -67,6 +67,48 @@ class SupabaseGatewayTest {
         kotlinx.serialization.json.Json
             .parseToJsonElement(text)
 
+    // region Photos des recettes (#182)
+
+    @Test
+    fun aRecipePhotoIsReadWithTheUserToken() =
+        runBlocking<Unit> {
+            val me = gateway.ensureSession()
+            server.files["menu-images/aa/abc/thumb.webp"] = byteArrayOf(1, 2, 3)
+            assertEquals(listOf<Byte>(1, 2, 3), gateway.menuImageData("aa/abc/thumb.webp", me).toList())
+            val request = server.requests.last()
+            assertEquals("/storage/v1/object/authenticated/menu-images/aa/abc/thumb.webp", request.url.encodedPath)
+            assertEquals(listOf("publishable-key"), request.headers.getAll("apikey"))
+            assertTrue(
+                request.headers
+                    .getAll("Authorization")!!
+                    .single()
+                    .startsWith("Bearer ey"),
+            )
+        }
+
+    @Test
+    fun anUnreadableRecipePhotoIsForbiddenAndAnOutageIsNot() =
+        runBlocking<Unit> {
+            val me = gateway.ensureSession()
+            for (status in listOf(HttpStatusCode.BadRequest, HttpStatusCode.Forbidden, HttpStatusCode.NotFound)) {
+                server.filesStatus = status
+                expectError<RemoteError.Forbidden> { gateway.menuImageData("aa/abc/thumb.webp", me) }
+            }
+            server.filesStatus = HttpStatusCode.InternalServerError
+            expectError<RemoteError.Server> { gateway.menuImageData("aa/abc/thumb.webp", me) }
+        }
+
+    @Test
+    fun aRecipePhotoIsNeverAskedForAnotherAccount() =
+        runBlocking<Unit> {
+            gateway.ensureSession()
+            val before = server.requests.size
+            expectError<RemoteError.AccountChanged> { gateway.menuImageData("aa/abc/thumb.webp", Uuid.random()) }
+            assertEquals(before, server.requests.size)
+        }
+
+    // endregion
+
     // region Session
 
     @Test

@@ -193,7 +193,9 @@ fun UpNextCard(
         horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
     ) {
         // Grand texte : la vignette laisse toute la largeur au nom du plat.
-        if (!isLargeText()) DishThumbnail(homePhotos(entry, photosReady), UP_NEXT_PHOTO)
+        if (!isLargeText()) {
+            DishThumbnail(homePhotos(entry, photosReady), UP_NEXT_PHOTO, image = entry.recipe.image)
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = Kitchen.Type.meta, color = colors.inkMuted)
             Text(entry.recipe.name, style = Kitchen.Type.dishName, color = colors.ink)

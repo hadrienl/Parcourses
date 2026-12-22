@@ -5,6 +5,7 @@ import fr.parcourses.core.data.sync.SyncCursors
 import fr.parcourses.core.network.RemoteError
 import fr.parcourses.feature.shopping.RecipeContent
 import fr.parcourses.feature.shopping.recipes.ListRecipe
+import fr.parcourses.feature.shopping.recipes.ListRecipes
 import fr.parcourses.feature.shopping.recipes.ListRecipesStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -45,12 +46,14 @@ internal fun listRecipesStore(
     menus: SharedPreferences,
     fetch: suspend (listId: String) -> JsonObject,
     io: CoroutineDispatcher = Dispatchers.IO,
+    onChange: suspend (account: String, loaded: ListRecipes?) -> Unit = { _, _ -> },
 ) = ListRecipesStore(
     root = File(filesDir, LIST_RECIPES_DIR),
     account = { withContext(io) { cursors.accountId }?.toString() },
     fetch = fetch,
     isAccessDenied = { it is RemoteError.Forbidden },
     listFromBatch = { account, listId -> menusCacheHasBatch(menus, account, listId) },
+    onChange = onChange,
     io = io,
 )
 

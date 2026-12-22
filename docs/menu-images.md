@@ -41,6 +41,14 @@ Préparer une planche commune iOS et Android dans le style Marché de #202. Mont
 - Article en courses avec photo privée, standard puis icône du rayon. Comparer les trois états à hauteur constante, y compris en grandes polices. Vignette décorative, description à l’agrandissement.
 - Vérifier les états clair, sombre, chargement, révocation et mode avion. Précharger les deux variantes des 14 jours à venir et les vignettes de la liste à chaque synchronisation. Réserver 100 Mo par compte avec éviction par dernière utilisation hors sélections actives. Utiliser Application Support sans sauvegarde sur iOS et filesDir sur Android.
 
+## App Android
+
+`MenuImageCache` range les photos dans `filesDir/menu-images/<compte>/<empreinte>-{thumb,full}.webp`, hors sauvegarde et transfert d'appareil. `MenuImageAccess` lui dit quelles recettes le compte peut lire : l'instantané des menus et les recettes des listes, relus à chaque changement. Une photo absente des deux est effacée. La déconnexion, la suppression du compte et le changement de compte effacent tout ; une réponse arrivée après n'est ni gardée, ni montrée.
+
+Les deux variantes des quatorze jours à venir et des recettes d'une liste ouverte sont téléchargées d'avance. Après une panne, le téléchargement reprend au plus tôt une minute plus tard. Une photo refusée (400, 403 ou 404 de Storage) n'est pas redemandée d'avance tant que la liste des photos ne change pas ; l'écran qui la montre la redemande à chaque ouverture.
+
+Les captures `android/app/src/test/screenshots/illustrated-*.png` utilisent les photos de `design/182/`.
+
 ## Démonstration iPhone locale (Debug)
 
 Le scénario `PARCOURSES_TEST_MENUS=illustrated` ouvre un menu de démonstration sans initialiser le magasin SwiftData, les préférences de menus ni la session de l'utilisateur. Il utilise les photos générées de la maquette #182 (`Features/Menus/DemoPhotos/`) et les vignettes du catalogue, via la passerelle de test et le cache d'images dédié au compte fictif. La carte « Dîner » de « Spaghetti aux tomates cerises et au basilic » ouvre la fiche en consultation, « Cuisiner » l'ouvre en cuisine. La photo du plat et celle de la poêle s'agrandissent au toucher, avec leur crédit. L'action « Agrandir la photo » est aussi proposée sur les ingrédients (menu contextuel et VoiceOver). Les parts sont affichées sans contrôle pour les changer.

@@ -66,6 +66,8 @@ internal fun JsonObject.toMenuEntry(): MenuEntry? {
                 times = RecipeTimes.of(recipe),
                 totalTime = recipe.text("totalTime").ifBlank { null },
                 stepCount = recipe.rows("recipeInstructions").size,
+                image = recipe.menuImage(),
+                images = recipe.recipeImages(),
             ),
         ready = flag("ready"),
         shoppingOutdated = flag("shopping_outdated"),
@@ -121,6 +123,8 @@ internal class MenusState(
     private val preparePhotos: suspend (List<MenuEntry>) -> Unit = {},
     /** Lecture et écriture du cache des menus, JSON compris : jamais sur le fil principal. */
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Photos privées des recettes (#182) ; `null` sans Supabase. */
+    private val images: MenuImageAccess? = null,
 ) {
     var snapshot by mutableStateOf(JsonObject(emptyMap()))
     var selectedId by mutableStateOf("")
@@ -247,14 +251,20 @@ internal class MenusState(
         try {
             val id = gateway.currentAccountId().toString()
             showAccount(id)
+            images?.activate(id)
             val asked = awaitedId
             val received = gateway.menusRequest("snapshot", buildJsonObject {})
             prepareNearPhotos(received)
             val text = withContext(io) { received.toString().takeIf { it != cache.getString(id, null) } }
+            if (text != null) images?.expect(id, received)
             snapshot = received
             settleSelection(asked)
             hasSnapshot = true
-            text?.let { cache.edit().putString(id, it).apply() }
+            text?.let {
+                cache.edit().putString(id, it).apply()
+                images?.reconcile(id)
+            }
+            images?.prefetch(entries)
             // Calendrier complet reçu : les repas supprimés perdent leurs coches.
             val entries = snapshot.rows("entries").associateBy { it.text("id") }
             val revisions = entries.mapValues { (_, entry) -> entry.text("revision").toLongOrNull() ?: 1L }
@@ -278,7 +288,10 @@ internal class MenusState(
     /** Sans réseau, le compte gardé sur l'appareil retrouve ses menus et ses minuteurs (#229). */
     private suspend fun showStoredAccount() {
         try {
-            gateway?.storedSessionAccount()?.let { showAccount(it.accountId.toString()) }
+            gateway?.storedSessionAccount()?.accountId?.toString()?.let {
+                showAccount(it)
+                images?.activate(it)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
