@@ -83,8 +83,10 @@ Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou 
       avant, et une revue refusée la rendrait fausse.
 - [ ] Les Menus sont visibles dans cette version : #179 (les cacher derrière un interrupteur) est abandonné ou désactivé.
 - [ ] La PR #301 (favoris iOS) est fusionnée et dans le build.
-- [ ] Les **photos de recettes (#182) sont livrées sur Android** et dans le build : rien n'existe au 22 décembre 2026.
-- [ ] Les **recettes favorites (#235) sont livrées sur Android** et dans le build : rien n'existe au 22 décembre 2026.
+- [ ] Les **photos de recettes (#182)** sont dans le build Android. Fusionnées dans `main` le 22 décembre 2026 (#310).
+- [ ] Les **recettes favorites (#235) sont livrées sur Android** et dans le build : rien n'existe au 22 décembre 2026. La
+      page et la politique supposent le cœur, l'interrupteur « Lire mes recettes favorites » (jeton, approbation) et sa
+      coupure dans « Agents autorisés ».
 - [ ] La dictée marche sur un vrai iPhone (iOS 26 et plus) et un vrai Android, en français.
 
 **Serveur hébergé** (action de l'utilisateur, jamais d'un agent)
@@ -92,6 +94,8 @@ Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou 
 - [ ] Approbation depuis l'app : migration `20261220100001`, fonction `oauth-pairing`, secret `OAUTH_PAIRING_SECRET`.
 - [ ] Favoris : migration `20261220140001`, et version de `oauth-pairing` de la PR #301.
 - [ ] Photos de recette : serveur de #288 (fonction `menu-images`, bucket privé, secrets de `docs/menu-images.md`).
+- [ ] Le balayage des photos tourne : sans `menu_images_url` et `menu_images_secret` dans Vault, aucune photo n'est
+      effacée et la politique devient fausse.
 - [ ] `menus-mcp` à jour ; le parcours suivant réussi avec **chaque assistant cité** : ajouter l'adresse, approuver la
       connexion depuis l'app, faire ajouter un plat, le voir dans Parcourses, retirer l'accès.
   - [ ] Claude
@@ -103,10 +107,12 @@ Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou 
 **Textes**
 
 - [ ] Les offres ChatGPT acceptées et l'ouverture de Grok à tous n'ont pas changé depuis le 22 décembre 2026.
-- [ ] L'éditeur a relu le texte de `/confidentialite/` sur la dictée Android et les assistants cités. Mettre sa date au jour
-      de la publication.
-- [ ] `/confidentialite/` ne dit encore rien des **recettes favorites**, des **photos de recettes**, ni de l'approbation d'un
-      assistant **depuis l'app** (elle ne décrit que le code reçu par e-mail). À compléter avant la release, hors de #307.
+- [ ] L'éditeur a relu `/confidentialite/` : dictée Android, assistants cités (dont xAI), **recettes favorites, photos de
+      recettes, accord dans l'app et jetons**, complétés le 22 décembre 2026. Mettre sa date au jour de la publication.
+- [ ] `/supprimer-mes-donnees/` ne cite ni menus, ni favoris, ni photos, ni accès des assistants. À compléter (texte à
+      valider par l'éditeur).
+- [ ] Play Console, « Sécurité des données » : réponses et texte de `docs/play-data-safety.md` §5.9 reportés. À trancher :
+      déclarer « Photos » par prudence (proposé) ou non, et faire le même choix pour l'App Store.
 - [ ] Les fiches des stores en ligne ne disent plus « d'abord dans le Gers » et présentent les nouveautés.
 - [ ] `og.png`, titre et description correspondent à la page (à revoir si le texte change d'ici là).
 
@@ -169,4 +175,4 @@ Aucun script. Le sombre passe par `prefers-color-scheme`.
 
 Dans Chromium, sur la page réalisée : aucun texte sous 5,1:1 en clair ni 7,3:1 en sombre (calcul automatique, hors SVG) ;
 pas de débordement horizontal de 320 à 1440 px, ni avec le texte à 200 % à 390 et 768 px ; focus visible sur chaque lien,
-tri du ticket aux flèches ; aucune animation avec `prefers-reduced-motion`. Non vérifié : lecteur d'écran, Safari et Firefox.
+tri du ticket aux flèches ; aucune animation avec `prefers-reduced-motion`. Vérifié aussi sans affichage dans WebKit (moteur de Safari) et Firefox, de 320 à 1440 px, clair et sombre : rendu, images, tri du ticket, clavier, axe sans violation, titres et noms accessibles. Non vérifié : écoute avec VoiceOver ou TalkBack, Safari sur un vrai appareil.

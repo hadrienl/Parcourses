@@ -5,6 +5,9 @@ Lot A12 (#10). Ce document recense, à partir du code de l'app Android au 9 nove
 > **Mise à jour du 16 novembre 2026 (#87, lot 87.8)** : comptes e-mail, prénom, listes partagées entre membres,
 > invitations par e-mail (Resend), page web de suppression. Les ajouts sont marqués « (#87) ».
 >
+> **Mise à jour du 22 décembre 2026 (#307)** : menus, recettes favorites (#235), photos de recettes (#182) et accès des
+> assistants IA (#158). Ajouts au §2, au §3, au §4.2 et au §5.9, qui porte le texte à reporter dans la Play Console.
+>
 > **Statut : proposition, à valider par l'utilisateur.** Rien n'est saisi dans la Play Console. Cinq points restaient à trancher (§5) : la déclaration de la position, la place des visites dans le formulaire, la suppression du compte anonyme, les libellés publiés dans le catalogue et les horodatages lisibles dans le graphe. Les libellés sont traités côté serveur par #69 (§5.4), les horodatages par #70 (§5.5).
 
 ## 1. Définitions de Google Play
@@ -47,6 +50,7 @@ Ces données ne sont pas de la collecte au sens de Play.
 - **Identifiants d'appareil** : aucun. Ni Android ID, ni identifiant publicitaire, ni identifiant d'installation Firebase.
 - **Sans configuration Supabase** (build sans URL), l'app est entièrement locale et rien ne part.
 - **Voix** (#166) : l'audio n'est ni envoyé ni enregistré par Parcourses. Android 13 et plus : reconnaissance sur l'appareil (`SpeechRecognizer.createOnDeviceSpeechRecognizer`). Sinon, la dictée du système (`RecognizerIntent`) enregistre dans sa propre fenêtre, selon les règles de son éditeur ; l'app n'en reçoit que le texte et ne lui transmet aucun libellé. Seuls les articles relus et ajoutés sont synchronisés, comme ceux tapés au clavier.
+- **Appareil photo et photos du téléphone** (#182) : jamais lus. L'app ne demande aucune autorisation pour cela et n'envoie aucune photo ; elle télécharge celles des recettes et les garde dans `filesDir/menu-images`, hors sauvegarde, jusqu'à la déconnexion.
 - **Contacts** (#87) : jamais lus. L'adresse d'une personne invitée est saisie à la main.
 - **Signaux temps réel** (#87) : le serveur prévient les membres d'une liste qu'elle a changé, par un canal privé par
   compte. Le signal ne porte que l'identifiant de la liste et le type de changement, jamais de libellé. L'app relit
@@ -74,6 +78,10 @@ Depuis #137, l'app Android demande une fois, pour un compte anonyme, un jeton **
 | **Adresse e-mail d'une personne invitée** (#87) | Feuille « Partager la liste » (Edge Function `send-invitation`, RPC `create_invitation`) | Envoyer l'invitation, et la proposer à cette personne quand elle se connecte avec cette adresse | Rattachée à l'invitation et à son auteur | Invitation valable 7 jours, effacée 30 jours après son acceptation, son refus, son annulation ou son expiration (job `sharing-invitations-purge`). Le compteur anti-abus par destinataire ne garde qu'un hachage SHA-256 de l'adresse, 2 jours. Jeton d'invitation conservé haché | Non |
 | **Listes partagées** (#87) | Acceptation d'une invitation par le destinataire (`accept_invitation`) | Les membres voient le nom de la liste, ses articles, l'auteur de la dernière modification (`updated_by`) et le prénom des membres. Le propriétaire voit les adresses des invitations en attente | Oui (`list_members`) | Tant que la personne est membre. Si le propriétaire supprime son compte, la liste passe à l'éditeur le plus ancien, sinon au lecteur le plus ancien ; une liste sans membre est supprimée | Non |
 | **Pierres tombales** (#87) | Suppression d'une liste ou d'un article | Propager la suppression aux autres appareils et aux membres | Identifiant de l'élément et de sa liste, sans contenu | 30 jours (job `sharing-tombstones-purge`) | Non |
+| **Menus** (#158) : calendriers, plats, recettes, parts, membres et rôles, courses préparées, adresse des personnes invitées, journal des modifications | RPC `menus_execute` ; les recettes sont écrites par l'assistant IA autorisé, pas par l'app | Afficher et partager les menus, en tirer une liste | Oui (`menus.calendars.owner_id`, `menus.members`, `menus.requests`) | Jusqu'à la suppression du compte ou du plat ; un calendrier partagé passe à un autre membre. Le journal garde le texte des recettes écrites jusqu'à la suppression du compte | Non |
+| **Recettes favorites** (#235) | RPC `menus_execute`, `favorite_add` : l'app envoie l'identifiant du plat et sa révision, le serveur copie la recette dans `menus.recipe_favorites` | Retrouver une recette après la disparition du plat ou du calendrier | Oui (`user_id`). Lues par ce compte seul, et par les assistants qu'il a autorisés à part (`agent_grants.read_favorites`) | Jusqu'au retrait du favori ou à la suppression du compte (cascade) ; 200 au plus | Non |
+| **Photos de recettes** (#182) | **Pas par l'app** : l'assistant IA autorisé donne une adresse, que le serveur télécharge, ou envoie un fichier (`menu-images`) | Illustrer les recettes | Oui (`menus.images.created_by`, vidé à la suppression du compte ; `menus.image_refs`, `menus.recipe_favorite_images`) | Métadonnées retirées, deux variantes WebP dans le bucket privé `menu-images`. Effacées 7 jours après la dernière référence (plat, courses préparées, favori) ; une photo remplacée reste tant que le plat existe si des courses ont été préparées avec lui. Fichier envoyé : effacé après traitement, ou au bout d'une heure environ | Non |
+| **Accès des assistants IA** (#158) : client, calendriers, droits ; pour un jeton, nom, indice, empreinte SHA-256, expiration, dernière utilisation ; demande de connexion en cours | Page `/oauth/`, Edge Function `oauth-pairing`, `token_create` | Limiter chaque assistant à ce qui a été choisi | Oui (`menus.agent_grants`, `menus.agent_tokens`, `menus.oauth_pairings`, `auth.oauth_consents`) | Droits : jusqu'à la révocation. Trace d'un jeton ou d'un consentement révoqué : jusqu'à la suppression du compte. Demande de connexion : 285 s au plus, puis effacée dans les 10 minutes | Non |
 | **Preuve d'appareil** (#137) : le fait que le compte vient d'une vraie installation de l'app, et la plateforme | Edge Function `attest-device`, une fois, au lancement, pour un compte anonyme seulement : un défi du serveur, puis le jeton Play Integrity (Android) ou l'attestation App Attest (iOS) | Prévenir la fraude dans le catalogue commun : un compte non attesté ne vote pas pour la publication d'un produit et garde le quota réduit d'un compte récent (§5.4). Rien n'est bloqué sans preuve | Oui (`accounts.device_attestations` : plateforme et date). Le jeton et le verdict ne sont pas gardés. Le défi n'est gardé que haché, 10 minutes au plus | Jusqu'à la suppression du compte (§5.3) | Le jeton, oui ; le résultat, non |
 | **Données techniques** : adresse IP, en-têtes HTTP des bibliothèques (version du client, aucun identifiant d'appareil), horodatage | Toute requête | Faire fonctionner le service, journaux de sécurité de Supabase (dont `auth.audit_log_entries`) | Partiellement (journaux d'authentification) | Selon la rétention des journaux Supabase. Les lignes de `auth.audit_log_entries` qui citent le compte sont effacées avec lui (§5.3), et toutes celles de plus de 90 jours chaque nuit (job `accounts-audit-retention`). Sur le projet hébergé, GoTrue n'écrivait pas ce journal en base (constaté le 13 novembre 2026) | Non |
 
@@ -99,11 +107,12 @@ L'app ne déduit aucune position de l'adresse IP. Play n'a pas de type de donné
 | --- | --- | --- | --- | --- | --- |
 | Position | Position exacte | Oui, **proposition §5.1** | Oui | Facultatif : sans autorisation, recherche par nom ou « Continuer sans magasin » | Fonctionnement de l'application |
 | Informations personnelles | ID utilisateur | Oui | Non | Obligatoire (créé au premier lancement si le service est joignable) | Fonctionnement de l'application, Gestion du compte, **Prévention des fraudes, sécurité et conformité** (#137, à valider §5.7) |
-| Informations personnelles | Adresse e-mail (#87) : celle du compte, et celle d'une personne invitée | Oui | Non | Facultatif : seulement pour se connecter ou partager une liste | Fonctionnement de l'application, Gestion du compte |
+| Informations personnelles | Adresse e-mail (#87) : celle du compte, et celle d'une personne invitée | Oui | Non | Facultatif : seulement pour se connecter, partager une liste ou tenir des menus | Fonctionnement de l'application, Gestion du compte |
 | Informations personnelles | Nom (#87) : le prénom | Oui | Non | Facultatif | Fonctionnement de l'application |
 | Activité dans les applications | Interactions avec l'application (coches horodatées, visites) | Oui | Non | Obligatoire pour la synchro (rien n'est désactivable aujourd'hui) | Fonctionnement de l'application |
 | Activité dans les applications | Historique des recherches dans l'application | Oui | Oui | Facultatif | Fonctionnement de l'application |
-| Activité dans les applications | Autres contenus générés par l'utilisateur (listes, libellés, quantités) | Oui | Non | Obligatoire pour la synchro | Fonctionnement de l'application |
+| Activité dans les applications | Autres contenus générés par l'utilisateur (listes, libellés, quantités, menus, recettes favorites) | Oui | Non | Obligatoire pour la synchro | Fonctionnement de l'application |
+| Photos et vidéos | Photos (#182) : celles des recettes | Oui, **par prudence, à valider** (§5.9) | Non | Facultatif : seulement avec un assistant IA autorisé | Fonctionnement de l'application |
 | Informations financières | Historique des achats (articles cochés en magasin) | Oui, **à valider** (§5.2) | Non | Obligatoire pour la synchro | Fonctionnement de l'application |
 
 Rien n'est déclaré pour « Analyse », « Publicité ou marketing », « Personnalisation » ni « Communications du développeur ».
@@ -212,6 +221,27 @@ Rien n'est encore déclaré dans la Play Console. À faire par l'éditeur avant 
 2. **Autorisation `RECORD_AUDIO`** : la fiche doit dire à quoi sert le micro (« dicter ses articles, au toucher du bouton »).
 3. **Politique de confidentialité** : la section « La dictée des articles » de `/confidentialite/` décrit aussi Android (#307) : reconnaissance sur l'appareil, ou dictée du téléphone par une autre app. À valider par l'éditeur ; publiée dès la fusion sur `main`.
 
+### 5.9 Menus, favoris, photos et assistants IA (#158, #182, #235)
+
+Rien n'est saisi dans la Play Console. À reporter par l'éditeur avant la publication de la version qui contient les menus.
+
+**Photos : déclarées par prudence.** L'app n'envoie aucune photo : au sens strict du §1, ce n'est pas de la collecte. Mais une photo peut venir de la personne, par son assistant, et reste liée à son compte. Proposition : la déclarer, ce que la fiche affichera sous « Photos et vidéos ».
+
+| Question de la Play Console | Réponse |
+| --- | --- |
+| Photos et vidéos › Photos | Collecté : **oui**. Partagé : **non** |
+| Traitement éphémère | **Non** |
+| Obligatoire ou facultatif | **Facultatif** : les personnes choisissent |
+| Finalité | **Fonctionnement de l'application**, seule |
+| Activité dans les applications › Autres contenus générés par l'utilisateur | Déjà déclaré : il couvre aussi les menus et les recettes favorites |
+| Informations personnelles › Adresse e-mail | Déjà déclaré : il couvre aussi l'adresse d'une personne invitée à un calendrier |
+
+**Assistants IA : pas un partage.** L'assistant est choisi et autorisé par la personne, qui voit ce qu'elle ouvre (calendriers, écriture, favoris). C'est une action qu'elle lance elle-même (§1). L'éditeur de l'assistant n'est pas un prestataire de Parcourses.
+
+Texte à reporter là où la Play Console demande une explication (déclaration, note à l'examen) :
+
+> Les menus sont facultatifs et demandent un compte avec adresse e-mail. Les recettes et leurs photos sont ajoutées par un assistant IA que la personne choisit, connecte et peut retirer à tout moment dans « Agents autorisés ». L'app n'accède ni à l'appareil photo, ni aux photos du téléphone. Notre serveur retire les métadonnées des photos et les garde dans un espace privé, sans adresse publique. Elles sont visibles des membres du calendrier et, pour les photos d'ingrédients, des membres d'une liste préparée à partir de ce calendrier. Elles sont effacées 7 jours après la suppression du plat, sauf si un autre plat ou un favori s'en sert. Les recettes favorites sont une copie privée, liée au compte. Un assistant ne les lit que si la personne l'a permis à part. Les menus, les favoris et les accès d'assistants sont supprimés avec le compte, et les photos 7 jours après, sauf les calendriers partagés, qui passent à un autre membre, et les copies que d'autres membres ont mises en favori.
+
 ## 6. Points à revoir si le code change
 
 - Ajouter Crashlytics, un SDK d'analyse ou de publicité : nouvelles déclarations (« Informations et performances de l'application », « Analyse »).
@@ -223,7 +253,4 @@ Rien n'est encore déclaré dans la Play Console. À faire par l'éditeur avant 
 - Changer de prestataire d'e-mail (Resend) : mettre à jour §3 et la page `/confidentialite/`.
 - Ajouter le géorepérage (`ACCESS_BACKGROUND_LOCATION`) : la position n'est plus ponctuelle, déclaration et justification Play à refaire.
 - Journaliser les requêtes HTTP : les coordonnées ne seraient plus éphémères. `install(Logging)` reste interdit dans `:core:network`.
-
-## Photos privées de recettes (#182)
-
-À déclarer avant activation du service. Photos fournies par l’utilisateur ou son agent, liées au compte pour les fonctionnalités de l’app et partagées avec les proches autorisés. Aucun suivi publicitaire. Le serveur récupère les photos distantes, retire les métadonnées et stocke les variantes en privé. Les fichiers envoyés sont supprimés après traitement, les envois abandonnés après une heure et les variantes sept jours après la disparition du dernier rattachement.
+- Photos de recettes (#182) : laisser l'app prendre ou envoyer une photo en ferait une collecte certaine, avec une autorisation à justifier ; §2, §5.9 et `/confidentialite/` seraient à refaire.
