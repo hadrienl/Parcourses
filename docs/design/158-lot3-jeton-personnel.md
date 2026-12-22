@@ -4,6 +4,10 @@
 > **90 jours par défaut**, présenté d'abord pour Codex, déconseillé sur Claude Team/Enterprise. Branche empilée sur
 > le lot 1 (`feat/158-connecter-agent`, PR #283).
 
+> **2026-12-22 (#313)** : dans les apps, Grok remplace Codex, dont les commandes et la configuration ont été retirées.
+> Marche à suivre de Grok : grok.com/connectors, « New Connector », « Custom », adresse du serveur, connexion
+> (https://docs.grok.com/grok/connectors). Le texte ci-dessous décrit la version d'origine.
+
 ## 1. Périmètre
 
 | Partie | Contenu |
