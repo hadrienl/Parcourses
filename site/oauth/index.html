@@ -13,12 +13,12 @@
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <!-- Charte de la page d'accueil (couleurs, typographie, en-tête, pied de page) puis les styles propres à cette page. -->
   <link rel="stylesheet" href="/landing.css">
-  <link rel="stylesheet" href="/oauth/oauth.css">
+  <link rel="stylesheet" href="/oauth/oauth.css?v=269-1">
   <script src="/oauth/config.js" defer></script>
   <script src="/oauth/flow.js?v=158-1" defer></script>
   <script src="/oauth/qrcode.js?v=2.0.4" defer></script>
   <script src="/oauth/pairing.js?v=158-2" defer></script>
-  <script src="/oauth/oauth.js?v=158-2" defer></script>
+  <script src="/oauth/oauth.js?v=269-1" defer></script>
 </head>
 <body class="oauth">
   <a class="skip" href="#contenu">Aller au contenu</a>
@@ -126,6 +126,7 @@
         <section id="suspended" aria-labelledby="suspended-title" hidden>
           <h2 id="suspended-title" tabindex="-1">Connexion impossible</h2>
           <p id="suspended-text"></p>
+          <p><button id="other-email" class="btn primary" type="button">Utiliser une autre adresse</button></p>
           <p class="hint">Si vous pensez que c’est une erreur, <a href="mailto:parcourses@hadrien.eu">contactez-nous</a>.</p>
         </section>
 
