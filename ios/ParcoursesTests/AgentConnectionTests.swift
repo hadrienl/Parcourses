@@ -121,7 +121,8 @@ struct AgentConnectionTests {
     await model.decide(approve: true)
     #expect(model.phase == .approved)
     #expect(!model.needsAttention)
-    let decision = try #require(try JSONSerialization.jsonObject(with: try #require(sent.last)) as? [String: Any])
+    let last = try #require(sent.last)
+    let decision = try #require(try JSONSerialization.jsonObject(with: last) as? [String: Any])
     #expect(Set(decision.keys) == ["action", "attempt_id", "decision", "calendars"])
     #expect(sent.count == 2)
   }
