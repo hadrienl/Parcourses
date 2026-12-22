@@ -57,10 +57,12 @@ import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.realtime
 import io.ktor.client.request.header
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -152,6 +154,30 @@ class SupabaseGateway internal constructor(
                         },
                     ).data,
             ) as JsonObject
+        }
+
+    override suspend fun menuImageData(
+        path: String,
+        account: Uuid,
+    ): ByteArray =
+        authorized {
+            if (userId() != account) throw RemoteError.AccountChanged()
+            val token = auth.currentAccessTokenOrNull() ?: throw RemoteError.Unauthorized(noLocalSession = true)
+            val response =
+                client.httpClient.request(
+                    "${client.supabaseHttpUrl}/storage/v1/object/authenticated/menu-images/$path",
+                ) {
+                    method = HttpMethod.Get
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                }
+            when {
+                response.status == HttpStatusCode.OK -> response.bodyAsBytes()
+
+                // Storage répond 400 à un fichier absent ou refusé par RLS, le vrai statut est dans le corps.
+                response.status in UNREADABLE_IMAGE -> throw RemoteError.Forbidden()
+
+                else -> throw RemoteError.fromHttp(response.status.value)
+            }
         }
 
     override suspend fun pairingRequest(body: JsonObject): JsonObject =
@@ -1177,6 +1203,9 @@ class SupabaseGateway internal constructor(
 
         /** En-tête de la clé publique (Kong, Edge Functions). */
         const val API_KEY_HEADER = "apikey"
+
+        /** Photo de recette absente, ou illisible pour ce compte. */
+        val UNREADABLE_IMAGE = setOf(HttpStatusCode.BadRequest, HttpStatusCode.Forbidden, HttpStatusCode.NotFound)
 
         /** Plateforme annoncée à `attest-device` (#137). */
         const val ATTESTATION_PLATFORM = "android"

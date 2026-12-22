@@ -3,8 +3,8 @@ package fr.parcourses.core.model
 import java.time.LocalDate
 
 /**
- * Recette d'un plat des menus (contrat `menu-recipe-v1`), réduite à ce que montrent l'accueil et les menus. Mêmes noms
- * qu'iOS (`MenuRecipe`). La recette complète reste lue dans l'instantané par la fiche recette.
+ * Recette d'un plat des menus (contrats `menu-recipe-v1` et `v2`), réduite à ce que montrent l'accueil et les menus.
+ * Mêmes noms qu'iOS (`MenuRecipe`). La recette complète reste lue dans l'instantané par la fiche recette.
  */
 data class MenuRecipe(
     val name: String,
@@ -16,6 +16,10 @@ data class MenuRecipe(
     val totalTime: String? = null,
     /** Nombre d'étapes (`recipeInstructions`), pour « Cuisiné ». */
     val stepCount: Int = 0,
+    /** Photo du plat (#182), absente d'une recette v1. */
+    val image: MenuImage? = null,
+    /** Toutes les photos de la recette, plat, ingrédients et étapes : à précharger. */
+    val images: List<MenuImage> = emptyList(),
 )
 
 /** Un plat prévu dans un calendrier de menus. Mêmes noms qu'iOS (`MenuEntry`). */

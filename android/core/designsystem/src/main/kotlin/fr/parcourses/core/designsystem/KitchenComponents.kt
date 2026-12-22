@@ -212,6 +212,10 @@ object KitchenIcons {
     val cook: Painter
         @Composable get() = painterResource(R.drawable.ic_kitchen_cook)
 
+    /** Flèches de « Agrandir la photo » (`arrow.up.left.and.arrow.down.right` d'iOS). */
+    val enlarge: Painter
+        @Composable get() = painterResource(R.drawable.ic_kitchen_enlarge)
+
     /** Chariot de « Faire les courses » (`cart` d'iOS). */
     val shopping: Painter
         @Composable get() = rememberVectorPainter(Icons.Filled.ShoppingCart)

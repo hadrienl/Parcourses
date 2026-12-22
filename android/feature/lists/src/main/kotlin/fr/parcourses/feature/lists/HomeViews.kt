@@ -164,7 +164,7 @@ private fun TonightDish(
         horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
     ) {
         if (!isLargeText()) {
-            DishThumbnail(homePhotos(dish, photosReady), Kitchen.Metrics.tonight)
+            DishThumbnail(homePhotos(dish, photosReady), Kitchen.Metrics.tonight, image = dish.recipe.image)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             KitchenKicker("Aujourd'hui")
@@ -270,6 +270,7 @@ private fun WeekDayMark(
             homePhotos(entry, photosReady),
             size,
             shape = DishThumbnailShape.Circle,
+            image = entry.recipe.image,
             modifier =
                 if (day.isToday) {
                     Modifier.border(1.5.dp, colors.onAccent, CircleShape)
