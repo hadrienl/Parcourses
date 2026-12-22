@@ -188,7 +188,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // 1 ter. « Précédente » et « Étape faite » en verre (#318) : « Contrast failed » en clair comme en sombre, au gré de
     //    ce qui passe dessous (anneau de progression, coins autour de la capsule), alors que le libellé est à 12,5:1 en
     //    clair et 10:1 en sombre sur les captures de l'audit (iOS 27.2 local, 22/12/2026). `RecipeUnderControlsUITests`
-    //    mesure le contraste réel de « Étape faite » à chaque arrêt du défilement, 4,5:1 au moins. Bornée à ces boutons,
+    //    mesure le contraste réel des deux libellés à chaque arrêt du défilement, 4,5:1 au moins. Bornée à ces boutons,
     //    à ce type et au verre : pleins en Contraste augmenté, ils restent audités, comme sur iOS 18.
     if issue.auditType == .contrast, !screen.recipeWithIncreasedContrast, let id = issue.element?.identifier,
       ["recipe.previousStep", "recipe.stepDone"].contains(id),

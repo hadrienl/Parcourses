@@ -63,7 +63,8 @@ nonisolated final class RecipeUnderControlsUITests: ParcoursesUITestCase {
       }
     }
     print("CONTRASTE[\(name)] \(contrasts)")
-    for (button, contrast) in zip(buttons, contrasts) where button.identifier == "recipe.stepDone" {
+    let steps = ["recipe.previousStep", "recipe.stepDone"]
+    for (button, contrast) in zip(buttons, contrasts) where steps.contains(button.identifier) && button.isEnabled {
       XCTAssertGreaterThanOrEqual(contrast, TextContrast.minimum, "libellé de « \(button.label) » sur ce qui défile")
     }
     return widest
@@ -86,6 +87,11 @@ nonisolated final class RecipeUnderControlsUITests: ParcoursesUITestCase {
     for (button, value) in zip(buttons, widest) {
       XCTAssertGreaterThan(value, 10, "rien ne passe sous « \(button.label) »", file: file, line: line)
     }
+    // « Précédente » ne s'active qu'après une première étape faite : son libellé est mesuré à son tour.
+    bottom[1].tap()
+    let isEnabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: bottom[0])
+    XCTAssertEqual(XCTWaiter.wait(for: [isEnabled], timeout: 10), .completed, file: file, line: line)
+    _ = try variation(of: bottom, scrolling: list, in: app, name: "\(name)-etape-2")
   }
 
   @MainActor

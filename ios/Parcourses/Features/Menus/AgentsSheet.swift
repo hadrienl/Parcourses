@@ -348,7 +348,7 @@ private struct AgentTokenDetail: View {
 }
 
 /// Lecture des favoris par tout agent connecté (#320) : annoncée à la création d'un jeton et à l'approbation d'une
-/// connexion, sans choix à part. Même phrase que la page de connexion (`site/oauth`).
+/// connexion, sans choix à part.
 enum AgentFavoritesText {
   static let note = "Dans tous les cas, l’agent pourra lire toutes vos recettes favorites, sans les modifier."
 }

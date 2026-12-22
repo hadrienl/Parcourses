@@ -96,7 +96,9 @@ private struct FloatingActionButtonStyle: ButtonStyle {
           .regular.tint(Kitchen.accent.opacity(isEnabled && kind == .primary ? 0.18 : 0)).interactive(), in: Capsule())
     } else {
       label
-        .foregroundStyle(isEnabled ? Kitchen.accent : Kitchen.inkMuted)
+        // Avec un voile, du contenu coloré passe dessous : l'encre, l'accent y tomberait sous 4,5:1.
+        .foregroundStyle(isEnabled ? (veil > 0 ? Kitchen.ink : Kitchen.accent) : Kitchen.inkMuted)
+        .background(Kitchen.canvas.opacity(veil), in: Capsule())
         .background(.regularMaterial, in: Capsule())
         .overlay { Capsule().strokeBorder(Kitchen.outline, lineWidth: 0.5) }
     }
