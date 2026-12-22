@@ -213,6 +213,8 @@ nonisolated struct MenuSnapshot: Codable {
   @ObservationIgnored private var reloadRequested = false
   /// Instantanés reçus du serveur depuis le lancement.
   @ObservationIgnored private var snapshotsRead = 0
+  /// Plats en favori au dernier instantané lu : leurs rappels sont déjà retirés (#235).
+  @ObservationIgnored private var knownFavorites: Set<UUID> = []
 
   /// Témoin des données de menus sur l'appareil. Sous le préfixe `menus.`, il part avec elles à la déconnexion ou à la
   /// suppression du compte (`LocalDataPurge`) : une réponse partie avant l'effacement ne retrouve plus son témoin, et
@@ -312,7 +314,10 @@ nonisolated struct MenuSnapshot: Codable {
           keeping: Set(revisions.keys), revisions: revisions, steps: steps))
       if !snapshot.calendars.contains(where: { $0.id == selected }) { selected = snapshot.calendars.first?.id }
       // Recette mise en favori ailleurs (autre plat, autre appareil, agent) : plus de rappel pour ses plats (#235).
-      RecipeFavoriteReminders.cancel(entryIds: snapshot.entries.filter { $0.favoriteId != nil }.map(\.id))
+      // Seulement ceux qui viennent de le devenir : la relecture revient toutes les quelques secondes.
+      let favorites = Set(snapshot.entries.filter { $0.favoriteId != nil }.map(\.id))
+      RecipeFavoriteReminders.cancel(entryIds: Array(favorites.subtracting(knownFavorites)))
+      knownFavorites = favorites
       offline = false
       MenuImageCache.shared.reconcile(account: id, defaults: defaults)
       MenuImageCache.shared.update(entries: snapshot.entries)

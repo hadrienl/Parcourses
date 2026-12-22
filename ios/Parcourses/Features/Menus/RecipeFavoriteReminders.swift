@@ -166,8 +166,13 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
   static let enabledKey = "recipeFavoriteReminder.enabled"
   nonisolated static let idPrefix = "recipe-favorite."
   nonisolated static let delay: TimeInterval = 3600
-  /// Plats dont le rappel est en cours de programmation : une annulation pendant l'attente du centre l'emporte.
-  private static var scheduling: Set<UUID> = []
+  /// Plats dont le rappel est en cours de programmation, avec le jeton de la demande : une annulation pendant l'attente
+  /// du centre l'emporte, et une demande qui finit n'efface pas la suivante.
+  private static var scheduling: [UUID: UUID] = [:]
+  /// Retraits, dans l'ordre demandé et jamais sur le fil principal : ces appels attendent la réponse du système. Quand il
+  /// tardait, l'app entière restait figée au toucher du cœur (plus de deux minutes, run 50970598586).
+  nonisolated private static let removals = DispatchQueue(
+    label: "app.parcourses.recipe-favorite-reminders", qos: .userInitiated)
 
   static func isEnabled(_ defaults: UserDefaults = .standard) -> Bool {
     defaults.object(forKey: enabledKey) as? Bool ?? enabledByDefault
@@ -218,8 +223,9 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
     center: any RecipeStepCenter = UNUserNotificationCenter.current()
   ) async {
     guard isEnabled(defaults), entry.favoriteId == nil, entry.calendarId != MenuFavorite.noCalendar else { return }
-    scheduling.insert(entry.id)
-    defer { scheduling.remove(entry.id) }
+    let token = UUID()
+    scheduling[entry.id] = token
+    defer { if scheduling[entry.id] == token { scheduling[entry.id] = nil } }
     switch await center.authorizationStatus() {
     case .notDetermined:
       guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
@@ -228,10 +234,12 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
     default:
       return
     }
-    guard scheduling.contains(entry.id) else { return }
+    // Même identifiant qu'un rappel qui vient d'être annulé : son retrait passe d'abord, il emporterait le nouveau.
+    await removalsDone()
+    guard scheduling[entry.id] == token else { return }
     try? await center.add(request(entry: entry, accountId: accountId))
     // Annulé pendant l'ajout : le rappel tout juste posé est retiré.
-    if !scheduling.contains(entry.id) { center.removePendingNotificationRequests(withIdentifiers: [id(entry.id)]) }
+    if scheduling[entry.id] == nil { remove(pending: [id(entry.id)], center: center) }
   }
 
   static func cancel(
@@ -244,24 +252,37 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
     entryIds: [UUID], center: any RecipeStepCenter = UNUserNotificationCenter.current()
   ) {
     guard !entryIds.isEmpty else { return }
-    scheduling.subtract(entryIds)
+    for entryId in entryIds { scheduling[entryId] = nil }
     let keys = entryIds.map(id)
-    // Tout de suite : un nouveau rappel du même plat peut suivre, sous le même identifiant.
-    center.removePendingNotificationRequests(withIdentifiers: keys)
-    // Rappel déjà affiché : il n'a plus lieu d'être non plus. Hors du fil principal, comme pour les minuteurs : l'appel
-    // au système est synchrone, et cette fonction suit chaque relecture des menus.
-    ProcessInfo.processInfo.performExpiringActivity(withReason: "Retrait d'un rappel de recette") { _ in
-      center.removeDeliveredNotifications(withIdentifiers: keys)
+    // Rappel déjà affiché : il n'a plus lieu d'être non plus.
+    remove(pending: keys, delivered: keys, center: center)
+  }
+
+  private static func remove(pending: [String], delivered: [String] = [], center: any RecipeStepCenter) {
+    removals.async {
+      if !pending.isEmpty { center.removePendingNotificationRequests(withIdentifiers: pending) }
+      if !delivered.isEmpty { center.removeDeliveredNotifications(withIdentifiers: delivered) }
     }
+    // L'activité déclarée laisse au retrait le temps de finir si l'app passe aussitôt en arrière-plan.
+    ProcessInfo.processInfo.performExpiringActivity(withReason: "Retrait d'un rappel de recette") { expired in
+      if !expired { removals.sync {} }
+    }
+  }
+
+  /// Rend la main une fois passés les retraits déjà demandés.
+  private static func removalsDone() async {
+    await withCheckedContinuation { done in removals.async { done.resume() } }
   }
 
   /// Réglage coupé, déconnexion ou suppression du compte : plus aucun rappel, ni en attente ni affiché.
   static func cancelAll(center: any RecipeReminderCenter = UNUserNotificationCenter.current()) async {
     scheduling.removeAll()
     let pending = await center.pendingIDs()
-    center.removePendingNotificationRequests(withIdentifiers: pending.filter { $0.hasPrefix(idPrefix) })
     let delivered = await center.deliveredIDs()
-    center.removeDeliveredNotifications(withIdentifiers: delivered.filter { $0.hasPrefix(idPrefix) })
+    remove(
+      pending: pending.filter { $0.hasPrefix(idPrefix) }, delivered: delivered.filter { $0.hasPrefix(idPrefix) },
+      center: center)
+    await removalsDone()
   }
 }
 

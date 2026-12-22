@@ -197,6 +197,18 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     capture(app, "agents-connexion-favoris-echec")
   }
 
+  /// Allume un interrupteur et le vérifie. Sur une machine de CI très lente, l'appui se perdait : la suite approuvait
+  /// sans la case (run 50970598586). Refait une fois, seulement si l'interrupteur est resté éteint.
+  @MainActor
+  private func switchOn(_ element: XCUIElement, line: UInt = #line) {
+    let isOn = NSPredicate(format: "value == %@", "1")
+    for _ in 0..<2 where element.value as? String == "0" {
+      element.switches.firstMatch.tap()
+      _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isOn, object: element)], timeout: 10)
+    }
+    XCTAssertEqual(element.value as? String, "1", "interrupteur allumé", line: line)
+  }
+
   @MainActor
   private func approveByCode(_ app: XCUIApplication, favorites: Bool) {
     openTab("Menus", in: app)
@@ -219,10 +231,11 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     let reads = app.switches["pairingFavorites"]
     reveal(reads, in: app)
     XCTAssertEqual(reads.value as? String, "0", "décochée par défaut")
-    if favorites { reads.switches.firstMatch.tap() }
+    if favorites { switchOn(reads) }
     let confirm = app.switches["pairingConfirm"]
     reveal(confirm, in: app)
-    confirm.switches.firstMatch.tap()
+    switchOn(confirm)
+    XCTAssertEqual(reads.value as? String, favorites ? "1" : "0", "choix gardé jusqu'à l'approbation")
     XCTAssertTrue(approve.isEnabled)
     approve.tap()
     XCTAssertTrue(app.staticTexts["pairingResult"].waitForExistence(timeout: 15))

@@ -385,10 +385,31 @@ struct RecipeFavoritesTests {
     let center = FakeFavoriteCenter(status: .authorized)
     let id = UUID()
     RecipeFavoriteReminders.cancel(entryId: id, center: center)
-    #expect(center.removed == ["recipe-favorite.\(id.uuidString)"])
-    // Rappel déjà affiché : retiré aussi, hors du fil principal.
+    // Rappel en attente ou déjà affiché : retirés tous deux, hors du fil principal.
     for _ in 0..<500 where center.deliveredRemoved.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+    #expect(center.removed == ["recipe-favorite.\(id.uuidString)"])
     #expect(center.deliveredRemoved == ["recipe-favorite.\(id.uuidString)"])
+    #expect(!center.touchedMainThread)
+  }
+
+  /// Service de notifications qui ne répond pas : l'appui sur le cœur ne fige pas l'app, et le rappel reposé ensuite
+  /// attend ce retrait, qui l'emporterait (même identifiant).
+  @Test(.timeLimit(.minutes(1))) func aStalledSystemNeverFreezesTheAppNorDropsTheNextReminder() async {
+    let center = FakeFavoriteCenter(status: .authorized)
+    let dish = Self.entry("Raclette")
+    let key = "recipe-favorite.\(dish.id.uuidString)"
+    center.stall()
+    RecipeFavoriteReminders.cancel(entryId: dish.id, center: center)
+    #expect(center.removed.isEmpty, "rendu sans attendre le système")
+    async let next: Void = RecipeFavoriteReminders.schedule(
+      entry: dish, accountId: Self.account, defaults: Self.defaults(), center: center)
+    try? await Task.sleep(for: .milliseconds(200))
+    #expect(center.added.isEmpty)
+    center.release()
+    await next
+    #expect(center.removed == [key])
+    #expect(center.added == [key])
+    #expect(!center.touchedMainThread)
   }
 
   @Test func aCancelWhileSchedulingWins() async {
@@ -413,6 +434,7 @@ struct RecipeFavoritesTests {
     #expect(center.added.isEmpty)
     #expect(center.removed == ["recipe-favorite.pending"])
     #expect(center.deliveredRemoved == ["recipe-favorite.shown"])
+    #expect(!center.touchedMainThread)
   }
 
   @Test func reminderIsSilent() {
@@ -451,6 +473,8 @@ nonisolated private final class FakeFavoriteCenter: RecipeReminderCenter {
     var added: [String] = []
     var removed: [String] = []
     var deliveredRemoved: [String] = []
+    var touchedMainThread = false
+    var stalled = false
   }
   private let state: OSAllocatedUnfairLock<State>
 
@@ -483,7 +507,17 @@ nonisolated private final class FakeFavoriteCenter: RecipeReminderCenter {
     state.withLock { $0.added.append(identifier) }
   }
 
+  /// Un retrait a eu lieu sur le fil principal.
+  var touchedMainThread: Bool { state.withLock { $0.touchedMainThread } }
+  /// Le système ne répond plus aux retraits, jusqu'à `release`.
+  func stall() { state.withLock { $0.stalled = true } }
+  func release() { state.withLock { $0.stalled = false } }
+
   func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
+    let isMain = Thread.isMainThread
+    state.withLock { $0.touchedMainThread = $0.touchedMainThread || isMain }
+    // Sur le fil principal, l'attente ne finirait jamais : on la refuse, le témoin suffit à l'échec.
+    while !isMain, state.withLock({ $0.stalled }) { Thread.sleep(forTimeInterval: 0.01) }
     state.withLock { $0.removed += identifiers }
   }
 
@@ -492,6 +526,10 @@ nonisolated private final class FakeFavoriteCenter: RecipeReminderCenter {
   func deliveredIDs() async -> [String] { ["recipe-favorite.shown", "timer"] }
 
   func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
-    state.withLock { $0.deliveredRemoved += identifiers }
+    let isMain = Thread.isMainThread
+    state.withLock { state in
+      state.touchedMainThread = state.touchedMainThread || isMain
+      state.deliveredRemoved += identifiers
+    }
   }
 }
