@@ -140,7 +140,6 @@
   q('target').textContent='Retour vers '+flow.redirectHost(details.redirect_uri)+'.';
   q('scopes').textContent='Informations d’identité transmises à l’agent : '+(details.scope||'aucune')+'.';
   q('calendars').replaceChildren();
-  q('read-favorites').checked=false;
   const preselected=flow.preselectedCalendar?.(calendars) ?? (calendars.length===1?calendars[0].id:null);
   for(const cal of calendars){
    const row=document.createElement('div');row.className='calendar';
@@ -164,7 +163,7 @@
    row.append(effect);
    q('calendars').append(row);
   }
-  say(calendars.length?'Seuls les accès cochés seront accordés.':'Créez d’abord un calendrier dans l’app, puis recommencez la connexion.');
+  say(calendars.length?'Seuls les calendriers cochés seront accessibles.':'Créez d’abord un calendrier dans l’app, puis recommencez la connexion.');
   watchDeadline();
   if(moveFocus)q('client').focus();
  }
@@ -214,7 +213,7 @@
   if(isExpired())throw new Error('Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent.');
   const calendars=Array.from(q('calendars').querySelectorAll('input:checked')).map(check=>({id:check.dataset.calendar,writable:check.closest('.calendar').querySelector('select')?.value==='write'}));
   if(!calendars.length)throw new Error('Sélectionnez au moins un calendrier, ou refusez la demande.');
-  await rpc('agent_grant',{client_id:details.client.client_id||details.client.id,calendars,read_favorites:q('read-favorites').checked});
+  await rpc('agent_grant',{client_id:details.client.client_id||details.client.id,calendars});
   const result=await api('/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId)+'/consent',{action:'approve'});redirect(result.redirect_url);
   say('Accès autorisé. Retour vers votre agent…');
  },consentError));
