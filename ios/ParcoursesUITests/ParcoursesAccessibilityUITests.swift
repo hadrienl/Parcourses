@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Audit d'accessibilité automatique (`performAccessibilityAudit`, iOS 17+) de chaque écran principal, à la taille
@@ -66,6 +67,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let recipeDoneAtLargestSizeBefore27: Bool
     /// Recette en cuisine en Contraste augmenté (audits « recette…-contraste… » hors mode courses, règle 11).
     let recipeWithIncreasedContrast: Bool
+    /// Recette en cuisine à la taille par défaut, en Contraste augmenté ou sur iOS 18 (règle 11).
+    let recipeResetIsMeasuredApart: Bool
+    /// Cadre de la note sous « Recommencer », si elle est à l'écran (règle 11).
+    let resetNote: CGRect?
     /// Haut du pied de page opaque du choix du magasin (attribution OpenStreetMap, `safeAreaInset`), sous lequel la
     /// liste défile. `nil` hors de cet écran : ailleurs, l'attribution est dans le contenu.
     let pickerFooterTop: CGFloat?
@@ -78,6 +83,12 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let bottom: CGFloat
     /// Bord droit de l'écran : une bande qui défile de côté peut sortir un texte par la droite.
     let right: CGFloat
+
+    /// La note, ou le pied de section qui ne contient qu'elle : l'audit d'iOS 18 le signale sans identifiant.
+    func isResetNote(_ frame: CGRect) -> Bool {
+      guard let resetNote else { return false }
+      return frame.insetBy(dx: -1, dy: -1).contains(resetNote) && frame.height <= resetNote.height + 32
+    }
 
     @MainActor
     init(_ app: XCUIApplication, name: String, modal: Bool) {
@@ -112,6 +123,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       recipeWithIncreasedContrast =
         modal && name.hasPrefix("recette") && !name.hasPrefix("recette-liste")
         && app.launchEnvironment["PARCOURSES_TEST_INCREASE_CONTRAST"] != nil
+      recipeResetIsMeasuredApart =
+        modal && name.hasPrefix("recette") && !name.hasPrefix("recette-liste") && !launchedAtLargestSize
+        && (recipeWithIncreasedContrast || major == 18)
+      let note = app.staticTexts["recipe.resetNote"]
+      resetNote = recipeResetIsMeasuredApart && note.exists ? note.frame : nil
       // Verre dessiné : ni Réduire la transparence ni Contraste augmenté, qui le remplacent par un fond opaque.
       let environment = app.launchEnvironment
       let glass =
@@ -337,16 +353,17 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       {
         return .known("10 fin de recette en AX5, iOS 18")
       }
-      // 11. « Recommencer » en fin de liste de la recette en cuisine (#235), en Contraste augmenté seulement : signalé
-      //    « rogné » en clair comme en sombre (iOS 27.2 local, 20/12/2026), alors que la capture de l'audit le montre
-      //    entier, sur une ligne, et que le même écran passe à la taille par défaut, en sombre et en AX5. Ni
-      //    `fixedSize`, ni la structure de la carte de fin, ni un lien en pied de section n'y changent rien (ce dernier
-      //    est aussi signalé à la taille par défaut). Bornée à ce bouton, par identifiant, au texte rogné, et à un
-      //    cadre entier à l'écran.
-      if issue.auditType == .textClipped && screen.recipeWithIncreasedContrast && element.identifier == "recipe.reset"
+      // 11. « Recommencer » et sa note en fin de liste de la recette en cuisine (#235), à la taille par défaut : signalés
+      //    « rognés » en Contraste augmenté (iOS 27.2 local, 20/12/2026) et sur iOS 18 (#328, run 51090339703), alors que
+      //    les captures de l'audit les montrent entiers, sur une ligne. L'audit agrandit le texte à chaud, et la liste
+      //    remonte : ils ne sont plus à l'écran. `testRecipeResetIsWholeAtLargestSize` les mesure en AX5, sur chaque iOS,
+      //    et échoue s'ils sont rognés. Bornée à ces deux textes, au texte rogné, et à un cadre entier à l'écran ; un
+      //    parcours lancé en AX5 n'est jamais excepté.
+      if issue.auditType == .textClipped && screen.recipeResetIsMeasuredApart
+        && (element.identifier == "recipe.reset" || screen.isResetNote(frame))
         && frame.minY >= (screen.navigationBar?.maxY ?? 0) && frame.maxY <= screen.bottom
       {
-        return .known("11 Recommencer en Contraste augmenté")
+        return .known("11 Recommencer et sa note, mesurés à part")
       }
       return nil
     default:
@@ -1189,6 +1206,34 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     auditRecipeDone(arguments: [], suffix: "-contraste-sombre", dark: true, settings: Self.increaseContrast)
   }
 
+  /// « Recommencer » et sa note en entier à la plus grande taille (#328), sur chaque iOS : l'audit à chaud les signale
+  /// rognés à tort (règle 11). Un texte coupé, limité à une ligne ou à taille fixe tient moins de place qu'il n'en faut.
+  @MainActor
+  func testRecipeResetIsWholeAtLargestSize() {
+    let app = launch(
+      reset: true, launchArguments: Self.ax5,
+      settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"])
+    openTab("Menus", in: app)
+    let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
+    reveal(meal, in: app, betweenBars: true)
+    meal.tap()
+    XCTAssertTrue(app.buttons["recipe.stepDone"].waitForExistence(timeout: 15))
+    let list = app.collectionViews["recipeDetail"]
+    let check = { (element: XCUIElement, style: UIFont.TextStyle, bold: Bool, padding: CGFloat) in
+      for _ in 0..<12 where !element.exists { list.swipeUp(velocity: .slow) }
+      guard element.exists else { return XCTFail("texte absent de la fin de liste") }
+      list.swipeUp(velocity: .slow)
+      self.capture(app, "recette-recommencer-ax5-\(element.identifier)")
+      let frame = element.frame
+      let needed = TextGrowth.height(element.label, style, bold: bold, width: frame.width - 2 * padding)
+      print("RECOMMENCER[\(element.identifier)] \(frame), \(needed) pt au moins")
+      XCTAssertGreaterThanOrEqual(frame.height, needed * 0.9, "« \(element.label) » rogné en AX5")
+    }
+    // Marge du bouton : `Space.l` de chaque côté (`KitchenButtonStyle`).
+    check(app.buttons["recipe.reset"], .body, true, 24)
+    check(app.staticTexts["recipe.resetNote"], .footnote, false, 0)
+  }
+
   @MainActor
   func testAuditRecipeIncreasedContrast() {
     auditRecipe(arguments: [], suffix: "-contraste", settings: Self.increaseContrast)
@@ -1327,6 +1372,28 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     auditMenus(arguments: [], suffix: "-contraste-sombre", dark: true, settings: Self.increaseContrast)
   }
 
+  /// Dégage la ligne passée à moitié sous la barre de navigation : l'audit n'en mesure que la partie visible (« Changer
+  /// de compte » en « Contrast failed », AX5, iOS 18, #328). La ligne descend sous la barre et reste auditée.
+  @MainActor
+  private func clearNavigationBar(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    let list = app.collectionViews["pairingForm"]
+    XCTAssertTrue(list.exists, file: file, line: line)
+    let bar = app.navigationBars.firstMatch.frame.maxY
+    let texts = NSPredicate(format: "elementType IN %@", [XCUIElement.ElementType.staticText, .button].map(\.rawValue))
+    let hidden = { () -> CGFloat? in
+      list.descendants(matching: .any).matching(texts).allElementsBoundByIndex.map(\.frame)
+        .filter { $0.minY < bar && $0.maxY > bar }.map { bar - $0.minY }.max()
+    }
+    for _ in 0..<3 {
+      guard let height = hidden() else { return }
+      // 12 pt de plus : le début du glissé ne fait pas défiler la liste.
+      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+      let to = from.withOffset(CGVector(dx: 0, dy: height + 12))
+      from.press(forDuration: 0, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+    XCTAssertNil(hidden(), "ligne encore coupée par la barre de navigation", file: file, line: line)
+  }
+
   /// Approbation d'une connexion d'agent (#158, lot 2) et l'annonce de la lecture des favoris (#320).
   @MainActor
   private func auditPairing(arguments: [String], suffix: String, dark: Bool = false) {
@@ -1349,6 +1416,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     app.buttons["pairingCodeSubmit"].tap()
     XCTAssertTrue(app.staticTexts["pairingClient"].waitForExistence(timeout: 15))
     reveal(app.staticTexts["agentsFavoritesNote"], in: app)
+    clearNavigationBar(in: app)
     audit(app, "agents-approbation\(suffix)", modal: true)
   }
 

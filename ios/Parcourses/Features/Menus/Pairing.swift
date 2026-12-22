@@ -238,6 +238,7 @@ struct PairingView: View {
         result(text)
       }
     }
+    .accessibilityIdentifier("pairingForm")
     .navigationTitle("Approuver une connexion")
     .navigationBarTitleDisplayMode(.inline)
     .holdsSheet(when: model.needsAttention)

@@ -125,9 +125,11 @@ nonisolated struct TextGrowth {
     return (needed - min(needed * 0.1, height("A", style(text.label), width: width) / 2)).rounded(.down)
   }
 
-  private static func height(_ text: String, _ style: UIFont.TextStyle, width: CGFloat) -> CGFloat {
+  /// Hauteur de ce texte entier en AX5, à cette largeur.
+  static func height(_ text: String, _ style: UIFont.TextStyle, bold: Bool = false, width: CGFloat) -> CGFloat {
     let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
-    let font = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
+    let regular = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
+    let font = bold ? UIFont.systemFont(ofSize: regular.pointSize, weight: .bold) : regular
     let fits = { (word: Substring) in String(word).size(withAttributes: [.font: font]).width <= width }
     // Comme à l'écran : seul un mot plus long qu'une ligne est coupé, par un trait d'union (« CARTOGRA- PHIQUES »).
     let words = text.split(separator: " ").flatMap { word in

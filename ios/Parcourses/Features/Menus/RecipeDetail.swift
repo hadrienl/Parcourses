@@ -472,6 +472,7 @@ struct RecipeDetail: View {
       .accessibilityIdentifier("recipe.reset")
     } footer: {
       Text("Coches sur ce téléphone seulement.").fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("recipe.resetNote")
     }
     .kitchenListRow(background: .clear)
     .listRowSeparator(.hidden)
