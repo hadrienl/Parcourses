@@ -31,7 +31,7 @@ Code lu dans `main` (`98bec191`) et, pour les favoris, dans la branche de la PR 
 | Assistant relié aux menus | oui | oui | #165, #283 | présent |
 | Approuver la connexion depuis l'app (QR, code court) | oui | oui | #293 (`Pairing.swift`, `PairingDialog.kt`) | présent |
 | Photos de recette fournies par l'assistant | oui | **non** | `MenuImageView.swift` ; rien côté Android, `SYNC.md` du 19 décembre | présent, sans mention de plateforme |
-| Recettes favorites, lues par l'assistant avec accord | PR #301, pas fusionnée | **non** | branche `feat/235-favoris-ios` | présent, sans mention de plateforme |
+| Recettes favorites, lues par tout assistant connecté (#320) | PR #301, pas fusionnée | **non** | branche `feat/235-favoris-ios` | présent, sans mention de plateforme |
 
 Décision de l'utilisateur (22 décembre 2026) : photos et favoris seront aussi sur Android à la release, la page ne les limite
 pas à l'iPhone.
@@ -85,14 +85,13 @@ Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou 
 - [ ] La PR #301 (favoris iOS) est fusionnée et dans le build.
 - [ ] Les **photos de recettes (#182)** sont dans le build Android. Fusionnées dans `main` le 22 décembre 2026 (#310).
 - [ ] Les **recettes favorites (#235) sont livrées sur Android** et dans le build : rien n'existe au 22 décembre 2026. La
-      page et la politique supposent le cœur, l'interrupteur « Lire mes recettes favorites » (jeton, approbation) et sa
-      coupure dans « Agents autorisés ».
+      page et la politique supposent le cœur, sans interrupteur à part pour l'assistant (#320).
 - [ ] La dictée marche sur un vrai iPhone (iOS 26 et plus) et un vrai Android, en français.
 
 **Serveur hébergé** (action de l'utilisateur, jamais d'un agent)
 
 - [ ] Approbation depuis l'app : migration `20261220100001`, fonction `oauth-pairing`, secret `OAUTH_PAIRING_SECRET`.
-- [ ] Favoris : migration `20261220140001`, et version de `oauth-pairing` de la PR #301.
+- [ ] Favoris : migrations `20261220140001` et `20261222120001` (#320, politique et page `/oauth/` publiées ensemble, juste avant ou en même temps), et version de `oauth-pairing` de la PR #301.
 - [ ] Photos de recette : serveur de #288 (fonction `menu-images`, bucket privé, secrets de `docs/menu-images.md`).
 - [ ] Le balayage des photos tourne : sans `menu_images_url` et `menu_images_secret` dans Vault, aucune photo n'est
       effacée et la politique devient fausse.
@@ -111,8 +110,8 @@ Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou 
       recettes, accord dans l'app et jetons**, complétés le 22 décembre 2026. Mettre sa date au jour de la publication.
 - [ ] L'éditeur a relu `/supprimer-mes-donnees/`, complétée le 22 décembre 2026 : menus, favoris, photos, accès et jetons
       des assistants, ce qui reste, suppression partielle.
-- [ ] Signalements : le code ne les efface jamais, et les deux pages le disent désormais. Garder ce choix, ou fixer une durée
-      (purge côté serveur) et corriger les textes.
+- [ ] Signalements : effacés au bout d'un an (#315), et les deux pages le disent. Migration `20261222100001` appliquée avant
+      la publication.
 - [ ] Déclarer « Photos » par prudence (choix retenu, modifiable) : Play Console avec `docs/play-data-safety.md` §5.9,
       App Store Connect avec `docs/app-store-privacy.md`. Ajouter avant le type au manifeste iOS et à son test.
 - [ ] Les fiches des stores en ligne ne disent plus « d'abord dans le Gers » et présentent les nouveautés.

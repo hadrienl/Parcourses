@@ -88,13 +88,13 @@ une IA tierce. Ce que fait le code :
 - **Consentement** : page `https://parcourses.hadrien.eu/oauth/` (serveur OAuth de Supabase Auth, code d'autorisation et PKCE). Accord donné dans
   l'app (QR code, lien ou code court, `oauth-pairing`), ou sur la page après un code e-mail pour un compte existant ; nom déclaré par l'assistant (enregistrement dynamique, non vérifié) et hôte de retour affichés, un calendrier unique coché d'avance en lecture seule, aucun s'il y en a plusieurs, « Refuser » possible
   (`site/oauth/oauth.js`).
-- **Droits** : par calendrier, lecture seule, ou lecture et écriture si la personne le choisit (`menus.agent_grants`) ; lecture des recettes favorites à part, jamais cochée d'avance (`read_favorites`). Le
+- **Droits** : par calendrier, lecture seule, ou lecture et écriture si la personne le choisit (`menus.agent_grants`) ; lecture des recettes favorites du compte pour tout assistant connecté, sans autorisation à part (#320). Le
   jeton OAuth prend le rôle isolé `menu_agent` (`menus_access_token_hook`), qui n'a que `menus_execute`, limité à huit
-  actions (`calendars_list`, `entries_list`, `entry_get`, `entry_create`, `entry_update`, `entry_delete`, et, si la
-  personne l'a permis, `favorites_list` et `favorite_get`), et `menu_image_access`, pour ajouter des photos.
+  actions (`calendars_list`, `entries_list`, `entry_get`, `entry_create`, `entry_update`, `entry_delete`,
+  `favorites_list` et `favorite_get`), et `menu_image_access`, pour ajouter des photos.
   Ni listes, ni partage, ni courses, ni suppression de compte. Le jeton est un JWT Supabase : il porte l'adresse
-  e-mail du compte (claim `email`, que le hook ne retire pas), ce que dit la politique. Les droits sont l'intersection du
-  consentement et du rôle actuel dans le calendrier, revérifiés à chaque appel (`menus.access`).
+  e-mail du compte (claim `email`, que le hook ne retire pas), ce que dit la politique. Les droits sur un calendrier sont l'intersection
+  du consentement et du rôle actuel, revérifiés à chaque appel (`menus.access`).
 - **Révocation** : « Menus » › « Agents autorisés » › « Révoquer » (iOS `MenusView.swift`, Android `MenusScreen.kt`) :
   action `agent_revoke`, qui retire le consentement OAuth et toutes les autorisations de cet assistant. La suppression
   du compte les retire aussi (cascade).
