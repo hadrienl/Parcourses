@@ -325,8 +325,12 @@ struct PairingView: View {
       }
       Section("Compte") {
         if let email = account?.email {
-          // Adresse seule jugée illisible par l'audit : nommée, comme dans l'écran Compte.
-          Text(email).accessibilityLabel("Adresse e-mail : \(email)")
+          // Nommée, comme dans l'écran Compte : l'audit juge illisible une adresse lue seule.
+          VStack(alignment: .leading, spacing: 2) {
+            Text("Adresse e-mail").font(.footnote).foregroundStyle(.secondary)
+            Text(email).fixedSize(horizontal: false, vertical: true)
+          }
+          .accessibilityElement(children: .combine)
         }
         Button("Changer de compte") {
           Task {
