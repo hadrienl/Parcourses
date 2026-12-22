@@ -14,7 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Lien Claude et commande Codex de « Connecter un agent » (#158, lot 1) : vecteurs communs avec iOS. */
+/** Lien Claude et connexions à approuver de « Connecter un agent » (#158) : vecteurs communs avec iOS. */
 class AgentConnectionTest {
     private val dir =
         File(
@@ -30,6 +30,13 @@ class AgentConnectionTest {
             .filter { it.extension == "json" }
             .sortedBy { it.name }
             .map { Json.parseToJsonElement(it.readText()).jsonObject }
+            // Commandes Codex : retirées d'Android (#313), leurs vecteurs partent avec iOS.
+            .filterNot {
+                it
+                    .getValue("function")
+                    .jsonPrimitive.content
+                    .startsWith("codex")
+            }
 
     @Test
     fun everyVectorFunctionIsKnown() {
@@ -37,9 +44,6 @@ class AgentConnectionTest {
         assertEquals(
             setOf(
                 "claudeURL",
-                "codexCommand",
-                "codexTokenCommand",
-                "codexTokenConfig",
                 "pairingCode",
                 "pairingLink",
             ),
@@ -67,32 +71,6 @@ class AgentConnectionTest {
                         when (function) {
                             "claudeURL" -> {
                                 AgentConnection.claudeURL(endpoint)
-                            }
-
-                            "codexCommand" -> {
-                                AgentConnection.codexCommand(endpoint)
-                            }
-
-                            "codexTokenCommand" -> {
-                                AgentConnection.codexTokenCommand(
-                                    endpoint,
-                                    case
-                                        .getValue("input")
-                                        .jsonObject
-                                        .getValue("token")
-                                        .jsonPrimitive.content,
-                                )
-                            }
-
-                            "codexTokenConfig" -> {
-                                AgentConnection.codexTokenConfig(
-                                    endpoint,
-                                    case
-                                        .getValue("input")
-                                        .jsonObject
-                                        .getValue("token")
-                                        .jsonPrimitive.content,
-                                )
                             }
 
                             else -> {
@@ -130,9 +108,9 @@ class AgentConnectionTest {
     /** Les quatre agents, dans l'ordre de la liste, avec les identifiants de test d'iOS. */
     @Test
     fun clientsKeepTheirOrderAndTags() {
-        assertEquals(listOf("Claude", "Codex", "ChatGPT", "Autre agent"), AgentClient.entries.map { it.title })
+        assertEquals(listOf("Claude", "Grok", "ChatGPT", "Autre agent"), AgentClient.entries.map { it.title })
         assertEquals(
-            listOf("agentsConnectClaude", "agentsConnectCodex", "agentsConnectChatGPT", "agentsConnectOther"),
+            listOf("agentsConnectClaude", "agentsConnectGrok", "agentsConnectChatGPT", "agentsConnectOther"),
             AgentClient.entries.map { it.testTag },
         )
     }

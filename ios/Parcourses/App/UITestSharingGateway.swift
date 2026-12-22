@@ -39,6 +39,21 @@
     private var invitationPending: Bool
     private var signedOut = false
     private var agentTokenCreated = false
+    /// `PARCOURSES_TEST_FAVORITES_FAILURE` (#235) : `limit`, ajout refusé, 200 favoris ; `network`, ajout sans réseau ;
+    /// `reread`, écriture réussie puis plus aucune relecture (favoris comme agents).
+    static let favoritesFailureVariable = "PARCOURSES_TEST_FAVORITES_FAILURE"
+    private let favoritesFailure = ProcessInfo.processInfo.environment[favoritesFailureVariable]
+    private var rereadFails = false
+    /// `PARCOURSES_TEST_SLOW_MENUS` (#235) : relecture des menus sans réponse avant 60 s, `always` dès la première,
+    /// `reread` après la première.
+    static let slowMenusVariable = "PARCOURSES_TEST_SLOW_MENUS"
+    private var snapshotsServed = 0
+    /// Spaghetti bolognaise en favori (#235) : la copie, tant que le cœur reste plein. `PARCOURSES_TEST_FAVORITES`
+    /// la pose d'emblée (audit de la grille des favoris).
+    private var favoriteRecipe: [String: Any]? =
+      ProcessInfo.processInfo.environment["PARCOURSES_TEST_FAVORITES"] == nil
+      ? nil : UITestSharingGateway.spaghetti(timed: false, changed: false)
+    static let menusFavoriteId = "99999999-9999-4999-8999-999999999999"
 
     /// `nil` hors scénario de partage.
     static func fromEnvironment() -> UITestSharingGateway? {
@@ -178,7 +193,7 @@
           "redirect_host": "claude.ai", "scope": "email", "already_consented": false, "grants": [],
         ])
       case "decide":
-        return try JSONSerialization.data(withJSONObject: ["state": "approved"])
+        return try JSONSerialization.data(withJSONObject: ["state": "approved", "client_id": "test-agent"])
       default:
         return try JSONSerialization.data(withJSONObject: ["ok": true])
       }
@@ -208,6 +223,28 @@
       // Démonstration mémorisée (#182) : lancée depuis l'icône, sans variable d'environnement.
       let variant =
         IllustratedDemoSwitch.isActive ? "illustrated" : ProcessInfo.processInfo.environment[Self.menusVariable]
+      if rereadFails, action == "snapshot" || action == "agent_grants" { throw RemoteError.network }
+      // Agent déjà connecté à un calendrier (#235), pour l'interrupteur de lecture des favoris.
+      if favoritesFailure == "reread", action == "agent_grants" {
+        return try JSONSerialization.data(withJSONObject: [
+          "grants": [
+            [
+              "client_id": "test-agent", "client_name": "Claude", "kind": "oauth",
+              "calendar_id": Self.menusCalendarId.uuidString, "read_favorites": false,
+            ]
+          ]
+        ])
+      }
+      if favoritesFailure == nil, action == "agent_favorites_set" {
+        let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
+        guard args?["client_id"] as? String == "test-agent" else { throw RemoteError.unexpected }
+        return try JSONSerialization.data(withJSONObject: ["client_id": "test-agent", "read_favorites": true])
+      }
+      if favoritesFailure == "network", action == "agent_favorites_set" { throw RemoteError.network }
+      if favoritesFailure == "reread", action == "agent_favorites_set" {
+        rereadFails = true
+        return try JSONSerialization.data(withJSONObject: ["ok": true])
+      }
       // Aucun agent connecté : la feuille « Agents autorisés » l'affiche.
       if variant != nil, action == "agent_grants" {
         let grants =
@@ -226,12 +263,28 @@
       }
       if variant == "token", action == "token_create" {
         let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
-        guard args?["days"] as? Int == 90,
+        guard args?["days"] as? Int == 90, args?["read_favorites"] as? Bool == false,
           let calendars = args?["calendars"] as? [[String: Any]], calendars.count == 1,
           calendars[0]["writable"] as? Bool == false
         else { throw RemoteError.unexpected }
         agentTokenCreated = true
         return try JSONSerialization.data(withJSONObject: ["token": "pcs_" + String(repeating: "a", count: 43)])
+      }
+      // Favoris (#235) : le cœur de la recette ajoute la copie au carnet, puis la retire.
+      if variant != nil, action == "favorite_add" || action == "favorite_remove" {
+        let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
+        if action == "favorite_add" {
+          guard args?["entry_id"] as? String == Self.menusEntryId.uuidString, args?["expected_revision"] is Int
+          else { throw RemoteError.unexpected }
+          if favoritesFailure == "limit" { throw RemoteError.constraint(code: MenuFavorite.limitCode) }
+          if favoritesFailure == "network" { throw RemoteError.network }
+          rereadFails = favoritesFailure == "reread"
+          favoriteRecipe = Self.spaghetti(timed: false, changed: false)
+        } else {
+          guard args?["favorite_id"] as? String == Self.menusFavoriteId else { throw RemoteError.unexpected }
+          favoriteRecipe = nil
+        }
+        return try JSONSerialization.data(withJSONObject: ["favorite_id": Self.menusFavoriteId])
       }
       if variant == "generate", action == "shopping_generate" {
         let id = UUID()
@@ -243,6 +296,9 @@
         throw RemoteError.unexpected
       }
       if variant == "timers-offline" { throw RemoteError.network }
+      snapshotsServed += 1
+      let slow = ProcessInfo.processInfo.environment[Self.slowMenusVariable]
+      if slow == "always" || (slow == "reread" && snapshotsServed > 1) { try await Task.sleep(for: .seconds(60)) }
       guard variant != "empty" else {
         return try JSONSerialization.data(withJSONObject: [
           "calendars": [], "entries": [], "batches": [], "invitations": [],
@@ -261,23 +317,8 @@
             "date": Date.now.formatted(day), "position": 0,
             "servings": changed ? 4 : 2, "ready": false,
             "shopping_outdated": false, "revision": changed ? 2 : 1,
-            "recipe": [
-              "name": "Spaghetti bolognaise", "prepTime": "PT15M", "cookTime": "PT20M",
-              "recipeIngredient": [
-                ["name": "Bœuf haché", "value": 250, "unitCode": "GRM"],
-                ["name": "Tomates concassées", "value": 400, "unitCode": "GRM"],
-                ["name": "Spaghetti", "value": 200, "unitCode": "GRM"],
-              ],
-              "recipeInstructions": [
-                ["text": timed ? "Faire dorer le bœuf haché 45 min." : "Faire dorer le bœuf haché."],
-                [
-                  "text": timed
-                    ? "Laisser mijoter \(changed ? 12 : 10) min." : "Ajouter les tomates et laisser mijoter."
-                ],
-                ["text": "Cuire les spaghetti et servir."],
-              ],
-            ],
-          ],
+            "recipe": Self.spaghetti(timed: timed, changed: changed),
+          ].merging(favoriteRecipe == nil ? [:] : ["favorite_id": Self.menusFavoriteId]) { $1 },
           [
             "id": Self.menusTomorrowEntryId.uuidString, "calendar_id": Self.menusCalendarId.uuidString,
             "date": tomorrow.formatted(day), "position": 0,
@@ -308,6 +349,11 @@
             ]
           ],
         "invitations": [],
+        "favorites": favoriteRecipe.map { recipe in
+          [
+            ["id": Self.menusFavoriteId, "recipe": recipe, "servings": 2, "created_at": "2026-12-20T10:00:00+00:00"]
+          ]
+        } ?? [],
       ]
       if variant == "illustrated", var entries = snapshot["entries"] as? [[String: Any]] {
         entries[0]["recipe"] = [
@@ -350,6 +396,24 @@
         snapshot["entries"] = entries
       }
       return try JSONSerialization.data(withJSONObject: snapshot)
+    }
+
+    /// « Spaghetti bolognaise » : 3 ingrédients, 3 étapes, 35 min ; minutées avec `timers`, changées avec
+    /// `timers-changed` (#229).
+    private static func spaghetti(timed: Bool, changed: Bool) -> [String: Any] {
+      [
+        "name": "Spaghetti bolognaise", "prepTime": "PT15M", "cookTime": "PT20M",
+        "recipeIngredient": [
+          ["name": "Bœuf haché", "value": 250, "unitCode": "GRM"],
+          ["name": "Tomates concassées", "value": 400, "unitCode": "GRM"],
+          ["name": "Spaghetti", "value": 200, "unitCode": "GRM"],
+        ],
+        "recipeInstructions": [
+          ["text": timed ? "Faire dorer le bœuf haché 45 min." : "Faire dorer le bœuf haché."],
+          ["text": timed ? "Laisser mijoter \(changed ? 12 : 10) min." : "Ajouter les tomates et laisser mijoter."],
+          ["text": "Cuire les spaghetti et servir."],
+        ],
+      ]
     }
 
     // MARK: - Recettes de la liste (#181)

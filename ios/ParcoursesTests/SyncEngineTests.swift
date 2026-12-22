@@ -88,6 +88,14 @@ actor ScriptedSyncGateway: RemoteGateway {
   func setFailingList(_ id: UUID) { failingList = id }
   func clearCalls() { calls = [] }
 
+  /// Menus (#235) : réponse choisie par le test, selon l'action.
+  var menus: (@Sendable (String) async throws -> Data)?
+  func setMenus(_ handler: @escaping @Sendable (String) async throws -> Data) { menus = handler }
+  func menusRequest(action: String, arguments: Data) async throws -> Data {
+    guard let menus else { throw RemoteError.unexpected }
+    return try await menus(action)
+  }
+
   /// Produits connus du serveur, par libellé. Hors journal `calls` : la résolution précède chaque envoi.
   var resolvable: [String: ResolvedProductRow] = [:]
   var resolveRequests: [[ProductResolutionRequest]] = []
@@ -150,7 +158,12 @@ actor ScriptedSyncGateway: RemoteGateway {
     try checkAccount()
     return account
   }
+  /// Compte retenu par le test, comme une session à renouveler sur un réseau lent (#235).
+  var accountGate: (@Sendable () async -> Void)?
+  func setAccountGate(_ gate: @escaping @Sendable () async -> Void) { accountGate = gate }
+
   func currentAccountId() async throws -> UUID {
+    await accountGate?()
     try recordFailureOnly("currentAccountId")
     try checkAccount()
     return account

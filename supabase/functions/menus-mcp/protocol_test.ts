@@ -100,8 +100,8 @@ Deno.test("CRUD : paramètres transmis sans clé privilégiée et erreur métier
   );
   assertEquals(seen, ["calendars_list", "entry_delete"]);
 });
-// #235 : lecture des favoris sans argument, refus transmis tel quel à l'agent.
-Deno.test("Favoris : action favorites_list, refus sans consentement conservé", async () => {
+// #235, #320 : lecture des favoris sans argument ni autorisation à part.
+Deno.test("Favoris : action favorites_list, résumé transmis à l'agent", async () => {
   const seen: { action: string; args: unknown }[] = [];
   const http: typeof fetch = (_input, init) => {
     const body = JSON.parse(String(init?.body));
@@ -109,10 +109,7 @@ Deno.test("Favoris : action favorites_list, refus sans consentement conservé", 
     return Promise.resolve(
       body.p_action === "calendars_list"
         ? Response.json({ calendars: [] })
-        : Response.json({
-          message: "favorites_access_denied",
-          code: "42501",
-        }, { status: 403 }),
+        : Response.json({ favorites: [{ id: "f1", name: "Raclette" }] }),
     );
   };
   const r = await handleMcp(
@@ -126,10 +123,9 @@ Deno.test("Favoris : action favorites_list, refus sans consentement conservé", 
     http,
   );
   const data = await r.json();
-  assertEquals(data.result.isError, true);
   assertEquals(
-    JSON.parse(data.result.content[0].text).error,
-    "favorites_access_denied",
+    JSON.parse(data.result.content[0].text).favorites[0].name,
+    "Raclette",
   );
   assertEquals(seen, [
     { action: "calendars_list", args: {} },

@@ -28,7 +28,13 @@ nonisolated struct MenuImage: Codable, Equatable, Hashable {
   @ObservationIgnored private var prefetch: Task<Void, Never>?
   @ObservationIgnored private var allowedHashes: Set<String>?
 
-  private var root: URL { URL.applicationSupportDirectory.appending(path: "menu-images", directoryHint: .isDirectory) }
+  @ObservationIgnored private let root: URL
+
+  /// `root` : dossier propre à un test.
+  init(root: URL = .applicationSupportDirectory.appending(path: "menu-images", directoryHint: .isDirectory)) {
+    self.root = root
+  }
+
   private var directory: URL? { account.map { root.appending(path: $0.uuidString, directoryHint: .isDirectory) } }
 
   func activate(account: UUID, gateway: any RemoteGateway) {
@@ -78,10 +84,11 @@ nonisolated struct MenuImage: Codable, Equatable, Hashable {
   /// Après une synchronisation réussie, les recettes encore accessibles déterminent les fichiers conservés.
   func reconcile(account id: UUID, defaults: UserDefaults = .standard) {
     guard account == id, let directory else { return }
-    let entries =
+    let snapshot =
       defaults.data(forKey: "menus.cache." + id.uuidString)
-      .flatMap { try? JSONDecoder().decode(MenuSnapshot.self, from: $0) }?.entries ?? []
-    var recipes = entries.map(\.recipe)
+      .flatMap { try? JSONDecoder().decode(MenuSnapshot.self, from: $0) } ?? MenuSnapshot()
+    // Un favori (#235) garde ses photos même si son plat a quitté le calendrier.
+    var recipes = snapshot.entries.map(\.recipe) + snapshot.favorites.map(\.recipe)
     let prefix = ListRecipesStore.prefix + id.uuidString.lowercased() + "."
     for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
       if let data = defaults.data(forKey: key), let list = try? JSONDecoder().decode(ListRecipes.self, from: data) {

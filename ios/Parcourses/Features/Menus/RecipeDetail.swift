@@ -25,6 +25,10 @@ struct RecipeDetail: View {
   var upNext: MenuEntry? = nil
   /// Bouton principal de la fin de recette : « Retour au menu » depuis l'écran Menus, « Retour à l'accueil » sinon.
   var backTitle = "Retour au menu"
+  /// Cœur de la recette (#235), en cuisine seulement ; `nil` : pas de favori possible (sans compte e-mail).
+  var favorite: RecipeFavoriteControl? = nil
+  /// Mise en veille à la fermeture : rendue, sauf si l'écran du dessous (les courses, #235) garde l'écran allumé.
+  var keepsScreenOnAfter: () -> Bool = { false }
   var onOpen: ((MenuEntry) -> Void)? = nil
 
   @Environment(\.dismiss) private var dismiss
@@ -39,6 +43,12 @@ struct RecipeDetail: View {
   /// Notifications refusées : dit sous chaque minuteur en cours (#229).
   @State private var alertsOff = false
   @State private var enlargedIngredient: Int?
+  /// Favori en cours d'ajout ou de retrait (#235).
+  @State private var favoriteBusy = false
+  @State private var favoriteFailed = false
+  @State private var favoriteOutcome = RecipeFavoriteOutcome.done
+  /// Copie ouverte depuis « Favoris » : son retrait la supprime, après confirmation.
+  @State private var confirmsCopyRemoval = false
 
   /// Durée du bandeau « Coches effacées · Annuler ».
   static let undoDelay: Duration = .seconds(5)
@@ -46,7 +56,8 @@ struct RecipeDetail: View {
   init(
     entry: MenuEntry, mode: RecipeDetailMode, store: RecipeProgressStore?, highlighted: Set<Int> = [],
     header: AnyView? = nil, upNext: MenuEntry? = nil, backTitle: String = "Retour au menu",
-    onOpen: ((MenuEntry) -> Void)? = nil
+    favorite: RecipeFavoriteControl? = nil, onOpen: ((MenuEntry) -> Void)? = nil,
+    keepsScreenOnAfter: @escaping () -> Bool = { false }
   ) {
     self.entry = entry
     self.mode = mode
@@ -56,6 +67,8 @@ struct RecipeDetail: View {
     _detent = State(initialValue: mode == .cooking ? .large : .medium)
     self.upNext = upNext
     self.backTitle = backTitle
+    self.favorite = favorite
+    self.keepsScreenOnAfter = keepsScreenOnAfter
     self.onOpen = onOpen
     _progress = State(
       initialValue: store?.progress(for: entry) ?? RecipeProgress(entryId: entry.id, revision: entry.currentRevision))
@@ -134,7 +147,11 @@ struct RecipeDetail: View {
               label: "Étapes, \(progress.checkedSteps.count) sur \(steps.count) faites",
               done: progress.checkedSteps.count, total: steps.count)
           }
-          if cooking && finished { finishedCard.id(Self.finishedId) }
+          if cooking && finished {
+            finishedCard.id(Self.finishedId)
+          } else if cooking {
+            resetSection
+          }
         }
         .modifier(KitchenListStyle(enabled: cooking))
         .accessibilityIdentifier("recipeDetail")
@@ -157,18 +174,11 @@ struct RecipeDetail: View {
         ToolbarItem(placement: .cancellationAction) {
           Button("Fermer") { dismiss() }.accessibilityIdentifier("closeRecipe")
         }
-        if cooking {
+        // Le cœur seul à droite (#235, maquette 182) : avec un second bouton, le nom du plat était rogné. « Recommencer »
+        // a quitté le menu « … » pour la fin des étapes.
+        if cooking, let favorite {
           ToolbarItem(placement: .primaryAction) {
-            Menu {
-              Section("Coches sur ce téléphone seulement") {
-                Button("Recommencer", systemImage: "arrow.counterclockwise", action: reset)
-                  .disabled(progress.isEmpty)
-                  .accessibilityIdentifier("recipe.reset")
-              }
-            } label: {
-              Image(systemName: "ellipsis.circle").accessibilityLabel("Actions de la recette")
-            }
-            .accessibilityIdentifier("recipe.actions")
+            RecipeFavoriteButton(isFavorite: favorite.isFavorite, busy: favoriteBusy) { requestFavoriteToggle() }
           }
         }
       }
@@ -182,6 +192,17 @@ struct RecipeDetail: View {
         guard undo != nil else { return }
         try? await Task.sleep(for: Self.undoDelay)
         if !Task.isCancelled { undo = nil }
+      }
+      .confirmationDialog("Retirer des favoris ?", isPresented: $confirmsCopyRemoval, titleVisibility: .visible) {
+        Button("Retirer des favoris", role: .destructive) { toggleFavorite() }
+        Button("Annuler", role: .cancel) {}
+      } message: {
+        Text("La recette enregistrée dans vos favoris sera supprimée.")
+      }
+      .alert(favoriteOutcome.alertTitle, isPresented: $favoriteFailed) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(favoriteOutcome.alertMessage)
       }
     }
     .sheet(
@@ -201,7 +222,7 @@ struct RecipeDetail: View {
       if !cooking && typeSize.isAccessibilitySize { detent = .large }
       applyScreenAlwaysOn()
     }
-    .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    .onDisappear { UIApplication.shared.isIdleTimerDisabled = keepsScreenOnAfter() }
     .onChange(of: scenePhase) { _, _ in applyScreenAlwaysOn() }
     // Relu au retour dans l'app : après la demande du système ou un passage par les réglages.
     .task(id: scenePhase) {
@@ -215,6 +236,7 @@ struct RecipeDetail: View {
     .onChange(of: finished) { _, done in
       applyScreenAlwaysOn()
       if done && cooking { AccessibilityNotification.Announcement("Recette terminée").post() }
+      updateFavoriteReminder(finished: done)
     }
   }
 
@@ -428,6 +450,25 @@ struct RecipeDetail: View {
       .accessibilityHidden(true)
   }
 
+  /// Recommencer en cours de recette (#235, il était seul dans le menu « … ») ; terminée, la carte de fin a son
+  /// propre bouton. Toujours présente en cuisine, désactivée sans coche : insérée à la première coche, la section était
+  /// signalée « texte rogné » par l'audit.
+  private var resetSection: some View {
+    Section {
+      Button(action: reset) {
+        Text("Recommencer").frame(maxWidth: .infinity)
+      }
+      .kitchenButton(.tonal)
+      .disabled(progress.isEmpty)
+      .accessibilityHint("Efface les coches de cette recette sur ce téléphone")
+      .accessibilityIdentifier("recipe.reset")
+    } footer: {
+      Text("Coches sur ce téléphone seulement.").fixedSize(horizontal: false, vertical: true)
+    }
+    .kitchenListRow(background: .clear)
+    .listRowSeparator(.hidden)
+  }
+
   /// Fin de recette : bilan, plat suivant, « Retour au menu » (ou « Retour à l'accueil »), « Recommencer ».
   private var finishedCard: some View {
     Section {
@@ -453,6 +494,7 @@ struct RecipeDetail: View {
           .accessibilityHint("Ouvre cette recette")
           .accessibilityIdentifier("recipe.upNext")
         }
+        if let favorite { finishedFavorite(favorite) }
         Button {
           dismiss()
         } label: {
@@ -468,6 +510,31 @@ struct RecipeDetail: View {
       }
       .kitchenListRow(background: .clear)
       .listRowSeparator(.hidden)
+    }
+  }
+
+  /// Fin de recette (#235) : « C'était bon ? » ajoute aux favoris ; une fois ajoutée, un simple état, pour qu'aucun
+  /// appui ne retire la recette par mégarde (le cœur de la barre reste l'action).
+  @ViewBuilder
+  private func finishedFavorite(_ favorite: RecipeFavoriteControl) -> some View {
+    if favorite.isFavorite {
+      Label("Dans vos favoris", systemImage: "heart.fill")
+        .font(Kitchen.Font.meta)
+        .foregroundStyle(Kitchen.ink)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("recipe.finished.favorite")
+    } else {
+      Button(action: requestFavoriteToggle) {
+        Label("C’était bon ? Ajouter aux favoris", systemImage: "heart")
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity)
+      }
+      .kitchenButton(.tonal)
+      .disabled(favoriteBusy)
+      .accessibilityHint("Ajoute la recette aux favoris")
+      .accessibilityIdentifier("recipe.finished.favorite")
     }
   }
 
@@ -536,6 +603,40 @@ struct RecipeDetail: View {
     previousChecks.stepTimers = nil
     undo = previousChecks
     AccessibilityNotification.Announcement("Coches effacées").post()
+  }
+
+  /// Retirer la copie ouverte depuis « Favoris » la supprime : confirmation d'abord.
+  private func requestFavoriteToggle() {
+    guard let favorite, !favoriteBusy else { return }
+    if favorite.isCopy && favorite.isFavorite {
+      confirmsCopyRemoval = true
+    } else {
+      toggleFavorite()
+    }
+  }
+
+  /// Rappel après la recette (#235) : programmé quand la dernière étape est cochée, retiré si la préparation reprend.
+  private func updateFavoriteReminder(finished: Bool) {
+    guard cooking, store != nil else { return }
+    if finished {
+      guard let favorite, !favorite.isFavorite, let accountId = favorite.accountId else { return }
+      let entry = entry
+      Task { await RecipeFavoriteReminders.schedule(entry: entry, accountId: accountId) }
+    } else {
+      RecipeFavoriteReminders.cancel(entryId: entry.id)
+    }
+  }
+
+  private func toggleFavorite() {
+    guard let favorite, !favoriteBusy else { return }
+    favoriteBusy = true
+    Task {
+      let outcome = await favorite.toggle()
+      favoriteBusy = false
+      guard outcome != .done else { return }
+      favoriteOutcome = outcome
+      favoriteFailed = true
+    }
   }
 
   private func toggleStep(_ index: Int) {

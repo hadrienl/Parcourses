@@ -1,0 +1,98 @@
+# #235 — Recettes favorites dans les apps
+
+Conception validée dans l'issue #235 (révision du 19/12/2026). Ce document fixe ce que l'app iOS fait, pour qu'Android
+fasse de même. Le contrat serveur est dans `docs/weekly-menus.md`, les photos dans `docs/menu-images.md`.
+
+## Données
+
+- `snapshot` renvoie `favorites` : les copies du compte, tous calendriers confondus, de la plus récente à la plus
+  ancienne. Chaque plat du calendrier porte `favorite_id` quand sa recette est en favori.
+- Un cache antérieur (sans `favorites`) reste lisible : la liste est vide.
+- La copie est ouverte comme un plat (`MenuFavorite.menuEntry`) : son identifiant est celui du favori, sans
+  calendrier (UUID nul), révision 0. Ses coches lui sont propres.
+
+## Cœur
+
+- En haut de la recette et de la cuisine : cœur vide « Pas dans les favoris », plein « Dans les favoris ». C'est le
+  seul bouton à droite de la barre : avec un second, le nom du plat était rogné (audit iOS). « Recommencer », qui
+  était seul dans le menu « … », passe en fin d'étapes, en cours de recette (`recipe.reset`) : section toujours
+  présente, bouton désactivé sans coche. Terminée, la carte de fin garde le sien.
+- Sur un plat du calendrier : `favorite_add {entry_id, expected_revision}`, ou `favorite_remove {favorite_id}`.
+- Sur la copie, le retrait demande confirmation (« Retirer des favoris ? »), puis la feuille se ferme : la copie
+  n'existe plus.
+- Carte de fin de recette : bouton « C'était bon ? Ajouter aux favoris ». Une fois la recette en favori, la ligne
+  « Dans vos favoris » est un simple état : seul le cœur de la barre retire.
+- Échec : alerte « Favori non enregistré », puis l'instantané est relu, pour qu'un nouvel essai parte de la révision
+  du serveur. Un retrait échoué est titré « Favori non retiré ». Refus `favorite_limit` du serveur : « Vous avez atteint 200 favoris. Retirez-en un pour en ajouter un
+  autre. »
+
+## Carnet
+
+- Puces sur trois rangées : « Favoris · n » et « Toutes », « Cette semaine · n » et « Prêtes », « Déjà cuisinées ».
+- « Favoris » est choisi d'office, même vide. L'état vide explique le cœur et propose « Voir toutes les recettes ».
+- Une carte par favori, même pour deux variantes de même nom : vignette, cœur plein, nom, « 35 min · 4 parts »,
+  trois premiers ingrédients. VoiceOver lit « Nom, 35 min · 4 parts, avec … ».
+- La recherche parcourt les favoris puis les recettes des menus, en deux groupes titrés (« Favoris »,
+  « Recettes des menus »).
+
+## Agents
+
+- Création d'un jeton personnel : interrupteur « Lire mes recettes favorites », décoché, envoyé en
+  `read_favorites` à `token_create`.
+- Liste des agents : même interrupteur par agent qui a encore un calendrier, envoyé à `agent_favorites_set`. Le
+  choix s'affiche tout de suite ; en cas d'échec, l'interrupteur revient en arrière avec une alerte. VoiceOver lit le
+  nom de l'agent avec l'interrupteur.
+
+- Approbation d'une connexion (#158, lot 2) : même case, décochée. Cochée, l'accès est enregistré après
+  l'approbation par `agent_favorites_set`, pour le `client_id` rendu par la décision (`oauth-pairing`). Échec, ou
+  identifiant absent : la connexion reste valable et l'écran renvoie à « Agents autorisés ». Laissée décochée pour un
+  agent qui lit déjà les favoris, elle ne retire rien, et le texte de la case le dit.
+
+## Rappel après une recette
+
+- Quand la dernière étape est cochée sur cet appareil, une notification locale est prévue une heure plus tard :
+  « C'était bon ? » / « Ajoutez « Nom » à vos favoris si elle vous a plu. ». Sans son : il tombe souvent en soirée.
+- Un seul par plat (`recipe-favorite.<entryId>`). Aucun si le plat est déjà en favori, pour une copie, ou si le
+  réglage est coupé.
+- Retiré à l'ajout aux favoris, quand la préparation reprend (une étape décochée), quand le réglage est coupé, à la
+  sortie du compte (purge locale), et à chaque instantané où le plat porte `favorite_id` (recette mise en favori
+  depuis un autre plat, un autre appareil ou un agent). Une annulation pendant la programmation l'emporte.
+- Réglage « Rappel après une recette », Compte → Réglages, actif par défaut, propre à l'appareil
+  (`recipeFavoriteReminder.enabled`).
+- L'autorisation du système est demandée à ce moment-là si elle n'a jamais été posée. Après un refus, rien n'est
+  redemandé.
+
+## Ouverture depuis une notification
+
+Contrat commun aux rappels de #235, aux minuteurs d'étape (#243) et aux rappels de veille (#230). Les données de la
+notification portent, sous `destination` :
+
+| Clé | Type | |
+| --- | --- | --- |
+| `kind` | `"recipe"` | seule valeur lue pour l'instant |
+| `accountId` | UUID | compte qui a programmé la notification |
+| `calendarId` | UUID, facultatif | |
+| `entryId` | UUID, facultatif | plat du calendrier |
+| `favoriteId` | UUID, facultatif | copie ; `entryId` ou `favoriteId` est requis |
+| `revision` | entier, facultatif | révision du plat à la programmation |
+| `source` | texte | `favorite_reminder`, `step_timer`, `start_reminder` |
+| `stepIndex` | entier ≥ 0, facultatif | étape à montrer, base zéro, si la révision n'a pas changé |
+
+À l'appui sur la notification (action par défaut seulement) :
+
+1. La destination est gardée en attente, que l'app soit lancée à froid ou déjà ouverte. Elle n'est lue qu'une fois.
+2. Elle attend que rien ne bloque : ni choix du magasin, ni opération de compte, ni alerte sans réponse, ni feuille
+   non fermable, ni jeton d'agent affiché, ni saisie non envoyée (invitation à une liste ou à un
+   calendrier, connexion, article dicté ou modifié, approbation d'un agent). Limite : le
+   formulaire de création d'un jeton, pas encore envoyé, n'est pas retenu. Les menus sont relus d'abord.
+   Le serveur a 3 s pour répondre ; ensuite, la recette gardée sur l'appareil s'ouvre. Après une attente, les menus
+   sont relus.
+3. Autre compte, plat retiré ou accès perdu : onglet Menus, alerte « Recette indisponible ». Recette absente de
+   l'appareil et serveur sans réponse : alerte « Recette pas encore chargée », jamais « indisponible ».
+4. La recette visée est déjà ouverte : son onglet est montré, sans la rouvrir. Une autre feuille est ouverte
+   (recette, compte, partage, agents) : elle se ferme d'abord.
+5. Plat présent : son calendrier devient le calendrier choisi, puis son jour s'ouvre dans Menus, et sa recette
+   par-dessus (comme « Cuisiner » depuis l'accueil). Favori présent : onglet Recettes, copie ouverte.
+6. Courses en cours (décision du 21/12/2026) : la recette, ou l'alerte, s'ouvre par-dessus le mode courses, sans
+   l'arrêter ni changer d'onglet. La fermer ramène aux courses. Elle se ferme d'elle-même si la visite expire ou si la
+   liste est retirée.

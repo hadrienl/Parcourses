@@ -13,12 +13,12 @@
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <!-- Charte de la page d'accueil (couleurs, typographie, en-tête, pied de page) puis les styles propres à cette page. -->
   <link rel="stylesheet" href="/landing.css">
-  <link rel="stylesheet" href="/oauth/oauth.css?v=269-1">
+  <link rel="stylesheet" href="/oauth/oauth.css?v=320-1">
   <script src="/oauth/config.js" defer></script>
   <script src="/oauth/flow.js?v=158-1" defer></script>
   <script src="/oauth/qrcode.js?v=2.0.4" defer></script>
-  <script src="/oauth/pairing.js?v=158-2" defer></script>
-  <script src="/oauth/oauth.js?v=269-1" defer></script>
+  <script src="/oauth/pairing.js?v=305-1" defer></script>
+  <script src="/oauth/oauth.js?v=320-1" defer></script>
 </head>
 <body class="oauth">
   <a class="skip" href="#contenu">Aller au contenu</a>
@@ -94,16 +94,11 @@
             <p class="hint" id="calendars-hint">Cochez les calendriers accessibles, en lecture seule par défaut. Choisissez « Lecture et écriture » pour que l’assistant puisse aussi ajouter, modifier et supprimer des menus. Vos listes de courses et le reste de votre compte restent hors de cet accès.</p>
             <div id="calendars"></div>
           </fieldset>
-
-          <fieldset class="calendars favorites">
-            <legend>Recettes favorites</legend>
-            <p class="hint" id="favorites-hint">Facultatif, non coché par défaut. L’assistant pourra lire vos recettes favorites privées pour vous les proposer, tant qu’il garde l’accès à au moins un calendrier. Il ne pourra ni les modifier ni les retirer.</p>
-            <div class="calendar"><label><input id="read-favorites" type="checkbox" aria-describedby="favorites-hint"> Lire mes recettes favorites</label></div>
-          </fieldset>
+          <p class="hint" id="favorites-note">Dans tous les cas, l’assistant pourra lire toutes vos recettes favorites, sans les modifier.</p>
 
           <p id="consent-error" class="alert" role="alert" hidden></p>
           <div class="actions">
-            <button id="approve" class="btn primary" type="button">Autoriser les calendriers sélectionnés</button>
+            <button id="approve" class="btn primary" type="button" aria-describedby="favorites-note">Autoriser les calendriers sélectionnés</button>
             <button id="deny" class="btn secondary" type="button">Refuser</button>
           </div>
           <p id="scopes" class="hint"></p>

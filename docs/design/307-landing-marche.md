@@ -17,7 +17,7 @@ fausse.
 
 ## Inventaire
 
-Code lu dans `main` (`98bec191`) et, pour les favoris, dans la branche de la PR #301.
+Code lu dans `main` (`98bec191`) et, pour les favoris, dans `main` (#301).
 
 | Fonctionnalité | iOS | Android | Source | Sur la page |
 | --- | --- | --- | --- | --- |
@@ -30,8 +30,8 @@ Code lu dans `main` (`98bec191`) et, pour les favoris, dans la branche de la PR 
 | Dictée, dans la liste et en courses | iOS 26 et plus | oui | #300, #303 | présent, limite iOS dite |
 | Assistant relié aux menus | oui | oui | #165, #283 | présent |
 | Approuver la connexion depuis l'app (QR, code court) | oui | oui | #293 (`Pairing.swift`, `PairingDialog.kt`) | présent |
-| Photos de recette fournies par l'assistant | oui | **non** | `MenuImageView.swift` ; rien côté Android, `SYNC.md` du 19 décembre | présent, sans mention de plateforme |
-| Recettes favorites, lues par tout assistant connecté (#320) | PR #301, pas fusionnée | **non** | branche `feat/235-favoris-ios` | présent, sans mention de plateforme |
+| Photos de recette fournies par l'assistant | oui | oui | `MenuImageView.swift` ; Android : #310 | présent, sans mention de plateforme |
+| Recettes favorites, lues par tout assistant connecté (#320) | oui | **pas dans `main`** au 22 décembre 2026 (#235) | #301 | présent, sans mention de plateforme |
 
 Décision de l'utilisateur (22 décembre 2026) : photos et favoris seront aussi sur Android à la release, la page ne les limite
 pas à l'iPhone.
@@ -69,7 +69,7 @@ application grand public accepte notre serveur. Pages consultées le 22 décembr
   `/oauth/` accepte tout retour en `https` (`isAllowedRedirect`, `site/oauth/flow.js`), sans liste fermée.
 - Point à surveiller : `menus-mcp` refuse (403) un en-tête `Origin` autre que Claude ou Parcourses. Sans effet si Grok appelle
   depuis ses serveurs sans cet en-tête ; l'essai le dira.
-- Dans l'app, Grok passe par « Autre agent » : il n'a pas d'entrée à son nom.
+- Dans l'app, Grok a son entrée dans « Connecter un agent » (#313).
 
 Gemini est à revoir quand Google ouvrira les apps personnalisées à la France et au français.
 
@@ -82,16 +82,18 @@ Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou 
 - [ ] La version avec les nouveautés est **acceptée par Apple et par Google**, prête à sortir : la page est fusionnée juste
       avant, et une revue refusée la rendrait fausse.
 - [ ] Les Menus sont visibles dans cette version : #179 (les cacher derrière un interrupteur) est abandonné ou désactivé.
-- [ ] La PR #301 (favoris iOS) est fusionnée et dans le build.
+- [ ] Les favoris iOS sont dans le build. Fusionnés dans `main` le 22 décembre 2026 (#301). Vérifier que l'interrupteur
+      « Lire mes recettes favorites » y est bien remplacé par une phrase d'information (#320).
 - [ ] Les **photos de recettes (#182)** sont dans le build Android. Fusionnées dans `main` le 22 décembre 2026 (#310).
-- [ ] Les **recettes favorites (#235) sont livrées sur Android** et dans le build : rien n'existe au 22 décembre 2026. La
+- [ ] Les **recettes favorites (#235) sont livrées sur Android** et dans le build : pas dans `main` au 22 décembre 2026. La
       page et la politique supposent le cœur, sans interrupteur à part pour l'assistant (#320).
 - [ ] La dictée marche sur un vrai iPhone (iOS 26 et plus) et un vrai Android, en français.
 
 **Serveur hébergé** (action de l'utilisateur, jamais d'un agent)
 
-- [ ] Approbation depuis l'app : migration `20261220100001`, fonction `oauth-pairing`, secret `OAUTH_PAIRING_SECRET`.
-- [ ] Favoris : migrations `20261220140001` et `20261222120001` (#320, politique et page `/oauth/` publiées ensemble, juste avant ou en même temps), et version de `oauth-pairing` de la PR #301.
+- [x] Approbation depuis l'app : `oauth-pairing` répond en production (22 décembre 2026).
+- [x] Favoris : migration `20261222120001` appliquée, `menus-mcp` à jour, politique et page `/oauth/` en ligne
+      (22 décembre 2026, #321, #322, #324).
 - [ ] Photos de recette : serveur de #288 (fonction `menu-images`, bucket privé, secrets de `docs/menu-images.md`).
 - [ ] Le balayage des photos tourne : sans `menu_images_url` et `menu_images_secret` dans Vault, aucune photo n'est
       effacée et la politique devient fausse.
@@ -106,12 +108,16 @@ Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou 
 **Textes**
 
 - [ ] Les offres ChatGPT acceptées et l'ouverture de Grok à tous n'ont pas changé depuis le 22 décembre 2026.
-- [ ] L'éditeur a relu `/confidentialite/` : dictée Android, assistants cités (dont xAI), **recettes favorites, photos de
-      recettes, accord dans l'app et jetons**, complétés le 22 décembre 2026. Mettre sa date au jour de la publication.
-- [ ] L'éditeur a relu `/supprimer-mes-donnees/`, complétée le 22 décembre 2026 : menus, favoris, photos, accès et jetons
-      des assistants, ce qui reste, suppression partielle.
-- [ ] Signalements : effacés au bout d'un an (#315), et les deux pages le disent. Migration `20261222100001` appliquée avant
-      la publication.
+- [ ] **BLOQUANT : compléter `/confidentialite/`.** Ni la CI ni `check-site.ts` ne voient cet oubli, et le lien
+      `/confidentialite/#photos` de `/supprimer-mes-donnees/` ne mène nulle part sans cela. La branche garde la politique en ligne (`main`, #324), qui ne parle pas encore de la
+      copie des favoris, des photos de recettes, de l'accord dans l'app et des jetons, de la dictée Android, de xAI, ni des
+      signalements gardés un an. Le texte complet est dans le commit `4aeee6e6` :
+      `git checkout 4aeee6e6 -- site/confidentialite/index.html`, puis retirer « à valider par l'éditeur » du commentaire.
+      Les corrections de #324 y sont déjà. Reporter à la main ce que `main` a changé depuis :
+      `git diff 7a02ad3a origin/main -- site/confidentialite/index.html`.
+- [ ] Mettre la date de `/confidentialite/` (« Version du … ») au jour de la publication.
+- [ ] Signalements : effacés au bout d'un an (#315). `/supprimer-mes-donnees/` le dit déjà ; `/confidentialite/` le dira avec
+      le texte complet. Migration `20261222100001` appliquée avant la publication.
 - [ ] Déclarer « Photos » par prudence (choix retenu, modifiable) : Play Console avec `docs/play-data-safety.md` §5.9,
       App Store Connect avec `docs/app-store-privacy.md`. Ajouter avant le type au manifeste iOS et à son test.
 - [ ] Les fiches des stores en ligne ne disent plus « d'abord dans le Gers » et présentent les nouveautés.

@@ -43,7 +43,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * « Agents autorisés » (#158, lot 1) : connecter un agent (Claude, Codex, ChatGPT, autre), puis les agents connectés,
+ * « Agents autorisés » (#158, lot 1) : connecter un agent (Claude, Grok, ChatGPT, autre), puis les agents connectés,
  * révocables. Même structure que la feuille d'iOS (`AgentsSheet`) : la marche à suivre d'un agent remplace la liste,
  * « Retour » (ou le geste retour) y ramène.
  */
@@ -180,18 +180,14 @@ private fun AgentSteps(
             )
         }
 
-        AgentClient.Codex -> {
-            AgentHeading("Avec un jeton (recommandé)")
-            TokenLink("Créer un jeton", createToken)
-            AgentHeading("Avec le navigateur")
-            val command = AgentConnection.codexCommand(endpoint)
-            Text("Dans un terminal, sur la machine où tourne Codex (CLI, app ou extension) :")
-            Code(command, TAG_AGENTS_CODEX_COMMAND)
-            CopyButton("Copier la commande", command, "Commande copiée", TAG_AGENTS_CODEX_COPY)
-            ShareButton("Partager la commande", command)
+        AgentClient.Grok -> {
+            Text(
+                "Sur grok.com/connectors : « New Connector », puis « Custom ». Collez l’adresse ci-dessous, puis " +
+                    "connectez-vous à Parcourses et choisissez vos calendriers.",
+            )
+            Address(endpoint)
             AgentNote(
-                "Votre navigateur s’ouvre : choisissez vos calendriers dans les 5 minutes. Si le navigateur " +
-                    "est sur une autre machine, lancez ensuite « codex mcp login parcourses --no-browser ».",
+                "Grok Business ou Enterprise : un administrateur de l’équipe doit d’abord ajouter le connecteur.",
             )
         }
 
@@ -239,7 +235,7 @@ internal fun AgentNote(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall)
 }
 
-/** Commande ou adresse : chasse fixe, sélectionnable, coupée sur plusieurs lignes en grand texte. */
+/** Adresse : chasse fixe, sélectionnable, coupée sur plusieurs lignes en grand texte. */
 @Composable
 private fun Code(
     text: String,
@@ -257,7 +253,7 @@ private fun Address(endpoint: String) {
 }
 
 /**
- * Copie dans le presse-papiers, sans marque « sensible » : ni lien ni commande ne portent de secret. La confirmation
+ * Copie dans le presse-papiers, sans marque « sensible » : ni lien ni adresse ne portent de secret. La confirmation
  * s'affiche aussi sur Android 13+, où le système en montre déjà une, pour rester identique à iOS.
  */
 @Composable
@@ -328,6 +324,4 @@ private fun Context.openLink(url: String) {
 internal const val TAG_AGENTS_ENDPOINT = "menusAgentsEndpoint"
 internal const val TAG_AGENTS_ENDPOINT_COPY = "agentsEndpointCopy"
 internal const val TAG_AGENTS_CLAUDE_OPEN = "agentsClaudeOpen"
-internal const val TAG_AGENTS_CODEX_COMMAND = "agentsCodexCommand"
-internal const val TAG_AGENTS_CODEX_COPY = "agentsCodexCopy"
 internal const val TAG_AGENTS_COPIED = "agentsCopied"

@@ -75,11 +75,41 @@ nonisolated struct MenuEntry: Codable, Identifiable {
   var revision: Int? = nil
   /// Revision qui vaut pour les coches de la recette (#184).
   var currentRevision: Int { revision ?? 0 }
+  /// Favori dont le contenu est celui de ce repas (#235), calculé par le serveur sur la recette entière.
+  var favoriteId: UUID? = nil
   enum CodingKeys: String, CodingKey {
     case id, date, position, servings, recipe, ready, revision
     case calendarId = "calendar_id"
     case shoppingOutdated = "shopping_outdated"
+    case favoriteId = "favorite_id"
   }
+}
+/// Recette favorite (#235) : copie privée et immuable d'une recette, avec son propre identifiant, indépendante du
+/// calendrier et du repas d'origine.
+nonisolated struct MenuFavorite: Codable, Identifiable, Equatable {
+  /// Favoris par compte au plus (`favorite_limit` du serveur).
+  static let limit = 200
+  /// Refus du serveur au-delà de `limit`.
+  static let limitCode = "favorite_limit"
+  let id: UUID
+  let recipe: MenuRecipe
+  let servings: Double?
+  let createdAt: String
+  enum CodingKeys: String, CodingKey {
+    case id, recipe, servings
+    case createdAt = "created_at"
+  }
+
+  /// Le favori présenté comme un plat, pour la recette en cuisine : identifiant du favori (ses coches lui sont
+  /// propres), aucun calendrier, révision 0.
+  var menuEntry: MenuEntry {
+    MenuEntry(
+      id: id, calendarId: Self.noCalendar, date: String(createdAt.prefix(10)), position: 0, servings: servings,
+      recipe: recipe, ready: false, shoppingOutdated: false, revision: 0, favoriteId: id)
+  }
+
+  /// Calendrier d'un favori ouvert en cuisine : aucun.
+  static let noCalendar = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 }
 nonisolated struct MenuBatch: Codable, Identifiable {
   let id: UUID
@@ -107,6 +137,46 @@ nonisolated struct MenuSnapshot: Codable {
   var entries: [MenuEntry] = []
   var batches: [MenuBatch] = []
   var invitations: [MenuInvitation] = []
+  /// Recettes favorites du compte (#235), de la plus récente à la plus ancienne.
+  var favorites: [MenuFavorite] = []
+
+  init(
+    calendars: [MenuCalendar] = [], entries: [MenuEntry] = [], batches: [MenuBatch] = [],
+    invitations: [MenuInvitation] = [], favorites: [MenuFavorite] = []
+  ) {
+    self.calendars = calendars
+    self.entries = entries
+    self.batches = batches
+    self.invitations = invitations
+    self.favorites = favorites
+  }
+
+  /// Un cache antérieur à #235 n'a pas de favoris : il reste lisible.
+  init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    calendars = try container.decode([MenuCalendar].self, forKey: .calendars)
+    entries = try container.decode([MenuEntry].self, forKey: .entries)
+    batches = try container.decode([MenuBatch].self, forKey: .batches)
+    invitations = try container.decode([MenuInvitation].self, forKey: .invitations)
+    favorites = try container.decodeIfPresent([MenuFavorite].self, forKey: .favorites) ?? []
+  }
+
+  /// Ajout confirmé par le serveur : cœur plein sur les plats de même recette, copie en tête des favoris.
+  mutating func addFavorite(_ id: UUID, from entry: MenuEntry, createdAt: String = Date.now.formatted(.iso8601)) {
+    for index in entries.indices where entries[index].recipe == entry.recipe { entries[index].favoriteId = id }
+    guard favorite(id) == nil else { return }
+    favorites.insert(
+      MenuFavorite(id: id, recipe: entry.recipe, servings: entry.servings, createdAt: createdAt), at: 0)
+  }
+
+  /// Retrait confirmé par le serveur.
+  mutating func removeFavorite(_ id: UUID) {
+    for index in entries.indices where entries[index].favoriteId == id { entries[index].favoriteId = nil }
+    favorites.removeAll { $0.id == id }
+  }
+
+  /// Favori par son identifiant.
+  func favorite(_ id: UUID) -> MenuFavorite? { favorites.first { $0.id == id } }
 }
 
 @MainActor @Observable final class MenusModel {
@@ -121,19 +191,70 @@ nonisolated struct MenuSnapshot: Codable {
   var stoppedTimers: [RecipeStoppedTimer] = []
   private let gateway: (any RemoteGateway)?
   private var account: UUID?
+  /// Compte dont l'instantané est affiché (cache compris).
+  var accountId: UUID? { account }
   private let prepareList: @MainActor (UUID) async -> Bool
-  init(gateway: (any RemoteGateway)?, prepareList: @escaping @MainActor (UUID) async -> Bool = { _ in true }) {
+  @ObservationIgnored private let defaults: UserDefaults
+  init(
+    gateway: (any RemoteGateway)?, defaults: UserDefaults = .standard,
+    prepareList: @escaping @MainActor (UUID) async -> Bool = { _ in true }
+  ) {
     self.gateway = gateway
+    self.defaults = defaults
     self.prepareList = prepareList
   }
   var calendar: MenuCalendar? { snapshot.calendars.first { $0.id == selected } }
   var canWrite: Bool { calendar?.role == "owner" || calendar?.role == "editor" }
   /// Coches des recettes du compte (#184), sur l'appareil seulement.
-  var progressStore: RecipeProgressStore? { account.map { RecipeProgressStore(accountId: $0) } }
+  var progressStore: RecipeProgressStore? { account.map { RecipeProgressStore(accountId: $0, defaults: defaults) } }
   /// Lecture en cours, partagée : l'accueil, Menus et le carnet lisent le même modèle (#212).
   @ObservationIgnored private var loading: Task<Void, Never>?
   /// Lecture demandée pendant une autre : elle sera refaite une fois, pour ne rien manquer de récent.
   @ObservationIgnored private var reloadRequested = false
+  /// Instantanés reçus du serveur depuis le lancement.
+  @ObservationIgnored private var snapshotsRead = 0
+  /// Plats en favori au dernier instantané lu : leurs rappels sont déjà retirés (#235).
+  @ObservationIgnored private var knownFavorites: Set<UUID> = []
+
+  /// Témoin des données de menus sur l'appareil. Sous le préfixe `menus.`, il part avec elles à la déconnexion ou à la
+  /// suppression du compte (`LocalDataPurge`) : une réponse partie avant l'effacement ne retrouve plus son témoin, et
+  /// rien de l'ancien compte n'est réécrit.
+  private static let purgeMarkerKey = "menus.purge-marker"
+
+  private func purgeMarker() -> String {
+    if let marker = defaults.string(forKey: Self.purgeMarkerKey) { return marker }
+    let marker = UUID().uuidString
+    defaults.set(marker, forKey: Self.purgeMarkerKey)
+    return marker
+  }
+
+  private func wasPurged(since marker: String) -> Bool { defaults.string(forKey: Self.purgeMarkerKey) != marker }
+
+  /// Relit les menus en attendant `limit` au plus ; vrai si le serveur a répondu à temps. Sinon l'instantané gardé sur
+  /// l'appareil est montré, et la lecture continue derrière.
+  func load(within limit: Duration) async -> Bool {
+    let before = snapshotsRead
+    let (first, end) = AsyncStream.makeStream(of: Void.self)
+    // Pas de groupe de tâches : il attendrait la fin de la lecture, partagée et non annulable.
+    let reading = Task {
+      await load()
+      end.finish()
+    }
+    let timeout = Task {
+      try? await Task.sleep(for: limit)
+      end.finish()
+    }
+    for await _ in first {}
+    timeout.cancel()
+    _ = reading
+    if snapshotsRead > before { return true }
+    // À froid, le compte lui-même peut attendre le réseau : celui de la session gardée suffit à lire le cache.
+    let marker = purgeMarker()
+    if account == nil, let id = try? await gateway?.localSessionAccountId(), account == nil, !wasPurged(since: marker) {
+      loadCachedAccount(id)
+    }
+    return false
+  }
 
   /// Lit l'instantané des menus. Les appels simultanés se rejoignent : une seule requête à la fois, et aucune réponse
   /// plus ancienne n'écrase une plus récente.
@@ -160,32 +281,53 @@ nonisolated struct MenuSnapshot: Codable {
       error = "Connectez-vous pour accéder aux menus partagés."
       return
     }
+    let marker = purgeMarker()
     do {
       endpoint = await gateway.menusEndpoint()
       let id = try await gateway.currentAccountId()
+      guard !wasPurged(since: marker) else {
+        reloadRequested = true
+        return
+      }
       loadCachedAccount(id)
       MenuImageCache.shared.activate(account: id, gateway: gateway)
       let data = try await gateway.menusRequest(action: "snapshot", arguments: Data("{}".utf8))
+      // Compte quitté pendant la lecture : sa réponse n'est ni montrée ni gardée, les menus sont relus.
+      guard !wasPurged(since: marker) else {
+        reloadRequested = true
+        return
+      }
       snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: data)
       hasSnapshot = true
-      UserDefaults.standard.set(data, forKey: "menus.cache.\(id)")
+      snapshotsRead += 1
+      defaults.set(data, forKey: "menus.cache.\(id)")
       // Instantané complet reçu : les coches des plats retirés du calendrier ne servent plus.
-      let revisions = Dictionary(snapshot.entries.map { ($0.id, $0.currentRevision) }) { first, _ in first }
+      // Les favoris (#235) gardent aussi leurs coches, sous leur propre identifiant.
+      let cooking = snapshot.entries + snapshot.favorites.map(\.menuEntry)
+      let revisions = Dictionary(cooking.map { ($0.id, $0.currentRevision) }) { first, _ in first }
       // Parts ou date changées : le minuteur d'une étape inchangée continue, les autres sont arrêtés et annoncés.
-      let steps = Dictionary(snapshot.entries.map { ($0.id, $0.recipe.recipeInstructions.map(\.text)) }) { first, _ in
+      let steps = Dictionary(cooking.map { ($0.id, $0.recipe.recipeInstructions.map(\.text)) }) { first, _ in
         first
       }
       announce(
-        RecipeProgressStore(accountId: id).prune(keeping: Set(revisions.keys), revisions: revisions, steps: steps))
+        RecipeProgressStore(accountId: id, defaults: defaults).prune(
+          keeping: Set(revisions.keys), revisions: revisions, steps: steps))
       if !snapshot.calendars.contains(where: { $0.id == selected }) { selected = snapshot.calendars.first?.id }
+      // Recette mise en favori ailleurs (autre plat, autre appareil, agent) : plus de rappel pour ses plats (#235).
+      // Seulement ceux qui viennent de le devenir : la relecture revient toutes les quelques secondes.
+      let favorites = Set(snapshot.entries.filter { $0.favoriteId != nil }.map(\.id))
+      RecipeFavoriteReminders.cancel(entryIds: Array(favorites.subtracting(knownFavorites)))
+      knownFavorites = favorites
       offline = false
-      MenuImageCache.shared.reconcile(account: id)
+      MenuImageCache.shared.reconcile(account: id, defaults: defaults)
       MenuImageCache.shared.update(entries: snapshot.entries)
     } catch {
-      if (error as? RemoteError) == .network, let id = try? await gateway.localSessionAccountId() {
+      if (error as? RemoteError) == .network, let id = try? await gateway.localSessionAccountId(),
+        !wasPurged(since: marker)
+      {
         loadCachedAccount(id)
         MenuImageCache.shared.activate(account: id, gateway: gateway)
-        MenuImageCache.shared.reconcile(account: id)
+        MenuImageCache.shared.reconcile(account: id, defaults: defaults)
       }
       offline = true
       if snapshot.calendars.isEmpty {
@@ -204,7 +346,7 @@ nonisolated struct MenuSnapshot: Codable {
     guard account != id else { return }
     account = id
     stoppedTimers = []
-    let cached = UserDefaults.standard.data(forKey: "menus.cache.\(id)")
+    let cached = defaults.data(forKey: "menus.cache.\(id)")
       .flatMap { try? JSONDecoder().decode(MenuSnapshot.self, from: $0) }
     // Sans cache, rien n'est encore connu de ce compte : ses rappels (#225) attendent la première réponse.
     hasSnapshot = cached != nil
@@ -228,46 +370,109 @@ nonisolated struct MenuSnapshot: Codable {
     } catch { return nil }
   }
 
-  @discardableResult func perform(_ action: String, _ arguments: [String: Any] = [:]) async -> [String: Any]? {
-    guard !busy, let gateway else { return nil }
+  /// `reportsError` faux : l'appelant montre lui-même l'échec (feuille de recette, feuille des agents), le message
+  /// des menus n'est pas touché.
+  @discardableResult func perform(
+    _ action: String, _ arguments: [String: Any] = [:], reportsError: Bool = true
+  ) async -> [String: Any]? {
+    guard !busy, gateway != nil else { return nil }
+    if reportsError { error = nil }
+    do {
+      return try await request(action, arguments)
+    } catch {
+      if reportsError {
+        self.error =
+          error is ListNotReady
+          ? "La liste attend sa synchronisation. Réessayez."
+          : "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
+      }
+      return nil
+    }
+  }
+
+  /// Liste générée par le serveur, pas encore sur l'appareil.
+  private struct ListNotReady: Error {}
+
+  /// Envoie l'action, puis relit les menus. `confirmed` reçoit la réponse du serveur, avant cette relecture et après
+  /// elle si elle échoue : l'écran ne garde pas un état que le serveur vient de changer.
+  private func request(
+    _ action: String, _ arguments: [String: Any], confirmed: ([String: Any]?) -> Void = { _ in }
+  ) async throws -> [String: Any]? {
+    guard !busy, let gateway else { throw RemoteError.unexpected }
     busy = true
-    error = nil
     defer { busy = false }
     var args = arguments
     if let selected { args["calendar_id"] = selected.uuidString }
-    do {
-      let user = try await gateway.currentAccountId()
-      let pendingKey = "menus.pending.\(user)"
-      let intent = try JSONSerialization.data(
-        withJSONObject: ["action": action, "arguments": args], options: .sortedKeys)
-      let saved = UserDefaults.standard.dictionary(forKey: pendingKey)
-      let requestId = (saved?["intent"] as? Data == intent ? saved?["id"] as? String : nil) ?? UUID().uuidString
-      UserDefaults.standard.set(["intent": intent, "id": requestId], forKey: pendingKey)
-      args["request_id"] = requestId
-      let data = try JSONSerialization.data(withJSONObject: args)
-      let response = try await gateway.menusRequest(action: action, arguments: data)
-      let result = try JSONSerialization.jsonObject(with: response) as? [String: Any]
-      if let id = result?["calendar_id"] as? String { selected = UUID(uuidString: id) }
-      if action == "shopping_generate" {
-        guard let value = result?["list_id"] as? String, let id = UUID(uuidString: value),
-          await prepareList(id)
-        else {
-          error = "La liste attend sa synchronisation. Réessayez."
-          return nil
-        }
+    let marker = purgeMarker()
+    let user = try await gateway.currentAccountId()
+    guard !wasPurged(since: marker) else { throw RemoteError.accountChanged }
+    let pendingKey = "menus.pending.\(user)"
+    let intent = try JSONSerialization.data(
+      withJSONObject: ["action": action, "arguments": args], options: .sortedKeys)
+    let saved = defaults.dictionary(forKey: pendingKey)
+    let requestId = (saved?["intent"] as? Data == intent ? saved?["id"] as? String : nil) ?? UUID().uuidString
+    defaults.set(["intent": intent, "id": requestId], forKey: pendingKey)
+    args["request_id"] = requestId
+    let data = try JSONSerialization.data(withJSONObject: args)
+    let response = try await gateway.menusRequest(action: action, arguments: data)
+    // Compte quitté pendant l'opération : sa réponse ne touche plus à l'appareil.
+    guard !wasPurged(since: marker) else { throw RemoteError.accountChanged }
+    let result = try JSONSerialization.jsonObject(with: response) as? [String: Any]
+    if let id = result?["calendar_id"] as? String { selected = UUID(uuidString: id) }
+    if action == "shopping_generate" {
+      // L'intention est gardée tant que la liste n'est pas sur l'appareil : un nouvel essai rend la même liste.
+      guard let value = result?["list_id"] as? String, let id = UUID(uuidString: value), await prepareList(id) else {
+        throw ListNotReady()
       }
-      UserDefaults.standard.removeObject(forKey: pendingKey)
-      busy = false
-      await load()
-      if action == "invite", result?["sent"] as? Bool == false {
-        error = "Invitation enregistrée dans l’app, mais l’e-mail n’a pas pu être envoyé."
-      }
-      return result
-    } catch {
-      self.error =
-        "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
-      return nil
     }
+    defaults.removeObject(forKey: pendingKey)
+    busy = false
+    confirmed(result)
+    await load()
+    if offline, !wasPurged(since: marker) { confirmed(result) }
+    if action == "invite", result?["sent"] as? Bool == false {
+      error = "Invitation enregistrée dans l’app, mais l’e-mail n’a pas pu être envoyé."
+    }
+    return result
+  }
+
+  /// Ajoute la recette du plat aux favoris, ou retire son favori (#235). Le cœur affiché suit la réponse du serveur,
+  /// puis l'instantané relu. Si l'opération n'a pas abouti, l'instantané est relu aussi, pour qu'un nouvel essai parte
+  /// de la révision et du cœur du serveur (plat modifié entre-temps par un proche ou un agent).
+  @discardableResult func toggleFavorite(_ entry: MenuEntry) async -> RecipeFavoriteOutcome {
+    let removed = entry.favoriteId
+    let owner = account
+    do {
+      _ = try await request(
+        removed == nil ? "favorite_add" : "favorite_remove",
+        removed.map { ["favorite_id": $0.uuidString] }
+          ?? ["entry_id": entry.id.uuidString, "expected_revision": entry.currentRevision]
+      ) { result in
+        guard account == owner else { return }
+        if let removed {
+          snapshot.removeFavorite(removed)
+          // Remis en favori ailleurs, le plat comptera comme un nouveau favori : son rappel sera retiré.
+          knownFavorites.formIntersection(snapshot.entries.filter { $0.favoriteId != nil }.map(\.id))
+        } else if let id = (result?["favorite_id"] as? String).flatMap(UUID.init(uuidString:)) {
+          snapshot.addFavorite(id, from: entry)
+        }
+        cacheSnapshot()
+      }
+    } catch {
+      await load()
+      if removed != nil { return .removeFailed }
+      return error as? RemoteError == .constraint(code: MenuFavorite.limitCode) ? .limitReached : .addFailed
+    }
+    // Plat ajouté : le rappel après la recette (#235) n'a plus lieu d'être.
+    if removed == nil { RecipeFavoriteReminders.cancel(entryId: entry.id) }
+    AccessibilityNotification.Announcement(removed == nil ? "Ajoutée aux favoris" : "Retirée des favoris").post()
+    return .done
+  }
+
+  /// Garde pour une relance hors connexion l'instantané corrigé sur l'appareil.
+  private func cacheSnapshot() {
+    guard let account, let data = try? JSONEncoder().encode(snapshot) else { return }
+    defaults.set(data, forKey: "menus.cache.\(account)")
   }
 
   static func day(_ date: Date) -> String {

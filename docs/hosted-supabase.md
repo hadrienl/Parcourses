@@ -579,4 +579,13 @@ empêche un second e-mail dans les 24 h si l'envoi est passé mais pas sa note. 
 repart à l'identique l'heure suivante ; un lot qui ne part jamais bloque les suivants (voir
 `select id, created_at, cardinality(report_ids) from moderation.digest_batches where sent_at is null;`). Les
 signalements en attente : `select count(*) from moderation.reports where resolved_at is null and notified_at is null;`.
-Purge un an après la clôture : lot 2 (pas encore de job).
+
+**Durée de conservation : un an après la création** (#315). Le job pg_cron `moderation-reports-purge` (04:57 UTC) appelle
+`moderation.purge_reports()`, qui supprime les signalements d'un an ou plus, clos ou encore ouverts, et le lot resté en
+attente qui en garderait une copie ; les plus récents de ce lot repartent dans un lot neuf. L'état d'un mot du catalogue
+(`moderation.product_reviews`) reste : il ne désigne personne. Vérifier :
+`select jobname, schedule from cron.job where jobname = 'moderation-reports-purge';`.
+
+**Les récapitulatifs déjà reçus ne sont pas couverts** : ils gardent la photo du contenu et les ids des comptes. Les
+effacer à la main au même terme, un an après les signalements qu'ils contiennent, dans la boîte `MODERATION_EMAIL_TO`.
+Resend, qui les envoie, peut aussi en garder l'historique : vérifier sa durée de conservation dans son tableau de bord.

@@ -221,21 +221,23 @@ class MenusDialogsTest {
     }
 
     @Test
-    fun codexPersonalTokenDefaultsToReadOnlyAndNinetyDays() {
+    fun personalTokenDefaultsToReadOnlyAndNinetyDays() {
         server.snapshotCalendars = listOf(Triple("c1", "Maison", null))
         val state = state()
         runBlocking { state.reload() }
         server.answers["token_create"] = buildJsonObject { put("token", "pcs_" + "a".repeat(43)) }
         rule.setContent { MenuDialogs(state, week) {} }
         runBlocking { state.show("agents") }
-        rule.onNodeWithTag(AgentClient.Codex.testTag).performClick()
-        rule.onNodeWithTag("agentsCreateToken").performClick()
+        rule.onNodeWithTag(AgentClient.Other.testTag).performScrollTo().performClick()
+        rule.onNodeWithTag("agentsCreateToken").performScrollTo().performClick()
         rule.onNodeWithTag("agentsTokenSubmit").performScrollTo().performClick()
         rule.waitUntil(5_000) { server.requests.any { it.first == "token_create" } }
         val args = sent("token_create")
         assertEquals("90", args.text("days"))
         assertEquals(false, args.rows("calendars").single().flag("writable"))
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Copier le jeton").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Authorization: Bearer pcs_" + "a".repeat(43)).assertExists()
+        rule.onNodeWithText("Copier l’en-tête").assertExists()
         rule.onNodeWithText("Copier le jeton").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Copié").fetchSemanticsNodes().isNotEmpty() }
         val clip =
@@ -246,38 +248,61 @@ class MenusDialogsTest {
         assertEquals("pcs_" + "a".repeat(43), clip?.getItemAt(0)?.text.toString())
         assertEquals(true, clip?.description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE"))
         rule.onNodeWithText("Retour").performClick()
-        rule.onNodeWithTag("agentsCreateToken").performClick()
+        rule.onNodeWithTag("agentsCreateToken").performScrollTo().performClick()
         rule.onNodeWithText("Copier le jeton").assertDoesNotExist()
     }
 
-    /** Codex : une seule commande, copiée avec une confirmation ; « Retour » ramène à la liste. */
+    /** Grok (#313) : la marche à suivre et l'adresse, copiée avec une confirmation ; « Retour » ramène à la liste. */
     @Test
-    fun theCodexCommandIsShownAndCopied() {
+    fun theGrokAddressIsShownAndCopied() {
         val state = state()
         rule.setContent { MenuDialogs(state, week) {} }
         runBlocking { state.show("agents") }
-        rule.onNodeWithTag(AgentClient.Codex.testTag).performClick()
-        rule
-            .onNodeWithTag(TAG_AGENTS_CODEX_COMMAND)
-            .assertTextContains("codex mcp add parcourses --url https://mcp.exemple.test/menus")
+        rule.onNodeWithText("Codex").assertDoesNotExist()
+        rule.onNodeWithTag(AgentClient.Grok.testTag).performClick()
+        rule.onNodeWithText("grok.com/connectors", substring = true).assertExists()
+        rule.onNodeWithTag(TAG_AGENTS_ENDPOINT).assertTextContains("https://mcp.exemple.test/menus")
         rule.onNodeWithTag(TAG_AGENTS_COPIED).assertDoesNotExist()
-        rule.onNodeWithTag(TAG_AGENTS_CODEX_COPY).performClick()
+        rule.onNodeWithTag(TAG_AGENTS_ENDPOINT_COPY).performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(TAG_AGENTS_COPIED).fetchSemanticsNodes().isNotEmpty() }
         val clip =
             ApplicationProvider
                 .getApplicationContext<Application>()
                 .getSystemService(ClipboardManager::class.java)
                 .primaryClip
-        assertEquals(
-            "codex mcp add parcourses --url https://mcp.exemple.test/menus",
-            clip?.getItemAt(0)?.text.toString(),
-        )
+        assertEquals("https://mcp.exemple.test/menus", clip?.getItemAt(0)?.text.toString())
         rule.onNodeWithText("Retour").performClick()
         rule.onNodeWithText("Connecter un agent").assertExists()
         assertEquals("agents", state.dialog)
     }
 
-    /** Claude : le lien pré-rempli s'ouvre ; ChatGPT et « Autre agent » montrent l'adresse à copier. */
+    /** Agent connecté avant #313 sous le nom Codex : toujours affiché et révocable. */
+    @Test
+    fun anAlreadyConnectedCodexStaysListed() {
+        server.answers["agent_grants"] =
+            buildJsonObject {
+                putJsonArray("grants") {
+                    add(
+                        buildJsonObject {
+                            put("client_id", "pat:1")
+                            put("client_name", "Codex")
+                            put("kind", "token")
+                            put("hint", "pcs_7Kf2…")
+                        },
+                    )
+                }
+            }
+        val state = state()
+        rule.setContent { MenuDialogs(state, week) {} }
+        runBlocking { state.show("agents") }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Codex").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Jeton pcs_7Kf2…").assertExists()
+        rule.onNodeWithText("Révoquer").performScrollTo().performClick()
+        rule.waitUntil(5_000) { server.requests.any { it.first == "agent_revoke" } }
+        assertEquals("pat:1", sent("agent_revoke").text("client_id"))
+    }
+
+    /** Claude : le lien pré-rempli s'ouvre ; Grok, ChatGPT et « Autre agent » montrent l'adresse à copier. */
     @Test
     fun claudeOpensItsLinkAndOthersShowTheAddress() {
         val state = state()
@@ -291,7 +316,7 @@ class MenusDialogsTest {
         assertEquals(AgentConnection.claudeURL("https://mcp.exemple.test/menus"), opened.dataString)
         assertEquals(Intent.ACTION_VIEW, opened.selector?.action)
         assertEquals("https://example.invalid", opened.selector?.dataString)
-        for (client in listOf(AgentClient.ChatGPT, AgentClient.Other)) {
+        for (client in listOf(AgentClient.Grok, AgentClient.ChatGPT, AgentClient.Other)) {
             state.agentClient = client
             rule.onNodeWithTag(TAG_AGENTS_ENDPOINT).assertTextContains("https://mcp.exemple.test/menus")
             rule.onNodeWithTag(TAG_AGENTS_ENDPOINT_COPY).assertExists()

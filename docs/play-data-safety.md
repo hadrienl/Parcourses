@@ -198,7 +198,7 @@ Traité par #70, en trois lots :
 **État au 16 novembre 2026 (#87, lot 87.8)** :
 - Dans l'app, « Supprimer mes données… » appelle `delete_my_account()`. Le bouton est dans l'écran « Compte » pour un compte e-mail (#108), dans « À propos » pour un compte anonyme. C'est fait sur iOS (68.2) et sur Android (68.3), et l'effacement local passe par `LocalDataPurge`.
 - Page web : `https://parcourses.hadrien.eu/supprimer-mes-donnees/`, publiée par `site/`. Elle décrit la marche à suivre dans l'app, ce qui est supprimé et ce qui reste : une liste partagée passe à l'éditeur le plus ancien, sinon au lecteur le plus ancien, et le plan commun, les produits publiés et les articles ajoutés aux listes des autres (sans auteur) restent. Pour un compte e-mail sans l'app, elle propose une demande par e-mail, traitée sous 30 jours avec `accounts.delete_account(uuid)`, réservée au rôle `postgres` (`docs/hosted-supabase.md`). Cette fonction fait exactement ce que fait `delete_my_account`. Un compte anonyme sans l'app est purgé après 365 jours.
-- Depuis le 22 décembre 2026 (#307), la page de suppression couvre aussi les menus, les recettes favorites, les photos de recettes et les accès des assistants IA, et dit comment n'en supprimer qu'une partie. À valider par l'éditeur.
+- Depuis le 22 décembre 2026 (#307), la page de suppression couvre aussi les menus, les recettes favorites, les photos de recettes et les accès des assistants IA, et dit comment n'en supprimer qu'une partie.
 - Politique de confidentialité : `https://parcourses.hadrien.eu/confidentialite/`. Son URL est à saisir dans la Play Console et dans App Store Connect.
 - Les textes de ces deux pages ont été validés par l'utilisateur le 16 novembre 2026 : éditeur, adresse de contact (`parcourses@hadrien.eu`), région d'hébergement Supabase (`eu-west-3`, Paris), transferts hors UE.
 
@@ -221,7 +221,7 @@ Rien n'est encore déclaré dans la Play Console. À faire par l'éditeur avant 
 
 1. **Audio** : ne pas déclarer « Enregistrements vocaux ou sonores ». L'app ne transmet pas l'audio (§2). À confirmer pour le repli `RecognizerIntent`, où une autre app écoute à la demande de la personne.
 2. **Autorisation `RECORD_AUDIO`** : la fiche doit dire à quoi sert le micro (« dicter ses articles, au toucher du bouton »).
-3. **Politique de confidentialité** : la section « La dictée des articles » de `/confidentialite/` décrit aussi Android (#307) : reconnaissance sur l'appareil, ou dictée du téléphone par une autre app. À valider par l'éditeur ; publiée dès la fusion sur `main`.
+3. **Politique de confidentialité** : la section « La dictée des articles » de `/confidentialite/` décrira aussi Android (#307) : reconnaissance sur l'appareil, ou dictée du téléphone par une autre app. Texte prêt dans `4aeee6e6`, à remettre avant la publication (`docs/design/307-landing-marche.md`).
 
 ### 5.9 Menus, favoris, photos et assistants IA (#158, #182, #235)
 

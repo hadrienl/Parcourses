@@ -19,7 +19,14 @@ nonisolated protocol RecipeStepCenter: Sendable {
 
 extension UNUserNotificationCenter: RecipeStepCenter {
   nonisolated func authorizationStatus() async -> UNAuthorizationStatus {
-    await notificationSettings().authorizationStatus
+    #if DEBUG
+      // Le simulateur partagé peut déjà avoir autorisé les notifications lors d’un autre scénario.
+      let environment = ProcessInfo.processInfo.environment
+      if environment["PARCOURSES_TEST_STORE"] != nil, environment["PARCOURSES_TEST_NOTIFICATIONS_DENIED"] == "1" {
+        return .denied
+      }
+    #endif
+    return await notificationSettings().authorizationStatus
   }
 }
 
@@ -103,6 +110,26 @@ extension UNUserNotificationCenter: RecipeStepCenter {
   nonisolated func userNotificationCenter(
     _ center: UNUserNotificationCenter, willPresent notification: UNNotification
   ) async -> UNNotificationPresentationOptions {
-    notification.request.identifier.hasPrefix("recipe-step.") ? [.banner, .list, .sound] : []
+    let identifier = notification.request.identifier
+    return identifier.hasPrefix("recipe-step.") || identifier.hasPrefix(RecipeFavoriteReminders.idPrefix)
+      ? [.banner, .list, .sound] : []
+  }
+
+  /// Notification de recette touchée (#235) : sa destination attend que l'app l'ouvre, à froid comme à chaud.
+  /// Variante à rappel, et non `async` : celle-ci rend la main hors du fil principal, ce que UIKit refuse en levant
+  /// une exception. Vaut pour toutes les notifications touchées, minuteurs et rappels de début compris.
+  nonisolated func userNotificationCenter(
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    let destination =
+      response.actionIdentifier == UNNotificationDefaultActionIdentifier
+      ? RecipeDestination(userInfo: response.notification.request.content.userInfo) : nil
+    // Rappelé une seule fois, sur le fil principal.
+    nonisolated(unsafe) let done = completionHandler
+    DispatchQueue.main.async {
+      if let destination { RecipeNotificationRouter.shared.receive(destination) }
+      done()
+    }
   }
 }

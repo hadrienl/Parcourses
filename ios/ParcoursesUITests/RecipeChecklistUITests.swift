@@ -4,7 +4,9 @@ import XCTest
 /// fermer, rouvrir, relancer l'app, étape en cours, recette terminée, « Recommencer » puis « Annuler ».
 nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
   @MainActor
-  private func launch(menus: String, dark: Bool = false, arguments: [String] = []) -> XCUIApplication {
+  private func launch(menus: String, dark: Bool = false, arguments: [String] = [], notificationsDenied: Bool = false)
+    -> XCUIApplication
+  {
     let app = XCUIApplication()
     app.launchArguments += arguments
     app.launchEnvironment["PARCOURSES_TEST_SHARING"] = "owner"
@@ -12,6 +14,7 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     app.launchEnvironment["PARCOURSES_TEST_STORE"] = "uitests-recipe"
     app.launchEnvironment["PARCOURSES_TEST_STORE_RESET"] = "1"
     app.launchEnvironment["PARCOURSES_TEST_COLOR_SCHEME"] = dark ? "dark" : "light"
+    if notificationsDenied { app.launchEnvironment["PARCOURSES_TEST_NOTIFICATIONS_DENIED"] = "1" }
     app.launch()
     return app
   }
@@ -132,14 +135,13 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
   /// le second s'arrête et l'app le dit.
   @MainActor
   func testChangedMealKeepsUnchangedTimerAndAnnouncesTheStoppedOne() {
-    var app = launch(menus: "timers")
+    var app = launch(menus: "timers", notificationsDenied: true)
     openRecipe(app)
     row(app, "recipe.step.0").tap()
-    denyNotifications()
     row(app, "recipe.step.1").tap()
     app.terminate()
 
-    app = launch(menus: "timers-changed")
+    app = launch(menus: "timers-changed", notificationsDenied: true)
     openTab("Menus", in: app)
     let stopped = app.descendants(matching: .any)["recipe.timer.stopped"]
     XCTAssertTrue(stopped.waitForExistence(timeout: 10))
@@ -218,14 +220,13 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     assertChecked(app, "recipe.step.2", "cochée")
     assertChecked(app, "recipe.ingredient.0", "coché")
 
-    // Recommencer depuis le menu « … » : effacé, et le bandeau disparaît seul.
-    app.buttons["recipe.actions"].tap()
-    // L'identifiant ne passe pas toujours aux entrées d'un `Menu` : l'entrée est cherchée par son libellé, hors carte
-    // de fin.
-    app.buttons.matching(
-      NSPredicate(format: "label == %@ AND identifier != %@", "Recommencer", "recipe.finished.reset")
-    )
-    .firstMatch.tap()
+    // Recommencer en cours de recette, en fin d'étapes (#235, il était dans le menu « … ») : la dernière étape
+    // décochée, puis tout effacé, et le bandeau disparaît seul.
+    row(app, "recipe.step.2").tap()
+    assertChecked(app, "recipe.step.2", "non cochée")
+    let resetDuring = app.buttons["recipe.reset"]
+    revealInSheet(resetDuring, in: app)
+    resetDuring.tap()
     XCTAssertTrue(app.buttons["recipe.undo"].waitForExistence(timeout: 3))
     assertChecked(app, "recipe.step.0", "non cochée")
     XCTAssertTrue(row(app, "recipe.step.0").label.hasPrefix("Étape 1 sur 3, en cours."))
