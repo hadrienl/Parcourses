@@ -10,6 +10,7 @@ on:
       - "site/**"
       - "scripts/check-site.ts"
       - "shared/catalog/photos/256/**"
+      - "design/182/plat.webp"
       - "scripts/oauth_flow_test.ts"
       - "scripts/oauth_pairing_page_test.ts"
       - "scripts/moderation_page_test.ts"

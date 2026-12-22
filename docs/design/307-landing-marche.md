@@ -159,14 +159,14 @@ La photo du plat (`design/182/plat.webp`) est une image générée pour la maque
   la remplissent, et vous la partagez en temps réel, même hors ligne. Sur iPhone et Android. »
 - `og.png` : titre et ticket Marché.
 
-## Réalisation prévue
+## Réalisation
 
-`site/index.html`, `site/landing.css`, copie des photos utilisées dans `site/`, `og.png`, `docs/site.md`. `assets.css`,
-partagé avec les autres pages, n'est pas touché. Aucun script : les boutons de relecture ne vont pas sur le site. Le
-sombre passera par `prefers-color-scheme` ; la maquette utilise `light-dark()` pour pouvoir forcer un thème.
+`site/index.html`, `site/home.css`, `site/photos/`, `og.png` (source : `design/307-og.html`), `check-site.ts`,
+`docs/site.md`. `landing.css` n'est pas touchée : `/oauth/` la charge. `assets.css`, partagé avec les autres pages, non plus.
+Aucun script. Le sombre passe par `prefers-color-scheme`.
 
-## Vérifié sur la maquette
+## Vérifié
 
-Dans la vue web (WebKit) : aucun texte sous 4,5:1 en clair ni en sombre (calcul automatique, hors SVG) ; pas de
-débordement horizontal à 320, 390, 768 et 1440 px, ni avec le texte à 200 % à 390 et 768 px. Le reste (clavier, lecteur
-d'écran, `check-site.ts`) relève de l'étape 2.
+Dans Chromium, sur la page réalisée : aucun texte sous 5,1:1 en clair ni 7,3:1 en sombre (calcul automatique, hors SVG) ;
+pas de débordement horizontal de 320 à 1440 px, ni avec le texte à 200 % à 390 et 768 px ; focus visible sur chaque lien,
+tri du ticket aux flèches ; aucune animation avec `prefers-reduced-motion`. Non vérifié : lecteur d'écran, Safari et Firefox.
