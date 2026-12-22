@@ -50,8 +50,8 @@ import fr.parcourses.core.designsystem.TicketDimens
  * `design/sharing-v1.html` §9.4) ; iOS : `AccountTab` et `AccountView`, au thème Marché. Compte e-mail, dans
  * l'ordre : « Changement de compte inachevé » si un rejeu reste en échec (#129), « Reconnectez-vous » si la session a
  * disparu, adresse, prénom modifiable, note de confidentialité, « Se déconnecter » ([AccountViewModel]), puis « Vos
- * données » (#68, [AccountDeletionViewModel]). Compte anonyme : « Se connecter », absent sans serveur. Pour tous, « À
- * propos » à la fin.
+ * données » (#68, [AccountDeletionViewModel]). Compte anonyme : « Se connecter », absent sans serveur. Pour tous,
+ * « Réglages » de l'appareil (#235), puis « À propos » à la fin.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +103,7 @@ fun AccountScreen(
             } else if (links.signIn) {
                 InfoCard { SignInRow(links.signInEnabled, accountActions.onSignIn) }
             }
+            InfoSection(stringResource(R.string.account_settings)) { RecipeFavoriteReminderSetting() }
             InfoCard { AboutRow(links.aboutNeedsAttention, links.onAbout) }
         }
     }

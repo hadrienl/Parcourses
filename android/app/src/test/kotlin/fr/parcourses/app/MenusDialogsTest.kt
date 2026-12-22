@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -41,6 +42,10 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.LocalDate
+
+/** Texte exact d'iOS (`AgentFavoritesText.note`). */
+private const val FAVORITES_NOTE =
+    "Dans tous les cas, l’agent pourra lire toutes vos recettes favorites, sans les modifier."
 
 /** Dialogues des menus alignés sur iOS (#226, écarts 6, 8 et 9). */
 @RunWith(AndroidJUnit4::class)
@@ -230,6 +235,8 @@ class MenusDialogsTest {
         runBlocking { state.show("agents") }
         rule.onNodeWithTag(AgentClient.Other.testTag).performScrollTo().performClick()
         rule.onNodeWithTag("agentsCreateToken").performScrollTo().performClick()
+        // Annoncé, sans case (#320).
+        rule.onNodeWithTag(TAG_AGENTS_FAVORITES_NOTE).performScrollTo().assertTextEquals(FAVORITES_NOTE)
         rule.onNodeWithTag("agentsTokenSubmit").performScrollTo().performClick()
         rule.waitUntil(5_000) { server.requests.any { it.first == "token_create" } }
         val args = sent("token_create")
@@ -398,6 +405,8 @@ class PairingDialogTest {
         rule.setContent { PairingDialog(state, "moi@exemple.fr", PairingActions({}, {}, {})) }
         rule.waitForIdle()
         rule.onNodeWithText("Claude demande un accès").assertExists()
+        // Annoncé, sans case (#320).
+        rule.onNodeWithTag(TAG_AGENTS_FAVORITES_NOTE).performScrollTo().assertTextEquals(FAVORITES_NOTE)
         rule.onNodeWithTag("pairingApprove").assertIsNotEnabled()
         rule.onNodeWithTag("pairingConfirm").performScrollTo().performClick()
         rule.onNodeWithTag("pairingApprove").assertIsEnabled().performClick()

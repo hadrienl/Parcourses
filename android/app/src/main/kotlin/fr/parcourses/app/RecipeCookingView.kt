@@ -2,7 +2,6 @@ package fr.parcourses.app
 
 import android.view.View
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,9 +14,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +44,6 @@ import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenButton
 import fr.parcourses.core.designsystem.KitchenButtonKind
 import fr.parcourses.core.designsystem.KitchenTheme
-import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.StepPhase
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
@@ -66,6 +61,7 @@ import fr.parcourses.feature.lists.UpNextCard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -77,7 +73,7 @@ private const val UNDO_MILLIS = 5_000L
  * Ce que la recette en cuisine reçoit de l'écran qui l'ouvre : plat suivant du calendrier ([upNext]), ouvert par
  * [onOpen] à la place de celui-ci, et libellé du retour. [photosReady] : photos des ingrédients décodées.
  * [place] : défilement gardé à la rotation. [stepTarget] : étape visée par une notification (#243), à montrer une fois
- * puis à oublier par [onStepShown].
+ * puis à oublier par [onStepShown]. [favorite] : cœur de la recette (#235), `null` sans compte des menus.
  */
 internal data class RecipeKitchen(
     val upNext: MenuEntry? = null,
@@ -88,6 +84,7 @@ internal data class RecipeKitchen(
     val place: RecipePlace? = null,
     val stepTarget: RecipeStepTarget? = null,
     val onStepShown: (RecipeStepTarget) -> Unit = {},
+    val favorite: RecipeFavoriteControl? = null,
 )
 
 /**
@@ -116,18 +113,8 @@ internal fun RecipeCookingView(
     val reducedMotion = Ticket.accessibility.reducedMotion
     val resources = LocalResources.current
     val view = LocalView.current
-    LaunchedEffect(kitchen.stepTarget) {
-        val target = kitchen.stepTarget?.takeIf { it.recipeId == recipe.entryId } ?: return@LaunchedEffect
-        try {
-            target.step(recipe)?.let { step ->
-                listState.bringIntoView(recipe.stepItemIndex(step), reducedMotion)
-                view.announce("Étape ${step + 1} sur ${recipe.steps.size}. ${recipe.steps[step]}")
-            }
-        } finally {
-            // Aussi quand un geste interrompt le défilement : la personne garde la main.
-            kitchen.onStepShown(target)
-        }
-    }
+    ShowStepTarget(recipe, kitchen, listState)
+    val finishedHere = kitchen.favorite?.let { rememberFinish(recipe.entryId, cooking.finished, it) } == true
     val toggleStep = { index: Int, fromBar: Boolean ->
         val body = resources.getString(R.string.recipe_timer_notification_body, index + 1, recipe.steps[index])
         val target = cooking.toggleStep(index, body)
@@ -142,8 +129,14 @@ internal fun RecipeCookingView(
         modifier = modifier.testTag(TAG_RECIPE_DETAIL),
         topBar = {
             Column(Modifier.statusBarsPadding()) {
-                CookingTopBar(recipe, canRestart = !cooking.progress.isEmpty, restart, close)
+                CookingTopBar(recipe, kitchen.favorite, close)
                 if (cooking.timersNotify) RecipeTimerNotificationControls(cooking.progress.stepTimers.values)
+                // Un minuteur en cours pose déjà la sienne, qui vaut aussi pour le rappel : jamais deux à la fois.
+                val timers = cooking.progress.stepTimers.values
+                val timing = cooking.timersNotify && timers.any { it.endsAt > Instant.now() }
+                RecipeFavoritePermissionPrompt(
+                    pending = finishedHere && !timing && kitchen.favorite?.reminds == true,
+                )
             }
         },
         bottomBar = {
@@ -158,7 +151,34 @@ internal fun RecipeCookingView(
         snackbarHost = { SnackbarHost(snackbar, Modifier.padding(TicketDimens.spaceM)) },
     ) { bars ->
         CookingList(recipe, cooking, kitchen, listState, bars, { toggleStep(it, false) }) {
-            RecipeEnd(kitchen, restart, close)
+            if (cooking.finished) {
+                RecipeEnd(kitchen, restart, close)
+            } else {
+                RecipeReset(enabled = !cooking.progress.isEmpty, restart)
+            }
+        }
+    }
+}
+
+/** Amène à l'étape visée par une notification (#243), et la dit. */
+@Composable
+private fun ShowStepTarget(
+    recipe: RecipeView,
+    kitchen: RecipeKitchen,
+    listState: LazyListState,
+) {
+    val reducedMotion = Ticket.accessibility.reducedMotion
+    val view = LocalView.current
+    LaunchedEffect(kitchen.stepTarget) {
+        val target = kitchen.stepTarget?.takeIf { it.recipeId == recipe.entryId } ?: return@LaunchedEffect
+        try {
+            target.step(recipe)?.let { step ->
+                listState.bringIntoView(recipe.stepItemIndex(step), reducedMotion)
+                view.announce("Étape ${step + 1} sur ${recipe.steps.size}. ${recipe.steps[step]}")
+            }
+        } finally {
+            // Aussi quand un geste interrompt le défilement : la personne garde la main.
+            kitchen.onStepShown(target)
         }
     }
 }
@@ -184,7 +204,7 @@ private fun RecipeCooking.announcement(
  * de faire entrer à l'écran.
  */
 @Suppress("DEPRECATION")
-private fun View.announce(text: String) = announceForAccessibility(text)
+internal fun View.announce(text: String) = announceForAccessibility(text)
 
 /** « Recommencer », avec « Annuler » pendant cinq secondes. */
 @Composable
@@ -211,17 +231,15 @@ private fun rememberRestart(
 }
 
 /**
- * Nom de la recette en titre, jour du plat en sous-titre (#226, écart 14 : le titre de barre d'iOS), puis
- * « Recommencer » et « Fermer ». Le nom reste en vue quand l'en-tête a défilé.
+ * Nom de la recette en titre, jour du plat en sous-titre (#226, écart 14 : le titre de barre d'iOS), puis le
+ * cœur des favoris (#235) et « Fermer ». Le nom reste en vue quand l'en-tête a défilé.
  */
 @Composable
 private fun CookingTopBar(
     recipe: RecipeView,
-    canRestart: Boolean,
-    restart: () -> Unit,
+    favorite: RecipeFavoriteControl?,
     close: () -> Unit,
 ) {
-    var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(start = TicketDimens.spaceM, end = TicketDimens.spaceXs),
         verticalAlignment = Alignment.CenterVertically,
@@ -241,28 +259,7 @@ private fun CookingTopBar(
             )
             day?.let { Text(it, style = Kitchen.Type.meta, color = Kitchen.colors.inkMuted) }
         }
-        Box {
-            IconButton(onClick = { menu = true }, modifier = Modifier.testTag(TAG_RECIPE_MORE)) {
-                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.recipe_more))
-            }
-            MarketModal {
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.recipe_restart)) },
-                        enabled = canRestart,
-                        onClick = {
-                            menu = false
-                            restart()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.recipe_local_only)) },
-                        onClick = {},
-                        enabled = false,
-                    )
-                }
-            }
-        }
+        favorite?.let { RecipeFavoriteButton(it) }
         IconButton(onClick = close) {
             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.recipe_close))
         }
@@ -331,6 +328,9 @@ private fun CookingList(
                     end()
                 }
             }
+        } else {
+            // Même place que la carte de fin ([finishItemIndex]).
+            item(key = "reset") { end() }
         }
     }
 }
@@ -364,7 +364,27 @@ private fun LazyListScope.cookingSteps(
     }
 }
 
-/** Suite de la recette terminée : plat suivant, retour, « Recommencer ». */
+/** « Recommencer » en cours de recette, sous les étapes (#235) : toujours présent, désactivé sans coche. */
+@Composable
+private fun RecipeReset(
+    enabled: Boolean,
+    restart: () -> Unit,
+) = Column(
+    Modifier.padding(top = TicketDimens.spaceM),
+    verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
+) {
+    KitchenButton(
+        stringResource(R.string.recipe_restart),
+        onClick = restart,
+        kind = KitchenButtonKind.Tonal,
+        enabled = enabled,
+        onClickLabel = stringResource(R.string.recipe_restart_hint),
+        modifier = Modifier.fillMaxWidth().testTag(TAG_RECIPE_RESET),
+    )
+    Text(stringResource(R.string.recipe_local_only), style = Kitchen.Type.meta, color = Kitchen.colors.inkMuted)
+}
+
+/** Suite de la recette terminée : plat suivant, favoris, retour, « Recommencer ». */
 @Composable
 private fun RecipeEnd(
     kitchen: RecipeKitchen,
@@ -382,6 +402,7 @@ private fun RecipeEnd(
             onOpen = { kitchen.onOpen(next) },
         )
     }
+    kitchen.favorite?.let { RecipeFinishedFavorite(it) }
     KitchenButton(kitchen.backTitle, onClick = close, modifier = Modifier.fillMaxWidth())
     KitchenButton(
         stringResource(R.string.recipe_restart),
@@ -391,4 +412,5 @@ private fun RecipeEnd(
     )
 }
 
+internal const val TAG_RECIPE_RESET = "recipe.reset"
 internal const val TAG_RECIPE_BAR_TITLE = "recipeBarTitle"

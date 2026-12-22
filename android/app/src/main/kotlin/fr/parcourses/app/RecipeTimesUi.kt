@@ -120,4 +120,19 @@ internal fun RecipeStartPermissionPrompt(
     }
 }
 
+/**
+ * Rappel après une recette (#235) : demandé quand elle se termine, et jamais après une réponse à l'une des autres
+ * questions sur les notifications. L'autorisation est la même : l'avoir refusée vaut pour ce rappel.
+ */
+@Composable
+internal fun RecipeFavoritePermissionPrompt(pending: Boolean) {
+    val prefs = LocalContext.current.startPreferences()
+    RecipeStartPermissionPrompt(
+        pending = pending && !prefs.getBoolean(ASKED, false) && !prefs.getBoolean(TIMER_ASKED, false),
+        title = R.string.recipe_favorite_permission_title,
+        explanation = R.string.recipe_favorite_permission_text,
+        askedKey = "favoritePermissionAsked",
+    )
+}
+
 private const val ASKED = "permissionAsked"

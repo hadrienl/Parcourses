@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,7 +54,10 @@ private val AppNavigation.coversAnotherScreen
 private val AppNavigation.backTitle
     get() = if (current is Route.Shopping) "Retour aux courses" else "Fermer la recette"
 
-/** Recette ouverte en cuisine, par-dessus les onglets. Retirée du calendrier entre-temps : elle se ferme et le dit. */
+/**
+ * Recette ouverte en cuisine, par-dessus les onglets. Retirée du calendrier entre-temps : elle se ferme et le dit. Une
+ * copie favorite (#235) s'ouvre de même, sans plat suivant ; retirée des favoris, elle se ferme sans message.
+ */
 @Composable
 internal fun CookingRecipe(
     navigation: AppNavigation,
@@ -64,12 +68,20 @@ internal fun CookingRecipe(
     LaunchedEffect(id, menus) { if (id == null) menus.refreshCooked() }
     var gone by rememberSaveable { mutableStateOf(false) }
     val entry = id?.let(menus::entryJson)
+    val heart = rememberFavoriteHeart(menus)
+    // Copie quittée sans réponse (notification, lien, Live Update) : sa question ne resurgit pas à la réouverture.
+    LaunchedEffect(id) { if (heart.removing != id) heart.removing = null }
+    var isCopy by rememberSaveable(id) { mutableStateOf(false) }
     if (id != null && entry != null) {
+        SideEffect { isCopy = menus.isFavoriteCopy(id) }
         val kitchen =
             menus
                 .kitchen(id, navigation.tab, LocalDate.now()) { navigation.recipe = it }
-                .copy(stepTarget = navigation.stepTarget, onStepShown = navigation::stepShown)
-                .let {
+                .copy(
+                    stepTarget = navigation.stepTarget,
+                    onStepShown = navigation::stepShown,
+                    favorite = heart.control(id),
+                ).let {
                     if (navigation.coversAnotherScreen) {
                         it.copy(
                             upNext = null,
@@ -90,9 +102,10 @@ internal fun CookingRecipe(
         // Sans instantané (activité recréée), les menus se relisent : la recette revient avec eux.
         LaunchedEffect(id) {
             navigation.recipe = null
-            gone = true
+            gone = !isCopy
         }
     }
+    RecipeFavoriteDialogs(heart, menus, id.takeIf { entry != null })
     if (gone) RecipeGoneDialog { gone = false }
 }
 

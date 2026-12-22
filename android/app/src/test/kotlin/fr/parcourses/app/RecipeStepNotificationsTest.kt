@@ -191,6 +191,8 @@ class RecipeStepNotificationsTest {
                     RecipeDestination(
                         accountId = account,
                         entryId = meal,
+                        // Plat ou copie favorite (#235) : cherché des deux côtés.
+                        favoriteId = meal,
                         revision = 4L + index,
                         source = "step_timer",
                         stepIndex = index,

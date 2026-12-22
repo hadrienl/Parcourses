@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -29,6 +30,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
@@ -39,6 +41,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import java.time.LocalDate
 import kotlin.uuid.Uuid
 
@@ -72,6 +75,16 @@ class CookingRecipeTest {
                 }]}""",
             ).jsonObject
 
+    private fun snapshotWithCopy() =
+        JsonObject(
+            snapshot("Gratin") +
+                Json
+                    .parseToJsonElement(
+                        """{"favorites":[{"id":"f1","servings":2,"created_at":"2026-12-01T10:00:00Z",
+                        "recipe":{"name":"Copie","recipeInstructions":[{"text":"Cuire"}]}}]}""",
+                    ).jsonObject,
+        )
+
     /** Même montage que `ParcoursesNavHost` : compte suivi, menus du compte, recette par-dessus. */
     private fun show() {
         restoration.setContent {
@@ -98,6 +111,46 @@ class CookingRecipeTest {
         restoration.emulateSavedInstanceStateRestore()
         rule.waitUntil(5_000) { rule.onAllNodes(LIST).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag(recipeStepTag(9)).assertIsDisplayed()
+    }
+
+    /** Retrait d'une copie (#235) à confirmer, puis rotation : la question est encore là, au-dessus de la recette. */
+    @Test
+    fun aRotationKeepsTheRemovalQuestionAboveTheRecipe() {
+        gateway.snapshot = snapshotWithCopy()
+        show()
+        rule.runOnIdle { navigation.recipe = "f1" }
+        rule.waitUntil(5_000) { rule.onAllNodes(LIST).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag(TAG_RECIPE_FAVORITE).performClick()
+        rule.onNodeWithTag(TAG_RECIPE_FAVORITE_REMOVE).assertIsDisplayed()
+        restoration.emulateSavedInstanceStateRestore()
+        rule.waitUntil(5_000) { rule.onAllNodes(LIST).fetchSemanticsNodes().isNotEmpty() }
+        // Chaque dialogue est une fenêtre : la question doit être la dernière montrée.
+        val question = rule.onNodeWithTag(TAG_RECIPE_FAVORITE_REMOVE).fetchSemanticsNode()
+        val window = (question.root as ViewRootForTest).view.rootView
+        rule.runOnIdle { assertSame(window, ShadowDialog.getLatestDialog().window?.decorView) }
+        rule.onNodeWithTag(TAG_RECIPE_FAVORITE_REMOVE).performClick()
+        rule.waitUntil(5_000) { "favorite_remove" in gateway.done }
+    }
+
+    /** Copie quittée avec sa question ouverte (notification, lien) : rouverte, elle ne la repose pas. */
+    @Test
+    fun theRemovalQuestionIsForgottenWithItsRecipe() {
+        gateway.snapshot = snapshotWithCopy()
+        show()
+        rule.runOnIdle { navigation.recipe = "f1" }
+        rule.waitUntil(5_000) { rule.onAllNodes(LIST).fetchSemanticsNodes().isNotEmpty() }
+        // Remplacée par une autre recette, ou seulement fermée.
+        for (next in listOf("Gratin", null)) {
+            rule.onNodeWithTag(TAG_RECIPE_FAVORITE).performClick()
+            rule.onNodeWithTag(TAG_RECIPE_FAVORITE_REMOVE).assertIsDisplayed()
+            rule.runOnIdle { navigation.recipe = next }
+            rule.waitForIdle()
+            rule.runOnIdle { navigation.recipe = "f1" }
+            rule.waitUntil(5_000) { rule.onAllNodes(LIST).fetchSemanticsNodes().isNotEmpty() }
+            rule.runOnIdle { assertEquals("f1", navigation.recipe) }
+            rule.onNodeWithTag(TAG_RECIPE_DETAIL).assertIsDisplayed()
+            rule.onNodeWithTag(TAG_RECIPE_FAVORITE_REMOVE).assertDoesNotExist()
+        }
     }
 
     @Test

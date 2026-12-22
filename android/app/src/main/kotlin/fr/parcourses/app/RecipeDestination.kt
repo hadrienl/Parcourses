@@ -1,6 +1,9 @@
 package fr.parcourses.app
 
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,7 +24,7 @@ internal data class RecipeDestination(
     val entryId: String? = null,
     val favoriteId: String? = null,
     val revision: Long? = null,
-    /** `favorite_reminder` (#235), [STEP_TIMER] (#243), `start_reminder` (#230). */
+    /** [FAVORITE_REMINDER] (#235), [STEP_TIMER] (#243), `start_reminder` (#230). */
     val source: String,
     /** Étape à montrer, seulement si la révision n'a pas changé. */
     val stepIndex: Int? = null,
@@ -38,9 +41,32 @@ internal data class RecipeDestination(
             stepIndex?.let { put("stepIndex", it) }
         }.toString()
 
+    /**
+     * Ouvre l'app sur cette destination. [address] est propre à la notification : sans elle, deux notifications
+     * partageraient la même intention. Mêmes drapeaux que les liens relayés (`AppLinkIntents.relayed`) : l'activité
+     * ouverte reçoit la destination par `onNewIntent`, sans seconde instance.
+     */
+    fun openIntent(
+        context: Context,
+        address: Uri,
+    ): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java)
+                .setData(address)
+                .putExtra(KEY, toJson())
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                ),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
     companion object {
         const val KEY = "destination"
         const val STEP_TIMER = "step_timer"
+        const val FAVORITE_REMINDER = "favorite_reminder"
         private const val KIND = "recipe"
 
         /** `null` si [text] ne désigne pas une recette lisible. */
@@ -103,6 +129,11 @@ internal sealed interface RecipeDestinationOutcome {
         val entryId: String,
     ) : RecipeDestinationOutcome
 
+    /** Copie favorite (#235), ouverte dans le carnet. */
+    data class OpenFavorite(
+        val favoriteId: String,
+    ) : RecipeDestinationOutcome
+
     /** Autre compte, session perdue ou plat retiré : retour aux menus, avec un message. */
     data object Unavailable : RecipeDestinationOutcome
 
@@ -118,6 +149,7 @@ internal sealed interface RecipeDestinationOutcome {
             destination: RecipeDestination,
             accountId: String,
             entryIds: Set<String>,
+            favoriteIds: Set<String>,
             isFresh: Boolean,
             sessionLost: Boolean = false,
         ): RecipeDestinationOutcome {
@@ -127,6 +159,7 @@ internal sealed interface RecipeDestinationOutcome {
                 accountId.isEmpty() -> missing
                 !destination.accountId.equals(accountId, ignoreCase = true) -> Unavailable
                 destination.entryId in entryIds -> OpenEntry(destination.entryId.orEmpty())
+                destination.favoriteId in favoriteIds -> OpenFavorite(destination.favoriteId.orEmpty())
                 else -> missing
             }
         }

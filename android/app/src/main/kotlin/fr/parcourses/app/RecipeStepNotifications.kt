@@ -128,7 +128,10 @@ internal class RecipeStepNotifications(
                     timer,
                     RecipeDestination(
                         accountId = account,
+                        // Plat ou copie favorite (#235) : le minuteur ne les distingue pas, l'identifiant est cherché
+                        // des deux côtés.
                         entryId = entry,
+                        favoriteId = entry,
                         // Parts ou date changées depuis le lancement : un minuteur n'est gardé que si son étape est
                         // inchangée, la révision des coches désigne donc toujours la même.
                         revision = progress.revision,
@@ -166,22 +169,8 @@ internal class RecipeStepNotifications(
                 NotificationManager.IMPORTANCE_HIGH,
             ),
         )
-        // Ouvre la recette à son étape (#243). Adresse propre au minuteur : sans elle, deux notifications partageraient
-        // la même intention. Mêmes drapeaux que les liens relayés (`AppLinkIntents.relayed`) : l'activité ouverte
-        // reçoit la destination par `onNewIntent`, sans seconde instance.
-        val open =
-            PendingIntent.getActivity(
-                context,
-                0,
-                Intent(context, MainActivity::class.java)
-                    .setData(Uri.fromParts(SCHEME, timer.id.toString(), null))
-                    .putExtra(RecipeDestination.KEY, destination.toJson())
-                    .addFlags(
-                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                            Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                    ),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
+        // Ouvre la recette à son étape (#243).
+        val open = destination.openIntent(context, Uri.fromParts(SCHEME, timer.id.toString(), null))
         val notification =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
