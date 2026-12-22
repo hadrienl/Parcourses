@@ -365,6 +365,8 @@ class AppContainer(
         override suspend fun adoptAccount(expected: Uuid): Int? = engine?.adoptSessionAccount(expected)
 
         override fun sessionDidChange() {
+            // Connexion réussie, même avec la même adresse : la demande d'agent mise de côté revient (#305).
+            pairingHeldFor.value = null
             accountSession.forget()
             notifySessionChange()
         }
@@ -837,9 +839,13 @@ class AppContainer(
     /** Compte pour lequel le dialogue est mis de côté (vide : sans compte e-mail) ; `null` : à montrer. */
     val pairingHeldFor = MutableStateFlow<String?>(null)
 
-    /** Lien ouvert ou code saisi : la demande est montrée, même déjà mise de côté. */
+    /**
+     * Lien ouvert ou code saisi : la demande est montrée, même déjà mise de côté. La même demande garde son état (une
+     * décision prise reste affichée) ; en échec ou sans compte, elle est relue.
+     */
     fun offerPairing(secret: PairingSecret) {
-        pairingState = null
+        val state = pairingState?.second
+        if (state?.secret == secret) state.retry() else pairingState = null
         pairingHeldFor.value = null
         pendingPairing.value = secret
     }
@@ -851,11 +857,19 @@ class AppContainer(
         secret: PairingSecret,
         accountEmail: String?,
     ): PairingState {
-        pairingState?.let { (email, state) -> if (email == accountEmail && state.secret == secret) return state }
+        pairingState?.let { (email, state) ->
+            if (state.secret != secret || (email != null && email != accountEmail)) return@let
+            // Adresse relue après la connexion : même compte, la demande et ses cases restent.
+            if (email != accountEmail) {
+                pairingState = accountEmail to state
+                state.retry()
+            }
+            return state
+        }
         return PairingState(secret, gateway).also { pairingState = accountEmail to it }
     }
 
-    /** Dialogue mis de côté jusqu'au changement de compte : la demande sera reprise de zéro. */
+    /** Dialogue mis de côté jusqu'à une connexion ou un changement de compte : la demande sera reprise de zéro. */
     fun holdPairing(accountEmail: String?) {
         pairingState = null
         pairingHeldFor.value = accountEmail.orEmpty()
