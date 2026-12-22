@@ -108,16 +108,10 @@ Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou 
 **Textes**
 
 - [ ] Les offres ChatGPT acceptées et l'ouverture de Grok à tous n'ont pas changé depuis le 22 décembre 2026.
-- [ ] **BLOQUANT : compléter `/confidentialite/`.** Ni la CI ni `check-site.ts` ne voient cet oubli, et le lien
-      `/confidentialite/#photos` de `/supprimer-mes-donnees/` ne mène nulle part sans cela. La branche garde la politique en ligne (`main`, #324), qui ne parle pas encore de la
-      copie des favoris, des photos de recettes, de l'accord dans l'app et des jetons, de la dictée Android, de xAI, ni des
-      signalements gardés un an. Le texte complet est dans le commit `4aeee6e6` :
-      `git checkout 4aeee6e6 -- site/confidentialite/index.html`, puis retirer « à valider par l'éditeur » du commentaire.
-      Les corrections de #324 y sont déjà. Reporter à la main ce que `main` a changé depuis :
-      `git diff 7a02ad3a origin/main -- site/confidentialite/index.html`.
+- [x] `/confidentialite/` : texte complet remis, avec les corrections de #324. Si `main` change la politique d'ici là, reporter
+      le changement ici : cette version la remplace en entier.
 - [ ] Mettre la date de `/confidentialite/` (« Version du … ») au jour de la publication.
-- [ ] Signalements : effacés au bout d'un an (#315). `/supprimer-mes-donnees/` le dit déjà ; `/confidentialite/` le dira avec
-      le texte complet. Migration `20261222100001` appliquée avant la publication.
+- [ ] Signalements : effacés au bout d'un an (#315). Les deux pages le disent. Migration `20261222100001` appliquée avant la publication.
 - [ ] Déclarer « Photos » par prudence (choix retenu, modifiable) : Play Console avec `docs/play-data-safety.md` §5.9,
       App Store Connect avec `docs/app-store-privacy.md`. Ajouter avant le type au manifeste iOS et à son test.
 - [ ] Les fiches des stores en ligne ne disent plus « d'abord dans le Gers » et présentent les nouveautés.

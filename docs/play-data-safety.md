@@ -221,7 +221,7 @@ Rien n'est encore déclaré dans la Play Console. À faire par l'éditeur avant 
 
 1. **Audio** : ne pas déclarer « Enregistrements vocaux ou sonores ». L'app ne transmet pas l'audio (§2). À confirmer pour le repli `RecognizerIntent`, où une autre app écoute à la demande de la personne.
 2. **Autorisation `RECORD_AUDIO`** : la fiche doit dire à quoi sert le micro (« dicter ses articles, au toucher du bouton »).
-3. **Politique de confidentialité** : la section « La dictée des articles » de `/confidentialite/` décrira aussi Android (#307) : reconnaissance sur l'appareil, ou dictée du téléphone par une autre app. Texte prêt dans `4aeee6e6`, à remettre avant la publication (`docs/design/307-landing-marche.md`).
+3. **Politique de confidentialité** : la section « La dictée des articles » de `/confidentialite/` décrit aussi Android (#307) : reconnaissance sur l'appareil, ou dictée du téléphone par une autre app. Publiée dès la fusion sur `main`.
 
 ### 5.9 Menus, favoris, photos et assistants IA (#158, #182, #235)
 
