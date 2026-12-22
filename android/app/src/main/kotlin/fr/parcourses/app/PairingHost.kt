@@ -7,7 +7,8 @@ import androidx.compose.runtime.remember
 
 /**
  * Connexion d'agent à approuver (#158, lot 2), par-dessus les écrans. Pendant une connexion ou un changement de compte,
- * le dialogue s'efface sans perdre la demande, et revient quand le compte a changé. Jamais de changement automatique.
+ * le dialogue s'efface sans perdre la demande, et revient après une connexion réussie ou un changement de compte.
+ * Jamais de changement automatique.
  */
 @Composable
 internal fun PairingHost(

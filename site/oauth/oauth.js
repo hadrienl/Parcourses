@@ -80,6 +80,16 @@
   q('suspended-text').textContent=message;
   step(0);say('');announce('');q('suspended-title').focus();
  }
+ // Depuis l'écran « compte suspendu » : retour à la saisie de l'adresse, sans rien garder de l'ancien compte (la session
+ // et le jeton sont déjà effacés par suspended). Le délai de l'agent, lui, tient à la demande : il continue de courir.
+ function otherEmail() {
+  email='';expired=false;retryStep=null;
+  for(const id of ['email','code'])q(id).value='';
+  for(const id of ['account','suspended-text'])q(id).textContent='';
+  sendError('');codeError('');consentError('');
+  q('suspended').hidden=true;q('verify').hidden=true;q('login').hidden=false;
+  step(1);say('Identifiez-vous avec l’adresse de votre compte Parcourses.');q('email').focus();
+ }
  // Session plus valable : retour à l'identification, avec le message sous le bouton d'envoi.
  function sessionLost(message) {
   flow.clearSession(store);clearInterval(timer);
@@ -120,7 +130,8 @@
  async function consent(moveFocus=false) {
   details=await api('/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId));
   if(!details||typeof details!=='object')throw malformed();
-  if(details.redirect_url){redirect(details.redirect_url);return;}
+  // Autorisation déjà traitée : départ immédiat vers l'agent, sans étapes ni consigne qui renverrait à un champ masqué.
+  if(details.redirect_url){redirect(details.redirect_url);step(0);say('Retour vers votre agent…');return;}
   if(!details.client||typeof details.client!=='object'||typeof details.redirect_uri!=='string')throw malformed();
   const calendars=(await rpc('calendars_list'))?.calendars;
   if(!Array.isArray(calendars)||calendars.some(cal=>!cal||typeof cal.id!=='string'||typeof cal.name!=='string'))throw malformed();
@@ -195,6 +206,8 @@
   try{session=await api('/auth/v1/verify',{email,token:q('code').value.trim(),type:'email'});signedIn(session);}catch(e){if(e.kind==='suspended')throw e;codeError(e.message);return;}
   q('code').value='';await loadConsent(true);
  }));
+ // « ?. » : une ancienne page en cache n'a pas ce bouton.
+ q('other-email')?.addEventListener('click',otherEmail);
  q('retry-button').addEventListener('click',()=>guarded(()=>retryStep()));
  q('approve').addEventListener('click',()=>guarded(async()=>{
   consentError('');

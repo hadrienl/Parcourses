@@ -26,13 +26,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import fr.parcourses.core.designsystem.ProductPhoto
-import fr.parcourses.core.designsystem.StandardPhotos
+import fr.parcourses.core.designsystem.IngredientPhoto
+import fr.parcourses.core.designsystem.IngredientPhotoMenu
+import fr.parcourses.core.designsystem.MenuImageView
 import fr.parcourses.core.designsystem.TicketDimens
+import fr.parcourses.core.designsystem.photoLongPress
+import fr.parcourses.core.model.MenuImage
 import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -92,7 +96,8 @@ internal fun IngredientRow(
     spoken: String,
     highlighted: Boolean,
     modifier: Modifier = Modifier,
-) {
+    image: MenuImage? = null,
+) = IngredientPhotoMenu(name, image) { actions ->
     // Ingrédient consulté : graisse et repère « ▸ », pas la seule couleur.
     val weight = if (highlighted) FontWeight.Bold else null
     val nameText = @Composable {
@@ -117,7 +122,11 @@ internal fun IngredientRow(
                     Modifier
                 },
             ).heightIn(min = TicketDimens.touchMin)
-            .semantics(mergeDescendants = true) { contentDescription = spoken },
+            .photoLongPress(actions.onLongClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = spoken
+                if (actions.custom.isNotEmpty()) customActions = actions.custom
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Vignette du produit (#182), sauf pour l'ingrédient consulté, comme sur iOS.
@@ -126,11 +135,7 @@ internal fun IngredientRow(
                 null
             } else {
                 {
-                    ProductPhoto(
-                        StandardPhotos.key(name),
-                        StandardPhotos.aisle(name),
-                        MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    IngredientPhoto(name, image, MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         // Texte agrandi : la vignette passe au-dessus du nom, la quantité dessous ; le nom garde toute la largeur.
@@ -181,6 +186,14 @@ internal fun StepRow(
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
+
+/** Photo de l'étape [index] (à partir de 0), sous son texte ; rien si elle ne peut pas être lue (#182). */
+@Composable
+internal fun StepPhoto(
+    index: Int,
+    image: MenuImage,
+    modifier: Modifier = Modifier,
+) = MenuImageView(image, stringResource(R.string.recipe_step, index + 1), modifier)
 
 /** L'écran reste allumé pendant qu'on cuisine (même mécanisme que le mode courses). */
 @Composable

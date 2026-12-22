@@ -1,4 +1,4 @@
--- #235 : recettes favorites persistantes, consentement des agents et photos des favoris.
+-- #235 : recettes favorites persistantes, lecture par les agents connectés (#320) et photos des favoris.
 begin;
 \ir 00_helpers.psql
 select plan(76);
@@ -65,40 +65,32 @@ select ok(not (select x ? 'favorite_id' from jsonb_array_elements(public.menus_e
 select tests.authenticate_as(:'viewer');
 select is(jsonb_array_length(public.menus_execute('favorites_list')->'favorites'),1,'Lecteur retiré du calendrier : favori conservé');
 
--- Agent OAuth : aucun accès aux favoris sans consentement explicite.
+-- Agent OAuth : connecté, il lit les favoris du compte, sans autorisation à part (#320).
 select tests.clear_authentication();
+create temp table viewer_favorite as select id from menus.recipe_favorites where user_id=:'viewer' limit 1;
+grant select on viewer_favorite to public;
 insert into auth.oauth_clients(id,registration_type,redirect_uris,grant_types,client_name,token_endpoint_auth_method)
 values('00000000-0235-4000-8000-000000000001','dynamic','https://agent.example.invalid/cb','authorization_code','Agent','none');
 insert into auth.sessions(id,user_id,created_at,updated_at) values('00000000-0235-4000-8000-000000000002',:'owner',now(),now());
 select tests.authenticate_as(:'owner');
-select throws_ok(format('select public.menus_execute(''agent_grant'',%L::jsonb)',jsonb_build_object('client_id','00000000-0235-4000-8000-000000000001','calendars',jsonb_build_array(jsonb_build_object('id',:'cal')),'read_favorites','yes','request_id',gen_random_uuid())),'23514','invalid_arguments','Consentement non booléen refusé');
-select public.menus_execute('agent_grant',jsonb_build_object('client_id','00000000-0235-4000-8000-000000000001','calendars',jsonb_build_array(jsonb_build_object('id',:'cal')),'request_id',gen_random_uuid()));
-select tests.clear_authentication();
-select is((select read_favorites from menus.agent_grants where client_id='00000000-0235-4000-8000-000000000001'),false,'Sans choix : favoris fermés');
-select tests.authenticate_as(:'owner');
 select set_config('request.jwt.claims',jsonb_build_object('sub',:'owner','role','menu_agent','client_id','00000000-0235-4000-8000-000000000001','session_id','00000000-0235-4000-8000-000000000002')::text,true);
-select throws_ok('select public.menus_execute(''favorites_list'')','42501','favorites_access_denied','Agent sans consentement : refusé');
+select throws_ok('select public.menus_execute(''favorites_list'')','42501','agent_action_denied','Agent pas encore connecté au compte : refusé');
+-- L'ancien choix, même négatif, est accepté sans effet.
 select tests.authenticate_as(:'owner');
-select gen_random_uuid() as grant_rid \gset
-select jsonb_build_object('client_id','00000000-0235-4000-8000-000000000001','calendars',jsonb_build_array(jsonb_build_object('id',:'cal')),'read_favorites',true,'request_id',:'grant_rid') as grant_args \gset
-select public.menus_execute('agent_grant',:'grant_args'::jsonb);
-select is(public.menus_execute('agent_grants')->'grants'->0->'read_favorites','true'::jsonb,'Consentement visible dans les agents autorisés');
+select public.menus_execute('agent_grant',jsonb_build_object('client_id','00000000-0235-4000-8000-000000000001','calendars',jsonb_build_array(jsonb_build_object('id',:'cal')),'read_favorites',false,'request_id',gen_random_uuid()));
+select is(public.menus_execute('agent_favorites_set',jsonb_build_object('client_id','00000000-0235-4000-8000-000000000001','read_favorites',false,'request_id',gen_random_uuid())),
+ jsonb_build_object('client_id','00000000-0235-4000-8000-000000000001','read_favorites',true),'Ancien réglage par agent : accepté, sans effet');
+select is(public.menus_execute('agent_grants')->'grants'->0->'read_favorites','true'::jsonb,'Agents autorisés : lecture annoncée aux apps installées');
 select set_config('request.jwt.claims',jsonb_build_object('sub',:'owner','role','menu_agent','client_id','00000000-0235-4000-8000-000000000001','session_id','00000000-0235-4000-8000-000000000002')::text,true);
-select is(jsonb_array_length(public.menus_execute('favorites_list')->'favorites'),2,'Agent autorisé : favoris du compte seulement');
-select is(public.menus_execute('favorite_get',jsonb_build_object('id',:'fav'))->'favorite'->>'id',:'fav','Agent autorisé : recette complète d’un favori');
+select is(jsonb_array_length(public.menus_execute('favorites_list')->'favorites'),2,'Agent connecté : favoris du compte seulement');
+select is(public.menus_execute('favorite_get',jsonb_build_object('id',:'fav'))->'favorite'->>'id',:'fav','Agent connecté : recette complète d’un favori');
+select throws_ok(format('select public.menus_execute(''favorite_get'',%L::jsonb)',jsonb_build_object('id',(select id from viewer_favorite))),'P0002','favorite_not_found','Favori d’un autre compte : introuvable');
+select throws_ok(format('select public.menus_execute(''agent_favorites_set'',%L::jsonb)',jsonb_build_object('client_id','00000000-0235-4000-8000-000000000001','read_favorites',true,'request_id',gen_random_uuid())),'42501','agent_action_denied','Agent : pas d’accès au réglage');
 select is(public.menus_execute('calendars_list')->'calendars'->0->'shared','false'::jsonb,'Calendrier sans autre membre : non partagé');
 select throws_ok(format('select public.menus_execute(''favorite_add'',%L::jsonb)',jsonb_build_object('entry_id',:'entry','expected_revision',2,'request_id',gen_random_uuid())),'42501','agent_action_denied','Agent : aucune écriture de favori');
 select throws_ok(format('select public.menus_execute(''favorite_remove'',%L::jsonb)',jsonb_build_object('favorite_id',:'fav','request_id',gen_random_uuid())),'42501','agent_action_denied','Agent : aucun retrait de favori');
 select throws_ok('select public.menus_execute(''snapshot'')','42501','agent_action_denied','Agent : snapshot toujours refusé');
--- Nouveau consentement sans favoris, puis rejeu de l'ancien : le rejeu ne rouvre pas l'accès.
-select tests.authenticate_as(:'owner');
-select public.menus_execute('agent_grant',jsonb_build_object('client_id','00000000-0235-4000-8000-000000000001','calendars',jsonb_build_array(jsonb_build_object('id',:'cal')),'read_favorites',false,'request_id',gen_random_uuid()));
-select public.menus_execute('agent_grant',:'grant_args'::jsonb);
-select tests.clear_authentication();
-select is((select read_favorites from menus.agent_grants where client_id='00000000-0235-4000-8000-000000000001'),false,'Rejeu d’un ancien consentement sans effet');
-select tests.authenticate_as(:'owner');
-select public.menus_execute('agent_grant',jsonb_build_object('client_id','00000000-0235-4000-8000-000000000001','calendars',jsonb_build_array(jsonb_build_object('id',:'cal')),'read_favorites',true,'request_id',gen_random_uuid()));
--- Session OAuth révoquée, puis plus aucun calendrier accessible : accès fermé.
+-- Session OAuth révoquée, puis agent révoqué : accès fermé.
 select tests.clear_authentication();
 delete from auth.sessions where id='00000000-0235-4000-8000-000000000002';
 select tests.authenticate_as(:'owner');
@@ -106,37 +98,25 @@ select set_config('request.jwt.claims',jsonb_build_object('sub',:'owner','role',
 select throws_ok('select public.menus_execute(''favorites_list'')','42501','session_revoked','Session révoquée : refusé');
 select tests.clear_authentication();
 insert into auth.sessions(id,user_id,created_at,updated_at) values('00000000-0235-4000-8000-000000000002',:'owner',now(),now());
-select ok(menus.favorites_readable(:'owner','00000000-0235-4000-8000-000000000001'),'Mandat avec calendrier : lecture permise');
-select tests.authenticate_as(:'owner');
-select public.menus_execute('agent_favorites_set',jsonb_build_object('client_id','00000000-0235-4000-8000-000000000001','read_favorites',false,'request_id',gen_random_uuid()));
-select tests.clear_authentication();
-select ok(not menus.favorites_readable(:'owner','00000000-0235-4000-8000-000000000001'),'Lecture des favoris retirée seule, mandat gardé');
-select is((select count(*) from menus.agent_grants where client_id='00000000-0235-4000-8000-000000000001'),1::bigint,'Calendriers du mandat intacts');
-select tests.authenticate_as(:'owner');
-select throws_ok(format('select public.menus_execute(''agent_favorites_set'',%L::jsonb)',jsonb_build_object('client_id','inconnu','read_favorites',true,'request_id',gen_random_uuid())),'P0002','agent_not_found','Agent inconnu');
-select throws_ok(format('select public.menus_execute(''agent_favorites_set'',%L::jsonb)',jsonb_build_object('client_id','00000000-0235-4000-8000-000000000001','read_favorites','oui','request_id',gen_random_uuid())),'23514','invalid_arguments','Choix non booléen refusé');
-select public.menus_execute('agent_favorites_set',jsonb_build_object('client_id','00000000-0235-4000-8000-000000000001','read_favorites',true,'request_id',gen_random_uuid()));
-select tests.clear_authentication();
+select ok(menus.favorites_readable(:'owner','00000000-0235-4000-8000-000000000001'),'Agent connecté : lecture permise');
 select ok(not menus.favorites_readable(:'viewer','00000000-0235-4000-8000-000000000001'),'Mandat d’un autre compte : refusé');
-delete from menus.agent_grants where client_id='00000000-0235-4000-8000-000000000001';
-select ok(not menus.favorites_readable(:'owner','00000000-0235-4000-8000-000000000001'),'Mandat révoqué : refusé');
+select tests.authenticate_as(:'owner');
+select public.menus_execute('agent_revoke',jsonb_build_object('client_id','00000000-0235-4000-8000-000000000001','request_id',gen_random_uuid()));
+select set_config('request.jwt.claims',jsonb_build_object('sub',:'owner','role','menu_agent','client_id','00000000-0235-4000-8000-000000000001','session_id','00000000-0235-4000-8000-000000000002')::text,true);
+select throws_ok('select public.menus_execute(''favorites_list'')','42501','agent_action_denied','Agent révoqué, session encore ouverte : refusé');
+select throws_ok(format('select public.menus_execute(''favorite_get'',%L::jsonb)',jsonb_build_object('id',:'fav')),'42501','agent_action_denied','Agent révoqué : aucune recette');
 
--- Jeton personnel : même consentement, décoché par défaut.
+-- Jeton personnel : même règle, avec ou sans l'ancien choix, tant qu'il n'est pas révoqué.
 select tests.authenticate_as(:'owner');
-select public.menus_execute('token_create',jsonb_build_object('name','Sans favoris','days',30,'request_id',gen_random_uuid(),'calendars',jsonb_build_array(jsonb_build_object('id',:'cal'))))->>'token' as closed_token \gset
-select jsonb_build_object('name','Avec favoris','days',30,'read_favorites',true,'request_id',gen_random_uuid(),'calendars',jsonb_build_array(jsonb_build_object('id',:'cal'))) as token_args \gset
-select public.menus_execute('token_create',:'token_args'::jsonb) as open_created \gset
-select :'open_created'::jsonb->>'token' as open_token, :'open_created'::jsonb->>'client_id' as open_client \gset
-select public.menus_execute('agent_favorites_set',jsonb_build_object('client_id',:'open_client','read_favorites',false,'request_id',gen_random_uuid()));
-select public.menus_execute('token_create',:'token_args'::jsonb);
-select tests.clear_authentication();
-select ok(not menus.favorites_readable(:'owner',:'open_client'),'Rejeu de token_create : consentement retiré non rouvert');
-select tests.authenticate_as(:'owner');
-select public.menus_execute('agent_favorites_set',jsonb_build_object('client_id',:'open_client','read_favorites',true,'request_id',gen_random_uuid()));
+select public.menus_execute('token_create',jsonb_build_object('name','Jeton','days',30,'read_favorites',false,'request_id',gen_random_uuid(),'calendars',jsonb_build_array(jsonb_build_object('id',:'cal')))) as created \gset
+select :'created'::jsonb->>'token' as token, :'created'::jsonb->>'client_id' as token_client \gset
+select public.menus_execute('token_create',jsonb_build_object('name','Révoqué','days',30,'request_id',gen_random_uuid(),'calendars',jsonb_build_array(jsonb_build_object('id',:'cal')))) as revoked \gset
+select :'revoked'::jsonb->>'token' as revoked_token, :'revoked'::jsonb->>'client_id' as revoked_client \gset
+select public.menus_execute('agent_revoke',jsonb_build_object('client_id',:'revoked_client','request_id',gen_random_uuid()));
 select tests.authenticate_as_anon();
-select throws_ok(format('select public.menus_token_execute(%L,''favorites_list'')',:'closed_token'),'42501','favorites_access_denied','Jeton sans consentement : refusé');
-select is(jsonb_array_length(public.menus_token_execute(:'open_token','favorites_list')->'favorites'),2,'Jeton autorisé : favoris du compte');
-select throws_ok(format('select public.menus_token_execute(%L,''favorite_remove'',%L::jsonb)',:'open_token',jsonb_build_object('favorite_id',:'fav','request_id',gen_random_uuid())),'42501','agent_action_denied','Jeton : aucun retrait');
+select is(jsonb_array_length(public.menus_token_execute(:'token','favorites_list')->'favorites'),2,'Jeton : favoris du compte seulement');
+select throws_ok(format('select public.menus_token_execute(%L,''favorites_list'')',:'revoked_token'),'42501','invalid_token','Jeton révoqué : refusé');
+select throws_ok(format('select public.menus_token_execute(%L,''favorite_remove'',%L::jsonb)',:'token',jsonb_build_object('favorite_id',:'fav','request_id',gen_random_uuid())),'42501','agent_action_denied','Jeton : aucun retrait');
 
 -- Calendrier partagé : signalé à l'agent ; retirer le membre ferme les favoris à ses agents.
 select tests.clear_authentication();
@@ -145,7 +125,7 @@ select tests.authenticate_as(:'owner');
 select is(public.menus_execute('calendars_list')->'calendars'->0->'shared','true'::jsonb,'Calendrier avec un membre : partagé');
 select tests.authenticate_as(:'stranger');
 select is(public.menus_execute('calendars_list')->'calendars'->0->'shared','true'::jsonb,'Calendrier d’autrui : partagé');
-select public.menus_execute('token_create',jsonb_build_object('name','Membre','days',30,'read_favorites',true,'request_id',gen_random_uuid(),'calendars',jsonb_build_array(jsonb_build_object('id',:'cal'))))->>'client_id' as member_client \gset
+select public.menus_execute('token_create',jsonb_build_object('name','Membre','days',30,'request_id',gen_random_uuid(),'calendars',jsonb_build_array(jsonb_build_object('id',:'cal'))))->>'client_id' as member_client \gset
 select tests.clear_authentication();
 select ok(menus.favorites_readable(:'stranger',:'member_client'),'Membre : son agent lit ses favoris');
 -- Plafond de 200 favoris par compte.
@@ -155,7 +135,7 @@ select throws_ok(format('select public.menus_execute(''favorite_add'',%L::jsonb)
 select tests.authenticate_as(:'owner');
 select public.menus_execute('member_remove',jsonb_build_object('calendar_id',:'cal','user_id',:'stranger','request_id',gen_random_uuid()));
 select tests.clear_authentication();
-select ok(not menus.favorites_readable(:'stranger',:'member_client'),'Membre retiré du seul calendrier du mandat : favoris fermés');
+select ok(not menus.favorites_readable(:'stranger',:'member_client'),'Membre retiré du seul calendrier de son agent : agent déconnecté');
 
 -- Photos : la copie garde ses fichiers après la disparition du calendrier source.
 select tests.clear_authentication();
@@ -180,15 +160,25 @@ select ok(not menus.can_read_image('cc/'||repeat('c',64)||'/thumb.webp'),'Autre 
 select set_config('request.jwt.claims',jsonb_build_object('sub',:'owner','role','menu_agent','client_id','pat:x')::text,true);
 select ok(not menus.can_read_image('cc/'||repeat('c',64)||'/thumb.webp'),'Agent : pas de lecture directe du fichier');
 
--- Réutilisation par un agent autorisé : rattachement au calendrier cible avant l'écriture du plat.
+-- Réutilisation par un agent connecté : rattachement au calendrier cible avant l'écriture du plat.
 select tests.clear_authentication();
 select is(public.menu_image_service('resolve',jsonb_build_object('uid',:'owner','calendar_id',:'cal','ids',jsonb_build_array('sha256:'||repeat('c',64)))),'{}'::jsonb,'Sans client transmis : rien de rattaché');
-select is(public.menu_image_service('resolve',jsonb_build_object('uid',:'owner','calendar_id',:'cal','client','pat:'||(select id from menus.agent_tokens where name='Sans favoris'),'ids',jsonb_build_array('sha256:'||repeat('c',64)))),'{}'::jsonb,'Agent sans consentement : rien de rattaché');
-select is(public.menu_image_service('resolve',jsonb_build_object('uid',:'owner','calendar_id',:'cal','client','pat:'||(select id from menus.agent_tokens where name='Avec favoris'),'ids',jsonb_build_array('sha256:'||repeat('c',64))))->('sha256:'||repeat('c',64))->>'creditText','exemple','Agent autorisé : photo rattachée avec son crédit');
+select is(public.menu_image_service('resolve',jsonb_build_object('uid',:'owner','calendar_id',:'cal','client',:'revoked_client','ids',jsonb_build_array('sha256:'||repeat('c',64)))),'{}'::jsonb,'Agent révoqué : rien de rattaché');
+select is(public.menu_image_service('resolve',jsonb_build_object('uid',:'owner','calendar_id',:'cal','client',:'token_client','ids',jsonb_build_array('sha256:'||repeat('c',64))))->('sha256:'||repeat('c',64))->>'creditText','exemple','Agent autorisé : photo rattachée avec son crédit');
 select is((select count(*) from menus.image_refs where calendar_id=:'cal' and image_id='sha256:'||repeat('c',64) and expires_at>now()),1::bigint,'Référence provisoire dans le calendrier cible');
 select throws_ok(format('select public.menu_image_service(''resolve'',%L::jsonb)',jsonb_build_object('uid',:'viewer','calendar_id',:'cal','client',null,'ids',jsonb_build_array('sha256:'||repeat('c',64)))),'42501',null,'Lecteur sans écriture : refusé');
 insert into menus.calendars(owner_id,name) values(:'owner','Vacances') returning id as holiday \gset
 select is(public.menu_image_service('resolve',jsonb_build_object('uid',:'owner','calendar_id',:'holiday','client',null,'ids',jsonb_build_array('sha256:'||repeat('c',64))))->('sha256:'||repeat('c',64))->>'creditText','exemple','App (client null) : photo de son favori rattachée');
+-- L'agent d'un autre compte ne rattache pas la photo du favori ; sans calendrier accessible, il ne lit plus rien.
+insert into menus.calendars(owner_id,name) values(:'stranger','Chez moi') returning id as stranger_cal \gset
+insert into menus.agent_grants(user_id,client_id,calendar_id,writable) values(:'stranger','agent-autre',:'stranger_cal',true);
+select ok(menus.favorites_readable(:'stranger','agent-autre'),'Agent d’un autre compte : connecté à son compte');
+select is(public.menu_image_service('resolve',jsonb_build_object('uid',:'stranger','calendar_id',:'stranger_cal','client','agent-autre','ids',jsonb_build_array('sha256:'||repeat('c',64)))),'{}'::jsonb,'Agent d’un autre compte : photo du favori non rattachée');
+update menus.calendars set owner_id=:'owner' where id=:'stranger_cal';
+select ok(not menus.favorites_readable(:'stranger','agent-autre'),'Calendrier devenu inaccessible, mandat resté : refusé');
+update menus.calendars set owner_id=:'stranger' where id=:'stranger_cal';
+delete from menus.calendars where id=:'stranger_cal';
+select ok(not menus.favorites_readable(:'stranger','agent-autre'),'Seul calendrier de l’agent supprimé : refusé');
 -- Deuxième favori avec la même photo.
 insert into menus.entries(calendar_id,date,position,servings,recipe)
 values(:'cal','2027-02-08',0,2,jsonb_set(:'variant'::jsonb,'{image}',jsonb_build_object('@type','ImageObject','identifier','sha256:'||repeat('c',64),'width',800,'height',600,'creditText','exemple','caption','Raclette')))

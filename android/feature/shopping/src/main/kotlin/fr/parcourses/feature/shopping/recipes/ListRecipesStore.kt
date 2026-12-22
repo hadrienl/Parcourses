@@ -32,12 +32,15 @@ sealed interface ListRecipesRefresh {
  * Le compte est lu une fois par opération : une réponse arrivée après une déconnexion ou un changement de compte
  * n'est jamais écrite (elle irait sinon dans le dossier du compte suivant, après la purge).
  */
+@Suppress("TooManyFunctions") // Un seul cache : chaque lecture et chaque effacement passe par le même compte.
 class ListRecipesStore(
     private val root: File,
     private val account: suspend () -> String?,
     private val fetch: suspend (listId: String) -> JsonObject,
     private val isAccessDenied: (Throwable) -> Boolean = { false },
     private val listFromBatch: (account: String, listId: String) -> Boolean = { _, _ -> false },
+    /** Cache d'un compte lu ([loaded]), remplacé ([loaded]) ou réduit (`null`) : ses photos suivent (#182). */
+    private val onChange: suspend (account: String, loaded: ListRecipes?) -> Unit = { _, _ -> },
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /** Réponse en cache pour [listId] ; `null` si elle n'a jamais été chargée sur cet appareil (ou illisible). */
@@ -48,7 +51,7 @@ class ListRecipesStore(
                     runCatching { ListRecipesJson.decodeFromString(ListRecipes.serializer(), file.readText()) }
                         .getOrNull()
                 }
-            }
+            }?.also { onChange(id, it) }
         }
 
     /** Relit le serveur et remplace le cache ; en cas d'échec, le cache reste. */
@@ -67,14 +70,21 @@ class ListRecipesStore(
                 throw e
             } catch (e: Exception) {
                 val denied = isAccessDenied(e)
-                if (denied) withContext(io) { file(owner, listId)?.delete() }
+                if (denied) {
+                    withContext(io) { file(owner, listId)?.delete() }
+                    onChange(owner, null)
+                }
                 return if (denied) ListRecipesRefresh.AccessDenied else ListRecipesRefresh.Failed
             }
         val decoded =
             runCatching { ListRecipesJson.decodeFromJsonElement(ListRecipes.serializer(), response) }.getOrNull()
         // Compte changé pendant la requête : rien n'est écrit, la réponse n'est pas rendue.
         val kept = decoded?.takeIf { currentAccount() == owner }
-        return kept?.also { write(owner, listId, it) }?.let(ListRecipesRefresh::Loaded) ?: ListRecipesRefresh.Failed
+        return kept
+            ?.also {
+                write(owner, listId, it)
+                onChange(owner, it)
+            }?.let(ListRecipesRefresh::Loaded) ?: ListRecipesRefresh.Failed
     }
 
     private suspend fun write(
@@ -105,19 +115,21 @@ class ListRecipesStore(
      */
     suspend fun forgetEverywhere(listId: String) {
         if (!listId.isSafeName()) return
-        withContext(io) { root.listFiles().orEmpty().forEach { File(it, "$listId.json").delete() } }
+        deleteAll { it.name == "$listId.json" }
     }
 
     /** Ne garde que le cache des listes encore sur l'appareil, tous comptes confondus (liste supprimée ou quittée). */
     suspend fun prune(keeping: Set<String>) {
-        withContext(io) {
-            root
-                .listFiles()
-                .orEmpty()
-                .flatMap { it.listFiles().orEmpty().toList() }
-                .filter { it.name.removeSuffix(".json") !in keeping }
-                .forEach { it.delete() }
-        }
+        deleteAll { it.name.removeSuffix(".json") !in keeping }
+    }
+
+    private suspend fun deleteAll(obsolete: (File) -> Boolean) {
+        val deleted =
+            withContext(io) {
+                val files = root.listFiles().orEmpty().flatMap { it.listFiles().orEmpty().toList() }
+                files.filter(obsolete).count { it.delete() }
+            }
+        if (deleted > 0) currentAccount()?.let { onChange(it, null) }
     }
 
     /** Efface tout le cache, tous comptes confondus (déconnexion, suppression du compte). */

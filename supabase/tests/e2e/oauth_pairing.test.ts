@@ -160,7 +160,8 @@ Deno.test("Jumelage : accord, refus, agent déjà autorisé, secrets", async () 
   const grants = (await rpc("agent_grants", {})).grants;
   assertEquals(grants.length, 1);
   assertEquals(grants[0].writable, false);
-  assertEquals(grants[0].read_favorites, false);
+  // Lecture des favoris sans choix (#320) : vraie d'office, l'ancien réglage reste accepté sans effet.
+  assertEquals(grants[0].read_favorites, true);
   await rpc("agent_favorites_set", {
     client_id: decided.data.client_id,
     read_favorites: true,

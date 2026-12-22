@@ -8,12 +8,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import fr.parcourses.core.designsystem.LocalMenuImages
 import fr.parcourses.core.designsystem.ParcoursesTheme
 
 /** Seule activité de l'app : le thème, puis la navigation. */
@@ -43,9 +45,19 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.semantics { testTagsAsResourceId = true }) {
                     val storage by container.storage.state.collectAsState()
                     when (val state = storage) {
-                        StorageState.Opening -> StorageOpeningView()
-                        StorageState.Ready -> ParcoursesNavHost(container, coldStart = resumesVisit)
-                        is StorageState.Failed -> StoreFailureView(state, onRetry = container::retryStorage)
+                        StorageState.Opening -> {
+                            StorageOpeningView()
+                        }
+
+                        StorageState.Ready -> {
+                            CompositionLocalProvider(LocalMenuImages provides container.menuImages?.cache) {
+                                ParcoursesNavHost(container, coldStart = resumesVisit)
+                            }
+                        }
+
+                        is StorageState.Failed -> {
+                            StoreFailureView(state, onRetry = container::retryStorage)
+                        }
                     }
                 }
             }

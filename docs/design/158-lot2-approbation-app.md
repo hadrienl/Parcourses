@@ -94,7 +94,7 @@ Constatés sur le serveur OAuth local de Supabase Auth, puis appliqués :
 - Pas de compteur de débit par interrogation de l'état.
 - La réponse de `claim` ne rend pas le code : l'app affiche celui du lien ou celui saisi.
 - L'app affiche la décision **rendue par le serveur** (`state`), pas celle demandée : après une réponse perdue, la première décision l'emporte.
-- La lecture des recettes favorites (#235) est une case de l'app iOS, décochée, enregistrée après l'approbation par `agent_favorites_set` ; la décision rend pour cela le `client_id`. Un accord déjà donné à cet agent est gardé. Android : à faire.
+- La lecture des recettes favorites (#235) ne se choisit pas : tout agent connecté lit les favoris du compte (#320).
 
 - Risque résiduel : l’auteur d’une demande peut envoyer son lien de jumelage à quelqu’un et recevoir le retour dans son propre navigateur, ce que la liaison de session du client empêche d’ordinaire sur la voie web. Seules protections : l’écran de l’app (client, hôte, code, confirmation) et la consigne « Si quelqu’un vous a envoyé ce lien ou ce code, refusez. ».
 

@@ -78,7 +78,7 @@ Les calendriers de menus, leurs plats et leurs recettes relèvent d'`OtherUserCo
 à un calendrier d'`EmailAddress` : aucun type nouveau, et le manifeste ne change pas. L'app n'embarque aucune IA et
 n'envoie rien à un service d'IA.
 
-Les recettes sont écrites par un assistant IA externe (Claude, ChatGPT, Codex…) que l'utilisateur connecte lui-même au
+Les recettes sont écrites par un assistant IA externe (Claude, ChatGPT, Grok…) que l'utilisateur connecte lui-même au
 serveur MCP `menus-mcp` (`docs/weekly-menus.md`). Ce n'est ni un sous-traitant ni un partenaire au sens des étiquettes
 d'Apple : c'est l'utilisateur qui choisit l'assistant, et les données ne lui parviennent qu'à sa demande. La règle
 5.1.2(i) de l'App Review demande en revanche un consentement explicite avant de partager des données personnelles avec

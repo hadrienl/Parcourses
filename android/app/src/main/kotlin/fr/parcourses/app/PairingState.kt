@@ -1,6 +1,7 @@
 package fr.parcourses.app
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -62,6 +63,17 @@ internal class PairingState(
     /** Calendrier → écriture permise. Absent : non partagé. */
     val rights = mutableStateMapOf<String, Boolean>()
     private var attemptId: String? = null
+
+    /** Lectures relancées par [retry] : le dialogue relit la demande à chaque nouvelle valeur. */
+    var retries by mutableIntStateOf(0)
+        private set
+
+    /** Lien rouvert : une demande en échec ou sans compte est relue ; en cours ou décidée, elle reste telle quelle. */
+    fun retry() {
+        if (phase != PairingPhase.Failed && phase != PairingPhase.NeedsAccount) return
+        phase = PairingPhase.Loading
+        retries++
+    }
 
     suspend fun claim() {
         phase = PairingPhase.Loading

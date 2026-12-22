@@ -188,23 +188,14 @@ private fun TokenResult(
         "Ce jeton donne accès à vos menus comme vous l’avez choisi. Ne le partagez pas ; il ne sera plus affiché.",
     )
     Secret(token, "Copier le jeton")
-    if (client == AgentClient.Codex) {
-        AgentHeading("Terminal (CLI)")
-        AgentNote("Ajoutez la variable à votre ~/.zshrc pour la conserver.")
-        Secret(AgentConnection.codexTokenCommand(endpoint, token), "Copier la commande")
-        AgentHeading("App Codex ou extension")
-        AgentNote("Dans ~/.codex/config.toml :")
-        Secret(AgentConnection.codexTokenConfig(endpoint, token), "Copier la configuration")
+    AgentHeading("Adresse MCP")
+    SelectionContainer { Text(endpoint) }
+    ShareButton("Partager l’adresse", endpoint)
+    if (client == AgentClient.Claude) {
+        AgentNote("Dans Claude, choisissez « API key », collez le jeton et sélectionnez « Authorization: Bearer ».")
+        ShareButton("Envoyer le lien vers mon ordinateur", AgentConnection.claudeURL(endpoint))
     } else {
-        AgentHeading("Adresse MCP")
-        SelectionContainer { Text(endpoint) }
-        ShareButton("Partager l’adresse", endpoint)
-        if (client == AgentClient.Claude) {
-            AgentNote("Dans Claude, choisissez « API key », collez le jeton et sélectionnez « Authorization: Bearer ».")
-            ShareButton("Envoyer le lien vers mon ordinateur", AgentConnection.claudeURL(endpoint))
-        } else {
-            Secret("Authorization: Bearer $token", "Copier l’en-tête")
-        }
+        Secret("Authorization: Bearer $token", "Copier l’en-tête")
     }
 }
 

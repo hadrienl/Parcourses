@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import fr.parcourses.core.categorizer.CategoryClassifier
 import fr.parcourses.core.categorizer.StandardPhotoCatalog
 import fr.parcourses.core.categorizer.matchStandardPhoto
+import fr.parcourses.core.model.MenuImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -89,6 +91,9 @@ object PhotoMetrics {
 
     /** Plafond en grand texte (`ingredientLargeText`). */
     val thumbnailMax = 44.dp
+
+    /** Coins d'une vignette de photo privée, qui remplit son carré (les photos standard sont détourées). */
+    val thumbnailRadius = 8.dp
 
     /** Icône de rayon d'un produit sans photo : 70 % de la vignette. */
     const val MISSING_ICON_SHARE = 0.7f
@@ -153,33 +158,19 @@ object StandardPhotoLoader {
 }
 
 /** Tamisage des photos en sombre (`kitchen.photo.dark` : luminosité −0,1, comme `.brightness(-0.1)` d'iOS). */
-private val darkPhotoFilter =
-    ColorFilter.colorMatrix(
-        ColorMatrix(
-            floatArrayOf(
-                1f,
-                0f,
-                0f,
-                0f,
-                -25.5f,
-                0f,
-                1f,
-                0f,
-                0f,
-                -25.5f,
-                0f,
-                0f,
-                1f,
-                0f,
-                -25.5f,
-                0f,
-                0f,
-                0f,
-                1f,
-                0f,
-            ),
-        ),
-    )
+private val darkPhotoFilter = brightnessFilter(-0.1f)
+
+/** Une petite vignette garde des coins arrondis, sans devenir un disque. */
+private const val MAX_RADIUS_RATIO = 0.25f
+private const val OFFSET_COLUMN = 4
+private const val COLOR_MAX = 255f
+
+/** Même effet que `.brightness` d'iOS : [amount], de −1 à 1, s'ajoute à chaque couleur. */
+internal fun brightnessFilter(amount: Float): ColorFilter {
+    val matrix = ColorMatrix()
+    for (row in 0..2) matrix[row, OFFSET_COLUMN] = amount * COLOR_MAX
+    return ColorFilter.colorMatrix(matrix)
+}
 
 /**
  * Photo standard d'un produit à une taille quelconque. Décorative ; tamisée en sombre. Absente du cache, elle est
@@ -298,7 +289,8 @@ private val compositeLayouts =
     )
 
 /**
- * Vignette d'un plat (`DishThumbnail`). Il n'existe pas encore de photo de plat : la vignette est composée des
+ * Vignette d'un plat (`DishThumbnail`). [image], la photo du plat donnée par la recette (#182), la remplit ; sans elle,
+ * ou tant qu'elle n'est pas là (téléchargement, échec, hors connexion, accès perdu), la vignette est composée des
  * ingrédients principaux qui ont une photo (au plus trois), sans marque dans le coin : l'en-tête de recette le dit en
  * légende, et le lecteur d'écran l'annonce. Une seule photo est montrée seule ; sans photo, l'illustration `noPhoto`
  * (cloche) sur `band`. Fond `photoBackdrop`, où les photos se fondent en clair ; il est déjà tamisé en sombre.
@@ -311,13 +303,33 @@ fun DishThumbnail(
     modifier: Modifier = Modifier,
     shape: DishThumbnailShape = DishThumbnailShape.Rounded,
     announces: Boolean = false,
+    image: MenuImage? = null,
+) {
+    val clip = shape.clip(size)
+    if (image == null) {
+        CompositeThumbnail(photos, size, clip, modifier, announces)
+    } else {
+        MenuImageThumbnail(image, size, clip, modifier) {
+            CompositeThumbnail(photos, size, clip, modifier, announces)
+        }
+    }
+}
+
+private fun DishThumbnailShape.clip(size: Dp): Shape =
+    when (this) {
+        DishThumbnailShape.Rounded -> RoundedCornerShape(minOf(Kitchen.Radius.photo, size * MAX_RADIUS_RATIO))
+        DishThumbnailShape.Circle -> CircleShape
+    }
+
+@Composable
+private fun CompositeThumbnail(
+    photos: List<DishPhoto>,
+    size: Dp,
+    clip: Shape,
+    modifier: Modifier,
+    announces: Boolean,
 ) {
     val colors = Kitchen.colors
-    val clip =
-        when (shape) {
-            DishThumbnailShape.Rounded -> RoundedCornerShape(minOf(Kitchen.Radius.photo, size * 0.25f))
-            DishThumbnailShape.Circle -> CircleShape
-        }
     val label = DishPhotos.spoken(photos) ?: "Pas de photo"
     Box(
         modifier

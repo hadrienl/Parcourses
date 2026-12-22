@@ -12,7 +12,7 @@ Pour le lot 4, coordonner d’abord la maquette de la carte, de la recette et de
 
 `favorite_add` vérifie que le compte lit le calendrier du repas, à la révision affichée, puis copie le JSON v2 complet dans `menus.recipe_favorites`. Dans la même transaction, chaque empreinte de la recette reçoit une référence autonome dans `menus.recipe_favorite_images` (clé : favori et empreinte, avec le crédit), sans lien vers un calendrier. Table à part : `menus.image_refs` garde sa clé d'unicité, sur laquelle s'appuie `attach`. `menus.ref_changed` ne rend une image orpheline qu'en l'absence de référence de calendrier, de liste et de favori ; `sweep` et `remove` vérifient aussi l'absence de référence de favori. `menus.can_read_image` ouvre les photos d'un favori à son propriétaire, depuis l'app seulement.
 
-À la réutilisation, `menu-images` transmet à `resolve` le `client` lu par `menu_image_access` (`null` pour l'app). Si l'app, ou un agent dont le mandat autorise la lecture des favoris (`menus.favorites_readable`), réutilise un favori, les empreintes des favoris du compte sont rattachées au calendrier cible par une référence d'un jour, comme un import, avant l'écriture du plat. Le contrôle d'écriture sur ce calendrier et la limite de 2 000 photos par calendrier s'appliquent. Sans clé `client`, rien n'est rattaché. Retirer le dernier favori d'une photo la rend orpheline ; elle est balayée sept jours plus tard. Une photo privée d'un autre membre suit le favori qui la contient, comme la recette : son titulaire la garde après son départ du calendrier et peut la replanifier ailleurs. Aucun partage public implicite.
+À la réutilisation, `menu-images` transmet à `resolve` le `client` lu par `menu_image_access` (`null` pour l'app). Si l'app, ou un agent connecté au compte (`menus.favorites_readable`), réutilise un favori, les empreintes des favoris du compte sont rattachées au calendrier cible par une référence d'un jour, comme un import, avant l'écriture du plat. Le contrôle d'écriture sur ce calendrier et la limite de 2 000 photos par calendrier s'appliquent. Sans clé `client`, rien n'est rattaché. Retirer le dernier favori d'une photo la rend orpheline ; elle est balayée sept jours plus tard. Une photo privée d'un autre membre suit le favori qui la contient, comme la recette : son titulaire la garde après son départ du calendrier et peut la replanifier ailleurs. Aucun partage public implicite.
 
 ## Exploitation
 
@@ -40,6 +40,14 @@ Préparer une planche commune iOS et Android dans le style Marché de #202. Mont
 - Fiche commune avec photo pleine largeur, légende accessible ou nom du plat, ingrédients et quantités ajustées, durée et ingrédients par étape, photo facultative sous le geste. Au toucher, agrandir avec crédit discret et retour à la même position.
 - Article en courses avec photo privée, standard puis icône du rayon. Comparer les trois états à hauteur constante, y compris en grandes polices. Vignette décorative, description à l’agrandissement.
 - Vérifier les états clair, sombre, chargement, révocation et mode avion. Précharger les deux variantes des 14 jours à venir et les vignettes de la liste à chaque synchronisation. Réserver 100 Mo par compte avec éviction par dernière utilisation hors sélections actives. Utiliser Application Support sans sauvegarde sur iOS et filesDir sur Android.
+
+## App Android
+
+`MenuImageCache` range les photos dans `filesDir/menu-images/<compte>/<empreinte>-{thumb,full}.webp`, hors sauvegarde et transfert d'appareil. `MenuImageAccess` lui dit quelles recettes le compte peut lire : l'instantané des menus et les recettes des listes, relus à chaque changement. Une photo absente des deux est effacée. La déconnexion, la suppression du compte et le changement de compte effacent tout ; une réponse arrivée après n'est ni gardée, ni montrée.
+
+Les deux variantes des quatorze jours à venir et des recettes d'une liste ouverte sont téléchargées d'avance. Après une panne, le téléchargement reprend au plus tôt une minute plus tard. Une photo refusée (400, 403 ou 404 de Storage) n'est pas redemandée d'avance tant que la liste des photos ne change pas ; l'écran qui la montre la redemande à chaque ouverture.
+
+Les captures `android/app/src/test/screenshots/illustrated-*.png` utilisent les photos de `design/182/`.
 
 ## Démonstration iPhone locale (Debug)
 
