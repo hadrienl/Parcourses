@@ -65,6 +65,7 @@ function createPairing(env) {
     page.status("Préparation de la demande…");
     try {
       pairing = await call({ action: "start", ...browser, authorization_id: page.authorizationId });
+      if (!pairing.claim_secret || !pairing.code || !Number.isFinite(pairing.expires_in)) throw new Error("incomplete");
     } catch {
       keep(key, null);
       page.leave();
@@ -82,6 +83,14 @@ function createPairing(env) {
       q("pairing").hidden = true;
       page.status(message);
       page.announce(message);
+    };
+    // Code par e-mail choisi : gardé même si la réponse à `cancel` se perd, le sondage dira si la demande est fermée.
+    let emailChosen = false;
+    const toEmail = () => {
+      stop();
+      keep(key, null);
+      q("pairing").hidden = true;
+      page.leave();
     };
     const link = `${pairing.claim_secret}.${pairing.code}`;
     const phone = env.matchMedia("(pointer: coarse)").matches;
@@ -120,21 +129,22 @@ function createPairing(env) {
     });
     q("pairing-email").addEventListener("click", async () => {
       // Le jumelage est fermé côté serveur avant l'identification par e-mail : une seule voie peut décider.
+      emailChosen = true;
       let answer;
       try {
         answer = await call({ action: "cancel", ...browser });
       } catch {
+        if (stopped) return;
         page.status("Le service Parcourses est injoignable. Réessayez.");
         return;
       }
+      // Le sondage a conclu entre-temps : décision de l'app ou retour au code e-mail déjà fait.
+      if (stopped) return;
       if (answer.state !== "cancelled" && answer.state !== "expired") {
         page.status("Une décision est déjà en cours dans l’app. Patientez.");
         return;
       }
-      stop();
-      keep(key, null);
-      q("pairing").hidden = true;
-      page.leave();
+      toEmail();
     });
 
     const poll = async () => {
@@ -163,7 +173,7 @@ function createPairing(env) {
       if (answer?.state === "denied") return end("Demande refusée dans l’app. Vous pouvez fermer cette page.");
       if (answer?.state === "failed") return end("La connexion n’a pas abouti. Relancez-la depuis votre agent.");
       if (answer?.state === "delivered") return end("Cette demande est terminée. Vous pouvez fermer cette page.");
-      if (answer?.state === "expired" || Date.now() >= deadline) return end(EXPIRED);
+      if (answer?.state === "expired" || Date.now() >= deadline) return emailChosen ? toEmail() : end(EXPIRED);
       if (answer && answer.state !== state) {
         state = answer.state;
         if (state === "claimed") page.status("Demande ouverte dans l’app : choisissez les calendriers.");
