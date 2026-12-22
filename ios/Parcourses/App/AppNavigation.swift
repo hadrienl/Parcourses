@@ -119,8 +119,10 @@ struct MenuDayRoute: Hashable {
     }
   }
 
-  /// Courses finies, ou qui attendent une décision : la recette ouverte par-dessus laisse la place.
+  /// Courses finies, ou qui attendent une décision : la recette ouverte par-dessus laisse la place, avec l'étape qu'elle
+  /// n'aurait pas encore montrée.
   func closeShoppingRecipe() {
+    stepTarget = nil
     shoppingRecipe = nil
     shoppingFavorite = nil
   }
@@ -131,7 +133,6 @@ struct MenuDayRoute: Hashable {
     menusRecipe = nil
     bookRecipe = nil
     bookFavorite = nil
-    stepTarget = nil
     closeShoppingRecipe()
     menusWeek = MenuWeek.start(of: .now)
   }

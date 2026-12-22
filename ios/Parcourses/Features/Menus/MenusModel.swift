@@ -326,7 +326,8 @@ nonisolated struct MenuSnapshot: Codable {
       MenuImageCache.shared.reconcile(account: id, defaults: defaults)
       MenuImageCache.shared.update(entries: snapshot.entries)
     } catch {
-      sessionRefused = (error as? RemoteError) == .unauthorized
+      // La requête elle-même laisse sortir l'erreur brute de PostgREST ou d'Auth : elle est classée ici.
+      sessionRefused = SupabaseGateway.classify(error) == .unauthorized
       if (error as? RemoteError) == .network, let id = try? await gateway.localSessionAccountId(),
         !wasPurged(since: marker)
       {

@@ -1,4 +1,5 @@
 import Foundation
+import Supabase
 import Testing
 import UIKit
 import UserNotifications
@@ -297,6 +298,13 @@ struct RecipeFavoritesTests {
     await gateway.setMenus { _ in throw RemoteError.unauthorized }
     #expect(await model.load(within: .seconds(20)) == false)
     #expect(model.sessionRefused)
+    // Formes brutes de la vraie passerelle : jeton refusé par PostgREST, puis panne du serveur.
+    await gateway.setMenus { _ in throw PostgrestError(code: "PGRST301", message: "JWT expired") }
+    #expect(await model.load(within: .seconds(20)) == false)
+    #expect(model.sessionRefused)
+    await gateway.setMenus { _ in throw PostgrestError(code: "XX000", message: "boom") }
+    #expect(await model.load(within: .seconds(20)) == false)
+    #expect(!model.sessionRefused)
     await gateway.setMenus { _ in throw RemoteError.network }
     #expect(await model.load(within: .seconds(20)) == false)
     #expect(!model.sessionRefused)

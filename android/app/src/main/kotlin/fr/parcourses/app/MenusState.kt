@@ -114,6 +114,12 @@ private fun JsonObject.nearEntries(): List<MenuEntry> {
     return menuEntries().filter { it.date in days }
 }
 
+/** Témoin des menus sur l'appareil, effacé avec eux par la purge du compte (`RecipeStepNotifications.clearMenus`). */
+private const val PURGE_MARKER = "purge-marker"
+
+/** Compte quitté pendant une lecture : sa réponse n'est ni montrée, ni gardée. */
+private class MenusPurged : Exception()
+
 private const val UNAVAILABLE = "Menus indisponibles. Vérifiez la connexion et utilisez un compte e-mail."
 
 /** État du calendrier, isolé du rendu ; le cache est propre au compte et purgé à la déconnexion. */
@@ -262,8 +268,10 @@ internal class MenusState(
             error = "Connectez-vous pour accéder aux menus partagés."
             return
         }
+        val marker = purgeMarker()
         try {
             val id = gateway.currentAccountId().toString()
+            ensureNotPurged(marker)
             showAccount(id)
             images?.activate(id)
             val asked = awaitedId
@@ -271,6 +279,8 @@ internal class MenusState(
             prepareNearPhotos(received)
             val text = withContext(io) { received.toString().takeIf { it != cache.getString(id, null) } }
             if (text != null) images?.expect(id, received)
+            // Dernière attente avant d'écrire : la lecture survit à l'écran, une déconnexion a pu tout effacer (#243).
+            ensureNotPurged(marker)
             snapshot = received
             settleSelection(asked)
             hasSnapshot = true
@@ -288,11 +298,14 @@ internal class MenusState(
             val steps = entries.mapValues { (_, entry) -> RecipeView(entry).steps }
             stoppedTimers += progress.prune(revisions.keys, revisions, steps)
             refreshCooked()
+            ensureNotPurged(marker)
             scheduleIfChanged()
             offline = false
             if (error == UNAVAILABLE) error = null
         } catch (e: CancellationException) {
             throw e
+        } catch (_: MenusPurged) {
+            // Rien à dire : la session suivante lira ses propres menus.
         } catch (_: RemoteError.Unauthorized) {
             sessionRefused = true
             markOffline()
@@ -302,6 +315,15 @@ internal class MenusState(
         } catch (_: Exception) {
             markOffline()
         }
+    }
+
+    /** Témoin en cours, posé au besoin : une réponse partie avant une purge ne le retrouve plus, comme sur iOS. */
+    private fun purgeMarker(): String =
+        cache.getString(PURGE_MARKER, null)
+            ?: UUID.randomUUID().toString().also { cache.edit().putString(PURGE_MARKER, it).apply() }
+
+    private fun ensureNotPurged(marker: String) {
+        if (cache.getString(PURGE_MARKER, null) != marker) throw MenusPurged()
     }
 
     /**

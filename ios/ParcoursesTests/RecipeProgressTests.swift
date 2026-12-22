@@ -194,6 +194,10 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     #expect(moved.checkedSteps == [0, 1])
     #expect(moved.checkedIngredients.isEmpty)
     #expect(sink.pending == [baking.id, resting.id])
+    // Les alertes suivent la révision : touchées, elles ouvrent encore leur étape (#243).
+    #expect(sink.destinations[baking.id]?.revision == 2)
+    #expect(sink.destinations[resting.id]?.revision == 2)
+    #expect(sink.destinations[resting.id]?.stepIndex == 1)
 
     let edited = [steps[0], "Laisser reposer 20 min.", steps[2]]
     #expect(
@@ -221,6 +225,7 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     let opened = store.progress(for: entry(id: id, revision: 2, instructions: ["Cuire 1 min"]))
     #expect(opened.stepTimers?.mapValues(\.id) == [0: kept.id])
     #expect(sink.pending == [kept.id])
+    #expect(sink.destinations[kept.id]?.revision == 2)
   }
 
   /// Un minuteur déjà terminé n'est pas annoncé comme arrêté ; seuls les minuteurs à venir sont reprogrammés.

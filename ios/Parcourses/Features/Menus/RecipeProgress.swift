@@ -99,6 +99,7 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
     all[entry.id] = next.isEmpty ? nil : next
     save(all)
     cancelTimers(in: saved, keeping: next)
+    rearm(next)
     return next
   }
 
@@ -182,6 +183,8 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
     }
     guard kept != all else { return [] }
     save(kept)
+    // Recette modifiée : l'alerte des minuteurs gardés doit viser la nouvelle révision, sinon elle perdrait son étape.
+    for (id, progress) in kept where progress.revision != all[id]?.revision { rearm(progress) }
     let date = now()
     return all.flatMap { id, progress in
       cancelTimers(in: progress, keeping: kept[id])
@@ -208,11 +211,15 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
   }
 
   func rearmFuture() {
+    for progress in load().values { rearm(progress) }
+  }
+
+  /// Programme de nouveau les minuteurs en cours, pour la révision de `progress`. Même identifiant : l'alerte est
+  /// remplacée, jamais doublée.
+  private func rearm(_ progress: RecipeProgress) {
     let date = now()
-    for progress in load().values {
-      for (index, timer) in progress.stepTimers ?? [:] where timer.endsAt > date {
-        notifications.schedule(timer, destination: destination(of: timer, at: index, in: progress))
-      }
+    for (index, timer) in progress.stepTimers ?? [:] where timer.endsAt > date {
+      notifications.schedule(timer, destination: destination(of: timer, at: index, in: progress))
     }
   }
 

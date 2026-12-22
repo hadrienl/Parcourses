@@ -33,6 +33,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -54,6 +55,7 @@ import org.robolectric.annotation.Config
 import java.lang.reflect.Proxy
 import java.time.LocalDate
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
 /** État des menus partagé par l'accueil et l'écran Menus (#226). */
@@ -272,6 +274,30 @@ class MenusStateTest {
             started.await()
             reading.cancelAndJoin()
             assertFalse(cancelled.offline)
+        }
+
+    /** Déconnexion pendant une lecture lente (#243) : sa réponse ne réécrit ni les menus, ni les rappels effacés. */
+    @Test
+    fun aResponseArrivingAfterThePurgeWritesNothing() =
+        runBlocking {
+            preferences().edit().clear().commit()
+            val scheduled = mutableListOf<List<RecipeStart.Entry>>()
+            val state = MenusState(gateway, preferences(), {}, scheduleReminders = { scheduled += it })
+            val gate = CompletableDeferred<Unit>()
+            gateway.gates["snapshot"] = gate
+            assertFalse(state.reloadWithin(50.milliseconds, this))
+            RecipeStepNotifications(ApplicationProvider.getApplicationContext()).clearMenus()
+            gate.complete(Unit)
+            coroutineContext.job.children.forEach { it.join() }
+            assertEquals(listOf("snapshot"), gateway.done)
+            assertEquals(emptyMap<String, Any?>(), preferences().all)
+            assertEquals(emptyList<List<RecipeStart.Entry>>(), scheduled)
+            assertEquals(emptyList<String>(), state.entries.map { it.id })
+            // Le même état relit ensuite normalement.
+            gateway.gates.clear()
+            state.reload()
+            assertEquals(listOf("e1"), state.entries.map { it.id })
+            assertEquals(1, scheduled.size)
         }
 
     private fun meal(

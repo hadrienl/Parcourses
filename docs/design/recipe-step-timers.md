@@ -30,7 +30,7 @@ Notifications refusées, un minuteur en cours affiche « Notifications désactiv
 
 ## Toucher l’alerte (#243)
 
-L’alerte ouvre sa recette en cuisine, à l’étape terminée, avec le contrat commun aux notifications de recette (`docs/design/235-recettes-favorites.md`, « Ouverture depuis une notification ») : `source` vaut `step_timer`, `stepIndex` est l’étape du minuteur et `revision` celle des coches quand l’alerte a été programmée. Pendant les courses, la recette s’ouvre par-dessus, sans question. La programmation et l’annulation des minuteurs ne changent pas.
+L’alerte ouvre sa recette en cuisine, à l’étape terminée, avec le contrat commun aux notifications de recette (`docs/design/235-recettes-favorites.md`, « Ouverture depuis une notification ») : `source` vaut `step_timer`, `stepIndex` est l’étape du minuteur et `revision` celle des coches quand l’alerte sonne : si les parts ou la date changent, un minuteur dont l’étape est inchangée continue et son alerte suit la nouvelle révision (Android la lit à l’échéance, iOS reprogramme l’alerte). Un changement découvert seulement en touchant l’alerte ouvre la recette en haut. Pendant les courses, la recette s’ouvre par-dessus, sans question. La programmation et l’annulation des minuteurs ne changent pas.
 
 ## iOS
 
