@@ -450,7 +450,6 @@ struct RecipeDetail: View {
       .accessibilityHidden(true)
   }
 
-  /// Fin de recette : bilan, plat suivant, « Retour au menu » (ou « Retour à l'accueil »), « Recommencer ».
   /// Recommencer en cours de recette (#235, il était seul dans le menu « … ») ; terminée, la carte de fin a son
   /// propre bouton. Toujours présente en cuisine, désactivée sans coche : insérée à la première coche, la section était
   /// signalée « texte rogné » par l'audit.
@@ -470,6 +469,7 @@ struct RecipeDetail: View {
     .listRowSeparator(.hidden)
   }
 
+  /// Fin de recette : bilan, plat suivant, « Retour au menu » (ou « Retour à l'accueil »), « Recommencer ».
   private var finishedCard: some View {
     Section {
       RecipeDoneView(

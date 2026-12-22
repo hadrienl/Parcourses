@@ -425,6 +425,7 @@ struct MenusView: View {
           }
         }
       }.navigationTitle("Partager les menus").toolbar { Button("Fermer") { sharing = false } }
+        .holdsSheet(when: !email.isEmpty)
     }
   }
   private var periodSheet: some View {

@@ -100,15 +100,21 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   static let gone = "Cette demande n’est plus valable. Relancez la connexion depuis votre agent."
 
   private let grantFavorites: (String) async -> Bool
+  private let reportMissedFailure: () -> Void
+  /// Écran affiché : fermé pendant l'enregistrement des favoris, il ne pourrait plus en montrer l'échec.
+  var isShown = true
 
   /// `grantFavorites` : ouvre les favoris à l'agent dont l'identifiant est donné ; vrai si le serveur l'a enregistré.
+  /// `reportMissedFailure` : prévient ailleurs si l'écran est déjà fermé.
   init(
     secret: PairingSecret, send: @escaping (Data) async throws -> Data,
-    grantFavorites: @escaping (String) async -> Bool = { _ in false }
+    grantFavorites: @escaping (String) async -> Bool = { _ in false },
+    reportMissedFailure: @escaping () -> Void = {}
   ) {
     self.secret = secret
     self.send = send
     self.grantFavorites = grantFavorites
+    self.reportMissedFailure = reportMissedFailure
   }
 
   /// Décision, accès en cours d'enregistrement ou échec à lire : la feuille ne se ferme pas pour une notification.
@@ -190,6 +196,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     favorites = .saving
     guard let clientId, await grantFavorites(clientId) else {
       favorites = .failed
+      if !isShown { reportMissedFailure() }
       return
     }
     favorites = .saved
@@ -251,7 +258,9 @@ struct PairingView: View {
         grantFavorites: { [menus] client in
           await menus.perform(
             "agent_favorites_set", ["client_id": client, "read_favorites": true], reportsError: false) != nil
-        }))
+        },
+        // Le bandeau de l'onglet Menus prend le relais.
+        reportMissedFailure: { [menus] in menus.error = AgentFavoritesText.pairingFailed }))
   }
 
   var body: some View {
@@ -281,7 +290,11 @@ struct PairingView: View {
     .navigationBarTitleDisplayMode(.inline)
     .holdsSheet(when: model.needsAttention)
     .task { await load() }
-    .onDisappear { Task { await model.release() } }
+    .onAppear { model.isShown = true }
+    .onDisappear {
+      model.isShown = false
+      Task { await model.release() }
+    }
     .sheet(item: $signIn) { link in
       AccountSignInView(link: link) {
         Task {
@@ -311,7 +324,10 @@ struct PairingView: View {
           .font(.subheadline).foregroundStyle(.secondary)
       }
       Section("Compte") {
-        if let email = account?.email { Text(email) }
+        if let email = account?.email {
+          // Adresse seule jugée illisible par l'audit : nommée, comme dans l'écran Compte.
+          Text(email).accessibilityLabel("Adresse e-mail : \(email)")
+        }
         Button("Changer de compte") {
           Task {
             await model.release()

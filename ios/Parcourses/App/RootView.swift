@@ -157,6 +157,8 @@ struct RootView: View {
     await PresentedSheets.close(overShopping: true)
     navigation.closeShoppingRecipe()
     await letRoutesClose()
+    // Visite expirée ou liste retirée pendant la fermeture : la décision passe encore avant la recette.
+    while needsShoppingDecision { try? await Task.sleep(for: .milliseconds(300)) }
     // Courses finies entre-temps : la recette s'ouvre dans les onglets.
     guard session != nil else { return await openInTabs(outcome) }
     switch outcome {

@@ -40,6 +40,33 @@ nonisolated final class DictationUITests: ParcoursesUITestCase {
     return app
   }
 
+  /// Rappel de recette touché pendant la relecture (#235) : rien de dicté n'est perdu, la recette vient ensuite.
+  @MainActor
+  func testRecipeReminderWaitsForTheDictatedEntries() throws {
+    guard dictationIsSupported else { throw XCTSkip("dictée à partir d'iOS 26") }
+    let app = launch(
+      reset: true,
+      settings: [
+        "PARCOURSES_TEST_DICTATION": Self.sentence, "PARCOURSES_TEST_SHARING": "owner",
+        "PARCOURSES_TEST_MENUS": "fresh",
+        "PARCOURSES_TEST_NOTIFIED_ENTRY": "77777777-7777-4777-8777-777777777777",
+      ])
+    openDirectoryList("Courses de la semaine", in: app)
+    let microphone = app.buttons["dictate"]
+    XCTAssertTrue(microphone.waitForExistence(timeout: 15))
+    microphone.tap()
+    let dictated = app.buttons.matching(identifier: "dictatedEntry").firstMatch
+    XCTAssertTrue(dictated.waitForExistence(timeout: 20))
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+    app.activate()
+    let recipe = app.navigationBars["Spaghetti bolognaise"]
+    XCTAssertFalse(recipe.waitForExistence(timeout: 6), "la relecture reste affichée")
+    XCTAssertTrue(dictated.exists)
+    app.buttons["cancelDictation"].tap()
+    XCTAssertTrue(recipe.waitForExistence(timeout: 20), "la recette s'ouvre ensuite")
+  }
+
   @MainActor
   func testDictatedEntriesAreReviewedThenAdded() throws {
     let app = openList(["PARCOURSES_TEST_DICTATION": Self.sentence], items: ["pommes"])

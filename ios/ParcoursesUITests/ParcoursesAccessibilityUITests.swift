@@ -1053,6 +1053,15 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         && (arguments == Self.ax5 || (title.exists && title.frame.minY >= bar.frame.maxY))
     }
     for _ in 0..<6 where sheet.exists && !shown() { sheet.swipeDown(velocity: .slow) }
+    // En AX5, l'arrêt dépend de l'élan : une puce restée à cheval sur la barre est mesurée sur sa moitié visible
+    // (« À table en 35 min », iOS 27.2, en local). Un glissé de la hauteur cachée la dégage.
+    let cut = sheet.staticTexts.allElementsBoundByIndex.map(\.frame)
+      .filter { $0.minY < bar.frame.maxY && $0.maxY > bar.frame.maxY }.map(\.minY).min()
+    if let cut {
+      let from = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+      let to = from.withOffset(CGVector(dx: 0, dy: bar.frame.maxY - cut + 24))
+      from.press(forDuration: 0, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
     // Un geste de trop vers le bas ferme la feuille : l'audit passerait alors sur l'écran Menus.
     XCTAssertTrue(sheet.exists, "feuille de recette fermée avant l'audit")
     audit(app, "recette\(suffix)", modal: true)
@@ -1319,8 +1328,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     XCTAssertTrue(actions.waitForExistence(timeout: 15))
     actions.tap()
     app.buttons["Agents autorisés"].tap()
+    // En AX5, la ligne n'existe qu'une fois la liste défilée : `reveal` la cherche en glissant.
     let entry = app.buttons["agentsApprove"]
-    XCTAssertTrue(entry.waitForExistence(timeout: 15))
     reveal(entry, in: app)
     entry.tap()
     let field = app.textFields["pairingCodeField"]

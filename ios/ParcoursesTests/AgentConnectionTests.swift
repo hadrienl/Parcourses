@@ -120,21 +120,23 @@ struct AgentConnectionTests {
 
   /// Approbation avec la case des favoris (#235), `answer` étant la réponse à la décision.
   private func decided(
-    _ answer: String, approve: Bool = true, reads: Bool, saves: Bool = true
-  ) async -> (model: PairingModel, granted: [String]) {
+    _ answer: String, approve: Bool = true, reads: Bool, saves: Bool = true, isShown: Bool = true
+  ) async -> (model: PairingModel, granted: [String], reported: Bool) {
     var granted: [String] = []
+    var reported = false
     var answers = [Self.claimed, Data(answer.utf8)]
     let model = PairingModel(
       secret: PairingSecret(claimSecret: nil, code: "7K3M9QXZ"), send: { _ in answers.removeFirst() },
       grantFavorites: {
         granted.append($0)
         return saves
-      })
+      }, reportMissedFailure: { reported = true })
+    model.isShown = isShown
     await model.claim(calendars: [])
     #expect(!model.readFavorites, "jamais accordée d'office")
     model.readFavorites = reads
     await model.decide(approve: approve)
-    return (model, granted)
+    return (model, granted, reported)
   }
 
   @Test func favoritesAreOpenedOnlyToTheApprovedAgentAndOnlyWhenAsked() async {
@@ -157,6 +159,10 @@ struct AgentConnectionTests {
     #expect(failed.model.phase == .approved)
     #expect(failed.model.favorites == .failed)
     #expect(failed.model.needsAttention)
+    #expect(!failed.reported, "l'écran le montre déjà")
+    let closed = await decided(
+      #"{"state":"approved","client_id":"agent-1"}"#, reads: true, saves: false, isShown: false)
+    #expect(closed.reported, "écran fermé : prévenue ailleurs")
     let unknown = await decided(#"{"state":"approved"}"#, reads: true)
     #expect(unknown.model.phase == .approved)
     #expect(unknown.model.favorites == .failed)

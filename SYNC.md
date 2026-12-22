@@ -239,7 +239,7 @@ Copie privée d'une recette, par compte, lue par le serveur dans `snapshot` (`fa
 
 Écarts iOS :
 - Pendant les courses, la recette de la notification s'ouvre par-dessus, sans les arrêter ; la fermer y ramène (décision du 21/12/2026, à reprendre sur Android).
-- Toute feuille ouverte (recette, compte, partage, agents) se ferme avant l'ouverture. Une alerte sans réponse, une feuille non fermable, un jeton d'agent affiché ou une saisie non envoyée (invitation à une liste, connexion) font attendre la recette.
+- Toute feuille ouverte (recette, compte, partage, agents) se ferme avant l'ouverture. Une alerte sans réponse, une feuille non fermable, un jeton d'agent affiché ou une saisie non envoyée (invitation, connexion, article dicté ou modifié, approbation d'un agent) font attendre la recette.
 - Relecture des menus bornée à 3 s avant l'ouverture : ensuite, la copie de l'appareil, sinon « Recette pas encore chargée ». À reprendre sur Android.
 - Une réponse des menus arrivée après une déconnexion n'est ni montrée ni gardée (témoin `menus.purge-marker`, effacé avec les données). À vérifier sur Android.
 - L'autorisation des notifications est demandée au premier rappel, si le système ne l'a jamais posée ; après un refus, rien n'est redemandé.

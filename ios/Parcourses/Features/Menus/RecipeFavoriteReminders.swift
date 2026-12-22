@@ -93,10 +93,13 @@ nonisolated struct RecipeDestination: Equatable, Sendable {
   static func readAndWait(
     isBlocked: () -> Bool, read: () async -> Bool, pause: Duration = .milliseconds(300)
   ) async -> Bool {
-    let isFresh = await read()
-    guard isBlocked() else { return isFresh }
-    while isBlocked() { try? await Task.sleep(for: pause) }
-    return await read()
+    var isFresh = await read()
+    // Une saisie peut reprendre pendant la relecture : l'attente recommence alors.
+    while isBlocked() {
+      while isBlocked() { try? await Task.sleep(for: pause) }
+      isFresh = await read()
+    }
+    return isFresh
   }
 
   /// La destination, puis plus rien : une notification n'ouvre qu'une fois.
@@ -120,7 +123,8 @@ nonisolated enum RecipeDestinationOutcome: Equatable, Sendable {
     _ destination: RecipeDestination, accountId: UUID?, snapshot: MenuSnapshot, isFresh: Bool = true
   ) -> Self {
     let missing = isFresh ? Self.unavailable : .notLoaded
-    guard destination.accountId == accountId else { return missing }
+    // Compte de l'appareil connu : la recette d'un autre compte n'y sera jamais, réseau ou non.
+    guard destination.accountId == accountId else { return accountId == nil ? missing : .unavailable }
     if let entryId = destination.entryId, snapshot.entries.contains(where: { $0.id == entryId }) {
       return .openEntry(entryId)
     }

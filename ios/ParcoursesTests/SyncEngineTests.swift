@@ -158,7 +158,12 @@ actor ScriptedSyncGateway: RemoteGateway {
     try checkAccount()
     return account
   }
+  /// Compte retenu par le test, comme une session à renouveler sur un réseau lent (#235).
+  var accountGate: (@Sendable () async -> Void)?
+  func setAccountGate(_ gate: @escaping @Sendable () async -> Void) { accountGate = gate }
+
   func currentAccountId() async throws -> UUID {
+    await accountGate?()
     try recordFailureOnly("currentAccountId")
     try checkAccount()
     return account

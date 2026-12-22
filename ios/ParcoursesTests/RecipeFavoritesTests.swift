@@ -185,6 +185,7 @@ struct RecipeFavoritesTests {
     #expect(resolve(missing, Self.account, false) == .notLoaded)
     #expect(resolve(known, nil, false) == .notLoaded)
     #expect(resolve(missing, Self.account, true) == .unavailable)
+    #expect(resolve(known, UUID(), false) == .unavailable, "autre compte : elle n'arrivera jamais ici")
   }
 
   @Test func menusAreReadAgainAfterAWait() async {
@@ -206,6 +207,23 @@ struct RecipeFavoritesTests {
     #expect(reads == 1, "sans attente, une seule lecture")
   }
 
+  /// Saisie reprise pendant la relecture : la recette attend de nouveau, puis les menus sont relus.
+  @Test func aNewBlockDuringTheReadIsWaitedToo() async {
+    var isBlocked = true
+    var reads = 0
+    _ = await RecipeNotificationRouter.readAndWait(
+      isBlocked: {
+        defer { isBlocked = false }
+        return isBlocked
+      },
+      read: {
+        reads += 1
+        if reads <= 2 { isBlocked = true }
+        return true
+      }, pause: .milliseconds(1))
+    #expect(reads == 3)
+  }
+
   // MARK: - Lecture des menus
 
   private static func snapshotData(_ dish: MenuEntry) throws -> Data {
@@ -221,10 +239,9 @@ struct RecipeFavoritesTests {
     defaults.set(try Self.snapshotData(dish), forKey: "menus.cache.\(account)")
     let release = Gate()
     let empty = try JSONEncoder().encode(MenuSnapshot())
-    await gateway.setMenus { _ in
-      await release.wait()
-      return empty
-    }
+    // Le compte lui-même attend le réseau : seule la session de l'appareil dit quel cache lire.
+    await gateway.setAccountGate { await release.wait() }
+    await gateway.setMenus { _ in empty }
     let model = MenusModel(gateway: gateway, defaults: defaults)
     let clock = ContinuousClock()
     let start = clock.now

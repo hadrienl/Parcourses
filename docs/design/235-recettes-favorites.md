@@ -82,7 +82,8 @@ notification portent, sous `destination` :
 
 1. La destination est gardée en attente, que l'app soit lancée à froid ou déjà ouverte. Elle n'est lue qu'une fois.
 2. Elle attend que rien ne bloque : ni choix du magasin, ni opération de compte, ni alerte sans réponse, ni feuille
-   non fermable, ni jeton d'agent affiché, ni saisie non envoyée (invitation à une liste, connexion). Limite : le
+   non fermable, ni jeton d'agent affiché, ni saisie non envoyée (invitation à une liste ou à un
+   calendrier, connexion, article dicté ou modifié, approbation d'un agent). Limite : le
    formulaire de création d'un jeton, pas encore envoyé, n'est pas retenu. Les menus sont relus d'abord.
    Le serveur a 3 s pour répondre ; ensuite, la recette gardée sur l'appareil s'ouvre. Après une attente, les menus
    sont relus.

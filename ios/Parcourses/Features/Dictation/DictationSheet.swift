@@ -55,6 +55,8 @@ struct DictationSheet: View {
     .sensoryFeedback(.error, trigger: model.phase) { _, phase in phase == .nothingHeard }
     .onChange(of: model.phase) { _, phase in announce(phase) }
     .onChange(of: model.isClosed) { _, closed in if closed { dismiss() } }
+    // Rien n'est encore ajouté : une notification de recette (#235) attend.
+    .holdsSheet(when: [.starting, .preparing, .listening, .review].contains(model.phase) && !model.isClosed)
     // Glissé vers le bas : le micro est rendu, rien n'est ajouté.
     .onDisappear { model.cancel() }
   }
