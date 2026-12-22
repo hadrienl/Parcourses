@@ -14,6 +14,7 @@
   <!-- Politique de confidentialité (#87, lot 87.8). Texte validé par l'éditeur le 16 novembre 2026.
        Menus et accès des assistants IA (#158) ajoutés le 8 décembre 2026, à valider par l'éditeur.
        Dictée des articles (#166) ajoutée le 18 décembre 2026, à valider par l'éditeur.
+       Dictée sur Android (#166) et assistants cités (#307) ajoutés le 22 décembre 2026, à valider par l'éditeur.
        Source des faits : docs/play-data-safety.md, docs/data-model.md, docs/weekly-menus.md. -->
   <main class="doc">
     <div class="top">
@@ -21,7 +22,7 @@
       <a href="/">Accueil</a>
     </div>
     <h1>Politique de confidentialité</h1>
-    <p class="note">Version du 18 décembre 2026.</p>
+    <p class="note">Version du 22 décembre 2026.</p>
 
     <p>Parcourses est une app de liste de courses qui range la liste dans l'ordre des rayons du magasin. Cet ordre est appris à partir des courses de tous. L'app tient aussi des calendriers de menus, d'où elle tire les listes de courses. Cette page dit ce que l'app enregistre, pourquoi, combien de temps, et comment le supprimer.</p>
 
@@ -34,7 +35,7 @@
       <li>Ni publicité, ni outil d'analyse, ni traceur, dans l'app comme sur ce site.</li>
       <li>Votre position GPS sert seulement à trouver le magasin où vous êtes. Elle n'est jamais enregistrée.</li>
       <li>Pas de compte à créer pour commencer : l'app utilise un identifiant anonyme. Votre adresse e-mail n'est demandée que si vous voulez partager une liste, la retrouver sur un autre appareil ou tenir des menus.</li>
-      <li>Aucune intelligence artificielle dans l'app. Un assistant IA (Claude, ChatGPT, Codex…) n'accède à vos menus que si vous l'y autorisez vous-même, calendrier par calendrier, et vous pouvez retirer cet accès à tout moment (<a href="#assistants">voir plus bas</a>).</li>
+      <li>Aucune intelligence artificielle dans l'app. Un assistant IA (Claude, Grok, ChatGPT…) n'accède à vos menus que si vous l'y autorisez vous-même, calendrier par calendrier, et vous pouvez retirer cet accès à tout moment (<a href="#assistants">voir plus bas</a>).</li>
       <li>Vous pouvez tout supprimer depuis l'app, à tout moment (<a href="/supprimer-mes-donnees/">voir comment</a>).</li>
     </ul>
 
@@ -73,6 +74,12 @@
 
     <h2>La dictée des articles</h2>
     <p>Sur iPhone, le bouton micro des listes vous laisse dire vos articles d'une traite (« du lait, trois yaourts et du pain »). Le micro ne s'ouvre que quand vous touchez ce bouton, et se ferme à la fin de la phrase. Votre voix est transformée en texte sur le téléphone même, par la reconnaissance vocale d'Apple intégrée au système : l'audio n'est ni envoyé, ni enregistré. Le texte obtenu vous est montré sous forme d'articles, que vous pouvez corriger ou retirer ; seuls les articles que vous ajoutez sont enregistrés, comme ceux que vous tapez.</p>
+    <p>Sur Android, le même bouton fonctionne de deux façons, selon ce que votre téléphone sait faire :</p>
+    <ul>
+      <li><strong>Android 13 et plus, si le téléphone sait reconnaître le français lui-même.</strong> Le micro ne s'ouvre que quand vous touchez le bouton, après votre autorisation, et se ferme après un court silence. Votre voix est transformée en texte sur le téléphone même : l'audio n'est ni envoyé, ni enregistré. Si le français n'est pas encore installé, le téléphone le télécharge une fois.</li>
+      <li><strong>Sinon</strong>, ou si vous touchez « Dicter maintenant » pendant ce téléchargement, le bouton ouvre la dictée du téléphone, fournie par une autre app. C'est elle qui écoute et qui traite votre voix, selon ses propres règles. Parcourses n'en reçoit que le texte, et ne lui transmet pas vos listes.</li>
+    </ul>
+    <p>Dans les deux cas, vous relisez les articles avant de les ajouter, comme sur iPhone, et seuls ceux que vous ajoutez sont enregistrés.</p>
 
     <h2>Le plan commun des rayons</h2>
     <p>Les visites de tous sont combinées en un plan de chaque magasin : quels rayons se suivent, et dans quel ordre. Ce plan ne contient aucun identifiant de personne. Les dates y sont arrondies au jour, et le plan d'un magasin n'est montré à tous qu'une fois que deux personnes au moins y ont contribué. Quand vous supprimez votre compte, votre contribution à ce plan reste, puisqu'elle n'est plus rattachée à vous.</p>
@@ -84,7 +91,7 @@
     <p>Les menus demandent un compte avec adresse e-mail. Quand vous partagez un calendrier, ses membres voient son nom, ses plats et les courses préparées à partir de lui, et le prénom de chaque membre. Un membre peut modifier les plats ou seulement les lire, selon le rôle que vous lui donnez. Une liste de courses préparée à partir d'un calendrier partagé est partagée avec ses membres. Si le propriétaire d'un calendrier partagé supprime son compte, le calendrier passe à l'un de ses membres, en priorité un membre autorisé à le modifier ; sans membre, il est supprimé.</p>
 
     <h2 id="assistants">Les assistants IA</h2>
-    <p>L'app n'embarque aucune intelligence artificielle et n'envoie vos données à aucun service d'IA. Les recettes de vos menus peuvent être ajoutées par un assistant IA que vous choisissez et que vous utilisez déjà (Claude, ChatGPT, Codex ou un autre assistant compatible avec le protocole MCP), si et seulement si vous l'y autorisez :</p>
+    <p>L'app n'embarque aucune intelligence artificielle et n'envoie vos données à aucun service d'IA. Les recettes de vos menus peuvent être ajoutées par un assistant IA que vous choisissez et que vous utilisez déjà (Claude, Grok, ChatGPT ou un autre assistant compatible avec le protocole MCP), si et seulement si vous l'y autorisez :</p>
     <ul>
       <li><strong>Consentement explicite.</strong> Vous ajoutez le connecteur Parcourses dans votre assistant. Il vous envoie sur la page <a href="/oauth/">parcourses.hadrien.eu/oauth/</a>, où vous vous connectez à votre compte par un code reçu par e-mail (aucun compte n'y est créé). La page affiche le nom que l'assistant déclare et l'adresse vers laquelle il vous renverra, et vous cochez vous-même les calendriers auxquels il aura accès : aucun n'est coché d'avance. Vous pouvez aussi refuser.</li>
       <li><strong>Droits accordés.</strong> Pour chaque calendrier coché, vous choisissez « Lecture seule » ou « Lecture et modification des plats ». L'assistant peut alors lister ces calendriers et lire leurs plats et, si vous l'avez permis, ajouter, modifier ou supprimer des plats. Il reçoit l'adresse e-mail de votre compte, qui vous identifie auprès de lui, mais rien d'autre : ni vos listes de courses, ni vos visites, ni les autres calendriers. Il ne peut ni inviter quelqu'un, ni préparer des courses, ni supprimer votre compte. Ses droits ne dépassent jamais les vôtres : si votre rôle dans un calendrier change, son accès suit, et il est vérifié à chaque demande.</li>

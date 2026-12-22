@@ -210,9 +210,7 @@ Rien n'est encore déclaré dans la Play Console. À faire par l'éditeur avant 
 
 1. **Audio** : ne pas déclarer « Enregistrements vocaux ou sonores ». L'app ne transmet pas l'audio (§2). À confirmer pour le repli `RecognizerIntent`, où une autre app écoute à la demande de la personne.
 2. **Autorisation `RECORD_AUDIO`** : la fiche doit dire à quoi sert le micro (« dicter ses articles, au toucher du bouton »).
-3. **Politique de confidentialité** : la section « La dictée des articles » de `/confidentialite/` ne parle que de l'iPhone. Elle est publiée dès la fusion sur `main` ; le texte ci-dessous est donc proposé, pas publié. À ajouter après validation :
-
-   > Sur Android, votre voix est transformée en texte sur le téléphone même quand il sait reconnaître le français (Android 13 et plus) : l'audio n'est ni envoyé, ni enregistré. Sinon, le bouton ouvre la dictée du téléphone, fournie par une autre app (Google le plus souvent), qui traite votre voix selon ses propres règles ; Parcourses n'en reçoit que le texte.
+3. **Politique de confidentialité** : la section « La dictée des articles » de `/confidentialite/` décrit aussi Android (#307) : reconnaissance sur l'appareil, ou dictée du téléphone par une autre app. À valider par l'éditeur ; publiée dès la fusion sur `main`.
 
 ## 6. Points à revoir si le code change
 

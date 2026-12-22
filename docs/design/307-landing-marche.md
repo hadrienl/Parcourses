@@ -1,6 +1,6 @@
 # Page d'accueil Marché (#307)
 
-Statut : **maquette à valider**. Maquette : `design/307-landing-marche.html`. Rien n'est changé dans `site/`.
+Statut : **maquette validée et réalisée** dans `site/` (22 décembre 2026). Maquette : `design/307-landing-marche.html`.
 
 Décision de l'utilisateur (22 décembre 2026) : pas de « à venir ». La page est publiée **juste avant la release** et décrit
 l'app de cette release, au présent. La PR n'est fusionnée que sur sa demande explicite.
@@ -103,9 +103,12 @@ Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou 
 **Textes**
 
 - [ ] Les offres ChatGPT acceptées et l'ouverture de Grok à tous n'ont pas changé depuis le 22 décembre 2026.
-- [ ] `/confidentialite/` décrit la dictée **sur Android** (aujourd'hui iPhone seulement), les favoris et les photos.
+- [ ] L'éditeur a relu le texte de `/confidentialite/` sur la dictée Android et les assistants cités. Mettre sa date au jour
+      de la publication.
+- [ ] `/confidentialite/` ne dit encore rien des **recettes favorites**, des **photos de recettes**, ni de l'approbation d'un
+      assistant **depuis l'app** (elle ne décrit que le code reçu par e-mail). À compléter avant la release, hors de #307.
 - [ ] Les fiches des stores en ligne ne disent plus « d'abord dans le Gers » et présentent les nouveautés.
-- [ ] `og.png`, titre et description correspondent à la page.
+- [ ] `og.png`, titre et description correspondent à la page (à revoir si le texte change d'ici là).
 
 ## Public et promesse
 

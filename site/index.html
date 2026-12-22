@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Page d'accueil (landing de lancement). Statique : aucun script, aucune ressource distante, CSP stricte. -->
+  <!-- Page d'accueil (#307). Statique : aucun script, aucune ressource distante, CSP stricte. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Parcourses&nbsp;: votre liste de courses, dans l'ordre des rayons</title>
-  <meta name="description" content="Parcourses range votre liste de courses dans l'ordre des rayons de votre magasin, appris avec les courses de tous. Partage en temps réel, hors ligne, sans publicité. Disponible sur l'App Store et Google Play.">
+  <meta name="description" content="Parcourses range votre liste de courses dans l'ordre des rayons de votre magasin. Vos menus de la semaine la remplissent, et vous la partagez en temps réel, même hors ligne. Sur iPhone et Android.">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#E3DCCF" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#08090C" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#FBF3E6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1B1512" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -19,21 +19,20 @@
   <meta property="og:site_name" content="Parcourses">
   <meta property="og:url" content="https://parcourses.hadrien.eu/">
   <meta property="og:title" content="Parcourses&nbsp;: votre liste de courses, dans l'ordre des rayons">
-  <meta property="og:description" content="Votre liste se range dans l'ordre des rayons du magasin, appris avec les courses de tous. Disponible sur l'App Store et Google Play.">
+  <meta property="og:description" content="Votre liste se range dans l'ordre des rayons du magasin, et vos menus de la semaine la remplissent. Sur iPhone et Android.">
   <meta property="og:image" content="https://parcourses.hadrien.eu/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Un ticket de caisse Parcourses&nbsp;: la liste rangée par rayon, reliée par le fil du trajet.">
+  <meta property="og:image:alt" content="La liste de courses de Parcourses&nbsp;: tomates, basilic, lait, beurre, rangés par rayon le long d'un fil vert.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Parcourses&nbsp;: votre liste de courses, dans l'ordre des rayons">
-  <meta name="twitter:description" content="Votre liste se range dans l'ordre des rayons du magasin, appris avec les courses de tous. Disponible sur l'App Store et Google Play.">
+  <meta name="twitter:description" content="Votre liste se range dans l'ordre des rayons du magasin, et vos menus de la semaine la remplissent. Sur iPhone et Android.">
   <meta name="twitter:image" content="https://parcourses.hadrien.eu/og.png">
-  <meta name="twitter:image:alt" content="Un ticket de caisse Parcourses&nbsp;: la liste rangée par rayon, reliée par le fil du trajet.">
-  <link rel="stylesheet" href="/landing.css">
+  <meta name="twitter:image:alt" content="La liste de courses de Parcourses&nbsp;: tomates, basilic, lait, beurre, rangés par rayon le long d'un fil vert.">
+  <link rel="stylesheet" href="/home.css">
 </head>
 <body>
   <a class="skip" href="#contenu">Aller au contenu</a>
-
   <!-- Icônes de rayon (design/icons/categories/, grille 24, trait 1,5) et icônes des étapes. Toutes décoratives. -->
   <svg class="sprite" aria-hidden="true" focusable="false">
     <symbol id="c-produce" viewBox="0 0 24 24"><path d="M12 8c-4-1-7 1.5-7 6s3 7 7 7 7-2.5 7-7-3-7-7-6Z"/><path d="M12 8V4.5"/><path d="M12 6c1-2 3-3 5-2.5-.5 2-2.5 3-5 2.5Z"/></symbol>
@@ -46,140 +45,76 @@
     <symbol id="i-write" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></symbol>
     <symbol id="i-merge" viewBox="0 0 24 24"><path d="M3.5 5.5c4.5 0 4.5 6.5 9 6.5M3.5 18.5c4.5 0 4.5-6.5 9-6.5M3.5 12h17"/><path d="m17.5 9 3 3-3 3"/></symbol>
-    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="16.5" cy="9" r="2.5"/><path d="M15.5 14.1a4.5 4.5 0 0 1 5 4.9"/></symbol>
     <symbol id="i-offline" viewBox="0 0 24 24"><path d="M8.5 18H7a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 9.9-2.6"/><path d="M18.6 10.4A3.5 3.5 0 0 1 17.5 18H12"/><path d="m4 4 16 16"/></symbol>
-    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><rect x="8.5" y="11" width="7" height="4" rx="1"/><path d="M10.5 6.5h3"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
-    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4.5v15M6 13.5l6 6 6-6"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5 4 12.8a5 5 0 0 1 8-6 5 5 0 0 1 8 6Z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
   </svg>
 
-  <header class="site-head">
-    <div class="wrap head-row">
-      <a class="brand" href="/" aria-label="Parcourses, accueil">
-        <img src="/icon.svg" alt="" width="36" height="36">
-        <span>Parcourses</span>
-      </a>
-      <nav aria-label="Sections">
-        <ul>
-          <li><a href="#comment">Comment ça marche</a></li>
-          <li><a href="#histoire">L'histoire</a></li>
-          <li><a href="#confidentialite">Confidentialité</a></li>
-        </ul>
-      </nav>
-      <a class="head-get" href="#telecharger">Télécharger</a>
-    </div>
-  </header>
+
+  <header class="site-head"><div class="wrap head-row">
+    <a class="brand" href="/" aria-label="Parcourses, accueil"><img src="/icon.svg" alt="" width="36" height="36"><span>Parcourses</span></a>
+    <nav aria-label="Sections"><ul>
+      <li><a href="#comment">Comment ça marche</a></li>
+      <li><a href="#menus">Les menus</a></li>
+      <li><a href="#histoire">L'histoire</a></li>
+      <li><a href="#confidentialite">Confidentialité</a></li>
+    </ul></nav>
+    <a class="head-get" href="#telecharger">Télécharger</a>
+  </div></header>
 
   <main id="contenu">
-    <!-- 1. Promesse -->
-    <section class="hero" aria-labelledby="titre">
-      <div class="wrap hero-grid">
-        <div class="hero-text">
-          <p class="kicker">Sur iPhone et Android · d'abord dans le Gers</p>
-          <h1 id="titre">Votre liste de courses, dans l'ordre des rayons</h1>
-          <p class="lead">Parcourses range votre liste dans l'ordre où vous croisez les rayons de votre magasin. Vous traversez le magasin une seule fois, sans revenir sur vos pas ni oublier le beurre.</p>
-          <div class="stores" role="group" aria-label="Télécharger Parcourses">
+    <section class="hero" aria-labelledby="titre"><div class="wrap hero-grid">
+      <div class="hero-text">
+        <h1 id="titre">Votre liste de courses, dans l'ordre des rayons</h1>
+        <p class="lead">Parcourses range votre liste dans l'ordre où vous croisez les rayons de votre magasin. Vous traversez le magasin une seule fois, sans revenir sur vos pas ni oublier le beurre. Et vos menus de la semaine peuvent la remplir pour vous.</p>
+        <div class="stores" role="group" aria-label="Télécharger Parcourses">
             <a class="store" href="https://apps.apple.com/fr/app/parcourses-liste-de-courses/id6836288730" rel="noopener noreferrer"><span class="store-on">Disponible sur</span> <span class="store-name">App Store</span></a>
             <a class="store" href="https://play.google.com/store/apps/details?id=eu.hadrien.parcourses&amp;hl=fr" rel="noopener noreferrer"><span class="store-on">Disponible sur</span> <span class="store-name">Google Play</span></a>
           </div>
-          <a class="more" href="#comment">Voir comment ça marche<svg aria-hidden="true"><use href="#i-down"/></svg></a>
-        </div>
-
-        <figure class="demo">
-          <fieldset class="switch">
-            <legend class="sr-only">Afficher l'exemple de liste</legend>
-            <input type="radio" name="ordre" id="ordre-saisie" value="saisie">
-            <label for="ordre-saisie">Comme je l'ai écrite</label>
-            <input type="radio" name="ordre" id="ordre-rayons" value="rayons" checked>
-            <label for="ordre-rayons">Dans l'ordre des rayons</label>
-          </fieldset>
-
-          <div class="paper-shadow ticket-wrap"><div class="ticket" aria-hidden="true">
-            <div class="tk-head">
-              <p class="tk-store">Supermarché · Auch</p>
-              <p class="tk-meta"><span class="m-rayons">Samedi · trajet connu à 82&nbsp;%</span><span class="m-saisie">Samedi · liste écrite à la va-vite</span></p>
-            </div>
-            <div class="tk-total"><span>Reste</span><b>05</b></div>
-            <div class="tk-list">
-              <div class="tk-thread"><i></i></div>
-              <div class="tk-aisle fresh"><span class="tk-node"><svg><use href="#c-produce"/></svg></span>Fruits et légumes</div>
-              <div class="tk-row done r-tomates"><span class="tk-box"><svg><use href="#i-check"/></svg></span><span class="tk-name">Tomates</span><span class="tk-qty">6</span></div>
-              <div class="tk-row next r-basilic"><span class="tk-box"></span><span class="tk-name">Basilic</span><span class="tk-qty">1</span></div>
-              <div class="tk-aisle dairy"><span class="tk-node"><svg><use href="#c-dairy"/></svg></span>Crèmerie, œufs</div>
-              <div class="tk-row r-lait"><span class="tk-box"></span><span class="tk-name">Lait entier</span><span class="tk-qty">2</span></div>
-              <div class="tk-row r-beurre"><span class="tk-box"></span><span class="tk-name">Beurre doux</span><span class="tk-qty">1</span></div>
-              <div class="tk-aisle grocery"><span class="tk-node"><svg><use href="#c-savory"/></svg></span>Épicerie salée</div>
-              <div class="tk-row r-pates"><span class="tk-box"></span><span class="tk-name">Pâtes</span><span class="tk-qty">500&nbsp;g</span></div>
-              <div class="tk-aisle grocery"><span class="tk-node"><svg><use href="#c-breakfast"/></svg></span>Petit-déjeuner</div>
-              <div class="tk-row r-cafe"><span class="tk-box"></span><span class="tk-name">Café moulu</span><span class="tk-qty">1</span></div>
-            </div>
-          </div>
-          </div>
-          <figcaption class="sr-only">Exemple&nbsp;: une liste écrite dans le désordre (lait, pâtes, tomates, beurre, café, basilic) devient, dans l'ordre des rayons&nbsp;: fruits et légumes (tomates, déjà cochées, puis basilic), crèmerie (lait, beurre), épicerie salée (pâtes), petit-déjeuner (café). Il reste 5 articles.</figcaption>
-        </figure>
+        <p class="where">Sur iPhone et Android, avec des supermarchés partout en France</p>
       </div>
-    </section>
+      <figure class="demo">
+        <fieldset class="switch">
+          <legend class="sr-only">Afficher l'exemple de liste</legend>
+          <input type="radio" name="ordre" id="ordre-saisie"><label for="ordre-saisie">Comme je l'ai écrite</label>
+          <input type="radio" name="ordre" id="ordre-rayons" checked><label for="ordre-rayons">Dans l'ordre des rayons</label>
+        </fieldset>
+        <div class="paper"><div class="ticket" aria-hidden="true">
+          <div class="tk-head"><div><p class="tk-store">Supermarché d'Auch</p><p class="tk-meta"><span class="m-rayons">Trajet connu à 82&nbsp;%</span><span class="m-saisie">Liste écrite à la va-vite</span></p></div><p class="tk-total"><b>5</b> à prendre</p></div>
+          <div class="tk-list"><div class="tk-thread"><i></i></div>
+            <div class="tk-aisle fresh"><span class="tk-node"><svg aria-hidden="true"><use href="#c-produce"/></svg></span>Fruits et légumes</div><div class="tk-row r-tomates done"><span class="tk-box"><svg aria-hidden="true"><use href="#i-check"/></svg></span><img class="ph" src="/photos/tomato.webp" alt="" width="256" height="256"><span class="tk-name">Tomates</span><span class="tk-qty">6</span></div><div class="tk-row next r-basilic"><span class="tk-box"></span><img class="ph" src="/photos/basil.webp" alt="" width="256" height="256"><span class="tk-name">Basilic</span><span class="tk-qty">1</span></div>
+            <div class="tk-aisle dairy"><span class="tk-node"><svg aria-hidden="true"><use href="#c-dairy"/></svg></span>Crèmerie, œufs</div><div class="tk-row r-lait"><span class="tk-box"></span><img class="ph" src="/photos/milk.webp" alt="" width="256" height="256"><span class="tk-name">Lait entier</span><span class="tk-qty">2</span></div><div class="tk-row r-beurre"><span class="tk-box"></span><img class="ph" src="/photos/butter.webp" alt="" width="256" height="256"><span class="tk-name">Beurre doux</span><span class="tk-qty">1</span></div>
+            <div class="tk-aisle grocery"><span class="tk-node"><svg aria-hidden="true"><use href="#c-savory"/></svg></span>Épicerie salée</div><div class="tk-row r-pates"><span class="tk-box"></span><img class="ph" src="/photos/dry-pasta.webp" alt="" width="256" height="256"><span class="tk-name">Pâtes</span><span class="tk-qty">500&nbsp;g</span></div>
+            <div class="tk-aisle grocery"><span class="tk-node"><svg aria-hidden="true"><use href="#c-breakfast"/></svg></span>Petit-déjeuner</div><div class="tk-row r-cafe"><span class="tk-box"></span><img class="ph" src="/photos/ground-coffee.webp" alt="" width="256" height="256"><span class="tk-name">Café moulu</span><span class="tk-qty">1</span></div>
+          </div></div></div>
+        <figcaption class="sr-only">Exemple&nbsp;: une liste écrite dans le désordre (lait, pâtes, tomates, beurre, café, basilic) devient, dans l'ordre des rayons&nbsp;: fruits et légumes (tomates, déjà cochées, puis basilic), crèmerie (lait, beurre), épicerie salée (pâtes), petit-déjeuner (café). Il reste 5 articles.</figcaption>
+      </figure>
+    </div></section>
 
-    <!-- 2. Comment -->
-    <section class="how" id="comment" aria-labelledby="titre-comment">
-      <div class="wrap">
-        <p class="kicker">Comment ça marche</p>
-        <h2 id="titre-comment">De la liste à la caisse, sans détour</h2>
+    <div class="walk" aria-hidden="true"><div class="wrap bays">
+      <div class="bay fresh"><div class="goods"><img class="ph" src="/photos/leek.webp" alt="" width="256" height="256"><img class="ph" src="/photos/tomato.webp" alt="" width="256" height="256"><img class="ph" src="/photos/basil.webp" alt="" width="256" height="256"></div><p class="tag"><svg aria-hidden="true"><use href="#c-produce"/></svg>Fruits et légumes</p></div><div class="bay dairy"><div class="goods"><img class="ph" src="/photos/milk.webp" alt="" width="256" height="256"><img class="ph" src="/photos/butter.webp" alt="" width="256" height="256"><img class="ph" src="/photos/egg.webp" alt="" width="256" height="256"></div><p class="tag"><svg aria-hidden="true"><use href="#c-dairy"/></svg>Crèmerie</p></div><div class="bay grocery"><div class="goods"><img class="ph" src="/photos/dry-pasta.webp" alt="" width="256" height="256"><img class="ph" src="/photos/canned-chickpea.webp" alt="" width="256" height="256"><img class="ph" src="/photos/olive-oil.webp" alt="" width="256" height="256"></div><p class="tag"><svg aria-hidden="true"><use href="#c-savory"/></svg>Épicerie</p></div><div class="bay grocery"><div class="goods"><img class="ph" src="/photos/ground-coffee.webp" alt="" width="256" height="256"><img class="ph" src="/photos/jam.webp" alt="" width="256" height="256"><img class="ph" src="/photos/brioche.webp" alt="" width="256" height="256"></div><p class="tag"><svg aria-hidden="true"><use href="#c-breakfast"/></svg>Petit-déjeuner</p></div>
+    </div></div>
 
-        <ol class="steps">
-          <li class="step">
-            <span class="step-node" aria-hidden="true"><svg><use href="#i-write"/></svg></span>
-            <div class="step-text">
-              <p class="step-num">01 · La saisie</p>
-              <h3>Vous écrivez, Parcourses range</h3>
-              <p>Tapez «&nbsp;nesqick&nbsp;»&nbsp;: Parcourses comprend Nesquik et le range au petit-déjeuner. Le rayon de chaque article est deviné dès l'ajout, faute de frappe comprise.</p>
-            </div>
-            <div class="step-visual" aria-hidden="true">
-              <div class="card">
-                <div class="field"><span>nesqick</span><i class="caret"></i></div>
-                <ul class="suggest">
-                  <li class="new"><span>nesqick</span><span class="chip grocery"><svg><use href="#c-breakfast"/></svg>Petit-déjeuner</span></li>
-                  <li><span>Comté</span><span class="chip dairy"><svg><use href="#c-cheese"/></svg>Fromages</span></li>
-                  <li><span>Pain de campagne</span><span class="chip fresh"><svg><use href="#c-bakery"/></svg>Boulangerie</span></li>
-                </ul>
-              </div>
-            </div>
-          </li>
-
-          <li class="step">
-            <span class="step-node" aria-hidden="true"><svg><use href="#i-pin"/></svg></span>
-            <div class="step-text">
-              <p class="step-num">02 · Le magasin</p>
-              <h3>Au magasin, cochez au fil des rayons</h3>
-              <p>Parcourses propose le magasin où vous êtes. Votre liste prend l'ordre de ses rayons, et chaque coche fait avancer le fil jusqu'au prochain article.</p>
-            </div>
-            <div class="step-visual" aria-hidden="true">
-              <div class="card">
-                <div class="store-opt sel">
-                  <b>Supermarché · Auch</b>
-                  <small>À 350&nbsp;m · trajet connu à 82&nbsp;%</small>
-                  <span class="meter"><i class="m82"></i></span>
-                </div>
-                <div class="store-opt">
-                  <b>Supérette · centre-ville</b>
-                  <small>À 1,2&nbsp;km · en apprentissage, 24&nbsp;%</small>
-                  <span class="meter"><i class="m24"></i></span>
-                </div>
-                <span class="btn-mock">Commencer les courses</span>
-              </div>
-            </div>
-          </li>
-
-          <li class="step">
-            <span class="step-node" aria-hidden="true"><svg><use href="#i-merge"/></svg></span>
-            <div class="step-text">
-              <p class="step-num">03 · L'apprentissage</p>
-              <h3>Le trajet s'apprend avec les courses de tous</h3>
-              <p>Personne ne dessine le plan du magasin. Parcourses le déduit de l'ordre dans lequel chacun coche ses articles. Plus il y a de passages, plus l'ordre est juste.</p>
-              <p>Ce qui est mis en commun, c'est l'ordre des rayons, sans identifiant de personne. Dans un magasin encore inconnu, la liste suit un ordre courant, et votre passage aide à le corriger.</p>
-            </div>
-            <div class="step-visual">
-              <svg class="learn" viewBox="0 0 320 212" role="img" aria-labelledby="learn-t">
+    <section class="how" id="comment" aria-labelledby="titre-comment"><div class="wrap">
+      <h2 id="titre-comment">De la liste à la caisse, sans détour</h2>
+      <ol class="steps">
+        <li class="step"><span class="step-node"><svg aria-hidden="true"><use href="#i-write"/></svg></span><div class="step-text"><h3>Vous écrivez, Parcourses range</h3>
+          <p>Tapez «&nbsp;nesqick&nbsp;»&nbsp;: Parcourses comprend Nesquik et le range au petit-déjeuner. Le rayon de chaque article est deviné dès l'ajout, faute de frappe comprise.</p></div>
+          <div class="step-visual" aria-hidden="true"><div class="card"><div class="field"><span>nesqick</span><i class="caret"></i></div>
+            <ul class="suggest"><li class="new"><span>nesqick</span><span class="chip grocery"><svg aria-hidden="true"><use href="#c-breakfast"/></svg>Petit-déjeuner</span></li><li><span>Comté</span><span class="chip dairy"><svg aria-hidden="true"><use href="#c-cheese"/></svg>Fromages</span></li><li><span>Pain de campagne</span><span class="chip fresh"><svg aria-hidden="true"><use href="#c-bakery"/></svg>Boulangerie</span></li></ul></div></div></li>
+        <li class="step"><span class="step-node"><svg aria-hidden="true"><use href="#i-mic"/></svg></span><div class="step-text"><h3>Ou vous la dites d'une traite</h3>
+          <p>Touchez le micro et énumérez, à la maison ou en plein magasin. Parcourses sépare les articles, reconnaît les quantités et vous les montre&nbsp;: vous corrigez, puis vous ajoutez.</p>
+          <p>Sur Android, et sur iPhone à partir d'iOS&nbsp;26.</p></div>
+          <div class="step-visual" aria-hidden="true"><div class="card"><p class="said"><svg aria-hidden="true"><use href="#i-mic"/></svg>«&nbsp;du lait, trois yaourts et du pain&nbsp;»</p><div class="line"><img loading="lazy" class="ph" src="/photos/milk.webp" alt="" width="256" height="256"><span>Lait</span></div><div class="line"><img loading="lazy" class="ph" src="/photos/plain-yogurt.webp" alt="" width="256" height="256"><span>Yaourts</span><b>3</b></div><div class="line"><img loading="lazy" class="ph" src="/photos/country-bread.webp" alt="" width="256" height="256"><span>Pain</span></div><span class="btn-mock">Ajouter 3 articles</span></div></div></li>
+        <li class="step"><span class="step-node"><svg aria-hidden="true"><use href="#i-pin"/></svg></span><div class="step-text"><h3>Au magasin, cochez au fil des rayons</h3>
+          <p>Parcourses propose le magasin où vous êtes, ou vous le cherchez par son nom ou son adresse. Votre liste prend l'ordre de ses rayons, et chaque coche fait avancer le fil jusqu'au prochain article.</p></div>
+          <div class="step-visual" aria-hidden="true"><div class="card"><div class="store-opt sel"><b>Supermarché d'Auch</b><small>À 350&nbsp;m · trajet connu à 82&nbsp;%</small><span class="meter"><i class="m82"></i></span></div><div class="store-opt"><b>Supérette du centre-ville</b><small>À 1,2&nbsp;km · en apprentissage, 24&nbsp;%</small><span class="meter"><i class="m24"></i></span></div><span class="btn-mock">Commencer les courses</span></div></div></li>
+        <li class="step"><span class="step-node"><svg aria-hidden="true"><use href="#i-merge"/></svg></span><div class="step-text"><h3>Le trajet s'apprend avec les courses de tous</h3>
+          <p>Personne ne dessine le plan du magasin. Parcourses le déduit de l'ordre dans lequel chacun coche ses articles. Plus il y a de passages, plus l'ordre est juste.</p>
+          <p>Ce qui est mis en commun, c'est l'ordre des rayons, sans identifiant de personne. Dans un magasin encore inconnu, la liste suit un ordre courant, et votre passage aide à le corriger.</p></div>
+          <div class="step-visual"><svg class="learn" viewBox="0 0 320 212" role="img" aria-labelledby="learn-t">
                 <title id="learn-t">Trois passages anonymes cochent les mêmes rayons dans des ordres un peu différents&nbsp;; Parcourses en tire un seul trajet&nbsp;: fruits et légumes, crèmerie, épicerie salée, entretien.</title>
                 <g class="lt-label">
                   <text x="0" y="28">Passage 1</text><text x="0" y="62">Passage 2</text><text x="0" y="96">Passage 3</text>
@@ -198,73 +133,69 @@
                 <g class="lt-node grocery"><circle cx="200" cy="176" r="16"/><use href="#c-savory" x="190" y="166" width="20" height="20"/></g>
                 <g class="lt-node hygiene"><circle cx="280" cy="176" r="16"/><use href="#c-household" x="270" y="166" width="20" height="20"/></g>
                 <text class="lt-caption" x="160" y="210" text-anchor="middle">Un trajet, sans identifiant</text>
-              </svg>
-            </div>
-          </li>
+              </svg></div></li>
+      </ol>
+      <ul class="trio">
+        <li><div class="trio-visual" aria-hidden="true"><div class="share-head"><b>Courses de la semaine</b><span class="stack"><span class="av">C</span><span class="av two">M</span></span></div>
+            <div class="mini done"><span class="tk-box"><svg aria-hidden="true"><use href="#i-check"/></svg></span><span>Lait entier</span><span class="av sm">C</span></div><div class="mini"><span class="tk-box"></span><span>Beurre doux</span></div><div class="mini"><span class="tk-box"></span><span>Crème fraîche</span><span class="av sm two">M</span></div></div>
+          <h3>Une liste pour toute la maison</h3><p>Partagez une liste avec les vôtres. Ce que l'un ajoute ou coche apparaît chez l'autre en temps réel, même quand chacun fait un bout du magasin. Chaque membre peut modifier la liste ou seulement la lire.</p></li>
+        <li><div class="trio-visual" aria-hidden="true"><p class="offline"><svg aria-hidden="true"><use href="#i-offline"/></svg>Hors ligne · 3 coches en attente</p>
+            <div class="mini done"><span class="tk-box"><svg aria-hidden="true"><use href="#i-check"/></svg></span><span>Petits pois</span></div><div class="mini done"><span class="tk-box"><svg aria-hidden="true"><use href="#i-check"/></svg></span><span>Glace vanille</span></div><div class="mini done"><span class="tk-box"><svg aria-hidden="true"><use href="#i-check"/></svg></span><span>Eau gazeuse</span></div></div>
+          <h3>Même au fond du magasin, sans réseau</h3><p>Entre les surgelés et les packs d'eau, la 4G disparaît souvent. La liste et l'ordre des rayons sont déjà sur votre téléphone, et vos coches partent dès que le réseau revient.</p></li>
+        <li><div class="trio-visual lock" aria-hidden="true"><div class="live"><div class="live-top"><b>Supermarché d'Auch</b><span>Reste 2</span></div><div class="live-track"><i></i><span class="b done"></span><span class="b cur"></span><span class="b"></span></div><div class="live-body"><span class="live-item"><small>Boulangerie</small>Pain de campagne</span><span class="live-btn"><svg aria-hidden="true"><use href="#i-check"/></svg>Cocher</span></div></div></div>
+          <h3>Le prochain article, sans déverrouiller</h3><p>Sur iPhone, une Live Activity affiche le prochain article et ce qu'il reste à prendre, et vous laisse cocher depuis l'écran verrouillé. Sur Android, une notification de progression suit vos courses.</p></li>
+      </ul>
+    </div></section>
 
-          <li class="step">
-            <span class="step-node" aria-hidden="true"><svg><use href="#i-people"/></svg></span>
-            <div class="step-text">
-              <p class="step-num">04 · Le partage</p>
-              <h3>Une liste pour toute la maison</h3>
-              <p>Partagez une liste avec les vôtres. Ce que l'un ajoute ou coche apparaît chez l'autre en temps réel, même quand chacun fait un bout du magasin. Chaque membre peut modifier la liste ou seulement la lire.</p>
-            </div>
-            <div class="step-visual" aria-hidden="true">
-              <div class="card">
-                <div class="share-head"><span class="share-title">Courses de la semaine</span><span class="stack"><span class="av">C</span><span class="av">M</span></span></div>
-                <div class="mini-row done"><span class="tk-box"><svg><use href="#i-check"/></svg></span><span class="tk-name">Lait entier</span><span class="av sm">C</span></div>
-                <div class="mini-row"><span class="tk-box"></span><span class="tk-name">Beurre doux</span><span class="tk-qty">1</span></div>
-                <div class="mini-row added"><span class="tk-box"></span><span class="tk-name">Crème fraîche</span><span class="av sm">C</span></div>
-              </div>
-            </div>
-          </li>
-
-          <li class="step">
-            <span class="step-node" aria-hidden="true"><svg><use href="#i-offline"/></svg></span>
-            <div class="step-text">
-              <p class="step-num">05 · Hors ligne</p>
-              <h3>Même au fond du magasin, sans réseau</h3>
-              <p>Entre les surgelés et les packs d'eau, la 4G disparaît souvent. La liste et l'ordre des rayons sont déjà sur votre téléphone, et vos coches partent dès que le réseau revient.</p>
-            </div>
-            <div class="step-visual" aria-hidden="true">
-              <div class="card">
-                <p class="offline"><svg><use href="#i-offline"/></svg>Hors ligne · 3 coches en attente</p>
-                <div class="mini-row done"><span class="tk-box"><svg><use href="#i-check"/></svg></span><span class="tk-name">Petits pois</span><span class="tk-qty">1</span></div>
-                <div class="mini-row done"><span class="tk-box"><svg><use href="#i-check"/></svg></span><span class="tk-name">Glace vanille</span><span class="tk-qty">1</span></div>
-                <div class="mini-row done"><span class="tk-box"><svg><use href="#i-check"/></svg></span><span class="tk-name">Eau gazeuse</span><span class="tk-qty">6</span></div>
-                <div class="mini-row"><span class="tk-box"></span><span class="tk-name">Lessive</span><span class="tk-qty">1</span></div>
-              </div>
-            </div>
-          </li>
-
-          <li class="step">
-            <span class="step-node" aria-hidden="true"><svg><use href="#i-lock"/></svg></span>
-            <div class="step-text">
-              <p class="step-num">06 · L'écran verrouillé</p>
-              <h3>Le prochain article, sans déverrouiller</h3>
-              <p>Sur iPhone, une Live Activity affiche le prochain article et ce qu'il reste à prendre, et vous laisse cocher depuis l'écran verrouillé. Sur Android, une notification de progression suit vos courses.</p>
-            </div>
-            <div class="step-visual" aria-hidden="true">
-              <div class="live">
-                <div class="live-top"><span class="live-store">Supermarché · Auch</span><span class="live-left">Reste <b>02</b></span></div>
-                <div class="live-track"><i></i><span class="b done"></span><span class="b cur"></span><span class="b"></span></div>
-                <div class="live-body">
-                  <span class="live-node"><svg><use href="#c-bakery"/></svg></span>
-                  <span class="live-item"><small>Boulangerie</small>Pain de campagne</span>
-                  <span class="live-btn"><svg><use href="#i-check"/></svg>Cocher</span>
-                </div>
-              </div>
-            </div>
-          </li>
-        </ol>
+    <section class="menus" id="menus" aria-labelledby="titre-menus"><div class="wrap">
+      <div class="menus-head">
+        <h2 id="titre-menus">Vos menus de la semaine remplissent la liste</h2>
+        <p class="lead">Les plats sont au calendrier, partagé avec votre foyer. Touchez «&nbsp;Faire les courses&nbsp;»&nbsp;: les quantités s'additionnent selon le nombre de parts, et la liste arrive déjà rangée par rayon.</p>
       </div>
-    </section>
+      <figure class="flow">
+        <div class="week" aria-hidden="true"><p class="panel-title">Cette semaine</p><ul>
+          <li><p class="day">Mercredi 13</p><div class="dish"><span class="mix"><img loading="lazy" src="/photos/cherry-tomato.webp" alt="" width="256" height="256"><img loading="lazy" src="/photos/spaghetti.webp" alt="" width="256" height="256"><img loading="lazy" src="/photos/basil.webp" alt="" width="256" height="256"></span><div><b>Spaghetti aux tomates cerises</b><small>25 min · 4 parts</small></div></div></li>
+          <li><p class="day">Jeudi 14</p><div class="dish"><span class="mix"><img loading="lazy" src="/photos/zucchini.webp" alt="" width="256" height="256"><img loading="lazy" src="/photos/grated-emmental.webp" alt="" width="256" height="256"><img loading="lazy" src="/photos/egg.webp" alt="" width="256" height="256"></span><div><b>Gratin de courgettes</b><small>50 min · 4 parts</small></div></div></li>
+          <li><p class="day">Samedi 16</p><div class="dish"><span class="mix"><img loading="lazy" src="/photos/leek.webp" alt="" width="256" height="256"><img loading="lazy" src="/photos/shortcrust-pastry.webp" alt="" width="256" height="256"><img loading="lazy" src="/photos/smoked-diced-bacon.webp" alt="" width="256" height="256"></span><div><b>Quiche aux poireaux</b><small>1 h 05 · 6 parts</small></div></div></li>
+        </ul><span class="btn-mock">Faire les courses</span></div>
+        <div class="flow-thread" aria-hidden="true"></div>
+        <div class="paper"><div class="ticket gen" aria-hidden="true"><p class="panel-title">Courses de la semaine</p>
+          <p class="gl fresh"><svg aria-hidden="true"><use href="#c-produce"/></svg>Fruits et légumes</p><div class="line"><img loading="lazy" class="ph" src="/photos/cherry-tomato.webp" alt="" width="256" height="256"><span>Tomates cerises</span><b>600&nbsp;g</b></div><div class="line"><img loading="lazy" class="ph" src="/photos/zucchini.webp" alt="" width="256" height="256"><span>Courgettes</span><b>1&nbsp;kg</b></div><div class="line"><img loading="lazy" class="ph" src="/photos/leek.webp" alt="" width="256" height="256"><span>Poireaux</span><b>4</b></div>
+          <p class="gl dairy"><svg aria-hidden="true"><use href="#c-dairy"/></svg>Crèmerie, œufs</p><div class="line sum"><img loading="lazy" class="ph" src="/photos/egg.webp" alt="" width="256" height="256"><span>Œufs</span><b>5</b></div>
+          <p class="gl grocery"><svg aria-hidden="true"><use href="#c-savory"/></svg>Épicerie salée</p><div class="line"><img loading="lazy" class="ph" src="/photos/spaghetti.webp" alt="" width="256" height="256"><span>Spaghetti</span><b>400&nbsp;g</b></div><p class="rest">et 6 autres articles</p></div></div>
+        <figcaption>Deux œufs pour le gratin, trois pour la quiche&nbsp;: la liste en demande cinq.</figcaption>
+      </figure>
 
-    <!-- 3. Histoire -->
+      <div class="pair">
+        <div class="pair-text"><h3>Votre assistant prépare les menus</h3>
+          <p>Demandez vos dîners à l'assistant que vous utilisez déjà. C'est lui qui trouve les recettes et les pose au calendrier&nbsp;: Parcourses n'embarque aucune intelligence artificielle.</p>
+          <p>Vous approuvez la connexion depuis l'app, avec un QR code ou un code court. Vous choisissez les calendriers qu'il peut lire ou modifier, et vous lui retirez l'accès quand vous voulez.</p>
+          <p class="fine">Avec Claude, Grok, ou ChatGPT en version Business, Enterprise ou Edu. Il faut un compte Parcourses avec une adresse e-mail.</p></div>
+        <div class="panel" aria-hidden="true"><p class="chat">Prépare trois dîners pour la semaine. Il me reste des poireaux.</p>
+          <div class="grant"><b>3 plats ajoutés</b><small>Spaghetti, gratin, quiche · Menus du foyer</small></div></div>
+      </div>
+
+      <div class="kitchen">
+        <div class="kitchen-text"><h2 id="cuisine">En cuisine, une étape après l'autre</h2>
+          <p class="lead">Chaque recette donne ses temps et ses quantités pour le bon nombre de parts. Cochez les ingrédients, puis les étapes&nbsp;: vous savez toujours où vous en êtes.</p>
+          <dl>
+            <div><dt>Le minuteur part tout seul</dt><dd>Cochez «&nbsp;Laisser cuire 20&nbsp;min&nbsp;»&nbsp;: il démarre, et une notification vous prévient à la fin. Plusieurs peuvent tourner ensemble.</dd></div>
+            <div><dt>Le plat en photo</dt><dd>Votre assistant peut joindre une photo du plat, d'un ingrédient ou d'une étape. Un toucher l'agrandit.</dd></div>
+            <div><dt>Vos recettes favorites</dt><dd>C'était bon&nbsp;? Gardez la recette. Votre assistant peut la reproposer, si vous l'autorisez à lire vos favoris.</dd></div>
+          </dl></div>
+        <div class="recipe" aria-hidden="true"><img loading="lazy" class="plate" src="/photos/plat.webp" alt="" width="960" height="640">
+          <div class="recipe-body"><div class="recipe-title"><p class="panel-title">Spaghetti aux tomates cerises</p><svg aria-hidden="true"><use href="#i-heart"/></svg></div>
+            <p class="recipe-meta">Prép. 5&nbsp;min · cuisson 20&nbsp;min · 4 parts</p>
+            <div class="cook done"><span class="n"><svg aria-hidden="true"><use href="#i-check"/></svg></span><span>Faire revenir l'ail dans l'huile.</span></div>
+            <div class="cook done"><span class="n"><svg aria-hidden="true"><use href="#i-check"/></svg></span><span>Ajouter les tomates. Laisser cuire 20&nbsp;min.</span></div>
+            <div class="timer"><span><svg aria-hidden="true"><use href="#i-clock"/></svg>Minuteur de l'étape 2</span><b>11:40</b><i></i></div>
+            <div class="cook cur"><span class="n">3</span><span>Cuire les spaghetti dans l'eau salée.</span></div></div></div>
+      </div>
+    </div></section>
+
     <section class="story" id="histoire" aria-labelledby="titre-histoire">
       <div class="wrap story-grid">
         <div>
-          <p class="kicker">L'histoire</p>
           <h2 id="titre-histoire">Né un samedi, entre deux rayons inconnus</h2>
           <p class="story-intro">Parcourses n'est pas sorti d'un bureau. Il vient d'un samedi de courses raté, comme tout le monde en a connu.</p>
         </div>
@@ -280,11 +211,9 @@
       </div>
     </section>
 
-    <!-- 4. Confiance -->
     <section class="trust" id="confidentialite" aria-labelledby="titre-confiance">
       <div class="wrap trust-grid">
         <div>
-          <p class="kicker">Confidentialité</p>
           <h2 id="titre-confiance">Ce que Parcourses garde, et ce qu'il oublie</h2>
           <p class="trust-intro">Pour apprendre l'ordre des rayons, Parcourses enregistre vos listes, les magasins où vous faites vos courses, l'heure de vos visites et les articles que vous cochez. Voici le détail.</p>
           <p class="note"><a href="/confidentialite/">Politique de confidentialité complète</a> · <a href="/supprimer-mes-donnees/">Supprimer mes données</a></p>
@@ -300,6 +229,10 @@
               <p class="li-title"><span class="sr-only">Votre position n'est pas conservée</span><span class="struck" aria-hidden="true">Votre position</span></p>
               <p>Le GPS sert une seule fois à trouver le magasin où vous êtes, puis la position est oubliée.</p>
             </li>
+            <li>
+              <p class="li-title"><span class="sr-only">Votre voix n'est pas conservée</span><span class="struck" aria-hidden="true">Votre voix</span></p>
+              <p>Parcourses ne reçoit et n'enregistre aucun son. C'est votre téléphone, ou son service de dictée, qui transforme la phrase en texte. Seuls les articles que vous ajoutez sont gardés.</p>
+            </li>
           </ul>
           <h3>Gardé, et pourquoi</h3>
           <ul class="keeplist">
@@ -309,42 +242,35 @@
             </li>
             <li>
               <p class="li-title">Votre adresse e-mail, si vous la donnez</p>
-              <p>Pas de compte à créer pour commencer. L'adresse n'est demandée que pour partager une liste ou la retrouver sur un autre appareil, et seul votre prénom est montré aux membres de vos listes.</p>
+              <p>Pas de compte à créer pour commencer. L'adresse n'est demandée que pour partager une liste, tenir des menus ou la retrouver sur un autre appareil, et seul votre prénom est montré aux membres de vos listes.</p>
+            </li>
+            <li>
+              <p class="li-title">Vos menus, si vous en tenez</p>
+              <p>Les plats, leurs recettes, le nombre de parts et vos recettes favorites, pour les partager avec votre foyer et en tirer la liste. Les favoris restent privés. Un assistant n'y accède que si vous l'autorisez, calendrier par calendrier. Il reçoit alors votre adresse e-mail, et ce qu'il lit passe par son éditeur, selon ses propres règles. Vous lui retirez l'accès dans l'app.</p>
             </li>
             <li id="supprimer-mes-donnees">
               <p class="li-title">Jusqu'à ce que vous les supprimiez</p>
-              <p>Dans l'app, «&nbsp;Supprimer mes données…&nbsp;», dans l'écran «&nbsp;Compte&nbsp;» avec un compte e-mail ou dans «&nbsp;À propos&nbsp;» sinon, efface votre compte, vos listes, vos visites et vos coches. Une liste partagée passe à l'un de ses membres, et votre contribution anonyme au plan des rayons reste. Sans utilisation de l'app, vos données sont aussi supprimées : après 365&nbsp;jours sans adresse e-mail, après 3&nbsp;ans avec une adresse e-mail (un e-mail vous prévient au moins 30&nbsp;jours avant).</p>
+              <p>Dans l'app, «&nbsp;Supprimer mes données…&nbsp;», dans l'écran «&nbsp;Compte&nbsp;» avec un compte e-mail ou dans «&nbsp;À propos&nbsp;» sinon, efface votre compte, vos listes, vos menus, vos visites et vos coches. Une liste ou un calendrier partagé passe à l'un de ses membres, et votre contribution anonyme au plan des rayons reste. Sans utilisation de l'app, vos données sont aussi supprimées : après 365&nbsp;jours sans adresse e-mail, après 3&nbsp;ans avec une adresse e-mail (un e-mail vous prévient au moins 30&nbsp;jours avant).</p>
             </li>
           </ul>
         </div>
       </div>
     </section>
 
-    <!-- 5. Appel à l'action -->
-    <section class="get" id="telecharger" aria-labelledby="titre-telecharger">
-      <div class="wrap get-box">
-        <img src="/icon.svg" alt="" width="72" height="72">
-        <h2 id="titre-telecharger">Disponible sur l'App&nbsp;Store et Google&nbsp;Play</h2>
-        <p>Parcourses commence dans le Gers, où les premiers magasins apprennent leur trajet.</p>
-        <div class="stores" role="group" aria-label="Télécharger Parcourses">
-          <a class="store" href="https://apps.apple.com/fr/app/parcourses-liste-de-courses/id6836288730" rel="noopener noreferrer"><span class="store-on">Disponible sur</span> <span class="store-name">App Store</span></a>
-          <a class="store" href="https://play.google.com/store/apps/details?id=eu.hadrien.parcourses&amp;hl=fr" rel="noopener noreferrer"><span class="store-on">Disponible sur</span> <span class="store-name">Google Play</span></a>
-        </div>
-      </div>
-    </section>
+    <section class="get" id="telecharger" aria-labelledby="titre-telecharger"><div class="wrap get-box">
+      <h2 id="titre-telecharger">Vos prochaines courses peuvent montrer le chemin</h2>
+      <p>Parcourses est né dans le Gers et connaît désormais des supermarchés dans toute la France, outre-mer compris. Là où personne n'est encore passé, votre liste reste rangée par rayon, et vos courses ouvrent la voie.</p>
+      <div class="stores" role="group" aria-label="Télécharger Parcourses">
+            <a class="store" href="https://apps.apple.com/fr/app/parcourses-liste-de-courses/id6836288730" rel="noopener noreferrer"><span class="store-on">Disponible sur</span> <span class="store-name">App Store</span></a>
+            <a class="store" href="https://play.google.com/store/apps/details?id=eu.hadrien.parcourses&amp;hl=fr" rel="noopener noreferrer"><span class="store-on">Disponible sur</span> <span class="store-name">Google Play</span></a>
+          </div>
+    </div></section>
   </main>
 
-  <footer class="site-foot">
-    <div class="wrap foot-row">
-      <p class="brand small"><img src="/icon.svg" alt="" width="24" height="24"><span>Parcourses</span></p>
-      <ul>
-        <li><a href="/confidentialite/">Confidentialité</a></li>
-        <li><a href="/supprimer-mes-donnees/">Supprimer mes données</a></li>
-        <li><a href="/regles/">Règles d'utilisation</a></li>
-        <li><a href="mailto:parcourses@hadrien.eu">Contact</a></li>
-      </ul>
-      <p class="foot-note">© 2026 Parcourses · Ce site n'utilise ni cookie ni traceur.</p>
-    </div>
-  </footer>
+  <footer class="site-foot"><div class="wrap foot-row">
+    <p class="brand small"><img src="/icon.svg" alt="" width="24" height="24"><span>Parcourses</span></p>
+    <ul><li><a href="/confidentialite/">Confidentialité</a></li><li><a href="/supprimer-mes-donnees/">Supprimer mes données</a></li><li><a href="/regles/">Règles d'utilisation</a></li><li><a href="mailto:parcourses@hadrien.eu">Contact</a></li></ul>
+    <p class="foot-note">© 2026 Parcourses · Ce site n'utilise ni cookie ni traceur. Magasins&nbsp;: © les contributeurs d'OpenStreetMap.</p>
+  </div></footer>
 </body>
 </html>
