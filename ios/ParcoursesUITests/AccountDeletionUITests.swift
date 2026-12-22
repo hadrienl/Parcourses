@@ -82,11 +82,22 @@ nonisolated final class AccountDeletionUITests: ParcoursesUITestCase {
     XCTAssertTrue(retry.waitForExistence(timeout: 15))
     // Encore une fois : même issue, même texte.
     alert.buttons["Annuler"].firstMatch.tap()
-    XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "l'alerte se ferme")
+    XCTAssertTrue(closesBriefly(alert), "l'alerte se ferme")
     XCTAssertTrue(retry.waitForExistence(timeout: 15), "le message revient")
     alert.buttons["Réessayer"].firstMatch.tap()
-    XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "l'alerte se ferme")
+    XCTAssertTrue(closesBriefly(alert), "l'alerte se ferme")
     XCTAssertTrue(alert.waitForExistence(timeout: 15), "le doute est présenté de nouveau")
+  }
+
+  /// L'alerte refermée ne revient qu'une seconde plus tard : `waitForNonExistence`, qui regarde une fois par seconde,
+  /// peut manquer ce moment. Relevés enchaînés sans pause.
+  @MainActor
+  private func closesBriefly(_ alert: XCUIElement) -> Bool {
+    let deadline = Date.now.addingTimeInterval(8)
+    while Date.now < deadline {
+      if !alert.exists { return true }
+    }
+    return false
   }
 
   /// Échec immédiat, pendant que la confirmation se ferme : le message s'affiche, puis l'onglet se débloque.

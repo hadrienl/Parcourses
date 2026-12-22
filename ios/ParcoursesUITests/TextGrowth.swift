@@ -73,10 +73,14 @@ nonisolated struct TextGrowth {
         continue
       }
       let growth = after.size.width * after.size.height / (before.size.width * before.size.height)
-      if growth < Self.minimumGrowth {
+      let needed = Self.minimumHeight(after, row: row)
+      // Bouton sur toute la ligne (« Réessayer ») : sa largeur ne change pas et sa hauteur minimale cache le texte par
+      // défaut. Il a grandi s'il était trop bas pour le texte en AX5 et ne l'est plus : à taille fixe, il n'aurait pas
+      // bougé.
+      let outgrewItsRow = before.size.height < needed && after.size.height >= needed
+      if growth < Self.minimumGrowth, !outgrewItsRow {
         failures.append("« \(after.label) » : ne grandit pas, surface × \(String(format: "%.2f", growth))")
       }
-      let needed = Self.minimumHeight(after, row: row)
       heights.append(
         "\(after.label.prefix(24)) \(Int(after.size.height))/\(Int(needed)) ×\(String(format: "%.1f", growth))")
       if after.size.height < needed {
