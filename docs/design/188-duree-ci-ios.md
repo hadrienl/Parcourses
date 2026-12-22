@@ -203,7 +203,7 @@ Les trois recommandations ci-dessous sont acceptées. Conditions ajoutées, et c
 - **Relance.** Jobs sans machine seulement, trois tentatives en tout. Le jeton ne peut écrire que sur les exécutions
   (`actions: write`), et seul le script de la branche par défaut est exécuté.
 - **Rejeu sur les exécutions mesurées.** L'empreinte réelle est plus large que celle des mesures : 10 fusions sur 17 auraient
-  été sautées, et non 13, soit environ 49 h de machine au lieu de 56. La relance se serait déclenchée 9 fois, seulement sur
+  été sautées, et non 13, soit environ 49 h de machine au lieu de 56. La relance se serait déclenchée 10 fois, seulement sur
   des exécutions dont tous les jobs manquants étaient restés sans machine.
 - **Trouvé en route :** trois dossiers de vecteurs lus par `ParcoursesTests` (`recipe-progress`, `recipe-times`,
   `list-recipes`) ne déclenchaient pas la CI iOS. Ils la déclenchent maintenant.

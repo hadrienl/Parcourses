@@ -284,6 +284,13 @@ class Rerun(unittest.TestCase):
         self.assertIsNotNone(self.refusal([job("app", "failure")]))
         self.assertIsNotNone(self.refusal([job("app", "timed_out")]))
 
+    def test_the_android_report_is_not_an_ios_job(self):
+        report = job(ios_ci_rerun.FOREIGN_CHECK, "failure", None, (), 2)
+        self.assertIsNone(self.refusal([job(), report], {1: NO_MACHINE}))
+        self.assertIsNotNone(self.refusal([report], {}))
+        for real in (report | {"runner_id": 5}, report | {"steps": ["x"]}, report | {"name": "autre"}):
+            self.assertIsNotNone(self.refusal([job(), real], {1: NO_MACHINE}), real)
+
     def test_a_wanted_cancellation_is_never_rerun(self):
         for message in ("The run was canceled by @hadrienl.", "Canceling since a higher priority waiting request exists"):
             self.assertIsNotNone(self.refusal(annotations={1: [{"message": message}]}), message)

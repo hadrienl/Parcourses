@@ -16,6 +16,8 @@ WORKFLOW = ".github/workflows/ios.yml"
 NOT_ACQUIRED = "The job was not acquired by Runner of type hosted even after multiple attempts"
 # Tentatives en tout, la première comprise : deux relances au plus.
 MAX_ATTEMPTS = 3
+# Contrôle créé par android.yml sur le même commit, que GitHub range parmi les jobs de l'exécution iOS (run 49823573328).
+FOREIGN_CHECK = "JUnit Test Report"
 
 
 def never_started(job: dict, annotations: list) -> bool:
@@ -29,8 +31,12 @@ def never_started(job: dict, annotations: list) -> bool:
     )
 
 
+def foreign(job: dict) -> bool:
+    return job["name"] == FOREIGN_CHECK and job.get("runner_id") is None and not job.get("steps")
+
+
 def not_green(jobs: list) -> list:
-    return [j for j in jobs if j["conclusion"] not in ("success", "skipped")]
+    return [j for j in jobs if j["conclusion"] not in ("success", "skipped") and not foreign(j)]
 
 
 def refusal(run: dict, jobs: list, annotations: dict, latest_id: int, open_heads: set, repository: str) -> str | None:
