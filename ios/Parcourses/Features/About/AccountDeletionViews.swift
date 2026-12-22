@@ -70,6 +70,8 @@ private struct AccountDeletionPresentation: ViewModifier {
   /// « Réessayer » ou « Annuler » touché, action pas encore finie : le voile couvre l'écran, et l'alerte ne revient pas
   /// d'elle-même.
   @State private var isActing = false
+  /// « Annuler » touché : le voile n'annonce pas une suppression.
+  @State private var isCancelling = false
   /// Durée laissée à l'alerte pour se fermer. Même marge que `SignOutFailurePresentation` : iOS 27 abandonne sans rien
   /// dire une alerte représentée pendant sa fermeture.
   private static let dismissalDelay = Duration.seconds(1)
@@ -77,7 +79,9 @@ private struct AccountDeletionPresentation: ViewModifier {
   func body(content: Content) -> some View {
     content
       .overlay {
-        if !isHidden, isActing || deletion?.status == .deleting { AccountDeletionVeil() }
+        if !isHidden, isActing || deletion?.status == .deleting {
+          AccountDeletionVeil(isCancelling: isCancelling)
+        }
       }
       // Chaque issue publiée, même identique à la précédente (« Réessayez dans un instant »), est présentée.
       .onChange(of: deletion?.revision) {
@@ -99,8 +103,11 @@ private struct AccountDeletionPresentation: ViewModifier {
         case .doubt:
           Button("Réessayer") { act { await deletion?.retry() } }
             .accessibilityIdentifier("retryDeletion")
-          Button("Annuler", role: .cancel) { act { await deletion?.cancel() } }
-            .accessibilityIdentifier("abandonDeletion")
+          Button("Annuler", role: .cancel) {
+            isCancelling = true
+            act { await deletion?.cancel() }
+          }
+          .accessibilityIdentifier("abandonDeletion")
         case .writeToUs:
           // L'adresse est aussi dans le message : sans app Mail, elle reste lisible.
           if let url = PrivacyLinks.deletionRequest {
@@ -133,6 +140,7 @@ private struct AccountDeletionPresentation: ViewModifier {
       try? await Task.sleep(for: Self.dismissalDelay)
       await action()
       isActing = false
+      isCancelling = false
     }
   }
 
@@ -143,17 +151,22 @@ private struct AccountDeletionPresentation: ViewModifier {
 
 /// Voile bloquant, non annulable : la requête est partie, l'interrompre laisserait un état inconnu.
 private struct AccountDeletionVeil: View {
+  /// « Annuler » vérifie d'abord que le compte existe encore.
+  let isCancelling: Bool
+
   var body: some View {
     ZStack {
       Color.black.opacity(0.2).ignoresSafeArea()
-      ProgressView("Suppression…")
+      ProgressView(isCancelling ? "Vérification…" : "Suppression…")
         .padding()
         .parcoursesGlass(in: RoundedRectangle(cornerRadius: TicketMetrics.radius * 2, style: .continuous))
     }
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isModal)
     .accessibilityIdentifier("accountDeletionProgress")
-    .onAppear { AccessibilityNotification.Announcement("Suppression de vos données…").post() }
+    .onAppear {
+      AccessibilityNotification.Announcement(isCancelling ? "Vérification…" : "Suppression de vos données…").post()
+    }
   }
 }
 

@@ -35,8 +35,12 @@ struct MenusActionTests {
     model.error = nil
     #expect(await model.perform("agent_favorites_set", reportsError: false) == nil)
     #expect(model.error == nil)
+    // Le message ne survit pas à l'action qu'il attendait.
+    #expect(await model.perform("calendar_create") == nil)
+    #expect(model.error != nil)
     open.finish()
     #expect(await first.value)
+    #expect(model.error == nil)
     #expect(!model.busy)
   }
 
@@ -64,5 +68,41 @@ struct MenusActionTests {
     let count = model.errorCount
     await model.load()
     #expect(model.errorCount == count)
+  }
+
+  /// Même chose sans serveur configuré.
+  @Test func menusWithoutAServerAreSignalledOnce() async throws {
+    let defaults = try #require(UserDefaults(suiteName: "MenusActionTests.\(UUID().uuidString)"))
+    let model = MenusModel(gateway: nil, defaults: defaults)
+    await model.load()
+    #expect(model.error != nil)
+    let count = model.errorCount
+    await model.load()
+    #expect(model.errorCount == count)
+  }
+
+  /// Une action lancée pendant la relecture qui suit la précédente reste « en cours » quand celle-ci finit.
+  @Test func anActionStartedDuringTheReloadKeepsTheModelBusy() async throws {
+    let (reload, endReload) = AsyncStream.makeStream(of: Void.self)
+    let (second, endSecond) = AsyncStream.makeStream(of: Void.self)
+    let model = try await Self.model { action in
+      if action == "snapshot" {
+        for await _ in reload {}
+        return Self.snapshot
+      }
+      if action == "calendar_create" { for await _ in second {} }
+      return Data("{}".utf8)
+    }
+    let first = Task { await model.perform("invitation_accept") != nil }
+    while !model.busy { await Task.yield() }
+    while model.busy { await Task.yield() }
+    let next = Task { await model.perform("calendar_create") != nil }
+    while !model.busy { await Task.yield() }
+    endReload.finish()
+    #expect(await first.value)
+    #expect(model.busy)
+    endSecond.finish()
+    #expect(await next.value)
+    #expect(!model.busy)
   }
 }

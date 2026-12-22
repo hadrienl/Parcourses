@@ -236,7 +236,7 @@ private func waitUntil(_ condition: () -> Bool, timeout: Duration = .seconds(5))
   @Test func aSecondTapOnDoneAddsNothing() async {
     var timing = fast
     timing.silence = .seconds(60)
-    timing.reviewPause = .milliseconds(500)
+    timing.reviewPause = .seconds(2)
     let (model, _) = model(.says("du pain"), timing: timing)
     model.start()
     await waitUntil { !model.volatile.isEmpty || !model.settled.isEmpty }
@@ -247,7 +247,7 @@ private func waitUntil(_ condition: () -> Bool, timeout: Duration = .seconds(5))
     #expect(model.phase == .review)
 
     // Relecture affichée depuis un moment : l'appui compte, une seule fois.
-    try? await Task.sleep(for: .milliseconds(600))
+    try? await Task.sleep(for: .milliseconds(2100))
     #expect(model.confirm().map { $0.label.lowercased() } == ["pain"])
     #expect(model.isClosed)
     #expect(model.confirm().isEmpty)

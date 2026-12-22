@@ -82,8 +82,28 @@ nonisolated final class AccountDeletionUITests: ParcoursesUITestCase {
     XCTAssertTrue(retry.waitForExistence(timeout: 15))
     // Encore une fois : même issue, même texte.
     alert.buttons["Annuler"].firstMatch.tap()
-    Thread.sleep(forTimeInterval: 3)
-    XCTAssertTrue(retry.exists)
+    XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "l'alerte se ferme")
+    XCTAssertTrue(retry.waitForExistence(timeout: 15), "le message revient")
+    alert.buttons["Réessayer"].firstMatch.tap()
+    XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "l'alerte se ferme")
+    XCTAssertTrue(alert.waitForExistence(timeout: 15), "le doute est présenté de nouveau")
+  }
+
+  /// Échec immédiat, pendant que la confirmation se ferme : le message s'affiche, puis l'onglet se débloque.
+  @MainActor
+  func testImmediateFailureShowsItsMessage() {
+    let app = launch(reset: true, settings: ["PARCOURSES_TEST_SHARING": "owner"])
+    openTab("Compte", in: app)
+    let button = app.buttons["deleteMyData"]
+    reveal(button, in: app)
+    button.tap()
+    let confirmation = app.alerts["Supprimer toutes vos données ?"]
+    XCTAssertTrue(confirmation.waitForExistence(timeout: 15))
+    confirmation.buttons["Supprimer"].firstMatch.tap()
+    let message = app.alerts["Connexion requise."]
+    XCTAssertTrue(message.waitForExistence(timeout: 15))
+    message.buttons["OK"].firstMatch.tap()
+    openTab("Listes", in: app)
   }
 
   /// Libellés lus par VoiceOver : section, bouton et son indice, confirmation et ses boutons.

@@ -285,7 +285,8 @@ nonisolated struct MenuSnapshot: Codable {
   private func fetch() async {
     guard !busy else { return }
     guard let gateway else {
-      error = "Connectez-vous pour accéder aux menus partagés."
+      // Relu toutes les 3 s : signalé une seule fois.
+      if error == nil { error = "Connectez-vous pour accéder aux menus partagés." }
       return
     }
     let marker = purgeMarker()
@@ -387,7 +388,7 @@ nonisolated struct MenuSnapshot: Codable {
     _ action: String, _ arguments: [String: Any] = [:], reportsError: Bool = true
   ) async -> [String: Any]? {
     guard !busy else {
-      if reportsError { error = "Une autre action est en cours. Réessayez dans un instant." }
+      if reportsError { error = Self.busyMessage }
       return nil
     }
     guard gateway != nil else { return nil }
@@ -405,6 +406,8 @@ nonisolated struct MenuSnapshot: Codable {
     }
   }
 
+  private static let busyMessage = "Une autre action est en cours. Réessayez dans un instant."
+
   /// Liste générée par le serveur, pas encore sur l'appareil.
   private struct ListNotReady: Error {}
 
@@ -415,7 +418,13 @@ nonisolated struct MenuSnapshot: Codable {
   ) async throws -> [String: Any]? {
     guard !busy, let gateway else { throw RemoteError.unexpected }
     busy = true
-    defer { busy = false }
+    // Rendu avant la relecture des menus : une autre action peut avoir commencé depuis, son `busy` n'est pas à nous.
+    var isBusyOurs = true
+    defer {
+      if isBusyOurs { busy = false }
+      // Action finie : « Une autre action est en cours » n'est plus vrai.
+      if error == Self.busyMessage { error = nil }
+    }
     var args = arguments
     if let selected { args["calendar_id"] = selected.uuidString }
     let marker = purgeMarker()
@@ -442,6 +451,7 @@ nonisolated struct MenuSnapshot: Codable {
     }
     defaults.removeObject(forKey: pendingKey)
     busy = false
+    isBusyOurs = false
     confirmed(result)
     await load()
     if offline, !wasPurged(since: marker) { confirmed(result) }
