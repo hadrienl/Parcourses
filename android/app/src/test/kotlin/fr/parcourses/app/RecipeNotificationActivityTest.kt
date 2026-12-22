@@ -11,7 +11,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import fr.parcourses.core.data.repository.CheckSubject
 import fr.parcourses.core.data.sync.AccountKind
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import org.junit.Assert.assertEquals
@@ -23,6 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 import java.util.UUID
+import kotlin.time.Clock
 
 /** Alerte d'un minuteur reçue par [MainActivity] (#243) : à froid, app ouverte, puis recréation sans rejeu. */
 @RunWith(AndroidJUnit4::class)
@@ -67,6 +70,33 @@ class RecipeNotificationActivityTest {
         assertEquals(1, sheets())
     }
 
+    /** Courses en cours au moment du lancement : reprises d'abord, la recette par-dessus ; la fermer y ramène. */
+    @Test
+    fun aTouchedAlertOpensOverTheShoppingResumedAtLaunch() {
+        val now = Clock.System.now()
+        val visit =
+            runBlocking {
+                val list = app.container.lists.createList("Courses", now)
+                val milk = app.container.lists.addItem(list.id, "lait", "lait", null, null, "dairy", now)
+                val visit = app.container.visits.startVisit(STORE, list.id, false, now)
+                app.container.visits.checkItem(visit.id, milk.id, CheckSubject.Category("dairy"), now)
+                visit.id
+            }
+        ActivityScenario.launch<MainActivity>(touched(30)).use {
+            awaitStep(30)
+            rule.onNodeWithContentDescription("Fermer").performClick()
+            rule.waitUntil(10_000) { sheets() == 0 }
+            rule.waitUntil(10_000) { rule.onAllNodesWithTag("shoppingHeader").fetchSemanticsNodes().isNotEmpty() }
+            assertNull(
+                runBlocking {
+                    app.container.visits
+                        .visit(visit)
+                        ?.endedAt
+                },
+            )
+        }
+    }
+
     @Test
     fun aTouchedAlertOpensItsStepColdThenWarmAndIsNeverReplayed() {
         ActivityScenario.launch<MainActivity>(touched(30)).use { scenario ->
@@ -84,5 +114,9 @@ class RecipeNotificationActivityTest {
             assertEquals(0, sheets())
             assertNull(app.container.recipeNotifications.pending.value)
         }
+    }
+
+    private companion object {
+        const val STORE = "00000000-0000-4000-8000-000000000001"
     }
 }

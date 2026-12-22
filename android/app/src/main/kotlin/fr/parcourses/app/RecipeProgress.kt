@@ -174,7 +174,7 @@ internal class RecipeProgressStore(
         val timers = if (newTimer == null) remaining else remaining + (index to newTimer)
         val next = update(entryId, revision) { it.copy(checkedSteps = checked, stepTimers = timers) }
         oldTimer?.let { notifications?.cancel(it.id) }
-        newTimer?.let { notifications?.schedule(account(), entryId, index, revision, it) }
+        newTimer?.let { notifications?.schedule(account(), entryId, index, it) }
         return next
     }
 

@@ -200,9 +200,9 @@ class RecipeStepNotificationsTest {
         )
     }
 
-    /** Parts changées pendant la cuisson : l'alerte garde la révision de sa programmation, comme sur iOS. */
+    /** Parts changées pendant la cuisson, étape inchangée : l'alerte la vise dans la révision actuelle. */
     @Test
-    fun aChangedMealKeepsTheRevisionOfItsAlarm() {
+    fun aChangedMealStillPointsToItsUnchangedStep() {
         val account = UUID.randomUUID().toString()
         val meal = UUID.randomUUID().toString()
         val store = RecipeProgressStore(prefs, { account }, Clock.fixed(start, ZoneOffset.UTC), notifications)
@@ -216,7 +216,8 @@ class RecipeStepNotificationsTest {
                     .single()
                     .notification.contentIntent,
             ).savedIntent
-        assertEquals(1L, RecipeDestination.of(intent)?.revision)
+        assertEquals(2L, RecipeDestination.of(intent)?.revision)
+        assertEquals(0, RecipeDestination.of(intent)?.stepIndex)
     }
 
     @Test

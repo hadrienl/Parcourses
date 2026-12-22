@@ -19,7 +19,6 @@ internal interface RecipeStepNotifying {
         account: String,
         entry: String,
         index: Int,
-        revision: Long,
         timer: RecipeStepTimer,
     )
 
@@ -48,7 +47,6 @@ internal class RecipeStepNotifications(
         account: String,
         entry: String,
         index: Int,
-        revision: Long,
         timer: RecipeStepTimer,
     ) {
         val intent =
@@ -56,7 +54,6 @@ internal class RecipeStepNotifications(
                 .putExtra(ACCOUNT, account)
                 .putExtra(ENTRY, entry)
                 .putExtra(INDEX, index)
-                .putExtra(REVISION, revision)
         val pending =
             PendingIntent.getBroadcast(
                 context,
@@ -99,7 +96,7 @@ internal class RecipeStepNotifications(
             for (account in storedAccounts()) {
                 for ((entry, progress) in store(account).storedProgress()) {
                     for ((index, timer) in progress.stepTimers) {
-                        if (timer.endsAt > now) schedule(account, entry, index, progress.revision, timer)
+                        if (timer.endsAt > now) schedule(account, entry, index, timer)
                     }
                 }
             }
@@ -125,8 +122,6 @@ internal class RecipeStepNotifications(
                     ?: return@synchronized
             val progress = store(account).storedProgress()[entry] ?: return@synchronized
             val timer = progress.stepTimers[index] ?: return@synchronized
-            // Révision des coches au réveil ; absente d'une alarme posée par une version antérieure.
-            val revision = intent.getLongExtra(REVISION, progress.revision)
             if (timer.id != id) return@synchronized
             if (RecipeStepTimer.isDue(id, timer, Instant.now())) {
                 post(
@@ -134,13 +129,15 @@ internal class RecipeStepNotifications(
                     RecipeDestination(
                         accountId = account,
                         entryId = entry,
-                        revision = revision,
+                        // Parts ou date changées depuis le lancement : un minuteur n'est gardé que si son étape est
+                        // inchangée, la révision des coches désigne donc toujours la même.
+                        revision = progress.revision,
                         source = RecipeDestination.STEP_TIMER,
                         stepIndex = index,
                     ),
                 )
             } else {
-                schedule(account, entry, index, revision, timer)
+                schedule(account, entry, index, timer)
             }
         }
 
@@ -206,7 +203,6 @@ internal class RecipeStepNotifications(
         private const val ACCOUNT = "account"
         private const val ENTRY = "entry"
         private const val INDEX = "index"
-        private const val REVISION = "revision"
         private const val SCHEME = "parcourses-recipe-step"
         private const val NOTIFICATION_ID = 0
         private const val NANOS_PER_MILLISECOND = 1_000_000

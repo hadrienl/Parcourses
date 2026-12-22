@@ -99,5 +99,6 @@ notification portent, sous `destination` :
 7. Étape visée (`stepIndex`, #243) : la recette défile jusqu'à elle, une seule fois, qu'elle vienne de s'ouvrir ou
    qu'elle soit déjà ouverte sur une autre étape. Seulement si `revision` est celle du plat ; sinon la recette
    s'ouvre dans sa version actuelle, sans viser d'étape.
-8. Session perdue ou compte quitté (#243) : « Recette indisponible », même si la recette est gardée sur l'appareil.
+8. Session perdue ou compte quitté (#243) : « Recette indisponible », même si la recette est gardée sur l'appareil. Une
+   relecture refusée par le serveur vaut session perdue.
 9. Notification sans `destination` (version antérieure de l'app) : l'app s'ouvre, sans recette.

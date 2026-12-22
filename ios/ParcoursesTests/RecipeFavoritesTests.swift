@@ -289,6 +289,22 @@ struct RecipeFavoritesTests {
     #expect(model.snapshot.entries.isEmpty)
   }
 
+  /// Session absente ou refusée : la relecture le dit, une panne de réseau non (#243).
+  @Test func aRefusedSessionIsToldFromAnOutage() async throws {
+    let gateway = ScriptedSyncGateway()
+    let empty = try JSONEncoder().encode(MenuSnapshot())
+    let model = MenusModel(gateway: gateway, defaults: Self.defaults())
+    await gateway.setMenus { _ in throw RemoteError.unauthorized }
+    #expect(await model.load(within: .seconds(20)) == false)
+    #expect(model.sessionRefused)
+    await gateway.setMenus { _ in throw RemoteError.network }
+    #expect(await model.load(within: .seconds(20)) == false)
+    #expect(!model.sessionRefused)
+    await gateway.setMenus { _ in empty }
+    #expect(await model.load(within: .seconds(20)))
+    #expect(!model.sessionRefused)
+  }
+
   // MARK: - Déconnexion pendant une requête
 
   /// Efface les données comme une déconnexion, pendant que la requête `action` attend sa réponse.

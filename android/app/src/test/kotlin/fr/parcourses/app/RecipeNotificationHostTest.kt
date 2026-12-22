@@ -241,6 +241,24 @@ class RecipeNotificationHostTest {
         rule.runOnIdle { assertNull(navigation.recipe) }
     }
 
+    /** Session refusée par la relecture elle-même, à froid comme à chaud : ni recette gardée, ni « connexion lente ». */
+    @Test
+    fun aSessionRefusedByTheServerOpensNothing() {
+        gateway.isSignedOut = true
+        show()
+        rule.runOnIdle { router.receive(alert()) }
+        awaitText(UNAVAILABLE)
+        rule.onNodeWithText("OK").performClick()
+
+        gateway.isSignedOut = false
+        rule.runOnIdle { router.receive(alert()) }
+        awaitStep(STEP)
+        gateway.isSignedOut = true
+        rule.runOnIdle { router.receive(alert()) }
+        awaitText(UNAVAILABLE)
+        rule.runOnIdle { assertNull(navigation.recipe) }
+    }
+
     /** Connexion en cours : la notification attend qu'elle soit finie. */
     @Test
     fun theRecipeWaitsForTheSignIn() {
@@ -267,6 +285,10 @@ class RecipeNotificationHostTest {
         show()
         rule.runOnIdle { router.receive(alert()) }
         awaitStep(STEP)
+        // La lecture n'est pas abandonnée : sa réponse met la recette ouverte à jour.
+        gateway.snapshot = snapshot(gratin to 2)
+        rule.runOnIdle { gateway.gates.getValue("snapshot").complete(Unit) }
+        rule.waitUntil(10_000) { menus.entries.singleOrNull()?.revision == 2L }
     }
 
     @Test

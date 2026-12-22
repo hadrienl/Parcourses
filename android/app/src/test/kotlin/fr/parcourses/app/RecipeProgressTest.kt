@@ -253,7 +253,6 @@ class RecipeProgressTest {
             account: String,
             entry: String,
             index: Int,
-            revision: Long,
             timer: RecipeStepTimer,
         ) = Unit
 

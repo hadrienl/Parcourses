@@ -215,6 +215,8 @@ nonisolated struct MenuSnapshot: Codable {
   @ObservationIgnored private var snapshotsRead = 0
   /// Plats en favori au dernier instantané lu : leurs rappels sont déjà retirés (#235).
   @ObservationIgnored private var knownFavorites: Set<UUID> = []
+  /// La dernière lecture a été refusée : session absente ou expirée (#243). Une panne de réseau n'en dit rien.
+  @ObservationIgnored private(set) var sessionRefused = false
 
   /// Témoin des données de menus sur l'appareil. Sous le préfixe `menus.`, il part avec elles à la déconnexion ou à la
   /// suppression du compte (`LocalDataPurge`) : une réponse partie avant l'effacement ne retrouve plus son témoin, et
@@ -234,6 +236,7 @@ nonisolated struct MenuSnapshot: Codable {
   /// l'appareil est montré, et la lecture continue derrière.
   func load(within limit: Duration) async -> Bool {
     let before = snapshotsRead
+    sessionRefused = false
     let (first, end) = AsyncStream.makeStream(of: Void.self)
     // Pas de groupe de tâches : il attendrait la fin de la lecture, partagée et non annulable.
     let reading = Task {
@@ -300,6 +303,7 @@ nonisolated struct MenuSnapshot: Codable {
       snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: data)
       hasSnapshot = true
       snapshotsRead += 1
+      sessionRefused = false
       defaults.set(data, forKey: "menus.cache.\(id)")
       // Instantané complet reçu : les coches des plats retirés du calendrier ne servent plus.
       // Les favoris (#235) gardent aussi leurs coches, sous leur propre identifiant.
@@ -322,6 +326,7 @@ nonisolated struct MenuSnapshot: Codable {
       MenuImageCache.shared.reconcile(account: id, defaults: defaults)
       MenuImageCache.shared.update(entries: snapshot.entries)
     } catch {
+      sessionRefused = (error as? RemoteError) == .unauthorized
       if (error as? RemoteError) == .network, let id = try? await gateway.localSessionAccountId(),
         !wasPurged(since: marker)
       {

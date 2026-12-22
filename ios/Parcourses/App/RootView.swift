@@ -140,7 +140,8 @@ struct RootView: View {
     guard canOpenNotifiedRecipe, let destination = notifications.consume() else { return }
     let outcome = RecipeDestinationOutcome.resolve(
       destination, accountId: menus.accountId, snapshot: menus.snapshot, isFresh: isFresh,
-      sessionLost: isSessionLost)
+      // Refusée par cette relecture : le compte ne l'a peut-être pas encore constaté.
+      sessionLost: isSessionLost || menus.sessionRefused)
     if session != nil {
       await openOverShopping(outcome, destination)
     } else {

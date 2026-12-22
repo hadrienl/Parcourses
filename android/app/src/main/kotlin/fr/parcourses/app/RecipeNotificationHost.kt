@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -34,6 +35,7 @@ internal fun RecipeNotificationHost(
     sessionLost: Boolean,
 ) {
     val pending by router.pending.collectAsState()
+    val scope = rememberCoroutineScope()
     val lost by rememberUpdatedState(sessionLost)
     var failure by rememberSaveable { mutableStateOf<RecipeNotificationFailure?>(null) }
     // Connexion en cours : la recette attend, son compte va peut-être revenir.
@@ -42,14 +44,15 @@ internal fun RecipeNotificationHost(
         val destination = pending?.takeIf { canOpen } ?: return@LaunchedEffect
         val wasOpen = destination.entryId != null && navigation.recipe == destination.entryId
         // Menus relus d'abord : le plat a pu changer ou disparaître depuis la notification.
-        val isFresh = lost || menus.reloadWithin(RECIPE_READ_LIMIT)
+        val isFresh = lost || menus.reloadWithin(RECIPE_READ_LIMIT, scope)
         val outcome =
             RecipeDestinationOutcome.resolve(
                 destination,
                 menus.accountId,
                 menus.entries.map { it.id }.toSet(),
                 isFresh,
-                sessionLost = lost,
+                // Refusée par cette relecture : la synchronisation ne l'a peut-être pas encore constaté.
+                sessionLost = lost || menus.sessionRefused,
             )
         val opened = (outcome as? RecipeDestinationOutcome.OpenEntry)?.entryId
         val entry = opened?.let { id -> menus.entries.find { it.id == id } }

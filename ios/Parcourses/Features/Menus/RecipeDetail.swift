@@ -606,6 +606,8 @@ struct RecipeDetail: View {
   /// Alerte d'un minuteur touchée (#243) : son étape vient en vue, que la recette s'ouvre ou soit déjà ouverte ailleurs.
   private func showStepTarget(_ proxy: ScrollViewProxy) async {
     guard cooking, let target = stepTarget, target.recipeId == entry.id else { return }
+    // Même recette fermée pendant l'attente : l'étape n'est pas gardée pour la prochaine ouverture.
+    defer { if stepTarget == target { stepTarget = nil } }
     // Une photo agrandie cacherait l'étape.
     enlargedIngredient = nil
     if let step = target.step(in: entry) {
@@ -619,7 +621,6 @@ struct RecipeDetail: View {
       }
       focusedStep = step
     }
-    stepTarget = nil
   }
 
   private func reset() {

@@ -82,6 +82,9 @@ class MenusStateTest {
     ) : RemoteGateway by unused {
         var account = Uuid.random()
         var isOffline = false
+
+        /** Session absente ou refusée par le serveur. */
+        var isSignedOut = false
         val failing = mutableSetOf<String>()
 
         /** Actions menées à bien ; [gates] retient leur réponse, [onDone] change la suite. */
@@ -94,6 +97,7 @@ class MenusStateTest {
         var stored: StoredSessionAccount? = null
 
         override suspend fun currentAccountId(): Uuid {
+            if (isSignedOut) throw RemoteError.Unauthorized(noLocalSession = true)
             if (isOffline && stored != null) throw RemoteError.Network()
             return account
         }

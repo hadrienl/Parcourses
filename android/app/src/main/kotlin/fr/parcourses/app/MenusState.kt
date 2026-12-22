@@ -17,11 +17,13 @@ import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -174,6 +176,10 @@ internal class MenusState(
     var accountId = ""
         private set
 
+    /** La dernière lecture a été refusée : session absente ou expirée. Une panne de réseau n'en dit rien. */
+    var sessionRefused = false
+        private set
+
     /** Instantanés reçus du serveur. */
     private var snapshotsRead = 0
 
@@ -269,6 +275,7 @@ internal class MenusState(
             settleSelection(asked)
             hasSnapshot = true
             snapshotsRead++
+            sessionRefused = false
             text?.let {
                 cache.edit().putString(id, it).apply()
                 images?.reconcile(id)
@@ -286,6 +293,9 @@ internal class MenusState(
             if (error == UNAVAILABLE) error = null
         } catch (e: CancellationException) {
             throw e
+        } catch (_: RemoteError.Unauthorized) {
+            sessionRefused = true
+            markOffline()
         } catch (_: RemoteError.Network) {
             showStoredAccount()
             markOffline()
@@ -296,11 +306,16 @@ internal class MenusState(
 
     /**
      * Relit les menus en attendant [limit] au plus ; vrai si le serveur a répondu à temps. Sinon l'instantané gardé sur
-     * l'appareil est montré (#243).
+     * l'appareil est montré, et la lecture continue dans [scope] (#243).
      */
-    suspend fun reloadWithin(limit: Duration): Boolean {
+    suspend fun reloadWithin(
+        limit: Duration,
+        scope: CoroutineScope,
+    ): Boolean {
         val before = snapshotsRead
-        withTimeoutOrNull(limit) { reload() }
+        sessionRefused = false
+        val reading = scope.launch { reload() }
+        withTimeoutOrNull(limit) { reading.join() }
         if (snapshotsRead > before) return true
         // À froid, le compte lui-même peut attendre le réseau : celui de la session gardée suffit à lire le cache.
         if (accountId.isEmpty()) showStoredAccount()
