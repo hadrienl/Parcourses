@@ -81,6 +81,14 @@ footer{height:64px}
 .sw.on{background:var(--accent)}
 .sw.on:after{left:23px;background:var(--on-accent)}
 .rev{flex:none;min-height:44px;display:inline-flex;align-items:center;color:var(--red);font-weight:600}
+.tag{display:inline-block;margin:2px 0 4px;padding:2px 10px;border-radius:12px;background:#fce6b4;color:#6a4300;font-size:13px;font-weight:700}
+.choices{max-width:76ch;margin:16px 0 0;padding-left:22px}
+.choices li{margin-bottom:8px}
+.form{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.form p{margin:0}
+.form .field{margin:4px 0 0;background:var(--card);letter-spacing:0}
+.form .field{hyphens:none;word-break:break-all}
+.form small{display:block;font-size:.83em;color:var(--muted);line-height:1.35}
 .link{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .btn{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:8px 18px;border-radius:28px;background:var(--accent);color:var(--on-accent);font-weight:700}
 .btn.tonal{background:var(--ac);color:var(--on-ac)}
@@ -118,8 +126,8 @@ footer{height:64px}
 <body>
 <header>
   <h1>Compte, remis en ordre</h1>
-  <p>Quatre blocs, toujours dans le même ordre : votre compte, vos réglages, vos données, l'app. Mêmes emplacements et mêmes libellés sur iOS et Android.</p>
-  <p class="lead">Maquette du ticket #336, à valider avant tout code. Écrans déroulés en entier, contenus fictifs, commandes des téléphones inactives.</p>
+  <p>Quatre lignes, chacune ouvre sa page. Mêmes noms et même ordre sur iOS et Android.</p>
+  <p class="lead">Maquette du ticket #336, troisième version, à valider avant tout code. Écrans déroulés en entier, contenus fictifs, commandes des téléphones inactives.</p>
   <div class="controls">
     <button id="swap" aria-pressed="false">Inverser clair et sombre</button>
     <button id="big" aria-pressed="false">Très grand texte partout</button>
@@ -164,11 +172,10 @@ const REM="Une heure après la dernière étape, propose d'ajouter le plat à vo
 const ERASE=k=>`Vous pouvez effacer vos listes, vos visites et ${k?'votre compte (adresse e-mail et prénom)':'votre identifiant anonyme'}, sur cet appareil et sur nos serveurs.`;
 
 /* Après */
-const ident=o=>g(lab('Adresse e-mail',MAIL)+lab('Prénom','Léa',{end:ic('pen',o.lost?'ic off':'ic')})+(o.lost?'':row('out','Se déconnecter',{cls:'act'})),{f:NOTE});
-const reglages=g(nav('key','Agents autorisés')+nav('timer','Minuteurs de recette')+row('bell','Rappel après une recette',{s:REM,end:sw(1),cls:'stack'}),{h:'Réglages'});
-const donnees=k=>g(row('trash','Supprimer mes données…',{cls:'red'}),{h:'Vos données',f:ERASE(k)});
-const apropos=g(nav('info','À propos'));
-const main=(o={})=>(o.ban||'')+(o.anon?g(row('person','Se connecter',{cls:'act'})):ident(o))+reglages+donnees(!o.anon)+apropos;
+const vos=(k=1)=>g(row('trash','Supprimer mes données…',{cls:'red'}),{h:'Vos données',f:ERASE(k)});
+const ident=(o={})=>(o.ban||'')+g(lab('Adresse e-mail',MAIL)+lab('Prénom','Léa',{end:ic('pen',o.lost?'ic off':'ic')})+(o.lost?'':row('out','Se déconnecter',{cls:'act'})),{f:NOTE})+vos();
+const formulaire=p=>`<div class="form"><p>Retrouvez vos listes et celles qu'on partage avec vous.</p><div><small>Adresse e-mail</small><div class="field" style="color:var(--muted)">prenom@exemple.fr</div></div><div><small>${p=='ios'?'Prénom (facultatif)':'Prénom'}</small><div class="field" style="color:var(--muted)">Prénom</div><small style="margin-top:6px">${p=='ios'?'':'Facultatif. '}Les personnes avec qui vous partagez une liste verront ce prénom.</small></div><div class="btn off">Recevoir un code</div></div>`+vos(0);
+const main=(o={})=>(o.ban||'')+g(nav('person','Connexion utilisateur',o.anon?'Non connecté':MAIL)+nav('key','Connexion agents')+nav('timer','Minuteries')+nav('info','À propos'));
 const ban=(i,t,p,b)=>`<div class="ban"><div><h4>${ic(i,'deco')}${t}</h4>${p?`<p>${p}</p>`:''}</div>${b}</div>`;
 const B={
  lost:ban('key','Reconnectez-vous pour synchroniser.','','<div class="btn">Se reconnecter</div>'),
@@ -200,13 +207,13 @@ const claude=g(para("Ouvre claude.ai avec Parcourses déjà rempli. Confirmez «
  +g(row('','<b>Ajouter à Claude</b>',{cls:'act'})+row('','Envoyer le lien vers mon ordinateur',{cls:'act'})+nav('','Utiliser un jeton à la place'),{f:"Claude Team ou Enterprise : demandez à un propriétaire de l'organisation d'ajouter le connecteur, puis connectez-vous."});
 const sons=p=>['Minuterie','Clochette du passe','Triangle du dîner','Bouilloire','Casserole','Verres'].map((s,i)=>`<div class="r ${p=='android'?'stack':''}"><div class="t" style="display:flex;gap:12px;align-items:center">${p=='ios'?ic(i?'radio':'check',i?'chev" style="width:24px;height:24px':'ic'):ic(i?'radio':'dot',i?'chev" style="width:24px;height:24px':'ic')}<span>${s}</span></div>${p=='ios'?ic('play','ic'):'<span class="act b">Écouter</span>'}</div>`).join('');
 const notice=p=>g(para(`<div class="b">Alarmes non autorisées</div>${p=='ios'?"La fin d'un minuteur s'affiche en notification, muette en mode silencieux, sauf si Parcourses est ouverte.":"La fin d'un minuteur n'envoie qu'une notification, parfois en retard."}`)+row('','Ouvrir les réglages',{cls:'act'}));
-const minuteurs=(p,n)=>(n?notice(p):'')+g(sons(p),{h:'Sonnerie',f:'Vaut aussi pour les minuteurs en cours. Sur cet appareil.'})+(p=='android'?g(row('','Alarme en plein écran',{s:"Téléphone verrouillé, l'alarme occupe tout l'écran.",end:sw(0),cls:'stack'})):'');
+const minuteurs=(p,n)=>(n?notice(p):'')+g(sons(p),{h:'Sonnerie',f:'Vaut aussi pour les minuteurs en cours. Sur cet appareil.'})+(p=='android'?g(row('','Alarme en plein écran',{s:"Téléphone verrouillé, l'alarme occupe tout l'écran.",end:sw(0),cls:'stack'})):'')+g(row('','Rappel après une recette',{s:REM,end:sw(1),cls:'stack'}));
 const about=p=>g(para("Les magasins et leurs adresses viennent d'OpenStreetMap, sous licence ODbL.")+para('<span class="link">© contributeurs OpenStreetMap (ODbL)</span>'),{h:'Données cartographiques'})
- +g(para("Parcourses ne vous suit pas et n'utilise aucun outil d'analyse tiers.")+para("Pour apprendre l'ordre des rayons, Parcourses enregistre vos listes, les magasins où vous faites vos courses, l'heure de vos visites et les articles que vous cochez. Ces données sont rattachées à votre compte : votre adresse e-mail ne sert qu'à vous connecter, et seul votre prénom est montré aux membres de vos listes.")+para("Les noms d'articles que vous saisissez restent privés. Un nom ne rejoint le catalogue commun, sans lien avec vous, qu'une fois saisi par au moins trois personnes.")+para("Seule votre position GPS n'est pas conservée : elle sert une seule fois à trouver le magasin où vous êtes, puis elle est oubliée.")+para("Vous pouvez supprimer ces données à tout moment depuis l'écran Compte. Sur nos serveurs, elles sont aussi supprimées après 3 ans sans utilisation de l'app ; un e-mail vous prévient au moins 30 jours avant.")+para('<span class="link">Politique de confidentialité</span>'),{h:'Confidentialité'})
+ +g(para("Parcourses ne vous suit pas et n'utilise aucun outil d'analyse tiers.")+para("Pour apprendre l'ordre des rayons, Parcourses enregistre vos listes, les magasins où vous faites vos courses, l'heure de vos visites et les articles que vous cochez. Ces données sont rattachées à votre compte : votre adresse e-mail ne sert qu'à vous connecter, et seul votre prénom est montré aux membres de vos listes.")+para("Les noms d'articles que vous saisissez restent privés. Un nom ne rejoint le catalogue commun, sans lien avec vous, qu'une fois saisi par au moins trois personnes.")+para("Seule votre position GPS n'est pas conservée : elle sert une seule fois à trouver le magasin où vous êtes, puis elle est oubliée.")+para("Vous pouvez supprimer ces données à tout moment dans Compte, Connexion utilisateur. Sur nos serveurs, elles sont aussi supprimées après 3 ans sans utilisation de l'app ; un e-mail vous prévient au moins 30 jours avant.")+para('<span class="link">Politique de confidentialité</span>'),{h:'Confidentialité'})
  +(p=='android'?g(para('JetBrains Mono, © The JetBrains Mono Project Authors, sous licence SIL Open Font License 1.1.'),{h:'Police'}):'')
  +g(row('','Version',{end:'<span class="chev">0.2.0 (214)</span>',cls:'stack'}));
 
-/* Superpositions */
+/* Superpositions : posées sur la page d'où part l'action */
 const dlg=(t,m,b)=>`<div class="veil"><div class="dlg">${t?`<h4>${t}</h4>`:''}${m?`<p>${m}</p>`:''}<div class="two">${b.map(([x,c])=>`<div class="dbtn ${c||''}">${x}</div>`).join('')}</div></div></div>`;
 const spin=t=>`<div class="veil"><div class="spin"><i></i>${t}</div></div>`;
 const V={
@@ -225,41 +232,52 @@ const f=(cap,p,th,body,o={})=>{const sub=o.title&&o.title!='Compte',bk=sub||p=='
 const two=(cap,fn,o={})=>f(cap,'ios',o.a||'light',fn('ios'),o)+f(cap,'android',o.b||'dark',fn('android'),o);
 const S=(t,p,x)=>`<section><h2>${t}</h2><p class="lead">${p}</p>${x}</section>`;
 const P=x=>`<div class="phones">${x}</div>`;
-const T='title';
+const T='title',U='Connexion utilisateur',A='Connexion agents',M='Minuteries';
+const tag=n=>`<br><span class="tag">À valider, choix ${n}</span>`;
 document.getElementById('main').innerHTML=
-S('Avant et après',"Avant : ce que donne l'ensemble des branches en cours. Six blocs sur iOS, cinq sur Android, la suppression au milieu, les réglages éparpillés sous elle.",P(
+S('La nouvelle vue Compte','Une ligne, une chose. Le détail est derrière, à une touche.',P(two('Connecté',()=>main(),{b:'light'})+two('Connecté',()=>main(),{a:'dark'})))
++S('Connexion utilisateur','Le compte, puis les données. Sans compte, le formulaire est déjà là et la suppression reste visible dessous : le clavier ne s’ouvre qu’en touchant un champ.',P(
+ two('Avec un compte',()=>ident(),{[T]:U})+two('Sans compte',formulaire,{[T]:U,note:'Formulaire actuel, aux couleurs de Compte'})))
++S('Connexion agents',"Le contenu d'« Agents autorisés » devient une page, avec l'explication demandée dans #333. Sur Android, elle remplace la boîte de dialogue.",P(
+ two('Agents connectés',()=>agents(liste),{[T]:A})+two('Approuver une connexion',()=>code,{[T]:'Saisir un code'})+two('Connecter Claude',()=>claude,{[T]:'Claude'})))
++S('Minuteries','La sonnerie et l’alarme, puis « Rappel après une recette » dans son propre groupe, avec son explication. Android reprend aussi la note d’iOS sous les sonneries.',P(
+ two('Minuteries',p=>minuteurs(p),{[T]:M})))
++S('À propos',"Une phrase change : le nouveau chemin de la suppression. La page ne garde que l'information, plus aucune action sur le compte.",P(
+ two('À propos',about,{[T]:'À propos'})))
++S('Deux choix encore à valider','Ils sont dessinés comme je les recommande, et repérés par une étiquette sur les écrans.',`<ol class="choices"><li><b>Réinitialiser la session (Android) :</b> dans un bandeau en tête de Compte, au lieu d'À propos.</li><li><b>Compte suspendu :</b> un bandeau qui le dit, au lieu d'une reconnexion qui ne peut pas aboutir.</li></ol>`)
++S('Avant et après',"Avant : ce que donne l'ensemble des branches en cours. Six blocs sur iOS, cinq sur Android, la suppression au milieu, les réglages éparpillés sous elle.",P(
  f('Avant','ios','light',avant.ios)+f('Après','ios','light',main())+f('Avant','android','light',avant.android)+f('Après','android','light',main())))
-+S('Vue principale, en sombre','Une seule ligne rouge : la suppression. « Agents autorisés » arrive de Menus.',P(two('Connecté',()=>main(),{a:'dark'})))
-+S('Agents autorisés',"Le contenu actuel devient une page, avec l'explication demandée dans #333. Sur Android, elle remplace la boîte de dialogue.",P(
- two('Agents connectés',()=>agents(liste),{[T]:'Agents autorisés'})+two('Approuver une connexion',()=>code,{[T]:'Saisir un code'})+two('Connecter Claude',()=>claude,{[T]:'Claude'})))
-+S('Minuteurs de recette et À propos',"Contenus inchangés, à une phrase près : Android reprend la note d'iOS sous les sonneries. À propos ne garde que l'information : plus aucune action sur le compte.",P(
- two('Minuteurs de recette',p=>minuteurs(p),{[T]:'Minuteurs de recette'})+two('À propos',about,{[T]:'À propos'})))
-+S('États du compte',"Un problème s'affiche toujours au même endroit : un bandeau en tête, avec ce qu'il faut faire. S'il y en a deux, ils s'empilent.",P(
- two('Non connecté',()=>main({anon:1}),{note:'La suppression est ici aussi, plus dans À propos'})
++S('États du compte',"Un problème s'affiche toujours au même endroit : un bandeau en tête, avec ce qu'il faut faire. Son bouton agit directement, sans ouvrir de page. S'il y a deux problèmes, les bandeaux s'empilent.",P(
+ two('Non connecté',()=>main({anon:1}),{note:'La première ligne ouvre le formulaire'})
  +two('Reconnexion nécessaire',()=>main({lost:1,ban:B.lost}))
+ +two('Reconnexion nécessaire, dans la page',()=>ident({lost:1,ban:B.lost}),{[T]:U,note:'Même bandeau'})
  +two('Changement de compte bloqué',()=>main({ban:B.sw}))
- +two('Compte suspendu',()=>main({lost:1,ban:B.susp}),{note:'État nouveau dans les apps'})
- +f('Session illisible','android','light',main({ban:B.key}),{note:"Android seulement, aujourd'hui dans À propos"})
- +f('Session réinitialisée','android','light',main({lost:1,ban:B.keyok+B.lost}),{note:'Bandeau de réussite, puis reconnexion'})))
-+S('Suppression, déconnexion, prénom','Mêmes textes et mêmes étapes qu’aujourd’hui. Sur Android, le bouton du prénom devient « Enregistrer », comme sur iOS, au lieu de « Terminer ».',P(
- two('Suppression : confirmation',()=>main(),{veil:V.conf})+two('Suppression en cours',()=>main(),{veil:V.del,note:'Rien d’autre ne répond'})
- +two('Suppression non confirmée',()=>main(),{veil:V.doubt})+two('Suppression terminée',()=>main({anon:1}),{veil:V.done})
- +two('Déconnexion : confirmation',()=>main(),{veil:V.out})+two('Déconnexion inachevée',()=>main(),{veil:V.outko})+two('Modifier le prénom',()=>main(),{veil:V.name})))
+ +two('Compte suspendu',()=>main({lost:1,ban:B.susp}),{note:'État nouveau dans les apps'+tag(2)})
+ +two('Compte suspendu, dans la page',()=>ident({lost:1,ban:B.susp}),{[T]:U,note:'Même bandeau'+tag(2)})
+ +two('Sans serveur',()=>g(row('trash','Supprimer mes données…',{cls:'red'}),{h:'Vos données',f:'Vous pouvez effacer vos listes et vos visites de cet appareil.'}),{[T]:U,note:'Cas rare : la suppression reste accessible'})
+ +f('Session illisible','android','light',main({ban:B.key}),{note:"Android seulement, aujourd'hui dans À propos"+tag(1)})
+ +f('Session réinitialisée','android','light',main({lost:1,ban:B.keyok+B.lost}),{note:'Bandeau de réussite, puis reconnexion'+tag(1)})))
++S('Suppression, déconnexion, prénom','Chaque confirmation s’ouvre sur la page où l’on se trouve. Suppression : Compte, Connexion utilisateur, « Supprimer mes données… », confirmation. Mêmes textes qu’aujourd’hui. Sur Android, le bouton du prénom devient « Enregistrer », comme sur iOS, au lieu de « Terminer ».',P(
+ two('Suppression : confirmation',()=>ident(),{[T]:U,veil:V.conf})+two('Suppression en cours',()=>ident(),{[T]:U,veil:V.del,note:'Rien d’autre ne répond'})
+ +two('Suppression non confirmée',()=>ident(),{[T]:U,veil:V.doubt})+two('Suppression terminée',()=>main({anon:1}),{veil:V.done})
+ +two('Déconnexion : confirmation',()=>ident(),{[T]:U,veil:V.out})+two('Déconnexion inachevée',()=>ident(),{[T]:U,veil:V.outko})+two('Modifier le prénom',()=>ident(),{[T]:U,veil:V.name})))
 +S('États des sous-pages','Rien à montrer, rien à lire ou rien d’autorisé : la page le dit.',P(
- two('Aucun agent',()=>agents(row('','<span class="chev">Aucun agent connecté pour l’instant.</span>')),{[T]:'Agents autorisés'})
- +two('Hors connexion',()=>agents(row('','Impossible de lire les agents connectés. Vérifiez la connexion.')+row('','Réessayer',{cls:'act'})),{[T]:'Agents autorisés',note:"Aujourd'hui, la liste reste vide sans explication"})
- +two('Sans compte connecté',()=>g(para('Connectez-vous avec votre compte e-mail pour autoriser un agent.')+row('person','Se connecter',{cls:'act'}))+connecter+approuver,{[T]:'Agents autorisés'})
- +two('Reconnexion nécessaire',()=>B.lost+connecter+approuver,{[T]:'Agents autorisés'})
- +two('Alarmes refusées',p=>minuteurs(p,1),{[T]:'Minuteurs de recette'})))
+ two('Aucun agent',()=>agents(row('','<span class="chev">Aucun agent connecté pour l’instant.</span>')),{[T]:A})
+ +two('Hors connexion',()=>agents(row('','Impossible de lire les agents connectés. Vérifiez la connexion.')+row('','Réessayer',{cls:'act'})),{[T]:A,note:"Aujourd'hui, la liste reste vide sans explication"})
+ +two('Sans compte connecté',()=>g(para('Connectez-vous avec votre compte e-mail pour autoriser un agent.')+row('person','Se connecter',{cls:'act'}))+connecter+approuver,{[T]:A})
+ +two('Reconnexion nécessaire',()=>B.lost+connecter+approuver,{[T]:A})
+ +two('Alarmes refusées',p=>minuteurs(p,1),{[T]:M})))
 +S('Très grande taille de texte','iOS à la plus grande taille d’accessibilité (AX5), Android à 200 %. Les icônes décoratives s’effacent, l’interrupteur et « Révoquer » passent sous leur texte, rien n’est coupé.',P(
- two('Vue principale',()=>main(),{xl:1})+two('Reconnexion nécessaire',()=>main({lost:1,ban:B.lost}),{xl:1})+two('Agents autorisés',()=>agents(liste),{xl:1,[T]:'Agents autorisés'})+two('Minuteurs de recette',p=>minuteurs(p),{xl:1,[T]:'Minuteurs de recette'})))
+ two('Compte',()=>main(),{xl:1})+two('Reconnexion nécessaire',()=>main({ban:B.lost}),{xl:1})+two('Connexion utilisateur',()=>ident(),{xl:1,[T]:U})+two('Connexion utilisateur, sans compte',formulaire,{xl:1,[T]:U})+two('Connexion agents',()=>agents(liste),{xl:1,[T]:A})+two('Minuteries',p=>minuteurs(p),{xl:1,[T]:M})))
 +S('Ce qui change de place','Aucune fonction retirée.',`<div class="tw" tabindex="0" role="region" aria-label="Ce qui change de place"><table><thead><tr><th>Élément</th><th>Avant</th><th>Après</th></tr></thead><tbody>
-<tr><td>Agents autorisés</td><td>Menus, menu « ⋯ »</td><td>Compte, Réglages</td></tr>
-<tr><td>« Connecter mon agent », quand Menus est vide</td><td>Ouvre la feuille des agents</td><td>Ouvre la même page, dans Compte</td></tr>
-<tr><td>Minuteurs de recette</td><td>Bloc à part</td><td>Réglages</td></tr>
-<tr><td>Se déconnecter</td><td>Bloc à part et en rouge (iOS), bouton (Android)</td><td>Dernière ligne du bloc compte, couleur d'action</td></tr>
-<tr><td>Supprimer mes données…, sans compte e-mail</td><td>À propos</td><td>Compte, Vos données, comme avec un compte</td></tr>
-<tr><td>Réinitialiser la session (Android)</td><td>À propos</td><td>Bandeau en tête de Compte</td></tr>
+<tr><td>Adresse, prénom, Se déconnecter</td><td>En tête de Compte</td><td>Connexion utilisateur ; « Se déconnecter » n'est plus en rouge sur iOS</td></tr>
+<tr><td>Se connecter</td><td>Ligne de Compte, puis formulaire</td><td>Connexion utilisateur : le formulaire, directement</td></tr>
+<tr><td>Supprimer mes données…</td><td>Compte ; À propos sans compte e-mail</td><td>Connexion utilisateur, avec ou sans compte</td></tr>
+<tr><td>Agents autorisés</td><td>Menus, menu « ⋯ »</td><td>Compte, renommé « Connexion agents »</td></tr>
+<tr><td>« Connecter mon agent », quand Menus est vide</td><td>Ouvre la feuille des agents</td><td>Ouvre Connexion agents, dans Compte</td></tr>
+<tr><td>Minuteurs de recette</td><td>Compte, bloc à part</td><td>Compte, renommé « Minuteries »</td></tr>
+<tr><td>Rappel après une recette</td><td>Compte, Réglages</td><td>Minuteries, sous la sonnerie et l'alarme</td></tr>
+<tr><td>Réinitialiser la session (Android)</td><td>À propos</td><td>Bandeau en tête de Compte (choix 1)</td></tr>
 </tbody></table></div>`);
 document.getElementById('swap').onclick=e=>{const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!='true');document.querySelectorAll('.ph').forEach(p=>{p.closest('figure').querySelector('.th').textContent=p.classList.toggle('dark')?'sombre':'clair'})};
 document.getElementById('big').onclick=e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!='true';b.setAttribute('aria-pressed',on);document.querySelectorAll('.ph:not(.lockxl)').forEach(p=>p.classList.toggle('xl',on))};

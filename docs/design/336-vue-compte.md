@@ -26,57 +26,83 @@ Point de départ : `main` (fe43cf61), plus `fix/ios-lot-245-251-248` (2413fe07, 
 
 ## Organisation retenue
 
-Quatre blocs, dans le même ordre partout, un seul niveau de sous-pages :
+Décidée par l'utilisateur le 23 décembre. Compte contient exactement quatre lignes, dans cet ordre et avec ces noms, sur iOS et Android. Chacune ouvre sa page :
 
-1. **Le compte**, sans titre : Adresse e-mail, Prénom, Se déconnecter. Sans compte : Se connecter.
-2. **Réglages** : Agents autorisés ›, Minuteurs de recette ›, Rappel après une recette (interrupteur).
-3. **Vos données** : Supprimer mes données…
-4. **À propos** ›
+1. **Connexion utilisateur**, avec l'adresse e-mail en valeur secondaire, ou « Non connecté ».
+2. **Connexion agents**, l'actuelle « Agents autorisés ».
+3. **Minuteries**, l'actuelle « Minuteurs de recette », plus « Rappel après une recette ».
+4. **À propos**.
 
-Au-dessus, seulement s'il y a un problème : un bandeau avec l'explication et l'action.
+Ni groupe « Réglages », ni autre ligne. Seule exception, dans l'autre sens : une app construite sans serveur n'a pas « Connexion agents », ni de valeur sous « Connexion utilisateur ». Seul un bandeau peut s'ajouter en tête, quand il y a quelque chose à faire. Son bouton agit directement, sans ouvrir de page.
 
-Raisons :
+Raisons : une ligne, une chose ; plus de paragraphe ni de rouge au premier niveau ; on voit d'un coup d'œil avec quelle adresse on est connecté.
 
-- Une ligne, une chose. Les explications gardent leur texte, mais passent sous le bloc.
-- La suppression reste au premier niveau, sous son titre actuel, seule ligne rouge de l'écran.
-- « Supprimer mes données… » et « À propos » gardent leurs noms, cités par le site. « Vos données » reste le titre connu de la section.
-- Pas de page « Réglages » : trois lignes ne justifient pas un niveau de plus.
+### Connexion utilisateur
 
-## Déplacements à valider
+- **Avec un compte :** adresse e-mail (sélectionnable), prénom modifiable, « Se déconnecter », la note de confidentialité actuelle. Puis « Vos données » : « Supprimer mes données… » en rouge, avec sa phrase actuelle.
+- **Sans compte :** le formulaire de connexion actuel, puis le même bloc « Vos données ». Une touche depuis Compte, sans bouton « Se connecter » intermédiaire. Le clavier ne s'ouvre qu'en touchant un champ, pour ne pas cacher la suppression.
+- **Suppression :** Compte, Connexion utilisateur, « Supprimer mes données… », confirmation. Même chemin avec ou sans compte e-mail : la suppression quitte donc À propos (décidé).
+- **Étapes suivantes de la connexion :** le code, puis le rapprochement des listes, prennent toute la page, sans « Vos données ». Retour et changement d'onglet sont bloqués pendant la vérification et le rapprochement. À l'étape du code, ou dès qu'une adresse est saisie, une notification n'interrompt pas la page, comme aujourd'hui avec la feuille (`holdsSheet`).
+- **Fin :** l'écran actuel reste. « Voir mes listes » ouvre l'onglet Listes ; « Continuer » (iOS) et « Terminer » (Android) reviennent à Compte.
+- Depuis un partage, une invitation ou un bandeau, la connexion garde sa présentation actuelle, clavier ouvert.
+- « Changer de compte », pendant l'approbation d'un agent, ouvre cette page : « Se déconnecter » y est.
+- Déconnexion en attente de purge : seul le formulaire est désactivé, pas la ligne ni « Vos données ».
 
-Aucune fonction n'est retirée.
+### Connexion agents
 
-1. **Suppression sans compte e-mail** : d'À propos vers Compte, « Vos données ». Un seul endroit pour tous. À propos dit alors « depuis l'écran Compte » au lieu de « ci-dessous ».
-2. **Réinitialiser la session** (Android) : d'À propos vers un bandeau en tête de Compte, titré « Session illisible ». Les étapes restent celles d'aujourd'hui : confirmation, échec, puis « Session réinitialisée », suivi du bandeau de reconnexion pour un compte e-mail. Le point de la pastille reste ; celui de la ligne À propos disparaît.
-3. **Compte suspendu** : état nouveau, voir plus bas.
+- Page poussée depuis Compte, avec le contenu et l'ordre actuels, plus l'explication de #333 sous « Approuver une connexion ». « Fermer » devient le retour natif. Sur Android, les étapes de chaque agent, la saisie du code et la création d'un jeton deviennent aussi des pages.
+- Le menu « ⋯ » de Menus perd l'entrée. « Connecter mon agent », affiché quand Menus est vide, reste et ouvre cette page.
+- « Révoquer » retire la ligne et laisse sur la page, au lieu de tout fermer.
+- Un lien ou un QR code ouvre toujours directement la demande, par-dessus l'écran affiché. « Changer de compte » garde la demande.
+- Si la fonction menus est un jour masquée (#179), la ligne l'est aussi.
 
-Sans effet sur les fonctions :
+### Minuteries
+
+- La sonnerie, puis « Alarme en plein écran » (Android), puis « Rappel après une recette » dans un groupe à part, avec son explication. Nom, texte et fonctionnement du rappel ne changent pas.
+- La page s'ouvre aussi par « Changer la sonnerie », sous un minuteur en cours : même titre et même contenu.
+- Limite connue : si les notifications sont refusées, l'interrupteur du rappel reste allumé sans le dire, comme aujourd'hui. À traiter à part.
+
+### Textes nouveaux ou modifiés
+
+Renommages, listés en détail plus bas : « Agents autorisés » devient « Connexion agents », « Minuteurs de recette » devient « Minuteries ».
+
+| Texte | Où | Origine |
+| --- | --- | --- |
+| « Connexion utilisateur », « Non connecté » | Ligne et titre de page | Nouveaux ; le titre remplace « Se connecter » quand on vient de Compte |
+| « dans Compte, Connexion utilisateur » | À propos | Remplace « depuis l'écran Compte » et « ci-dessous » |
+| « Connectez-vous avec votre compte e-mail pour autoriser un agent. » | Connexion agents | Nouveau, d'après l'écran d'approbation |
+| « Impossible de lire les agents connectés. Vérifiez la connexion. » | Connexion agents | Nouveau |
+| « Vous connectez un agent sur un autre appareil ? … » | Connexion agents | #333 |
+| « Vaut aussi pour les minuteurs en cours. Sur cet appareil. » | Minuteries, Android | Texte d'iOS |
+| « Compte suspendu », « Ce compte est suspendu : … » | Bandeau | Titre nouveau, phrase de la page OAuth |
+| « Session illisible », « Session réinitialisée » | Bandeau Android | Titres nouveaux, textes actuels |
+
+Autres changements, sans effet sur les fonctions :
 
 - « Se déconnecter » prend la couleur d'action sur les deux plateformes. Sa confirmation reste rouge.
-- Rappel et Minuteurs deviennent visibles sans compte e-mail sur iOS, comme sur Android.
-- L'icône des minuteurs est un minuteur partout ; la cloche va au rappel.
+- Rappel et sonneries deviennent accessibles sans compte e-mail sur iOS, comme sur Android.
+- « Voir mes listes », à la fin d'une connexion ouverte depuis Compte, ouvre l'onglet Listes au lieu de seulement fermer l'écran. Depuis un partage ou une invitation, il ferme et la suite reprend, comme aujourd'hui.
+- L'icône des minuteries est un minuteur partout.
 - « Révoquer » est rouge sur Android aussi, et le dialogue du prénom y dit « Enregistrer » au lieu de « Terminer ».
-- « Vaut aussi pour les minuteurs en cours. Sur cet appareil. » est ajouté sur Android.
 
-## Agents autorisés
+## Deux choix encore à valider
 
-- Page poussée depuis Compte, avec le contenu et l'ordre actuels. « Fermer » devient le retour natif. Sur Android, les étapes de chaque agent, la saisie du code et la création d'un jeton deviennent aussi des pages.
-- Le menu « ⋯ » de Menus perd l'entrée. « Connecter mon agent », affiché quand Menus est vide, reste et ouvre cette même page dans Compte.
-- « Révoquer » retire la ligne et laisse sur la page, au lieu de tout fermer.
-- Un lien ou un QR code ouvre toujours directement la demande, par-dessus l'écran affiché. « Changer de compte » mène à Compte et garde la demande.
-- Si la fonction menus est un jour masquée (#179), la ligne l'est aussi.
+Dessinés comme recommandé, avec une étiquette « À valider ». Aucune fonction n'est retirée.
+
+1. **Réinitialiser la session** (Android) : d'À propos vers un bandeau en tête de Compte, titré « Session illisible ». Les étapes restent celles d'aujourd'hui : confirmation, échec, puis « Session réinitialisée », suivi du bandeau de reconnexion pour un compte e-mail. Le point de la pastille reste ; celui de la ligne À propos disparaît.
+2. **Compte suspendu** : bandeau nouveau, voir plus bas.
 
 ## États
 
 | État | Ce qui s'affiche |
 | --- | --- |
-| Connecté | Les quatre blocs |
-| Non connecté | « Se connecter » à la place du bloc compte. Agents autorisés invite à se connecter, au-dessus de « Connecter un agent » et « Approuver une connexion » ; « Agents connectés », illisible sans compte, est absent |
-| Sans serveur | Ni « Se connecter » ni « Agents autorisés » ; textes de suppression « de cet appareil » |
-| Reconnexion nécessaire | Bandeau. Prénom non modifiable mais lisible, « Se déconnecter » absent, comme aujourd'hui. Même bandeau dans Agents autorisés |
-| Changement de compte bloqué | Bandeau, en premier. Sans messagerie, l'adresse s'affiche dedans |
-| Compte suspendu | Bandeau « Compte suspendu », « Nous écrire », « Continuer sans compte ». Prénom non modifiable, « Se déconnecter » absent |
-| Suppression ou déconnexion en cours | Voile bloquant, non annulable |
+| Connecté | Les quatre lignes, adresse sous « Connexion utilisateur » |
+| Non connecté | « Non connecté » sous « Connexion utilisateur », qui ouvre le formulaire. Connexion agents invite à se connecter, au-dessus de « Connecter un agent » et « Approuver une connexion » ; « Agents connectés », illisible sans compte, est absent |
+| Sans serveur | Connexion utilisateur ne montre que « Vos données », avec les textes actuels « de cet appareil ». « Connexion agents » est absente : rien n'y fonctionnerait |
+| Reconnexion nécessaire | Bandeau en tête de Compte, repris dans Connexion utilisateur et Connexion agents. Prénom lisible mais non modifiable, « Se déconnecter » absent, comme aujourd'hui. La suppression reste |
+| Changement de compte bloqué | Bandeau en tête de Compte, en premier. Sans messagerie, l'adresse s'affiche dedans |
+| Compte suspendu | Bandeau « Compte suspendu », « Nous écrire », « Continuer sans compte », repris dans Connexion utilisateur et Connexion agents, à la place de « Se reconnecter ». Prénom non modifiable, « Se déconnecter » absent, la suppression reste |
+| Suppression ou déconnexion en cours | Voile bloquant, non annulable, sur Connexion utilisateur. Ni retour ni changement d'onglet, de la confirmation au message de fin, puis Compte |
 | Suppression non confirmée | « Réessayer » ou « Annuler », rien d'autre |
 | Suppression hors connexion ou refusée | « Rien n'a été effacé. », textes actuels |
 | Suppression limitée à l'appareil | Message actuel, avec « Écrire un e-mail » pour un compte e-mail |
@@ -101,27 +127,59 @@ La suppression ne peut pas passer par le serveur avec un compte suspendu. Elle d
 ## Très grande taille de texte
 
 - Les icônes décoratives disparaissent, le texte prend toute la largeur.
+- Dans Connexion utilisateur, « Supprimer mes données… » vient après le compte ou le formulaire, en faisant défiler.
 - L'interrupteur, « Révoquer » et « Écouter » (Android) passent sous leur texte.
 - L'adresse e-mail se coupe n'importe où ; aucun texte n'est tronqué.
 - Un dialogue plus haut que l'écran défile, ses boutons restent accessibles.
 - Cibles de 44 pt (iOS) et 48 dp (Android) au moins.
 - Le rappel est lu en une fois : libellé, explication, état.
 
-## Textes qui citent un chemin
+## Textes à renommer
 
-À changer à la mise en œuvre, jamais avant l'arrivée des apps correspondantes. Tout `site/` demande l'accord explicite de l'éditeur.
+« Agents autorisés » devient « Connexion agents » ; « Minuteurs de recette » devient « Minuteries » ; « Menus, Agents autorisés » devient « Compte, Connexion agents » ; la suppression est dans « Compte, Connexion utilisateur ». Lignes relevées sur `main` pour le site, sur `fix/ios-lot-245-251-248` pour les agents sur iOS, sur `feat/308-alarme-minuteurs` pour le reste.
+
+### Apps, à la mise en œuvre
+
+| Fichier | Texte |
+| --- | --- |
+| iOS `MenusView.swift:89` | Entrée « Agents autorisés » du menu « ⋯ », à retirer |
+| iOS `AgentsSheet.swift:73` | Titre « Agents autorisés » |
+| iOS `RecipeAlarmSettingsView.swift:71, 144` | Titre et ligne « Minuteurs de recette » |
+| Android `MenusView.kt:255` | Entrée « Agents autorisés » du menu « ⋯ », à retirer |
+| Android `AgentsDialog.kt:75` | Titre « Agents autorisés » |
+| Android `strings.xml:220` | « Minuteurs de recette » |
+| Tests | `MenusUITests.swift`, `ParcoursesAccessibilityUITests.swift:1407`, `MenusJourneyTest.kt:129-133` |
+
+Deux phrases de `AgentsSheet.swift` (418-422 sur la branche #308) citent aussi « Agents autorisés » ; la branche iOS les retire. À vérifier après la fusion. Les commentaires de code suivent les nouveaux noms.
+
+Restent tels quels : le nom du widget iOS « Minuteurs de recette » (`RecipeTimersWidget.swift:13`), qui montre les minuteurs en cours et non leurs réglages, et les phrases où « minuteur » désigne un décompte (« Minuteur terminé », « Vaut aussi pour les minuteurs en cours »).
+
+### Site, sans y toucher ici
+
+À publier seulement quand les apps correspondantes sont disponibles, avec l'accord explicite de l'éditeur.
 
 | Fichier | Passage |
 | --- | --- |
+| `site/confidentialite/index.html:59` | Accès gardé jusqu'au retrait dans « Agents autorisés » |
 | `site/confidentialite/index.html:95` | « Menus », puis « Agents autorisés » |
+| `site/confidentialite/index.html:116` | Retrait du consentement dans « Agents autorisés » |
 | `site/oauth/index.html:55` | Menus, « Agents autorisés », « Approuver une connexion » |
 | `site/oauth/index.html:110` | « Agents autorisés » dans les menus de l'app |
 | `site/p/index.html:21` | Menus, « Agents autorisés », « Approuver une connexion » |
-| `site/supprimer-mes-donnees/index.html:27` | Initiale dans Mes listes : déjà faux sur iOS |
-| `site/supprimer-mes-donnees/index.html:28` | Sans compte e-mail : À propos |
-| `site/index.html:316` | Suppression dans À propos sans compte e-mail ; à reporter dans #309 |
+| `site/supprimer-mes-donnees/index.html:27-28` | Suppression par l'initiale dans Mes listes, ou À propos sans compte e-mail : un seul chemin désormais |
+| `site/index.html:316` | Suppression dans l'écran Compte, ou À propos sans compte e-mail ; à reporter dans #309 |
+
+« Minuteurs de recette » n'apparaît pas sur le site.
+
+### Documents
+
+| Fichier | Passage |
+| --- | --- |
+| `docs/play-declarations-308.md:16` | « Compte > Minuteurs de recette », texte destiné à la Play Console : à garder identique à l'app envoyée |
 | `docs/app-store-privacy.md:48-50, 96`, `docs/play-data-safety.md:92, 189` | Chemins de suppression et de révocation |
-| `docs/design/158-*.md`, `SYNC.md` | Chemin des agents |
+| `docs/weekly-menus.md:27`, `shared/test-vectors/agent-connection/README.md:3` | « Agents autorisés » |
+| `docs/design/235-recettes-favorites.md:48, 60`, `SYNC.md:241` | « Agents autorisés », et le rappel dans Compte, Réglages |
+| `docs/design/308-alarme-minuteurs.md:119, 145`, `docs/design/308-essai-telephone.md:56`, `design/308-alarme-minuteurs.html:123, 263` | « Minuteurs de recette » |
 | `docs/design/212-bottom-navigation.md:87-88` | Données anonymes gérées dans À propos |
 
-`site/confidentialite/index.html:59` et `:116` citent « Agents autorisés » sans chemin : rien à changer.
+Les conceptions de #158 et les entrées datées de `SYNC.md` racontent le passé : elles ne changent pas.
