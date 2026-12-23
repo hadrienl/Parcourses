@@ -31,10 +31,10 @@ const element = (): El => {
 
 import "../site/oauth/pairing.js";
 
-type Fetch = (url: string, init: { body: string; signal: AbortSignal }) => Promise<Response>;
+type Fetch = (url: string, init: { body: string; signal: AbortSignal; keepalive?: boolean }) => Promise<Response>;
 async function open(answers: Record<string, unknown>[], phone = true, over: { fetch?: Fetch; qrcode?: undefined } = {}) {
   const elements: Record<string, El> = {};
-  const calls: string[] = [], status: string[] = [], redirects: string[] = [];
+  const calls: string[] = [], kept: string[] = [], status: string[] = [], redirects: string[] = [];
   let leaves = 0;
   const scope = {
     PARCOURSES_OAUTH: { url: "https://x.test", key: "k" },
@@ -46,8 +46,9 @@ async function open(answers: Record<string, unknown>[], phone = true, over: { fe
     matchMedia: () => ({ matches: phone }),
     qrcode: () => ({ addData() {}, make() {}, getModuleCount: () => 1, isDark: () => true }),
     navigator: { clipboard: { writeText: () => Promise.resolve() } },
-    fetch: (_url: string, init: { body: string }) => {
+    fetch: (_url: string, init: { body: string; keepalive?: boolean }) => {
       calls.push(JSON.parse(init.body).action);
+      if (init.keepalive) kept.push(calls.at(-1)!);
       const next = answers.shift() ?? { state: "pending" };
       return Promise.resolve(Response.json(next, { status: next.error ? 404 : 200 }));
     },
@@ -71,7 +72,7 @@ async function open(answers: Record<string, unknown>[], phone = true, over: { fe
     redirect: (url: string) => redirects.push(url),
   }, scope);
   await new Promise((r) => setTimeout(r, 30));
-  return { elements, calls, status, redirects, left: () => leaves > 0, leaves: () => leaves };
+  return { elements, calls, kept, status, redirects, left: () => leaves > 0, leaves: () => leaves };
 }
 const started = { claim_secret: "s".repeat(43), code: "7K3M9QXZ", expires_in: 200, loopback: false };
 
@@ -90,6 +91,8 @@ Deno.test("Accord : code affiché, accusé de réception puis retour vers l'agen
   assertEquals(page.elements["pairing-open"].href, `parcourses://oauth-pairing#${"s".repeat(43)}.7K3M9QXZ`);
   assertEquals(page.redirects, ["https://claude.ai/cb?code=1"]);
   assertEquals(page.calls, ["start", "poll", "poll", "ack"]);
+  // Seul l'accusé doit survivre au départ de la page (#335) ; voir aussi oauth_pairing_browser_test.ts.
+  assertEquals(page.kept, ["ack"]);
 });
 
 Deno.test("Ordinateur : QR, pas de bouton d'ouverture", async () => {

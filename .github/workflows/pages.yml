@@ -11,6 +11,7 @@ on:
       - "scripts/check-site.ts"
       - "scripts/oauth_flow_test.ts"
       - "scripts/oauth_pairing_page_test.ts"
+      - "scripts/oauth_pairing_browser_test.ts"
       - "scripts/moderation_page_test.ts"
       - "shared/test-vectors/sharing/**"
       - "ios/Config/Base.xcconfig"
@@ -44,6 +45,14 @@ jobs:
         run: deno test --allow-read scripts/oauth_flow_test.ts
       - name: Page de consentement OAuth, approbation dans l'app (#158, lot 2)
         run: deno test --allow-read scripts/oauth_pairing_page_test.ts
+      - name: Accusé de réception reçu malgré le départ de la page, dans un vrai navigateur (#335)
+        # Sur les PR seulement : un navigateur instable ne doit pas retenir une mise en ligne.
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 3
+        env:
+          # Chrome est déjà installé sur les runners ubuntu ; absent, le test échoue.
+          BROWSER_BIN: google-chrome
+        run: deno test --allow-read --allow-write --allow-run --allow-env --allow-net=127.0.0.1 scripts/oauth_pairing_browser_test.ts
       - name: Page de réapprobation des mots signalés (jeton, aperçu sans effet, états, #173)
         run: deno test --allow-read scripts/moderation_page_test.ts
       # Avant publication seulement : les pages légales (87.8) ne partent pas avec des passages « [à compléter] ».
