@@ -35,12 +35,59 @@ data class MenuEntry(
     val shoppingOutdated: Boolean = false,
     /** +1 à chaque modification de l'entrée (#184). */
     val revision: Long = 1,
+    /** Favori dont le contenu est celui de ce plat (#235), calculé par le serveur sur la recette entière. */
+    val favoriteId: String? = null,
 ) {
     /** Le plat vu par le rappel « à lancer la veille » ; `null` sans date lisible. */
     fun startEntry(): RecipeStart.Entry? =
         runCatching { LocalDate.parse(date) }
             .getOrNull()
             ?.let { RecipeStart.Entry(id, it, recipe.name, recipe.times) }
+}
+
+/**
+ * Recette favorite (#235) : copie privée et immuable d'une recette, avec son propre identifiant, indépendante du
+ * calendrier et du plat d'origine. Mêmes noms qu'iOS (`MenuFavorite`).
+ */
+data class MenuFavorite(
+    val id: String,
+    val recipe: MenuRecipe,
+    val servings: Double?,
+    /** Date d'enregistrement, telle qu'envoyée par le serveur (ISO 8601). */
+    val createdAt: String,
+) {
+    /**
+     * Le favori présenté comme un plat : identifiant du favori (ses coches lui sont propres), aucun calendrier,
+     * révision 0.
+     */
+    val menuEntry: MenuEntry
+        get() =
+            MenuEntry(
+                id = id,
+                calendarId = NO_CALENDAR,
+                date = createdAt.take(DAY_LENGTH),
+                position = 0,
+                servings = servings,
+                recipe = recipe,
+                revision = REVISION,
+                favoriteId = id,
+            )
+
+    companion object {
+        /** Favoris par compte au plus (`favorite_limit` du serveur). */
+        const val LIMIT = 200
+
+        /** Refus du serveur au-delà de [LIMIT]. */
+        const val LIMIT_CODE = "favorite_limit"
+
+        /** Calendrier d'un favori ouvert en cuisine : aucun. */
+        const val NO_CALENDAR = "00000000-0000-0000-0000-000000000000"
+
+        /** Révision d'une copie, jamais modifiée ; celle d'un plat commence à 1. */
+        const val REVISION = 0L
+
+        private const val DAY_LENGTH = 10
+    }
 }
 
 /** Calendrier de menus. Mêmes noms qu'iOS. */
@@ -79,4 +126,6 @@ data class MenuSnapshot(
     val entries: List<MenuEntry> = emptyList(),
     val batches: List<MenuBatch> = emptyList(),
     val invitations: List<MenuInvitation> = emptyList(),
+    /** Recettes favorites du compte (#235), de la plus récente à la plus ancienne. */
+    val favorites: List<MenuFavorite> = emptyList(),
 )

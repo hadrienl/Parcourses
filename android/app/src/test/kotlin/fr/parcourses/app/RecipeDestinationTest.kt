@@ -34,9 +34,10 @@ class RecipeDestinationTest {
         destination: RecipeDestination = timer,
         accountId: String = account,
         entries: Set<String> = setOf(entry),
+        favorites: Set<String> = emptySet(),
         isFresh: Boolean = true,
         sessionLost: Boolean = false,
-    ) = RecipeDestinationOutcome.resolve(destination, accountId, entries, isFresh, sessionLost)
+    ) = RecipeDestinationOutcome.resolve(destination, accountId, entries, favorites, isFresh, sessionLost)
 
     @Test
     fun aDestinationSurvivesItsIntent() {
@@ -74,6 +75,18 @@ class RecipeDestinationTest {
         assertEquals(RecipeDestinationOutcome.NotLoaded, resolve(entries = emptySet(), isFresh = false))
         assertEquals(RecipeDestinationOutcome.NotLoaded, resolve(accountId = "", isFresh = false))
         assertEquals(RecipeDestinationOutcome.Unavailable, resolve(isFresh = false, sessionLost = true))
+    }
+
+    /** Copie favorite (#235) ; un minuteur, qui ne sait pas la distinguer d'un plat, porte les deux identifiants. */
+    @Test
+    fun aFavoriteOpensItsCopy() {
+        val copy = timer.copy(entryId = null, favoriteId = entry)
+        val open = RecipeDestinationOutcome.OpenFavorite(entry)
+        assertEquals(open, resolve(copy, favorites = setOf(entry)))
+        assertEquals(open, resolve(timer.copy(favoriteId = entry), entries = emptySet(), favorites = setOf(entry)))
+        assertEquals(RecipeDestinationOutcome.OpenEntry(entry), resolve(timer.copy(favoriteId = entry)))
+        assertEquals("retirée", RecipeDestinationOutcome.Unavailable, resolve(copy))
+        assertEquals(RecipeDestinationOutcome.NotLoaded, resolve(copy, isFresh = false))
     }
 
     @Test

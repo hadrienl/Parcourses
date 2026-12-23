@@ -231,8 +231,11 @@ internal fun AgentHeading(text: String) {
 }
 
 @Composable
-internal fun AgentNote(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall)
+internal fun AgentNote(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(text, modifier, style = MaterialTheme.typography.bodySmall)
 }
 
 /** Adresse : chasse fixe, sélectionnable, coupée sur plusieurs lignes en grand texte. */

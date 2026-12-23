@@ -6,7 +6,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,6 +20,7 @@ import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.core.model.MenuBatch
 import fr.parcourses.core.model.MenuCalendar
 import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuFavorite
 import fr.parcourses.core.model.MenuInvitation
 import fr.parcourses.core.model.MenuRecipe
 import fr.parcourses.core.model.MenuSnapshot
@@ -99,17 +102,20 @@ class MenusScreenshotTest {
         name: String,
         dark: Boolean = false,
         fontScale: Float = 1f,
+        tap: String? = null,
         content: @Composable () -> Unit,
     ) {
         val context = ApplicationProvider.getApplicationContext<Application>()
         // Comme l'app avant d'afficher les plats : sinon la capture dépendrait du décodage en arrière-plan.
-        DishPhotos.prepare(context, Density(context), entries.map { it.recipe.ingredients })
+        val recipes = entries.map { it.recipe } + favorites.map { it.recipe }
+        DishPhotos.prepare(context, Density(context), recipes.map { it.ingredients })
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 ParcoursesTheme(darkTheme = dark) { content() }
             }
         }
+        tap?.let { rule.onNodeWithTag(it).performClick() }
         rule.mainClock.advanceTimeBy(SETTLE_MS)
         rule.onRoot().captureRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
     }
@@ -195,7 +201,38 @@ class MenusScreenshotTest {
     @Config(qualifiers = "w360dp-h780dp-xxhdpi")
     fun emptyNarrow() = capture("menus-empty-360", content = emptyView)
 
-    private val book: @Composable () -> Unit = { RecipeBook(week, {}) }
+    /** Copies de recettes des menus (#235), dont une à cinq ingrédients et une sans durée. */
+    private val favorites =
+        listOf(
+            MenuFavorite(
+                "f1",
+                MenuRecipe(
+                    "Raclette de la montagne",
+                    listOf("Pommes de terre", "Raclette", "Jambon", "Cornichons", "Oignons"),
+                    RecipeTimes.of("PT15M", "PT20M", null),
+                ),
+                4.0,
+                "2026-12-01T10:00:00Z",
+            ),
+            MenuFavorite("f2", entries[1].recipe, 2.0, "2026-11-20T10:00:00Z"),
+            MenuFavorite("f3", MenuRecipe("Salade de lentilles", listOf("Lentilles")), null, "2026-11-02T10:00:00Z"),
+        )
+    private val book: @Composable () -> Unit = {
+        RecipeBook(week.copy(snapshot = week.snapshot.copy(favorites = favorites)), {})
+    }
+    private val noFavorite: @Composable () -> Unit = { RecipeBook(week, {}) }
+
+    @Test
+    fun bookAllLight() = capture("recipe-book-all-light", tap = ALL, content = book)
+
+    @Test
+    fun bookNoFavoriteLight() = capture("recipe-book-no-favorite-light", content = noFavorite)
+
+    @Test
+    fun bookNoFavoriteDark() = capture("recipe-book-no-favorite-dark", dark = true, content = noFavorite)
+
+    @Test
+    fun bookNoFavoriteLarge() = capture("recipe-book-no-favorite-200", fontScale = 2f, content = noFavorite)
 
     @Test
     fun bookLight() = capture("recipe-book-light", content = book)
@@ -211,12 +248,14 @@ class MenusScreenshotTest {
     fun bookNarrow() = capture("recipe-book-360", content = book)
 
     @Test
-    fun bookEmpty() = capture("recipe-book-empty-light") { RecipeBook(week.copy(snapshot = MenuSnapshot()), {}) }
+    fun bookEmpty() =
+        capture("recipe-book-empty-light", tap = ALL) { RecipeBook(week.copy(snapshot = MenuSnapshot()), {}) }
 
     /** Même tolérance que [ScreenshotTest]. */
     private val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f))
 
     private companion object {
+        const val ALL = "recipeBookFilter.All"
         const val SETTLE_MS = 1_000L
     }
 }

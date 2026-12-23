@@ -18,8 +18,10 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -207,6 +209,14 @@ object KitchenIcons {
     /** Pastille du compte sans prénom, et « Se connecter » (`person.crop.circle` d'iOS). */
     val account: Painter
         @Composable get() = rememberVectorPainter(Icons.Filled.AccountCircle)
+
+    /** Cœur plein d'une recette favorite (`heart.fill` d'iOS). */
+    val favorite: Painter
+        @Composable get() = rememberVectorPainter(Icons.Filled.Favorite)
+
+    /** Cœur vide (`heart` d'iOS). */
+    val favoriteOff: Painter
+        @Composable get() = rememberVectorPainter(Icons.Outlined.FavoriteBorder)
 
     /** Poêle de « Cuisiner » (`frying.pan` d'iOS). */
     val cook: Painter

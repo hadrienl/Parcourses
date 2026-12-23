@@ -80,6 +80,7 @@ internal fun AgentTokenDetail(
         state.calendars.forEach { calendar ->
             CalendarRights(calendar, rights) { rights = it }
         }
+        AgentFavoritesNote()
         TokenDuration(days) { days = it }
         Button(
             onClick = {
@@ -108,6 +109,20 @@ internal fun AgentTokenDetail(
     message?.let { AgentNote(it) }
 }
 
+/**
+ * Lecture des favoris par tout agent connecté (#320) : annoncée à la création d'un jeton et à l'approbation d'une
+ * connexion, sans choix à part. Même texte et même nom qu'iOS.
+ */
+internal object AgentFavoritesText {
+    const val NOTE = "Dans tous les cas, l’agent pourra lire toutes vos recettes favorites, sans les modifier."
+}
+
+@Composable
+internal fun AgentFavoritesNote() {
+    AgentNote(AgentFavoritesText.NOTE, Modifier.testTag(TAG_AGENTS_FAVORITES_NOTE))
+}
+
+internal const val TAG_AGENTS_FAVORITES_NOTE = "agentsFavoritesNote"
 private const val MONTH_DAYS = 30
 private const val DEFAULT_DAYS = 90
 private const val YEAR_DAYS = 365

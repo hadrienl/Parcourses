@@ -6,6 +6,7 @@ import io.ktor.content.TextContent
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -59,6 +60,23 @@ class SharingGatewayTest {
             val json = body(request)
             assertEquals("viewer", json["role"]!!.jsonPrimitive.content)
             assertEquals(list.toString(), json["list_id"]!!.jsonPrimitive.content)
+        }
+
+    /** Favoris (#235) : seule la limite atteinte se distingue des autres contraintes refusées. */
+    @Test
+    fun theFavoriteLimitIsNamedAmongTheConstraints() =
+        runBlocking<Unit> {
+            gateway.ensureSession()
+            for (message in listOf("favorite_limit", "autre")) {
+                server.reply(
+                    "POST rpc/menus_execute",
+                    FakeSupabase.Reply(HttpStatusCode.BadRequest, """{"message":"$message","code":"23514"}"""),
+                )
+            }
+            for (code in listOf("favorite_limit", "23514")) {
+                val error = refusal { gateway.menusRequest("favorite_add", JsonObject(emptyMap())) }
+                assertEquals(code, (error as RemoteError.Constraint).code)
+            }
         }
 
     @Test

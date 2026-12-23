@@ -50,18 +50,25 @@ class RecipeNotificationHostTest {
     private var ready by mutableStateOf(true)
     private var sessionLost by mutableStateOf(false)
 
-    private fun snapshot(vararg dishes: Pair<String, Int>) =
-        Json
-            .parseToJsonElement(
-                """{"calendars":[{"id":"cal","name":"Menus","role":"owner"}],"entries":[${
-                    dishes.joinToString { (id, revision) ->
-                        """{"id":"$id","calendar_id":"cal","date":"${LocalDate.now()}","servings":2,
+    private fun snapshot(
+        vararg dishes: Pair<String, Int>,
+        favorite: String? = null,
+    ) = Json
+        .parseToJsonElement(
+            """{"calendars":[{"id":"cal","name":"Menus","role":"owner"}],"entries":[${
+                dishes.joinToString { (id, revision) ->
+                    """{"id":"$id","calendar_id":"cal","date":"${LocalDate.now()}","servings":2,
                         "revision":$revision,"recipe":{"name":"Plat $id","recipeIngredient":[],"recipeInstructions":[${
-                            (1..40).joinToString { step -> """{"text":"Étape numéro $step, remuer doucement."}""" }
-                        }]}}"""
-                    }
-                }]}""",
-            ).jsonObject
+                        (1..40).joinToString { step -> """{"text":"Étape numéro $step, remuer doucement."}""" }
+                    }]}}"""
+                }
+            }],"favorites":[${
+                favorite?.let {
+                    """{"id":"$it","servings":2,"created_at":"2026-12-01T10:00:00Z","recipe":{"name":"Copie",
+                        "recipeIngredient":[],"recipeInstructions":[{"text":"Cuire"}]}}"""
+                }.orEmpty()
+            }]}""",
+        ).jsonObject
 
     private fun alert(
         entry: String = gratin,
@@ -124,6 +131,39 @@ class RecipeNotificationHostTest {
         }
     }
 
+    /** Copie favorite (#235) : ouverte dans le carnet ; retirée après confirmation, elle se ferme sans message. */
+    @Test
+    fun aFavoriteOpensInTheBookAndClosesOnceRemoved() {
+        gateway.snapshot = snapshot(gratin to 1, favorite = curry)
+        show()
+        rule.runOnIdle { router.receive(alert(entry = curry, step = 0).copy(revision = 0, favoriteId = curry)) }
+        awaitRecipe()
+        rule.runOnIdle {
+            assertEquals(curry, navigation.recipe)
+            assertEquals(AppTab.Recipes, navigation.tab)
+        }
+        rule.onNodeWithTag(TAG_RECIPE_FAVORITE).performClick()
+        rule.onNodeWithText("La recette enregistrée dans vos favoris sera supprimée.").assertIsDisplayed()
+        assertTrue("favorite_remove" !in gateway.done)
+        gateway.onDone = { if (it == "favorite_remove") gateway.snapshot = snapshot(gratin to 1) }
+        rule.onNodeWithTag(TAG_RECIPE_FAVORITE_REMOVE).performClick()
+        rule.waitUntil(10_000) { navigation.recipe == null }
+        rule.waitForIdle()
+        assertTrue("favorite_remove" in gateway.done)
+        rule.onNodeWithText("Cette recette n'est plus au menu").assertDoesNotExist()
+    }
+
+    @Test
+    fun aRefusedFavoriteSaysWhy() {
+        gateway.failing += "favorite_add"
+        show()
+        rule.runOnIdle { router.receive(alert()) }
+        awaitRecipe()
+        rule.onNodeWithTag(TAG_RECIPE_FAVORITE).performClick()
+        awaitText("Favori non enregistré")
+        rule.onNodeWithText("Vérifiez la connexion, puis réessayez.").assertIsDisplayed()
+    }
+
     @Test
     fun theOpenRecipeMovesToTheStepWithoutReopening() {
         show()
@@ -168,6 +208,31 @@ class RecipeNotificationHostTest {
         rule.waitUntil(10_000) { navigation.recipe == null }
         rule.runOnIdle { assertEquals(shopping, navigation.current) }
         rule.onNodeWithTag(TAG_RECIPE_DETAIL).assertDoesNotExist()
+    }
+
+    /** Rappel d'une recette (#235) touché pendant les courses : par-dessus aussi, plat ou copie. */
+    @Test
+    fun aFavoriteReminderCoversShopping() {
+        gateway.snapshot = snapshot(gratin to 1, favorite = curry)
+        show()
+        val shopping = Route.Shopping("list", "store")
+        val reminder =
+            alert().copy(source = RecipeDestination.FAVORITE_REMINDER, stepIndex = null)
+        rule.runOnIdle {
+            navigation.openList("list")
+            navigation.lists.add(shopping)
+            router.receive(reminder)
+        }
+        awaitRecipe()
+        rule.runOnIdle {
+            assertEquals(gratin, navigation.recipe)
+            router.receive(reminder.copy(entryId = curry, favoriteId = curry, revision = 0))
+        }
+        rule.waitUntil(10_000) { navigation.recipe == curry }
+        rule.runOnIdle {
+            assertEquals(AppTab.Lists, navigation.tab)
+            assertEquals(shopping, navigation.current)
+        }
     }
 
     /** Dialogue des menus ouvert (jeton d'agent, saisie) : la recette se pose par-dessus, il reste dessous. */

@@ -42,18 +42,10 @@ internal fun RecipeNotificationHost(
     val canOpen = ready && navigation.overlay.none { it is Route.SignIn }
     LaunchedEffect(pending, canOpen, menus) {
         val destination = pending?.takeIf { canOpen } ?: return@LaunchedEffect
-        val wasOpen = destination.entryId != null && navigation.recipe == destination.entryId
+        val wasOpen = navigation.recipe?.let { it == destination.entryId || it == destination.favoriteId } == true
         // Menus relus d'abord : le plat a pu changer ou disparaître depuis la notification.
         val isFresh = lost || menus.reloadWithin(RECIPE_READ_LIMIT, scope)
-        val outcome =
-            RecipeDestinationOutcome.resolve(
-                destination,
-                menus.accountId,
-                menus.entries.map { it.id }.toSet(),
-                isFresh,
-                // Refusée par cette relecture : la synchronisation ne l'a peut-être pas encore constaté.
-                sessionLost = lost || menus.sessionRefused,
-            )
+        val outcome = menus.resolve(destination, isFresh, lost)
         val opened = (outcome as? RecipeDestinationOutcome.OpenEntry)?.entryId
         val entry = opened?.let { id -> menus.entries.find { it.id == id } }
         // Rien ne suspend après la relecture : traitée une seule fois, même si l'effet repart.
@@ -62,14 +54,12 @@ internal fun RecipeNotificationHost(
             failure = null
             if (navigation.canMoveToMenus(menus) && navigation.recipe != entry.id) menus.choose(entry.calendarId)
             navigation.openNotifiedRecipe(entry, RecipeStepTarget.of(destination, entry.id), menus)
+        } else if (outcome is RecipeDestinationOutcome.OpenFavorite) {
+            failure = null
+            navigation.openNotifiedFavorite(outcome.favoriteId, destination, menus)
         } else if (!wasOpen || navigation.recipe != null) {
             navigation.leaveNotifiedRecipe(menus)
-            failure =
-                if (outcome == RecipeDestinationOutcome.NotLoaded) {
-                    RecipeNotificationFailure.NotLoaded
-                } else {
-                    RecipeNotificationFailure.Unavailable
-                }
+            failure = RecipeNotificationFailure.of(outcome)
         }
         // Sinon, ouverte et retirée par cette relecture : [CookingRecipe] l'a déjà fermée et dit pourquoi.
     }
@@ -80,7 +70,31 @@ internal fun RecipeNotificationHost(
 private val RECIPE_READ_LIMIT = 3.seconds
 
 /** Pourquoi une notification n'a pas ouvert sa recette. */
-internal enum class RecipeNotificationFailure { Unavailable, NotLoaded }
+internal enum class RecipeNotificationFailure {
+    Unavailable,
+    NotLoaded,
+    ;
+
+    companion object {
+        fun of(outcome: RecipeDestinationOutcome) =
+            if (outcome == RecipeDestinationOutcome.NotLoaded) NotLoaded else Unavailable
+    }
+}
+
+/** Ce que [destination] peut ouvrir dans les menus relus. */
+private fun MenusState.resolve(
+    destination: RecipeDestination,
+    isFresh: Boolean,
+    sessionLost: Boolean,
+) = RecipeDestinationOutcome.resolve(
+    destination,
+    accountId,
+    entries.map { it.id }.toSet(),
+    menus.favorites.map { it.id }.toSet(),
+    isFresh,
+    // Refusée par cette relecture : la synchronisation ne l'a peut-être pas encore constaté.
+    sessionLost = sessionLost || sessionRefused,
+)
 
 /**
  * L'écran affiché peut laisser la place au jour du plat : une racine ou un jour des menus, sans dialogue des menus
@@ -109,6 +123,18 @@ internal fun AppNavigation.openNotifiedRecipe(
 
         else -> recipe = entry.id
     }
+}
+
+/** Ouvre la copie favorite [id] dans le carnet, ou par-dessus un écran à ne pas quitter. */
+private fun AppNavigation.openNotifiedFavorite(
+    id: String,
+    destination: RecipeDestination,
+    menus: MenusState,
+) {
+    stepTarget = RecipeStepTarget.of(destination, id)
+    if (recipe == id) return
+    if (canMoveToMenus(menus)) select(AppTab.Recipes)
+    recipe = id
 }
 
 /** Recette indisponible : retour aux menus si l'écran le permet, sinon le message seul par-dessus. */

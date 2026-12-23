@@ -102,7 +102,7 @@ internal fun RecipesRoute(
 ) {
     val today = menusToday(state, signedOut)
     val menus = state.ui(MenuWeek.start(of = today), today).copy(signedOut = signedOut)
-    RecipeBook(menus, onOpen = { onCook(it.id) }, chrome)
+    RecipeBook(menus, onOpen = { onCook(it.id) }, chrome, onOpenFavorite = { onCook(it.id) })
 }
 
 private fun MenusState.ui(
@@ -177,6 +177,7 @@ internal fun rememberMenusState(
                 }
             },
             images = images,
+            favoriteReminders = RecipeFavoriteReminders(app),
         )
     }
 }

@@ -10,6 +10,7 @@ mapping="${1:-app/build/outputs/mapping/release/mapping.txt}"
 # Classes attendues sous leur nom d'origine, avec la raison.
 kept=(
   "fr.parcourses.core.data.sync.ListSyncWorker"                         # nom enregistré par WorkManager
+  "fr.parcourses.app.RecipeFavoriteWorker"                             # idem (#235)
   "com.google.crypto.tink.shaded.protobuf.InvalidProtocolBufferException" # AeadSource.isCorruptionProof
 )
 

@@ -4,12 +4,14 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -56,7 +58,8 @@ class RecipeCookingScreenshotTest {
     private val next =
         MenuEntry("e2", "cal", "2026-12-11", 0, 4.0, MenuRecipe("Curry de pois chiches", listOf("Lait de coco", "Riz")))
 
-    private val kitchen = RecipeKitchen(next, LocalDate.of(2026, 12, 10), photosReady = true)
+    private val kitchen =
+        RecipeKitchen(next, LocalDate.of(2026, 12, 10), photosReady = true, favorite = RecipeFavoriteControl(false))
 
     /** [steps] premières étapes faites ; leur minuteur est échu, son temps restant ne change donc pas. */
     private fun capture(
@@ -65,6 +68,8 @@ class RecipeCookingScreenshotTest {
         fontScale: Float = 1f,
         steps: Int = 1,
         scrollTo: String? = null,
+        favorite: Boolean = false,
+        toEnd: Boolean = false,
     ) {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val names = listOf(listOf("Courgettes", "Œufs", "Riz"), next.recipe.ingredients)
@@ -77,7 +82,8 @@ class RecipeCookingScreenshotTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 ParcoursesTheme(darkTheme = dark) {
-                    RecipeDetail(entry, RecipeDetailMode.Cooking, store, close = {}, kitchen = kitchen)
+                    val shown = kitchen.copy(favorite = RecipeFavoriteControl(favorite))
+                    RecipeDetail(entry, RecipeDetailMode.Cooking, store, close = {}, kitchen = shown)
                 }
             }
         }
@@ -85,6 +91,12 @@ class RecipeCookingScreenshotTest {
             rule
                 .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
                 .performScrollToNode(hasTestTag(it))
+        }
+        // Le bas de la liste passe sinon sous la barre des étapes.
+        if (toEnd) {
+            rule
+                .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+                .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, END_PX) }
         }
         rule.mainClock.advanceTimeBy(SETTLE_MS)
         rule.onRoot().captureRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
@@ -103,6 +115,32 @@ class RecipeCookingScreenshotTest {
     @Config(qualifiers = "w360dp-h780dp-xxhdpi")
     fun cookingNarrow() = capture("recipe-cooking-360", fontScale = 1.3f)
 
+    /** Cœur plein (#235) et « Recommencer » sous les étapes. */
+    @Test
+    fun resetLight() = capture("recipe-reset-light", scrollTo = TAG_RECIPE_RESET, favorite = true, toEnd = true)
+
+    @Test
+    fun resetLarge() = capture("recipe-reset-200", fontScale = 2f, scrollTo = TAG_RECIPE_RESET, favorite = true)
+
+    @Test
+    fun doneFavoriteDark() =
+        capture(
+            "recipe-done-favorite-dark",
+            dark = true,
+            steps = 3,
+            scrollTo = TAG_RECIPE_FINISHED,
+            favorite = true,
+            toEnd = true,
+        )
+
+    /** « C'était bon ? » (#235), en bas de la carte de fin. */
+    @Test
+    fun doneAskLight() = capture("recipe-done-ask-light", steps = 3, scrollTo = TAG_RECIPE_FINISHED, toEnd = true)
+
+    @Test
+    fun doneAskLarge() =
+        capture("recipe-done-ask-200", fontScale = 2f, steps = 3, scrollTo = TAG_RECIPE_FINISHED, toEnd = true)
+
     @Test
     fun doneLight() = capture("recipe-done-light", steps = 3, scrollTo = TAG_RECIPE_FINISHED)
 
@@ -118,5 +156,6 @@ class RecipeCookingScreenshotTest {
     private companion object {
         const val SETTLE_MS = 2_000L
         const val TEN_MINUTES = 600
+        const val END_PX = 10_000f
     }
 }
