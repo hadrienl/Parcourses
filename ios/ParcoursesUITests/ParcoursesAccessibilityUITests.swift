@@ -1429,13 +1429,14 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     reveal(approve, in: app)
     XCTAssertTrue(approve.isEnabled)
     // Retour en haut du formulaire : une ligne passée derrière la barre translucide, floutée, y serait mesurée
-    // (« Code », « Contrast failed » en sombre, iOS 27.2, en local). « Autoriser » reste à l'écran, donc audité, sur
-    // l'iPhone de la CI iOS 18 (896 pt de haut) ; sur un écran moins haut, il est plus bas.
+    // (« Code », « Contrast failed » en sombre, iOS 27.2, en local). En AX5, les lignes au-dessus de la note restent
+    // ainsi auditées : le texte rogné n'est contrôlé qu'à cette taille. À la taille par défaut, « Autoriser » reste à
+    // l'écran sur l'iPhone de la CI iOS 18 (896 pt de haut) ; sur un écran moins haut, il est plus bas.
     let form = app.collectionViews["pairingForm"]
     let first = app.staticTexts["pairingClient"]
     let bar = app.navigationBars["Approuver une connexion"]
     let isAtTop = { first.exists && first.frame.minY >= bar.frame.maxY }
-    for _ in 0..<8 where form.exists && !isAtTop() { form.swipeDown(velocity: .slow) }
+    for _ in 0..<12 where form.exists && !isAtTop() { form.swipeDown(velocity: .slow) }
     // Un geste de trop fermerait la feuille : l'audit passerait alors sur l'écran Menus.
     XCTAssertTrue(form.exists && isAtTop(), "haut du formulaire")
     let note = app.staticTexts["agentsFavoritesNote"]
@@ -1457,6 +1458,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       }
     }
     clearNavigationBar(in: app)
+    XCTAssertTrue(form.exists && bar.exists, "formulaire d'approbation fermé avant l'audit")
     audit(app, "agents-approbation\(suffix)", modal: true)
   }
 
