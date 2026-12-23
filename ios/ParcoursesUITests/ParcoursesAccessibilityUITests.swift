@@ -1385,14 +1385,15 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let texts = NSPredicate(format: "elementType IN %@", [XCUIElement.ElementType.staticText, .button].map(\.rawValue))
     let hidden = { () -> CGFloat? in
       list.descendants(matching: .any).matching(texts).allElementsBoundByIndex.map(\.frame)
-        // Moins d'un point (0,33 pt restant sur iOS 18, run 51297112828) : rien n'est caché.
-        .filter { $0.minY < bar - 1 && $0.maxY > bar }.map { bar - $0.minY }.max()
+        // 3 pt au plus d'un côté ou de l'autre du bord : l'interligne ou la marge de la ligne, aucune lettre n'est coupée.
+        .filter { $0.minY < bar - 3 && $0.maxY > bar + 3 }.map { bar - $0.minY }.max()
     }
     for _ in 0..<3 {
       guard let height = hidden() else { return }
-      // 24 pt de plus, comme dans `auditRecipe` : le début du glissé ne fait pas défiler la liste.
+      // 11 pt de plus : le début du glissé ne fait pas défiler la liste (environ 10,3 pt sur iOS 27.2, 12,3 sur iOS 18).
+      // Pas davantage : les lignes se touchent, un glissé trop long couperait la suivante.
       let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-      let to = from.withOffset(CGVector(dx: 0, dy: height + 24))
+      let to = from.withOffset(CGVector(dx: 0, dy: height + 11))
       from.press(forDuration: 0, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
     }
     XCTAssertNil(hidden(), "ligne encore coupée par la barre de navigation", file: file, line: line)
