@@ -13,7 +13,7 @@ extension View {
   }
 
   /// Tests UI : « Réduire la transparence » simulé, à reposer sur le contenu d'une feuille : sur iOS 18, celle-ci ne
-  /// reçoit pas la valeur posée à la racine (run 51297112828). Le vrai réglage du système, lui, atteint les feuilles.
+  /// reçoit pas la valeur posée à la racine (run 51297112828). Le vrai réglage du système n'y est pas vérifié.
   @ViewBuilder func uiTestReducedTransparency() -> some View {
     #if DEBUG
       transformEnvironment(\._accessibilityReduceTransparency) { value in
