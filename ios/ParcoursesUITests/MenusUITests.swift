@@ -460,6 +460,49 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     returnFromReminder(app)
   }
 
+  /// Alerte d'un minuteur (#243) : la recette s'ouvre à son étape ; déjà ouverte ailleurs, elle y revient. Recette
+  /// modifiée depuis : elle s'ouvre en haut.
+  @MainActor
+  func testTimerAlertOpensItsStep() {
+    for (revision, showsStep) in [("1", true), ("9", false)] {
+      let app = launch(
+        reset: true,
+        launchArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"],
+        settings: [
+          "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh",
+          "PARCOURSES_TEST_NOTIFIED_ENTRY": "77777777-7777-4777-8777-777777777777",
+          "PARCOURSES_TEST_NOTIFIED_STEP": "2", "PARCOURSES_TEST_NOTIFIED_REVISION": revision,
+        ])
+      XCTAssertTrue(tabButton("Aujourd'hui", in: app).waitForExistence(timeout: 15))
+      let sheet = app.descendants(matching: .any)["recipeDetail"]
+      let header = sheet.descendants(matching: .any)["recipeHeader"]
+      let step = app.switches["recipe.step.2"]
+      func touchAlert() {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+        app.activate()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 20))
+      }
+      touchAlert()
+      guard showsStep else {
+        XCTAssertTrue(header.waitForExistence(timeout: 10))
+        XCTAssertFalse(step.waitForExistence(timeout: 3) && step.isHittable, "étape d'une autre révision")
+        app.terminate()
+        continue
+      }
+      expectation(for: NSPredicate(format: "exists == true AND isHittable == true"), evaluatedWith: step)
+      waitForExpectations(timeout: 15)
+      capture(app, "minuteur-ouvre-son-etape")
+      // La même recette, laissée sur une autre étape.
+      for _ in 0..<6 where !(header.exists && header.isHittable) { sheet.swipeDown(velocity: .slow) }
+      XCTAssertFalse(step.exists && step.isHittable)
+      touchAlert()
+      expectation(for: NSPredicate(format: "exists == true AND isHittable == true"), evaluatedWith: step)
+      waitForExpectations(timeout: 15)
+      app.terminate()
+    }
+  }
+
   /// Réseau trop lent : la recette gardée sur l'appareil s'ouvre vite ; inconnue de l'appareil, elle n'est pas annoncée
   /// comme disparue.
   @MainActor

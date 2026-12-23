@@ -253,3 +253,22 @@ Copie privée d'une recette, par compte, lue par le serveur dans `snapshot` (`fa
 2. Dans `RecipeBookIndex`, `RecipeBook` et `RecipeDetail`, reprendre les filtres, la recherche et les cœurs accessibles. Tester l’état vide, les variantes homonymes, le retrait depuis la copie, les conflits de révision et le refus du 201e favori sans bloquer le retrait.
 3. Proposer la lecture aux agents sur création de jeton et dans leur liste, désactivée par défaut. Ajouter la case à l’approbation et appeler `agent_favorites_set` avec le `client_id` rendu par la décision, uniquement après succès de l’appairage et consentement explicite. Signaler séparément un échec de cette seconde opération.
 4. Relier `RecipeProgress` au rappel silencieux à une heure et au réglage du compte. Tester le refus système, l’annulation pendant la programmation, la déconnexion et la préservation des minuteurs. Vérifier l’ouverture unique à froid et à chaud, par-dessus les courses et après perte d’accès.
+
+## #243 — Toucher l'alerte d'un minuteur (décembre 2026)
+
+L'alerte d'un minuteur d'étape ouvre sa recette en cuisine, à l'étape terminée. Contrat commun et règles : `docs/design/235-recettes-favorites.md`, « Ouverture depuis une notification ».
+
+**Mêmes noms des deux côtés** : `RecipeDestination` (`source` `step_timer`), `RecipeStepTarget(recipeId, revision, stepIndex)`, `RecipeDestinationOutcome` (`openEntry`, `unavailable`, `notLoaded`), `RecipeNotificationRouter`, `AppNavigation.stepTarget`.
+
+| Sujet | iOS | Android |
+| --- | --- | --- |
+| Compte, plat, révision et étape dans l'alerte | ✅ (`userInfo`) | ✅ (intention, JSON sous `destination`) |
+| Ouverture à froid, en arrière-plan et au premier plan, une seule fois | ✅ | ✅ (créée ici ; le rappel de #235 et #230 peuvent la reprendre) |
+| Recette déjà ouverte : défile jusqu'à l'étape ; recette modifiée : version actuelle, sans étape | ✅ | ✅ |
+| Par-dessus les courses, sans question ; la fermer y ramène | ✅ | ✅ |
+| Plat retiré, autre compte, session perdue ; serveur sans réponse en 3 s | ✅ | ✅ |
+
+Écarts :
+- Android n'a pas encore les favoris (#235) : une destination `favoriteId` y est annoncée indisponible.
+- Écran avec une saisie ou un secret : iOS attend, puis ferme la feuille ouverte. Android pose la recette par-dessus et ne ferme rien (liste, partage, compte, invitation, dialogue des menus) ; il n'attend que la fin d'une connexion ou d'une opération de compte.
+- Décision de fin de courses (visite expirée) déjà affichée : elle passe avant la recette sur iOS ; sur Android, la recette la couvre et la fermer y ramène.

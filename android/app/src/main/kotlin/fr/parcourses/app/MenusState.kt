@@ -17,12 +17,15 @@ import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -33,6 +36,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.time.LocalDate
 import java.util.UUID
+import kotlin.time.Duration
 
 internal const val MENU_WEEK_DAYS = 7L
 
@@ -110,6 +114,12 @@ private fun JsonObject.nearEntries(): List<MenuEntry> {
     return menuEntries().filter { it.date in days }
 }
 
+/** Témoin des menus sur l'appareil, effacé avec eux par la purge du compte (`RecipeStepNotifications.clearMenus`). */
+private const val PURGE_MARKER = "purge-marker"
+
+/** Compte quitté pendant une lecture : sa réponse n'est ni montrée, ni gardée. */
+private class MenusPurged : Exception()
+
 private const val UNAVAILABLE = "Menus indisponibles. Vérifiez la connexion et utilisez un compte e-mail."
 
 /** État du calendrier, isolé du rendu ; le cache est propre au compte et purgé à la déconnexion. */
@@ -167,7 +177,17 @@ internal class MenusState(
     }
 
     var members by mutableStateOf(emptyList<JsonObject>())
-    private var accountId = ""
+
+    /** Compte dont l'instantané est affiché, cache compris ; vide tant qu'il est inconnu. */
+    var accountId = ""
+        private set
+
+    /** La dernière lecture a été refusée : session absente ou expirée. Une panne de réseau n'en dit rien. */
+    var sessionRefused = false
+        private set
+
+    /** Instantanés reçus du serveur. */
+    private var snapshotsRead = 0
 
     /** Minuteurs arrêtés par une modification du calendrier (#229), affichés jusqu'à leur lecture. */
     var stoppedTimers by mutableStateOf(emptyList<RecipeStoppedTimer>())
@@ -248,8 +268,10 @@ internal class MenusState(
             error = "Connectez-vous pour accéder aux menus partagés."
             return
         }
+        val marker = purgeMarker()
         try {
             val id = gateway.currentAccountId().toString()
+            ensureNotPurged(marker)
             showAccount(id)
             images?.activate(id)
             val asked = awaitedId
@@ -257,9 +279,13 @@ internal class MenusState(
             prepareNearPhotos(received)
             val text = withContext(io) { received.toString().takeIf { it != cache.getString(id, null) } }
             if (text != null) images?.expect(id, received)
+            // Dernière attente avant d'écrire : la lecture survit à l'écran, une déconnexion a pu tout effacer (#243).
+            ensureNotPurged(marker)
             snapshot = received
             settleSelection(asked)
             hasSnapshot = true
+            snapshotsRead++
+            sessionRefused = false
             text?.let {
                 cache.edit().putString(id, it).apply()
                 images?.reconcile(id)
@@ -272,17 +298,50 @@ internal class MenusState(
             val steps = entries.mapValues { (_, entry) -> RecipeView(entry).steps }
             stoppedTimers += progress.prune(revisions.keys, revisions, steps)
             refreshCooked()
+            ensureNotPurged(marker)
             scheduleIfChanged()
             offline = false
             if (error == UNAVAILABLE) error = null
         } catch (e: CancellationException) {
             throw e
+        } catch (_: MenusPurged) {
+            // Rien à dire : la session suivante lira ses propres menus.
+        } catch (_: RemoteError.Unauthorized) {
+            sessionRefused = true
+            markOffline()
         } catch (_: RemoteError.Network) {
             showStoredAccount()
             markOffline()
         } catch (_: Exception) {
             markOffline()
         }
+    }
+
+    /** Témoin en cours, posé au besoin : une réponse partie avant une purge ne le retrouve plus, comme sur iOS. */
+    private fun purgeMarker(): String =
+        cache.getString(PURGE_MARKER, null)
+            ?: UUID.randomUUID().toString().also { cache.edit().putString(PURGE_MARKER, it).apply() }
+
+    private fun ensureNotPurged(marker: String) {
+        if (cache.getString(PURGE_MARKER, null) != marker) throw MenusPurged()
+    }
+
+    /**
+     * Relit les menus en attendant [limit] au plus ; vrai si le serveur a répondu à temps. Sinon l'instantané gardé sur
+     * l'appareil est montré, et la lecture continue dans [scope] (#243).
+     */
+    suspend fun reloadWithin(
+        limit: Duration,
+        scope: CoroutineScope,
+    ): Boolean {
+        val before = snapshotsRead
+        sessionRefused = false
+        val reading = scope.launch { reload() }
+        withTimeoutOrNull(limit) { reading.join() }
+        if (snapshotsRead > before) return true
+        // À froid, le compte lui-même peut attendre le réseau : celui de la session gardée suffit à lire le cache.
+        if (accountId.isEmpty()) showStoredAccount()
+        return false
     }
 
     /** Sans réseau, le compte gardé sur l'appareil retrouve ses menus et ses minuteurs (#229). */

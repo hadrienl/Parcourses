@@ -42,6 +42,17 @@ internal fun MenusState.kitchen(
     onOpen = { open(it.id) },
 )
 
+/** Recette d'une notification (#243) posée sur un écran étranger aux menus : courses, liste, compte, invitation. */
+private val AppNavigation.coversAnotherScreen
+    get() =
+        when (current) {
+            is Route.Today, is Route.Menus, is Route.MenuDay, is Route.Recipes -> false
+            else -> true
+        }
+
+private val AppNavigation.backTitle
+    get() = if (current is Route.Shopping) "Retour aux courses" else "Fermer la recette"
+
 /** Recette ouverte en cuisine, par-dessus les onglets. Retirée du calendrier entre-temps : elle se ferme et le dit. */
 @Composable
 internal fun CookingRecipe(
@@ -54,7 +65,20 @@ internal fun CookingRecipe(
     var gone by rememberSaveable { mutableStateOf(false) }
     val entry = id?.let(menus::entryJson)
     if (id != null && entry != null) {
-        val kitchen = menus.kitchen(id, navigation.tab, LocalDate.now()) { navigation.recipe = it }
+        val kitchen =
+            menus
+                .kitchen(id, navigation.tab, LocalDate.now()) { navigation.recipe = it }
+                .copy(stepTarget = navigation.stepTarget, onStepShown = navigation::stepShown)
+                .let {
+                    if (navigation.coversAnotherScreen) {
+                        it.copy(
+                            upNext = null,
+                            backTitle = navigation.backTitle,
+                        )
+                    } else {
+                        it
+                    }
+                }
         val place = rememberSaveable(id, saver = RecipePlace.Saver) { RecipePlace() }
         RecipeDetailSheet(
             entry,

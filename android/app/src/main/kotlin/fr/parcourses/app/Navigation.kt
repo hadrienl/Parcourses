@@ -14,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -129,8 +130,10 @@ fun ParcoursesNavHost(
 
     // Reprise au lancement d'une visite restée ouverte : une fois par processus, jamais sur une recréation. Ensuite,
     // une Live Update qui ne suit pas la visite ouverte (expirée, abandonnée) est retirée.
+    var resumed by remember(container) { mutableStateOf(false) }
     LaunchedEffect(container) {
         navigation.resumeOnLaunch(container.launchResume, coldStart) { container.resumableVisit() }
+        resumed = true
         container.liveUpdates.reconcile()
     }
 
@@ -141,6 +144,15 @@ fun ParcoursesNavHost(
             container.linkedVisit(visitId)?.let { navigation.openLinkedShopping(it) }
         }
     }
+
+    // Notification de recette touchée (#243), après la reprise des courses : la recette se pose par-dessus.
+    RecipeNotificationHost(
+        container.recipeNotifications,
+        navigation,
+        menus,
+        ready = resumed && deletion == AccountDeletionState.Idle && signOut == AccountSignOutState.Idle,
+        sessionLost = accountKind != AccountKind.Email || rootAccount.needsSignIn,
+    )
 
     // Lien d'invitation (#87) : sa carte pour un compte e-mail, connexion d'abord pour un anonyme ou sans session.
     LaunchedEffect(container) {

@@ -880,6 +880,9 @@ class AppContainer(
         pendingPairing.value = null
     }
 
+    /** Notification de recette touchée (#243), en attente d'être ouverte. */
+    internal val recipeNotifications = RecipeNotificationRouter()
+
     /** Jeton d'une invitation ouverte par son lien : en mémoire seulement, jamais écrit sur le disque (#87 §1.3). */
     val pendingInvitation: StateFlow<String?> get() = invitationToken
     private val invitationToken = MutableStateFlow<String?>(null)

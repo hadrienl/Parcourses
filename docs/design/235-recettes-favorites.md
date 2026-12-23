@@ -96,3 +96,9 @@ notification portent, sous `destination` :
 6. Courses en cours (décision du 21/12/2026) : la recette, ou l'alerte, s'ouvre par-dessus le mode courses, sans
    l'arrêter ni changer d'onglet. La fermer ramène aux courses. Elle se ferme d'elle-même si la visite expire ou si la
    liste est retirée.
+7. Étape visée (`stepIndex`, #243) : la recette défile jusqu'à elle, une seule fois, qu'elle vienne de s'ouvrir ou
+   qu'elle soit déjà ouverte sur une autre étape. Seulement si `revision` est celle du plat ; sinon la recette
+   s'ouvre dans sa version actuelle, sans viser d'étape.
+8. Session perdue ou compte quitté (#243) : « Recette indisponible », même si la recette est gardée sur l'appareil. Une
+   relecture refusée par le serveur vaut session perdue.
+9. Notification sans `destination` (version antérieure de l'app) : l'app s'ouvre, sans recette.

@@ -38,6 +38,14 @@ internal class AppNavigation(
     /** Recette ouverte en cuisine, par-dessus l'onglet Menus ou Recettes. La feuille couvre la barre. */
     var recipe by recipe
 
+    /** Étape à montrer dans la recette ouverte par l'alerte d'un minuteur (#243) ; effacée une fois montrée. */
+    var stepTarget by mutableStateOf<RecipeStepTarget?>(null)
+
+    /** [target] a été montrée ; une autre, demandée entre-temps, reste à montrer. */
+    fun stepShown(target: RecipeStepTarget) {
+        if (stepTarget == target) stepTarget = null
+    }
+
     /** Pile de l'onglet Listes : listes, partage, choix du magasin, mode courses. */
     val lists: MutableList<NavKey> get() = stack(AppTab.Lists)
 
@@ -104,6 +112,7 @@ internal class AppNavigation(
     /** Changement de compte : semaine, jour, recherche et recette de l'ancien compte partent ; les listes restent. */
     fun closeMenusRoutes(today: LocalDate) {
         recipe = null
+        stepTarget = null
         stack(AppTab.Menus).restart(menusRoot(today))
         stack(AppTab.Recipes).restart(Route.Recipes())
     }

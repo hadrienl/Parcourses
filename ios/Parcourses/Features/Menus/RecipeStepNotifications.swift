@@ -3,7 +3,8 @@ import UserNotifications
 import os
 
 @MainActor protocol RecipeStepNotifying {
-  func schedule(_ timer: RecipeStepTimer)
+  /// `destination` : recette et étape ouvertes en touchant l'alerte (#243).
+  func schedule(_ timer: RecipeStepTimer, destination: RecipeDestination)
   func cancel(_ ids: [UUID])
   func alertsOff() async -> Bool
 }
@@ -47,7 +48,7 @@ extension UNUserNotificationCenter: RecipeStepCenter {
 
   func alertsOff() async -> Bool { await center.authorizationStatus() == .denied }
 
-  func schedule(_ timer: RecipeStepTimer) {
+  func schedule(_ timer: RecipeStepTimer, destination: RecipeDestination) {
     // Déjà en cours, pendant la demande d'autorisation par exemple : une seule demande par minuteur.
     guard scheduling.insert(timer.id).inserted else { return }
     Task {
@@ -60,6 +61,7 @@ extension UNUserNotificationCenter: RecipeStepCenter {
       content.title = timer.title
       content.body = timer.body
       content.sound = .default
+      content.userInfo = destination.userInfo
       let request = UNNotificationRequest(
         identifier: Self.key(timer.id), content: content,
         trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, remaining), repeats: false))

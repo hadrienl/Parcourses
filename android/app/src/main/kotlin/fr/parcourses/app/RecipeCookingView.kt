@@ -76,7 +76,8 @@ private const val UNDO_MILLIS = 5_000L
 /**
  * Ce que la recette en cuisine reçoit de l'écran qui l'ouvre : plat suivant du calendrier ([upNext]), ouvert par
  * [onOpen] à la place de celui-ci, et libellé du retour. [photosReady] : photos des ingrédients décodées.
- * [place] : défilement gardé à la rotation.
+ * [place] : défilement gardé à la rotation. [stepTarget] : étape visée par une notification (#243), à montrer une fois
+ * puis à oublier par [onStepShown].
  */
 internal data class RecipeKitchen(
     val upNext: MenuEntry? = null,
@@ -85,6 +86,8 @@ internal data class RecipeKitchen(
     val backTitle: String = "Retour au menu",
     val onOpen: (MenuEntry) -> Unit = {},
     val place: RecipePlace? = null,
+    val stepTarget: RecipeStepTarget? = null,
+    val onStepShown: (RecipeStepTarget) -> Unit = {},
 )
 
 /**
@@ -113,6 +116,18 @@ internal fun RecipeCookingView(
     val reducedMotion = Ticket.accessibility.reducedMotion
     val resources = LocalResources.current
     val view = LocalView.current
+    LaunchedEffect(kitchen.stepTarget) {
+        val target = kitchen.stepTarget?.takeIf { it.recipeId == recipe.entryId } ?: return@LaunchedEffect
+        try {
+            target.step(recipe)?.let { step ->
+                listState.bringIntoView(recipe.stepItemIndex(step), reducedMotion)
+                view.announce("Étape ${step + 1} sur ${recipe.steps.size}. ${recipe.steps[step]}")
+            }
+        } finally {
+            // Aussi quand un geste interrompt le défilement : la personne garde la main.
+            kitchen.onStepShown(target)
+        }
+    }
     val toggleStep = { index: Int, fromBar: Boolean ->
         val body = resources.getString(R.string.recipe_timer_notification_body, index + 1, recipe.steps[index])
         val target = cooking.toggleStep(index, body)
