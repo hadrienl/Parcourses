@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Synthétise les sonneries candidates du ticket #308, sans dépendance ni échantillon extérieur.
 
-Usage : python3 design/308/generer_sons.py [dossier]   (défaut : design/308/sons)
+Usage : python3 design/308/generer_sons.py   (écrit dans design/308/sons)
 
 Chaque fichier est une cellule de 4 s, mono, 44,1 kHz, 16 bits. Les résonances qui dépassent la fin sont repliées au
 début : la cellule boucle sans clic. Le hasard est fixé, deux exécutions donnent le même fichier.
@@ -9,7 +9,6 @@ début : la cellule boucle sans clic. Le hasard est fixé, deux exécutions donn
 import math
 import random
 import struct
-import sys
 import wave
 from pathlib import Path
 
@@ -141,7 +140,7 @@ SOUNDS = {
 }
 
 if __name__ == "__main__":
-    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / "sons"
+    folder = Path(__file__).parent / "sons"
     folder.mkdir(parents=True, exist_ok=True)
     for sound, (drive, peak) in SOUNDS.items():
         write(folder / f"{sound.__name__}.wav", sound(), drive, peak)
