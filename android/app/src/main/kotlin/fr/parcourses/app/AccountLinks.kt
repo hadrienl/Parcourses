@@ -8,12 +8,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -60,6 +65,17 @@ internal fun AboutRow(
             Icon(Icons.Outlined.Info, contentDescription = null, tint = Kitchen.colors.accent)
         }
     }
+}
+
+/** « Minuteurs de recette » (#308) : sonnerie et autorisations. */
+@Composable
+internal fun RecipeAlarmSettingsRow() {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val title = stringResource(R.string.recipe_alarm_settings)
+    LinkRow(title, Modifier.testTag(TAG_ALARM_SETTINGS), true, { open = true }) {
+        Icon(Icons.Outlined.Notifications, contentDescription = null, tint = Kitchen.colors.accent)
+    }
+    if (open) RecipeAlarmSettingsDialog { open = false }
 }
 
 /** Ligne touchable de 56 dp au moins : icône, puis libellé. */

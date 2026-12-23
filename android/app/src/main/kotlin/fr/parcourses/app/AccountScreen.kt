@@ -51,7 +51,7 @@ import fr.parcourses.core.designsystem.TicketDimens
  * l'ordre : « Changement de compte inachevé » si un rejeu reste en échec (#129), « Reconnectez-vous » si la session a
  * disparu, adresse, prénom modifiable, note de confidentialité, « Se déconnecter » ([AccountViewModel]), puis « Vos
  * données » (#68, [AccountDeletionViewModel]). Compte anonyme : « Se connecter », absent sans serveur. Pour tous,
- * « Réglages » de l'appareil (#235), puis « À propos » à la fin.
+ * « Réglages » de l'appareil (#235), « Minuteurs de recette » (#308), puis « À propos » à la fin.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,6 +104,7 @@ fun AccountScreen(
                 InfoCard { SignInRow(links.signInEnabled, accountActions.onSignIn) }
             }
             InfoSection(stringResource(R.string.account_settings)) { RecipeFavoriteReminderSetting() }
+            InfoCard { RecipeAlarmSettingsRow() }
             InfoCard { AboutRow(links.aboutNeedsAttention, links.onAbout) }
         }
     }

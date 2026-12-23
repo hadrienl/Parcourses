@@ -5,6 +5,13 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Alarme des minuteurs de recette (#308) : service qui sonne, vibration, processeur éveillé. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Alarme en plein écran, téléphone verrouillé : une option (#308), à déclarer dans la Play Console. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <application
         android:name=".ParcoursesApp"
@@ -25,6 +32,20 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- `systemExempted` : ouvert aux apps qui ont l'accès aux alarmes exactes, pour finir une alarme (#308). -->
+        <service
+            android:name=".RecipeAlarmService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
+
+        <!-- Alarme en plein écran (#308), dans sa propre tâche : la fermer ne montre rien de l'app verrouillée. -->
+        <activity
+            android:name=".RecipeAlarmActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity="" />
 
         <!-- WorkManager démarre à la demande (ParcoursesApp fournit sa configuration et sa fabrique). -->
         <provider

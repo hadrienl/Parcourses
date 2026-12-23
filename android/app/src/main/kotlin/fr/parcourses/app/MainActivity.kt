@@ -137,6 +137,8 @@ class MainActivity : ComponentActivity() {
     private fun offerRecipe(intent: Intent?): Boolean {
         val destination = RecipeDestination.of(intent) ?: return false
         container.recipeNotifications.receive(destination)
+        // Ouvrir la recette depuis l'alarme coupe sa sonnerie (#308).
+        RecipeStepNotifications.timerId(intent)?.let(RecipeStepNotifications(this)::acknowledge)
         intent?.removeExtra(RecipeDestination.KEY)
         return true
     }

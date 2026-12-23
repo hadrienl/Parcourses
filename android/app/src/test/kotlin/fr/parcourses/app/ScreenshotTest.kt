@@ -501,6 +501,62 @@ class ScreenshotTest {
     @Test
     fun accountLarge() = capture("account-200", fontScale = 2f) { Account() }
 
+    // Minuteurs de recette (#308) : réglage de la sonnerie, tout autorisé puis tout refusé, et alarme en plein écran.
+    @Composable
+    private fun AlarmSettings(state: RecipeAlarmSettingsState = RecipeAlarmSettingsState()) =
+        RecipeAlarmSettingsScreen(state, RecipeAlarmSettingsActions())
+
+    @Test
+    fun alarmSettingsLight() = capture("recipe-alarm-settings-light") { AlarmSettings() }
+
+    @Test
+    fun alarmSettingsDark() =
+        capture("recipe-alarm-settings-dark", dark = true) {
+            AlarmSettings(
+                RecipeAlarmSettingsState(
+                    playing = RecipeAlarmSound.Minuterie,
+                    exactAllowed = false,
+                    alertsEnabled = false,
+                    fullScreen = true,
+                    fullScreenAllowed = false,
+                ),
+            )
+        }
+
+    @Test
+    fun alarmSettingsLarge() = capture("recipe-alarm-settings-200", fontScale = 2f) { AlarmSettings() }
+
+    @Composable
+    private fun RingingAlarm(hidesDetails: Boolean = false) {
+        val destination = RecipeDestination("a", null, "m", null, 1, RecipeDestination.STEP_TIMER, 0)
+        val timer =
+            RingingTimer(
+                id = java.util.UUID(0, 1),
+                title = "Lasagnes aux poireaux",
+                body = "Étape 4 terminée · Enfourner 45 min",
+                // 19:30 dans le fuseau de la machine : même image ici et en CI.
+                endsAt =
+                    java.time.LocalDateTime
+                        .of(2026, 12, 22, 19, 30)
+                        .atZone(java.time.ZoneId.systemDefault())
+                        .toInstant(),
+                destination = destination,
+            )
+        RecipeAlarmScreen(listOf(timer), hidesDetails, onStop = {}, onOpen = {})
+    }
+
+    @Test
+    fun alarmLight() = capture("recipe-alarm-light") { RingingAlarm() }
+
+    @Test
+    fun alarmHidden() = capture("recipe-alarm-hidden") { RingingAlarm(hidesDetails = true) }
+
+    @Test
+    fun alarmDark() = capture("recipe-alarm-dark", dark = true) { RingingAlarm() }
+
+    @Test
+    fun alarmLarge() = capture("recipe-alarm-200", fontScale = 2f) { RingingAlarm() }
+
     // Compte anonyme (#233) : connexion et À propos ; session illisible, À propos le dit.
     private val anonymous = AccountLinks(signIn = true, aboutNeedsAttention = true)
 
