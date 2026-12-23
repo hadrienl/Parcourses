@@ -1385,7 +1385,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let texts = NSPredicate(format: "elementType IN %@", [XCUIElement.ElementType.staticText, .button].map(\.rawValue))
     let hidden = { () -> CGFloat? in
       list.descendants(matching: .any).matching(texts).allElementsBoundByIndex.map(\.frame)
-        // 3 pt au plus d'un côté ou de l'autre du bord : l'interligne ou la marge de la ligne, aucune lettre n'est coupée.
+        // 3 pt au plus d'un côté ou de l'autre du bord : l'interligne, au plus le bout d'un accent ou d'un jambage.
         .filter { $0.minY < bar - 3 && $0.maxY > bar + 3 }.map { bar - $0.minY }.max()
     }
     for _ in 0..<3 {
@@ -1429,6 +1429,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       let needed = TextGrowth.height(label, .footnote, width: frame.width)
       print("NOTE FAVORIS \(frame), \(needed) pt au moins")
       XCTAssertGreaterThanOrEqual(frame.height, needed * 0.9, "« \(label) » rogné en AX5")
+      // Case cochée, comme plus bas : l'audit d'iOS 18 y signale aussi « Autoriser » grisé (run 51366402976). La case
+      // seule est cherchée : une fois le bouton atteint, elle peut être sortie de l'écran.
+      let confirm = app.switches["pairingConfirm"]
+      reveal(confirm, in: app)
+      switchOn(confirm)
     } else {
       // Case cochée : « Autoriser » est audité actif. Désactivé, le système le grise, et l'audit d'iOS 18 le signale.
       // Le bouton d'abord : sous le bas de l'écran, il n'existe pas encore, et la case est juste au-dessus de lui.
@@ -1446,7 +1451,13 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       for _ in 0..<3 where form.exists && !isAtTop() { form.swipeDown(velocity: .slow) }
       // Un geste de trop fermerait la feuille : l'audit passerait alors sur l'écran Menus.
       XCTAssertTrue(form.exists && isAtTop(), "haut du formulaire")
-      XCTAssertTrue(note.isHittable, "annonce des favoris hors de l'écran audité")
+      // Entiers à l'écran : l'audit écarte sans bruit ce que le bas de l'écran coupe (règle 7).
+      let bottom = app.windows.firstMatch.frame.maxY
+      XCTAssertTrue(
+        note.isHittable && note.frame.maxY <= bottom, "annonce des favoris hors de l'écran audité")
+      if ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 18 {
+        XCTAssertTrue(approve.exists && approve.frame.maxY <= bottom, "« Autoriser » hors de l'écran audité")
+      }
     }
     clearNavigationBar(in: app)
     audit(app, "agents-approbation\(suffix)", modal: true)
