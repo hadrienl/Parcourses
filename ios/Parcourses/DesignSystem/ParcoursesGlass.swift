@@ -11,7 +11,7 @@ private struct ParcoursesGlass<S: InsettableShape>: ViewModifier {
   @Environment(\.listSurfaceTheme) private var theme
 
   let shape: S
-  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+  @Environment(\.reducesTransparency) private var reduceTransparency
   @Environment(\.colorSchemeContrast) private var contrast
 
   func body(content: Content) -> some View {
@@ -65,7 +65,7 @@ private struct FloatingActionButtonStyle: ButtonStyle {
   let kind: KitchenButtonKind
   let veil: Double
   @Environment(\.isEnabled) private var isEnabled
-  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+  @Environment(\.reducesTransparency) private var reduceTransparency
   @Environment(\.colorSchemeContrast) private var contrast
 
   func makeBody(configuration: Configuration) -> some View {

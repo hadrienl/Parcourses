@@ -11,17 +11,18 @@ extension View {
       self
     #endif
   }
+}
 
-  /// Tests UI : « Réduire la transparence » simulé, à reposer sur le contenu d'une feuille : sur iOS 18, celle-ci ne
-  /// reçoit pas la valeur posée à la racine (run 51297112828). Le vrai réglage du système n'y est pas vérifié.
-  @ViewBuilder func uiTestReducedTransparency() -> some View {
+extension EnvironmentValues {
+  /// « Réduire la transparence », tel que nos vues doivent le lire. En Release, c'est le réglage du système. En Debug,
+  /// `PARCOURSES_TEST_REDUCE_TRANSPARENCY` le simule : sur iOS 18, poser la valeur privée de SwiftUI, même sur le contenu
+  /// d'une feuille, n'a aucun effet mesurable sur ses boutons (run 51366402976). Le vrai réglage du système n'est
+  /// vérifié par aucun test.
+  var reducesTransparency: Bool {
     #if DEBUG
-      transformEnvironment(\._accessibilityReduceTransparency) { value in
-        if ProcessInfo.processInfo.environment["PARCOURSES_TEST_REDUCE_TRANSPARENCY"] != nil { value = true }
-      }
-    #else
-      self
+      if UITestTransparency.isReduced { return true }
     #endif
+    return accessibilityReduceTransparency
   }
 }
 
@@ -33,7 +34,7 @@ extension View {
   ///   plein écran compris. Un test UI ne peut pas changer le réglage du simulateur (`simctl ui` se lance depuis
   ///   le Mac, pas depuis le test).
   /// - `PARCOURSES_TEST_REDUCE_TRANSPARENCY=1` : Réduire la transparence, vu par nos vues
-  ///   (`accessibilityReduceTransparency`). Les barres système gardent leur rendu : aucun trait ni réglage
+  ///   (`reducesTransparency`). Les barres système gardent leur rendu : aucun trait ni réglage
   ///   accessible au test ne les change.
   private struct UITestOverrides: ViewModifier {
     let variables: [String: String]
@@ -52,11 +53,14 @@ extension View {
           if UITestAnimations.areDisabled { transaction.disablesAnimations = true }
         }
         .preferredColorScheme(colorScheme)
-        .uiTestReducedTransparency()
         .background {
           if variables["PARCOURSES_TEST_INCREASE_CONTRAST"] != nil { IncreasedContrast() }
         }
     }
+  }
+
+  private enum UITestTransparency {
+    static let isReduced = ProcessInfo.processInfo.environment["PARCOURSES_TEST_REDUCE_TRANSPARENCY"] != nil
   }
 
   /// Animations coupées pendant les tests UI de la CI sur le dernier iOS (#188). Sur iOS 27, XCUITest attendait parfois
