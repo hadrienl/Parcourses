@@ -247,6 +247,7 @@ jobs:
               -only-testing:ParcoursesUITests/MenusUITests/testTomorrowOpensItsDayView
               -only-testing:ParcoursesUITests/MenusUITests/testWeekNavigationAndCookedBadge
               -only-testing:ParcoursesUITests/MenusUITests/testRecipeBook
+              -only-testing:ParcoursesUITests/AgentBrowserUITests/testTheAgentPageFinishesAfterApproval
               -only-testing:ParcoursesUITests/RecipeChecklistUITests/testStepBarFinishAndUpNext
           - ios: latest
             part: recettes
