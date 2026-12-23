@@ -1417,13 +1417,15 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.staticTexts["pairingClient"].waitForExistence(timeout: 15))
     let note = app.staticTexts["agentsFavoritesNote"]
     reveal(note, in: app)
-    clearNavigationBar(in: app)
     if arguments == Self.ax5 {
-      // En AX5, la note peut dépasser en bas de l'écran, où l'audit l'ignore (règle 7) : elle est mesurée directement.
-      let needed = TextGrowth.height(note.label, .footnote, width: note.frame.width)
-      print("NOTE FAVORIS \(note.frame), \(needed) pt au moins")
-      XCTAssertGreaterThanOrEqual(note.frame.height, needed * 0.9, "« \(note.label) » rogné en AX5")
+      // Mesurée directement, avant de dégager la barre du haut : en AX5, la ligne à dégager est si haute que la note
+      // sort ensuite de l'écran, et l'audit ne la voit plus.
+      let (label, frame) = (note.label, note.frame)
+      let needed = TextGrowth.height(label, .footnote, width: frame.width)
+      print("NOTE FAVORIS \(frame), \(needed) pt au moins")
+      XCTAssertGreaterThanOrEqual(frame.height, needed * 0.9, "« \(label) » rogné en AX5")
     }
+    clearNavigationBar(in: app)
     audit(app, "agents-approbation\(suffix)", modal: true)
   }
 
