@@ -206,18 +206,6 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     capture(app, "agents-connexion-approuvee")
   }
 
-  /// Allume un interrupteur et le vérifie. Sur une machine de CI très lente, l'appui se perdait : la suite approuvait
-  /// sans la case (run 50970598586). Refait une fois, seulement si l'interrupteur est resté éteint.
-  @MainActor
-  private func switchOn(_ element: XCUIElement, line: UInt = #line) {
-    let isOn = NSPredicate(format: "value == %@", "1")
-    for _ in 0..<2 where element.value as? String == "0" {
-      element.switches.firstMatch.tap()
-      _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isOn, object: element)], timeout: 10)
-    }
-    XCTAssertEqual(element.value as? String, "1", "interrupteur allumé", line: line)
-  }
-
   /// Lecture des favoris annoncée, sans interrupteur à part (#320).
   @MainActor
   private func checkFavoritesNote(_ app: XCUIApplication, line: UInt = #line) {

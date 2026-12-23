@@ -204,13 +204,15 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // 1 ter. « Précédente » et « Étape faite » en verre (#318) : « Contrast failed » en clair comme en sombre, au gré de
     //    ce qui passe dessous (anneau de progression, coins autour de la capsule), alors que le libellé est à 12,5:1 en
     //    clair et 10:1 en sombre sur les captures de l'audit (iOS 27.2 local, 22/12/2026). `RecipeUnderControlsUITests`
-    //    mesure le contraste réel des deux libellés à chaque arrêt du défilement, 4,5:1 au moins. Bornée à ces boutons,
-    //    à ce type et au verre : pleins en Contraste augmenté, ils restent audités, comme sur iOS 18.
+    //    mesure le contraste réel des deux libellés à chaque arrêt du défilement, 4,5:1 au moins. Même signalement sur
+    //    iOS 18, où ils sont en matériau : « Étape faite », à la taille par défaut (run 51297112828), alors que son
+    //    libellé y est mesuré à 14,3:1 en clair et 12,4:1 en sombre. Bornée à ces boutons, à ce type, et sur iOS 18 à
+    //    la taille par défaut ; pleins en Contraste augmenté, ils restent audités.
     if issue.auditType == .contrast, !screen.recipeWithIncreasedContrast, let id = issue.element?.identifier,
       ["recipe.previousStep", "recipe.stepDone"].contains(id),
-      ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26
+      ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 || !screen.launchedAtLargestSize
     {
-      return .known("1 ter boutons d'étape en verre, mesurés à part")
+      return .known("1 ter boutons d'étape translucides, mesurés à part")
     }
     guard let element = issue.element else {
       // Problèmes sans élément localisé (iOS 18 surtout, qui ne relie pas le nœud SwiftUI à un élément XCUI).
@@ -1382,7 +1384,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let texts = NSPredicate(format: "elementType IN %@", [XCUIElement.ElementType.staticText, .button].map(\.rawValue))
     let hidden = { () -> CGFloat? in
       list.descendants(matching: .any).matching(texts).allElementsBoundByIndex.map(\.frame)
-        .filter { $0.minY < bar && $0.maxY > bar }.map { bar - $0.minY }.max()
+        // Moins d'un point : un arrondi du défilement (0,33 pt, iOS 18, run 51297112828), rien n'est caché.
+        .filter { $0.minY < bar - 1 && $0.maxY > bar }.map { bar - $0.minY }.max()
     }
     for _ in 0..<3 {
       guard let height = hidden() else { return }
@@ -1424,6 +1427,14 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       let needed = TextGrowth.height(label, .footnote, width: frame.width)
       print("NOTE FAVORIS \(frame), \(needed) pt au moins")
       XCTAssertGreaterThanOrEqual(frame.height, needed * 0.9, "« \(label) » rogné en AX5")
+    } else {
+      // Case cochée : « Autoriser » est audité actif. Désactivé, le système le grise, et l'audit d'iOS 18 le signale.
+      // Le bouton d'abord : sous le bas de l'écran, il n'existe pas encore, et la case est juste au-dessus de lui.
+      let approve = app.buttons["pairingApprove"]
+      reveal(approve, in: app)
+      switchOn(app.switches["pairingConfirm"])
+      XCTAssertTrue(approve.isEnabled)
+      XCTAssertTrue(note.isHittable, "annonce des favoris hors de l'écran audité")
     }
     clearNavigationBar(in: app)
     audit(app, "agents-approbation\(suffix)", modal: true)

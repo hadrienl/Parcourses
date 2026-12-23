@@ -187,6 +187,18 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
       .matching(NSPredicate(format: "label == %@ AND value == %@", label, state)).firstMatch
   }
 
+  /// Allume un interrupteur et le vérifie. Sur une machine de CI très lente, l'appui se perdait : la suite approuvait
+  /// sans la case (run 50970598586). Refait une fois, seulement si l'interrupteur est resté éteint.
+  @MainActor
+  func switchOn(_ element: XCUIElement, line: UInt = #line) {
+    let isOn = NSPredicate(format: "value == %@", "1")
+    for _ in 0..<2 where element.value as? String == "0" {
+      element.switches.firstMatch.tap()
+      _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isOn, object: element)], timeout: 10)
+    }
+    XCTAssertEqual(element.value as? String, "1", "interrupteur allumé", line: line)
+  }
+
   /// Fait défiler jusqu'à l'élément : aux grandes tailles de texte, les lignes sortent de l'écran.
   /// `betweenBars` : une ligne de liste doit aussi être entre la barre de navigation et le dock. Leurs marges ne
   /// sont pas des éléments d'accessibilité : XCUI juge « hittable » une ligne qu'elles recouvrent, et l'appui tombe
