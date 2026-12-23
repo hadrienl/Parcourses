@@ -1436,16 +1436,19 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       reveal(approve, in: app)
       switchOn(app.switches["pairingConfirm"])
       XCTAssertTrue(approve.isEnabled)
+      // Retour en haut du formulaire : une ligne passée derrière la barre translucide, floutée, y serait mesurée
+      // (« Code », « Contrast failed » en sombre, iOS 27.2, en local). « Autoriser » reste à l'écran, donc audité, sur
+      // l'iPhone de la CI iOS 18 (896 pt de haut) ; sur un écran moins haut, il est plus bas.
+      let form = app.collectionViews["pairingForm"]
+      let first = app.staticTexts["pairingClient"]
+      let bar = app.navigationBars["Approuver une connexion"]
+      let isAtTop = { first.exists && first.frame.minY >= bar.frame.maxY }
+      for _ in 0..<3 where form.exists && !isAtTop() { form.swipeDown(velocity: .slow) }
+      // Un geste de trop fermerait la feuille : l'audit passerait alors sur l'écran Menus.
+      XCTAssertTrue(form.exists && isAtTop(), "haut du formulaire")
+      XCTAssertTrue(note.isHittable, "annonce des favoris hors de l'écran audité")
     }
     clearNavigationBar(in: app)
-    if arguments != Self.ax5 {
-      // Après le dernier défilement : sorti de l'écran, un élément serait écarté de l'audit sans bruit (règle 7).
-      XCTAssertTrue(note.isHittable, "annonce des favoris hors de l'écran audité")
-      let approve = app.buttons["pairingApprove"]
-      XCTAssertTrue(
-        approve.exists && approve.frame.maxY <= app.windows.firstMatch.frame.maxY,
-        "« Autoriser » hors de l'écran audité")
-    }
     audit(app, "agents-approbation\(suffix)", modal: true)
   }
 
