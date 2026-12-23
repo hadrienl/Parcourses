@@ -138,27 +138,42 @@ struct AgentConnectionTests {
   @Test func theAgentIsConnectedOnlyOnceTheReturnIsDelivered() async {
     let model = await ready([
       .success(#"{"state":"approved"}"#), .success(#"{"state":"approved"}"#), .failure(.network),
-      .success(#"{"state":"delivered"}"#),
+      .success(#"{"error":"rate_limited"}"#), .success(#"{"state":"delivered"}"#),
     ])
     await model.decide(approve: true)
     #expect(model.delivery == .waiting)
-    #expect(!model.approvedText.contains("est connecté"))
+    #expect(!model.approvedText.contains("Claude est connecté"))
     await model.followDelivery(every: .zero)
     #expect(model.delivery == .delivered)
     #expect(model.approvedText == "Claude est connecté.")
   }
 
   @Test(arguments: [
-    (#"{"state":"expired"}"#, PairingModel.Delivery.unfinished), (#"{"state":"failed"}"#, .unfinished),
-    // Serveur d'avant cette lecture, ou demande déjà balayée : rien n'est affirmé.
-    (#"{"error":"invalid_request"}"#, .unknown), (#"{"error":"not_found"}"#, .unknown),
+    (#"{"error":"not_found"}"#, PairingModel.Delivery.unconfirmed),
+    // Serveur d'avant cette lecture : l'accord est enregistré, rien de plus.
+    (#"{"error":"invalid_request"}"#, .waiting),
   ])
-  func aReturnNeverDeliveredIsNotShownAsConnected(answer: String, delivery: PairingModel.Delivery) async {
+  func aReturnNotSeenIsNeitherConnectedNorFailed(answer: String, delivery: PairingModel.Delivery) async {
     let model = await ready([.success(#"{"state":"approved"}"#), .success(answer)])
     await model.decide(approve: true)
     await model.followDelivery(every: .zero)
     #expect(model.delivery == delivery)
-    #expect(!model.approvedText.contains("est connecté"))
+    #expect(!model.approvedText.contains("Claude est connecté"))
+    #expect(model.approvedText.hasPrefix("Accord enregistré"))
+  }
+
+  /// Échéance de la demande passée, toujours sans « remis » : lecture arrêtée, rien n'est affirmé.
+  @Test func theDeadlineEndsTheWait() async {
+    let model = PairingModel(secret: PairingSecret(claimSecret: nil, code: "7K3M9QXZ")) { body in
+      String(decoding: body, as: UTF8.self).contains(#""claim""#)
+        ? Data(
+          #"{"attempt_id":"a","client_name":"Claude","redirect_host":"claude.ai","scope":"","already_consented":false,"grants":[],"expires_in":0}"#
+            .utf8) : Data(#"{"state":"approved"}"#.utf8)
+    }
+    await model.claim(calendars: [])
+    await model.decide(approve: true)
+    await model.followDelivery(every: .zero)
+    #expect(model.delivery == .unconfirmed)
   }
 
   @Test func aDeniedRequestHasNothingToFollow() async {

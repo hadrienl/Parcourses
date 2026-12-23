@@ -214,9 +214,9 @@
         let state = request?["decision"] as? String == "deny" ? "denied" : "approved"
         return try JSONSerialization.data(withJSONObject: ["state": state, "client_id": "test-agent"])
       case "status":
-        // Retour jamais remis si `PARCOURSES_TEST_PAIRING_STATUS=expired` (#335).
-        let state = ProcessInfo.processInfo.environment["PARCOURSES_TEST_PAIRING_STATUS"] ?? "delivered"
-        return try JSONSerialization.data(withJSONObject: ["state": state])
+        // Remise jamais confirmée si `PARCOURSES_TEST_PAIRING_LOST` est posée (#335).
+        let isLost = ProcessInfo.processInfo.environment["PARCOURSES_TEST_PAIRING_LOST"] != nil
+        return try JSONSerialization.data(withJSONObject: isLost ? ["error": "not_found"] : ["state": "delivered"])
       default:
         return try JSONSerialization.data(withJSONObject: ["ok": true])
       }
