@@ -109,6 +109,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   let secret: PairingSecret
   private(set) var phase = Phase.loading
   private(set) var delivery = Delivery.waiting
+  private var isFollowing = false
   private(set) var info: PairingRequestInfo?
   private(set) var busy = false
   private(set) var message: String?
@@ -127,8 +128,8 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     self.send = send
   }
 
-  /// Décision à prendre : la feuille ne se ferme pas pour une notification.
-  var needsAttention: Bool { phase == .loading || phase == .ready }
+  /// Décision à prendre, ou retour en cours de remise : la feuille ne se ferme pas pour une notification.
+  var needsAttention: Bool { phase == .loading || phase == .ready || isFollowing }
 
   func claim(calendars: [MenuCalendar]) async {
     phase = .loading
@@ -201,6 +202,8 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   /// Suit la remise du retour après un accord, jusqu'à l'échéance de la demande.
   func followDelivery(every interval: Duration = .seconds(2)) async {
     guard phase == .approved, delivery == .waiting, let info else { return }
+    isFollowing = true
+    defer { isFollowing = false }
     while !Task.isCancelled {
       do {
         let data = try await call(["action": "status", "attempt_id": info.attemptId])
@@ -238,11 +241,15 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     }
   }
 
-  /// Avant un changement de compte sur place : la demande redevient disponible, puis se relit.
-  func reset() async {
-    await release()
-    info = nil
+  /// Avant un changement de compte sur place : la demande redevient disponible, puis se relit. L'écran quitte la décision
+  /// avant l'appel : ni second changement ni accord pendant qu'il attend. Faux si une décision est en cours.
+  func reset() async -> Bool {
+    guard let info, phase == .ready, !busy else { return false }
     phase = .loading
+    self.info = nil
+    confirmed = false
+    _ = try? await call(["action": "release", "attempt_id": info.attemptId])
+    return true
   }
 
   /// Feuille fermée sans décision : la demande redevient disponible.
@@ -349,7 +356,7 @@ struct PairingView: View {
       switchAccount()
       return
     }
-    await model.reset()
+    guard await model.reset() else { return }
     isSwitching = true
     signIn = account?.makeLink()
     if signIn == nil { resumeAfterSwitch() }
@@ -384,6 +391,7 @@ struct PairingView: View {
           .accessibilityElement(children: .combine)
         }
         Button("Changer de compte") { Task { await changeAccount() } }
+          .disabled(model.busy)
           .accessibilityIdentifier("pairingSwitchAccount")
       }
       Section {

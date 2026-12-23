@@ -176,6 +176,16 @@ struct AgentConnectionTests {
     #expect(model.delivery == .unconfirmed)
   }
 
+  /// Changement de compte sur place : la demande est rendue, la confirmation se redonne, et rien ne se décide entre-temps.
+  @Test func changingAccountReturnsTheRequest() async {
+    let model = await ready([.success(#"{"ok":true}"#)])
+    model.confirmed = true
+    #expect(await model.reset())
+    #expect(model.phase == .loading)
+    #expect(!model.confirmed)
+    #expect(await !model.reset())
+  }
+
   @Test func aDeniedRequestHasNothingToFollow() async {
     let model = await ready([.success(#"{"state":"denied"}"#)])
     await model.decide(approve: false)

@@ -67,10 +67,28 @@ nonisolated final class AgentBrowserUITests: ParcoursesUITestCase {
     finish(in: app)
   }
 
+  /// Sans session ou demande expirée : le message s'affiche par-dessus le navigateur, qui reste ouvert.
+  @MainActor
+  func testARefusedRequestKeepsTheBrowserOpen() throws {
+    for (code, identifier) in [("account_required", "pairingSignIn"), ("not_found", "pairingResult")] {
+      let page = try AgentPage()
+      defer { page.stop() }
+      let app = openApproval(page, settings: ["PARCOURSES_TEST_PAIRING_REFUSAL": code], shows: identifier)
+      app.navigationBars["Approuver une connexion"].buttons["Fermer"].tap()
+      let link = app.webViews.links["Ouvrir dans Parcourses"]
+      XCTAssertTrue(link.waitForExistence(timeout: 15), code)
+      expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: link)
+      waitForExpectations(timeout: 10)
+      app.terminate()
+    }
+  }
+
   // MARK: - Étapes
 
   @MainActor
-  private func openApproval(_ page: AgentPage, settings: [String: String] = [:]) -> XCUIApplication {
+  private func openApproval(
+    _ page: AgentPage, settings: [String: String] = [:], shows identifier: String = "pairingClient"
+  ) -> XCUIApplication {
     let app = launch(
       reset: true,
       settings: [
@@ -91,18 +109,19 @@ nonisolated final class AgentBrowserUITests: ParcoursesUITestCase {
     let link = app.webViews.links["Ouvrir dans Parcourses"]
     XCTAssertTrue(link.waitForExistence(timeout: 30), "page de l'agent chargée")
     link.tap()
-    confirmOpening(in: app)
-    XCTAssertTrue(app.staticTexts["pairingClient"].waitForExistence(timeout: 15), "approbation affichée")
+    let shown = app.descendants(matching: .any)[identifier].firstMatch
+    confirmOpening(in: app, until: shown)
+    XCTAssertTrue(shown.waitForExistence(timeout: 15), "approbation affichée")
     return app
   }
 
   /// Le système peut demander « Ouvrir dans Parcourses ? », dans l'app ou au-dessus d'elle selon la version.
   @MainActor
-  private func confirmOpening(in app: XCUIApplication) {
+  private func confirmOpening(in app: XCUIApplication, until shown: XCUIElement) {
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     let labels = NSPredicate(format: "label IN %@", ["Ouvrir", "Open"])
     let deadline = Date.now.addingTimeInterval(10)
-    while Date.now < deadline, !app.staticTexts["pairingClient"].exists {
+    while Date.now < deadline, !shown.exists {
       for host in [app, springboard] {
         let confirm = host.buttons.matching(labels).firstMatch
         if confirm.exists {

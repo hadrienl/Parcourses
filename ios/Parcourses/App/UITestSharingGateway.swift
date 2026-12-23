@@ -206,6 +206,10 @@
       let request = try JSONSerialization.jsonObject(with: body) as? [String: Any]
       switch request?["action"] as? String {
       case "claim":
+        // Prise en charge refusée avec ce code (#335) : `account_required`, `not_found`.
+        if let code = ProcessInfo.processInfo.environment["PARCOURSES_TEST_PAIRING_REFUSAL"] {
+          return try JSONSerialization.data(withJSONObject: ["error": code])
+        }
         return try JSONSerialization.data(withJSONObject: [
           "attempt_id": "11111111-1111-4111-8111-111111111111", "client_name": "Claude",
           "redirect_host": "claude.ai", "scope": "email", "already_consented": false, "grants": [],
