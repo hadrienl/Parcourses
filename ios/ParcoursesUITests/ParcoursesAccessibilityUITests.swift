@@ -207,10 +207,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     //    mesure le contraste réel des deux libellés à chaque arrêt du défilement, 4,5:1 au moins. Même signalement sur
     //    iOS 18, où ils sont en matériau : « Étape faite », à la taille par défaut (run 51297112828), alors que son
     //    libellé y est mesuré à 14,3:1 en clair et 12,4:1 en sombre. Bornée à ces boutons, à ce type, et sur iOS 18 à
-    //    la taille par défaut ; pleins en Contraste augmenté, ils restent audités.
+    //    « Étape faite », à la taille par défaut ; pleins en Contraste augmenté, ils restent audités.
     if issue.auditType == .contrast, !screen.recipeWithIncreasedContrast, let id = issue.element?.identifier,
-      ["recipe.previousStep", "recipe.stepDone"].contains(id),
-      ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 || !screen.launchedAtLargestSize
+      ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26
+        ? ["recipe.previousStep", "recipe.stepDone"].contains(id)
+        : id == "recipe.stepDone" && !screen.launchedAtLargestSize
     {
       return .known("1 ter boutons d'étape translucides, mesurés à part")
     }
@@ -1384,14 +1385,14 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let texts = NSPredicate(format: "elementType IN %@", [XCUIElement.ElementType.staticText, .button].map(\.rawValue))
     let hidden = { () -> CGFloat? in
       list.descendants(matching: .any).matching(texts).allElementsBoundByIndex.map(\.frame)
-        // Moins d'un point : un arrondi du défilement (0,33 pt, iOS 18, run 51297112828), rien n'est caché.
+        // Moins d'un point (0,33 pt restant sur iOS 18, run 51297112828) : rien n'est caché.
         .filter { $0.minY < bar - 1 && $0.maxY > bar }.map { bar - $0.minY }.max()
     }
     for _ in 0..<3 {
       guard let height = hidden() else { return }
-      // 12 pt de plus : le début du glissé ne fait pas défiler la liste.
+      // 24 pt de plus, comme dans `auditRecipe` : le début du glissé ne fait pas défiler la liste.
       let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-      let to = from.withOffset(CGVector(dx: 0, dy: height + 12))
+      let to = from.withOffset(CGVector(dx: 0, dy: height + 24))
       from.press(forDuration: 0, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
     }
     XCTAssertNil(hidden(), "ligne encore coupée par la barre de navigation", file: file, line: line)
@@ -1434,9 +1435,16 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       reveal(approve, in: app)
       switchOn(app.switches["pairingConfirm"])
       XCTAssertTrue(approve.isEnabled)
-      XCTAssertTrue(note.isHittable, "annonce des favoris hors de l'écran audité")
     }
     clearNavigationBar(in: app)
+    if arguments != Self.ax5 {
+      // Après le dernier défilement : sorti de l'écran, un élément serait écarté de l'audit sans bruit (règle 7).
+      XCTAssertTrue(note.isHittable, "annonce des favoris hors de l'écran audité")
+      let approve = app.buttons["pairingApprove"]
+      XCTAssertTrue(
+        approve.exists && approve.frame.maxY <= app.windows.firstMatch.frame.maxY,
+        "« Autoriser » hors de l'écran audité")
+    }
     audit(app, "agents-approbation\(suffix)", modal: true)
   }
 

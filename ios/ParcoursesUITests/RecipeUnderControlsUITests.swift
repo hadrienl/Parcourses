@@ -7,7 +7,8 @@ nonisolated final class RecipeUnderControlsUITests: ParcoursesUITestCase {
 
   /// Écart de couleur au-delà duquel la liste se voit sous un bouton. Le matériau d'iOS 18, sous son voile, laisse moins
   /// passer que le verre : 6,5 à 16,5 mesurés (run 51297112828). Le même matériau sur un fond opaque, défaut d'origine de
-  /// #318, donne 0. Un bouton plein, qui donne 0 aussi, doit rester sous `solid`.
+  /// #318, donne 0 (matériau forcé sur iOS 27.2, en local, 23/12/2026). Un bouton plein, qui donne 0 aussi, doit rester
+  /// sous `solid`.
   private static let seeThrough = hasGlass ? 10.0 : 4.0
   private static let solid = 3.0
 

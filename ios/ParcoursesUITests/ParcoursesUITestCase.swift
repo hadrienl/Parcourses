@@ -190,13 +190,13 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
   /// Allume un interrupteur et le vérifie. Sur une machine de CI très lente, l'appui se perdait : la suite approuvait
   /// sans la case (run 50970598586). Refait une fois, seulement si l'interrupteur est resté éteint.
   @MainActor
-  func switchOn(_ element: XCUIElement, line: UInt = #line) {
+  func switchOn(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
     let isOn = NSPredicate(format: "value == %@", "1")
     for _ in 0..<2 where element.value as? String == "0" {
       element.switches.firstMatch.tap()
       _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isOn, object: element)], timeout: 10)
     }
-    XCTAssertEqual(element.value as? String, "1", "interrupteur allumé", line: line)
+    XCTAssertEqual(element.value as? String, "1", "interrupteur allumé", file: file, line: line)
   }
 
   /// Fait défiler jusqu'à l'élément : aux grandes tailles de texte, les lignes sortent de l'écran.
