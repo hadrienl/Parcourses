@@ -25,6 +25,8 @@ data class AccountState(
     val displayName: String? = null,
     /** Compte e-mail sans session valable : « Reconnectez-vous pour synchroniser » (vecteur `009`). */
     val needsSignIn: Boolean = false,
+    /** Session refusée parce que le compte est suspendu ([needsSignIn] aussi) : se reconnecter échouerait (#336). */
+    val suspended: Boolean = false,
 )
 
 /**
@@ -39,6 +41,8 @@ class AccountSession(
     private val kind: AccountKindFlag,
     waitsForSession: Flow<Boolean> = flowOf(false),
     private val purgeFailures: PurgeFailureCounter = PurgeFailureCounter(),
+    /** Compte ouvert suspendu d'après le serveur (`SessionMaintenance.isAccountSuspended`). */
+    private val suspension: StateFlow<Boolean> = MutableStateFlow(false),
 ) : PurgeFailureRecorder by purgeFailures {
     private val profile = MutableStateFlow(Profile())
 
@@ -66,22 +70,25 @@ class AccountSession(
     )
 
     val state: Flow<AccountState> =
-        combine(kind.kind, profile, waitsForSession, ::stateOf)
+        combine(kind.kind, profile, waitsForSession, suspension, ::stateOf)
 
     /** Premier état des écrans, connu sans attendre [state] : un compte connecté n'y passe jamais pour anonyme. */
-    val current: AccountState get() = stateOf(kind.kind.value, profile.value, waiting = false)
+    val current: AccountState get() = stateOf(kind.kind.value, profile.value, false, suspension.value)
 
     private fun stateOf(
         current: AccountKind,
         known: Profile,
         waiting: Boolean,
+        banned: Boolean,
     ): AccountState {
         val email = current == AccountKind.Email
+        val suspended = email && banned
         return AccountState(
             kind = current,
             email = known.email.takeIf { email },
             displayName = known.displayName.takeIf { email },
-            needsSignIn = email && waiting,
+            needsSignIn = (email && waiting) || suspended,
+            suspended = suspended,
         )
     }
 

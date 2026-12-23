@@ -41,11 +41,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -103,6 +105,20 @@ data class AccountLinkActions(
     val onRetryMerge: () -> Unit = {},
 )
 
+/** Formulaire de connexion de la page, sans compte e-mail : mêmes étapes que « Se connecter » ([AccountLinkScreen]). */
+internal data class UserConnectionForm(
+    val state: AccountLinkUiState = AccountLinkUiState(),
+    val actions: AccountLinkActions = AccountLinkActions(),
+    val context: SignInContext = SignInContext.SignIn,
+    val invitationLost: Boolean = false,
+    /** Faux tant qu'une déconnexion attend sa purge : se connecter ouvrirait un compte qu'elle effacerait. */
+    val enabled: Boolean = true,
+    /** Une adresse est saisie ou effacée : une notification n'interrompt pas la saisie. */
+    val onTyped: (Boolean) -> Unit = {},
+    val onDone: () -> Unit = {},
+    val onShowLists: () -> Unit = {},
+)
+
 /** Porte une [AccountLink] le temps de l'écran : quitter l'écran avant le code n'a rien changé. */
 class AccountLinkViewModel(
     private val link: AccountLink,
@@ -157,12 +173,11 @@ fun AccountLinkScreen(
     context: SignInContext = SignInContext.SignIn,
     /** Le jeton de l'invitation n'est plus en mémoire : le lien est à rouvrir après la connexion. */
     invitationLost: Boolean = false,
+    /** « Voir mes listes », à la fin d'une connexion à un compte existant. */
+    onShowLists: () -> Unit = onClose,
 ) {
     val colors = Ticket.colors
-    val phase = state.link.phase
-    // La reprise des données ne s'interrompt pas : ni Retour ni ✕ pendant le rapprochement.
-    // Vérification du code et reprise des données : ni Retour ni ✕ (elles iraient au bout quand même).
-    val locked = state.link.busy || phase == AccountLinkPhase.Merging
+    val locked = state.link.isLocked
     BackHandler(enabled = locked) {}
     val scroll = rememberScrollState()
     FloatingBarsScaffold(
@@ -197,14 +212,40 @@ fun AccountLinkScreen(
                     .padding(TicketDimens.spaceM),
                 verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
             ) {
-                when (phase) {
-                    AccountLinkPhase.EnterEmail -> EmailStep(state.link, actions, context, invitationLost)
-                    AccountLinkPhase.EnterCode -> CodeStep(state, actions)
-                    AccountLinkPhase.Merging -> MergingStep(state.link, actions)
-                    AccountLinkPhase.Done -> DoneStep(state.link, onClose)
-                }
+                AccountLinkSteps(
+                    UserConnectionForm(
+                        state,
+                        actions,
+                        context,
+                        invitationLost,
+                        onDone = onClose,
+                        onShowLists = onShowLists,
+                    ),
+                    titled = true,
+                )
             }
         }
+    }
+}
+
+/** Vérification du code et reprise des données : ni Retour ni fermeture (elles iraient au bout quand même). */
+internal val AccountLinkState.isLocked: Boolean get() = busy || phase == AccountLinkPhase.Merging
+
+/**
+ * Étapes de la connexion, dans « Se connecter » ou dans Connexion utilisateur. [titled] : « Se connecter » en titre et
+ * clavier ouvert à l'arrivée ; sinon la page porte déjà son titre, et ce qui suit le formulaire doit rester visible.
+ */
+@Composable
+internal fun AccountLinkSteps(
+    form: UserConnectionForm,
+    titled: Boolean,
+) {
+    val link = form.state.link
+    when (link.phase) {
+        AccountLinkPhase.EnterEmail -> EmailStep(form, titled)
+        AccountLinkPhase.EnterCode -> CodeStep(form.state, form.actions)
+        AccountLinkPhase.Merging -> MergingStep(link, form.actions)
+        AccountLinkPhase.Done -> DoneStep(link, form.onDone, form.onShowLists)
     }
 }
 
@@ -228,9 +269,10 @@ private fun Body(text: String) {
 private fun SignInReason(
     context: SignInContext,
     invitationLost: Boolean,
+    titled: Boolean,
 ) {
     val share = context == SignInContext.Share
-    Title(stringResource(if (share) R.string.link_title_share else R.string.link_title))
+    if (titled) Title(stringResource(if (share) R.string.link_title_share else R.string.link_title))
     Body(stringResource(if (share) R.string.link_body_share else R.string.link_body))
     if (context == SignInContext.Invitation) {
         Row(
@@ -249,27 +291,30 @@ private fun SignInReason(
 
 @Composable
 private fun EmailStep(
-    state: AccountLinkState,
-    actions: AccountLinkActions,
-    context: SignInContext,
-    invitationLost: Boolean,
+    form: UserConnectionForm,
+    titled: Boolean,
 ) {
+    val state = form.state.link
+    val actions = form.actions
     var email by rememberSaveable { mutableStateOf(state.email) }
     var name by rememberSaveable { mutableStateOf("") }
     val emailValid = AccountLink.normalizedEmail(email) != null
     // Prénom facultatif (même règle qu'iOS) : vide, ou valable.
     val nameValid = !state.asksDisplayName || name.isBlank() || AccountLink.cleanedDisplayName(name) != null
-    val canSend = emailValid && nameValid && !state.busy
+    val canSend = emailValid && nameValid && !state.busy && form.enabled
+    val typed = email.isNotBlank()
+    LaunchedEffect(typed) { form.onTyped(typed) }
     val send = {
         if (canSend) actions.onRequestCode(email, name.takeIf { state.asksDisplayName && it.isNotBlank() })
     }
-    SignInReason(context, invitationLost)
+    SignInReason(form.context, form.invitationLost, titled)
     OutlinedTextField(
         value = email,
         onValueChange = {
             email = it
             actions.onEdit()
         },
+        enabled = form.enabled,
         label = { Text(stringResource(R.string.link_email_label)) },
         placeholder = { Text(stringResource(R.string.link_email_placeholder)) },
         singleLine = true,
@@ -285,20 +330,12 @@ private fun EmailStep(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .stepFocus(rememberInitialFocus())
+                .stepFocus(if (titled) rememberInitialFocus() else remember { FocusRequester() })
                 .semantics { contentType = ContentType.EmailAddress }
                 .testTag(TAG_LINK_EMAIL),
     )
     if (state.asksDisplayName) DisplayNameField(name, valid = nameValid, onChange = { name = it }, onSend = send)
-    if (!state.asksDisplayName && state.unsentChanges > 0) {
-        // Avertissement avant de lancer : un autre compte ne reçoit pas les données de celui-ci.
-        Text(
-            stringResource(R.string.link_unsent_warning),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Ticket.colors.ink,
-            modifier = Modifier.testTag(TAG_LINK_UNSENT),
-        )
-    }
+    UnsentWarning(state)
     // Compte e-mail qui se reconnecte (pas de prénom demandé) : une adresse bien formée refusée n'a pas de compte.
     val noAccount = !state.asksDisplayName && emailValid
     state.error?.let { ErrorMessage(requestErrorText(it, noAccount)) }
@@ -309,6 +346,18 @@ private fun EmailStep(
         busy = state.busy,
         onClick = send,
         tag = TAG_LINK_SEND,
+    )
+}
+
+/** Avertissement avant de lancer : un autre compte ne reçoit pas les données de celui-ci. */
+@Composable
+private fun UnsentWarning(state: AccountLinkState) {
+    if (state.asksDisplayName || state.unsentChanges == 0) return
+    Text(
+        stringResource(R.string.link_unsent_warning),
+        style = MaterialTheme.typography.bodyMedium,
+        color = Ticket.colors.ink,
+        modifier = Modifier.testTag(TAG_LINK_UNSENT),
     )
 }
 
@@ -434,6 +483,7 @@ private fun MergingStep(
 private fun DoneStep(
     state: AccountLinkState,
     onClose: () -> Unit,
+    onShowLists: () -> Unit,
 ) {
     val colors = Ticket.colors
     Column(
@@ -478,7 +528,7 @@ private fun DoneStep(
             text = stringResource(if (signedIn != null) R.string.link_welcome_cta else R.string.link_done_cta),
             enabled = true,
             busy = false,
-            onClick = onClose,
+            onClick = if (signedIn != null) onShowLists else onClose,
             tag = TAG_LINK_DONE,
         )
     }

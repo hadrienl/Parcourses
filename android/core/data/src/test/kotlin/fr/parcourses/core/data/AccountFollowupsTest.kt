@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.data.account.AccountDeletionHost
 import fr.parcourses.core.data.account.AccountKindFlag
 import fr.parcourses.core.data.account.AccountSession
+import fr.parcourses.core.data.account.AccountState
 import fr.parcourses.core.data.account.AccountSwitchReplay
 import fr.parcourses.core.data.account.ContinueWithoutAccount
 import fr.parcourses.core.data.account.DeletionGuardedGateway
@@ -20,6 +21,7 @@ import fr.parcourses.core.data.sync.SyncEngine
 import fr.parcourses.core.network.StoredSessionAccount
 import fr.parcourses.core.network.dto.ListItemRow
 import fr.parcourses.core.network.dto.ListRow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -101,6 +103,23 @@ class AccountFollowupsTest : DataTest() {
             // Premier état, sans attendre : un compte e-mail n'y passe pas pour anonyme.
             assertEquals(AccountKind.Email, session.current.kind)
             assertTrue(gateway.callsOf("ensureSession").isEmpty())
+        }
+
+    /** #336 : suspendu, donc à reconnecter ; un compte anonyme n'est jamais dit suspendu. */
+    @Test
+    fun aSuspendedEmailAccountNeedsToSignIn() =
+        runBlocking {
+            val suspension = MutableStateFlow(true)
+            val session = AccountSession(guarded, kind, suspension = suspension)
+            assertEquals(AccountState(AccountKind.Anonymous), session.current)
+            kind.write(AccountKind.Email)
+            for (state in listOf(session.current, session.state.first())) {
+                assertTrue(state.suspended)
+                assertTrue(state.needsSignIn)
+            }
+            suspension.value = false
+            assertFalse(session.state.first().suspended)
+            assertFalse(session.state.first().needsSignIn)
         }
 
     @Test

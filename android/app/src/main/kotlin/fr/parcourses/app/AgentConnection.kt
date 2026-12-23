@@ -1,6 +1,9 @@
 package fr.parcourses.app
 
-/** Agent IA à connecter depuis « Agents autorisés » (#158, lot 1). Mêmes noms sur iOS. */
+import kotlinx.serialization.Serializable
+
+/** Agent IA à connecter depuis « Connexion agents » (#158, lot 1). Mêmes noms sur iOS. */
+@Serializable
 enum class AgentClient(
     val title: String,
     val subtitle: String,
@@ -11,6 +14,13 @@ enum class AgentClient(
     ChatGPT("ChatGPT", "Business, Enterprise ou Edu, sur le web", "agentsConnectChatGPT"),
     Other("Autre agent", "Adresse du serveur MCP", "agentsConnectOther"),
 }
+
+/** Ce que « Connexion agents » ouvre. */
+internal data class AgentsLinks(
+    val onClient: (AgentClient) -> Unit = {},
+    val onCode: () -> Unit = {},
+    val onSignIn: () -> Unit = {},
+)
 
 /**
  * Lien pré-rempli de Claude, construit depuis l'adresse du serveur MCP, et connexions à approuver. Règles et vecteurs

@@ -51,7 +51,6 @@ internal fun MenuDialogs(
         "create" -> MenuCreate(state)
         "share" -> MenuShare(state)
         "period" -> MenuPeriod(state, maxOf(week, today), openList)
-        "agents" -> AgentsDialog(state)
     }
     state.completing?.let { MenuCompletion(state, it, scope) }
 }

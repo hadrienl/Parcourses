@@ -4,43 +4,24 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import fr.parcourses.core.data.account.PurgeFailure
 import fr.parcourses.core.designsystem.Ticket
-import fr.parcourses.core.designsystem.TicketDimens
 
 /**
  * « Nous écrire » (#129) : la messagerie s'ouvre sur `PurgeFailure.supportMailto`, objet seul (« Parcourses : purge
@@ -51,19 +32,24 @@ import fr.parcourses.core.designsystem.TicketDimens
 internal fun openPurgeSupport(
     context: Context,
     failure: PurgeFailure,
+): Boolean = openSupport(context, failure.supportMailto, failure.supportSubject)
+
+/** Messagerie ouverte sur [mailto], [subject] passé aussi à part. Faux si aucune ne s'ouvre. */
+internal fun openSupport(
+    context: Context,
+    mailto: String,
+    subject: String,
 ): Boolean {
-    val intent =
-        Intent(Intent.ACTION_SENDTO, failure.supportMailto.toUri())
-            .putExtra(Intent.EXTRA_SUBJECT, failure.supportSubject)
+    val intent = Intent(Intent.ACTION_SENDTO, mailto.toUri()).putExtra(Intent.EXTRA_SUBJECT, subject)
     return try {
         context.startActivity(intent)
         true
     } catch (_: ActivityNotFoundException) {
-        Log.i(TAG, "Aucune messagerie : ${failure.publicCode}")
+        Log.i(TAG, "Aucune messagerie : $subject")
         false
     } catch (_: SecurityException) {
         // Messagerie dont l'écran n'est pas ouvert aux autres apps : même repli.
-        Log.i(TAG, "Messagerie inaccessible : ${failure.publicCode}")
+        Log.i(TAG, "Messagerie inaccessible : $subject")
         false
     }
 }
@@ -94,57 +80,22 @@ internal fun SwitchBlockedBanner(
     failure: PurgeFailure,
     onRetry: () -> Unit,
 ) {
-    val colors = Ticket.colors
     val context = LocalContext.current
     var noMailApp by rememberSaveable { mutableStateOf(false) }
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = TicketDimens.spaceM)
-                .border(1.dp, colors.paperEdge, RoundedCornerShape(TicketDimens.radius))
-                .padding(TicketDimens.spaceS)
-                .testTag(TAG_SWITCH_BLOCKED),
-        verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
+    AccountBanner(
+        Icons.Outlined.Warning,
+        stringResource(R.string.account_switch_blocked_title),
+        TAG_SWITCH_BLOCKED,
+        stringResource(R.string.account_switch_blocked_body),
     ) {
-        // Titre et texte lus ensemble, annoncés à l'apparition du bandeau.
-        Column(
-            modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-            verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Warning, contentDescription = null, tint = colors.ink)
-                Text(
-                    stringResource(R.string.account_switch_blocked_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.ink,
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .padding(start = TicketDimens.spaceXs)
-                            .semantics { heading() },
-                )
-            }
-            Text(
-                stringResource(R.string.account_switch_blocked_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.ink,
-            )
-        }
         if (noMailApp) PurgeSupportAddress(TAG_SWITCH_BLOCKED_CONTACT_ADDRESS)
-        Button(
-            onClick = onRetry,
-            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-            modifier = Modifier.fillMaxWidth().heightIn(min = TicketDimens.touchMin).testTag(TAG_SWITCH_BLOCKED_RETRY),
-        ) { Text(stringResource(R.string.account_retry)) }
-        OutlinedButton(
+        BannerButton(stringResource(R.string.account_retry), onRetry, TAG_SWITCH_BLOCKED_RETRY)
+        BannerButton(
+            stringResource(R.string.purge_contact),
             onClick = { if (!openPurgeSupport(context, failure)) noMailApp = true },
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = TicketDimens.touchMin)
-                    .testTag(TAG_SWITCH_BLOCKED_CONTACT),
-        ) { Text(stringResource(R.string.purge_contact)) }
+            tag = TAG_SWITCH_BLOCKED_CONTACT,
+            primary = false,
+        )
     }
 }
 

@@ -330,7 +330,13 @@ class AppContainer(
     /** Compte de l'appareil pour les écrans (#87) : type, adresse, prénom, session perdue. */
     val accountSession: AccountSession by lazy {
         // Le compteur lit le vrai drapeau `account.switch` à chaque échec (#129).
-        AccountSession(gateway, accountKind, waitsForSession, PurgeFailureCounter { switchFlag.isPending })
+        AccountSession(
+            gateway,
+            accountKind,
+            waitsForSession,
+            PurgeFailureCounter { switchFlag.isPending },
+            sessionMaintenance?.isAccountSuspended ?: MutableStateFlow(false),
+        )
     }
 
     private val sessionChanges = MutableStateFlow(0)
@@ -606,6 +612,8 @@ class AppContainer(
                 isOnline = { networkMonitor.isOnline },
                 accountKind = { accountKind.kind.value },
                 isSessionStorageStuck = { sessionMaintenance?.isSessionStorageStuck?.value == true },
+                // Compte e-mail seulement : après « Continuer sans compte », le nouveau compte n'est pas suspendu.
+                isAccountSuspended = { accountSession.current.suspended },
             ),
             maintenanceScope,
         )

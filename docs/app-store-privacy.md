@@ -93,7 +93,8 @@ une IA tierce. Ce que fait le code :
   Ni listes, ni partage, ni courses, ni suppression de compte. Le jeton est un JWT Supabase : il porte l'adresse
   e-mail du compte (claim `email`, que le hook ne retire pas), ce que dit la politique. Les droits sont l'intersection du
   consentement et du rôle actuel dans le calendrier, revérifiés à chaque appel (`menus.access`).
-- **Révocation** : « Menus » › « Agents autorisés » › « Révoquer » (iOS `MenusView.swift`, Android `MenusScreen.kt`) :
+- **Révocation** : iOS, « Menus » › « Agents autorisés » › « Révoquer » (`MenusView.swift`) ; Android, « Compte » ›
+  « Connexion agents » › « Révoquer » (#336, `AgentsScreen.kt`) :
   action `agent_revoke`, qui retire le consentement OAuth et toutes les autorisations de cet assistant. La suppression
   du compte les retire aussi (cascade).
 

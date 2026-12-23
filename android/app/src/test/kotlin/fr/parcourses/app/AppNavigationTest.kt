@@ -141,11 +141,11 @@ class AppNavigationTest {
     /** Compte (#226) : par-dessus l'onglet, barre retirée ; À propos s'y pose une fois ; Retour revient à l'onglet. */
     @Test
     fun theAccountOpensOverTheTabAndGoesBackToIt() {
-        navigation.openAbout()
+        navigation.openAccountPage(Route.About)
         assertEquals(Route.Today, navigation.current)
         navigation.select(AppTab.Recipes)
         repeat(2) { navigation.openAccount() }
-        repeat(2) { navigation.openAbout() }
+        repeat(2) { navigation.openAccountPage(Route.About) }
         assertEquals(listOf(Route.Account, Route.About), navigation.overlay)
         assertFalse(navigation.showsTabBar)
         navigation.back()
@@ -193,12 +193,15 @@ class AppNavigationTest {
         assertEquals(listOf("a"), listIds())
 
         navigation.openAccount()
-        navigation.openAbout()
+        navigation.openAccountPage(Route.About)
         navigation.closeAccountRoutes(today)
         assertEquals(listOf("Lists"), names(AppTab.Lists))
-        // L'écran reste affiché sous le voile ; tout repart sur Aujourd'hui à la fin.
+        // L'écran reste affiché sous le voile ; tout repart sur Aujourd'hui à la fin, sous Compte.
         assertEquals(Route.About, navigation.current)
         navigation.reset(today)
+        // Demandé depuis Compte : on y revient, sur Aujourd'hui.
+        assertEquals(listOf(Route.Account), navigation.overlay)
+        navigation.back()
         assertEquals(Route.Today, navigation.current)
     }
 

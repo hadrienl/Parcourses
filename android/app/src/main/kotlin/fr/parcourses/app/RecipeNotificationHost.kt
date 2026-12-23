@@ -39,7 +39,7 @@ internal fun RecipeNotificationHost(
     val lost by rememberUpdatedState(sessionLost)
     var failure by rememberSaveable { mutableStateOf<RecipeNotificationFailure?>(null) }
     // Connexion en cours : la recette attend, son compte va peut-être revenir.
-    val canOpen = ready && navigation.overlay.none { it is Route.SignIn }
+    val canOpen = ready && !navigation.isSigningIn
     LaunchedEffect(pending, canOpen, menus) {
         val destination = pending?.takeIf { canOpen } ?: return@LaunchedEffect
         val wasOpen = navigation.recipe?.let { it == destination.entryId || it == destination.favoriteId } == true

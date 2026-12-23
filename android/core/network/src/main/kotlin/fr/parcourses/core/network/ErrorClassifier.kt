@@ -72,11 +72,10 @@ private fun classifyAuth(error: AuthRestException): RemoteError {
     // Le code GoTrue est gardé : seuls certains prouvent qu'un compte a été supprimé (#68).
     val code = error.errorCode?.value
     if (error.isSessionGone()) return RemoteError.Unauthorized(error, code)
-    // Côté Auth, 401 et 403 signifient une session refusée, jamais une donnée refusée.
+    // Côté Auth, 401 et 403 signifient une session refusée, jamais une donnée refusée. Un compte suspendu répond 400 au
+    // rafraîchissement (#336).
     val status = error.statusCode
-    return if (status == HTTP_UNAUTHORIZED || status == HTTP_FORBIDDEN ||
-        error.errorCode == AuthErrorCode.UserNotFound
-    ) {
+    return if (status == HTTP_UNAUTHORIZED || status == HTTP_FORBIDDEN || error.errorCode in REFUSED_ACCOUNTS) {
         RemoteError.Unauthorized(error, code)
     } else {
         RemoteError.Server(status.toString(), error)
@@ -108,3 +107,6 @@ internal inline fun <T> mapped(block: () -> T): T =
     } catch (e: Throwable) {
         throw e.toRemoteError()
     }
+
+/** Compte supprimé ou suspendu : la session est refusée, quel que soit le statut. */
+private val REFUSED_ACCOUNTS = setOf(AuthErrorCode.UserNotFound, AuthErrorCode.UserBanned)

@@ -162,9 +162,16 @@ data class AccountUiState(
     val switchBlocked: PurgeFailure? = null,
 )
 
+/** Pages de la vue Compte. [server] : faux dans une app construite sans serveur, qui n'a ni compte ni agents. */
+data class AccountLinks(
+    val server: Boolean = true,
+    val onUserConnection: () -> Unit = {},
+    val onAgents: () -> Unit = {},
+    val onRecipeTimers: () -> Unit = {},
+    val onAbout: () -> Unit = {},
+)
+
 data class AccountActions(
-    /** « Se reconnecter », quand la session a disparu. */
-    val onSignIn: () -> Unit = {},
     val onSignOutRequest: () -> Unit = {},
     val onSignOutConfirm: () -> Unit = {},
     val onSignOutDismiss: () -> Unit = {},
@@ -208,7 +215,6 @@ class AccountViewModel(
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, AccountUiState(session?.current ?: AccountState()))
 
-    /** `onSignIn` vient de l'écran : il navigue, et la navigation ne survit pas à une rotation. */
     val actions =
         AccountActions(
             onSignOutRequest = ::requestSignOut,
@@ -375,7 +381,7 @@ private fun NameDialog(
                     onClick = { actions.onSaveName(name) },
                     enabled = valid,
                     modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_ACCOUNT_NAME_SAVE),
-                ) { Text(stringResource(R.string.link_done_cta)) }
+                ) { Text(stringResource(R.string.account_name_save)) }
             },
             dismissButton = {
                 TextButton(onClick = actions.onDismissName, modifier = Modifier.heightIn(min = TicketDimens.touchMin)) {

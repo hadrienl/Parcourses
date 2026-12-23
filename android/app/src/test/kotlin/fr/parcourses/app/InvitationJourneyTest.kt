@@ -116,7 +116,8 @@ class InvitationJourneyTest {
     @Test
     fun aLinkTouchedWhileSigningInKeepsTheCodeStep() {
         rule.onNodeWithTag("lists-account").performClick()
-        rule.onNodeWithTag(TAG_ACCOUNT_SIGN_IN).performClick()
+        rule.onNodeWithTag(TAG_ACCOUNT_USER).performClick()
+        await(TAG_LINK_EMAIL)
         askForACode()
         openLink("t1")
         rule.onNodeWithTag(TAG_CODE_FIELD).assertIsDisplayed()

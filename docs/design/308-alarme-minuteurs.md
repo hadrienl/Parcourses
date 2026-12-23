@@ -116,7 +116,7 @@ Si un son synthétique déçoit, ces enregistrements sont en CC0, licence lue su
 - [kettle whistles as water boils](https://freesound.org/people/mycompasstv/sounds/456996/), mycompasstv
 - [Timer n° 927](https://bigsoundbank.com/timer-s0927.html), Joseph Sardin
 
-**Réglage :** Compte, « Minuteurs de recette », et un lien depuis un minuteur en cours. Une liste à choix unique, avec un bouton d'écoute par son. Le choix reste sur l'appareil. L'écran montre aussi l'état des autorisations.
+**Réglage :** Compte, « Minuteurs de recette » (« Minuteries » sur Android depuis #336), et un lien depuis un minuteur en cours. Une liste à choix unique, avec un bouton d'écoute par son. Le choix reste sur l'appareil. L'écran montre aussi l'état des autorisations.
 
 ## 4. Lots
 

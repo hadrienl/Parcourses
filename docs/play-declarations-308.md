@@ -13,7 +13,7 @@
 Depuis Android 14, Google n'accorde d'office cette autorisation qu'aux apps d'appel ou de réveil. Les autres peuvent la demander à la personne ([Google](https://support.google.com/googleplay/android-developer/answer/13392821)). Parcourses n'est pas un réveil.
 
 - **L'app est-elle éligible à l'accord automatique ?** Répondre **non**.
-- **Usage, texte proposé :** « Parcourses affiche les recettes et lance un minuteur par étape de cuisson. L'utilisateur peut choisir, dans Compte > Minuteurs de recette, que la fin d'un minuteur occupe l'écran verrouillé, avec "Arrêter" et "Ouvrir la recette". L'option est désactivée par défaut. Sans cette autorisation, l'alarme reste une notification. »
+- **Usage, texte proposé :** « Parcourses affiche les recettes et lance un minuteur par étape de cuisson. L'utilisateur peut choisir, dans Compte > Minuteries, que la fin d'un minuteur occupe l'écran verrouillé, avec "Arrêter" et "Ouvrir la recette". L'option est désactivée par défaut. Sans cette autorisation, l'alarme reste une notification. »
 
 L'option est coupée par défaut, et l'app vérifie `canUseFullScreenIntent()` avant chaque alarme.
 

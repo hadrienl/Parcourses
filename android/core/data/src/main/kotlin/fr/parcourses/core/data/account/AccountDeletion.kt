@@ -4,6 +4,7 @@ import android.util.Log
 import fr.parcourses.core.data.sync.AccountKind
 import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
+import fr.parcourses.core.network.USER_BANNED_CODE
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -20,6 +21,12 @@ enum class AccountDeletionError {
 
     /** Le serveur a refusé pour de bon : rien n'a été effacé, la synchronisation a repris. */
     Refused,
+
+    /**
+     * Compte suspendu (#336), découvert après une confirmation qui annonçait aussi le serveur : rien n'a été effacé. La
+     * personne peut effacer l'appareil seul, après une confirmation qui le dit.
+     */
+    Suspended,
 
     /**
      * Le serveur n'a pas confirmé, ou l'appareil n'a pas fini sa purge : le drapeau reste, la synchronisation reste
@@ -41,6 +48,8 @@ sealed interface AccountDeletionOutcome {
      */
     data class DeletedLocally(
         val emailAccount: Boolean,
+        /** Demandé ainsi ([AccountDeletion.run]) : le compte reste sur le serveur jusqu'à une demande écrite. */
+        val deviceOnly: Boolean = false,
     ) : AccountDeletionOutcome
 
     /** « Annuler » : le compte existe toujours, ou rien ne prouve le contraire ; la synchronisation a repris. */
@@ -50,6 +59,8 @@ sealed interface AccountDeletionOutcome {
     data class Failed(
         val error: AccountDeletionError,
         val retrySoon: Boolean = false,
+        /** Seule la purge de l'appareil était demandée : le doute ne porte pas sur le serveur. */
+        val deviceOnly: Boolean = false,
     ) : AccountDeletionOutcome
 }
 
@@ -95,6 +106,9 @@ data class AccountDeletionTiming(
  *
  * Un stockage de session bloqué ([isSessionStorageStuck], #51) compte comme une session absente : l'appareil seul.
  *
+ * Compte e-mail suspendu ou sans session (#336) : la confirmation annonce l'appareil seul ([run], `deviceOnly`), et le
+ * serveur n'est jamais appelé. Une suspension découverte en route n'efface rien ([AccountDeletionError.Suspended]).
+ *
  * Seuls les codes GoTrue de [DELETION_PROOFS] prouvent que le compte n'existe plus. Un refus ou une requête jamais
  * partie n'effacent le drapeau qu'à la **première** tentative ; ensuite, il faut que la vérification trouve le
  * compte. Tout le reste est un doute : le drapeau reste.
@@ -118,6 +132,8 @@ class AccountDeletion(
      * La session ne se relira pas : elle compte comme absente (C3), sans quoi le doute ne se lèverait jamais.
      */
     private val isSessionStorageStuck: () -> Boolean = { false },
+    /** Compte suspendu d'après le serveur : le SDK a pu effacer sa session avant l'appel (#336). */
+    private val isAccountSuspended: () -> Boolean = { false },
 ) {
     /** Une seule suppression à la fois : un double appui, ou la reprise au lancement pendant une demande. */
     private val lock = Mutex()
@@ -125,19 +141,23 @@ class AccountDeletion(
     /** Une suppression a commencé et n'est pas finie (drapeau présent). Lit le disque : hors du fil principal. */
     val isPending: Boolean get() = flag.isPending
 
-    /** Nouvelle demande (après confirmation), ou « Réessayer » si une suppression est déjà en cours. */
-    suspend fun run(): AccountDeletionOutcome =
+    /**
+     * Nouvelle demande (après confirmation), ou « Réessayer » si une suppression est déjà en cours : elle garde alors
+     * sa portée. [deviceOnly] : la confirmation annonçait que le compte reste sur le serveur.
+     */
+    suspend fun run(deviceOnly: Boolean = false): AccountDeletionOutcome =
         lock.withLock {
             if (flag.read() == null) {
                 // Le réseau est exigé (D1) : vérifié avant de toucher à quoi que ce soit.
-                if (gateway != null && !isOnline()) {
+                if (gateway != null && !deviceOnly && !isOnline()) {
                     return@withLock AccountDeletionOutcome.Failed(AccountDeletionError.Offline)
                 }
                 // Le drapeau d'abord (C7) : aucun compte ne doit pouvoir naître pendant qu'on lit la session. Le type
                 // de compte y est noté tout de suite : la purge efface `account.kind`, une reprise le lira ici (#122).
-                val marker = AccountDeletionMarker(AccountDeletionPhase.Requested, null, accountKind = accountKind())
+                val requested = AccountDeletionPhase.Requested
+                val marker = AccountDeletionMarker(requested, null, null, accountKind(), deviceOnly)
                 flag.write(marker)
-                sessionAccount()?.let { id -> flag.write(marker.copy(accountId = id)) }
+                if (!deviceOnly) sessionAccount()?.let { id -> flag.write(marker.copy(accountId = id)) }
             }
             proceed()
         }
@@ -162,7 +182,7 @@ class AccountDeletion(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Annulation interrompue : ${e.javaClass.simpleName}")
-                AccountDeletionOutcome.Failed(AccountDeletionError.Unknown)
+                AccountDeletionOutcome.Failed(AccountDeletionError.Unknown, deviceOnly = marker.deviceOnly)
             }
         }
 
@@ -171,6 +191,7 @@ class AccountDeletion(
         // Build sans serveur : « Annuler » ne relance pas la purge, l'appareil garde ce qui reste.
         val remote = gateway ?: return abandon(AccountDeletionOutcome.Cancelled)
         if (marker.phase == AccountDeletionPhase.ServerDeleted) return finish(AccountDeletionOutcome.Deleted)
+        if (marker.deviceOnly) return abandon(AccountDeletionOutcome.Cancelled)
         val last = marker.lastAttemptAt
         if (last != null && timing.now() - last < timing.cancelAfter) {
             return AccountDeletionOutcome.Failed(AccountDeletionError.Unknown, retrySoon = true)
@@ -180,7 +201,7 @@ class AccountDeletion(
                 deleted()
             }
 
-            ServerState.Exists, ServerState.NoSession -> {
+            ServerState.Exists, ServerState.NoSession, ServerState.Suspended -> {
                 abandon(AccountDeletionOutcome.Cancelled)
             }
 
@@ -200,18 +221,21 @@ class AccountDeletion(
             if (remote == null || marker.phase == AccountDeletionPhase.ServerDeleted) {
                 return finish(AccountDeletionOutcome.Deleted)
             }
+            if (marker.deviceOnly) {
+                val email = marker.accountKind == AccountKind.Email
+                return finish(AccountDeletionOutcome.DeletedLocally(emailAccount = email, deviceOnly = true))
+            }
             return when (deleteOnServer(remote, marker)) {
                 ServerState.Gone -> {
                     deleted()
                 }
 
-                // Pas de session pour atteindre le serveur : l'appareil seul (C3). Le type de compte vient du drapeau ;
-                // écrit avant #122, il n'y est pas, et `account.kind` le donne encore s'il n'a pas été purgé. Il est
-                // alors noté avant la purge, qui efface `account.kind`, pour une nouvelle interruption.
                 ServerState.NoSession -> {
-                    val kind = marker.accountKind ?: accountKind()
-                    flag.read()?.takeIf { it.accountKind == null }?.let { flag.write(it.copy(accountKind = kind)) }
-                    finish(AccountDeletionOutcome.DeletedLocally(emailAccount = kind == AccountKind.Email))
+                    finishWithoutSession(marker)
+                }
+
+                ServerState.Suspended -> {
+                    suspended(marker)
                 }
 
                 ServerState.Refused -> {
@@ -231,9 +255,32 @@ class AccountDeletion(
         } catch (e: Exception) {
             // Base ou stockage indisponibles : le drapeau reste, la suppression reprendra (« Réessayer », lancement).
             Log.w(TAG, "Suppression interrompue : ${e.javaClass.simpleName}")
-            return AccountDeletionOutcome.Failed(AccountDeletionError.Unknown)
+            val deviceOnly = runCatching { flag.read()?.deviceOnly }.getOrNull() == true
+            return AccountDeletionOutcome.Failed(AccountDeletionError.Unknown, deviceOnly = deviceOnly)
         }
     }
+
+    /**
+     * Pas de session pour atteindre le serveur : l'appareil seul (C3). Le type de compte vient du drapeau ; écrit avant
+     * #122, il n'y est pas, et `account.kind` le donne encore s'il n'a pas été purgé. Il est alors noté avant la purge,
+     * qui efface `account.kind`, pour une nouvelle interruption.
+     */
+    private suspend fun finishWithoutSession(marker: AccountDeletionMarker): AccountDeletionOutcome {
+        val kind = marker.accountKind ?: accountKind()
+        flag.read()?.takeIf { it.accountKind == null }?.let { flag.write(it.copy(accountKind = kind)) }
+        return finish(AccountDeletionOutcome.DeletedLocally(emailAccount = kind == AccountKind.Email))
+    }
+
+    /**
+     * Le serveur connaît le compte et refuse sa session : il existe toujours, rien n'a été supprimé. Un compte anonyme
+     * n'a pas d'autre choix à proposer : il suit la règle d'une session absente (C3).
+     */
+    private suspend fun suspended(marker: AccountDeletionMarker): AccountDeletionOutcome =
+        if ((marker.accountKind ?: accountKind()) == AccountKind.Email) {
+            abandon(AccountDeletionOutcome.Failed(AccountDeletionError.Suspended))
+        } else {
+            finishWithoutSession(marker)
+        }
 
     /** Le serveur a supprimé : l'étape est retenue, puis l'appareil est purgé. */
     private suspend fun deleted(): AccountDeletionOutcome {
@@ -260,21 +307,15 @@ class AccountDeletion(
         return outcome
     }
 
-    private enum class ServerState { Gone, Exists, NoSession, Refused, NotSent, Unreachable }
+    private enum class ServerState { Gone, Exists, NoSession, Suspended, Refused, NotSent, Unreachable }
 
     @Suppress("ReturnCount") // Session, envoi, classement : une issue par cas.
     private suspend fun deleteOnServer(
         remote: RemoteGateway,
         marker: AccountDeletionMarker,
     ): ServerState {
-        when (localSession(remote, marker)) {
-            LocalSession.None -> return ServerState.NoSession
-
-            LocalSession.Gone -> return ServerState.Gone
-
-            // Session présente, ou illisible pour l'instant : la RPC dira le reste.
-            LocalSession.Present, LocalSession.Unknown -> Unit
-        }
+        // Session présente, ou illisible pour l'instant : la RPC dira le reste.
+        localSession(remote, marker).conclusion?.let { return it }
         val current = flag.read() ?: marker
         val first = current.lastAttemptAt == null
         // Avant l'envoi : si la réponse se perd ou que le processus meurt, on saura qu'une tentative a eu lieu.
@@ -312,7 +353,16 @@ class AccountDeletion(
             else -> false
         }
 
-    private enum class LocalSession { Present, None, Gone, Unknown }
+    private enum class LocalSession(
+        /** Ce que la session dit à elle seule, sans interroger le serveur ; `null` : il faut le lui demander. */
+        val conclusion: ServerState?,
+    ) {
+        Present(null),
+        None(ServerState.NoSession),
+        Suspended(ServerState.Suspended),
+        Gone(ServerState.Gone),
+        Unknown(null),
+    }
 
     /**
      * Session de l'appareil, comparée au compte du drapeau (C7) : celle d'un autre compte ne peut pas supprimer le
@@ -330,6 +380,7 @@ class AccountDeletion(
             } catch (e: RemoteError.Unauthorized) {
                 return when {
                     e.authCode in DELETION_PROOFS -> LocalSession.Gone
+                    e.isSuspension() -> LocalSession.Suspended
                     e.noLocalSession -> LocalSession.None
                     else -> LocalSession.Unknown
                 }
@@ -354,12 +405,9 @@ class AccountDeletion(
         remote: RemoteGateway,
         marker: AccountDeletionMarker,
     ): ServerState {
-        when (localSession(remote, marker)) {
-            LocalSession.None -> return ServerState.NoSession
-            LocalSession.Gone -> return ServerState.Gone
-            LocalSession.Unknown -> return ServerState.Unreachable
-            LocalSession.Present -> Unit
-        }
+        val session = localSession(remote, marker)
+        session.conclusion?.let { return it }
+        if (session == LocalSession.Unknown) return ServerState.Unreachable
         return try {
             withTimeoutOrNull(timing.timeout) { remote.verifySession(refresh = true) }
                 ?.let { ServerState.Exists }
@@ -367,6 +415,7 @@ class AccountDeletion(
         } catch (e: RemoteError.Unauthorized) {
             when {
                 e.authCode in DELETION_PROOFS -> ServerState.Gone
+                e.isSuspension() -> ServerState.Suspended
                 e.noLocalSession -> ServerState.NoSession
                 else -> ServerState.Unreachable
             }
@@ -375,6 +424,10 @@ class AccountDeletion(
             ServerState.Unreachable
         }
     }
+
+    /** Refus d'un compte suspendu, ou session que le SDK vient d'effacer pour cette raison. */
+    private fun RemoteError.Unauthorized.isSuspension() =
+        authCode == USER_BANNED_CODE || (noLocalSession && isAccountSuspended())
 
     /** Compte visé, pour le drapeau. `null` sans session lisible. */
     private suspend fun sessionAccount(): String? =

@@ -6,6 +6,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -34,7 +36,7 @@ import org.robolectric.shadows.ShadowAlarmManager
 import java.time.Instant
 import java.util.UUID
 
-/** Réglage « Minuteurs de recette » et alarme en plein écran (#308). */
+/** Page « Minuteries » et alarme en plein écran (#308). */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
 class RecipeAlarmSettingsUiTest {
@@ -59,6 +61,26 @@ class RecipeAlarmSettingsUiTest {
         rule.onNodeWithTag("recipe_sound_Verres").performClick()
         assertEquals(listOf(RecipeAlarmSound.Verres), chosen)
         assertEquals(listOf(RecipeAlarmSound.Verres), played)
+    }
+
+    /** Réglage de l'appareil (#235), rangé ici (#336) : actif par défaut, gardé. */
+    @Test
+    fun theRecipeReminderIsSetHere() {
+        val context = RuntimeEnvironment.getApplication()
+        rule.setContent {
+            ParcoursesTheme { RecipeAlarmSettingsScreen(RecipeAlarmSettingsState(), RecipeAlarmSettingsActions()) }
+        }
+        rule.onNodeWithText("Minuteries").assertExists()
+        rule.onNodeWithText("Vaut aussi pour les minuteurs en cours. Sur cet appareil.").assertExists()
+        rule
+            .onNodeWithTag(TAG_REMINDER_SETTING)
+            .performScrollTo()
+            .assertIsOn()
+            .performClick()
+            .assertIsOff()
+        assertFalse(RecipeFavoriteReminders.isEnabled(context))
+        rule.onNodeWithTag(TAG_REMINDER_SETTING).performClick()
+        assertTrue(RecipeFavoriteReminders.isEnabled(context))
     }
 
     @Test

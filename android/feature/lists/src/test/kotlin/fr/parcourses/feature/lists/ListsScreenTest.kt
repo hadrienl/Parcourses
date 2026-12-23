@@ -360,6 +360,27 @@ class ListsScreenTest {
         }
     }
 
+    /** Compte suspendu (#336) : dit dans chaque onglet, sans « Se reconnecter », qui échouerait. */
+    @Test
+    fun aSuspendedAccountIsNotOfferedToReconnect() {
+        var anonymous = 0
+        showAccount {
+            ListsAccountUi(
+                entry = AccountEntry.Account("H"),
+                displayName = "Hadrien",
+                needsSignIn = true,
+                suspended = true,
+                onContinueWithoutAccount = { anonymous++ },
+            )
+        }
+        rule.onNodeWithContentDescription("Compte, Hadrien, action requise").assertExists()
+        rule.onNodeWithText("Ce compte est suspendu : il ne peut pas se connecter pour le moment.").assertExists()
+        rule.onNodeWithTag(TAG_SESSION_RECONNECT).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_SESSION_ANONYMOUS).performClick()
+        rule.onNodeWithTag(TAG_ANONYMOUS_CONFIRM).performClick()
+        assertEquals(1, anonymous)
+    }
+
     @Test
     fun aSignedInAccountKeepsAnAccountButtonThatOpensTheAccountScreen() {
         var accounts = 0

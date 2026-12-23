@@ -3,6 +3,8 @@ package fr.parcourses.app
 import android.content.ClipData
 import android.os.PersistableBundle
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -13,6 +15,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,8 +26,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import fr.parcourses.core.designsystem.TicketDimens
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -55,7 +63,8 @@ internal fun AgentTokenDetail(
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(client.title) }
     var days by remember { mutableStateOf(DEFAULT_DAYS) }
-    var rights by remember {
+    // Page ouverte sans passer par un onglet : les menus n'ont peut-être jamais été lus. Leur arrivée fait le choix.
+    var rights by remember(state.hasSnapshot) {
         mutableStateOf(state.calendars.singleOrNull()?.let { mapOf(it.text("id") to false) } ?: emptyMap())
     }
     var token by remember { mutableStateOf<String?>(null) }
@@ -75,11 +84,7 @@ internal fun AgentTokenDetail(
         if (client == AgentClient.Claude) {
             AgentNote("Déconseillé sur Claude Team ou Enterprise : la clé serait partagée par toute l’organisation.")
         }
-        AgentHeading("Calendriers")
-        if (state.calendars.isEmpty()) Text("Créez d’abord un calendrier.")
-        state.calendars.forEach { calendar ->
-            CalendarRights(calendar, rights) { rights = it }
-        }
+        TokenCalendars(state, rights) { rights = it }
         AgentFavoritesNote()
         TokenDuration(days) { days = it }
         Button(
@@ -89,16 +94,15 @@ internal fun AgentTokenDetail(
                     val result = state.action("token_create", tokenArguments(name, days, rights))
                     if (result == null) {
                         message = "Impossible de créer le jeton. Vérifiez la connexion et les droits, puis réessayez."
+                        // Dit ici, et non dans Menus.
+                        state.error = null
                     } else {
                         completed = true
                         onCreated()
                         token = result.text("token").takeIf { it.startsWith("pcs_") }
-                        if (token ==
-                            null
-                        ) {
+                        if (token == null) {
                             message = "Le jeton a été créé mais n’a pas pu s’afficher : révoquez-le et recommencez."
                         }
-                        state.loadGrants()
                     }
                 }
             },
@@ -108,6 +112,41 @@ internal fun AgentTokenDetail(
     }
     message?.let { AgentNote(it) }
 }
+
+/** Calendriers à autoriser, lus ici : aucun onglet ne l'a peut-être fait avant cette page. */
+@Composable
+private fun TokenCalendars(
+    state: MenusState,
+    rights: Map<String, Boolean>,
+    onChange: (Map<String, Boolean>) -> Unit,
+) {
+    var reading by remember(state) { mutableStateOf(true) }
+    LaunchedEffect(state, reading) {
+        if (reading) {
+            state.reload()
+            reading = false
+        }
+    }
+    AgentHeading("Calendriers")
+    when {
+        state.calendars.isNotEmpty() -> state.calendars.forEach { CalendarRights(it, rights, onChange) }
+        state.hasSnapshot -> Text("Créez d’abord un calendrier.")
+        reading -> AgentNote("Chargement…", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        else -> CalendarsUnread { reading = true }
+    }
+}
+
+/** Calendriers illisibles : ce n'est pas « aucun calendrier ». */
+@Composable
+private fun CalendarsUnread(onRetry: () -> Unit) {
+    AgentNote(
+        "Calendriers indisponibles. Vérifiez la connexion et utilisez un compte e-mail.",
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+    TextButton(onRetry, Modifier.testTag(TAG_AGENTS_CALENDARS_RETRY)) { Text(stringResource(R.string.account_retry)) }
+}
+
+internal const val TAG_AGENTS_CALENDARS_RETRY = "agentsCalendarsRetry"
 
 /**
  * Lecture des favoris par tout agent connecté (#320) : annoncée à la création d'un jeton et à l'approbation d'une
@@ -135,7 +174,10 @@ private fun TokenDuration(
     AgentHeading("Durée")
     listOf(MONTH_DAYS to "30 jours", DEFAULT_DAYS to "90 jours", YEAR_DAYS to "1 an").forEach { (duration, title) ->
         Row(
-            Modifier.selectable(selected = days == duration, role = Role.RadioButton, onClick = { onChange(duration) }),
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = TicketDimens.touchMin)
+                .selectable(selected = days == duration, role = Role.RadioButton, onClick = { onChange(duration) }),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = days == duration, onClick = null)
@@ -152,9 +194,12 @@ private fun CalendarRights(
 ) {
     val id = calendar.text("id")
     Row(
-        Modifier.toggleable(value = id in rights, role = Role.Checkbox, onValueChange = {
-            onChange(if (it) rights + (id to false) else rights - id)
-        }),
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = TicketDimens.touchMin)
+            .toggleable(value = id in rights, role = Role.Checkbox, onValueChange = {
+                onChange(if (it) rights + (id to false) else rights - id)
+            }),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(checked = id in rights, onCheckedChange = null)
@@ -162,9 +207,12 @@ private fun CalendarRights(
     }
     if (id in rights && calendar.text("role") in listOf("owner", "editor")) {
         Row(
-            Modifier.toggleable(value = rights[id] == true, role = Role.Checkbox, onValueChange = {
-                onChange(rights + (id to it))
-            }),
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = TicketDimens.touchMin)
+                .toggleable(value = rights[id] == true, role = Role.Checkbox, onValueChange = {
+                    onChange(rights + (id to it))
+                }),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(checked = rights[id] == true, onCheckedChange = null)
@@ -198,7 +246,6 @@ private fun TokenResult(
     endpoint: String,
     token: String,
 ) {
-    AgentHeading("Jeton créé")
     AgentNote(
         "Ce jeton donne accès à vos menus comme vous l’avez choisi. Ne le partagez pas ; il ne sera plus affiché.",
     )

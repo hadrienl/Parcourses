@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Captures des purges en échec (#129) : l'alerte de la déconnexion au 3ᵉ échec, par-dessus l'écran Compte, et le
+ * Captures des purges en échec (#129) : l'alerte de la déconnexion au 3ᵉ échec, par-dessus Connexion utilisateur, et le
  * bandeau « Changement de compte inachevé ». Tout l'écran est capturé (l'alerte vit dans sa propre fenêtre). Police à
  * 200 % par la configuration (`fontScale`) : une `LocalDensity` ne passerait pas dans la fenêtre de l'alerte. Mêmes
  * tâches que [ScreenshotTest].
@@ -52,7 +52,7 @@ class PurgeFailureScreenshotTest {
 
     @Composable
     private fun ThirdFailure() {
-        AccountScreen(email, AccountActions(), {})
+        UserConnectionScreen(email, AccountActions(), {})
         AccountSignOutOverlay(
             AccountSignOutState.Failed(AccountSignOutError.Unknown),
             onAcknowledge = {},
@@ -63,7 +63,7 @@ class PurgeFailureScreenshotTest {
     @Composable
     private fun SwitchBlocked() {
         val failure = PurgeFailure(PurgeOperation.Switch, PurgeStep.Store)
-        AccountScreen(email.copy(switchBlocked = failure), AccountActions(), {})
+        AccountScreen(email.copy(switchBlocked = failure), AccountLinks(), {})
     }
 
     @Test

@@ -24,8 +24,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Confirmations d'À propos dans l'activité réelle (#226) : un lien reçu recouvre l'écran, et rien ne se rouvre au
- * retour ; une rotation les garde.
+ * Confirmations de la vue Compte et de Connexion utilisateur dans l'activité réelle (#226) : un lien reçu recouvre
+ * l'écran, et rien ne se rouvre au retour ; une rotation les garde.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = InMemoryParcoursesApp::class)
@@ -54,7 +54,7 @@ class AboutLeaveTest {
     private fun openConfirmation() {
         await("lists-account")
         rule.onNodeWithTag("lists-account").performClick()
-        rule.onNodeWithTag(TAG_ACCOUNT_ABOUT).performClick()
+        rule.onNodeWithTag(TAG_ACCOUNT_USER).performClick()
         rule.onNodeWithTag(TAG_ACCOUNT_DELETE).performScrollTo().performClick()
         await(TAG_ACCOUNT_DELETE_CONFIRM)
     }
@@ -68,7 +68,7 @@ class AboutLeaveTest {
             await(TAG_INVITATION_CLOSE)
             rule.onNodeWithTag(TAG_INVITATION_CLOSE).performClick()
 
-            // À propos attendait dessous : il se retrouve dès l'invitation fermée.
+            // La page attendait dessous : elle se retrouve dès l'invitation fermée.
             rule.onNodeWithTag(TAG_ACCOUNT_DELETE).performScrollTo().assertIsDisplayed()
             rule.onNodeWithTag(TAG_ACCOUNT_DELETE_CONFIRM).assertDoesNotExist()
         }
@@ -93,14 +93,13 @@ class AboutLeaveTest {
             scenario.onActivity { activity ->
                 activity.setContent {
                     ParcoursesTheme {
-                        if (navigation.current == Route.About) AboutRoute(container, navigation, stuck)
+                        if (navigation.current == Route.Account) {
+                            AccountRoute(container, navigation, SessionLostActions(), stuck)
+                        }
                     }
                 }
             }
-            rule.runOnIdle {
-                navigation.openAccount()
-                navigation.openAbout()
-            }
+            rule.runOnIdle { navigation.openAccount() }
             rule.onNodeWithTag(TAG_SESSION_RESET).performScrollTo().performClick()
             rule.onNodeWithTag(TAG_SESSION_RESET_CONFIRM).assertIsDisplayed()
 

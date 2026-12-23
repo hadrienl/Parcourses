@@ -1,5 +1,6 @@
 package fr.parcourses.app
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
@@ -25,9 +26,8 @@ internal fun PairingCodeEntry(submit: (PairingSecret) -> Unit) {
         singleLine = true,
         keyboardOptions =
             KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
-        modifier = Modifier.testTag("pairingCodeField"),
+        modifier = Modifier.fillMaxWidth().testTag("pairingCodeField"),
     )
-    AgentNote("Le code est affiché par la page de connexion ouverte par votre agent.")
     Button(
         onClick = { code?.let { submit(PairingSecret(null, it)) } },
         enabled = code != null,

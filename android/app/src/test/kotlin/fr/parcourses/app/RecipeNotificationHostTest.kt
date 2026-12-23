@@ -235,14 +235,14 @@ class RecipeNotificationHostTest {
         }
     }
 
-    /** Dialogue des menus ouvert (jeton d'agent, saisie) : la recette se pose par-dessus, il reste dessous. */
+    /** Dialogue des menus ouvert (partage, saisie) : la recette se pose par-dessus, il reste dessous. */
     @Test
     fun anOpenMenusDialogIsKeptUnderTheRecipe() {
-        show { menus.dialog = "agents" }
+        show { menus.dialog = "share" }
         rule.runOnIdle { router.receive(alert()) }
         awaitStep(STEP)
         rule.runOnIdle {
-            assertEquals("agents", menus.dialog)
+            assertEquals("share", menus.dialog)
             assertEquals(AppTab.Today, navigation.tab)
         }
     }

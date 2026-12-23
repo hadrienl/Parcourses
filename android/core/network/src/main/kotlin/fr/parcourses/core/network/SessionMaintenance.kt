@@ -11,6 +11,9 @@ interface SessionMaintenance {
     /** Le stockage chiffré de la session reste illisible : la synchronisation est arrêtée sans issue automatique. */
     val isSessionStorageStuck: StateFlow<Boolean>
 
+    /** Compte de la session ouverte suspendu (`user_banned`, #336) : se reconnecter échouerait. */
+    val isAccountSuspended: StateFlow<Boolean>
+
     /**
      * Oublie la session de cet appareil quand sa clé reste illisible : clés détruites, session effacée, SDK
      * déconnecté localement, sans appel au serveur. Le dernier compte connu est gardé : au prochain

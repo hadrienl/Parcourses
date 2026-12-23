@@ -91,15 +91,9 @@ fun ParcoursesNavHost(
         derivedStateOf { RecipeStart.startReminders(LocalDateTime.now(), menus.startEntries).isNotEmpty() }
     }
     RecipeStartPermissionPrompt(pending = canAskReminders && pendingReminders)
-    LaunchedEffect(menus.pairingRequested) {
-        menus.pairingRequested?.let {
-            container.offerPairing(it)
-            menus.pairingRequested = null
-        }
-    }
     PairingHost(container, navigation, rootAccount.email)
     CookingRecipe(navigation, menus)
-    // Clé de session illisible : point sur la pastille du compte ; À propos propose de réinitialiser la session (#51).
+    // Clé de session illisible : point sur la pastille du compte ; un bandeau y propose de la réinitialiser (#51).
     val sessionStuckFlow = remember(container) { container.sessionMaintenance?.isSessionStorageStuck ?: NotStuck }
 
     // Purge en échec au moins 3 fois (#129) : l'alerte de la déconnexion propose de libérer de l'espace et d'écrire.
@@ -185,7 +179,10 @@ fun ParcoursesNavHost(
         deletion,
         AccountDeletionOverlayActions(
             onAcknowledge = container.accountDeletion::acknowledge,
-            onRetry = { container.accountDeletion.start() },
+            onRetry = {
+                val failed = deletion as? AccountDeletionState.Failed
+                container.accountDeletion.start(deviceOnly = failed?.deviceOnly == true)
+            },
             onCancel = { container.accountDeletion.cancel() },
         ),
         localOnly = container.isLocalOnly,
@@ -233,6 +230,7 @@ fun ParcoursesNavHost(
                                 Toast.makeText(context, R.string.menu_shopping_generated, Toast.LENGTH_LONG).show()
                             }
                         },
+                        onAgents = { if (navigation.current == key) navigation.present(Route.Agents) },
                     ),
                 )
             }
@@ -247,44 +245,7 @@ fun ParcoursesNavHost(
             entry<Route.Recipes>(clazzContentKey = { it.slot }) {
                 RecipesRoute(menus, signedOut, chrome, onCook = { id -> navigation.recipe = id })
             }
-            entry<Route.About> { AboutRoute(container, navigation, sessionStuckFlow) }
-            entry<Route.Account> {
-                val deletionModel = accountDeletionViewModel(container)
-                val deletionState by deletionModel.state.collectAsState()
-                val accountModel: AccountViewModel =
-                    viewModel(
-                        factory =
-                            viewModelFactory {
-                                initializer {
-                                    AccountViewModel(
-                                        session = container.accountSession.takeIf { container.gateway != null },
-                                        signOut = container.accountSignOut,
-                                        onRetrySwitch = container::retryAccountSwitch,
-                                    )
-                                }
-                            },
-                    )
-                val accountState by accountModel.state.collectAsState()
-                LaunchedEffect(accountModel) { accountModel.refresh() }
-                OnLeave(navigation, Route.Account) {
-                    accountModel.leave()
-                    deletionModel.actions.onDismiss()
-                }
-                AccountScreen(
-                    account = accountState,
-                    accountActions = accountModel.actions.copy(onSignIn = { navigation.signIn(container) }),
-                    onBack = { if (navigation.current == Route.Account) navigation.back() },
-                    links =
-                        AccountLinks(
-                            signIn = container.gateway != null,
-                            signInEnabled = chrome.account.entryEnabled,
-                            aboutNeedsAttention = sessionStuck,
-                            onAbout = navigation::openAbout,
-                        ),
-                    accountDeletion = deletionState,
-                    accountDeletionActions = deletionModel.actions,
-                )
-            }
+            accountEntries(container, navigation, menus, chrome, sessionStuckFlow)
             // Une seule connexion à la fois : sa raison peut changer, son modèle et l'étape du code restent.
             entry<Route.SignIn>(clazzContentKey = { SIGN_IN_ENTRY }) { key ->
                 val link = remember { container.newAccountLink() }
@@ -304,6 +265,7 @@ fun ParcoursesNavHost(
                         context = key.context,
                         // Processus relancé : la route est restaurée, pas le jeton.
                         invitationLost = invitation == null,
+                        onShowLists = { navigation.closeSignIn(container, showsLists = true) },
                     )
                 }
             }
@@ -508,7 +470,7 @@ fun ParcoursesNavHost(
     }
 }
 
-/** « Vos données » (#68) : dans À propos pour un compte anonyme, dans la vue Compte pour un compte e-mail. */
+/** « Vos données » (#68), dans Connexion utilisateur. */
 @Composable
 internal fun accountDeletionViewModel(container: AppContainer): AccountDeletionViewModel =
     viewModel(
@@ -519,6 +481,7 @@ internal fun accountDeletionViewModel(container: AppContainer): AccountDeletionV
                         deletion = container.accountDeletion.state,
                         hasOpenVisit = { container.visits.openVisit() != null },
                         start = container.accountDeletion::start,
+                        isDeviceOnly = { deletesDeviceOnly(container.accountSession.current, container.gateway) },
                         localOnly = container.isLocalOnly,
                     )
                 }
