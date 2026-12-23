@@ -28,12 +28,15 @@ enum class AccountDeletionPhase(
  * [accountKind] : type du compte à supprimer, noté avec le premier drapeau (#122, iOS : `AccountDeletionFlag`). La
  * purge efface `account.kind` avant la fin, et une reprise doit encore savoir quel message donner. `null` : drapeau
  * écrit avant #122, `account.kind` fait foi.
+ *
+ * [deviceOnly] : la confirmation annonçait l'appareil seulement (#336) ; une reprise n'appelle pas non plus le serveur.
  */
 data class AccountDeletionMarker(
     val phase: AccountDeletionPhase,
     val accountId: String?,
     val lastAttemptAt: Instant? = null,
     val accountKind: AccountKind? = null,
+    val deviceOnly: Boolean = false,
 )
 
 /**
@@ -64,7 +67,8 @@ class SharedPreferencesAccountDeletionFlag(
     /**
      * `<phase>:<dernière tentative, ms>:<compte>:<type de compte>`, champs vides pour `null`. Un drapeau écrit avant
      * #122 n'a que trois champs : pas de type de compte. Une version d'avant #122 (retour en arrière) lirait le compte
-     * avec son type, ne le reconnaîtrait pas et ne purgerait que l'appareil.
+     * avec son type, ne le reconnaîtrait pas et ne purgerait que l'appareil. Cinquième champ, écrit seulement pour
+     * l'appareil seul (#336).
      */
     override fun read(): AccountDeletionMarker? {
         val value = prefs.getString(KEY, null) ?: return null
@@ -79,6 +83,7 @@ class SharedPreferencesAccountDeletionFlag(
             lastAttemptAt =
                 if (attempt.isEmpty()) null else Instant.fromEpochMilliseconds(attempt.toLongOrNull() ?: 0L),
             accountKind = kind?.let { AccountKind.fromWireName(it) ?: AccountKind.Email },
+            deviceOnly = fields.getOrNull(DEVICE_ONLY_FIELD) == DEVICE_ONLY,
         )
     }
 
@@ -88,9 +93,9 @@ class SharedPreferencesAccountDeletionFlag(
                 ?.toEpochMilliseconds()
                 ?.toString()
                 .orEmpty()
-        val value =
+        val fields =
             listOf(marker.phase.wireName, attempt, marker.accountId.orEmpty(), marker.accountKind?.wireName.orEmpty())
-                .joinToString(SEPARATOR)
+        val value = (if (marker.deviceOnly) fields + DEVICE_ONLY else fields).joinToString(SEPARATOR)
         check(prefs.edit().putString(KEY, value).commit()) { "Drapeau de suppression non écrit" }
     }
 
@@ -103,7 +108,9 @@ class SharedPreferencesAccountDeletionFlag(
         const val FILE = "account_deletion"
         const val KEY = "account.deletion"
         private const val SEPARATOR = ":"
-        private const val FIELDS = 4
+        private const val FIELDS = 5
+        private const val DEVICE_ONLY_FIELD = 4
+        private const val DEVICE_ONLY = "device"
     }
 }
 

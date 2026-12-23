@@ -33,6 +33,7 @@ import fr.parcourses.core.database.entity.GraphSnapshotEntity
 import fr.parcourses.core.database.entity.ProductEntity
 import fr.parcourses.core.database.entity.StoreEntity
 import fr.parcourses.core.network.RemoteError
+import fr.parcourses.core.network.USER_BANNED_CODE
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -546,6 +547,94 @@ class AccountDeletionTest : DataTest() {
             for (table in personalTables) assertEquals(table, 0L, count(table))
             assertEquals(1, gateway.callsOf("signOutLocally").size)
             assertEquals(0, sessionsWhilePending)
+        }
+
+    private val banned = RemoteError.Unauthorized(authCode = USER_BANNED_CODE)
+
+    /**
+     * #336 : compte suspendu, confirmation « cet appareil seulement ». Le serveur n'est jamais appelé, même hors ligne,
+     * et l'issue dit que le compte y reste.
+     */
+    @Test
+    fun aDeviceOnlyDeletionNeverCallsTheServer() =
+        runBlocking {
+            everythingOnTheDevice()
+            kind.write(AccountKind.Email)
+            online = false
+
+            val outcome = deletion().run(deviceOnly = true)
+
+            assertEquals(AccountDeletionOutcome.DeletedLocally(emailAccount = true, deviceOnly = true), outcome)
+            assertTrue(gateway.callsOf("deleteAccount").isEmpty())
+            assertTrue(gateway.deletedAccounts.isEmpty())
+            assertNull(flag.read())
+            for (table in personalTables) assertEquals(table, 0L, count(table))
+        }
+
+    /** Processus mort pendant la purge : la reprise garde la portée annoncée. */
+    @Test
+    fun aDeviceOnlyDeletionResumesWithoutTheServer() =
+        runBlocking {
+            everythingOnTheDevice()
+            val marker = AccountDeletionMarker(AccountDeletionPhase.Requested, null, null, AccountKind.Email, true)
+            flag.write(marker)
+            assertEquals(
+                AccountDeletionOutcome.DeletedLocally(emailAccount = true, deviceOnly = true),
+                deletion().resumePending(),
+            )
+            assertTrue(gateway.callsOf("deleteAccount").isEmpty())
+        }
+
+    /** Suspension découverte après une confirmation qui annonçait le serveur : rien n'est effacé. */
+    @Test
+    fun aSuspensionFoundOnTheWayErasesNothing() =
+        runBlocking {
+            for (call in listOf("sessionAccountId", "deleteAccount")) {
+                if (call == "sessionAccountId") everythingOnTheDevice()
+                kind.write(AccountKind.Email)
+                gateway.failNext(call, banned, times = if (call == "sessionAccountId") 2 else 1)
+                if (call == "deleteAccount") gateway.failNext("verifySession", banned)
+
+                assertEquals(
+                    call,
+                    AccountDeletionOutcome.Failed(AccountDeletionError.Suspended),
+                    deletion().run(),
+                )
+
+                assertNull(flag.read())
+                assertEquals(1L, count("lists"))
+                assertTrue(gateway.deletedAccounts.isEmpty())
+                assertEquals("resumeSync", host.events.last())
+            }
+        }
+
+    /** Réseau, délai, panne du serveur ou autre refus de session : ni appareil purgé, ni suspension annoncée. */
+    @Test
+    fun aPlainFailureIsNeverTakenForASuspension() =
+        runBlocking {
+            everythingOnTheDevice()
+            kind.write(AccountKind.Email)
+            val failures =
+                listOf(
+                    RemoteError.Network(),
+                    RemoteError.Server("503"),
+                    RemoteError.Server("403"),
+                    RemoteError.Unauthorized(authCode = "bad_jwt"),
+                )
+            for (failure in failures) {
+                gateway.failNext("deleteAccount", failure)
+                gateway.failNext("verifySession", failure)
+
+                assertEquals(
+                    "$failure",
+                    AccountDeletionOutcome.Failed(AccountDeletionError.Unknown),
+                    deletion().run(),
+                )
+
+                assertEquals(1L, count("lists"))
+                assertTrue(gateway.deletedAccounts.isEmpty())
+                flag.clear()
+            }
         }
 
     @Test

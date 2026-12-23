@@ -34,15 +34,21 @@ fun createSupabaseGateway(
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ): SupabaseGateway {
     val store = DataStoreSecureStateStore.create(context, dispatcher)
+    val suspension = AccountSuspension()
     return SupabaseGateway(
-        createSupabaseClient(config, store, okHttpEngine(), dispatcher),
+        createSupabaseClient(config, store, okHttpEngine(suspension), dispatcher),
         store,
         invitationLinks = invitationLinks,
+        isAccountSuspended = suspension.isSuspended,
     )
 }
 
-/** Moteur HTTP de l'app : OkHttp, avec le seul intercepteur qui distingue une requête jamais partie. */
-internal fun okHttpEngine(): HttpClientEngine = OkHttp.create { addInterceptor(NotSentInterceptor) }
+/** Moteur HTTP de l'app : OkHttp, qui distingue une requête jamais partie et, avec [suspension], un compte suspendu. */
+internal fun okHttpEngine(suspension: AccountSuspension? = null): HttpClientEngine =
+    OkHttp.create {
+        addInterceptor(NotSentInterceptor)
+        suspension?.let(::addInterceptor)
+    }
 
 /**
  * La requête n'a pas quitté l'appareil (#68, C4) : elle est marquée avant que supabase-kt ne remplace l'erreur par
