@@ -248,7 +248,7 @@ ESSENTIAL = (
     "ParcoursesTests/Nouvelle/a",
     "ParcoursesUITests/ParcoursesUITests/testListJourneySurvivesRelaunch",
     "ParcoursesUITests/ParcoursesUITests/testShoppingJourney",
-    "ParcoursesUITests/AccountScreenUITests/testAnonymousButtonOpensSignInAndAboutKeepsDeletion",
+    "ParcoursesUITests/AccountScreenUITests/testAnonymousTabOpensSignInAndAboutKeepsDeletion",
     "ParcoursesUITests/AccountScreenUITests/testSignOutFromAccount",
     "ParcoursesUITests/MenusUITests/testWeekNavigationAndCookedBadge",
     "ParcoursesUITests/MenusUITests/testRecipeBook",
