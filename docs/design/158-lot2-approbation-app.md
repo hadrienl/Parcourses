@@ -91,9 +91,10 @@ Constatés sur le serveur OAuth local de Supabase Auth, puis appliqués :
 - L'adresse de retour ne se relit pas après approbation : échec fermé, à relancer depuis l'agent.
 - Secrets de prise en charge et code **dérivés par HMAC** de la demande : pas de `issuance_ciphertext`, un `start` rejoué retrouve les mêmes valeurs.
 - Colonnes : un `attempt_id` remplace `claim_attempt_id` et `decision_request_id` ; pas de `delivered_at` (état `delivered`).
-- Pas de compteur de débit par interrogation de l'état.
+- Pas de compteur de débit pour l'interrogation de l'état par la page (`poll`).
 - La réponse de `claim` ne rend pas le code : l'app affiche celui du lien ou celui saisi.
 - L'app affiche la décision **rendue par le serveur** (`state`), pas celle demandée : après une réponse perdue, la première décision l'emporte.
+- Action `status` (#335), en plus du tableau du §3 : session app + `attempt_id`, rend l'état seul (`oauth_pairing_status`). L'app n'annonce « connecté » qu'à `delivered`. Une seule réponse, `not_found`, pour une tentative inconnue, expirée, rendue ou prise par un autre compte ; 60 lectures par minute et par compte. L'accusé de réception de la page peut se perdre : sans `delivered` à l'échéance, l'app dit qu'elle n'a pas pu confirmer, jamais que la connexion a échoué. `delivered` veut dire « remis à la page, qui part vers l'agent » et suit aussi un refus : l'app ne le lit qu'après un accord. Ancien serveur : `invalid_request`, l'app s'en tient à « Accord enregistré ».
 - La lecture des recettes favorites (#235) ne se choisit pas : tout agent connecté lit les favoris du compte (#320).
 
 - Risque résiduel : l’auteur d’une demande peut envoyer son lien de jumelage à quelqu’un et recevoir le retour dans son propre navigateur, ce que la liaison de session du client empêche d’ordinaire sur la voie web. Seules protections : l’écran de l’app (client, hôte, code, confirmation) et la consigne « Si quelqu’un vous a envoyé ce lien ou ce code, refusez. ».

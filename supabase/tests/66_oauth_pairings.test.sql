@@ -1,6 +1,6 @@
 begin;
 \ir 00_helpers.psql
-select plan(20);
+select plan(34);
 select tests.create_user('pair-owner@example.invalid') as owner \gset
 select tests.create_user('pair-other@example.invalid') as other \gset
 update auth.users set email_confirmed_at=now() where id in (:'owner',:'other');
@@ -46,6 +46,18 @@ select is(public.oauth_pairing_service('poll','{"id":"00000000-0000-4000-8000-00
 select public.oauth_pairing_service('ack','{"id":"00000000-0000-4000-8000-0000000000a1","poll_hash":"aa"}');
 select is((select redirect_ciphertext from menus.oauth_pairings where id='00000000-0000-4000-8000-0000000000a1'),null,'Effacé à l’accusé de réception');
 select ok(menus.favorites_readable(:'owner','00000000-0000-4000-8000-00000000000c'),'Agent approuvé dans l’app : favoris lisibles, sans choix à part (#320)');
+-- État lu par l'app (#335) : le compte qui a pris la demande en charge, l'état seul, une réponse neutre sinon.
+select is(has_function_privilege('authenticated','public.oauth_pairing_status(jsonb)','execute'),false,'État fermé aux comptes');
+select is(has_function_privilege('anon','public.oauth_pairing_status(jsonb)','execute'),false,'État fermé à anon');
+select is(has_function_privilege('menu_agent','public.oauth_pairing_status(jsonb)','execute'),false,'État fermé aux agents');
+select is(public.oauth_pairing_status(:'me'::jsonb||'{"attempt_id":"00000000-0000-4000-8000-0000000000b3"}'),'{"state":"delivered"}'::jsonb,'Retour remis, état seul');
+select is(public.oauth_pairing_status(:'them'::jsonb||'{"attempt_id":"00000000-0000-4000-8000-0000000000b3"}'),'{"error":"not_found"}'::jsonb,'Rien pour un autre compte');
+select is(public.oauth_pairing_status(:'me'::jsonb||'{"attempt_id":"00000000-0000-4000-8000-0000000000bf"}'),'{"error":"not_found"}'::jsonb,'Même réponse pour une tentative inconnue');
+select is(public.oauth_pairing_status(:'me'::jsonb||'{"attempt_id":"00000000-0000-4000-8000-0000000000b1"}'),'{"error":"not_found"}'::jsonb,'Même réponse pour une tentative rendue');
+select is(public.oauth_pairing_status(:'me'::jsonb||'{"attempt_id":"00000000-0000-4000-8000-0000000000b3","session_id":"00000000-0000-4000-8000-000000000002"}')->>'error','account_required','Session d’un autre compte refusée');
+select is(public.oauth_pairing_status('{"attempt_id":"00000000-0000-4000-8000-0000000000b3"}')->>'error','account_required','Sans session');
+update menus.oauth_pairings set expires_at=now()-interval '1 second' where id='00000000-0000-4000-8000-0000000000a1';
+select is(public.oauth_pairing_status(:'me'::jsonb||'{"attempt_id":"00000000-0000-4000-8000-0000000000b3"}'),'{"error":"not_found"}'::jsonb,'Même réponse pour une tentative expirée');
 -- Nouvelle connexion du même agent.
 insert into auth.oauth_authorizations(id,authorization_id,client_id,redirect_uri,scope,state,code_challenge,code_challenge_method,expires_at)
 values(gen_random_uuid(),'auth-test-0002','00000000-0000-4000-8000-00000000000c','http://127.0.0.1:7777/cb','email','s','d','s256',now()+interval '3 minutes');
@@ -54,5 +66,10 @@ select public.oauth_pairing_service('claim',:'me'::jsonb||'{"claim_hash":"b2","a
 select public.oauth_pairing_service('begin',:'me'::jsonb||:'decision'::jsonb||'{"attempt_id":"00000000-0000-4000-8000-0000000000b4"}');
 select public.oauth_pairing_service('finish',:'me'::jsonb||'{"attempt_id":"00000000-0000-4000-8000-0000000000b4","redirect_ciphertext":"x.y"}');
 select ok(menus.favorites_readable(:'owner','00000000-0000-4000-8000-00000000000c'),'Agent reconnecté : favoris toujours lisibles');
+select is(public.oauth_pairing_status(:'me'::jsonb||'{"attempt_id":"00000000-0000-4000-8000-0000000000b4"}'),'{"state":"approved"}'::jsonb,'Accord donné, retour pas encore remis');
+select is((select state from menus.oauth_pairings where id='00000000-0000-4000-8000-0000000000a2'),'approved','Lire l’état ne le change pas');
+select public.oauth_pairing_status(:'me'::jsonb||'{"attempt_id":"00000000-0000-4000-8000-0000000000b4"}') from generate_series(1,54);
+select is(public.oauth_pairing_status(:'me'::jsonb||'{"attempt_id":"00000000-0000-4000-8000-0000000000b4"}')->>'state','approved','60e lecture de la minute acceptée');
+select is(public.oauth_pairing_status(:'me'::jsonb||'{"attempt_id":"00000000-0000-4000-8000-0000000000b4"}')->>'error','rate_limited','61e refusée');
 select * from finish();
 rollback;
