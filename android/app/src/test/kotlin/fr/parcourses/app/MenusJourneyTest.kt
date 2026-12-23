@@ -345,7 +345,7 @@ internal class MenusServer : RemoteGateway by unreachable() {
             "status" -> {
                 val answer = pairingStatuses.first()
                 if (pairingStatuses.size > 1) pairingStatuses = pairingStatuses.drop(1)
-                Json.parseToJsonElement(answer ?: throw IOException("hors ligne")).jsonObject
+                Json.parseToJsonElement(checkNotNull(answer) { "hors ligne" }).jsonObject
             }
 
             else -> {
