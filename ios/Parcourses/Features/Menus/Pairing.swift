@@ -99,10 +99,10 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     case failed(String)
   }
 
-  /// Remise du retour à l'agent, une fois l'accord donné (#335) : « connecté » ne se dit qu'à `delivered`.
+  /// Connexion de l'agent, une fois l'accord donné (#335) : « connecté » ne se dit qu'à `delivered`.
   enum Delivery: Equatable {
     case waiting, delivered
-    /// Échéance passée sans `delivered`. Ce n'est pas un échec : l'accusé de réception de la page peut se perdre.
+    /// Échéance passée sans `delivered`. Ce n'est pas forcément un échec : l'agent peut se connecter plus tard.
     case unconfirmed
   }
 
@@ -128,7 +128,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     self.send = send
   }
 
-  /// Décision à prendre, ou retour en cours de remise : la feuille ne se ferme pas pour une notification.
+  /// Décision à prendre, ou connexion en cours de suivi : la feuille ne se ferme pas pour une notification.
   var needsAttention: Bool { phase == .loading || phase == .ready || isFollowing }
 
   func claim(calendars: [MenuCalendar]) async {
@@ -199,7 +199,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     }
   }
 
-  /// Suit la remise du retour après un accord, jusqu'à l'échéance de la demande.
+  /// Suit la connexion de l'agent après un accord, jusqu'à l'échéance de la demande.
   func followDelivery(every interval: Duration = .seconds(2)) async {
     guard phase == .approved, delivery == .waiting, let info else { return }
     isFollowing = true
@@ -231,7 +231,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     }
   }
 
-  /// Texte d'une connexion approuvée, selon la remise du retour. Mêmes textes sur Android.
+  /// Texte d'une connexion approuvée, selon l'état de la connexion. Mêmes textes sur Android.
   var approvedText: String {
     switch delivery {
     case .waiting: "Accord enregistré. Revenez à l’agent sur l’écran qui a lancé la connexion : il la termine."
