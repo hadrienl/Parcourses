@@ -252,7 +252,6 @@ private fun MenusTopBar(
                             onClick = choose(actions.onShare),
                             enabled = menus.calendar?.isOwner == true,
                         )
-                        DropdownMenuItem({ Text("Agents autorisés") }, onClick = choose(actions.onAgents))
                     }
                 }
             }

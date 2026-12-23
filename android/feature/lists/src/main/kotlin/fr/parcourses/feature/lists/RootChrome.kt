@@ -18,7 +18,10 @@ data class RootChrome(
 internal fun RootChromeBanner(account: ListsAccountUi) {
     if (!account.needsSignIn) return
     var confirming by rememberSaveable { mutableStateOf(false) }
-    SessionLostBanner(onReconnect = account.onSignIn, onAnonymous = { confirming = true })
+    SessionLostBanner(
+        onReconnect = account.onSignIn.takeUnless { account.suspended },
+        onAnonymous = { confirming = true },
+    )
     if (confirming) {
         ContinueWithoutAccountDialog(
             unsentChanges = account.unsentChanges,

@@ -46,6 +46,13 @@ internal class AppNavigation(
         if (stepTarget == target) stepTarget = null
     }
 
+    /** « Connexion utilisateur » porte une adresse saisie, un code ou un rapprochement en cours (#336). */
+    var holdsUserConnection by mutableStateOf(false)
+
+    /** Connexion en cours, dans l'un ou l'autre écran : ni notification ni demande d'agent ne l'interrompt. */
+    val isSigningIn: Boolean
+        get() = overlay.any { it is Route.SignIn || (it is Route.UserConnection && holdsUserConnection) }
+
     /** Pile de l'onglet Listes : listes, partage, choix du magasin, mode courses. */
     val lists: MutableList<NavKey> get() = stack(AppTab.Lists)
 
@@ -127,7 +134,7 @@ internal class AppNavigation(
 /** Semaine affichée à l'ouverture de l'onglet Menus. Un [Route.Menus] neuf : un écran neuf. */
 private fun menusRoot(day: LocalDate) = Route.Menus(HomeSummary.dayString(MenuWeek.start(of = day)))
 
-private fun MutableList<NavKey>.popToRoot() {
+internal fun MutableList<NavKey>.popToRoot() {
     while (size > 1) removeAt(lastIndex)
 }
 

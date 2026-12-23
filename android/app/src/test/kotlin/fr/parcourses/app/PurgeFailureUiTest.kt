@@ -4,13 +4,10 @@ import android.app.Application
 import android.content.Intent
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -18,8 +15,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.dp
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.data.account.AccountSession
@@ -243,7 +238,7 @@ class PurgeFailureUiTest {
     fun theBlockedSignOutAlertPassesTheAccessibilityAudit() {
         showBlockedSignOut()
         assertSignOutAlertAtThreshold()
-        auditAccessibility()
+        rule.auditAccessibility()
     }
 
     @Test
@@ -251,7 +246,7 @@ class PurgeFailureUiTest {
     fun theBlockedSignOutAlertPassesTheAccessibilityAuditAtTheLargestFont() {
         showBlockedSignOut()
         assertSignOutAlertAtThreshold()
-        auditAccessibility()
+        rule.auditAccessibility()
     }
 
     // endregion
@@ -266,7 +261,7 @@ class PurgeFailureUiTest {
         rule.setContent {
             ParcoursesTheme {
                 val state by model.state.collectAsState()
-                AccountScreen(account = state, accountActions = model.actions, onBack = {})
+                AccountScreen(state, AccountLinks(), onBack = {}, onRetrySwitch = model.actions.onRetrySwitch)
             }
         }
     }
@@ -331,7 +326,7 @@ class PurgeFailureUiTest {
     private fun showBlockedSwitch() {
         val failure = PurgeFailure(PurgeOperation.Switch, PurgeStep.Store)
         rule.setContent {
-            ParcoursesTheme { AccountScreen(account = email.copy(switchBlocked = failure), AccountActions(), {}) }
+            ParcoursesTheme { AccountScreen(email.copy(switchBlocked = failure), AccountLinks(), {}) }
         }
     }
 
@@ -354,7 +349,7 @@ class PurgeFailureUiTest {
         rule
             .onNodeWithText(text(R.string.account_switch_blocked_title), substring = true)
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        auditAccessibility()
+        rule.auditAccessibility()
     }
 
     @Test
@@ -363,43 +358,10 @@ class PurgeFailureUiTest {
         showBlockedSwitch()
         rule.onNodeWithTag(TAG_SWITCH_BLOCKED_CONTACT).performScrollTo()
         assertSwitchBanner()
-        auditAccessibility()
+        rule.auditAccessibility()
     }
 
     // endregion
-
-    /**
-     * Audit d'accessibilité : toute cible tactile (zone de toucher, marge minimale de Material comprise) fait au moins
-     * 48 dp de côté et porte un libellé ; aucun texte n'est coupé en hauteur ni abrégé par une ellipse (grandes polices
-     * comprises).
-     */
-    private fun auditAccessibility() {
-        val targets = rule.onAllNodes(hasClickAction()).fetchSemanticsNodes()
-        assertTrue("Aucune cible tactile", targets.isNotEmpty())
-        val minimum = with(rule.density) { MIN_TOUCH_TARGET.toPx() } - TOLERANCE_PX
-        for (node in targets) {
-            val config = node.config
-            val label =
-                config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString() +
-                    config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
-            assertTrue("Cible sans libellé : $config", label.isNotBlank())
-            // Taille de la cible, ou sa zone de toucher si Material l'agrandit (bouton d'icône de 40 dp).
-            val touch = node.touchBoundsInRoot
-            val width = maxOf(node.size.width.toFloat(), touch.width)
-            val height = maxOf(node.size.height.toFloat(), touch.height)
-            assertTrue("Cible trop petite ($width x $height px) : $label", width >= minimum && height >= minimum)
-        }
-        val laidOut = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
-        for (node in rule.onAllNodes(laidOut, useUnmergedTree = true).fetchSemanticsNodes()) {
-            val layouts = mutableListOf<TextLayoutResult>()
-            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-            for (layout in layouts) {
-                val text = layout.layoutInput.text
-                assertFalse("Texte coupé en hauteur : $text", layout.didOverflowHeight)
-                assertTrue("Texte abrégé : $text", (0 until layout.lineCount).none(layout::isLineEllipsized))
-            }
-        }
-    }
 
     /** Passerelle de la déconnexion et du rejeu : session oubliée, nouveau compte, autre compte e-mail stocké. */
     private fun gateway(): RemoteGateway {
@@ -422,7 +384,5 @@ class PurgeFailureUiTest {
 
         /** Police à 200 %, la plus grande des captures du projet (`*-200.png`). */
         const val LARGEST_FONT_SCALE = 2f
-        val MIN_TOUCH_TARGET = 48.dp
-        const val TOLERANCE_PX = 1f
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -53,6 +54,7 @@ import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.TicketDimens
+import fr.parcourses.core.designsystem.isLargeText
 
 /** Ce que l'écran montre ; les autorisations sont relues à chaque retour des réglages du téléphone. */
 internal data class RecipeAlarmSettingsState(
@@ -74,12 +76,23 @@ internal class RecipeAlarmSettingsActions(
     val onBack: () -> Unit = {},
 )
 
+/** « Minuteries » par-dessus la recette en cours (« Changer la sonnerie »), en plein écran. */
+@Composable
+internal fun RecipeAlarmSettingsDialog(onClose: () -> Unit) =
+    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // Ce dialogue cache le bandeau de la racine : « Arrêter » reste à portée.
+        RecipeAlarmSettingsRoute(onClose, showsRinging = true)
+    }
+
 /**
- * « Minuteurs de recette » (#308), en plein écran par-dessus Compte ou la recette en cours. L'écoute s'arrête en
- * quittant l'écran. iOS : `RecipeAlarmSettingsView`.
+ * « Minuteries » (#308, #336) : sonnerie, alarme en plein écran, puis « Rappel après une recette ». L'écoute s'arrête
+ * en quittant l'écran. iOS : `RecipeAlarmSettingsView`.
  */
 @Composable
-internal fun RecipeAlarmSettingsDialog(onClose: () -> Unit) {
+internal fun RecipeAlarmSettingsRoute(
+    onBack: () -> Unit,
+    showsRinging: Boolean = false,
+) {
     val context = LocalContext.current
     val settings = remember(context) { RecipeAlarmSettings(context) }
     val alerts = remember(context) { RecipeStepNotifications(context) }
@@ -131,11 +144,9 @@ internal fun RecipeAlarmSettingsDialog(onClose: () -> Unit) {
             onAllowExact = context::openExactAlarmSettings,
             onAllowAlerts = context::openAlertSettings,
             onAllowFullScreen = context::openFullScreenSettings,
-            onBack = onClose,
+            onBack = onBack,
         )
-    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        RecipeAlarmSettingsScreen(state, actions)
-    }
+    RecipeAlarmSettingsScreen(state, actions, showsRinging)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -143,6 +154,7 @@ internal fun RecipeAlarmSettingsDialog(onClose: () -> Unit) {
 internal fun RecipeAlarmSettingsScreen(
     state: RecipeAlarmSettingsState,
     actions: RecipeAlarmSettingsActions,
+    showsRinging: Boolean = false,
 ) = KitchenTheme {
     val scroll = rememberScrollState()
     FloatingBarsScaffold(
@@ -171,8 +183,7 @@ internal fun RecipeAlarmSettingsScreen(
                 .padding(vertical = TicketDimens.spaceS),
             verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceM),
         ) {
-            // Cet écran cache le bandeau de la racine : « Arrêter » reste à portée.
-            RingingTimersBanner()
+            if (showsRinging) RingingTimersBanner()
             if (!state.exactAllowed) {
                 val text =
                     if (state.alertsEnabled) {
@@ -191,12 +202,16 @@ internal fun RecipeAlarmSettingsScreen(
                     }
                 Notice(R.string.recipe_alarm_alerts_title, text, actions.onAllowAlerts)
             }
-            InfoSection(stringResource(R.string.recipe_alarm_sound)) {
+            InfoSection(
+                stringResource(R.string.recipe_alarm_sound),
+                footer = stringResource(R.string.recipe_alarm_sound_text),
+            ) {
                 Column(Modifier.selectableGroup()) {
                     RecipeAlarmSound.entries.forEach { SoundRow(it, state, actions) }
                 }
             }
             InfoCard { FullScreenRow(state, actions) }
+            InfoCard { RecipeFavoriteReminderSetting() }
         }
     }
 }
@@ -206,31 +221,45 @@ private fun SoundRow(
     sound: RecipeAlarmSound,
     state: RecipeAlarmSettingsState,
     actions: RecipeAlarmSettingsActions,
-) = Row(verticalAlignment = Alignment.CenterVertically) {
+) {
     val title = stringResource(sound.title)
     val playing = state.playing == sound
     val play = stringResource(if (playing) R.string.recipe_sound_stop else R.string.recipe_sound_play)
-    Row(
-        Modifier
-            .weight(1f)
-            .selectable(state.sound == sound, role = Role.RadioButton) { actions.onSound(sound) }
-            .heightIn(min = TicketDimens.rowMin)
-            .padding(start = TicketDimens.spaceM)
-            .testTag("recipe_sound_${sound.name}"),
-        horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = state.sound == sound, onClick = null)
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = Kitchen.colors.ink)
+    val choice: @Composable (Modifier) -> Unit = { modifier ->
+        Row(
+            modifier
+                .selectable(state.sound == sound, role = Role.RadioButton) { actions.onSound(sound) }
+                .heightIn(min = TicketDimens.rowMin)
+                .padding(start = TicketDimens.spaceM)
+                .testTag("recipe_sound_${sound.name}"),
+            horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected = state.sound == sound, onClick = null)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = Kitchen.colors.ink)
+        }
     }
-    TextButton(
-        onClick = { actions.onPlay(sound) },
-        modifier =
-            Modifier
-                .heightIn(min = TicketDimens.touchMin)
-                .testTag("recipe_sound_play_${sound.name}")
-                .semantics { contentDescription = "$play $title" },
-    ) { Text(play) }
+    val listen: @Composable () -> Unit = {
+        TextButton(
+            onClick = { actions.onPlay(sound) },
+            modifier =
+                Modifier
+                    .heightIn(min = TicketDimens.touchMin)
+                    .testTag("recipe_sound_play_${sound.name}")
+                    .semantics { contentDescription = "$play $title" },
+        ) { Text(play) }
+    }
+    if (isLargeText()) {
+        Column {
+            choice(Modifier.fillMaxWidth())
+            listen()
+        }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            choice(Modifier.weight(1f))
+            listen()
+        }
+    }
 }
 
 @Composable
@@ -238,36 +267,68 @@ private fun FullScreenRow(
     state: RecipeAlarmSettingsState,
     actions: RecipeAlarmSettingsActions,
 ) = Column {
-    Row(
-        Modifier
-            .toggleable(state.fullScreen, role = Role.Switch, onValueChange = actions.onFullScreen)
-            .fillMaxWidth()
-            .heightIn(min = TicketDimens.rowMin)
-            .padding(horizontal = TicketDimens.spaceM)
-            .testTag(TAG_ALARM_FULL_SCREEN),
-        horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(R.string.recipe_alarm_full_screen),
-                style = MaterialTheme.typography.bodyLarge,
-                color = Kitchen.colors.ink,
-            )
-            Text(
-                stringResource(R.string.recipe_alarm_full_screen_text),
-                style = MaterialTheme.typography.bodySmall,
-                color = Kitchen.colors.inkMuted,
-            )
-        }
-        Switch(checked = state.fullScreen, onCheckedChange = null)
-    }
+    SwitchRow(
+        stringResource(R.string.recipe_alarm_full_screen),
+        stringResource(R.string.recipe_alarm_full_screen_text),
+        state.fullScreen,
+        actions.onFullScreen,
+        Modifier.testTag(TAG_ALARM_FULL_SCREEN),
+    )
     if (state.fullScreen && !state.fullScreenAllowed) {
         TextButton(
             onClick = actions.onAllowFullScreen,
             modifier = Modifier.padding(horizontal = TicketDimens.spaceXs),
             shape = MaterialTheme.shapes.small,
         ) { Text(stringResource(R.string.recipe_alarm_full_screen_allow)) }
+    }
+}
+
+/** Interrupteur et son explication, lus en une fois ; il passe sous le texte en très grand texte. */
+@Composable
+internal fun SwitchRow(
+    title: String,
+    text: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val row =
+        modifier
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .fillMaxWidth()
+            .heightIn(min = TicketDimens.rowMin)
+            .padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs)
+    val texts: @Composable (Modifier) -> Unit = { texts ->
+        Column(texts) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = Kitchen.colors.ink)
+            Text(text, style = MaterialTheme.typography.bodySmall, color = Kitchen.colors.inkMuted)
+        }
+    }
+    val switch: @Composable () -> Unit = {
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors =
+                SwitchDefaults.colors(
+                    checkedTrackColor = Kitchen.colors.accent,
+                    checkedThumbColor = Kitchen.colors.onAccent,
+                ),
+        )
+    }
+    if (isLargeText()) {
+        Column(row, verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs)) {
+            texts(Modifier)
+            switch()
+        }
+    } else {
+        Row(
+            row,
+            horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            texts(Modifier.weight(1f))
+            switch()
+        }
     }
 }
 

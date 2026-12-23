@@ -114,7 +114,7 @@ class MenusJourneyTest {
         )
     }
 
-    /** Rotation pendant la lecture des agents : la feuille reste ouverte et relit ses agents (relecture de #279). */
+    /** Rotation pendant la lecture des agents : la page reste ouverte et relit ses agents (relecture de #279). */
     @Test
     fun theAgentsAreReadAgainAfterARotationDuringTheirReading() {
         val gate = CompletableDeferred<Unit>()
@@ -128,11 +128,14 @@ class MenusJourneyTest {
                     }
                 }
             }
-        overflow("Agents autorisés")
+        rule.onNodeWithTag("lists-account").performClick()
+        awaitText(TAG_ACCOUNT_AGENTS)
+        rule.onNodeWithTag(TAG_ACCOUNT_AGENTS).performClick()
+        awaitText("Connecter un agent")
         rotate()
         gate.complete(Unit)
         awaitText("Révoquer")
-        rule.onNodeWithText("Agents autorisés").assertExists()
+        rule.onNodeWithText("Agents connectés").assertExists()
     }
 
     @Test

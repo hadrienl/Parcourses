@@ -261,6 +261,10 @@ internal fun requestErrorText(
                 R.string.link_error_expired_code
             }
 
+            AccountLinkError.Suspended -> {
+                R.string.link_error_suspended
+            }
+
             AccountLinkError.Unknown -> {
                 R.string.link_error_unknown
             }

@@ -32,8 +32,8 @@ import org.robolectric.annotation.Config
 import kotlin.time.Clock
 
 /**
- * « Supprimer mes données » (#68) de bout en bout dans l'app, build sans Supabase : À propos → Supprimer → Annuler ne
- * fait rien ; → Supprimer affiche le message, puis l'écran Listes vide. Libellés lus par TalkBack.
+ * « Supprimer mes données » (#68) de bout en bout dans l'app, build sans Supabase : Connexion utilisateur → Supprimer → Annuler ne
+ * fait rien ; → Supprimer affiche le message, puis la vue Compte, sur des listes vides. Libellés lus par TalkBack.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
@@ -62,12 +62,12 @@ class AccountDeletionScreenTest {
         rule.setContent { ParcoursesTheme { ParcoursesNavHost(container) } }
     }
 
-    private fun openAbout() {
+    private fun openUserConnection() {
         // La liste arrive de Room, sur un autre fil.
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Courses de la semaine").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Courses de la semaine").assertIsDisplayed()
         rule.onNodeWithTag("lists-account").performClick()
-        rule.onNodeWithTag(TAG_ACCOUNT_ABOUT).performClick()
+        rule.onNodeWithTag(TAG_ACCOUNT_USER).performClick()
         rule.onNodeWithTag(TAG_ACCOUNT_DELETE).performScrollTo()
     }
 
@@ -81,7 +81,7 @@ class AccountDeletionScreenTest {
 
     @Test
     fun cancellingTheConfirmationDeletesNothing() {
-        openAbout()
+        openUserConnection()
         requestDeletion()
         rule.onNodeWithText(text(R.string.about_account_confirm_title)).assertIsDisplayed()
 
@@ -95,7 +95,7 @@ class AccountDeletionScreenTest {
 
     @Test
     fun confirmingDeletesEverythingThenShowsTheMessageOverEmptyLists() {
-        openAbout()
+        openUserConnection()
         requestDeletion()
         // Build sans Supabase : le texte ne parle que de l'appareil (§5.7).
         rule.onNodeWithText(text(R.string.about_account_confirm_body_local)).assertIsDisplayed()
@@ -107,6 +107,9 @@ class AccountDeletionScreenTest {
         rule.onNodeWithTag(TAG_ACCOUNT_OK).performClick()
 
         rule.onNodeWithText(text(R.string.about_account_done)).assertDoesNotExist()
+        // De retour sur la vue Compte, d'où la suppression est partie.
+        rule.onNodeWithTag(TAG_ACCOUNT_USER).assertIsDisplayed()
+        rule.onNodeWithTag(TAG_ACCOUNT_BACK).performClick()
         rule.onNodeWithText("Courses de la semaine").assertDoesNotExist()
         rule.onNodeWithText("Aucune liste").assertIsDisplayed()
         assertTrue(runBlocking { container.lists.lists().isEmpty() })
@@ -117,7 +120,7 @@ class AccountDeletionScreenTest {
 
     @Test
     fun talkBackReadsTheSectionTheButtonAndTheConfirmation() {
-        openAbout()
+        openUserConnection()
         // Titre de section lu comme un titre, sous sa forme normale (pas en capitales).
         rule
             .onNodeWithText(text(R.string.about_account_title))

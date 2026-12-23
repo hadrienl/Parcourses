@@ -58,7 +58,9 @@ data class ListsAccountUi(
     /** Faux pendant une déconnexion inachevée : on ne se connecte pas (seul « Réessayer » est proposé). */
     val entryEnabled: Boolean = true,
     val needsSignIn: Boolean = false,
-    /** À propos propose une action (session illisible, #51) : un point sur la pastille. */
+    /** Session perdue d'un compte suspendu (#336) : le bandeau le dit et ne propose pas de se reconnecter. */
+    val suspended: Boolean = false,
+    /** La vue Compte propose une action (session illisible, #51) : un point sur la pastille. */
     val needsAttention: Boolean = false,
     /** Modifications pas encore envoyées : « Continuer sans compte » prévient qu'elles seront perdues. */
     val unsentChanges: Int = 0,
@@ -72,10 +74,13 @@ data class ListsAccountUi(
     val canSignIn: Boolean get() = entry == AccountEntry.SignIn && entryEnabled
 }
 
-/** Compte e-mail sans session (#87, vecteur `009`) : rien ne se synchronise tant qu'on ne se reconnecte pas. */
+/**
+ * Compte e-mail sans session (#87, vecteur `009`) : rien ne se synchronise tant qu'on ne se reconnecte pas.
+ * [onReconnect] : `null` pour un compte suspendu, que le serveur refuserait.
+ */
 @Composable
 internal fun SessionLostBanner(
-    onReconnect: () -> Unit,
+    onReconnect: (() -> Unit)?,
     onAnonymous: () -> Unit,
 ) {
     val colors = Ticket.colors
@@ -93,7 +98,15 @@ internal fun SessionLostBanner(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.ink)
             Text(
-                stringResource(R.string.lists_session_lost),
+                stringResource(
+                    if (onReconnect ==
+                        null
+                    ) {
+                        R.string.lists_session_suspended
+                    } else {
+                        R.string.lists_session_lost
+                    },
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.ink,
                 modifier =
@@ -103,11 +116,13 @@ internal fun SessionLostBanner(
                         .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        Button(
-            onClick = onReconnect,
-            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-            modifier = Modifier.fillMaxWidth().heightIn(min = TicketDimens.touchMin).testTag(TAG_SESSION_RECONNECT),
-        ) { Text(stringResource(R.string.lists_session_reconnect)) }
+        if (onReconnect != null) {
+            Button(
+                onClick = onReconnect,
+                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                modifier = Modifier.fillMaxWidth().heightIn(min = TicketDimens.touchMin).testTag(TAG_SESSION_RECONNECT),
+            ) { Text(stringResource(R.string.lists_session_reconnect)) }
+        }
         TextButton(
             onClick = onAnonymous,
             modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_SESSION_ANONYMOUS),
@@ -115,8 +130,9 @@ internal fun SessionLostBanner(
     }
 }
 
+/** « Continuer sans compte ? », aussi depuis le bandeau d'un compte suspendu, dans la vue Compte (#336). */
 @Composable
-internal fun ContinueWithoutAccountDialog(
+fun ContinueWithoutAccountDialog(
     unsentChanges: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -147,9 +163,9 @@ internal fun ContinueWithoutAccountDialog(
 }
 
 /**
- * Pastille du compte, en tête de chaque onglet (#108, #226) : elle ouvre la vue Compte, toujours, car « À propos »
+ * Pastille du compte, en tête de chaque onglet (#108, #226) : elle ouvre la vue Compte, toujours : « À propos »
  * n'est que là. Initiale du prénom (même dessin que celles des membres), ou personne sans prénom ni compte e-mail,
- * dans une cible de 48 dp. Un point quand À propos propose une action (session illisible, #51).
+ * dans une cible de 48 dp. Un point quand elle propose une action (session illisible, #51).
  */
 @Composable
 internal fun AccountButton(account: ListsAccountUi) {
@@ -194,15 +210,27 @@ internal fun AccountButton(account: ListsAccountUi) {
 }
 
 /**
- * « Compte, Hadrien » ou « Compte » ; session illisible : « …, action requise » ; perdue : « … Reconnectez-vous ».
+ * « Compte, Hadrien » ou « Compte » ; session illisible ou compte suspendu : « …, action requise » ; session perdue :
+ * « … Reconnectez-vous ».
  */
 @Composable
 private fun accountLabel(account: ListsAccountUi): String {
     val name = account.displayName?.trim()?.takeIf { it.isNotEmpty() }
     val base =
         if (name != null) stringResource(R.string.lists_account_named, name) else stringResource(R.string.lists_account)
-    val spoken = if (account.needsAttention) stringResource(R.string.lists_account_attention, base) else base
-    return if (account.needsSignIn) stringResource(R.string.lists_account_reconnect, spoken) else spoken
+    val spoken =
+        if (account.needsAttention || account.suspended) {
+            stringResource(R.string.lists_account_attention, base)
+        } else {
+            base
+        }
+    return if (account.needsSignIn &&
+        !account.suspended
+    ) {
+        stringResource(R.string.lists_account_reconnect, spoken)
+    } else {
+        spoken
+    }
 }
 
 /** Pastille du bouton compte : 32 dp dans la cible de 48 dp (iOS : 28 pt dans 44 pt). */

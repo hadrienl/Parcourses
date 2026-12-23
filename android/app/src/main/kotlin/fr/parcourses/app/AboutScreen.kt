@@ -63,9 +63,7 @@ const val DELETION_REQUEST_SUBJECT = "Supprimer mes données"
  * magasins (OpenStreetMap, ODbL), ce que l'app enregistre et pourquoi, la police embarquée et la version. Mêmes textes
  * qu'iOS.
  *
- * La section « Session » n'apparaît que si la clé de session reste illisible (#51, Android seulement). La section
- * « Vos données » (#68), sous « Confidentialité », n'est ici que pour un compte anonyme : avec un compte e-mail
- * ([isEmailAccount]), elle est dans la vue Compte (#108, [AccountScreen]).
+ * Information seulement (#336) : la suppression est dans Compte, Connexion utilisateur, avec ou sans compte e-mail.
  *
  * Les textes sur les données suivent le type de compte (#87, lot 87.8, iOS : `isEmailAccount`) : identifiant anonyme,
  * ou compte e-mail (adresse et prénom), purgé après 3 ans sans utilisation, pas 365 jours. Le lien vers la politique
@@ -77,10 +75,7 @@ fun AboutScreen(
     version: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    sessionReset: SessionResetUiState = SessionResetUiState(),
-    sessionResetActions: SessionResetActions = SessionResetActions(),
-    accountDeletion: AccountDeletionUiState = AccountDeletionUiState(),
-    accountDeletionActions: AccountDeletionActions = AccountDeletionActions(),
+    localOnly: Boolean = false,
     isEmailAccount: Boolean = false,
 ) = KitchenTheme {
     val scroll = rememberScrollState()
@@ -111,21 +106,11 @@ fun AboutScreen(
                 .padding(vertical = TicketDimens.spaceS),
             verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceM),
         ) {
-            if (sessionReset.visible) {
-                InfoSection(stringResource(R.string.about_session_title)) {
-                    SessionResetContent(sessionReset, sessionResetActions, isEmailAccount)
-                }
-            }
             InfoSection(stringResource(R.string.about_data_title)) {
                 InfoParagraph(stringResource(R.string.about_data_body))
                 OsmAttribution(textAlign = TextAlign.Start)
             }
-            PrivacySection(localOnly = accountDeletion.localOnly, isEmailAccount = isEmailAccount)
-            if (!isEmailAccount) {
-                InfoSection(stringResource(R.string.about_account_title)) {
-                    AccountDeletionContent(accountDeletion, accountDeletionActions)
-                }
-            }
+            PrivacySection(localOnly = localOnly, isEmailAccount = isEmailAccount)
             InfoSection(stringResource(R.string.about_font_title)) {
                 InfoParagraph(stringResource(R.string.about_font_body))
             }
@@ -136,7 +121,7 @@ fun AboutScreen(
     }
 }
 
-/** Ce que l'app enregistre et pourquoi. Avec un serveur, où supprimer ces données : ci-dessous, ou l'écran Compte. */
+/** Ce que l'app enregistre et pourquoi. Avec un serveur, où supprimer ces données. */
 @Composable
 private fun PrivacySection(
     localOnly: Boolean,
@@ -150,8 +135,8 @@ private fun PrivacySection(
         )
         InfoParagraph(stringResource(R.string.about_privacy_catalog))
         InfoParagraph(stringResource(R.string.about_privacy_location))
-        // Seulement avec un serveur : sans lui, rien n'en part. Compte e-mail : la suppression est dans l'écran Compte,
-        // pas « ci-dessous », et la purge d'inactivité est à 3 ans, pas à 365 jours (#118, #122).
+        // Seulement avec un serveur : sans lui, rien n'en part. Compte e-mail : purge après 3 ans sans utilisation, pas
+        // 365 jours (#118, #122).
         if (!localOnly) {
             val deletion =
                 if (isEmailAccount) {
@@ -166,24 +151,35 @@ private fun PrivacySection(
     }
 }
 
-/** Section d'un écran d'information (À propos, Compte) : titre lu comme un titre, puis son contenu. */
+/** Section d'une page de Compte : [title] lu comme un titre, sa carte, puis [footer], qui l'explique. */
 @Composable
 internal fun InfoSection(
-    title: String,
+    title: String? = null,
+    footer: String? = null,
     content: @Composable () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs)) {
-        CapsText(
-            title,
-            style = Ticket.type.aisle,
-            color = Ticket.colors.inkMuted,
-            heading = true,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = TicketDimens.spaceL),
-        )
+        if (title != null) {
+            CapsText(
+                title,
+                style = Ticket.type.aisle,
+                color = Ticket.colors.inkMuted,
+                heading = true,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = TicketDimens.spaceL),
+            )
+        }
         InfoCard(content)
+        if (footer != null) {
+            Text(
+                footer,
+                style = MaterialTheme.typography.bodySmall,
+                color = Ticket.colors.inkMuted,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = TicketDimens.spaceL),
+            )
+        }
     }
 }
 

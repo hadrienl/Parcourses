@@ -175,20 +175,13 @@ internal class MenusState(
     var completing by mutableStateOf<MenuBatch?>(null)
     var grants by mutableStateOf(emptyList<JsonObject>())
 
-    /** Agents connectés lus depuis l'ouverture de la feuille : avant, « Aucun agent connecté » serait faux. */
+    /** Agents connectés lus : avant, « Aucun agent connecté » serait faux. */
     var grantsLoaded by mutableStateOf(false)
         private set
 
-    /** Agent dont la feuille des agents montre la marche à suivre (#158, lot 1) ; `null` : la liste. */
-    var agentClient by mutableStateOf<AgentClient?>(null)
-
-    /** Code saisi dans la feuille des agents (#158, lot 2) : la racine présente la demande. */
-    var pairingRequested by mutableStateOf<PairingSecret?>(null)
-
-    fun approvePairing(secret: PairingSecret) {
-        pairingRequested = secret
-        dialog = null
-    }
+    /** Dernière lecture des agents connectés en échec : « Connexion agents » le dit et propose de réessayer. */
+    var grantsFailed by mutableStateOf(false)
+        private set
 
     var members by mutableStateOf(emptyList<JsonObject>())
 
@@ -734,33 +727,19 @@ internal class MenusState(
     }
 
     suspend fun show(kind: String) {
-        when (kind) {
-            "share" -> {
-                members = action("sharing")?.rows("members").orEmpty()
-            }
-
-            // Comme iOS, la feuille des agents s'ouvre tout de suite, sur l'adresse ; elle lit ses agents elle-même
-            // (`loadGrants`), comme le `.task` d'iOS (#226, écart 9).
-            "agents" -> {
-                grants = emptyList()
-                grantsLoaded = false
-                agentClient = null
-                dialog = kind
-                return
-            }
-        }
+        if (kind == "share") members = action("sharing")?.rows("members").orEmpty()
         // Écran quitté pendant la demande : le dialogue s'ouvrirait tout seul à la visite suivante.
         currentCoroutineContext().ensureActive()
         dialog = kind
     }
 
     /**
-     * Agents autorisés, lus à chaque affichage de la feuille : une rotation pendant la lecture la relance au lieu de
-     * laisser une liste vide. Feuille fermée entre-temps : rien à montrer.
+     * Agents connectés, lus à chaque affichage de « Connexion agents » : une rotation pendant la lecture la relance au
+     * lieu de laisser une liste vide.
      */
     suspend fun loadGrants() {
         // Lecture seule : ni verrou `busy` ni envoi non annulable, réservés aux écritures. Une lecture annulée par la
-        // rotation laisserait sinon `busy` levé, et la feuille recréée ne pourrait plus lire.
+        // rotation laisserait sinon `busy` levé, et la page recréée ne pourrait plus lire.
         val server = gateway ?: return
         val read =
             try {
@@ -772,13 +751,19 @@ internal class MenusState(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                error = ACTION_FAILED
+                grantsFailed = true
                 return
             }
-        if (dialog == "agents") {
-            grants = read
-            grantsLoaded = true
-        }
+        grants = read
+        grantsLoaded = true
+        grantsFailed = false
+    }
+
+    /** Retire l'accès de l'agent [clientId] ; faux, et [error] dit pourquoi, si le serveur ne l'a pas fait. */
+    suspend fun revoke(clientId: String): Boolean {
+        action("agent_revoke", buildJsonObject { put("client_id", clientId) }) ?: return false
+        grants = grants.filter { it.text("client_id") != clientId }
+        return true
     }
 
     suspend fun openList(

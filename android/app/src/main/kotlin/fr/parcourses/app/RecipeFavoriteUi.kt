@@ -1,18 +1,12 @@
 package fr.parcourses.app
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +22,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -123,48 +116,22 @@ internal fun RecipeFinishedFavorite(favorite: RecipeFavoriteControl) {
     }
 }
 
-/** Réglage « Rappel après une recette », dans Compte → Réglages ; propre à l'appareil. */
+/** Réglage « Rappel après une recette », dans Compte, Minuteries ; propre à l'appareil. */
 @Composable
 internal fun RecipeFavoriteReminderSetting() {
     val context = LocalContext.current
     val reminders = remember(context) { RecipeFavoriteReminders(context) }
     var enabled by remember(reminders) { mutableStateOf(reminders.enabled) }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .toggleable(enabled, role = Role.Switch) {
-                enabled = it
-                reminders.setEnabled(it)
-            }.testTag(TAG_REMINDER_SETTING)
-            .padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = TicketDimens.touchMin),
-            horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.recipe_favorite_reminder),
-                style = MaterialTheme.typography.bodyLarge,
-                color = Kitchen.colors.ink,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(
-                checked = enabled,
-                onCheckedChange = null,
-                colors =
-                    SwitchDefaults.colors(
-                        checkedTrackColor = Kitchen.colors.accent,
-                        checkedThumbColor = Kitchen.colors.onAccent,
-                    ),
-            )
-        }
-        Text(
-            stringResource(R.string.recipe_favorite_reminder_text),
-            style = MaterialTheme.typography.bodySmall,
-            color = Kitchen.colors.inkMuted,
-        )
-    }
+    SwitchRow(
+        stringResource(R.string.recipe_favorite_reminder),
+        stringResource(R.string.recipe_favorite_reminder_text),
+        enabled,
+        onChange = {
+            enabled = it
+            reminders.setEnabled(it)
+        },
+        modifier = Modifier.testTag(TAG_REMINDER_SETTING),
+    )
 }
 
 internal const val TAG_RECIPE_FAVORITE = "recipe.favorite"

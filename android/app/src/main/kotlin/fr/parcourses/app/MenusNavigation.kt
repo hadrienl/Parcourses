@@ -23,6 +23,8 @@ internal class MenusNavigation(
     val onCook: (String) -> Unit,
     val onOpenList: (String) -> Unit,
     val onGeneratedList: (String) -> Unit = onOpenList,
+    /** « Connecter mon agent », sans calendrier : la page « Connexion agents ». */
+    val onAgents: () -> Unit = {},
 )
 
 /**

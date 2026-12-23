@@ -138,7 +138,7 @@ class AppTabsTest {
             tab(tab).performClick()
             rule.onNodeWithContentDescription("À propos").assertDoesNotExist()
             rule.onNodeWithTag("lists-account").performClick()
-            rule.onNodeWithTag(TAG_ACCOUNT_SIGN_IN).assertDoesNotExist()
+            rule.onNodeWithTag(TAG_ACCOUNT_AGENTS).assertDoesNotExist()
             rule.onNodeWithTag(TAG_ACCOUNT_BACK).performClick()
             tab(tab).assertIsSelected()
         }

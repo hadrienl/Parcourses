@@ -89,6 +89,8 @@ internal fun AgentTokenDetail(
                     val result = state.action("token_create", tokenArguments(name, days, rights))
                     if (result == null) {
                         message = "Impossible de créer le jeton. Vérifiez la connexion et les droits, puis réessayez."
+                        // Dit ici, et non dans Menus.
+                        state.error = null
                     } else {
                         completed = true
                         onCreated()
@@ -98,7 +100,6 @@ internal fun AgentTokenDetail(
                         ) {
                             message = "Le jeton a été créé mais n’a pas pu s’afficher : révoquez-le et recommencez."
                         }
-                        state.loadGrants()
                     }
                 }
             },
@@ -198,7 +199,6 @@ private fun TokenResult(
     endpoint: String,
     token: String,
 ) {
-    AgentHeading("Jeton créé")
     AgentNote(
         "Ce jeton donne accès à vos menus comme vous l’avez choisi. Ne le partagez pas ; il ne sera plus affiché.",
     )

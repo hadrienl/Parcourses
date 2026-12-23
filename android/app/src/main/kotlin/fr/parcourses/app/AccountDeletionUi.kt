@@ -5,25 +5,25 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -72,17 +72,20 @@ sealed interface AccountDeletionState {
      */
     data class DoneLocally(
         val emailAccount: Boolean = false,
+        /** Annoncé avant la confirmation (compte suspendu ou sans session, #336). */
+        val deviceOnly: Boolean = false,
     ) : AccountDeletionState
 
     /** [retrySoon] : « Annuler » trop tôt après la dernière tentative (C2). */
     data class Failed(
         val error: AccountDeletionError,
         val retrySoon: Boolean = false,
+        val deviceOnly: Boolean = false,
     ) : AccountDeletionState
 }
 
 /**
- * Porte la suppression ([AccountDeletion]) dans [scope], celui de l'app : quitter À propos ne l'interrompt pas.
+ * Porte la suppression ([AccountDeletion]) dans [scope], celui de l'app : quitter la page ne l'interrompt pas.
  * Une seule à la fois : un double appui ne lance rien de plus. Le type du compte supprimé vient de l'issue, qui le
  * tient du drapeau de suppression (#122) : la purge a déjà effacé `account.kind`.
  */
@@ -94,7 +97,7 @@ class AccountDeletionController(
     val state: StateFlow<AccountDeletionState> = current.asStateFlow()
 
     /** Après confirmation, ou « Réessayer ». `false` si une suppression tourne déjà. */
-    fun start(): Boolean = launch { deletion.run() }
+    fun start(deviceOnly: Boolean = false): Boolean = launch { deletion.run(deviceOnly) }
 
     /**
      * Au lancement, si le drapeau existe : la suppression interrompue reprend, voile affiché. `true` dès que le
@@ -138,10 +141,21 @@ class AccountDeletionController(
     private suspend fun outcome(work: suspend () -> AccountDeletionOutcome): AccountDeletionState =
         try {
             when (val result = work()) {
-                AccountDeletionOutcome.Deleted -> AccountDeletionState.Done
-                is AccountDeletionOutcome.DeletedLocally -> AccountDeletionState.DoneLocally(result.emailAccount)
-                AccountDeletionOutcome.Cancelled -> AccountDeletionState.Idle
-                is AccountDeletionOutcome.Failed -> AccountDeletionState.Failed(result.error, result.retrySoon)
+                AccountDeletionOutcome.Deleted -> {
+                    AccountDeletionState.Done
+                }
+
+                is AccountDeletionOutcome.DeletedLocally -> {
+                    AccountDeletionState.DoneLocally(result.emailAccount, result.deviceOnly)
+                }
+
+                AccountDeletionOutcome.Cancelled -> {
+                    AccountDeletionState.Idle
+                }
+
+                is AccountDeletionOutcome.Failed -> {
+                    AccountDeletionState.Failed(result.error, result.retrySoon, result.deviceOnly)
+                }
             }
         } catch (e: CancellationException) {
             throw e
@@ -155,13 +169,15 @@ class AccountDeletionController(
     }
 }
 
-/** Section « Vos données » d'À propos. [localOnly] : build sans Supabase, l'appareil seul est purgé (§5.7). */
+/** Section « Vos données ». [localOnly] : build sans Supabase, l'appareil seul est purgé (§5.7). */
 data class AccountDeletionUiState(
     val confirming: Boolean = false,
     /** Une visite est ouverte : la confirmation prévient que les courses seront interrompues. */
     val visitOpen: Boolean = false,
     val running: Boolean = false,
     val localOnly: Boolean = false,
+    /** Compte e-mail suspendu ou sans session (#336) : l'appareil seul, le compte reste sur le serveur. */
+    val deviceOnly: Boolean = false,
 )
 
 data class AccountDeletionActions(
@@ -170,21 +186,24 @@ data class AccountDeletionActions(
     val onDismiss: () -> Unit = {},
 )
 
-/** Confirmation de la suppression, sur l'écran À propos. Le déroulé, lui, est porté par [AccountDeletionController]. */
+/** Confirmation, sur Connexion utilisateur. Le déroulé, lui, est porté par [AccountDeletionController]. */
 class AccountDeletionViewModel(
     deletion: StateFlow<AccountDeletionState>,
     private val hasOpenVisit: suspend () -> Boolean,
-    private val start: () -> Boolean,
+    private val start: (deviceOnly: Boolean) -> Boolean,
     localOnly: Boolean,
+    /** Le serveur ne peut pas supprimer le compte : lu à l'ouverture de la confirmation, qui l'annonce. */
+    private val isDeviceOnly: () -> Boolean = { false },
 ) : ViewModel() {
+    private val deviceOnly = MutableStateFlow(false)
     private val confirming = MutableStateFlow(false)
     private val visitOpen = MutableStateFlow(false)
     private var request: Job? = null
 
     val state: StateFlow<AccountDeletionUiState> =
-        combine(deletion, confirming, visitOpen) { current, isConfirming, open ->
+        combine(deletion, confirming, visitOpen, deviceOnly) { current, isConfirming, open, device ->
             val running = current == AccountDeletionState.Running
-            AccountDeletionUiState(isConfirming && !running, open, running, localOnly)
+            AccountDeletionUiState(isConfirming && !running, open, running, localOnly, device)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, AccountDeletionUiState(localOnly = localOnly))
 
     val actions = AccountDeletionActions(onRequest = ::request, onConfirm = ::confirm, onDismiss = ::dismiss)
@@ -199,6 +218,7 @@ class AccountDeletionViewModel(
                 // `runCatching` avale l'annulation : écran quitté pendant la lecture, rien ne s'ouvre au retour.
                 ensureActive()
                 visitOpen.value = open
+                deviceOnly.value = isDeviceOnly()
                 confirming.value = true
             }
     }
@@ -206,7 +226,8 @@ class AccountDeletionViewModel(
     /** Un double appui sur « Supprimer » ne lance qu'une suppression. */
     private fun confirm() {
         if (!confirming.compareAndSet(expect = true, update = false)) return
-        start()
+        // La portée lue dans la confirmation, même si l'état du compte a changé depuis.
+        start(deviceOnly.value)
     }
 
     private fun dismiss() {
@@ -216,40 +237,33 @@ class AccountDeletionViewModel(
 }
 
 /**
- * Contenu de la section « Vos données », sous son titre : phrase, bouton destructif, confirmation. [isEmailAccount] :
- * dans l'écran Compte, l'adresse et le prénom partent aussi (mêmes textes qu'iOS, `AccountDeletionTexts`).
+ * Section « Vos données » de Connexion utilisateur (#336) : « Supprimer mes données… », sa phrase, sa confirmation.
+ * [isEmailAccount] : l'adresse et le prénom partent aussi (mêmes textes qu'iOS, `AccountDeletionTexts`). [deviceOnly] :
+ * compte suspendu ou sans session, rien ne partira du serveur ; la page, puis la confirmation, le disent.
  */
 @Composable
-internal fun AccountDeletionContent(
+internal fun AccountDeletionSection(
     state: AccountDeletionUiState,
     actions: AccountDeletionActions,
     isEmailAccount: Boolean = false,
+    deviceOnly: Boolean = false,
 ) {
-    val destructive = Ticket.colors.destructive
-    Column {
-        val intro =
-            when {
-                state.localOnly -> R.string.about_account_body_local
-                isEmailAccount -> R.string.about_account_body_email
-                else -> R.string.about_account_body
-            }
-        Text(
-            stringResource(intro),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Ticket.colors.ink,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = TicketDimens.spaceM, vertical = 2.dp),
-        )
-        OutlinedButton(
-            onClick = actions.onRequest,
+    val intro =
+        when {
+            deviceOnly -> R.string.about_account_body_device
+            state.localOnly -> R.string.about_account_body_local
+            isEmailAccount -> R.string.about_account_body_email
+            else -> R.string.about_account_body
+        }
+    InfoSection(stringResource(R.string.about_account_title), footer = stringResource(intro)) {
+        ActionRow(
+            stringResource(if (deviceOnly) R.string.about_account_action_device else R.string.about_account_action),
+            actions.onRequest,
+            Modifier.testTag(TAG_ACCOUNT_DELETE),
+            icon = rememberVectorPainter(Icons.Filled.Delete),
+            color = Ticket.colors.destructive,
             enabled = !state.running,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = destructive),
-            border = BorderStroke(1.dp, if (state.running) destructive.copy(alpha = DISABLED_ALPHA) else destructive),
-            modifier =
-                Modifier
-                    .padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs)
-                    .heightIn(min = 48.dp)
-                    .testTag(TAG_ACCOUNT_DELETE),
-        ) { Text(stringResource(R.string.about_account_action)) }
+        )
     }
     if (state.confirming) DeletionConfirmDialog(state, actions, isEmailAccount)
 }
@@ -265,11 +279,22 @@ private fun DeletionConfirmDialog(
     MarketModal {
         AlertDialog(
             onDismissRequest = actions.onDismiss,
-            title = { Text(stringResource(R.string.about_account_confirm_title)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (state.deviceOnly) {
+                            R.string.about_account_confirm_title_device
+                        } else {
+                            R.string.about_account_confirm_title
+                        },
+                    ),
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS)) {
                     val body =
                         when {
+                            state.deviceOnly -> R.string.about_account_confirm_body_device
                             state.localOnly -> R.string.about_account_confirm_body_local
                             isEmailAccount -> R.string.about_account_confirm_body_email
                             else -> R.string.about_account_confirm_body
@@ -283,7 +308,17 @@ private fun DeletionConfirmDialog(
                     onClick = actions.onConfirm,
                     colors = ButtonDefaults.textButtonColors(contentColor = destructive),
                     modifier = Modifier.heightIn(min = 48.dp).testTag(TAG_ACCOUNT_DELETE_CONFIRM),
-                ) { Text(stringResource(R.string.about_account_confirm_action)) }
+                ) {
+                    Text(
+                        stringResource(
+                            if (state.deviceOnly) {
+                                R.string.about_account_confirm_action_device
+                            } else {
+                                R.string.about_account_confirm_action
+                            },
+                        ),
+                    )
+                }
             },
             dismissButton = {
                 TextButton(
@@ -326,36 +361,61 @@ internal fun AccountDeletionOverlay(
         }
 
         is AccountDeletionState.DoneLocally -> {
-            val context = LocalContext.current
-            Message(
-                R.string.about_account_done_local_title,
-                if (state.emailAccount) {
-                    R.string.about_account_done_local_body_email
-                } else {
-                    R.string.about_account_done_local_body
-                },
-                actions.onAcknowledge,
-                // Compte e-mail resté sur nos serveurs : la demande écrite, comme sur `/supprimer-mes-donnees/` (#122).
-                onWrite =
-                    if (state.emailAccount) {
-                        {
-                            writeDeletionRequest(context)
-                            actions.onAcknowledge()
-                        }
-                    } else {
-                        null
-                    },
-            )
+            DoneLocally(state, actions.onAcknowledge)
         }
 
         is AccountDeletionState.Failed -> {
             when (state.error) {
-                AccountDeletionError.Offline -> Message(null, R.string.about_account_offline, actions.onAcknowledge)
-                AccountDeletionError.Refused -> Message(null, R.string.about_account_refused, actions.onAcknowledge)
-                AccountDeletionError.Unknown -> Unconfirmed(state.retrySoon, localOnly, actions)
+                AccountDeletionError.Offline -> {
+                    Message(null, R.string.about_account_offline, actions.onAcknowledge)
+                }
+
+                AccountDeletionError.Refused -> {
+                    Message(null, R.string.about_account_refused, actions.onAcknowledge)
+                }
+
+                AccountDeletionError.Suspended -> {
+                    Message(null, R.string.about_account_suspended, actions.onAcknowledge)
+                }
+
+                AccountDeletionError.Unknown -> {
+                    Unconfirmed(state.retrySoon, localOnly || state.deviceOnly, actions)
+                }
             }
         }
     }
+}
+
+/** Appareil effacé, compte resté sur le serveur : ce qu'il devient, et comment demander sa suppression. */
+@Composable
+private fun DoneLocally(
+    state: AccountDeletionState.DoneLocally,
+    onAcknowledge: () -> Unit,
+) {
+    val context = LocalContext.current
+    Message(
+        if (state.deviceOnly) {
+            R.string.about_account_done_device_title
+        } else {
+            R.string.about_account_done_local_title
+        },
+        when {
+            state.deviceOnly -> R.string.about_account_done_device_body
+            state.emailAccount -> R.string.about_account_done_local_body_email
+            else -> R.string.about_account_done_local_body
+        },
+        onAcknowledge,
+        // Compte e-mail resté sur nos serveurs : la demande écrite, comme sur `/supprimer-mes-donnees/` (#122).
+        onWrite =
+            if (state.emailAccount) {
+                {
+                    writeDeletionRequest(context)
+                    onAcknowledge()
+                }
+            } else {
+                null
+            },
+    )
 }
 
 @Composable
@@ -485,9 +545,6 @@ private fun Unconfirmed(
         )
     }
 }
-
-/** Opacité Material d'un élément désactivé. */
-private const val DISABLED_ALPHA = 0.38f
 
 internal const val TAG_ACCOUNT_DELETE = "account-delete"
 internal const val TAG_ACCOUNT_DELETE_CONFIRM = "account-delete-confirm"

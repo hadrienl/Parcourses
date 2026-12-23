@@ -28,15 +28,28 @@ internal fun AppNavigation.signIn(
     container.afterSignIn = after
     // Une recette ouverte cacherait la connexion demandée par un lien.
     if (after == AfterSignIn.Invitation) recipe = null
-    present(
-        Route.SignIn(
-            when (after) {
-                null -> SignInContext.SignIn
-                is AfterSignIn.Share -> SignInContext.Share
-                AfterSignIn.Invitation -> SignInContext.Invitation
-            },
-        ),
-    )
+    val context =
+        when (after) {
+            null -> SignInContext.SignIn
+            is AfterSignIn.Share -> SignInContext.Share
+            AfterSignIn.Invitation -> SignInContext.Invitation
+        }
+    if (current is Route.UserConnection && isSigningIn) {
+        // Déjà en train de se connecter depuis Compte : la page reste, avec l'adresse et l'étape du code.
+        overlay[overlay.lastIndex] = Route.UserConnection(context)
+    } else {
+        present(Route.SignIn(context))
+    }
+}
+
+/** « Connexion utilisateur », depuis Compte ou par « Changer de compte » d'une demande d'agent. */
+internal fun AppNavigation.openUserConnection(container: AppContainer) {
+    if (current is Route.UserConnection) return
+    // Une suite abandonnée ailleurs ne reprend pas ici.
+    container.afterSignIn = null
+    overlay.removeAll { it is Route.UserConnection }
+    if (Route.Account !in overlay) present(Route.Account)
+    present(Route.UserConnection())
 }
 
 /**
@@ -47,29 +60,38 @@ internal fun AppNavigation.openInvitationLink(
     container: AppContainer,
     signedIn: Boolean,
 ) {
-    if (signedIn && current !is Route.SignIn) openInvitationLink() else signIn(container, AfterSignIn.Invitation)
+    if (signedIn && !isSigningIn) openInvitationLink() else signIn(container, AfterSignIn.Invitation)
 }
 
 /**
  * Ferme « Se connecter » (✕, Retour ou fin) : l'action qu'un compte anonyme avait demandée reprend si la connexion a
- * abouti (compte e-mail) ; sinon elle est oubliée.
+ * abouti (compte e-mail) ; sinon elle est oubliée. Connexion utilisateur se ferme de même. [showsLists] : « Voir mes
+ * listes » ouvre l'onglet Listes après une connexion faite depuis Compte, si rien ne reprend.
  */
-internal fun AppNavigation.closeSignIn(container: AppContainer) {
-    if (current !is Route.SignIn) return
+internal fun AppNavigation.closeSignIn(
+    container: AppContainer,
+    showsLists: Boolean = false,
+) {
+    val fromAccount =
+        when (current) {
+            is Route.UserConnection -> true
+            is Route.SignIn -> overlay.getOrNull(overlay.lastIndex - 1) == Route.Account
+            else -> return
+        }
     overlay.removeAt(overlay.lastIndex)
     val pending = container.afterSignIn.takeIf { container.accountKind.kind.value == AccountKind.Email }
     container.afterSignIn = null
     when (pending) {
         is AfterSignIn.Share -> lists.openShareList(pending.listId)
         AfterSignIn.Invitation -> if (container.pendingInvitation.value != null) openInvitationLink()
-        null -> Unit
+        null -> if (showsLists && fromAccount) showLists()
     }
 }
 
 /** Retour du système : même effet que ✕ sur « Se connecter » (l'action en attente reprend) et sur une invitation. */
 internal fun AppNavigation.back(container: AppContainer) {
     when (current) {
-        is Route.SignIn -> closeSignIn(container)
+        is Route.SignIn, is Route.UserConnection -> closeSignIn(container)
         is Route.Invitation -> closeInvitation(container)
         else -> back()
     }

@@ -61,13 +61,30 @@ class AccountDeletionViewModelTest {
         AccountDeletionViewModel(
             deletion = deletion,
             hasOpenVisit = { visitOpen },
-            start = {
+            start = { deviceOnly ->
                 starts++
+                startedDeviceOnly = deviceOnly
                 deletion.value = AccountDeletionState.Running
                 true
             },
             localOnly = localOnly,
+            isDeviceOnly = { suspended },
         )
+
+    private var suspended = false
+    private var startedDeviceOnly = false
+
+    /** #336 : la suppression a la portée lue dans la confirmation, même si le compte change d'état entre-temps. */
+    @Test
+    fun theDeletionKeepsTheScopeShownInTheConfirmation() {
+        suspended = true
+        val model = model()
+        model.actions.onRequest()
+        assertTrue(model.state.value.deviceOnly)
+        suspended = false
+        model.actions.onConfirm()
+        assertTrue(startedDeviceOnly)
+    }
 
     @Test
     fun nothingStartsWithoutConfirmation() {
