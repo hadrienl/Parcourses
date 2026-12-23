@@ -3,6 +3,13 @@ import XCTest
 /// Recette en cuisine (#318) : ce qui défile se voit sous les boutons du haut et du bas, la fin de la liste se dégage
 /// au-dessus d'eux, et un appui entre les boutons ne coche pas la ligne qui passe dessous.
 nonisolated final class RecipeUnderControlsUITests: ParcoursesUITestCase {
+  private static let hasGlass = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26
+
+  /// Écart de couleur au-delà duquel la liste se voit sous un bouton. Le matériau d'iOS 18, sous son voile, laisse moins
+  /// passer que le verre : 6,5 à 16,5 mesurés (run 51297112828). Un bouton plein doit rester sous `solid`.
+  private static let seeThrough = hasGlass ? 10.0 : 4.0
+  private static let solid = 3.0
+
   /// Glissé court tenu à l'arrivée, sans élan, dans la liste.
   @MainActor
   private func drag(_ list: XCUIElement, by distance: CGFloat) {
@@ -80,12 +87,11 @@ nonisolated final class RecipeUnderControlsUITests: ParcoursesUITestCase {
     XCTAssertTrue(bottom[1].waitForExistence(timeout: 15), file: file, line: line)
     // iOS 18 : pas de boutons en verre dans la barre de navigation, qui y reste opaque. Le cœur n'est pas mesuré : rien
     // de contrasté ne passe toujours dessous.
-    let glassBar = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26
-    let buttons = bottom + (glassBar ? [app.buttons["closeRecipe"]] : [])
+    let buttons = bottom + (Self.hasGlass ? [app.buttons["closeRecipe"]] : [])
     let widest = try variation(of: buttons, scrolling: list, in: app, name: name)
     print("VARIATION[\(name)] \(widest)")
     for (button, value) in zip(buttons, widest) {
-      XCTAssertGreaterThan(value, 10, "rien ne passe sous « \(button.label) »", file: file, line: line)
+      XCTAssertGreaterThan(value, Self.seeThrough, "rien ne passe sous « \(button.label) »", file: file, line: line)
     }
     // « Précédente » ne s'active qu'après une première étape faite : son libellé est mesuré à son tour.
     bottom[1].tap()
@@ -134,7 +140,8 @@ nonisolated final class RecipeUnderControlsUITests: ParcoursesUITestCase {
     let buttons = [app.buttons["recipe.previousStep"], app.buttons["recipe.stepDone"]]
     let widest = try variation(
       of: buttons, scrolling: app.collectionViews["recipeDetail"], in: app, name: "transparence-reduite")
-    for (button, value) in zip(buttons, widest) { XCTAssertLessThan(value, 6, button.label) }
+    print("VARIATION[transparence-reduite] \(widest)")
+    for (button, value) in zip(buttons, widest) { XCTAssertLessThan(value, Self.solid, button.label) }
   }
 
   /// Une étape visible entre « Précédente » et « Étape faite » : l'appui à cet endroit ne la coche pas.

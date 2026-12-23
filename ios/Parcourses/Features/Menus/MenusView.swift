@@ -145,6 +145,7 @@ struct MenusView: View {
         upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(.now)),
         favorite: model.favoriteControl(for: $0), stepTarget: $navigation.stepTarget
       ) { navigation.menusRecipe = $0.id }
+      .uiTestReducedTransparency()
     }
     .recipeGoneNotice(model, $navigation.menusRecipe)
   }

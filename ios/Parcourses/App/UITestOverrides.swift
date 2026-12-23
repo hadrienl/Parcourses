@@ -11,6 +11,18 @@ extension View {
       self
     #endif
   }
+
+  /// Tests UI : « Réduire la transparence » simulé, à reposer sur le contenu d'une feuille : sur iOS 18, celle-ci ne
+  /// reçoit pas la valeur posée à la racine (run 51297112828). Le vrai réglage du système, lui, atteint les feuilles.
+  @ViewBuilder func uiTestReducedTransparency() -> some View {
+    #if DEBUG
+      transformEnvironment(\._accessibilityReduceTransparency) { value in
+        if ProcessInfo.processInfo.environment["PARCOURSES_TEST_REDUCE_TRANSPARENCY"] != nil { value = true }
+      }
+    #else
+      self
+    #endif
+  }
 }
 
 #if DEBUG
@@ -40,9 +52,7 @@ extension View {
           if UITestAnimations.areDisabled { transaction.disablesAnimations = true }
         }
         .preferredColorScheme(colorScheme)
-        .transformEnvironment(\._accessibilityReduceTransparency) { value in
-          if variables["PARCOURSES_TEST_REDUCE_TRANSPARENCY"] != nil { value = true }
-        }
+        .uiTestReducedTransparency()
         .background {
           if variables["PARCOURSES_TEST_INCREASE_CONTRAST"] != nil { IncreasedContrast() }
         }
