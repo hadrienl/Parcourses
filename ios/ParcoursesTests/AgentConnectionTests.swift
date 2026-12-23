@@ -134,6 +134,58 @@ struct AgentConnectionTests {
     #expect(model.message == PairingModel.text(""))
   }
 
+  /// « Connecté » seulement quand la page de l'agent a reçu son retour (#335).
+  @Test func theAgentIsConnectedOnlyOnceTheReturnIsDelivered() async {
+    let model = await ready([
+      .success(#"{"state":"approved"}"#), .success(#"{"state":"approved"}"#), .failure(.network),
+      .success(#"{"state":"delivered"}"#),
+    ])
+    await model.decide(approve: true)
+    #expect(model.delivery == .waiting)
+    #expect(!model.approvedText.contains("est connecté"))
+    await model.followDelivery(every: .zero)
+    #expect(model.delivery == .delivered)
+    #expect(model.approvedText == "Claude est connecté.")
+  }
+
+  @Test(arguments: [
+    (#"{"state":"expired"}"#, PairingModel.Delivery.unfinished), (#"{"state":"failed"}"#, .unfinished),
+    // Serveur d'avant cette lecture, ou demande déjà balayée : rien n'est affirmé.
+    (#"{"error":"invalid_request"}"#, .unknown), (#"{"error":"not_found"}"#, .unknown),
+  ])
+  func aReturnNeverDeliveredIsNotShownAsConnected(answer: String, delivery: PairingModel.Delivery) async {
+    let model = await ready([.success(#"{"state":"approved"}"#), .success(answer)])
+    await model.decide(approve: true)
+    await model.followDelivery(every: .zero)
+    #expect(model.delivery == delivery)
+    #expect(!model.approvedText.contains("est connecté"))
+  }
+
+  @Test func aDeniedRequestHasNothingToFollow() async {
+    let model = await ready([.success(#"{"state":"denied"}"#)])
+    await model.decide(approve: false)
+    await model.followDelivery(every: .zero)
+    #expect(model.delivery == .waiting)
+  }
+
+  /// L'approbation se ferme avec le navigateur qui la porte ; un lien pas encore affiché revient à la racine (#335).
+  @Test func theRequestFollowsTheBrowserThatShowsIt() {
+    let center = PairingCenter()
+    let secret = PairingSecret(claimSecret: nil, code: "7K3M9QXZ")
+    center.browserOpened()
+    center.present(secret)
+    center.shownOverBrowser()
+    center.browserClosed()
+    #expect(center.secret == nil)
+    #expect(!center.isPresented)
+
+    center.browserOpened()
+    center.present(secret)
+    center.browserClosed()
+    #expect(center.secret == secret)
+    #expect(center.isPresented && !center.isBrowserOpen)
+  }
+
   @Test func withoutASessionTheSheetOffersToSignIn() async {
     let model = PairingModel(secret: PairingSecret(claimSecret: nil, code: "7K3M9QXZ")) { _ in
       throw RemoteError.unauthorized
