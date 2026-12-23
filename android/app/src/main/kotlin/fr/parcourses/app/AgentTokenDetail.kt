@@ -3,6 +3,7 @@ package fr.parcourses.app
 import android.content.ClipData
 import android.os.PersistableBundle
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -32,16 +33,16 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import fr.parcourses.core.designsystem.TicketDimens
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 internal fun agentDate(value: String): String =
     runCatching {
@@ -174,6 +175,7 @@ private fun TokenDuration(
     listOf(MONTH_DAYS to "30 jours", DEFAULT_DAYS to "90 jours", YEAR_DAYS to "1 an").forEach { (duration, title) ->
         Row(
             Modifier
+                .fillMaxWidth()
                 .heightIn(min = TicketDimens.touchMin)
                 .selectable(selected = days == duration, role = Role.RadioButton, onClick = { onChange(duration) }),
             verticalAlignment = Alignment.CenterVertically,
@@ -193,6 +195,7 @@ private fun CalendarRights(
     val id = calendar.text("id")
     Row(
         Modifier
+            .fillMaxWidth()
             .heightIn(min = TicketDimens.touchMin)
             .toggleable(value = id in rights, role = Role.Checkbox, onValueChange = {
                 onChange(if (it) rights + (id to false) else rights - id)
@@ -205,6 +208,7 @@ private fun CalendarRights(
     if (id in rights && calendar.text("role") in listOf("owner", "editor")) {
         Row(
             Modifier
+                .fillMaxWidth()
                 .heightIn(min = TicketDimens.touchMin)
                 .toggleable(value = rights[id] == true, role = Role.Checkbox, onValueChange = {
                     onChange(rights + (id to it))

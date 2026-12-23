@@ -7,11 +7,13 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -108,7 +110,10 @@ internal fun AgentTokenScreen(
     onBack: () -> Unit,
 ) {
     var created by remember { mutableStateOf(false) }
-    AccountPage(if (created) "Jeton créé" else "Créer un jeton", onBack) {
+    val scroll = rememberScrollState()
+    // Créé en bas du formulaire : sans remonter, le jeton resterait caché sous la barre du haut.
+    LaunchedEffect(created) { if (created) scroll.scrollTo(0) }
+    AccountPage(if (created) "Jeton créé" else "Créer un jeton", onBack, scroll = scroll) {
         InfoCard {
             Column(
                 Modifier.padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),

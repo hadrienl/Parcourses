@@ -1,5 +1,6 @@
 package fr.parcourses.app
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,9 +56,9 @@ internal fun AccountPage(
     title: String,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    scroll: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit,
 ) = KitchenTheme {
-    val scroll = rememberScrollState()
     FloatingBarsScaffold(
         color = Kitchen.colors.canvas,
         scroll = scroll,

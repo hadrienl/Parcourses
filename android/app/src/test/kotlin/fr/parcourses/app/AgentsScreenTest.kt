@@ -39,6 +39,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -237,6 +238,18 @@ class AgentsScreenTest {
         assertEquals(false, args.rows("calendars").single().flag("writable"))
         awaitText("Copier le jeton")
         rule.onNodeWithText("Jeton créé").assertExists()
+        // Remontée en haut : le jeton n'est pas sous la barre.
+        val bar =
+            rule
+                .onNodeWithTag(TAG_ACCOUNT_BACK)
+                .fetchSemanticsNode()
+                .boundsInRoot.bottom
+        assertTrue(
+            rule
+                .onNodeWithText(token)
+                .fetchSemanticsNode()
+                .boundsInRoot.top >= bar,
+        )
         rule.onNodeWithText("Authorization: Bearer $token").assertExists()
         rule.onNodeWithText("Copier l’en-tête").assertExists()
         rule.onNodeWithText("Copier le jeton").performScrollTo().performClick()
