@@ -227,7 +227,7 @@ internal class RecipeProgressStore(
         }
     }
 
-    /** Recette modifiée : l'alarme vise la nouvelle révision. */
+    /** Recette modifiée : l'alarme et le widget visent la nouvelle révision. */
     private fun rearm(progress: RecipeProgress) {
         val now = clock.instant()
         progress.stepTimers

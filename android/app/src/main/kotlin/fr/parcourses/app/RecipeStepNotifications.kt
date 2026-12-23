@@ -12,6 +12,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.text.format.DateFormat
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.content.edit
 import java.time.Instant
@@ -64,6 +65,7 @@ internal class RecipeStepNotifications(
                 .putExtra(ACCOUNT, account)
                 .putExtra(ENTRY, entry)
                 .putExtra(INDEX, index)
+        RecipeTimersWidget.refresh(context)
         val pending =
             PendingIntent.getBroadcast(
                 context,
@@ -103,14 +105,48 @@ internal class RecipeStepNotifications(
         notifications.cancel(id.toString(), NOTIFICATION_ID)
         // Restée d'une sonnerie coupée par l'arrêt de l'app : le service n'est plus là pour la retirer.
         notifications.cancel(RingingTimer.notificationId(id))
+        RecipeTimersWidget.refresh(context)
     }
 
-    /** « Arrêter », ou recette ouverte depuis un minuteur (#308) : la sonnerie se tait. L'étape reste cochée. */
+    /**
+     * « Arrêter », ou recette ouverte depuis un minuteur (#308) : la sonnerie se tait et le widget oublie un minuteur
+     * fini. L'étape reste cochée ; un minuteur qui court encore continue.
+     */
     fun acknowledge(id: UUID) =
         synchronized(deliveryLock) {
             RecipeAlarmRinging.remove(id)
             notifications.cancel(RingingTimer.notificationId(id))
+            val timers = storedTimers()
+            if (timers.any { it.id == id && it.endsAt <= Instant.now() }) {
+                val stored = timers.map { it.id.toString() }.toSet()
+                val known = delivered.getStringSet(STOPPED, emptySet()).orEmpty()
+                delivered.edit { putStringSet(STOPPED, known.intersect(stored) + id.toString()) }
+            }
+            RecipeTimersWidget.refresh(context)
         }
+
+    /** Minuteurs à montrer dans le widget (#308), la fin la plus proche d'abord. */
+    fun widgetTimers(now: Instant): List<RecipeTimerSummary> {
+        val stopped = delivered.getStringSet(STOPPED, emptySet()).orEmpty()
+        return storedAccounts()
+            .flatMap { account ->
+                store(account).storedProgress().flatMap { (entry, progress) ->
+                    progress.stepTimers.map { (index, timer) ->
+                        RecipeTimerSummary(
+                            id = timer.id,
+                            recipe = timer.title,
+                            stepNumber = index + 1,
+                            step = timer.step,
+                            endsAt = timer.endsAt,
+                            destination = destination(account, entry, index, progress.revision),
+                        )
+                    }
+                }
+            }.filter {
+                it.endsAt > now ||
+                    (it.id.toString() !in stopped && it.endsAt + RecipeAlarmDefaults.finishedFor > now)
+            }.sortedWith(compareBy({ it.endsAt }, { it.id.toString() }))
+    }
 
     private fun storedTimers() =
         storedAccounts().flatMap { account ->
@@ -178,6 +214,7 @@ internal class RecipeStepNotifications(
             if (timer.id != id) return@synchronized
             if (RecipeStepTimer.isDue(id, timer, Instant.now())) {
                 markDelivered(id)
+                RecipeTimersWidget.refresh(context)
                 // Parts ou date changées depuis le lancement : un minuteur n'est gardé que si son étape est inchangée.
                 // La révision des coches désigne donc toujours la même.
                 val ringing = timer.ringing(destination(account, entry, index, progress.revision))
@@ -219,6 +256,25 @@ internal class RecipeStepNotifications(
         id: UUID,
         destination: RecipeDestination,
     ): PendingIntent = destination.openIntent(context, Uri.fromParts(SCHEME, id.toString(), null))
+
+    /** Ce qui distingue une ligne de la liste du widget ; [openTemplate] porte le reste. */
+    fun openFillIn(
+        id: UUID,
+        destination: RecipeDestination,
+    ): Intent =
+        Intent()
+            .setData(Uri.fromParts(SCHEME, id.toString(), null))
+            .putExtra(RecipeDestination.KEY, destination.toJson())
+
+    /** Modifiable, comme l'exige une liste de widget ; l'activité visée, elle, est fixée. */
+    @RequiresApi(Build.VERSION_CODES.S)
+    fun openTemplate(): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java).addFlags(OPEN_FLAGS),
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 
     /** Alarme en cours : « Arrêter » et « Ouvrir la recette » coupent le son, l'écarter aussi. */
     fun ringingNotification(timer: RingingTimer): Notification {
@@ -378,6 +434,9 @@ internal class RecipeStepNotifications(
         internal const val ALARM_CHANNEL_ID = "recipe_timer_alarm"
         internal const val ENDED_CHANNEL_ID = "recipe_timer_ended"
         private const val DELIVERED = "delivered"
+        private const val STOPPED = "stopped"
+        private const val OPEN_FLAGS =
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         private const val ACCOUNT = "account"
         private const val ENTRY = "entry"
         private const val INDEX = "index"
@@ -419,6 +478,7 @@ class RecipeStepAlarmReceiver : BroadcastReceiver() {
                 val now = Instant.now()
                 notifications.rearmFuture(now)
                 notifications.postMissed(now)
+                RecipeTimersWidget.refresh(context)
             }
 
             Intent.ACTION_MY_PACKAGE_REPLACED,

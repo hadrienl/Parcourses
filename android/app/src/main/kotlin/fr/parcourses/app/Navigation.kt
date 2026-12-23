@@ -154,6 +154,14 @@ fun ParcoursesNavHost(
         sessionLost = accountKind != AccountKind.Email || rootAccount.needsSignIn,
     )
 
+    // Widget des minuteurs, vide (#308) : l'onglet Menus. Pendant les courses, l'app s'ouvre où elle en était.
+    val opensMenus by container.recipeNotifications.opensMenus.collectAsState()
+    LaunchedEffect(opensMenus, resumed) {
+        if (!opensMenus || !resumed) return@LaunchedEffect
+        container.recipeNotifications.opensMenus.value = false
+        if (navigation.overlay.isEmpty()) navigation.openWeek(LocalDate.now())
+    }
+
     // Lien d'invitation (#87) : sa carte pour un compte e-mail, connexion d'abord pour un anonyme ou sans session.
     LaunchedEffect(container) {
         container.invitationLinkOpenings.collect {

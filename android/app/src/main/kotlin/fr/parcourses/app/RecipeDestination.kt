@@ -174,6 +174,9 @@ internal class RecipeNotificationRouter {
     private val waiting = MutableStateFlow<RecipeDestination?>(null)
     val pending: StateFlow<RecipeDestination?> = waiting.asStateFlow()
 
+    /** Widget des minuteurs touché, vide (#308) : Menus à ouvrir dès que la racine est prête. */
+    val opensMenus = MutableStateFlow(false)
+
     fun receive(destination: RecipeDestination) {
         waiting.value = destination
     }

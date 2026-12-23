@@ -34,6 +34,9 @@ internal object RecipeAlarmDefaults {
     /** Fin passée téléphone éteint : signalée au redémarrage si elle date de moins que cela. */
     val missedWithin: Duration = Duration.ofHours(1)
 
+    /** Minuteur fini, encore montré par le widget s'il n'a pas été arrêté. */
+    val finishedFor: Duration = Duration.ofMinutes(10)
+
     /** Plein écran téléphone verrouillé : une option, à activer dans les réglages. */
     const val FULL_SCREEN = false
 }

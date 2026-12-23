@@ -120,10 +120,19 @@ class MainActivity : ComponentActivity() {
      * notification garde ce lien comme intention de départ : relancée depuis les apps récentes, elle ne le rejoue pas.
      */
     private fun offerLink(intent: Intent?): Boolean {
+        offerMenus(intent)
         if (offerPairing(intent) || offerInvitation(intent) || offerRecipe(intent)) return false
         val visitId = AppLinkIntents.shoppingVisit(intent)
         visitId?.let(container::offerShoppingLink)
         return visitId != null
+    }
+
+    /** Widget des minuteurs, vide (#308). Rouverte depuis les apps récentes, l'activité retrouve cette intention. */
+    private fun offerMenus(intent: Intent?) {
+        if (intent?.action != RecipeTimersWidget.OPEN_MENUS) return
+        val isReplayed = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!isReplayed) container.recipeNotifications.opensMenus.value = true
+        intent.action = null
     }
 
     private fun offerPairing(intent: Intent?): Boolean {

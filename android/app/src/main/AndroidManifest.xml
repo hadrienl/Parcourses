@@ -47,6 +47,18 @@
             android:launchMode="singleInstance"
             android:taskAffinity="" />
 
+        <receiver
+            android:name=".RecipeTimersWidget"
+            android:exported="false"
+            android:label="@string/recipe_alarm_settings">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/recipe_timers_widget" />
+        </receiver>
+
         <!-- WorkManager démarre à la demande (ParcoursesApp fournit sa configuration et sa fabrique). -->
         <provider
             android:name="androidx.startup.InitializationProvider"
