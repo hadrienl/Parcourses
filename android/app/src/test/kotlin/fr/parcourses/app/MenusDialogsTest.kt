@@ -412,7 +412,7 @@ class PairingDialogTest {
         rule.onNodeWithTag("pairingApprove").assertIsEnabled().performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("pairingResult").assertExists()
-        val decision = server.pairingRequests.last()
+        val decision = server.pairingRequests.last { it.getValue("action").jsonPrimitive.content == "decide" }
         assertEquals("approve", decision.getValue("decision").jsonPrimitive.content)
         assertEquals(
             """[{"id":"c1","writable":false}]""",
