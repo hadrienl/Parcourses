@@ -20,15 +20,18 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
@@ -36,6 +39,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.core.model.MenuCalendar
 import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuFavorite
 import fr.parcourses.core.model.MenuRecipe
 import fr.parcourses.core.model.MenuSnapshot
 import fr.parcourses.core.model.RecipeTimes
@@ -80,7 +84,7 @@ class RecipeBookTest {
     private fun show(menus: MenusUi = ui) {
         ui = menus
         rule.setContent {
-            ParcoursesTheme { RecipeBook(ui, onOpen = { events += it.id }) }
+            ParcoursesTheme { RecipeBook(ui, { events += it.id }, onOpenFavorite = { events += "copie " + it.id }) }
         }
     }
 
@@ -89,9 +93,10 @@ class RecipeBookTest {
     private fun card(id: String) = rule.onNodeWithTag("$TAG_RECIPE_CARD.$id")
 
     @Test
-    fun thisWeekIsShownFirstThenTheChosenFilter() {
+    fun aFilterShowsItsRecipesAndOpensTheirLastDay() {
         show()
         filter(RecipeBookFilter.ThisWeek)
+            .performClick()
             .assertIsSelected()
             .assertHeightIsAtLeast(48.dp)
             .assertContentDescriptionEquals("Cette semaine, 1 recette")
@@ -115,6 +120,7 @@ class RecipeBookTest {
     @Test
     fun searchingLooksInTheWholeBook() {
         show()
+        filter(RecipeBookFilter.ThisWeek).performClick()
         rule.onNodeWithText("Calendrier « Menus du foyer »").assertExists()
         rule.onNodeWithTag(TAG_RECIPE_BOOK_SEARCH).performTextInput("tarté")
         rule.onNodeWithText("Recherche dans toutes les recettes").assertExists()
@@ -127,8 +133,12 @@ class RecipeBookTest {
     }
 
     @Test
-    fun withoutRecipeThisWeekTheWholeBookIsShown() {
-        show(ui.copy(today = LocalDate.of(2026, 12, 16)))
+    fun withoutFavoriteTheBookSaysHowToAddOneAndLeadsToAllRecipes() {
+        show()
+        filter(RecipeBookFilter.Favorites).assertIsSelected().assertContentDescriptionEquals("Favoris, 0 recette")
+        rule.onNodeWithTag(TAG_RECIPE_BOOK_EMPTY).assertDoesNotExist()
+        rule.onNodeWithText("Pas encore de favori").assertExists()
+        rule.onNodeWithTag("$TAG_FAVORITES_EMPTY.all").performScrollTo().performClick()
         filter(RecipeBookFilter.All).assertIsSelected()
         rule.onNodeWithTag(TAG_RECIPE_BOOK).performScrollToNode(hasTestTag("$TAG_RECIPE_CARD.tarte"))
     }
@@ -142,7 +152,61 @@ class RecipeBookTest {
         rule.onNodeWithTag(TAG_MENUS_LOADING).assertDoesNotExist()
         rule.onNodeWithText("Menus indisponibles.").assertExists()
         rule.runOnIdle { ui = ui.copy(hasSnapshot = true, error = null) }
+        rule.onNodeWithTag(TAG_FAVORITES_EMPTY).assertExists()
+        filter(RecipeBookFilter.All).performClick()
         rule.onNodeWithText("Pas encore de recette").assertExists()
+    }
+
+    private fun favorite(
+        id: String,
+        name: String,
+        vararg ingredients: String,
+    ) = MenuFavorite(
+        id,
+        MenuRecipe(name, ingredients.toList(), RecipeTimes.of("PT20M", "PT15M", null)),
+        4.0,
+        "2026-12-01T10:00:00Z",
+    )
+
+    /** Copies de tous les calendriers (#235) : choisies d'office, une carte chacune, ouvertes à la place du plat. */
+    @Test
+    fun favoritesAreShownFirstAndOpenTheirCopy() {
+        val favorites =
+            listOf(
+                favorite("f1", "Raclette", "Pommes de terre", "Raclette", "Jambon", "Cornichons"),
+                favorite("f2", "Soupe"),
+            )
+        show(ui.copy(snapshot = snapshot.copy(favorites = favorites)))
+        filter(RecipeBookFilter.Favorites).assertIsSelected().assertContentDescriptionEquals("Favoris, 2 recettes")
+        // Les favoris viennent de tous les calendriers : aucun n'est nommé.
+        rule.onNodeWithText("Calendrier « Menus du foyer »").assertDoesNotExist()
+        card("gratin").assertDoesNotExist()
+        rule
+            .onNodeWithTag("$TAG_FAVORITE_CARD.Raclette")
+            .assertContentDescriptionEquals(
+                "Raclette, 35 minutes, 4 parts, avec Pommes de terre, Raclette, Jambon…",
+            ).performClick()
+        rule.onNodeWithTag("$TAG_FAVORITE_CARD.Soupe").assertContentDescriptionEquals("Soupe, 35 minutes, 4 parts")
+        assertEquals(listOf("copie f1"), events)
+    }
+
+    /** Une recherche sépare les copies et les recettes des menus, chacune sous son titre. */
+    @Test
+    fun searchingGroupsFavoritesThenMenuRecipes() {
+        show(ui.copy(snapshot = snapshot.copy(favorites = listOf(favorite("f1", "Tarte", "Pommes")))))
+        rule.onNodeWithTag(TAG_RECIPE_BOOK_SEARCH).performTextInput("tarte")
+        rule.onNodeWithText("Favoris").assertExists()
+        rule.onNodeWithTag("$TAG_FAVORITE_CARD.Tarte").assertExists()
+        // Petit écran : la suite de la liste n'est composée qu'une fois atteinte.
+        val list = rule.onNodeWithTag(TAG_RECIPE_BOOK)
+        list.performScrollToNode(hasText("Recettes des menus"))
+        list.performScrollToNode(hasTestTag("$TAG_RECIPE_CARD.tarte"))
+        // Trouvée par un ingrédient de la copie seulement.
+        rule.onNodeWithTag(TAG_RECIPE_BOOK_SEARCH).performTextReplacement("pommes")
+        rule.onNodeWithTag("$TAG_FAVORITE_CARD.Tarte").assertExists()
+        rule.onNodeWithText("Recettes des menus").assertDoesNotExist()
+        rule.onNodeWithTag(TAG_RECIPE_BOOK_SEARCH).performTextReplacement("zzz")
+        rule.onNodeWithText("Aucune recette trouvée").assertExists()
     }
 
     private val longBook =

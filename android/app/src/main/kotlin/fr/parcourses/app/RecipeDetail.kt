@@ -50,7 +50,6 @@ internal enum class RecipeDetailMode { Cooking, Shopping }
 
 internal const val TAG_RECIPE_DETAIL = "recipe_detail"
 internal const val TAG_RECIPE_FINISHED = "recipe_finished"
-internal const val TAG_RECIPE_MORE = "recipe_more"
 
 internal fun recipeIngredientTag(index: Int) = "recipe_ingredient_$index"
 

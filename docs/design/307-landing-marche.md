@@ -31,7 +31,7 @@ Code lu dans `main` (`98bec191`) et, pour les favoris, dans `main` (#301).
 | Assistant relié aux menus | oui | oui | #165, #283 | présent |
 | Approuver la connexion depuis l'app (QR, code court) | oui | oui | #293 (`Pairing.swift`, `PairingDialog.kt`) | présent |
 | Photos de recette fournies par l'assistant | oui | oui | `MenuImageView.swift` ; Android : #310 | présent, sans mention de plateforme |
-| Recettes favorites, lues par tout assistant connecté (#320) | oui | **pas dans `main`** au 22 décembre 2026 (#235) | #301 | présent, sans mention de plateforme |
+| Recettes favorites, lues par tout assistant connecté (#320) | oui | oui | #301, #331 | présent, sans mention de plateforme |
 
 Décision de l'utilisateur (22 décembre 2026) : photos et favoris seront aussi sur Android à la release, la page ne les limite
 pas à l'iPhone.
@@ -85,7 +85,7 @@ Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou 
 - [ ] Les favoris iOS sont dans le build. Fusionnés dans `main` le 22 décembre 2026 (#301). Vérifier que l'interrupteur
       « Lire mes recettes favorites » y est bien remplacé par une phrase d'information (#320).
 - [ ] Les **photos de recettes (#182)** sont dans le build Android. Fusionnées dans `main` le 22 décembre 2026 (#310).
-- [ ] Les **recettes favorites (#235) sont livrées sur Android** et dans le build : pas dans `main` au 22 décembre 2026. La
+- [ ] Les **recettes favorites (#235) sont livrées sur Android** et dans le build. Fusionnées dans `main` le 23 décembre 2026 (#331). La
       page et la politique supposent le cœur, sans interrupteur à part pour l'assistant (#320).
 - [ ] La dictée marche sur un vrai iPhone (iOS 26 et plus) et un vrai Android, en français.
 
@@ -108,7 +108,7 @@ Tout doit être vrai le jour de la fusion. Un point faux : corriger le texte ou 
 **Textes**
 
 - [ ] Les offres ChatGPT acceptées et l'ouverture de Grok à tous n'ont pas changé depuis le 22 décembre 2026.
-- [x] `/confidentialite/` : texte complet remis, avec les corrections de #324. Si `main` change la politique d'ici là, reporter
+- [x] `/confidentialite/` : texte complet remis, avec les corrections de #324 et tous les textes publiés par #327. Si `main` change la politique d'ici là, reporter
       le changement ici : cette version la remplace en entier.
 - [ ] Mettre la date de `/confidentialite/` (« Version du … ») au jour de la publication.
 - [ ] Signalements : effacés au bout d'un an (#315). Les deux pages le disent. Migration `20261222100001` appliquée avant la publication.

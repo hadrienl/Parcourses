@@ -149,6 +149,7 @@ private fun PairingRequest(
             }
         }
     }
+    AgentFavoritesNote()
     CheckLine("J’ai lancé moi-même cette connexion", state.confirmed, "pairingConfirm") { state.confirmed = it }
     state.message?.let { AgentNote(it) }
 }

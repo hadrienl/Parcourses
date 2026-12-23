@@ -24,6 +24,7 @@ import fr.parcourses.core.network.dto.VerifiedCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -263,7 +264,7 @@ class MenusJourneyApp : ParcoursesApp() {
 
 /** Serveur des menus : un compte e-mail et deux calendriers dont il est propriétaire. */
 internal class MenusServer : RemoteGateway by unreachable() {
-    private val account = Uuid.random()
+    val account = Uuid.random()
 
     /**
      * Demandes reçues, dans l'ordre, avec leurs arguments. Sûre entre fils : l'action ajoute la relecture qui suit
@@ -352,6 +353,9 @@ internal class MenusServer : RemoteGateway by unreachable() {
     var snapshotCalendars: List<Triple<String, String, String?>> =
         listOf(Triple("c1", "Maison", null), Triple("c2", "Chalet", null))
 
+    /** Plats des calendriers. */
+    var entries = JsonArray(emptyList())
+
     private val snapshot
         get() =
             buildJsonObject {
@@ -365,7 +369,7 @@ internal class MenusServer : RemoteGateway by unreachable() {
                         }
                     }
                 }
-                putJsonArray("entries") {}
+                put("entries", entries)
                 putJsonArray("batches") {}
                 putJsonArray("invitations") {}
             }

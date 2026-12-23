@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import fr.parcourses.core.model.MenuBatch
 import fr.parcourses.core.model.MenuCalendar
 import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuFavorite
 import fr.parcourses.core.model.MenuInvitation
 import fr.parcourses.core.model.MenuRecipe
 import fr.parcourses.core.model.MenuSnapshot
@@ -17,12 +18,15 @@ import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -31,8 +35,10 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+import kotlin.time.Duration
 
 internal const val MENU_WEEK_DAYS = 7L
 
@@ -52,28 +58,31 @@ internal fun JsonObject.toMenuEntry(): MenuEntry? {
     val id = text("id")
     val calendarId = text("calendar_id")
     if (id.isBlank() || calendarId.isBlank()) return null
-    val recipe = get("recipe") as? JsonObject ?: JsonObject(emptyMap())
     return MenuEntry(
         id = id,
         calendarId = calendarId,
         date = text("date"),
         position = text("position").toIntOrNull() ?: 0,
         servings = text("servings").toDoubleOrNull(),
-        recipe =
-            MenuRecipe(
-                name = recipe.text("name"),
-                ingredients = recipe.rows("recipeIngredient").map { it.text("name") },
-                times = RecipeTimes.of(recipe),
-                totalTime = recipe.text("totalTime").ifBlank { null },
-                stepCount = recipe.rows("recipeInstructions").size,
-                image = recipe.menuImage(),
-                images = recipe.recipeImages(),
-            ),
+        recipe = (get("recipe") as? JsonObject ?: JsonObject(emptyMap())).toMenuRecipe(),
         ready = flag("ready"),
         shoppingOutdated = flag("shopping_outdated"),
         revision = text("revision").toLongOrNull() ?: 1L,
+        favoriteId = text("favorite_id").ifBlank { null },
     )
 }
+
+/** Recette d'un plat ou d'un favori, typée. */
+internal fun JsonObject.toMenuRecipe() =
+    MenuRecipe(
+        name = text("name"),
+        ingredients = rows("recipeIngredient").map { it.text("name") },
+        times = RecipeTimes.of(this),
+        totalTime = text("totalTime").ifBlank { null },
+        stepCount = rows("recipeInstructions").size,
+        image = menuImage(),
+        images = recipeImages(),
+    )
 
 internal fun JsonObject.menuEntries(): List<MenuEntry> = rows("entries").mapNotNull { it.toMenuEntry() }
 
@@ -102,6 +111,8 @@ internal fun JsonObject.toMenuSnapshot() =
                 )
             },
         invitations = rows("invitations").map { MenuInvitation(it.text("id"), it.text("name")) },
+        // Un cache antérieur à #235 n'en a pas : la liste est vide.
+        favorites = rows("favorites").mapNotNull { it.toMenuFavorite() },
     )
 
 /** Plats que l'accueil peut montrer : à une semaine près. Leurs photos sont préparées hors du fil principal. */
@@ -110,10 +121,22 @@ private fun JsonObject.nearEntries(): List<MenuEntry> {
     return menuEntries().filter { it.date in days }
 }
 
+/** Témoin des menus sur l'appareil, effacé avec eux par la purge du compte (`RecipeStepNotifications.clearMenus`). */
+private const val PURGE_MARKER = "purge-marker"
+
+/** Compte quitté pendant une lecture : sa réponse n'est ni montrée, ni gardée. */
+private class MenusPurged : Exception()
+
+/** Premières cartes de « Favoris », filtre d'office du carnet (#235) : les autres se décodent à leur affichage. */
+private fun JsonObject.firstFavorites(): List<MenuEntry> =
+    rows("favorites").take(FIRST_FAVORITES).mapNotNull { it.toMenuFavorite()?.menuEntry }
+
+private const val FIRST_FAVORITES = 12
+
 private const val UNAVAILABLE = "Menus indisponibles. Vérifiez la connexion et utilisez un compte e-mail."
 
 /** État du calendrier, isolé du rendu ; le cache est propre au compte et purgé à la déconnexion. */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 internal class MenusState(
     private val gateway: RemoteGateway?,
     private val cache: SharedPreferences,
@@ -125,6 +148,7 @@ internal class MenusState(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     /** Photos privées des recettes (#182) ; `null` sans Supabase. */
     private val images: MenuImageAccess? = null,
+    private val favoriteReminders: RecipeFavoriteReminding? = null,
 ) {
     var snapshot by mutableStateOf(JsonObject(emptyMap()))
     var selectedId by mutableStateOf("")
@@ -167,7 +191,30 @@ internal class MenusState(
     }
 
     var members by mutableStateOf(emptyList<JsonObject>())
-    private var accountId = ""
+
+    /** Compte dont l'instantané est affiché, cache compris ; vide tant qu'il est inconnu. */
+    var accountId = ""
+        private set
+
+    /** La dernière lecture a été refusée : session absente ou expirée. Une panne de réseau n'en dit rien. */
+    var sessionRefused = false
+        private set
+
+    /** Instantanés reçus du serveur. */
+    private var snapshotsRead = 0
+
+    /** Favoris changés par cet appareil : une lecture partie avant l'un d'eux est refaite, elle l'effacerait. */
+    private var favoriteWrites = 0
+
+    /** Appui sur le cœur en cours, relecture comprise. Ici et non à l'écran : une rotation ne le relâche pas. */
+    var favoriteBusy by mutableStateOf(false)
+        private set
+
+    /** Échec du dernier appui sur le cœur, affiché jusqu'à sa lecture, même après une rotation. */
+    var favoriteFailure by mutableStateOf<RecipeFavoriteOutcome?>(null)
+
+    /** Plats en favori au dernier instantané : leurs rappels sont déjà retirés (#235). */
+    private var knownFavorites = emptySet<String>()
 
     /** Minuteurs arrêtés par une modification du calendrier (#229), affichés jusqu'à leur lecture. */
     var stoppedTimers by mutableStateOf(emptyList<RecipeStoppedTimer>())
@@ -205,8 +252,39 @@ internal class MenusState(
     val menus by derivedStateOf { snapshot.toMenuSnapshot() }
     val entries get() = menus.entries
 
-    /** Plat de l'instantané courant par son identifiant, pour la fiche recette. */
-    fun entryJson(id: String): JsonObject? = snapshot.rows("entries").find { it.text("id") == id }
+    /** Plat de l'instantané courant, ou copie favorite, par son identifiant, pour la fiche recette. */
+    fun entryJson(id: String): JsonObject? =
+        snapshot.rows("entries").find { it.text("id") == id } ?: snapshot.favoriteEntry(id)
+
+    /** [id] : copie ouverte depuis « Favoris » (#235), et non plat du calendrier. */
+    fun isFavoriteCopy(id: String) = menus.favorites.any { it.id == id }
+
+    fun isFavorite(id: String) = isFavoriteCopy(id) || entries.any { it.id == id && it.favoriteId != null }
+
+    /** Le plat [id], une fois terminé, donne lieu à un rappel : pas encore en favori, réglage actif. */
+    fun remindsFavorite(id: String) = !isFavorite(id) && favoriteReminders?.enabled == true
+
+    /** Recette terminée, ou reprise après l'avoir été, sur cet appareil : rappel programmé ou retiré (#235). */
+    fun recipeFinished(
+        id: String,
+        finished: Boolean,
+    ) {
+        if (!finished) {
+            favoriteReminders?.cancel(setOf(id))
+            return
+        }
+        val entry = entries.find { it.id == id && it.favoriteId == null } ?: return
+        favoriteReminders?.schedule(
+            RecipeDestination(
+                accountId = accountId,
+                calendarId = entry.calendarId,
+                entryId = id,
+                revision = entry.revision,
+                source = RecipeDestination.FAVORITE_REMINDER,
+            ),
+            entry.recipe.name,
+        )
+    }
 
     val selected
         get() = calendars.find { it.text("id") == selectedId }
@@ -248,41 +326,110 @@ internal class MenusState(
             error = "Connectez-vous pour accéder aux menus partagés."
             return
         }
+        // Pris avant le compte : une déconnexion pendant sa lecture se voit aussi.
+        val marker = purgeMarker()
         try {
             val id = gateway.currentAccountId().toString()
+            ensureNotPurged(marker)
             showAccount(id)
             images?.activate(id)
             val asked = awaitedId
-            val received = gateway.menusRequest("snapshot", buildJsonObject {})
-            prepareNearPhotos(received)
-            val text = withContext(io) { received.toString().takeIf { it != cache.getString(id, null) } }
-            if (text != null) images?.expect(id, received)
+            val (received, text) = readSnapshot(gateway, id, marker)
             snapshot = received
             settleSelection(asked)
             hasSnapshot = true
+            snapshotsRead++
+            sessionRefused = false
             text?.let {
                 cache.edit().putString(id, it).apply()
                 images?.reconcile(id)
             }
             images?.prefetch(entries)
-            // Calendrier complet reçu : les repas supprimés perdent leurs coches.
-            val entries = snapshot.rows("entries").associateBy { it.text("id") }
-            val revisions = entries.mapValues { (_, entry) -> entry.text("revision").toLongOrNull() ?: 1L }
-            // Parts ou date changées : le minuteur d'une étape inchangée continue, les autres sont arrêtés et annoncés.
-            val steps = entries.mapValues { (_, entry) -> RecipeView(entry).steps }
-            stoppedTimers += progress.prune(revisions.keys, revisions, steps)
+            pruneProgress()
+            // Recette mise en favori ailleurs (autre plat, autre appareil, agent) : plus de rappel pour ses plats.
+            // Seulement ceux qui viennent de le devenir : la relecture revient toutes les trois secondes.
+            val favorites = snapshot.favoriteEntryIds()
+            favoriteReminders?.cancel(favorites - knownFavorites)
+            knownFavorites = favorites
             refreshCooked()
+            ensureNotPurged(marker)
             scheduleIfChanged()
             offline = false
             if (error == UNAVAILABLE) error = null
         } catch (e: CancellationException) {
             throw e
+        } catch (_: MenusPurged) {
+            // Rien à dire : la session suivante lira ses propres menus.
+        } catch (_: RemoteError.Unauthorized) {
+            sessionRefused = true
+            markOffline()
         } catch (_: RemoteError.Network) {
             showStoredAccount()
             markOffline()
         } catch (_: Exception) {
             markOffline()
         }
+    }
+
+    /** Témoin en cours, posé au besoin : une réponse partie avant une purge ne le retrouve plus, comme sur iOS. */
+    private fun purgeMarker(): String =
+        cache.getString(PURGE_MARKER, null)
+            ?: UUID.randomUUID().toString().also { cache.edit().putString(PURGE_MARKER, it).apply() }
+
+    private fun wasPurged(marker: String) = cache.getString(PURGE_MARKER, null) != marker
+
+    private fun ensureNotPurged(marker: String) {
+        if (wasPurged(marker)) throw MenusPurged()
+    }
+
+    /**
+     * Instantané du serveur et son texte s'il diffère du cache ; [MenusPurged] si le compte [id] a été quitté
+     * entre-temps. Relu si un favori a changé pendant la lecture : la réponse pourrait dater d'avant.
+     */
+    private suspend fun readSnapshot(
+        remote: RemoteGateway,
+        id: String,
+        marker: String,
+    ): Pair<JsonObject, String?> {
+        while (true) {
+            val writes = favoriteWrites
+            val received = remote.menusRequest("snapshot", buildJsonObject {})
+            ensureNotPurged(marker)
+            prepareNearPhotos(received)
+            val text = withContext(io) { received.toString().takeIf { it != cache.getString(id, null) } }
+            if (text != null) images?.expect(id, received)
+            // Dernière attente avant d'écrire : la lecture survit à l'écran, une déconnexion a pu tout effacer (#243).
+            ensureNotPurged(marker)
+            if (writes == favoriteWrites) return received to text
+        }
+    }
+
+    /** Calendrier complet reçu : les repas supprimés perdent leurs coches. Les favoris gardent les leurs (#235). */
+    private fun pruneProgress() {
+        // Seulement les recettes commencées : la relecture revient toutes les trois secondes, avec 200 favoris au plus.
+        val started = progress.storedProgress().keys
+        val recipes = started.mapNotNull(::entryJson).map(::RecipeView).associateBy { it.entryId }
+        // Parts ou date changées : le minuteur d'une étape inchangée continue, les autres sont arrêtés et annoncés.
+        stoppedTimers +=
+            progress.prune(recipes.keys, recipes.mapValues { it.value.revision }, recipes.mapValues { it.value.steps })
+    }
+
+    /**
+     * Relit les menus en attendant [limit] au plus ; vrai si le serveur a répondu à temps. Sinon l'instantané gardé sur
+     * l'appareil est montré, et la lecture continue dans [scope] (#243).
+     */
+    suspend fun reloadWithin(
+        limit: Duration,
+        scope: CoroutineScope,
+    ): Boolean {
+        val before = snapshotsRead
+        sessionRefused = false
+        val reading = scope.launch { reload() }
+        withTimeoutOrNull(limit) { reading.join() }
+        if (snapshotsRead > before) return true
+        // À froid, le compte lui-même peut attendre le réseau : celui de la session gardée suffit à lire le cache.
+        if (accountId.isEmpty()) showStoredAccount()
+        return false
     }
 
     /** Sans réseau, le compte gardé sur l'appareil retrouve ses menus et ses minuteurs (#229). */
@@ -339,7 +486,7 @@ internal class MenusState(
         }
 
     private suspend fun prepareNearPhotos(snapshot: JsonObject) =
-        preparePhotos(withContext(io) { snapshot.nearEntries() })
+        preparePhotos(withContext(io) { snapshot.nearEntries() + snapshot.firstFavorites() })
 
     /** Relit les plats cuisinés : après une relecture, et à la fermeture d'une recette. */
     suspend fun refreshCooked() {
@@ -376,14 +523,7 @@ internal class MenusState(
             val (pendingKey, requestId) = requestFor(kind, args)
             val result =
                 withContext(NonCancellable) {
-                    gateway.menusRequest(
-                        kind,
-                        buildJsonObject {
-                            put("request_id", requestId)
-                            if (selectedId.isNotBlank()) put("calendar_id", selectedId)
-                            args.forEach { (k, v) -> put(k, v) }
-                        },
-                    )
+                    gateway.menusRequest(kind, withRequest(requestId, args))
                 }
             if (kind == "calendar_create") awaitedId = result.text("calendar_id").ifBlank { null }
             if (kind == "shopping_generate") {
@@ -413,6 +553,134 @@ internal class MenusState(
             null
         } finally {
             busy = false
+        }
+    }
+
+    private fun withRequest(
+        requestId: String,
+        args: JsonObject,
+    ) = buildJsonObject {
+        put("request_id", requestId)
+        if (selectedId.isNotBlank()) put("calendar_id", selectedId)
+        args.forEach { (k, v) -> put(k, v) }
+    }
+
+    /**
+     * Comme [action], sans relecture ni message dans les menus : l'appelant montre lui-même l'échec, levé. [confirmed]
+     * reçoit la réponse du serveur même si l'écran s'est fermé entre-temps.
+     */
+    private suspend fun send(
+        kind: String,
+        args: JsonObject,
+        confirmed: suspend (JsonObject) -> Unit,
+    ) {
+        if (busy || gateway == null) throw RemoteError.Unexpected()
+        busy = true
+        try {
+            withContext(NonCancellable) {
+                val (pendingKey, requestId) = requestFor(kind, args)
+                val marker = purgeMarker()
+                val result = gateway.menusRequest(kind, withRequest(requestId, args))
+                // Compte quitté pendant l'opération : sa réponse ne touche plus à l'appareil.
+                if (wasPurged(marker)) throw RemoteError.AccountChanged()
+                cache.edit().remove(pendingKey).apply()
+                confirmed(result)
+            }
+        } finally {
+            busy = false
+        }
+    }
+
+    /**
+     * Ajoute la recette du plat [id] aux favoris, ou retire son favori (#235). Le cœur suit la réponse du serveur, puis
+     * l'instantané relu. Après un échec aussi, pour qu'un nouvel essai parte de la révision et du cœur du serveur (plat
+     * modifié entre-temps par un proche ou un agent). [settled] reçoit l'issue sans attendre cette relecture.
+     */
+    suspend fun toggleFavorite(
+        id: String,
+        settled: (RecipeFavoriteOutcome) -> Unit = {},
+    ): RecipeFavoriteOutcome {
+        favoriteBusy = true
+        try {
+            // Mené au bout même si l'écran est recréé : son échec doit encore se dire.
+            val outcome = withContext(NonCancellable) { changeFavorite(id) }
+            settled(outcome)
+            reload()
+            return outcome
+        } finally {
+            favoriteBusy = false
+        }
+    }
+
+    private suspend fun changeFavorite(id: String): RecipeFavoriteOutcome {
+        val entry = entryJson(id)
+        val favorite = entry?.text("favorite_id")?.ifBlank { null }
+        val failed = if (favorite == null) RecipeFavoriteOutcome.AddFailed else RecipeFavoriteOutcome.RemoveFailed
+        val outcome =
+            try {
+                when {
+                    entry == null -> {
+                        failed
+                    }
+
+                    favorite == null -> {
+                        addFavorite(entry)
+                        RecipeFavoriteOutcome.Done
+                    }
+
+                    else -> {
+                        removeFavorite(favorite)
+                        RecipeFavoriteOutcome.Done
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RemoteError.Constraint) {
+                if (e.code == MenuFavorite.LIMIT_CODE) RecipeFavoriteOutcome.LimitReached else failed
+            } catch (_: Exception) {
+                failed
+            }
+        favoriteFailure = outcome.takeIf { it != RecipeFavoriteOutcome.Done }
+        return outcome
+    }
+
+    private suspend fun addFavorite(entry: JsonObject) {
+        val owner = accountId
+        val args =
+            buildJsonObject {
+                put("entry_id", entry.text("id"))
+                put("expected_revision", RecipeView(entry).revision)
+            }
+        send("favorite_add", args) { result ->
+            // Plat ajouté : le rappel après la recette n'a plus lieu d'être.
+            favoriteReminders?.cancel(setOf(entry.text("id")))
+            val id = result.text("favorite_id")
+            if (id.isNotBlank()) correct(owner) { it.withFavorite(id, entry, Instant.now().toString()) }
+        }
+    }
+
+    private suspend fun removeFavorite(favorite: String) {
+        val owner = accountId
+        send("favorite_remove", buildJsonObject { put("favorite_id", favorite) }) {
+            correct(owner) { it.withoutFavorite(favorite) }
+            // Remis en favori ailleurs, le plat comptera comme un nouveau favori : son rappel sera retiré.
+            knownFavorites = knownFavorites intersect snapshot.favoriteEntryIds()
+        }
+    }
+
+    /** Corrige l'instantané affiché et sa copie hors connexion d'après une réponse du serveur. */
+    private suspend fun correct(
+        owner: String,
+        change: (JsonObject) -> JsonObject,
+    ) {
+        if (accountId != owner) return
+        favoriteWrites++
+        val corrected = change(snapshot)
+        snapshot = corrected
+        val marker = purgeMarker()
+        withContext(io) {
+            val text = corrected.toString()
+            if (!wasPurged(marker)) cache.edit().putString(owner, text).apply()
         }
     }
 

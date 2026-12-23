@@ -27,6 +27,8 @@ struct RecipeDetail: View {
   var backTitle = "Retour au menu"
   /// Cœur de la recette (#235), en cuisine seulement ; `nil` : pas de favori possible (sans compte e-mail).
   var favorite: RecipeFavoriteControl? = nil
+  /// Étape visée par l'alerte d'un minuteur (#243), effacée une fois montrée.
+  @Binding var stepTarget: RecipeStepTarget?
   /// Mise en veille à la fermeture : rendue, sauf si l'écran du dessous (les courses, #235) garde l'écran allumé.
   var keepsScreenOnAfter: () -> Bool = { false }
   var onOpen: ((MenuEntry) -> Void)? = nil
@@ -43,6 +45,8 @@ struct RecipeDetail: View {
   /// Notifications refusées : dit sous chaque minuteur en cours (#229).
   @State private var alertsOff = false
   @State private var enlargedIngredient: Int?
+  /// VoiceOver va à l'étape d'une notification.
+  @AccessibilityFocusState private var focusedStep: Int?
   /// Favori en cours d'ajout ou de retrait (#235).
   @State private var favoriteBusy = false
   @State private var favoriteFailed = false
@@ -56,7 +60,8 @@ struct RecipeDetail: View {
   init(
     entry: MenuEntry, mode: RecipeDetailMode, store: RecipeProgressStore?, highlighted: Set<Int> = [],
     header: AnyView? = nil, upNext: MenuEntry? = nil, backTitle: String = "Retour au menu",
-    favorite: RecipeFavoriteControl? = nil, onOpen: ((MenuEntry) -> Void)? = nil,
+    favorite: RecipeFavoriteControl? = nil, stepTarget: Binding<RecipeStepTarget?> = .constant(nil),
+    onOpen: ((MenuEntry) -> Void)? = nil,
     keepsScreenOnAfter: @escaping () -> Bool = { false }
   ) {
     self.entry = entry
@@ -68,6 +73,7 @@ struct RecipeDetail: View {
     self.upNext = upNext
     self.backTitle = backTitle
     self.favorite = favorite
+    _stepTarget = stepTarget
     self.keepsScreenOnAfter = keepsScreenOnAfter
     self.onOpen = onOpen
     _progress = State(
@@ -167,6 +173,7 @@ struct RecipeDetail: View {
             withAnimation(.easeInOut) { proxy.scrollTo(target) }
           }
         }
+        .task(id: stepTarget) { await showStepTarget(proxy) }
       }
       .navigationTitle(entry.recipe.name)
       .navigationBarTitleDisplayMode(.inline)
@@ -408,6 +415,7 @@ struct RecipeDetail: View {
         .accessibilityValue(checked ? "cochée" : "non cochée")
         .accessibilityAddTraits(.isToggle)
         .accessibilityIdentifier("recipe.step.\(index)")
+        .accessibilityFocused($focusedStep, equals: index)
         stepPhoto(index, step)
         if let timer = progress.stepTimers?[index] {
           RecipeStepTimerBar(timer: timer, index: index, alertsOff: alertsOff)
@@ -594,6 +602,26 @@ struct RecipeDetail: View {
   }
 
   // MARK: - Actions
+
+  /// Alerte d'un minuteur touchée (#243) : son étape vient en vue, que la recette s'ouvre ou soit déjà ouverte ailleurs.
+  private func showStepTarget(_ proxy: ScrollViewProxy) async {
+    guard cooking, let target = stepTarget, target.recipeId == entry.id else { return }
+    // Même recette fermée pendant l'attente : l'étape n'est pas gardée pour la prochaine ouverture.
+    defer { if stepTarget == target { stepTarget = nil } }
+    // Une photo agrandie cacherait l'étape.
+    enlargedIngredient = nil
+    if let step = target.step(in: entry) {
+      // La feuille qui s'ouvre pose d'abord sa liste : avant, le défilement serait perdu.
+      try? await Task.sleep(for: .milliseconds(400))
+      guard !Task.isCancelled else { return }
+      if reduceMotion {
+        proxy.scrollTo(Self.stepId(step), anchor: .top)
+      } else {
+        withAnimation(.easeInOut) { proxy.scrollTo(Self.stepId(step), anchor: .top) }
+      }
+      focusedStep = step
+    }
+  }
 
   private func reset() {
     let previous = store?.reset(entry) ?? progress

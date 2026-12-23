@@ -12,6 +12,8 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.data.account.AccountDeletion
 import fr.parcourses.core.data.account.AccountState
@@ -37,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -60,6 +64,22 @@ class AccountScreenTest {
 
     private val email =
         AccountUiState(account = AccountState(AccountKind.Email, email = "hadrien@exemple.fr", displayName = "Hadrien"))
+
+    /** Réglage de l'appareil (#235) : sans compte aussi, actif par défaut, gardé. */
+    @Test
+    fun theRecipeReminderIsSetWithoutAnAccount() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        rule.setContent { ParcoursesTheme { AccountScreen(AccountUiState(), AccountActions(), onBack = {}) } }
+        rule
+            .onNodeWithTag(TAG_REMINDER_SETTING)
+            .performScrollTo()
+            .assertIsOn()
+            .performClick()
+            .assertIsOff()
+        assertFalse(RecipeFavoriteReminders.isEnabled(context))
+        rule.onNodeWithTag(TAG_REMINDER_SETTING).performClick()
+        assertTrue(RecipeFavoriteReminders.isEnabled(context))
+    }
 
     @Test
     fun theAccountScreenShowsTheAddressTheNameSignOutAndDeletion() {

@@ -161,9 +161,34 @@
     <string name="recipe_restart">Recommencer</string>
     <string name="recipe_cleared">Coches effacées</string>
     <string name="recipe_undo">Annuler</string>
-    <string name="recipe_more">Plus d’options</string>
     <string name="recipe_close">Fermer</string>
-    <string name="recipe_local_only">Coches sur ce téléphone seulement</string>
+    <string name="recipe_local_only">Coches sur ce téléphone seulement.</string>
+    <string name="recipe_restart_hint">Efface les coches de cette recette sur ce téléphone</string>
+
+    <!-- Recettes favorites (#235) ; mêmes textes qu'iOS -->
+    <string name="recipe_favorite">Favori</string>
+    <string name="recipe_favorite_on">Dans les favoris</string>
+    <string name="recipe_favorite_off">Pas dans les favoris</string>
+    <string name="recipe_favorite_keep">Ajoute la recette aux favoris</string>
+    <string name="recipe_favorite_drop">Retire la recette des favoris</string>
+    <string name="recipe_favorite_added">Ajoutée aux favoris</string>
+    <string name="recipe_favorite_removed">Retirée des favoris</string>
+    <string name="recipe_favorite_ask">C’était bon ? Ajouter aux favoris</string>
+    <string name="recipe_favorite_done">Dans vos favoris</string>
+    <string name="recipe_favorite_remove_title">Retirer des favoris ?</string>
+    <string name="recipe_favorite_remove_text">La recette enregistrée dans vos favoris sera supprimée.</string>
+    <string name="recipe_favorite_remove">Retirer des favoris</string>
+    <string name="recipe_favorite_add_failed">Favori non enregistré</string>
+    <string name="recipe_favorite_remove_failed">Favori non retiré</string>
+    <string name="recipe_favorite_limit">Vous avez atteint %1$d favoris. Retirez-en un pour en ajouter un autre.</string>
+    <string name="check_connection">Vérifiez la connexion, puis réessayez.</string>
+    <string name="recipe_favorite_reminder">Rappel après une recette</string>
+    <string name="recipe_favorite_reminder_text">Une heure après la dernière étape, propose d’ajouter le plat à vos favoris. Sur cet appareil.</string>
+    <string name="recipe_favorite_notification_title">C’était bon ?</string>
+    <string name="recipe_favorite_notification_body">Ajoutez « %1$s » à vos favoris si elle vous a plu.</string>
+    <string name="recipe_favorite_permission_title">Un rappel après la recette ?</string>
+    <string name="recipe_favorite_permission_text">Une heure après la dernière étape, Parcourses peut vous proposer d’ajouter le plat à vos favoris.</string>
+    <string name="account_settings">Réglages</string>
     <string name="recipe_servings">%1$s parts</string>
     <string name="recipe_servings_unknown">Quantités pour une personne · parts à préciser</string>
     <!-- Lu par TalkBack après l'ingrédient consulté depuis la liste de courses (#181). -->
@@ -218,6 +243,12 @@
     </plurals>
     <string name="recipe_gone_title">Cette recette n\'est plus au menu</string>
     <string name="recipe_gone_text">Elle a été retirée du calendrier depuis un autre appareil.</string>
+
+    <!-- Recette d'une notification impossible à ouvrir (#243), mêmes textes qu'iOS. -->
+    <string name="recipe_unavailable_title">Recette indisponible</string>
+    <string name="recipe_unavailable_text">Cette recette n’est plus au menu, ou elle appartient à un autre compte.</string>
+    <string name="recipe_not_loaded_title">Recette pas encore chargée</string>
+    <string name="recipe_not_loaded_text">La connexion est absente ou trop lente, et cette recette n’est pas encore sur cet appareil. Retrouvez-la dans Menus une fois la connexion revenue.</string>
 
     <!-- Base locale impossible à ouvrir (`StoreFailureView` d'iOS ; « Réessayer » en plus). -->
     <string name="store_failure_title">Impossible d’ouvrir vos listes</string>

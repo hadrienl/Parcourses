@@ -1,6 +1,7 @@
 package fr.parcourses.core.network
 
 import fr.parcourses.core.model.ListRole
+import fr.parcourses.core.model.MenuFavorite
 import fr.parcourses.core.network.dto.CategoryRow
 import fr.parcourses.core.network.dto.CheckInsert
 import fr.parcourses.core.network.dto.CheckUpload
@@ -144,16 +145,21 @@ class SupabaseGateway internal constructor(
                 if (!response.status.isSuccess()) throw RemoteError.fromHttp(response.status.value)
                 return@authorized RemoteJson.parseToJsonElement(text) as JsonObject
             }
-            RemoteJson.parseToJsonElement(
-                rest
-                    .rpc(
+            val response =
+                try {
+                    rest.rpc(
                         "menus_execute",
                         buildJsonObject {
                             put("p_action", action)
                             put("p_args", arguments)
                         },
-                    ).data,
-            ) as JsonObject
+                    )
+                } catch (e: PostgrestRestException) {
+                    // Seul refus que l'app explique à part (#235) ; les autres erreurs gardent leur forme.
+                    if (e.error == MenuFavorite.LIMIT_CODE) throw RemoteError.Constraint(MenuFavorite.LIMIT_CODE, e)
+                    throw e
+                }
+            RemoteJson.parseToJsonElement(response.data) as JsonObject
         }
 
     override suspend fun menuImageData(

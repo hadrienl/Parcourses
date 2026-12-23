@@ -1,7 +1,7 @@
 # #235 — Recettes favorites dans les apps
 
-Conception validée dans l'issue #235 (révision du 19/12/2026). Ce document fixe ce que l'app iOS fait, pour qu'Android
-fasse de même. Le contrat serveur est dans `docs/weekly-menus.md`, les photos dans `docs/menu-images.md`.
+Conception validée dans l'issue #235 (révision du 19/12/2026). Ce document fixe ce que font les deux apps ;
+les écarts d'Android sont à la fin. Le contrat serveur est dans `docs/weekly-menus.md`, les photos dans `docs/menu-images.md`.
 
 ## Données
 
@@ -96,3 +96,23 @@ notification portent, sous `destination` :
 6. Courses en cours (décision du 21/12/2026) : la recette, ou l'alerte, s'ouvre par-dessus le mode courses, sans
    l'arrêter ni changer d'onglet. La fermer ramène aux courses. Elle se ferme d'elle-même si la visite expire ou si la
    liste est retirée.
+7. Étape visée (`stepIndex`, #243) : la recette défile jusqu'à elle, une seule fois, qu'elle vienne de s'ouvrir ou
+   qu'elle soit déjà ouverte sur une autre étape. Seulement si `revision` est celle du plat ; sinon la recette
+   s'ouvre dans sa version actuelle, sans viser d'étape.
+8. Session perdue ou compte quitté (#243) : « Recette indisponible », même si la recette est gardée sur l'appareil. Une
+   relecture refusée par le serveur vaut session perdue.
+9. Notification sans `destination` (version antérieure de l'app) : l'app s'ouvre, sans recette.
+
+## Volet Android
+
+Mêmes textes, mêmes noms et mêmes règles. Ce qui diffère :
+
+- **Agents** : aucun réglage. Un agent connecté lit les favoris du compte, sans autorisation à part (#320).
+- **Copie en cuisine** : même feuille que les plats (`CookingRecipe`), la copie étant présentée comme un plat sans
+  calendrier ni jour, révision 0. Retirée des favoris, la feuille se ferme sans message.
+- **Rappel** : WorkManager (`RecipeFavoriteWorker`), un travail unique par plat. Programmations et retraits passent par
+  une file hors du fil principal, dans l'ordre des demandes. Le canal est de basse importance, donc silencieux.
+- **Autorisation** : la question de l'app précède celle du système. Elle n'est pas posée si la personne a déjà répondu à
+  celle des minuteurs ou de la veille.
+- **Notification touchée** : comme pour les minuteurs (#243), la recette se pose par-dessus un écran à ne pas quitter.
+- **Carnet** : trois rangées de puces qui passent à la ligne en grand texte ; plus de deux colonnes sur un écran large.

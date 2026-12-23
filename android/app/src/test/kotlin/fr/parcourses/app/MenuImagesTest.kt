@@ -121,6 +121,20 @@ class MenuImagesTest {
             state.reload()
             assertEquals(emptySet<String>(), stored(account))
 
+            // Copie favorite (#235) : ses photos restent, même sans son plat.
+            gateway.snapshot = snapshot()
+            state.reload()
+            gateway.snapshot =
+                fixture.json(
+                    """{"calendars":[],"entries":[],"favorites":[{"id":"f1","servings":2,
+                    "created_at":"2026-12-01T10:00:00Z","recipe":${fixture.recipe}}]}""",
+                )
+            state.reload()
+            assertEquals(setOf(dish, tomatoes, pan), stored(account))
+            gateway.snapshot = fixture.json("""{"calendars":[],"entries":[]}""")
+            state.reload()
+            assertEquals(emptySet<String>(), stored(account))
+
             // Trop loin : téléchargées à l'ouverture seulement.
             gateway.snapshot = snapshot(LocalDate.now().plusDays(14))
             state.reload()

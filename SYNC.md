@@ -232,24 +232,42 @@ Copie privée d'une recette, par compte, lue par le serveur dans `snapshot` (`fa
 | Sujet | Serveur | iOS | Android |
 | --- | --- | --- | --- |
 | `menus.recipe_favorites`, actions `favorite_add`, `favorite_remove`, `favorites_list`, `favorite_get`, `agent_favorites_set`, limite de 200 | ✅ | – | – |
-| Consentement `read_favorites` (OAuth, jeton, `agent_favorites_set`), outils MCP `recipe_favorites_list` et `recipe_favorite_get` | ✅ | ✅ (création de jeton, liste des agents) | ⏳ |
-| Cœur en haut de la recette et de la cuisine, bouton de la carte de fin, retrait confirmé depuis la copie | – | ✅ | ⏳ |
-| « Recommencer » sorti du menu « … » vers la fin des étapes (`recipe.reset`), le cœur seul dans la barre | – | ✅ | ⏳ |
-| Filtre « Favoris » du carnet, cartes (vignette, durée, parts, aperçu des ingrédients), recherche, état vide | – | ✅ | ⏳ |
-| Rappel une heure après la dernière étape, réglage Compte → Réglages, purge à la sortie du compte | – | ✅ | ⏳ |
-| Ouverture depuis une notification (`didReceive`, destination consommée une fois, après relecture des menus) | – | ✅ | ⏳ |
-| Case « Lire mes recettes favorites » de l'approbation d'appairage (#293), par `agent_favorites_set` après approbation | ✅ (`client_id` rendu par la décision de `oauth-pairing`, à déployer) | ✅ (`pairingFavorites`) | ⏳ |
+| Consentement `read_favorites` (OAuth, jeton, `agent_favorites_set`), outils MCP `recipe_favorites_list` et `recipe_favorite_get` | ✅ | ✅ (création de jeton, liste des agents) | – (sans objet, #320) |
+| Cœur en haut de la recette et de la cuisine, bouton de la carte de fin, retrait confirmé depuis la copie | – | ✅ | ✅ |
+| « Recommencer » sorti du menu « … » vers la fin des étapes (`recipe.reset`), le cœur seul dans la barre | – | ✅ | ✅ |
+| Filtre « Favoris » du carnet, cartes (vignette, durée, parts, aperçu des ingrédients), recherche, état vide | – | ✅ | ✅ |
+| Rappel une heure après la dernière étape, réglage Compte → Réglages, purge à la sortie du compte | – | ✅ | ✅ |
+| Ouverture depuis une notification (`didReceive`, destination consommée une fois, après relecture des menus) | – | ✅ | ✅ |
+| Case « Lire mes recettes favorites » de l'approbation d'appairage (#293), par `agent_favorites_set` après approbation | ✅ (`client_id` rendu par la décision de `oauth-pairing`, à déployer) | ✅ (`pairingFavorites`) | – (sans objet, #320) |
 
 Écarts iOS :
-- Pendant les courses, la recette de la notification s'ouvre par-dessus, sans les arrêter ; la fermer y ramène (décision du 21/12/2026, à reprendre sur Android).
+- Pendant les courses, la recette de la notification s'ouvre par-dessus, sans les arrêter ; la fermer y ramène (décision du 21/12/2026 ; de même sur Android).
 - Toute feuille ouverte (recette, compte, partage, agents) se ferme avant l'ouverture. Une alerte sans réponse, une feuille non fermable, un jeton d'agent affiché ou une saisie non envoyée (invitation, connexion, article dicté ou modifié, approbation d'un agent) font attendre la recette.
-- Relecture des menus bornée à 3 s avant l'ouverture : ensuite, la copie de l'appareil, sinon « Recette pas encore chargée ». À reprendre sur Android.
-- Une réponse des menus arrivée après une déconnexion n'est ni montrée ni gardée (témoin `menus.purge-marker`, effacé avec les données). À vérifier sur Android.
+- Relecture des menus bornée à 3 s avant l'ouverture : ensuite, la copie de l'appareil, sinon « Recette pas encore chargée ». De même sur Android.
+- Une réponse des menus arrivée après une déconnexion n'est ni montrée ni gardée (témoin `menus.purge-marker`, effacé avec les données). De même sur Android (`purge-marker`, dans les préférences `menus`).
 - L'autorisation des notifications est demandée au premier rappel, si le système ne l'a jamais posée ; après un refus, rien n'est redemandé.
 
-### Plan Android pour #235
+Écarts Android :
+- Rappel par WorkManager : il survit au redémarrage et peut tarder en veille profonde. À l'heure dite, il ne s'affiche que si le plat est encore au menu et pas en favori, d'après les menus gardés sur l'appareil.
+- L'autorisation des notifications passe par la question de l'app, comme les minuteurs et la veille. Une réponse à l'une des autres questions vaut aussi pour ce rappel : rien n'est redemandé.
+- Une destination `favorite_reminder` ou `step_timer` s'ouvre comme en #243 : par-dessus les courses ou une saisie, sans fermer d'écran.
+- Un minuteur lancé depuis une copie porte `entryId` et `favoriteId` du même identifiant, cherché des deux côtés.
+- Une lecture des menus partie avant un ajout ou un retrait confirmé est refaite, pour que le cœur ne revienne pas en arrière.
 
-1. Après #294, décoder les champs facultatifs du snapshot et conserver les copies complètes dans le cache du compte. Tester la lecture d’un ancien cache, le redémarrage hors ligne, la suppression du calendrier source et le changement de compte.
-2. Dans `RecipeBookIndex`, `RecipeBook` et `RecipeDetail`, reprendre les filtres, la recherche et les cœurs accessibles. Tester l’état vide, les variantes homonymes, le retrait depuis la copie, les conflits de révision et le refus du 201e favori sans bloquer le retrait.
-3. Proposer la lecture aux agents sur création de jeton et dans leur liste, désactivée par défaut. Ajouter la case à l’approbation et appeler `agent_favorites_set` avec le `client_id` rendu par la décision, uniquement après succès de l’appairage et consentement explicite. Signaler séparément un échec de cette seconde opération.
-4. Relier `RecipeProgress` au rappel silencieux à une heure et au réglage du compte. Tester le refus système, l’annulation pendant la programmation, la déconnexion et la préservation des minuteurs. Vérifier l’ouverture unique à froid et à chaud, par-dessus les courses et après perte d’accès.
+## #243 — Toucher l'alerte d'un minuteur (décembre 2026)
+
+L'alerte d'un minuteur d'étape ouvre sa recette en cuisine, à l'étape terminée. Contrat commun et règles : `docs/design/235-recettes-favorites.md`, « Ouverture depuis une notification ».
+
+**Mêmes noms des deux côtés** : `RecipeDestination` (`source` `step_timer`), `RecipeStepTarget(recipeId, revision, stepIndex)`, `RecipeDestinationOutcome` (`openEntry`, `unavailable`, `notLoaded`), `RecipeNotificationRouter`, `AppNavigation.stepTarget`.
+
+| Sujet | iOS | Android |
+| --- | --- | --- |
+| Compte, plat, révision et étape dans l'alerte | ✅ (`userInfo`) | ✅ (intention, JSON sous `destination`) |
+| Ouverture à froid, en arrière-plan et au premier plan, une seule fois | ✅ | ✅ (créée ici, reprise par le rappel de #235 ; #230 peut la reprendre) |
+| Recette déjà ouverte : défile jusqu'à l'étape ; recette modifiée : version actuelle, sans étape | ✅ | ✅ |
+| Par-dessus les courses, sans question ; la fermer y ramène | ✅ | ✅ |
+| Plat retiré, autre compte, session perdue ; serveur sans réponse en 3 s | ✅ | ✅ |
+
+Écarts :
+- Écran avec une saisie ou un secret : iOS attend, puis ferme la feuille ouverte. Android pose la recette par-dessus et ne ferme rien (liste, partage, compte, invitation, dialogue des menus) ; il n'attend que la fin d'une connexion ou d'une opération de compte.
+- Décision de fin de courses (visite expirée) déjà affichée : elle passe avant la recette sur iOS ; sur Android, la recette la couvre et la fermer y ramène.

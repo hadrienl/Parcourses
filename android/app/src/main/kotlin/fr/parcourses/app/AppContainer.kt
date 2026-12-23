@@ -624,6 +624,8 @@ class AppContainer(
                 menuImages?.cache?.purge()
                 // Rappels « à lancer la veille » (#225) : ils nommaient les plats de ce compte.
                 RecipeStartReminders.cancelAll(context)
+                // Rappels après une recette (#235) : ceux déjà programmés ne diraient plus rien, menus effacés.
+                RecipeFavoriteReminders.purge(context)
                 // Recettes des listes (#181) : rangées avec les menus, effacées avec eux.
                 val recipesCleared =
                     File(context.filesDir, LIST_RECIPES_DIR).let {
@@ -879,6 +881,9 @@ class AppContainer(
         pairingState = null
         pendingPairing.value = null
     }
+
+    /** Notification de recette touchée (#243), en attente d'être ouverte. */
+    internal val recipeNotifications = RecipeNotificationRouter()
 
     /** Jeton d'une invitation ouverte par son lien : en mémoire seulement, jamais écrit sur le disque (#87 §1.3). */
     val pendingInvitation: StateFlow<String?> get() = invitationToken

@@ -73,49 +73,42 @@ import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.designsystem.kitchenCard
 import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuFavorite
 
 /** Largeur visée d'une carte : deux colonnes sur téléphone, plus sur un écran large. */
 private val CARD_WIDTH = 220.dp
 private const val MIN_COLUMNS = 2
 private val EMPTY_WIDTH = 120.dp
-private const val BOOK_SIGNED_OUT =
-    "Connectez-vous avec votre adresse e-mail : les recettes de vos menus se rangeront ici d'elles-mêmes."
 
-/** Deux rangées fixes, sans défilement horizontal qui cacherait la dernière puce (comme iOS). */
+/** Rangées fixes, sans défilement horizontal qui cacherait la dernière puce (comme iOS). */
 private val filterRows =
     listOf(
-        listOf(RecipeBookFilter.ThisWeek, RecipeBookFilter.All),
-        listOf(RecipeBookFilter.Ready, RecipeBookFilter.Cooked),
+        listOf(RecipeBookFilter.Favorites, RecipeBookFilter.All),
+        listOf(RecipeBookFilter.ThisWeek, RecipeBookFilter.Ready),
+        listOf(RecipeBookFilter.Cooked),
     )
 
 /**
- * Carnet de recettes (#202, lot 3 ; Android #226) : les recettes des menus du calendrier choisi, réunies par nom.
+ * Carnet de recettes (#202, lot 3 ; Android #226) : les recettes des menus du calendrier choisi, réunies par nom, et
+ * les recettes favorites du compte (#235), choisies d'office.
  * Recherche par recette ou par ingrédient, filtres, grille de cartes (une seule colonne en grand texte). Un appui
- * ouvre la recette en cuisine sur son dernier jour prévu. Même nom qu'iOS.
+ * ouvre la recette en cuisine sur son dernier jour prévu, ou la copie favorite. Même nom qu'iOS.
  */
 @Composable
 fun RecipeBook(
     menus: MenusUi,
     onOpen: (MenuEntry) -> Unit,
     chrome: RootChrome = RootChrome(),
+    onOpenFavorite: (MenuFavorite) -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var chosen by rememberSaveable { mutableStateOf<RecipeBookFilter?>(null) }
-    val all =
-        remember(menus.snapshot, menus.calendarId, menus.cooked, menus.today) {
-            val entries = menus.snapshot.entries.filter { it.calendarId == menus.calendarId }
-            RecipeBookIndex.items(entries, menus.cooked, menus.today)
-        }
-    val thisWeek = remember(all) { RecipeBookIndex.filter(all, RecipeBookFilter.ThisWeek, menus.today).size }
-    // Sans choix : « Cette semaine » s'il y a des recettes cette semaine, sinon « Toutes ».
-    val filter = chosen ?: if (thisWeek == 0) RecipeBookFilter.All else RecipeBookFilter.ThisWeek
+    // Sans choix : « Favoris », même vide : l'état vide mène à « Toutes ».
+    val filter = chosen ?: RecipeBookFilter.Favorites
     // Une recherche porte sur tout le carnet : une recette prévue dans trois semaines doit se trouver même si le filtre
     // choisi est « Cette semaine ».
     val searching = RecipeBookIndex.key(query).isNotEmpty()
-    val shown =
-        remember(all, query, filter) {
-            if (searching) RecipeBookIndex.search(all, query) else RecipeBookIndex.filter(all, filter, menus.today)
-        }
+    val contents = rememberBookContents(menus, query, filter, searching)
     val list = rememberLazyListState()
     // Nouveau filtre ou nouvelle recherche : les résultats se lisent du début.
     val onQuery = { text: String ->
@@ -144,39 +137,50 @@ fun RecipeBook(
             // Au-dessus du clavier : les derniers résultats d'une recherche restent lisibles.
             bottomBar = { Spacer(Modifier.windowInsetsBottomHeight(floatingBarInsets.union(WindowInsets.ime))) },
         ) { padding ->
-            val header = @Composable { BookHeader(menus, searching, filter, thisWeek, onFilter) }
+            val header = @Composable { BookHeader(menus, searching, filter, contents.thisWeek, onFilter) }
+            val rows = { columns: Int ->
+                recipeBookRows(contents.favorites, contents.dishes, columns, titled = searching)
+            }
             if (showsGrid) {
-                RecipeGrid(shown, menus, list, padding, onOpen, header) { EmptyBook(all = all.isEmpty()) }
+                RecipeGrid(rows, menus, list, padding, RecipeOpening(onOpen, onOpenFavorite), header) {
+                    if (filter == RecipeBookFilter.Favorites && !searching) {
+                        FavoritesEmpty { onFilter(RecipeBookFilter.All) }
+                    } else {
+                        EmptyBook(all = contents.isEmpty && !searching)
+                    }
+                }
             } else {
                 // Menus relus après une rotation : mesurée vide, la grille perdrait sa position.
                 Column(Modifier.verticalScroll(page).padding(padding.withMargins(TicketDimens.spaceM))) {
-                    if (menus.signedOut) {
-                        MenusSignedOut(BOOK_SIGNED_OUT, chrome.account)
-                    } else {
-                        header()
-                        if (menus.error == null) MenusLoading()
-                    }
+                    WaitingBook(menus, chrome, header)
                 }
             }
         }
     }
 }
 
+/** Ce qu'ouvre une carte : le plat du calendrier ou la copie favorite. */
+private class RecipeOpening(
+    val dish: (MenuEntry) -> Unit,
+    val favorite: (MenuFavorite) -> Unit,
+)
+
 /** Cartes du carnet sous leur en-tête, ou [empty] : une colonne en grand texte, deux au moins sinon. */
 @Composable
 private fun RecipeGrid(
-    shown: List<RecipeBookItem>,
+    rowsFor: (Int) -> List<RecipeBookRow>,
     menus: MenusUi,
     list: LazyListState,
     bars: PaddingValues,
-    onOpen: (MenuEntry) -> Unit,
+    open: RecipeOpening,
     header: @Composable () -> Unit,
     empty: @Composable () -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val columns = if (isLargeText()) 1 else (maxWidth / CARD_WIDTH).toInt().coerceAtLeast(MIN_COLUMNS)
     val room = maxWidth - TicketDimens.spaceM * 2 - TicketDimens.spaceXs * (columns - 1)
     val photo = if (columns == 1) Kitchen.Metrics.dishCardMax else room / columns - TicketDimens.spaceXs * 2
-    KeepFirstRecipe(shown, columns, list)
+    val rows = remember(rowsFor, columns) { rowsFor(columns) }
+    KeepFirstRecipe(rows, columns, list)
     LazyColumn(
         Modifier.fillMaxSize().testTag(TAG_RECIPE_BOOK),
         state = list,
@@ -184,7 +188,7 @@ private fun RecipeGrid(
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
     ) {
         item(key = "filters") { header() }
-        if (shown.isEmpty()) item(key = "empty") { empty() } else cards(shown, columns, photo, menus, onOpen)
+        if (rows.isEmpty()) item(key = "empty") { empty() } else cards(rows, columns, photo, menus, open)
     }
 }
 
@@ -214,7 +218,9 @@ private fun BookHeader(
         if (menus.offline && menus.hasSnapshot) Notice("Hors connexion · dernière version reçue")
         menus.error?.let { Notice(it) }
         val calendar = menus.calendar
-        if (calendar != null && menus.snapshot.calendars.size > 1) BookNote("Calendrier « ${calendar.name} »")
+        // Les favoris viennent de tous les calendriers.
+        val named = menus.snapshot.calendars.size > 1 && (searching || filter != RecipeBookFilter.Favorites)
+        if (calendar != null && named) BookNote("Calendrier « ${calendar.name} »")
         if (searching) {
             BookNote("Recherche dans toutes les recettes")
         } else {
@@ -228,7 +234,12 @@ private fun BookHeader(
                             FilterChip(
                                 option,
                                 selected = option == filter,
-                                count = thisWeek.takeIf { option == RecipeBookFilter.ThisWeek },
+                                count =
+                                    when (option) {
+                                        RecipeBookFilter.Favorites -> menus.snapshot.favorites.size
+                                        RecipeBookFilter.ThisWeek -> thisWeek
+                                        else -> null
+                                    },
                                 onClick = { onFilter(option) },
                             )
                         }
@@ -281,29 +292,43 @@ private fun FilterChip(
 private fun recipeCount(count: Int) = "$count recette${if (count > 1) "s" else ""}"
 
 private fun LazyListScope.cards(
-    shown: List<RecipeBookItem>,
+    rows: List<RecipeBookRow>,
     columns: Int,
     photo: Dp,
     menus: MenusUi,
-    onOpen: (MenuEntry) -> Unit,
+    open: RecipeOpening,
 ) {
-    items(shown.chunked(columns), key = { "row.${it.first().id}" }, contentType = { "row" }) { row ->
+    items(rows, key = { it.key }, contentType = { if (it.title == null) "row" else "title" }) { row ->
+        if (row.title != null) {
+            Text(
+                row.title,
+                style = Kitchen.Type.sectionTitle,
+                color = Kitchen.colors.ink,
+                modifier = Modifier.padding(top = TicketDimens.spaceXs).semantics { heading() },
+            )
+            return@items
+        }
         // Cartes d'une rangée à la même hauteur.
         Row(
             Modifier.fillMaxWidth().height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
         ) {
-            row.forEach { item ->
-                RecipeCard(
-                    item,
-                    RecipeBookIndex.tag(item, menus.today),
-                    photo,
-                    menus.photosReady,
-                    onOpen = { onOpen(item.entry) },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                )
+            val card = Modifier.weight(1f).fillMaxHeight()
+            row.cells.forEach { cell ->
+                when (cell) {
+                    is RecipeBookCell.Dish -> {
+                        val item = cell.item
+                        val tag = RecipeBookIndex.tag(item, menus.today)
+                        RecipeCard(item, tag, photo, menus.photosReady, { open.dish(item.entry) }, card)
+                    }
+
+                    is RecipeBookCell.Favorite -> {
+                        val favorite = cell.favorite
+                        RecipeFavoriteCard(favorite, photo, menus.photosReady, { open.favorite(favorite) }, card)
+                    }
+                }
             }
-            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            repeat(columns - row.cells.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }

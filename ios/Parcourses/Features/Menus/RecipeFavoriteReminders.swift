@@ -18,6 +18,8 @@ nonisolated struct RecipeDestination: Equatable, Sendable {
   var stepIndex: Int? = nil
 
   static let key = "destination"
+  /// `source` des minuteurs d'étape (#243).
+  static let stepTimer = "step_timer"
 
   var userInfo: [String: Any] {
     var values: [String: Any] = ["kind": "recipe", "accountId": accountId.uuidString, "source": source]
@@ -60,6 +62,30 @@ nonisolated struct RecipeDestination: Equatable, Sendable {
   }
 }
 
+/// Étape à montrer dans la recette ouverte depuis une notification (#243), une seule fois : `RecipeDetail` l'efface.
+nonisolated struct RecipeStepTarget: Equatable, Sendable {
+  /// Plat ou copie favorite.
+  let recipeId: UUID
+  let revision: Int
+  let stepIndex: Int
+
+  /// `nil` : la notification ne vise pas d'étape, ou ne dit pas pour quelle révision elle vaut.
+  init?(_ destination: RecipeDestination, recipeId: UUID) {
+    guard let revision = destination.revision, let stepIndex = destination.stepIndex else { return nil }
+    self.recipeId = recipeId
+    self.revision = revision
+    self.stepIndex = stepIndex
+  }
+
+  /// L'étape dans la recette actuelle ; `nil` si elle a changé depuis : son numéro ne désigne plus la même étape.
+  func step(in entry: MenuEntry) -> Int? {
+    guard entry.id == recipeId, entry.currentRevision == revision,
+      entry.recipe.recipeInstructions.indices.contains(stepIndex)
+    else { return nil }
+    return stepIndex
+  }
+}
+
 /// Notification de recette touchée, en attente d'être ouverte : une seule fois, une fois les menus relus (lancement
 /// à froid compris). Posée par le délégué des notifications, consommée par `RootView`.
 @MainActor @Observable final class RecipeNotificationRouter {
@@ -74,14 +100,21 @@ nonisolated struct RecipeDestination: Equatable, Sendable {
 
     /// Tests UI : `PARCOURSES_TEST_NOTIFIED_ENTRY` simule l'appui sur le rappel d'un plat à chaque retour au premier
     /// plan, comme le système le livre, sans dépendre des bannières ni de l'autorisation du simulateur. Plusieurs plats
-    /// séparés par une virgule : un par retour, le dernier se répète.
+    /// séparés par une virgule : un par retour, le dernier se répète. `PARCOURSES_TEST_NOTIFIED_STEP` en fait l'alerte
+    /// d'un minuteur (#243), pour cette étape (base zéro) et la révision `PARCOURSES_TEST_NOTIFIED_REVISION`.
     func receiveUITestNotification() {
       Self.uiTestReturns += 1
-      let entries = (ProcessInfo.processInfo.environment["PARCOURSES_TEST_NOTIFIED_ENTRY"] ?? "")
+      let environment = ProcessInfo.processInfo.environment
+      let entries = (environment["PARCOURSES_TEST_NOTIFIED_ENTRY"] ?? "")
         .split(separator: ",").compactMap { UUID(uuidString: String($0)) }
       guard let last = entries.last else { return }
       let entry = entries.count >= Self.uiTestReturns ? entries[Self.uiTestReturns - 1] : last
-      receive(RecipeDestination(accountId: UITestSharingGateway.hadrien, entryId: entry, source: "favorite_reminder"))
+      let step = environment["PARCOURSES_TEST_NOTIFIED_STEP"].flatMap { Int($0) }
+      receive(
+        RecipeDestination(
+          accountId: UITestSharingGateway.hadrien, entryId: entry,
+          revision: environment["PARCOURSES_TEST_NOTIFIED_REVISION"].flatMap { Int($0) },
+          source: step == nil ? "favorite_reminder" : RecipeDestination.stepTimer, stepIndex: step))
     }
   #endif
 
@@ -118,10 +151,13 @@ nonisolated enum RecipeDestinationOutcome: Equatable, Sendable {
   /// Pas sur l'appareil, et le serveur n'a pas répondu : rien ne dit que la recette a disparu.
   case notLoaded
 
-  /// `isFresh` : l'instantané vient d'être relu sur le serveur. Sinon, une absence ne prouve rien.
+  /// `isFresh` : l'instantané vient d'être relu sur le serveur. Sinon, une absence ne prouve rien. `sessionLost` : plus
+  /// de compte e-mail connecté, les menus gardés sur l'appareil ne s'ouvrent pas (#243).
   static func resolve(
-    _ destination: RecipeDestination, accountId: UUID?, snapshot: MenuSnapshot, isFresh: Bool = true
+    _ destination: RecipeDestination, accountId: UUID?, snapshot: MenuSnapshot, isFresh: Bool = true,
+    sessionLost: Bool = false
   ) -> Self {
+    guard !sessionLost else { return .unavailable }
     let missing = isFresh ? Self.unavailable : .notLoaded
     // Compte de l'appareil connu : la recette d'un autre compte n'y sera jamais, réseau ou non.
     guard destination.accountId == accountId else { return accountId == nil ? missing : .unavailable }
@@ -167,8 +203,9 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
   nonisolated static let idPrefix = "recipe-favorite."
   nonisolated static let delay: TimeInterval = 3600
   /// Plats dont le rappel est en cours de programmation, avec le jeton de la demande : une annulation pendant l'attente
-  /// du centre l'emporte, et une demande qui finit n'efface pas la suivante.
-  private static var scheduling: [UUID: UUID] = [:]
+  /// du centre l'emporte, et une demande qui finit n'efface pas la suivante. Avec son centre aussi : tout annuler dans un
+  /// centre ne touche pas aux demandes d'un autre. L'app n'en a qu'un ; les tests, qui tournent ensemble, un chacun.
+  private static var scheduling: [UUID: (token: UUID, center: ObjectIdentifier)] = [:]
   /// Retraits, dans l'ordre demandé et jamais sur le fil principal : ces appels attendent la réponse du système. Quand il
   /// tardait, l'app entière restait figée au toucher du cœur (plus de deux minutes, run 50970598586).
   nonisolated private static let removals = DispatchQueue(
@@ -224,8 +261,8 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
   ) async {
     guard isEnabled(defaults), entry.favoriteId == nil, entry.calendarId != MenuFavorite.noCalendar else { return }
     let token = UUID()
-    scheduling[entry.id] = token
-    defer { if scheduling[entry.id] == token { scheduling[entry.id] = nil } }
+    scheduling[entry.id] = (token, ObjectIdentifier(center as AnyObject))
+    defer { if scheduling[entry.id]?.token == token { scheduling[entry.id] = nil } }
     switch await center.authorizationStatus() {
     case .notDetermined:
       guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
@@ -236,7 +273,7 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
     }
     // Même identifiant qu'un rappel qui vient d'être annulé : son retrait passe d'abord, il emporterait le nouveau.
     await removalsDone()
-    guard scheduling[entry.id] == token else { return }
+    guard scheduling[entry.id]?.token == token else { return }
     try? await center.add(request(entry: entry, accountId: accountId))
     // Annulé pendant l'ajout : le rappel tout juste posé est retiré.
     if scheduling[entry.id] == nil { remove(pending: [id(entry.id)], center: center) }
@@ -276,7 +313,8 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
 
   /// Réglage coupé, déconnexion ou suppression du compte : plus aucun rappel, ni en attente ni affiché.
   static func cancelAll(center: any RecipeReminderCenter = UNUserNotificationCenter.current()) async {
-    scheduling.removeAll()
+    let key = ObjectIdentifier(center as AnyObject)
+    scheduling = scheduling.filter { $0.value.center != key }
     let pending = await center.pendingIDs()
     remove(pending: pending.filter { $0.hasPrefix(idPrefix) }, center: center)
     let delivered = await center.deliveredIDs()

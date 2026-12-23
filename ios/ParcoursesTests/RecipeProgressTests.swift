@@ -194,6 +194,10 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     #expect(moved.checkedSteps == [0, 1])
     #expect(moved.checkedIngredients.isEmpty)
     #expect(sink.pending == [baking.id, resting.id])
+    // Les alertes suivent la révision : touchées, elles ouvrent encore leur étape (#243).
+    #expect(sink.destinations[baking.id]?.revision == 2)
+    #expect(sink.destinations[resting.id]?.revision == 2)
+    #expect(sink.destinations[resting.id]?.stepIndex == 1)
 
     let edited = [steps[0], "Laisser reposer 20 min.", steps[2]]
     #expect(
@@ -221,6 +225,7 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     let opened = store.progress(for: entry(id: id, revision: 2, instructions: ["Cuire 1 min"]))
     #expect(opened.stepTimers?.mapValues(\.id) == [0: kept.id])
     #expect(sink.pending == [kept.id])
+    #expect(sink.destinations[kept.id]?.revision == 2)
   }
 
   /// Un minuteur déjà terminé n'est pas annoncé comme arrêté ; seuls les minuteurs à venir sont reprogrammés.
@@ -255,6 +260,43 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     sink.isOff = false
     #expect(await !reopened.refreshAlerts())
     #expect(sink.pending == [timer.id])
+  }
+
+  /// L'alerte ouvre sa recette à l'étape terminée (#243), quel que soit l'écran ; reprogrammée, elle vise la révision
+  /// à jour.
+  @Test func timerAlertPointsToItsStep() throws {
+    let sink = StepNotificationSpy()
+    let store = RecipeProgressStore(accountId: account, defaults: defaults, notifications: sink)
+    let id = UUID()
+    let steps = ["Couper.", "Enfourner 45 min"]
+    let meal = entry(id: id, revision: 4, instructions: steps)
+    let timer = try #require(store.toggleStep(1, in: meal).stepTimers?[1])
+    #expect(
+      sink.destinations[timer.id]
+        == RecipeDestination(
+          accountId: account, calendarId: meal.calendarId, entryId: id, revision: 4, source: "step_timer", stepIndex: 1)
+    )
+    store.prune(keeping: [id], revisions: [id: 5], steps: [id: steps])
+    sink.forget()
+    store.rearmFuture()
+    #expect(sink.destinations[timer.id]?.revision == 5)
+    #expect(sink.destinations[timer.id]?.stepIndex == 1)
+    #expect(sink.destinations[timer.id]?.calendarId == meal.calendarId)
+  }
+
+  /// Copie cuisinée depuis « Favoris » : l'alerte ouvre la copie, pas un plat du calendrier.
+  @Test func favoriteTimerAlertPointsToTheCopy() throws {
+    let sink = StepNotificationSpy()
+    let store = RecipeProgressStore(accountId: account, defaults: defaults, notifications: sink)
+    let copy = MenuFavorite(
+      id: UUID(), recipe: entry(instructions: ["Enfourner 45 min"]).recipe, servings: 2, createdAt: "2026-12-20")
+    let timer = try #require(store.toggleStep(0, in: copy.menuEntry).stepTimers?[0])
+    let destination = try #require(sink.destinations[timer.id])
+    #expect(destination.favoriteId == copy.id)
+    #expect(destination.entryId == nil)
+    #expect(destination.calendarId == nil)
+    let target = try #require(RecipeStepTarget(destination, recipeId: copy.id))
+    #expect(target.step(in: copy.menuEntry) == 0)
   }
 
   /// Déconnexion ou suppression du compte : les alertes programmées partent avec les coches, pour tous les comptes.
@@ -360,9 +402,16 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
 
   func alertsOff() async -> Bool { isOff }
 
-  func forget() { pending = [] }
+  /// Dernière destination de chaque minuteur.
+  private(set) var destinations: [UUID: RecipeDestination] = [:]
 
-  func schedule(_ timer: RecipeStepTimer) {
+  func forget() {
+    pending = []
+    destinations = [:]
+  }
+
+  func schedule(_ timer: RecipeStepTimer, destination: RecipeDestination) {
+    destinations[timer.id] = destination
     pending.insert(timer.id)
   }
 

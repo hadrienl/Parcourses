@@ -1,4 +1,5 @@
 import Foundation
+import Supabase
 import Testing
 import UIKit
 import UserNotifications
@@ -172,6 +173,41 @@ struct RecipeFavoritesTests {
         == .openFavorite(favorite.id))
   }
 
+  /// Session perdue ou compte quitté (#243) : les menus gardés sur l'appareil ne s'ouvrent pas.
+  @Test func lostSessionNeverOpensTheDeviceCopy() {
+    let dish = Self.entry("Raclette")
+    let destination = RecipeDestination(accountId: Self.account, entryId: dish.id, source: "step_timer")
+    for isFresh in [true, false] {
+      #expect(
+        RecipeDestinationOutcome.resolve(
+          destination, accountId: Self.account, snapshot: MenuSnapshot(entries: [dish]), isFresh: isFresh,
+          sessionLost: true) == .unavailable)
+    }
+  }
+
+  /// Étape de l'alerte d'un minuteur (#243) : visée seulement si la recette n'a pas changé depuis.
+  @Test func stepIsShownOnlyForTheSameRevision() throws {
+    let dish = Self.entry("Raclette")
+    func step(revision: Int?, index: Int?) -> Int? {
+      let destination = RecipeDestination(
+        accountId: Self.account, entryId: dish.id, revision: revision, source: "step_timer", stepIndex: index)
+      return RecipeStepTarget(destination, recipeId: dish.id)?.step(in: dish)
+    }
+    #expect(step(revision: 3, index: 0) == 0)
+    #expect(step(revision: 2, index: 0) == nil, "recette modifiée")
+    #expect(step(revision: 3, index: 1) == nil, "étape disparue")
+    #expect(step(revision: nil, index: 0) == nil)
+    #expect(step(revision: 3, index: nil) == nil, "rappel sans étape")
+    let destination = RecipeDestination(
+      accountId: Self.account, entryId: dish.id, revision: 3, source: "step_timer", stepIndex: 0)
+    #expect(RecipeStepTarget(destination, recipeId: dish.id)?.step(in: Self.entry("Soupe")) == nil)
+  }
+
+  /// Alerte programmée par une version antérieure, sans contexte : elle n'ouvre aucune recette au hasard.
+  @Test func alertWithoutContextOpensNothing() {
+    #expect(RecipeDestination(userInfo: ["aps": ["alert": "Étape 1 terminée"]]) == nil)
+  }
+
   /// Sans réponse du serveur, une recette absente de l'appareil n'est pas annoncée comme disparue.
   @Test func missingDishIsOnlyUnavailableOnAFreshSnapshot() {
     let dish = Self.entry("Raclette")
@@ -252,6 +288,29 @@ struct RecipeFavoritesTests {
     await release.open()
     #expect(await model.load(within: .seconds(20)), "réponse arrivée à temps")
     #expect(model.snapshot.entries.isEmpty)
+  }
+
+  /// Session absente ou refusée : la relecture le dit, une panne de réseau non (#243).
+  @Test func aRefusedSessionIsToldFromAnOutage() async throws {
+    let gateway = ScriptedSyncGateway()
+    let empty = try JSONEncoder().encode(MenuSnapshot())
+    let model = MenusModel(gateway: gateway, defaults: Self.defaults())
+    await gateway.setMenus { _ in throw RemoteError.unauthorized }
+    #expect(await model.load(within: .seconds(20)) == false)
+    #expect(model.sessionRefused)
+    // Formes brutes de la vraie passerelle : jeton refusé par PostgREST, puis panne du serveur.
+    await gateway.setMenus { _ in throw PostgrestError(code: "PGRST301", message: "JWT expired") }
+    #expect(await model.load(within: .seconds(20)) == false)
+    #expect(model.sessionRefused)
+    await gateway.setMenus { _ in throw PostgrestError(code: "XX000", message: "boom") }
+    #expect(await model.load(within: .seconds(20)) == false)
+    #expect(!model.sessionRefused)
+    await gateway.setMenus { _ in throw RemoteError.network }
+    #expect(await model.load(within: .seconds(20)) == false)
+    #expect(!model.sessionRefused)
+    await gateway.setMenus { _ in empty }
+    #expect(await model.load(within: .seconds(20)))
+    #expect(!model.sessionRefused)
   }
 
   // MARK: - Déconnexion pendant une requête
@@ -356,6 +415,21 @@ struct RecipeFavoritesTests {
     await RecipeFavoriteReminders.schedule(
       entry: Self.entry("Soupe"), accountId: Self.account, defaults: defaults, center: center)
     #expect(center.added.count == 1, "réglage coupé : pas de rappel")
+  }
+
+  /// Une purge d'un autre test annule tous les rappels du centre du système pendant cette programmation : elle emportait
+  /// aussi celui-ci, et `reminderIsScheduledOnceAllowedAndNotAlreadyFavorite` échouait de temps en temps.
+  @Test func cancellingEverythingInAnotherCenterKeepsThisReminder() async {
+    let center = FakeFavoriteCenter(status: .authorized)
+    let other = FakeFavoriteCenter(status: .authorized)
+    center.onStatus = { await RecipeFavoriteReminders.cancelAll(center: other) }
+    await RecipeFavoriteReminders.schedule(
+      entry: Self.entry("Raclette"), accountId: Self.account, defaults: Self.defaults(), center: center)
+    #expect(center.added.count == 1)
+    center.onStatus = { await RecipeFavoriteReminders.cancelAll(center: center) }
+    await RecipeFavoriteReminders.schedule(
+      entry: Self.entry("Soupe"), accountId: Self.account, defaults: Self.defaults(), center: center)
+    #expect(center.added.count == 1, "tout annulé dans son propre centre : pas de rappel")
   }
 
   @Test func reminderAsksPermissionInContextAndNeverAfterRefusal() async {

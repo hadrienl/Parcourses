@@ -7,10 +7,12 @@ import java.text.Normalizer
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-/** Filtre du carnet de recettes : « Cette semaine · n », « Prêtes », « Déjà cuisinées », « Toutes ». */
+/** Filtre du carnet : « Favoris · n » (#235, d'office), « Cette semaine · n », « Prêtes », « Déjà cuisinées »… */
 enum class RecipeBookFilter(
     val title: String,
 ) {
+    /** Copies privées enregistrées par le compte, tous calendriers confondus. */
+    Favorites("Favoris"),
     ThisWeek("Cette semaine"),
     Ready("Prêtes"),
     Cooked("Déjà cuisinées"),
@@ -110,9 +112,15 @@ object RecipeBookIndex {
         val monday = MenuWeek.start(of = today)
         val week = HomeSummary.dayString(monday)..HomeSummary.dayString(monday.plusDays(MenuWeek.DAYS - 1))
         return when (filter) {
+            // Les favoris sont des copies (`MenuSnapshot.favorites`) ; ici, les plats du calendrier en favori.
+            RecipeBookFilter.Favorites -> items.filter { item -> item.entries.any { it.favoriteId != null } }
+
             RecipeBookFilter.ThisWeek -> items.filter { item -> item.entries.any { it.date in week } }
+
             RecipeBookFilter.Ready -> items.filter { it.next?.ready == true }
+
             RecipeBookFilter.Cooked -> items.filter { it.cooked }
+
             RecipeBookFilter.All -> items
         }
     }

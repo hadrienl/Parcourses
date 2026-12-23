@@ -69,6 +69,7 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
 /// `entryId → RecipeProgress`. Le préfixe `menus.` les fait purger à la déconnexion (`LocalDataPurge`).
 @MainActor final class RecipeProgressStore {
   let key: String
+  private let accountId: UUID
   private let defaults: UserDefaults
   private let now: () -> Date
   private let notifications: any RecipeStepNotifying
@@ -78,6 +79,7 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
     notifications: any RecipeStepNotifying = RecipeStepNotifications.shared
   ) {
     key = Self.key(accountId: accountId)
+    self.accountId = accountId
     self.defaults = defaults
     self.now = now
     self.notifications = notifications
@@ -97,6 +99,7 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
     all[entry.id] = next.isEmpty ? nil : next
     save(all)
     cancelTimers(in: saved, keeping: next)
+    rearm(next)
     return next
   }
 
@@ -120,14 +123,17 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
         let text = entry.recipe.recipeInstructions[index].text
         let timer = RecipeStepTimer(
           durationSeconds: seconds, now: timestamp, title: entry.recipe.name,
-          body: "Étape \(index + 1) terminée · \(text)", step: text)
+          body: "Étape \(index + 1) terminée · \(text)", step: text,
+          calendarId: entry.calendarId)
         timers[index] = timer
         started = timer
       }
       $0.stepTimers = timers.isEmpty ? nil : timers
     }
     if let cancelled { notifications.cancel([cancelled]) }
-    if let started { notifications.schedule(started) }
+    if let started {
+      notifications.schedule(started, destination: destination(of: started, at: index, in: progress))
+    }
     return progress
   }
 
@@ -177,6 +183,8 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
     }
     guard kept != all else { return [] }
     save(kept)
+    // Recette modifiée : l'alerte des minuteurs gardés doit viser la nouvelle révision, sinon elle perdrait son étape.
+    for (id, progress) in kept where progress.revision != all[id]?.revision { rearm(progress) }
     let date = now()
     return all.flatMap { id, progress in
       cancelTimers(in: progress, keeping: kept[id])
@@ -203,10 +211,26 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
   }
 
   func rearmFuture() {
+    for progress in load().values { rearm(progress) }
+  }
+
+  /// Programme de nouveau les minuteurs en cours, pour la révision de `progress`. Même identifiant : l'alerte est
+  /// remplacée, jamais doublée.
+  private func rearm(_ progress: RecipeProgress) {
     let date = now()
-    for timer in load().values.flatMap({ ($0.stepTimers ?? [:]).values }) where timer.endsAt > date {
-      notifications.schedule(timer)
+    for (index, timer) in progress.stepTimers ?? [:] where timer.endsAt > date {
+      notifications.schedule(timer, destination: destination(of: timer, at: index, in: progress))
     }
+  }
+
+  /// Ce qu'ouvre l'alerte d'un minuteur (#243) : sa recette, à l'étape terminée, pour la révision des coches.
+  private func destination(of timer: RecipeStepTimer, at index: Int, in progress: RecipeProgress) -> RecipeDestination {
+    let isCopy = timer.calendarId == MenuFavorite.noCalendar
+    // Calendrier inconnu (minuteur d'une version antérieure) : plat ou copie, l'identifiant est cherché des deux côtés.
+    return RecipeDestination(
+      accountId: accountId, calendarId: isCopy ? nil : timer.calendarId, entryId: isCopy ? nil : progress.entryId,
+      favoriteId: isCopy || timer.calendarId == nil ? progress.entryId : nil, revision: progress.revision,
+      source: RecipeDestination.stepTimer, stepIndex: index)
   }
 
   /// Annule les minuteurs absents de `keeping` et les rend.

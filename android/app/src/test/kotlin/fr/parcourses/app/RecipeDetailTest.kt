@@ -17,7 +17,10 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -26,6 +29,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -214,6 +218,72 @@ class RecipeDetailTest {
         assertEquals(mapOf(0 to baking), store.progressFor("e1", 1).stepTimers)
     }
 
+    /** Dernière étape avec une durée : la question des minuteurs passe seule, celle du rappel (#235) ne s'empile pas. */
+    @Test
+    @Config(sdk = [33])
+    fun oneNotificationQuestionAtATimeWhenTheLastStepStartsATimer() {
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        context
+            .getSharedPreferences("recipe_start", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+        store = RecipeProgressStore(prefs, { "a" }, notifications = RecipeStepNotifications(context))
+        entry = entry(1, first = "Enfourner 45 min.")
+        kitchen = RecipeKitchen(favorite = RecipeFavoriteControl(isFavorite = false, reminds = true))
+        show()
+        listOf(1, 2, 3, 0).forEach { step(it).performClick() }
+        rule.onNodeWithText("Être prévenu à la fin ?").assertIsDisplayed()
+        rule.onNodeWithText("Un rappel après la recette ?").assertDoesNotExist()
+        rule.onNodeWithText("Pas maintenant").performClick()
+        // La réponse aux minuteurs vaut pour le rappel.
+        rule.onNodeWithText("Un rappel après la recette ?").assertDoesNotExist()
+    }
+
+    /** Rotation pendant la question du rappel : elle est encore là, pour cette recette terminée. */
+    @Test
+    @Config(sdk = [33])
+    fun aRotationKeepsTheReminderQuestion() {
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        context
+            .getSharedPreferences("recipe_start", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+        kitchen = RecipeKitchen(favorite = RecipeFavoriteControl(isFavorite = false, reminds = true))
+        val restoration = StateRestorationTester(rule)
+        restoration.setContent {
+            ParcoursesTheme { RecipeDetail(entry, RecipeDetailMode.Cooking, store, close = {}, kitchen = kitchen) }
+        }
+        (0..3).forEach { step(it).performClick() }
+        rule.onNodeWithText("Un rappel après la recette ?").assertIsDisplayed()
+        restoration.emulateSavedInstanceStateRestore()
+        rule.onNodeWithText("Un rappel après la recette ?").assertIsDisplayed()
+    }
+
+    /** Sans minuteur, la fin de la recette pose sa propre question, une fois. */
+    @Test
+    @Config(sdk = [33])
+    fun theEndAsksForTheReminderOnce() {
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        context
+            .getSharedPreferences("recipe_start", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+        kitchen = RecipeKitchen(favorite = RecipeFavoriteControl(isFavorite = false, reminds = true))
+        show()
+        (0..3).forEach { step(it).performClick() }
+        rule.onNodeWithText("Un rappel après la recette ?").assertIsDisplayed()
+        rule.onNodeWithText("Pas maintenant").performClick()
+        step(3).performClick()
+        step(3).performClick()
+        rule.onNodeWithText("Un rappel après la recette ?").assertDoesNotExist()
+    }
+
     /** « Pas maintenant » pour le rappel de la veille (#225) n'empêche ni la question des minuteurs ni l'avertissement. */
     @Test
     @Config(sdk = [33])
@@ -292,14 +362,74 @@ class RecipeDetailTest {
         show()
         ingredient(1).performClick()
         step(0).performClick()
-        rule.onNodeWithTag(TAG_RECIPE_MORE).performClick()
-        rule.onNodeWithText("Recommencer").performClick()
+        scrollTo(TAG_RECIPE_RESET)
+        rule.onNodeWithTag(TAG_RECIPE_RESET).assertIsEnabled().performClick()
         ingredient(1).assertIsOff()
         assertEquals(emptyList<Int>(), store.progressFor("e1", 1).checkedSteps)
         rule.onNodeWithText("Coches effacées").assertIsDisplayed()
         rule.onNodeWithText("Annuler").performClick()
         ingredient(1).assertIsOn()
         assertEquals(listOf(0), store.progressFor("e1", 1).checkedSteps)
+    }
+
+    /** « Recommencer » reste en place sans coche, désactivé (#235 : il n'est plus dans un menu « … »). */
+    @Test
+    fun restartIsDisabledWithoutChecks() {
+        show()
+        scrollTo(TAG_RECIPE_RESET)
+        rule.onNodeWithTag(TAG_RECIPE_RESET).assertIsNotEnabled()
+        rule.onNodeWithText("Coches sur ce téléphone seulement.").assertExists()
+    }
+
+    @Test
+    fun theHeartSaysItsStateAndWaitsForTheServer() {
+        var toggles = 0
+        kitchen = RecipeKitchen(favorite = RecipeFavoriteControl(isFavorite = false, toggle = { toggles++ }))
+        show()
+        val heart = rule.onNodeWithTag(TAG_RECIPE_FAVORITE)
+        heart
+            .assertContentDescriptionEquals("Favori")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Pas dans les favoris"))
+            .performClick()
+        assertEquals(1, toggles)
+        kitchen = RecipeKitchen(favorite = RecipeFavoriteControl(isFavorite = true, busy = true))
+        heart
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Dans les favoris"))
+            .assertIsNotEnabled()
+    }
+
+    /** Fin de recette : « C'était bon ? », puis un simple état ; la fin et la reprise suivent pour le rappel. */
+    @Test
+    fun theEndOffersToKeepTheRecipe() {
+        var toggles = 0
+        val finishes = mutableListOf<Boolean>()
+        val control =
+            RecipeFavoriteControl(isFavorite = false, toggle = { toggles++ }, onFinished = { finishes += it })
+        kitchen = RecipeKitchen(favorite = control)
+        show()
+        (0..3).forEach { step(it).performClick() }
+        rule.waitForIdle()
+        assertEquals(listOf(true), finishes)
+        scrollTo(TAG_RECIPE_FINISHED)
+        rule.onNodeWithText("C’était bon ? Ajouter aux favoris").performScrollTo().performClick()
+        assertEquals(1, toggles)
+        kitchen = RecipeKitchen(favorite = control.copy(isFavorite = true))
+        rule.onNodeWithText("Dans vos favoris").assertExists()
+        rule.onNodeWithTag(TAG_RECIPE_FINISHED_FAVORITE).assertHasNoClickAction()
+        step(3).performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(true, false), finishes)
+    }
+
+    /** Recette déjà terminée, rouverte : aucun nouveau rappel. */
+    @Test
+    fun reopeningAFinishedRecipeSchedulesNothing() {
+        repeat(4) { store.toggleStep("e1", 1, it) }
+        val finishes = mutableListOf<Boolean>()
+        kitchen = RecipeKitchen(favorite = RecipeFavoriteControl(isFavorite = false, onFinished = { finishes += it }))
+        show()
+        rule.waitForIdle()
+        assertEquals(emptyList<Boolean>(), finishes)
     }
 
     @Test
@@ -421,6 +551,7 @@ class RecipeDetailTest {
         }
         ingredient(0).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
         rule.onNodeWithText("Étape faite").assertDoesNotExist()
-        rule.onNodeWithTag(TAG_RECIPE_MORE).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_RECIPE_RESET).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_RECIPE_FAVORITE).assertDoesNotExist()
     }
 }

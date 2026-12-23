@@ -30,6 +30,7 @@ import fr.parcourses.core.designsystem.LocalMenuImages
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.core.model.MenuCalendar
 import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuFavorite
 import fr.parcourses.core.model.MenuSnapshot
 import fr.parcourses.feature.lists.MenuDayView
 import fr.parcourses.feature.lists.MenusActions
@@ -64,6 +65,8 @@ class IllustratedRecipeScreenshotTest {
                 MenuSnapshot(
                     calendars = listOf(MenuCalendar("cal", "Menus du foyer", "owner")),
                     entries = listOf(dish),
+                    // Copie avec ses photos (#235) : le carnet s'ouvre sur les favoris.
+                    favorites = listOf(MenuFavorite("f1", dish.recipe, dish.servings, "2026-12-19T10:00:00Z")),
                 ),
             calendarId = "cal",
             week = LocalDate.of(2026, 12, 14),
@@ -106,7 +109,7 @@ class IllustratedRecipeScreenshotTest {
                 .getApplicationContext<Application>()
                 .getSharedPreferences("menus", Context.MODE_PRIVATE)
         val store = RecipeProgressStore(prefs, { "a" }, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
-        val kitchen = RecipeKitchen(today = today, photosReady = true)
+        val kitchen = RecipeKitchen(today = today, photosReady = true, favorite = RecipeFavoriteControl(false))
         RecipeDetail(fixture.entry, RecipeDetailMode.Cooking, store, close = {}, kitchen = kitchen)
     }
 

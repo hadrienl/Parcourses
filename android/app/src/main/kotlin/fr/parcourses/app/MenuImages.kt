@@ -47,7 +47,8 @@ internal fun JsonObject.recipeImages(): List<MenuImage> =
 
 private fun List<JsonObject>.hashes(): Set<String> = flatMap { it.recipeImages() }.mapNotNull { it.hash }.toSet()
 
-private fun JsonObject.entryRecipes() = rows("entries").mapNotNull { it["recipe"] as? JsonObject }
+/** Recettes des plats et des favoris (#235) : une copie garde ses photos même si son plat a quitté le calendrier. */
+private fun JsonObject.keptRecipes() = (rows("entries") + rows("favorites")).mapNotNull { it["recipe"] as? JsonObject }
 
 /** Octets d'une photo pour [MenuImageCache] ; `null` si le serveur la refuse à ce compte. */
 internal suspend fun RemoteGateway.menuImageOrNull(
@@ -82,7 +83,7 @@ internal class MenuImageAccess(
     suspend fun expect(
         account: String,
         snapshot: JsonObject,
-    ) = cache.expect(account, withContext(io) { snapshot.entryRecipes().hashes() })
+    ) = cache.expect(account, withContext(io) { snapshot.keptRecipes().hashes() })
 
     /**
      * Lecture puis effacement d'un seul tenant : les menus et une liste, relus ensemble, ne se croisent pas.
@@ -125,7 +126,7 @@ internal class MenuImageAccess(
                 val list = runCatching { file.readText() }.getOrNull()?.let(::parse)
                 list?.rows("recipes").orEmpty().mapNotNull { it["recipe"] as? JsonObject }
             }
-        return (snapshot?.entryRecipes().orEmpty() + recipes).hashes()
+        return (snapshot?.keptRecipes().orEmpty() + recipes).hashes()
     }
 
     private fun parse(text: String) = runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull()

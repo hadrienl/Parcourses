@@ -28,6 +28,10 @@ Le compte de la session sur l’appareil permet de relire le dernier calendrier 
 
 Notifications refusées, un minuteur en cours affiche « Notifications désactivées · Réglages », qui ouvre les réglages de l’app. La ligne est relue à l’ouverture de la recette et à chaque retour dans l’app ; sur iOS, les minuteurs en cours sont alors reprogrammés dès que les notifications ne sont plus refusées.
 
+## Toucher l’alerte (#243)
+
+L’alerte ouvre sa recette en cuisine, à l’étape terminée, avec le contrat commun aux notifications de recette (`docs/design/235-recettes-favorites.md`, « Ouverture depuis une notification ») : `source` vaut `step_timer`, `stepIndex` est l’étape du minuteur et `revision` celle des coches quand l’alerte sonne : si les parts ou la date changent, un minuteur dont l’étape est inchangée continue et son alerte suit la nouvelle révision (Android la lit à l’échéance, iOS reprogramme l’alerte). Un changement découvert seulement en touchant l’alerte ouvre la recette en haut. Pendant les courses, la recette s’ouvre par-dessus, sans question. La programmation et l’annulation des minuteurs ne changent pas.
+
 ## iOS
 
 `UNUserNotificationCenter` programme une demande par UUID, avec nom de recette, numéro et texte d’étape. Le premier lancement demande l’autorisation quand son statut est indéterminé. Le délégué permet aussi la présentation au premier plan. La décoche et la remise à zéro retirent les demandes en attente et les notifications déjà livrées. Ce retrait se fait hors du fil principal : l’appel attend le service du système et figerait l’app s’il tardait à répondre. Si l’enregistrement asynchrone d’une demande finit après son annulation, l’adaptateur supprime à nouveau cette demande.
