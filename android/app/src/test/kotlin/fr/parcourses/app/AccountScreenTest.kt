@@ -50,9 +50,10 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * Vue Compte (#336) : quatre lignes et ses bandeaux ; Connexion utilisateur, avec l'adresse, le prénom, la
- * déconnexion et « Vos données », avec ou sans compte ; À propos, information seulement. Libellés lus et cibles tactiles. Textes d'un compte
- * e-mail (#87, lot 87.8, #122) : purgé après 3 ans sans utilisation, jamais les 365 jours d'un compte anonyme.
+ * Vue Compte (#336) : quatre lignes et ses bandeaux ; Connexion utilisateur, avec l'adresse, le prénom, la déconnexion
+ * et « Vos données », avec ou sans compte ; À propos, information seulement. Libellés lus et cibles tactiles. Textes
+ * d'un compte e-mail (#87, lot 87.8, #122) : purgé après 3 ans sans utilisation, jamais les 365 jours d'un compte
+ * anonyme.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
@@ -254,7 +255,7 @@ class AccountScreenTest {
         rule.onNodeWithTag(TAG_ACCOUNT_SIGN_OUT).assertDoesNotExist()
         // Le prénom ne pourrait pas partir sans session : la ligne n'est pas modifiable (comme iOS).
         rule.onNodeWithTag(TAG_ACCOUNT_NAME).assertIsNotEnabled()
-        // Un refus seul ne dit pas que le serveur est hors jeu : la suppression annoncée reste l'ordinaire.
+        // La portée vient de l'état de la suppression (`deletesDeviceOnly`), pas de la session perdue.
         rule.onNodeWithText(text(R.string.about_account_body_email)).assertExists()
     }
 

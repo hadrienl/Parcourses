@@ -24,8 +24,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Confirmations de la vue Compte et de Connexion utilisateur dans l'activité réelle (#226) : un lien reçu recouvre l'écran, et rien ne se rouvre au
- * retour ; une rotation les garde.
+ * Confirmations de la vue Compte et de Connexion utilisateur dans l'activité réelle (#226) : un lien reçu recouvre
+ * l'écran, et rien ne se rouvre au retour ; une rotation les garde.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = InMemoryParcoursesApp::class)

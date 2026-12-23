@@ -32,8 +32,9 @@ import org.robolectric.annotation.Config
 import kotlin.time.Clock
 
 /**
- * « Supprimer mes données » (#68) de bout en bout dans l'app, build sans Supabase : Connexion utilisateur → Supprimer → Annuler ne
- * fait rien ; → Supprimer affiche le message, puis la vue Compte, sur des listes vides. Libellés lus par TalkBack.
+ * « Supprimer mes données » (#68) de bout en bout dans l'app, build sans Supabase : Connexion utilisateur → Supprimer
+ * → Annuler ne fait rien ; → Supprimer affiche le message, puis la vue Compte, sur des listes vides. Libellés lus par
+ * TalkBack.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)

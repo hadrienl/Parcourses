@@ -208,6 +208,16 @@ class AgentsScreenTest {
     }
 
     @Test
+    @Config(fontScale = 2f)
+    fun theTokenPageIsAccessible() {
+        server.snapshotCalendars = listOf(Triple("c1", "Maison", null))
+        val state = state()
+        show { AgentTokenScreen(AgentClient.Other, endpoint, state, onBack = {}) }
+        awaitText("Maison")
+        rule.auditAccessibility()
+    }
+
+    @Test
     fun personalTokenDefaultsToReadOnlyAndNinetyDays() {
         server.snapshotCalendars = listOf(Triple("c1", "Maison", null))
         val state = state()

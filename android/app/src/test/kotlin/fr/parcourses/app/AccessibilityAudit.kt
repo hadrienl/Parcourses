@@ -25,6 +25,8 @@ internal fun ComposeContentTestRule.auditAccessibility() {
     val minimum = with(density) { MIN_TOUCH_TARGET.toPx() } - TOLERANCE_PX
     for (node in targets) {
         val config = node.config
+        // Lien au fil d'un texte : Compose lui ajoute un nœud sans libellé, TalkBack lit le texte qui le porte.
+        if (config.any { it.key.name == "LinkTestMarker" }) continue
         val label =
             config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString() +
                 config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()

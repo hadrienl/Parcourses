@@ -76,6 +76,17 @@ class AccountDeletionViewModelTest {
             isDeviceOnly = { suspended },
         )
 
+    /** La page dit la portée avant toute confirmation. */
+    @Test
+    fun thePageShowsTheScopeOnceRead() {
+        suspended = true
+        val model = model()
+        assertFalse(model.state.value.deviceOnly)
+        runBlocking { model.refreshScope() }
+        assertTrue(model.state.value.deviceOnly)
+        assertFalse(model.state.value.confirming)
+    }
+
     private var suspended = false
     private var startedDeviceOnly = false
 
@@ -87,6 +98,8 @@ class AccountDeletionViewModelTest {
         model.actions.onRequest()
         assertTrue(model.state.value.deviceOnly)
         suspended = false
+        runBlocking { model.refreshScope() }
+        assertTrue(model.state.value.deviceOnly)
         model.actions.onConfirm()
         assertTrue(startedDeviceOnly)
     }

@@ -89,14 +89,27 @@ internal fun AgentsScreen(
 private fun ConnectedAgents(state: MenusState) {
     val scope = rememberCoroutineScope()
     var failure by remember(state) { mutableStateOf<String?>(null) }
-    if (!state.grantsLoaded && !state.grantsFailed) return
+    // Pendant « Réessayer », la section reste en place.
+    var retrying by remember(state) { mutableStateOf(false) }
+    if (!state.grantsLoaded && !state.grantsFailed && !retrying) return
     InfoSection("Agents connectés") {
         failure?.let { Announcement(it) }
-        if (state.grantsFailed) {
+        if (retrying) {
+            Announcement("Chargement…")
+        } else if (state.grantsFailed) {
             Announcement("Impossible de lire les agents connectés. Vérifiez la connexion.")
             ActionRow(
                 stringResource(R.string.account_retry),
-                { scope.launch { state.loadGrants() } },
+                {
+                    scope.launch {
+                        retrying = true
+                        try {
+                            state.loadGrants()
+                        } finally {
+                            retrying = false
+                        }
+                    }
+                },
                 Modifier.testTag(TAG_AGENTS_RETRY),
             )
         } else if (state.grants.isEmpty()) {
