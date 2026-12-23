@@ -101,9 +101,9 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
 
   /// Remise du retour à l'agent, une fois l'accord donné (#335) : « connecté » ne se dit qu'à `delivered`.
   enum Delivery: Equatable {
-    case waiting, delivered, unfinished
-    /// État illisible : serveur sans cette lecture, demande déjà balayée ou réseau coupé.
-    case unknown
+    case waiting, delivered
+    /// Échéance passée sans `delivered`. Ce n'est pas un échec : l'accusé de réception de la page peut se perdre.
+    case unconfirmed
   }
 
   let secret: PairingSecret
@@ -201,28 +201,27 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   /// Suit la remise du retour après un accord, jusqu'à l'échéance de la demande.
   func followDelivery(every interval: Duration = .seconds(2)) async {
     guard phase == .approved, delivery == .waiting, let info else { return }
-    var isWaiting = false
     while !Task.isCancelled {
       do {
         let data = try await call(["action": "status", "attempt_id": info.attemptId])
-        switch try JSONDecoder().decode(Decision.self, from: data).state {
-        case "delivered":
+        if try JSONDecoder().decode(Decision.self, from: data).state == "delivered" {
           delivery = .delivered
           return
-        case "expired", "failed", "cancelled":
-          delivery = .unfinished
-          return
-        default: isWaiting = true
         }
-      } catch is Refusal {
-        delivery = .unknown
-        return
+      } catch let refusal as Refusal {
+        switch refusal.code {
+        // Serveur d'avant cette lecture : l'accord est enregistré, l'app n'en sait pas plus.
+        case "invalid_request": return
+        case "not_found", "account_required":
+          delivery = .unconfirmed
+          return
+        default: break
+        }
       } catch {
         // Réseau coupé ou service en panne : nouvel essai, sans rien affirmer.
-        isWaiting = false
       }
-      guard ContinuousClock.now < deadline else {
-        delivery = isWaiting ? .unfinished : .unknown
+      if ContinuousClock.now >= deadline {
+        delivery = .unconfirmed
         return
       }
       try? await Task.sleep(for: interval)
@@ -232,11 +231,10 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   /// Texte d'une connexion approuvée, selon la remise du retour. Mêmes textes sur Android.
   var approvedText: String {
     switch delivery {
-    case .waiting, .unknown:
-      "Accord enregistré. Revenez à l’agent sur l’écran qui a lancé la connexion : il la termine."
+    case .waiting: "Accord enregistré. Revenez à l’agent sur l’écran qui a lancé la connexion : il la termine."
     case .delivered: "\(info?.clientName ?? "L’agent") est connecté."
-    case .unfinished:
-      "La connexion n’est pas terminée : l’agent n’est pas venu chercher votre accord. Relancez-la depuis votre agent."
+    case .unconfirmed:
+      "Accord enregistré, mais Parcourses n’a pas pu confirmer la connexion. Vérifiez dans \(info?.clientName ?? "votre agent") que Parcourses est connecté ; sinon, recommencez."
     }
   }
 

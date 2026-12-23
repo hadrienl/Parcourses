@@ -31,19 +31,19 @@ nonisolated final class AgentBrowserUITests: ParcoursesUITestCase {
     finish(in: app)
   }
 
-  /// Retour jamais remis : l'app ne dit pas « connecté », et dit comment reprendre.
+  /// Remise non confirmée : l'app ne dit ni « connecté » ni « échec », et dit comment vérifier.
   @MainActor
-  func testAnUndeliveredReturnIsNotShownAsConnected() throws {
+  func testAnUnconfirmedReturnIsNotShownAsConnected() throws {
     let page = try AgentPage()
     defer { page.stop() }
-    let app = openApproval(page, settings: ["PARCOURSES_TEST_PAIRING_STATUS": "expired"])
+    let app = openApproval(page, settings: ["PARCOURSES_TEST_PAIRING_LOST": "1"])
     decide("pairingApprove", in: app, page: nil)
     let result = app.staticTexts["pairingResult"]
     XCTAssertTrue(result.waitForExistence(timeout: 15))
     expectation(
-      for: NSPredicate(format: "label BEGINSWITH %@", "La connexion n’est pas terminée"), evaluatedWith: result)
+      for: NSPredicate(format: "label CONTAINS %@", "n’a pas pu confirmer la connexion"), evaluatedWith: result)
     waitForExpectations(timeout: 15)
-    capture(app, "agents-claude-non-termine")
+    capture(app, "agents-claude-non-confirme")
     app.buttons["pairingClose"].tap()
     // La page de l'agent est toujours là, en attente.
     XCTAssertTrue(app.webViews.links["Ouvrir dans Parcourses"].waitForExistence(timeout: 15))
