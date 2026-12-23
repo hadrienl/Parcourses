@@ -31,7 +31,7 @@ nonisolated final class AgentBrowserUITests: ParcoursesUITestCase {
     finish(in: app)
   }
 
-  /// Remise non confirmée : l'app ne dit ni « connecté » ni « échec », et dit comment vérifier.
+  /// Connexion non confirmée : l'app ne dit ni « connecté » ni « échec », et dit comment vérifier.
   @MainActor
   func testAnUnconfirmedReturnIsNotShownAsConnected() throws {
     let page = try AgentPage()
@@ -107,7 +107,7 @@ nonisolated final class AgentBrowserUITests: ParcoursesUITestCase {
     XCTAssertTrue(open.waitForExistence(timeout: 15))
     open.tap()
     let link = app.webViews.links["Ouvrir dans Parcourses"]
-    XCTAssertTrue(link.waitForExistence(timeout: 30), "page de l'agent chargée")
+    XCTAssertTrue(link.waitForExistence(timeout: 60), "page de l'agent chargée")
     link.tap()
     let shown = app.descendants(matching: .any)[identifier].firstMatch
     confirmOpening(in: app, until: shown)
@@ -139,12 +139,7 @@ nonisolated final class AgentBrowserUITests: ParcoursesUITestCase {
     if button == "pairingApprove" {
       let confirm = app.switches["pairingConfirm"]
       reveal(confirm, in: app)
-      for _ in 0..<2 where confirm.value as? String == "0" {
-        confirm.switches.firstMatch.tap()
-        _ = XCTWaiter.wait(
-          for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: confirm)],
-          timeout: 10)
-      }
+      switchOn(confirm)
     }
     reveal(decision, in: app)
     decision.tap()

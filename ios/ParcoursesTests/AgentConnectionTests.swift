@@ -134,7 +134,7 @@ struct AgentConnectionTests {
     #expect(model.message == PairingModel.text(""))
   }
 
-  /// « Connecté » seulement quand la page de l'agent a reçu son retour (#335).
+  /// « Connecté » seulement quand le serveur confirme que l'agent a ouvert sa session (#335).
   @Test func theAgentIsConnectedOnlyOnceTheReturnIsDelivered() async {
     let model = await ready([
       .success(#"{"state":"approved"}"#), .success(#"{"state":"approved"}"#), .failure(.network),
