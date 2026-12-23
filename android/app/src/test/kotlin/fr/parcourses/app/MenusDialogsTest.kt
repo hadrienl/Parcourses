@@ -462,12 +462,69 @@ class PairingDialogTest {
             state.claim()
             state.decide(approve = true)
         }
-        val sent = server.pairingRequests.size
+        val before = server.pairingRequests.toList()
         rule.setContent { PairingDialog(state, "moi@exemple.fr", PairingActions({}, {}, {})) }
         rule.waitForIdle()
         rule.onNodeWithTag("pairingResult").assertExists()
-        assertEquals(sent, server.pairingRequests.size)
+        // Seule la remise du retour est lue (#335).
+        val since = server.pairingRequests.drop(before.size).map { it.getValue("action").jsonPrimitive.content }
+        assertEquals(setOf("status"), since.toSet())
     }
+
+    private suspend fun approved(): PairingState =
+        PairingState(PairingSecret(null, "7K3M9QXZ"), server).apply {
+            claim()
+            decide(approve = true)
+        }
+
+    /** « Connecté » seulement quand la page de l'agent a reçu son retour (#335). */
+    @Test
+    fun theAgentIsConnectedOnlyOnceTheReturnIsDelivered() =
+        runBlocking {
+            server.pairingStatuses =
+                listOf(
+                    """{"state":"approved"}""",
+                    null,
+                    """{"error":"rate_limited"}""",
+                    """{"state":"delivered"}""",
+                )
+            val state = approved()
+            assertEquals(PairingDelivery.Waiting, state.delivery)
+            assertTrue(state.approvedText.startsWith("Accord enregistré"))
+            state.followDelivery(intervalMs = 0)
+            assertEquals("Claude est connecté.", state.approvedText)
+        }
+
+    /** Remise pas confirmée : ni « connecté », ni « échec ». */
+    @Test
+    fun aReturnNotSeenIsNeitherConnectedNorFailed() =
+        runBlocking {
+            server.pairingStatuses = listOf("""{"error":"not_found"}""")
+            val lost = approved().apply { followDelivery(intervalMs = 0) }
+            assertEquals(
+                "Accord enregistré, mais Parcourses n’a pas pu confirmer la connexion. Vérifiez dans Claude que " +
+                    "Parcourses est connecté ; sinon, recommencez.",
+                lost.approvedText,
+            )
+            // Serveur d'avant cette lecture : l'accord est enregistré, rien de plus.
+            server.pairingStatuses = listOf("""{"error":"invalid_request"}""")
+            assertEquals(PairingDelivery.Waiting, approved().apply { followDelivery(intervalMs = 0) }.delivery)
+            // Échéance passée, toujours sans « remis ».
+            server.pairingStatuses = listOf("""{"state":"approved"}""")
+            server.pairingExpiresIn = 0
+            assertEquals(PairingDelivery.Unconfirmed, approved().apply { followDelivery(intervalMs = 0) }.delivery)
+        }
+
+    @Test
+    fun aDeniedRequestHasNothingToFollow() =
+        runBlocking {
+            server.pairingDecision = "denied"
+            val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+            state.claim()
+            state.decide(approve = false)
+            state.followDelivery(intervalMs = 0)
+            assertTrue(server.pairingRequests.none { it.getValue("action").jsonPrimitive.content == "status" })
+        }
 
     @Test
     fun onlyASingleCalendarIsPreselected() {

@@ -24,10 +24,12 @@ import fr.parcourses.core.network.dto.VerifiedCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -295,6 +297,12 @@ internal class MenusServer : RemoteGateway by unreachable() {
     /** Décision rendue par le serveur, quelle que soit celle demandée ; `null` : réponse perdue. */
     var pairingDecision: String? = "approved"
 
+    /** Réponses à `status` (#335), dans l'ordre ; `null` : réseau coupé. La dernière se répète. */
+    var pairingStatuses: List<String?> = listOf("""{"state":"delivered"}""")
+
+    /** Secondes avant l'échéance de la demande. */
+    var pairingExpiresIn = 180
+
     /** Aucune session sur l'appareil. */
     var pairingSignedOut = false
 
@@ -330,7 +338,14 @@ internal class MenusServer : RemoteGateway by unreachable() {
                     put("redirect_host", "claude.ai")
                     put("scope", "email")
                     put("already_consented", false)
+                    put("expires_in", pairingExpiresIn)
                 }
+            }
+
+            "status" -> {
+                val answer = pairingStatuses.first()
+                if (pairingStatuses.size > 1) pairingStatuses = pairingStatuses.drop(1)
+                Json.parseToJsonElement(answer ?: throw IOException("hors ligne")).jsonObject
             }
 
             else -> {
