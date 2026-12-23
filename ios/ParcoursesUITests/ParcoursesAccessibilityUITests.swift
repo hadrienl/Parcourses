@@ -382,7 +382,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   /// zone n'est exclue.
   @MainActor
   fileprivate static func dockTop(_ app: XCUIApplication, glass: Bool) -> CGFloat? {
-    // Barre basse de la recette en cuisine (#202) : opaque, elle recouvre la liste comme le dock (constaté sur
+    // Boutons du bas de la recette en cuisine (#202, #318) : ils recouvrent la liste comme le dock (constaté sur
     // iOS 18.6 en AX5, où elle monte en colonne : lignes d'étapes à cheval en « Contrast failed », run 49009128081).
     // Même chose pour le pied opaque de « Nouvelle liste » à l'accueil : avec le lien du carnet, la carte des courses
     // descend dessous, et son « 5 articles restants » caché échouait au contraste en sombre (iOS 18.6, run 49009834532).
@@ -1415,8 +1415,15 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     field.typeText("7k3m-9qxz")
     app.buttons["pairingCodeSubmit"].tap()
     XCTAssertTrue(app.staticTexts["pairingClient"].waitForExistence(timeout: 15))
-    reveal(app.staticTexts["agentsFavoritesNote"], in: app)
+    let note = app.staticTexts["agentsFavoritesNote"]
+    reveal(note, in: app)
     clearNavigationBar(in: app)
+    if arguments == Self.ax5 {
+      // En AX5, la note peut dépasser en bas de l'écran, où l'audit l'ignore (règle 7) : elle est mesurée directement.
+      let needed = TextGrowth.height(note.label, .footnote, width: note.frame.width)
+      print("NOTE FAVORIS \(note.frame), \(needed) pt au moins")
+      XCTAssertGreaterThanOrEqual(note.frame.height, needed * 0.9, "« \(note.label) » rogné en AX5")
+    }
     audit(app, "agents-approbation\(suffix)", modal: true)
   }
 

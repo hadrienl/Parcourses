@@ -84,7 +84,7 @@ notification portent, sous `destination` :
 3. Autre compte, plat retiré ou accès perdu : onglet Menus, alerte « Recette indisponible ». Recette absente de
    l'appareil et serveur sans réponse : alerte « Recette pas encore chargée », jamais « indisponible ».
 4. La recette visée est déjà ouverte : son onglet est montré, sans la rouvrir. Une autre feuille est ouverte
-   (recette, compte, partage, agents) : elle se ferme d'abord.
+   (recette, partage, agents) : elle se ferme d'abord.
 5. Plat présent : son calendrier devient le calendrier choisi, puis son jour s'ouvre dans Menus, et sa recette
    par-dessus (comme « Cuisiner » depuis l'accueil). Favori présent : onglet Recettes, copie ouverte.
 6. Courses en cours (décision du 21/12/2026) : la recette, ou l'alerte, s'ouvre par-dessus le mode courses, sans
