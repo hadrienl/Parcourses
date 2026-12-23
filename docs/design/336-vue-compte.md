@@ -117,7 +117,11 @@ Plusieurs bandeaux à la fois : ils s'empilent, comme aujourd'hui, dans l'ordre 
 
 Les apps ne distinguent pas ce cas : le refus du serveur (`user_banned`) est classé comme une session refusée, d'où, d'après le code, une demande de reconnexion qui ne peut pas aboutir. Proposition : reconnaître ce code et reprendre la phrase déjà validée de la page OAuth (« Ce compte est suspendu : il ne peut pas se connecter pour le moment. »). « Continuer sans compte » existe déjà dans le bandeau des autres onglets, avec sa confirmation.
 
-La suppression ne peut pas passer par le serveur avec un compte suspendu. Elle doit suivre la voie existante « supprimées de cet appareil », avec « Écrire un e-mail » pour le serveur.
+**Suppression.** Le serveur refuse la session d'un compte suspendu : seules les données de l'appareil peuvent être effacées. L'app le dit avant (« Effacer les données de cet appareil… », page et confirmation) et après (« Les données de cet appareil ont été effacées. »), avec la même phrase : « Votre compte et ses données restent sur nos serveurs tant que votre demande écrite n'est pas traitée. » Jamais « compte supprimé ». Même chose pour un compte e-mail sans session, que l'app ne peut pas distinguer d'un compte suspendu après une relance. La portée est écrite dans le drapeau de suppression (`deviceOnly`) : une reprise n'appelle pas non plus le serveur. Une suspension découverte après la confirmation ordinaire n'efface rien. Une erreur réseau ou serveur garde le chemin d'avant (« La suppression n'a pas pu être confirmée. »).
+
+**Compte concerné.** Seuls le rafraîchissement et la lecture de la session ouverte la marquent suspendue. Un code refusé parle de l'adresse saisie, peut-être celle d'un autre compte : le formulaire dit « Le compte de cette adresse est suspendu : il ne peut pas se connecter pour le moment. », et le compte ouvert ne change pas.
+
+**Limites acceptées.** L'état n'est pas gardé après une relance : « Se reconnecter » réapparaît, et le code est alors refusé avec le message ci-dessus. Un compte anonyme suspendu n'a pas de bandeau.
 
 À vérifier à la mise en œuvre :
 
