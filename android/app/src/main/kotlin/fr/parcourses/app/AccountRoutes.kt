@@ -164,8 +164,9 @@ private fun UserConnectionRoute(
     val account = accountViewModel(container)
     val state by account.state.collectAsState()
     LaunchedEffect(account) { account.refresh() }
-    val deletion = accountDeletionViewModel(container, account)
+    val deletion = accountDeletionViewModel(container)
     val deletionState by deletion.state.collectAsState()
+    LaunchedEffect(deletion, state.account) { deletion.refreshScope() }
     val stuck by sessionStuck.collectAsState()
     OnLeave(navigation, route) {
         account.leave()

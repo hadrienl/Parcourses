@@ -741,6 +741,7 @@ internal class MenusState(
         // Lecture seule : ni verrou `busy` ni envoi non annulable, réservés aux écritures. Une lecture annulée par la
         // rotation laisserait sinon `busy` levé, et la page recréée ne pourrait plus lire.
         val server = gateway ?: return
+        grantsFailed = false
         val read =
             try {
                 server
@@ -756,7 +757,6 @@ internal class MenusState(
             }
         grants = read
         grantsLoaded = true
-        grantsFailed = false
     }
 
     /** Retire l'accès de l'agent [clientId] ; faux, et [error] dit pourquoi, si le serveur ne l'a pas fait. */

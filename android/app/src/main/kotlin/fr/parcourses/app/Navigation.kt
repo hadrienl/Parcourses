@@ -179,7 +179,10 @@ fun ParcoursesNavHost(
         deletion,
         AccountDeletionOverlayActions(
             onAcknowledge = container.accountDeletion::acknowledge,
-            onRetry = { container.accountDeletion.start() },
+            onRetry = {
+                val failed = deletion as? AccountDeletionState.Failed
+                container.accountDeletion.start(deviceOnly = failed?.deviceOnly == true)
+            },
             onCancel = { container.accountDeletion.cancel() },
         ),
         localOnly = container.isLocalOnly,
@@ -467,12 +470,9 @@ fun ParcoursesNavHost(
     }
 }
 
-/** « Vos données » (#68), dans Connexion utilisateur. [account], de la même page, dit si le serveur est hors jeu. */
+/** « Vos données » (#68), dans Connexion utilisateur. */
 @Composable
-internal fun accountDeletionViewModel(
-    container: AppContainer,
-    account: AccountViewModel,
-): AccountDeletionViewModel =
+internal fun accountDeletionViewModel(container: AppContainer): AccountDeletionViewModel =
     viewModel(
         factory =
             viewModelFactory {
@@ -481,7 +481,7 @@ internal fun accountDeletionViewModel(
                         deletion = container.accountDeletion.state,
                         hasOpenVisit = { container.visits.openVisit() != null },
                         start = container.accountDeletion::start,
-                        isDeviceOnly = { account.state.value.account.needsSignIn },
+                        isDeviceOnly = { deletesDeviceOnly(container.accountSession.current, container.gateway) },
                         localOnly = container.isLocalOnly,
                     )
                 }

@@ -99,9 +99,7 @@ internal fun SessionLostBanner(
             Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.ink)
             Text(
                 stringResource(
-                    if (onReconnect ==
-                        null
-                    ) {
+                    if (onReconnect == null) {
                         R.string.lists_session_suspended
                     } else {
                         R.string.lists_session_lost

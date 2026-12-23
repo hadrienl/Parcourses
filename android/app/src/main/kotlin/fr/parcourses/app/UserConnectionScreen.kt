@@ -65,7 +65,6 @@ internal fun UserConnectionScreen(
                 accountDeletion.copy(running = accountDeletion.running || locked),
                 accountDeletionActions,
                 isEmailAccount = form == null && isEmail,
-                deviceOnly = form == null && account.account.needsSignIn,
             )
         }
     }

@@ -114,6 +114,21 @@ class SignInContextTest {
         assertEquals(listOf<Any>(Route.Account), navigation.overlay)
     }
 
+    /** « Se reconnecter » depuis une page de Compte : « Voir mes listes » ouvre aussi les listes. */
+    @Test
+    fun theListsOpenAfterReconnectingFromAnAccountPage() {
+        for (page in listOf(Route.UserConnection(), Route.Agents)) {
+            val navigation = newNavigation()
+            container.accountKind.write(AccountKind.Email)
+            navigation.present(Route.Account)
+            navigation.present(page)
+            navigation.signIn(container)
+            navigation.closeSignIn(container, showsLists = true)
+            assertTrue(navigation.overlay.isEmpty())
+            assertEquals(AppTab.Lists, navigation.tab)
+        }
+    }
+
     /** Compte e-mail sans session : la carte ne pourrait pas se lire, la connexion passe d'abord. */
     @Test
     fun aLinkWithoutASessionSignsInFirst() {

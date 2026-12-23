@@ -72,12 +72,9 @@ internal fun AppNavigation.closeSignIn(
     container: AppContainer,
     showsLists: Boolean = false,
 ) {
-    val fromAccount =
-        when (current) {
-            is Route.UserConnection -> true
-            is Route.SignIn -> overlay.getOrNull(overlay.lastIndex - 1) == Route.Account
-            else -> return
-        }
+    if (current !is Route.UserConnection && current !is Route.SignIn) return
+    // Depuis Compte ou l'une de ses pages.
+    val fromAccount = Route.Account in overlay
     overlay.removeAt(overlay.lastIndex)
     val pending = container.afterSignIn.takeIf { container.accountKind.kind.value == AccountKind.Email }
     container.afterSignIn = null

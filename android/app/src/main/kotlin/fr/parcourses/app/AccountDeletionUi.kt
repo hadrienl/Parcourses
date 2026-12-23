@@ -39,9 +39,13 @@ import androidx.lifecycle.viewModelScope
 import fr.parcourses.core.data.account.AccountDeletion
 import fr.parcourses.core.data.account.AccountDeletionError
 import fr.parcourses.core.data.account.AccountDeletionOutcome
+import fr.parcourses.core.data.account.AccountState
+import fr.parcourses.core.data.sync.AccountKind
 import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketDimens
+import fr.parcourses.core.network.RemoteError
+import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -97,7 +101,7 @@ class AccountDeletionController(
     val state: StateFlow<AccountDeletionState> = current.asStateFlow()
 
     /** Après confirmation, ou « Réessayer ». `false` si une suppression tourne déjà. */
-    fun start(deviceOnly: Boolean = false): Boolean = launch { deletion.run(deviceOnly) }
+    fun start(deviceOnly: Boolean = false): Boolean = launch(deviceOnly) { deletion.run(deviceOnly) }
 
     /**
      * Au lancement, si le drapeau existe : la suppression interrompue reprend, voile affiché. `true` dès que le
@@ -118,7 +122,11 @@ class AccountDeletionController(
         current.update { if (it == AccountDeletionState.Running) it else AccountDeletionState.Idle }
     }
 
-    private fun launch(work: suspend () -> AccountDeletionOutcome): Boolean {
+    /** [deviceOnly] : portée demandée, gardée dans l'échec pour que « Réessayer » ne vise pas le serveur. */
+    private fun launch(
+        deviceOnly: Boolean = false,
+        work: suspend () -> AccountDeletionOutcome,
+    ): Boolean {
         // Prise atomique du voile : de deux appels simultanés, un seul lance la suppression.
         while (true) {
             val seen = current.value
@@ -127,9 +135,10 @@ class AccountDeletionController(
         }
         scope.launch {
             // Le voile ne doit jamais rester, même sur une erreur que rien ne rattrape.
-            var result: AccountDeletionState = AccountDeletionState.Failed(AccountDeletionError.Unknown)
+            val failure = AccountDeletionState.Failed(AccountDeletionError.Unknown, deviceOnly = deviceOnly)
+            var result: AccountDeletionState = failure
             try {
-                result = outcome(work)
+                result = outcome(failure, work)
             } finally {
                 current.value = result
             }
@@ -138,7 +147,10 @@ class AccountDeletionController(
     }
 
     @Suppress("TooGenericExceptionCaught") // Le voile ne doit jamais rester : toute panne devient un doute.
-    private suspend fun outcome(work: suspend () -> AccountDeletionOutcome): AccountDeletionState =
+    private suspend fun outcome(
+        failure: AccountDeletionState,
+        work: suspend () -> AccountDeletionOutcome,
+    ): AccountDeletionState =
         try {
             when (val result = work()) {
                 AccountDeletionOutcome.Deleted -> {
@@ -161,7 +173,7 @@ class AccountDeletionController(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Suppression interrompue : ${e.javaClass.simpleName}")
-            AccountDeletionState.Failed(AccountDeletionError.Unknown)
+            failure
         }
 
     private companion object {
@@ -186,14 +198,40 @@ data class AccountDeletionActions(
     val onDismiss: () -> Unit = {},
 )
 
+/**
+ * Compte e-mail que le serveur ne peut pas supprimer d'ici (#336) : suspendu, ou sans session enregistrée. Un refus
+ * passager, session présente (`needsSignIn` seul), garde le chemin ordinaire ; un stockage illisible aussi.
+ */
+internal suspend fun deletesDeviceOnly(
+    account: AccountState,
+    gateway: RemoteGateway?,
+): Boolean =
+    when {
+        gateway == null || account.kind != AccountKind.Email -> {
+            false
+        }
+
+        account.suspended -> {
+            true
+        }
+
+        else -> {
+            try {
+                gateway.storedSessionAccount() == null
+            } catch (_: RemoteError) {
+                false
+            }
+        }
+    }
+
 /** Confirmation, sur Connexion utilisateur. Le déroulé, lui, est porté par [AccountDeletionController]. */
 class AccountDeletionViewModel(
     deletion: StateFlow<AccountDeletionState>,
     private val hasOpenVisit: suspend () -> Boolean,
     private val start: (deviceOnly: Boolean) -> Boolean,
     localOnly: Boolean,
-    /** Le serveur ne peut pas supprimer le compte : lu à l'ouverture de la confirmation, qui l'annonce. */
-    private val isDeviceOnly: () -> Boolean = { false },
+    /** Le serveur ne peut pas supprimer le compte ([deletesDeviceOnly]) : relu avant la confirmation, qui l'annonce. */
+    private val isDeviceOnly: suspend () -> Boolean = { false },
 ) : ViewModel() {
     private val deviceOnly = MutableStateFlow(false)
     private val confirming = MutableStateFlow(false)
@@ -223,6 +261,12 @@ class AccountDeletionViewModel(
             }
     }
 
+    /** À l'affichage de la page, et quand l'état du compte change. La confirmation ouverte garde sa portée. */
+    suspend fun refreshScope() {
+        val device = isDeviceOnly()
+        if (!confirming.value) deviceOnly.value = device
+    }
+
     /** Un double appui sur « Supprimer » ne lance qu'une suppression. */
     private fun confirm() {
         if (!confirming.compareAndSet(expect = true, update = false)) return
@@ -238,16 +282,16 @@ class AccountDeletionViewModel(
 
 /**
  * Section « Vos données » de Connexion utilisateur (#336) : « Supprimer mes données… », sa phrase, sa confirmation.
- * [isEmailAccount] : l'adresse et le prénom partent aussi (mêmes textes qu'iOS, `AccountDeletionTexts`). [deviceOnly] :
- * compte suspendu ou sans session, rien ne partira du serveur ; la page, puis la confirmation, le disent.
+ * [isEmailAccount] : l'adresse et le prénom partent aussi (mêmes textes qu'iOS, `AccountDeletionTexts`). Compte
+ * suspendu ou sans session : rien ne partira du serveur ; la page, puis la confirmation, le disent.
  */
 @Composable
 internal fun AccountDeletionSection(
     state: AccountDeletionUiState,
     actions: AccountDeletionActions,
     isEmailAccount: Boolean = false,
-    deviceOnly: Boolean = false,
 ) {
+    val deviceOnly = state.deviceOnly
     val intro =
         when {
             deviceOnly -> R.string.about_account_body_device

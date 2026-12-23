@@ -182,7 +182,7 @@ class AccountDeletion(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Annulation interrompue : ${e.javaClass.simpleName}")
-                AccountDeletionOutcome.Failed(AccountDeletionError.Unknown)
+                AccountDeletionOutcome.Failed(AccountDeletionError.Unknown, deviceOnly = marker.deviceOnly)
             }
         }
 
@@ -234,9 +234,8 @@ class AccountDeletion(
                     finishWithoutSession(marker)
                 }
 
-                // Le serveur connaît le compte et refuse sa session : il existe toujours, rien n'a été supprimé.
                 ServerState.Suspended -> {
-                    abandon(AccountDeletionOutcome.Failed(AccountDeletionError.Suspended))
+                    suspended(marker)
                 }
 
                 ServerState.Refused -> {
@@ -271,6 +270,17 @@ class AccountDeletion(
         flag.read()?.takeIf { it.accountKind == null }?.let { flag.write(it.copy(accountKind = kind)) }
         return finish(AccountDeletionOutcome.DeletedLocally(emailAccount = kind == AccountKind.Email))
     }
+
+    /**
+     * Le serveur connaît le compte et refuse sa session : il existe toujours, rien n'a été supprimé. Un compte anonyme
+     * n'a pas d'autre choix à proposer : il suit la règle d'une session absente (C3).
+     */
+    private suspend fun suspended(marker: AccountDeletionMarker): AccountDeletionOutcome =
+        if ((marker.accountKind ?: accountKind()) == AccountKind.Email) {
+            abandon(AccountDeletionOutcome.Failed(AccountDeletionError.Suspended))
+        } else {
+            finishWithoutSession(marker)
+        }
 
     /** Le serveur a supprimé : l'étape est retenue, puis l'appareil est purgé. */
     private suspend fun deleted(): AccountDeletionOutcome {

@@ -608,6 +608,18 @@ class AccountDeletionTest : DataTest() {
             }
         }
 
+    /** Un compte anonyme suspendu n'a pas d'autre choix à lui proposer : l'appareil seul, comme sans session (C3). */
+    @Test
+    fun aSuspendedAnonymousAccountIsErasedFromTheDevice() =
+        runBlocking {
+            everythingOnTheDevice()
+            kind.write(AccountKind.Anonymous)
+            gateway.failNext("sessionAccountId", banned, times = 2)
+            assertEquals(AccountDeletionOutcome.DeletedLocally(emailAccount = false), deletion().run())
+            assertEquals(0L, count("lists"))
+            assertNull(flag.read())
+        }
+
     /** Réseau, délai, panne du serveur ou autre refus de session : ni appareil purgé, ni suspension annoncée. */
     @Test
     fun aPlainFailureIsNeverTakenForASuspension() =

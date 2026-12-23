@@ -254,6 +254,8 @@ class AccountScreenTest {
         rule.onNodeWithTag(TAG_ACCOUNT_SIGN_OUT).assertDoesNotExist()
         // Le prénom ne pourrait pas partir sans session : la ligne n'est pas modifiable (comme iOS).
         rule.onNodeWithTag(TAG_ACCOUNT_NAME).assertIsNotEnabled()
+        // Un refus seul ne dit pas que le serveur est hors jeu : la suppression annoncée reste l'ordinaire.
+        rule.onNodeWithText(text(R.string.about_account_body_email)).assertExists()
     }
 
     @Test
@@ -367,7 +369,7 @@ class AccountScreenTest {
     /** Compte suspendu : avant, la page et la confirmation disent que le compte reste sur le serveur. */
     @Test
     fun aSuspendedAccountIsToldBeforeThatOnlyTheDeviceIsErased() {
-        var state by mutableStateOf(AccountDeletionUiState())
+        var state by mutableStateOf(AccountDeletionUiState(deviceOnly = true))
         rule.setContent {
             ParcoursesTheme { UserConnectionScreen(suspended, AccountActions(), {}, accountDeletion = state) }
         }

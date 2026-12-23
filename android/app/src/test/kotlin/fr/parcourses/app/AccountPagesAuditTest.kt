@@ -75,4 +75,14 @@ class AccountPagesAuditTest {
 
     @Test
     fun agentCode() = audit { AgentCodeScreen({}, {}) }
+
+    @Test
+    fun about() = audit { AboutScreen("1.0", onBack = {}) }
+
+    @Test
+    fun deviceOnlyConfirmation() =
+        audit {
+            val confirming = AccountDeletionUiState(confirming = true, deviceOnly = true)
+            UserConnectionScreen(suspended, AccountActions(), {}, accountDeletion = confirming)
+        }
 }

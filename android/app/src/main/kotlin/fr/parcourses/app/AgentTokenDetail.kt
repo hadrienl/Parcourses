@@ -13,6 +13,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import kotlinx.coroutines.launch
@@ -55,7 +57,8 @@ internal fun AgentTokenDetail(
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(client.title) }
     var days by remember { mutableStateOf(DEFAULT_DAYS) }
-    var rights by remember {
+    // Page ouverte sans passer par un onglet : les menus n'ont peut-être jamais été lus. Leur arrivée fait le choix.
+    var rights by remember(state.hasSnapshot) {
         mutableStateOf(state.calendars.singleOrNull()?.let { mapOf(it.text("id") to false) } ?: emptyMap())
     }
     var token by remember { mutableStateOf<String?>(null) }
@@ -75,11 +78,7 @@ internal fun AgentTokenDetail(
         if (client == AgentClient.Claude) {
             AgentNote("Déconseillé sur Claude Team ou Enterprise : la clé serait partagée par toute l’organisation.")
         }
-        AgentHeading("Calendriers")
-        if (state.calendars.isEmpty()) Text("Créez d’abord un calendrier.")
-        state.calendars.forEach { calendar ->
-            CalendarRights(calendar, rights) { rights = it }
-        }
+        TokenCalendars(state, rights) { rights = it }
         AgentFavoritesNote()
         TokenDuration(days) { days = it }
         Button(
@@ -95,9 +94,7 @@ internal fun AgentTokenDetail(
                         completed = true
                         onCreated()
                         token = result.text("token").takeIf { it.startsWith("pcs_") }
-                        if (token ==
-                            null
-                        ) {
+                        if (token == null) {
                             message = "Le jeton a été créé mais n’a pas pu s’afficher : révoquez-le et recommencez."
                         }
                     }
@@ -109,6 +106,38 @@ internal fun AgentTokenDetail(
     }
     message?.let { AgentNote(it) }
 }
+
+/** Calendriers à autoriser, lus ici : aucun onglet ne l'a peut-être fait avant cette page. */
+@Composable
+private fun TokenCalendars(
+    state: MenusState,
+    rights: Map<String, Boolean>,
+    onChange: (Map<String, Boolean>) -> Unit,
+) {
+    var reading by remember(state) { mutableStateOf(true) }
+    LaunchedEffect(state, reading) {
+        if (reading) {
+            state.reload()
+            reading = false
+        }
+    }
+    AgentHeading("Calendriers")
+    when {
+        state.calendars.isNotEmpty() -> state.calendars.forEach { CalendarRights(it, rights, onChange) }
+        state.hasSnapshot -> Text("Créez d’abord un calendrier.")
+        reading -> Text("Chargement…")
+        else -> CalendarsUnread { reading = true }
+    }
+}
+
+/** Calendriers illisibles : ce n'est pas « aucun calendrier ». */
+@Composable
+private fun CalendarsUnread(onRetry: () -> Unit) {
+    AgentNote("Calendriers indisponibles. Vérifiez la connexion et utilisez un compte e-mail.")
+    TextButton(onRetry, Modifier.testTag(TAG_AGENTS_CALENDARS_RETRY)) { Text(stringResource(R.string.account_retry)) }
+}
+
+internal const val TAG_AGENTS_CALENDARS_RETRY = "agentsCalendarsRetry"
 
 /**
  * Lecture des favoris par tout agent connecté (#320) : annoncée à la création d'un jeton et à l'approbation d'une

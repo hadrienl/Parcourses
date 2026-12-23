@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -30,7 +31,6 @@ import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -46,7 +46,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Texte exact d'iOS (`AgentFavoritesText.note`). */
-private const val FAVORITES_NOTE =
+internal const val FAVORITES_NOTE =
     "Dans tous les cas, l’agent pourra lire toutes vos recettes favorites, sans les modifier."
 
 /** « Connexion agents » et ses pages (#158, #333, #334, #336). */
@@ -182,16 +182,42 @@ class AgentsScreenTest {
         awaitText("Aucun agent connecté pour l’instant.")
     }
 
+    /** Calendriers illisibles : jamais « Créez d’abord un calendrier. », et « Réessayer ». */
+    @Test
+    fun unreadCalendarsAreNotTakenForNone() {
+        var offline = true
+        val gateway =
+            object : RemoteGateway by server {
+                override suspend fun menusRequest(
+                    action: String,
+                    arguments: JsonObject,
+                ): JsonObject {
+                    if (offline) throw RemoteError.Network()
+                    return server.menusRequest(action, arguments)
+                }
+            }
+        server.snapshotCalendars = listOf(Triple("c1", "Maison", null))
+        val state = state(gateway)
+        show { AgentTokenScreen(AgentClient.Other, endpoint, state, onBack = {}) }
+        awaitText("Calendriers indisponibles. Vérifiez la connexion et utilisez un compte e-mail.")
+        rule.onNodeWithText("Créez d’abord un calendrier.").assertDoesNotExist()
+        offline = false
+        rule.onNodeWithTag(TAG_AGENTS_CALENDARS_RETRY).performScrollTo().performClick()
+        awaitText("Maison")
+        rule.onNodeWithTag("agentsTokenSubmit").performScrollTo().assertIsEnabled()
+    }
+
     @Test
     fun personalTokenDefaultsToReadOnlyAndNinetyDays() {
         server.snapshotCalendars = listOf(Triple("c1", "Maison", null))
         val state = state()
-        runBlocking { state.reload() }
         val token = "pcs_" + "a".repeat(43)
         server.answers["token_create"] = buildJsonObject { put("token", token) }
         var shown by mutableStateOf(true)
         show { if (shown) AgentTokenScreen(AgentClient.Other, endpoint, state, onBack = {}) }
         rule.onNodeWithText("Créer un jeton").assertExists()
+        // La page lit elle-même les calendriers : aucun onglet ne l'a fait avant elle.
+        awaitText("Maison")
         // Annoncé, sans case (#320).
         rule.onNodeWithTag(TAG_AGENTS_FAVORITES_NOTE).performScrollTo().assertTextEquals(FAVORITES_NOTE)
         rule.onNodeWithTag("agentsTokenSubmit").performScrollTo().performClick()
