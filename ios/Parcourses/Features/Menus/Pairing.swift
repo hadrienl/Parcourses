@@ -232,7 +232,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   var approvedText: String {
     switch delivery {
     case .waiting: "Accord enregistré. Revenez à l’agent sur l’écran qui a lancé la connexion : il la termine."
-    case .delivered: "\(info?.clientName ?? "L’agent") est connecté."
+    case .delivered: "\(info?.clientName ?? "Cet agent") est connecté."
     case .unconfirmed:
       "Accord enregistré, mais Parcourses n’a pas pu confirmer la connexion. Vérifiez dans \(info?.clientName ?? "votre agent") que Parcourses est connecté ; sinon, recommencez."
     }
