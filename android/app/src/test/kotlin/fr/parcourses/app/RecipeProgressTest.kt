@@ -203,6 +203,8 @@ class RecipeProgressTest {
         assertEquals(listOf(0, 1), moved.checkedSteps)
         assertEquals(emptyList<Int>(), moved.checkedIngredients)
         assertEquals(emptySet<UUID>(), spy.cancelled)
+        // Reposés pour la nouvelle révision, par le nettoyage seulement.
+        assertEquals(listOf(baking.id, resting.id, baking.id, resting.id), spy.scheduled)
 
         val edited = listOf(steps[0], "Laisser reposer 20 min.", steps[2])
         assertEquals(
@@ -229,6 +231,7 @@ class RecipeProgressTest {
         val lost = store.toggleStep(ID, 1, 1, 60, step = "Reposer 1 min").stepTimers.getValue(1)
         assertEquals(mapOf(0 to kept), store.progressFor(ID, 2, listOf("Cuire 1 min")).stepTimers)
         assertEquals(setOf(lost.id), spy.cancelled)
+        assertEquals(listOf(kept.id, lost.id, kept.id), spy.scheduled)
     }
 
     /** Un minuteur déjà terminé n'est pas annoncé comme arrêté ; son alerte affichée est retirée. */
@@ -248,13 +251,16 @@ class RecipeProgressTest {
 
     private class NotificationSpy : RecipeStepNotifying {
         val cancelled = mutableSetOf<UUID>()
+        val scheduled = mutableListOf<UUID>()
 
         override fun schedule(
             account: String,
             entry: String,
             index: Int,
             timer: RecipeStepTimer,
-        ) = Unit
+        ) {
+            scheduled += timer.id
+        }
 
         override fun cancel(id: UUID) {
             cancelled += id

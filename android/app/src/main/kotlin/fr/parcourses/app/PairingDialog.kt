@@ -36,6 +36,7 @@ internal fun PairingDialog(
 ) {
     // Une recréation de l'activité retrouve l'état : une demande déjà prise en charge ou décidée ne se relit pas.
     LaunchedEffect(state, state.retries) { if (state.phase == PairingPhase.Loading) state.claim() }
+    LaunchedEffect(state, state.phase) { state.followDelivery() }
     val scope = rememberCoroutineScope()
     val close: () -> Unit = {
         scope.launch {
@@ -109,7 +110,7 @@ private fun PairingContent(
         }
 
         PairingPhase.Approved -> {
-            Result("Connexion approuvée. Revenez à l’agent sur l’écran qui a lancé la connexion.")
+            Result(state.approvedText)
         }
 
         PairingPhase.Denied -> {

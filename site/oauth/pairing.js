@@ -12,13 +12,14 @@ function createPairing(env) {
     .replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
   const EXPIRED = "Cette demande a expiré. Relancez la connexion depuis votre agent.";
 
-  async function call(body) {
+  async function call(body, options) {
     const { url, key } = env.PARCOURSES_OAUTH ?? PARCOURSES_OAUTH;
     const response = await env.fetch(url + "/functions/v1/oauth-pairing", {
       method: "POST",
       headers: { apikey: key, "Content-Type": "application/json" },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
+      ...options,
     });
     const data = await response.json();
     if (!response.ok || data.error) throw new Error(data.error || "unavailable");
@@ -158,8 +159,9 @@ function createPairing(env) {
       if (stopped) return;
       if (answer?.redirect_url) {
         stop();
-        // Accusé sans attente : le retour vers l'agent ne dépend pas de lui.
-        void call({ action: "ack", ...browser }).catch(() => {});
+        // Accusé sans attente : le retour vers l'agent ne dépend pas de lui. `keepalive` : il aboutit même si la page
+        // est déjà partie, sinon l'app ne saurait pas que le retour a été remis (#335).
+        void call({ action: "ack", ...browser }, { keepalive: true }).catch(() => {});
         keep(key, null);
         q("pairing").hidden = true;
         page.status(answer.state === "denied" ? "Demande refusée. Retour vers votre agent…" : "Accès autorisé. Retour vers votre agent…");
