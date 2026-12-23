@@ -154,6 +154,14 @@ fun ParcoursesNavHost(
         sessionLost = accountKind != AccountKind.Email || rootAccount.needsSignIn,
     )
 
+    // Widget des minuteurs, vide (#308) : l'onglet Menus. Pendant les courses, l'app s'ouvre où elle en était.
+    val opensMenus by container.recipeNotifications.opensMenus.collectAsState()
+    LaunchedEffect(opensMenus, resumed) {
+        if (!opensMenus || !resumed) return@LaunchedEffect
+        container.recipeNotifications.opensMenus.value = false
+        if (navigation.overlay.isEmpty()) navigation.openWeek(LocalDate.now())
+    }
+
     // Lien d'invitation (#87) : sa carte pour un compte e-mail, connexion d'abord pour un anonyme ou sans session.
     LaunchedEffect(container) {
         container.invitationLinkOpenings.collect {
@@ -486,8 +494,14 @@ fun ParcoursesNavHost(
     // « Minuteur arrêté » en tête, comme le `safeAreaInset` d'iOS : les écrans dessous perdent la barre d'état qu'il
     // occupe, et ne la réservent pas une seconde fois.
     Column {
-        KitchenTheme { StoppedTimersBanner(menus, Modifier.windowInsetsPadding(WindowInsets.statusBars)) }
-        val banner = menus.stoppedTimers.isNotEmpty()
+        val ringing by RecipeAlarmRinging.timers.collectAsState()
+        val banner = menus.stoppedTimers.isNotEmpty() || ringing.isNotEmpty()
+        KitchenTheme {
+            Column(if (banner) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier) {
+                RingingTimersBanner()
+                StoppedTimersBanner(menus)
+            }
+        }
         Box(Modifier.weight(1f).then(if (banner) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
             TabsDisplay(navigation, invitations.invitations.size, onBack = { navigation.back(container) }, entries)
         }
