@@ -127,7 +127,7 @@ footer{height:64px}
 <header>
   <h1>Compte, remis en ordre</h1>
   <p>Quatre lignes, chacune ouvre sa page. Mêmes noms et même ordre sur iOS et Android.</p>
-  <p class="lead">Maquette du ticket #336, troisième version, à valider avant tout code. Écrans déroulés en entier, contenus fictifs, commandes des téléphones inactives.</p>
+  <p class="lead">Maquette du ticket #336, version retenue le 23 décembre 2026. Écrans déroulés en entier, contenus fictifs, commandes des téléphones inactives.</p>
   <div class="controls">
     <button id="swap" aria-pressed="false">Inverser clair et sombre</button>
     <button id="big" aria-pressed="false">Très grand texte partout</button>
@@ -233,7 +233,7 @@ const two=(cap,fn,o={})=>f(cap,'ios',o.a||'light',fn('ios'),o)+f(cap,'android',o
 const S=(t,p,x)=>`<section><h2>${t}</h2><p class="lead">${p}</p>${x}</section>`;
 const P=x=>`<div class="phones">${x}</div>`;
 const T='title',U='Connexion utilisateur',A='Connexion agents',M='Minuteries';
-const tag=n=>`<br><span class="tag">À valider, choix ${n}</span>`;
+const tag=n=>`<br><span class="tag">Décidé, choix ${n}</span>`;
 document.getElementById('main').innerHTML=
 S('La nouvelle vue Compte','Une ligne, une chose. Le détail est derrière, à une touche.',P(two('Connecté',()=>main(),{b:'light'})+two('Connecté',()=>main(),{a:'dark'})))
 +S('Connexion utilisateur','Le compte, puis les données. Sans compte, le formulaire est déjà là et la suppression reste visible dessous : le clavier ne s’ouvre qu’en touchant un champ.',P(
@@ -244,7 +244,7 @@ S('La nouvelle vue Compte','Une ligne, une chose. Le détail est derrière, à u
  two('Minuteries',p=>minuteurs(p),{[T]:M})))
 +S('À propos',"Une phrase change : le nouveau chemin de la suppression. La page ne garde que l'information, plus aucune action sur le compte.",P(
  two('À propos',about,{[T]:'À propos'})))
-+S('Deux choix encore à valider','Ils sont dessinés comme je les recommande, et repérés par une étiquette sur les écrans.',`<ol class="choices"><li><b>Réinitialiser la session (Android) :</b> dans un bandeau en tête de Compte, au lieu d'À propos.</li><li><b>Compte suspendu :</b> un bandeau qui le dit, au lieu d'une reconnexion qui ne peut pas aboutir.</li></ol>`)
++S('Deux bandeaux décidés','Repérés par une étiquette sur les écrans.',`<ol class="choices"><li><b>Réinitialiser la session (Android) :</b> dans un bandeau en tête de Compte, au lieu d'À propos.</li><li><b>Compte suspendu :</b> un bandeau qui le dit, au lieu d'une reconnexion qui ne peut pas aboutir.</li></ol>`)
 +S('Avant et après',"Avant : ce que donne l'ensemble des branches en cours. Six blocs sur iOS, cinq sur Android, la suppression au milieu, les réglages éparpillés sous elle.",P(
  f('Avant','ios','light',avant.ios)+f('Après','ios','light',main())+f('Avant','android','light',avant.android)+f('Après','android','light',main())))
 +S('États du compte',"Un problème s'affiche toujours au même endroit : un bandeau en tête, avec ce qu'il faut faire. Son bouton agit directement, sans ouvrir de page. S'il y a deux problèmes, les bandeaux s'empilent.",P(

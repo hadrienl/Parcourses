@@ -1,6 +1,6 @@
 # Vue Compte réorganisée (#336)
 
-Conception à valider avant tout code. Maquette : [`336-vue-compte.html`](336-vue-compte.html). La mise en œuvre inclut #333 et #334 et passe après #308.
+Conception retenue le 23 décembre 2026. Maquette : [`336-vue-compte.html`](336-vue-compte.html). La mise en œuvre inclut #333 et #334. Elle passe après la fusion du lot iOS, de #335 et de #308, qui touchent les mêmes écrans.
 
 Point de départ : `main` (fe43cf61), plus `fix/ios-lot-245-251-248` (2413fe07, iOS) et `feat/308-alarme-minuteurs` (b067dbf6, iOS et Android).
 
@@ -85,9 +85,9 @@ Autres changements, sans effet sur les fonctions :
 - L'icône des minuteries est un minuteur partout.
 - « Révoquer » est rouge sur Android aussi, et le dialogue du prénom y dit « Enregistrer » au lieu de « Terminer ».
 
-## Deux choix encore à valider
+## Deux bandeaux décidés
 
-Dessinés comme recommandé, avec une étiquette « À valider ». Aucune fonction n'est retirée.
+Retenus avec la maquette. Aucune fonction n'est retirée.
 
 1. **Réinitialiser la session** (Android) : d'À propos vers un bandeau en tête de Compte, titré « Session illisible ». Les étapes restent celles d'aujourd'hui : confirmation, échec, puis « Session réinitialisée », suivi du bandeau de reconnexion pour un compte e-mail. Le point de la pastille reste ; celui de la ligne À propos disparaît.
 2. **Compte suspendu** : bandeau nouveau, voir plus bas.
@@ -183,3 +183,55 @@ Restent tels quels : le nom du widget iOS « Minuteurs de recette » (`RecipeTim
 | `docs/design/212-bottom-navigation.md:87-88` | Données anonymes gérées dans À propos |
 
 Les conceptions de #158 et les entrées datées de `SYNC.md` racontent le passé : elles ne changent pas.
+
+## Découpage de l'implémentation
+
+Deux PR indépendantes, une par plateforme, depuis `main` à jour. Mêmes textes et mêmes noms des deux côtés ; `SYNC.md` note l'écart tant qu'une seule est fusionnée. Aucun changement de serveur. Fichiers relevés sur `feat/308-alarme-minuteurs`, à revoir après les fusions.
+
+Ordre dans chaque PR, un commit par étape :
+
+1. Les quatre lignes, et Connexion utilisateur avec « Vos données ».
+2. Connexion agents en page, entrée retirée de Menus, explication de #333.
+3. Minuteries, avec le rappel.
+4. Les bandeaux, puis les textes et les documents.
+
+### PR Android
+
+| Partie | Fichiers |
+| --- | --- |
+| Compte et connexion | `AccountScreen.kt`, `AccountLinks.kt`, `AccountLinkScreen.kt`, `SignInContext.kt`, `RootRoutes.kt`, `Navigation.kt` |
+| À propos, suppression, session | `AboutScreen.kt`, `AboutRoute.kt` |
+| Agents | `AgentsDialog.kt` (devient des pages), `MenusDialogs.kt`, `MenusScreen.kt` ; module `feature/lists` : `MenusView.kt`, `MenusEmptyState.kt` |
+| Minuteries | `RecipeAlarmSettingsScreen.kt`, `RecipeFavoriteUi.kt` |
+| Compte suspendu | `core/data` : `account/AccountSession.kt` (reconnaître `user_banned`) |
+| Textes | `strings.xml` |
+
+Tests à adapter : `AccountScreenTest`, `AccountLinkScreenTest`, `AccountLinkKeyboardTest`, `SignInContextTest`, `AboutScreenTest`, `SessionResetTest`, `PurgeFailureUiTest`, `RecipeAlarmSettingsUiTest`, `MenusDialogsTest`, `MenusJourneyTest`, `MenusViewTest`, `AccountFollowupsTest`. Captures de référence à refaire : `account-*`, `about-*`, `sign-in-*`, `recipe-alarm-settings-*`, plus une pour Connexion agents.
+
+### PR iOS
+
+| Partie | Fichiers |
+| --- | --- |
+| Compte et connexion | `AccountTab.swift`, `AccountView.swift`, `AccountViews.swift`, `AccountSignInView.swift`, `AppNavigation.swift`, `RootView.swift` |
+| À propos, suppression | `AboutView.swift`, `AboutTexts.swift`, `AccountDeletionViews.swift` |
+| Agents | `AgentsSheet.swift` (devient une page), `MenusView.swift`, `Pairing.swift` |
+| Minuteries | `RecipeAlarmSettingsView.swift`, `RecipeFavoriteReminders.swift` |
+| Compte suspendu | `AccountSession.swift`, `AccountEntry.swift` (reconnaître `user_banned`) |
+
+Tests à adapter : `AccountTabTests`, `AccountEntryTests`, `AccountLinkTests`, `AppNavigationTests`, `PurgeFailureTests` ; tests d'interface `AccountScreenUITests`, `AccountDeletionUITests`, `AboutUITests`, `RootTabsUITests`, `MenusUITests`, `RecipeAlarmUITests`, `PurgeFailureUITests`, `ParcoursesAccessibilityUITests`.
+
+### À couvrir par des tests, sur les deux plateformes
+
+- Quatre lignes exactement, dans l'ordre, avec et sans compte ; bandeau en plus seulement en cas de problème.
+- Suppression atteinte depuis Connexion utilisateur : avec un compte, sans compte, sans serveur, en reconnexion et pendant une purge en attente.
+- Formulaire sans clavier depuis Compte, avec clavier depuis un partage ou une invitation.
+- Retour et onglets bloqués pendant la vérification, le rapprochement et la suppression.
+- « Changer de compte » ouvre Connexion utilisateur et garde la demande de l'agent.
+- « Connecter mon agent » (Menus vide) ouvre Connexion agents ; « Changer la sonnerie » ouvre Minuteries.
+- Refus `user_banned` : bandeau « Compte suspendu », jamais « Se reconnecter ». Une session refusée pour une autre raison garde le bandeau actuel.
+- Android : session illisible, réinitialisation réussie et échouée.
+- Très grande taille de texte, clair et sombre, VoiceOver et TalkBack.
+
+Avant de coder le bandeau « Compte suspendu », lever les deux points « À vérifier » plus haut.
+
+Le site et le texte de la Play Console suivent la sortie des apps, avec l'accord de l'éditeur, hors de ces deux PR.
