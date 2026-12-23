@@ -1420,6 +1420,24 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     field.typeText("7k3m-9qxz")
     app.buttons["pairingCodeSubmit"].tap()
     XCTAssertTrue(app.staticTexts["pairingClient"].waitForExistence(timeout: 15))
+    // Case cochée d'abord : « Autoriser » est audité actif. Désactivé, le système le grise, et l'audit d'iOS 18 le
+    // signale, en AX5 aussi (run 51366402976).
+    let confirm = app.switches["pairingConfirm"]
+    reveal(confirm, in: app)
+    switchOn(confirm)
+    let approve = app.buttons["pairingApprove"]
+    reveal(approve, in: app)
+    XCTAssertTrue(approve.isEnabled)
+    // Retour en haut du formulaire : une ligne passée derrière la barre translucide, floutée, y serait mesurée
+    // (« Code », « Contrast failed » en sombre, iOS 27.2, en local). « Autoriser » reste à l'écran, donc audité, sur
+    // l'iPhone de la CI iOS 18 (896 pt de haut) ; sur un écran moins haut, il est plus bas.
+    let form = app.collectionViews["pairingForm"]
+    let first = app.staticTexts["pairingClient"]
+    let bar = app.navigationBars["Approuver une connexion"]
+    let isAtTop = { first.exists && first.frame.minY >= bar.frame.maxY }
+    for _ in 0..<8 where form.exists && !isAtTop() { form.swipeDown(velocity: .slow) }
+    // Un geste de trop fermerait la feuille : l'audit passerait alors sur l'écran Menus.
+    XCTAssertTrue(form.exists && isAtTop(), "haut du formulaire")
     let note = app.staticTexts["agentsFavoritesNote"]
     reveal(note, in: app)
     if arguments == Self.ax5 {
@@ -1429,33 +1447,12 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       let needed = TextGrowth.height(label, .footnote, width: frame.width)
       print("NOTE FAVORIS \(frame), \(needed) pt au moins")
       XCTAssertGreaterThanOrEqual(frame.height, needed * 0.9, "« \(label) » rogné en AX5")
-      // Case cochée, comme plus bas : l'audit d'iOS 18 y signale aussi « Autoriser » grisé (run 51366402976). La case
-      // seule est cherchée : une fois le bouton atteint, elle peut être sortie de l'écran.
-      let confirm = app.switches["pairingConfirm"]
-      reveal(confirm, in: app)
-      switchOn(confirm)
     } else {
-      // Case cochée : « Autoriser » est audité actif. Désactivé, le système le grise, et l'audit d'iOS 18 le signale.
-      // Le bouton d'abord : sous le bas de l'écran, il n'existe pas encore, et la case est juste au-dessus de lui.
-      let approve = app.buttons["pairingApprove"]
-      reveal(approve, in: app)
-      switchOn(app.switches["pairingConfirm"])
-      XCTAssertTrue(approve.isEnabled)
-      // Retour en haut du formulaire : une ligne passée derrière la barre translucide, floutée, y serait mesurée
-      // (« Code », « Contrast failed » en sombre, iOS 27.2, en local). « Autoriser » reste à l'écran, donc audité, sur
-      // l'iPhone de la CI iOS 18 (896 pt de haut) ; sur un écran moins haut, il est plus bas.
-      let form = app.collectionViews["pairingForm"]
-      let first = app.staticTexts["pairingClient"]
-      let bar = app.navigationBars["Approuver une connexion"]
-      let isAtTop = { first.exists && first.frame.minY >= bar.frame.maxY }
-      for _ in 0..<3 where form.exists && !isAtTop() { form.swipeDown(velocity: .slow) }
-      // Un geste de trop fermerait la feuille : l'audit passerait alors sur l'écran Menus.
-      XCTAssertTrue(form.exists && isAtTop(), "haut du formulaire")
       // Entiers à l'écran : l'audit écarte sans bruit ce que le bas de l'écran coupe (règle 7).
       let bottom = app.windows.firstMatch.frame.maxY
       XCTAssertTrue(
         note.isHittable && note.frame.maxY <= bottom, "annonce des favoris hors de l'écran audité")
-      if ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 18 {
+      if ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 18, bottom >= 896 {
         XCTAssertTrue(approve.exists && approve.frame.maxY <= bottom, "« Autoriser » hors de l'écran audité")
       }
     }
