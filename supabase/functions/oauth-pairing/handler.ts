@@ -131,21 +131,23 @@ export async function handlePairing(
     return new Response(null, { status: 204, headers });
   }
 
-  const service = async (op: string, p: Record<string, unknown>) => {
-    const res = await http(config.url + "/rest/v1/rpc/oauth_pairing_service", {
+  const rpc = async (name: string, body: Record<string, unknown>) => {
+    const res = await http(config.url + "/rest/v1/rpc/" + name, {
       method: "POST",
       headers: {
         apikey: config.serviceKey,
         Authorization: "Bearer " + config.serviceKey,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ op, p }),
+      body: JSON.stringify(body),
     });
     if (!res.ok) throw new Refusal("temporarily_unavailable");
     const data = await res.json();
     if (data.error) throw new Refusal(data.error);
     return data;
   };
+  const service = (op: string, p: Record<string, unknown>) =>
+    rpc("oauth_pairing_service", { op, p });
   // Appel à Auth avec la session de la personne : la demande OAuth ne devient la sienne qu'ici.
   const auth = async (path: string, token: string, body?: unknown) => {
     const res = await http(config.url + "/auth/v1/" + path, {
@@ -290,6 +292,14 @@ export async function handlePairing(
           attempt_id: text("attempt_id", UUID),
         });
         return reply({ ok: true });
+      }
+      case "status": {
+        // L'état seul (#335) : ni adresse de retour, ni identifiant.
+        const { user } = await account();
+        const data = await rpc("oauth_pairing_status", {
+          p: { ...user, ip, attempt_id: text("attempt_id", UUID) },
+        });
+        return reply({ state: data.state });
       }
       case "decide": {
         const { token, user } = await account();
