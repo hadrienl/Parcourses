@@ -1,0 +1,208 @@
+import Network
+import Synchronization
+import XCTest
+
+/// « Ajouter à Claude » (#335) : l'approbation s'affiche par-dessus le navigateur intégré, qui reste ouvert, et la page
+/// de l'agent termine seule. claude.ai et la page `/oauth/` sont remplacés par `AgentPage`, servie en local.
+nonisolated final class AgentBrowserUITests: ParcoursesUITestCase {
+  @MainActor
+  func testTheAgentPageFinishesAfterApproval() throws {
+    let page = try AgentPage()
+    defer { page.stop() }
+    let app = openApproval(page)
+    decide("pairingApprove", in: app, page: page)
+    let result = app.staticTexts["pairingResult"]
+    XCTAssertTrue(result.waitForExistence(timeout: 15))
+    expectation(for: NSPredicate(format: "label == %@", "Claude est connecté."), evaluatedWith: result)
+    waitForExpectations(timeout: 15)
+    capture(app, "agents-claude-connecte")
+    finish(in: app)
+  }
+
+  @MainActor
+  func testTheAgentPageFinishesAfterRefusal() throws {
+    let page = try AgentPage()
+    defer { page.stop() }
+    let app = openApproval(page)
+    decide("pairingDeny", in: app, page: page)
+    let result = app.staticTexts["pairingResult"]
+    XCTAssertTrue(result.waitForExistence(timeout: 15))
+    XCTAssertEqual(result.label, "Connexion refusée.")
+    finish(in: app)
+  }
+
+  /// Retour jamais remis : l'app ne dit pas « connecté », et dit comment reprendre.
+  @MainActor
+  func testAnUndeliveredReturnIsNotShownAsConnected() throws {
+    let page = try AgentPage()
+    defer { page.stop() }
+    let app = openApproval(page, settings: ["PARCOURSES_TEST_PAIRING_STATUS": "expired"])
+    decide("pairingApprove", in: app, page: nil)
+    let result = app.staticTexts["pairingResult"]
+    XCTAssertTrue(result.waitForExistence(timeout: 15))
+    expectation(
+      for: NSPredicate(format: "label BEGINSWITH %@", "La connexion n’est pas terminée"), evaluatedWith: result)
+    waitForExpectations(timeout: 15)
+    capture(app, "agents-claude-non-termine")
+    app.buttons["pairingClose"].tap()
+    // La page de l'agent est toujours là, en attente.
+    XCTAssertTrue(app.webViews.links["Ouvrir dans Parcourses"].waitForExistence(timeout: 15))
+  }
+
+  /// « Changer de compte » se fait sur place ; abandonné, la demande revient, et le navigateur est resté ouvert.
+  @MainActor
+  func testChangingAccountKeepsTheBrowserOpen() throws {
+    let page = try AgentPage()
+    defer { page.stop() }
+    let app = openApproval(page)
+    let change = app.buttons["pairingSwitchAccount"]
+    reveal(change, in: app)
+    change.tap()
+    let close = app.buttons["closeSignIn"]
+    XCTAssertTrue(close.waitForExistence(timeout: 15))
+    close.tap()
+    XCTAssertTrue(app.staticTexts["pairingClient"].waitForExistence(timeout: 15))
+    decide("pairingApprove", in: app, page: page)
+    XCTAssertTrue(app.staticTexts["pairingResult"].waitForExistence(timeout: 15))
+    finish(in: app)
+  }
+
+  // MARK: - Étapes
+
+  @MainActor
+  private func openApproval(_ page: AgentPage, settings: [String: String] = [:]) -> XCUIApplication {
+    let app = launch(
+      reset: true,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token",
+        "PARCOURSES_TEST_AGENT_PAGE": page.address,
+      ].merging(settings) { _, new in new })
+    openTab("Menus", in: app)
+    let actions = app.buttons["Actions du calendrier"]
+    XCTAssertTrue(actions.waitForExistence(timeout: 15))
+    actions.tap()
+    app.buttons["Agents autorisés"].tap()
+    let claude = app.buttons["agentsConnectClaude"]
+    XCTAssertTrue(claude.waitForExistence(timeout: 15))
+    claude.tap()
+    let open = app.buttons["agentsClaudeOpen"]
+    XCTAssertTrue(open.waitForExistence(timeout: 15))
+    open.tap()
+    let link = app.webViews.links["Ouvrir dans Parcourses"]
+    XCTAssertTrue(link.waitForExistence(timeout: 30), "page de l'agent chargée")
+    link.tap()
+    confirmOpening(in: app)
+    XCTAssertTrue(app.staticTexts["pairingClient"].waitForExistence(timeout: 15), "approbation affichée")
+    return app
+  }
+
+  /// Le système peut demander « Ouvrir dans Parcourses ? », dans l'app ou au-dessus d'elle selon la version.
+  @MainActor
+  private func confirmOpening(in app: XCUIApplication) {
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let labels = NSPredicate(format: "label IN %@", ["Ouvrir", "Open"])
+    let deadline = Date.now.addingTimeInterval(10)
+    while Date.now < deadline, !app.staticTexts["pairingClient"].exists {
+      for host in [app, springboard] {
+        let confirm = host.buttons.matching(labels).firstMatch
+        if confirm.exists {
+          confirm.tap()
+          return
+        }
+      }
+    }
+  }
+
+  /// Décide dans l'app ; `page` apprend la décision comme le ferait le serveur.
+  @MainActor
+  private func decide(_ button: String, in app: XCUIApplication, page: AgentPage?) {
+    let decision = app.buttons[button]
+    if button == "pairingApprove" {
+      let confirm = app.switches["pairingConfirm"]
+      reveal(confirm, in: app)
+      for _ in 0..<2 where confirm.value as? String == "0" {
+        confirm.switches.firstMatch.tap()
+        _ = XCTWaiter.wait(
+          for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: confirm)],
+          timeout: 10)
+      }
+    }
+    reveal(decision, in: app)
+    decision.tap()
+    page?.decide()
+  }
+
+  /// Approbation fermée : la page de l'agent est toujours là et a terminé seule.
+  @MainActor
+  private func finish(in app: XCUIApplication) {
+    app.buttons["pairingClose"].tap()
+    XCTAssertTrue(
+      app.webViews.staticTexts["Retour chez Claude"].waitForExistence(timeout: 20), "la page a reçu son retour")
+    capture(app, "agents-claude-retour")
+  }
+}
+
+/// Page de l'agent, servie en local : comme `/oauth/`, elle ouvre l'app par `parcourses://`, puis interroge le serveur
+/// jusqu'à la décision et part alors vers l'adresse de retour.
+nonisolated private final class AgentPage: Sendable {
+  private let listener: NWListener
+  private let isDecided = Flag()
+  let address: String
+
+  private static let waiting = """
+    <!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+    <title>Connexion</title><h1>Connexion à Parcourses</h1>
+    <p><a href="parcourses://oauth-pairing#\(String(repeating: "A", count: 43)).7K3M9QXZ">Ouvrir dans Parcourses</a></p>
+    <script>
+    setInterval(async () => {
+      const answer = await fetch("/poll", { cache: "no-store" }).then((r) => r.text()).catch(() => "");
+      if (answer === "done") location.replace("/return");
+    }, 1000);
+    </script></html>
+    """
+  private static let returned = """
+    <!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+    <title>Claude</title><p>Retour chez Claude</p></html>
+    """
+
+  init() throws {
+    listener = try NWListener(using: .tcp, on: .any)
+    let ready = DispatchSemaphore(value: 0)
+    let decided = isDecided
+    listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
+    listener.newConnectionHandler = { Self.answer($0, decided) }
+    listener.start(queue: .global())
+    guard ready.wait(timeout: .now() + 10) == .success, let port = listener.port else {
+      throw URLError(.cannotConnectToHost)
+    }
+    address = "http://127.0.0.1:\(port.rawValue)/"
+  }
+
+  func decide() { isDecided.raise() }
+
+  func stop() { listener.cancel() }
+
+  private static func answer(_ connection: NWConnection, _ decided: Flag) {
+    connection.start(queue: .global())
+    connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { data, _, _, _ in
+      guard let data else { return connection.cancel() }
+      let path = String(decoding: data, as: UTF8.self).split(separator: " ").dropFirst().first ?? "/"
+      let body =
+        switch path {
+        case "/poll": decided.isRaised ? "done" : "waiting"
+        case "/return": returned
+        default: waiting
+        }
+      let head =
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(body.utf8.count)\r\n"
+        + "Cache-Control: no-store\r\nConnection: close\r\n\r\n"
+      connection.send(content: Data((head + body).utf8), completion: .contentProcessed { _ in connection.cancel() })
+    }
+  }
+}
+
+nonisolated private final class Flag: Sendable {
+  private let value = Mutex(false)
+  var isRaised: Bool { value.withLock { $0 } }
+  func raise() { value.withLock { $0 = true } }
+}

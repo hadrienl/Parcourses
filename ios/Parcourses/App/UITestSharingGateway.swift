@@ -211,7 +211,12 @@
           "redirect_host": "claude.ai", "scope": "email", "already_consented": false, "grants": [],
         ])
       case "decide":
-        return try JSONSerialization.data(withJSONObject: ["state": "approved", "client_id": "test-agent"])
+        let state = request?["decision"] as? String == "deny" ? "denied" : "approved"
+        return try JSONSerialization.data(withJSONObject: ["state": state, "client_id": "test-agent"])
+      case "status":
+        // Retour jamais remis si `PARCOURSES_TEST_PAIRING_STATUS=expired` (#335).
+        let state = ProcessInfo.processInfo.environment["PARCOURSES_TEST_PAIRING_STATUS"] ?? "delivered"
+        return try JSONSerialization.data(withJSONObject: ["state": state])
       default:
         return try JSONSerialization.data(withJSONObject: ["ok": true])
       }

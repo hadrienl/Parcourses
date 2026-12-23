@@ -52,17 +52,12 @@ struct RootView: View {
       // Connexion d'agent ouverte par un lien (#158, lot 2) ; fermée, la demande est abandonnée.
       .sheet(isPresented: presentedPairing) {
         if let pairing, let secret = pairing.secret {
-          NavigationStack {
-            PairingView(
-              secret: secret, menus: menus,
-              switchAccount: {
-                pairing.keep(secret)
-                navigation.select(.account)
-              }, close: { pairing.clear() }
-            )
-            .id(secret)
-            .toolbar { Button("Fermer") { pairing.clear() } }
-          }
+          PairingSheet(
+            secret: secret, menus: menus,
+            switchAccount: {
+              pairing.keep(secret)
+              navigation.select(.account)
+            }, close: { pairing.clear() })
         }
       }
       .onChange(of: account?.email) { pairing?.accountChanged() }
@@ -298,10 +293,16 @@ struct RootView: View {
       set: { if !navigation.blocksTabChanges { sharing?.openedLink = $0 } })
   }
 
+  /// Navigateur intégré ouvert : c'est lui qui présente l'approbation (`AgentBrowserSheet`, #335).
   private var presentedPairing: Binding<Bool> {
     Binding(
-      get: { pairing?.isPresented == true && !navigation.blocksTabChanges },
-      set: { if !$0, !navigation.blocksTabChanges, pairing?.isPresented == true { pairing?.clear() } })
+      get: { pairing?.isPresented == true && pairing?.isBrowserOpen == false && !navigation.blocksTabChanges },
+      set: {
+        guard !$0, let pairing, pairing.isPresented, !pairing.isBrowserOpen, !navigation.blocksTabChanges else {
+          return
+        }
+        pairing.clear()
+      })
   }
 
   private var tabs: some View {
