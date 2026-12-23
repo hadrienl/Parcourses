@@ -3,9 +3,10 @@ name: iOS
 
 # Les runners macOS sont rares : le workflow ne part que pour ce que l'app iOS lit (ios/, et dans shared/ et design/
 # les seuls dossiers qu'elle consomme), puis le job « changes » (ubuntu) lance chaque job macOS seulement si l'une de
-# ses entrées a changé (.github/scripts/ios_ci_scope.py) ; un push sur main, le run de nuit et un lancement à la main
-# lancent tout. Aucune vérification n'est requise sur main ni release/0.1 : un job sauté ne bloque pas une PR. Liste à
-# tenir à jour avec la règle du script.
+# ses entrées a changé (.github/scripts/ios_ci_scope.py) et si ce contenu exact n'a pas déjà passé cette CI
+# (.github/scripts/ios_ci_proof.py, #188). Un push sur main et le run de nuit lancent tout, sauf ce qui est déjà validé ;
+# un lancement à la main lance toujours tout. Aucune vérification n'est requise sur main ni release/0.1 : un job sauté ne
+# bloque pas une PR. Liste à tenir à jour avec la règle du script.
 on:
   pull_request:
     paths: &ios-inputs
@@ -20,30 +21,33 @@ on:
       - "shared/test-vectors/sharing/**"
       - "shared/test-vectors/attestation/**"
       - "shared/test-vectors/agent-connection/**"
+      - "shared/test-vectors/recipe-progress/**"
+      - "shared/test-vectors/recipe-times/**"
+      - "shared/test-vectors/list-recipes/**"
       - "shared/test-vectors/photos/**"
       - "shared/test-vectors/spoken-entry/**"
       - "shared/catalog/photos.fr.json"
       - "shared/catalog/photos/256/**"
       - "design/icons/categories/**"
-      - ".github/scripts/ios_ci_scope.py"
+      - ".github/scripts/*ios_ci*.py"
       - ".github/workflows/ios.yml"
   push:
     branches: [main]
     paths: *ios-inputs
-  # Les audits d'accessibilité sur iOS 18, que les PR sautent (voir le job app), tournent après chaque fusion sur main,
-  # chaque nuit et à la demande.
+  # iOS 18 en entier, que les PR réduisent (voir le job app) : chaque nuit, et à la demande avant une livraison. L'heure
+  # est avancée (#188) : prévu à 2 h 23, le run partait entre 8 h et 9 h 15 UTC et prenait les machines du matin.
   schedule:
-    - cron: "23 2 * * *"
+    - cron: "23 19 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Un run annulé ici est sans perte : une PR est toujours comparée à sa base en entier, et un push comme le run de nuit
-# lancent tous les jobs sur la tête de main.
+# Un run annulé ici est sans perte : une PR est toujours comparée à sa base en entier, et un push lance sur la tête de
+# main tout ce que rien ne valide. Un groupe par événement : une fusion n'annule ni la nuit ni un run de livraison.
 concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  group: ios-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 env:
   XCODEGEN_VERSION: "2.46.0"
@@ -57,13 +61,19 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # lire les preuves déposées par les exécutions précédentes
     defaults:
       run:
+        # bash explicite : avec `pipefail`, un script en erreur arrête le job au lieu de ne lancer aucun test.
+        shell: bash
         working-directory: .
     outputs:
-      packages: ${{ steps.scope.outputs.packages }}
-      lint: ${{ steps.scope.outputs.lint }}
-      app: ${{ steps.scope.outputs.app }}
+      packages: ${{ steps.plan.outputs.packages }}
+      lint: ${{ steps.plan.outputs.lint }}
+      app: ${{ steps.plan.outputs.app }}
+      fingerprint: ${{ steps.plan.outputs.fingerprint }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,19 +81,31 @@ jobs:
           fetch-depth: 0
       - name: Règle de sélection (cas connus et aiguillage des jobs)
         run: python3 .github/scripts/ios_ci_scope.py --self-test
+      - name: Tests des scripts de preuve, de relance et de suivi de nuit
+        run: python3 .github/scripts/test_ios_ci.py
       # Sur un push, tous les jobs : comparer au commit précédent laisserait sans test un push dont le run a été
       # annulé par le suivant (concurrency). Seules les PR sont filtrées ; la nuit et à la main, tout est lancé.
-      - name: Jobs macOS à lancer
+      - name: Jobs macOS concernés par le changement
         id: scope
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
         run: |
           python3 .github/scripts/ios_ci_scope.py "$BASE" HEAD | tee -a "$GITHUB_OUTPUT"
+      - name: Jobs macOS à lancer, sans ceux que ce contenu a déjà passés
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCOPE_PACKAGES: ${{ steps.scope.outputs.packages }}
+          SCOPE_LINT: ${{ steps.scope.outputs.lint }}
+          SCOPE_APP: ${{ steps.scope.outputs.app }}
+        run: |
+          python3 .github/scripts/ios_ci_proof.py plan "$GITHUB_EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
 
   packages:
     needs: changes
     if: needs.changes.outputs.packages == 'true'
     runs-on: xcode-27
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Dernier Xcode stable
@@ -103,6 +125,16 @@ jobs:
       - name: Performance du tri (release)
         working-directory: ios/Packages/SortEngine
         run: swift test -c release --filter PerformanceTests
+      - name: Relevé des outils (#188)
+        continue-on-error: true
+        run: scripts/tool-versions.sh packages xcode-27 "$RUNNER_TEMP/outils.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: ios-outils-packages
+          path: ${{ runner.temp }}/outils.json
+          retention-days: 7
+          overwrite: true
 
   # Lance aussi, quand l'app change, ce qui ne demande pas de simulateur : l'hôte des invitations et le bundle iPhone
   # Release. Ils tournaient dans les jobs app, chemin critique de la CI (4 min de -showBuildSettings sur macos-26).
@@ -110,6 +142,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.lint == 'true' || needs.changes.outputs.app == 'true'
     runs-on: xcode-27
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Dernier Xcode stable
@@ -140,30 +173,37 @@ jobs:
           find "$app" \( -name '*.bundle' -o -name '*.appex' \) -print0 | xargs -0 -n1 codesign --force --sign -
           codesign --force --sign - "$app"
           codesign --verify --deep --strict "$app"
+      - name: Relevé des outils (#188)
+        continue-on-error: true
+        run: scripts/tool-versions.sh lint xcode-27 "$RUNNER_TEMP/outils.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: ios-outils-lint
+          path: ${{ runner.temp }}/outils.json
+          retention-days: 7
+          overwrite: true
 
   app:
     needs: changes
     if: needs.changes.outputs.app == 'true'
-    name: app (iOS ${{ matrix.ios }}, ${{ matrix.part }})
+    name: app (iOS ${{ matrix.ios }}, ${{ github.event_name == 'pull_request' && matrix.part_pr || matrix.part }})
     # iOS 18 reste sur macos-26 (Xcode 26.6) : Xcode 27 ne propose plus aucun runtime iOS 18 (« iOS 18.6 is not
     # available for download », quels que soient la version, le build 22G86 ou -architectureVariant), et l'image
     # xcode-27 n'a ni Xcode 26 ni runtime iOS 18. Le SDK livré (iOS 27) est couvert par « latest » : tests sur
     # iOS 27 et bundle iPhone Release compilés avec Xcode 27 (job lint).
-    # « latest » est réparti en trois jobs parallèles : les tests UI y sont plus lents, et « parcours » comme « audits »
-    # (#188) atteignaient la limite (130 min sur 49592091896, 126 sur 49505269716). « recettes » prend à « parcours » les
-    # recettes ouvertes depuis la liste (41 min) et les menus, et à « audits » les audits de la recette ouverte depuis la
-    # liste et de la fin de recette (16 min). Répartition simulée sur 16 runs du 12 au 15/12/2026 : 78 à 91 min par job en
-    # médiane, 107 au pire.
+    # « latest » est réparti en trois jobs parallèles : en un ou deux, les tests UI atteignaient la limite (130 min sur
+    # 49592091896, 126 sur 49505269716). Répartition du 22/12/2026 (#188), en médiane sur 7 à 10 runs verts : environ
+    # 65 min de tests par job. « recettes » prend à « parcours » les recettes ouvertes depuis la liste et les menus, et à
+    # « audits » tous les audits de recettes. Pas quatre jobs : le dépôt n'a que 5 jobs macOS à la fois.
     # « parcours » et « audits » prennent tout ce que « recettes » ne cite pas : une nouvelle classe de tests entre dans
     # « parcours », un nouvel audit dans « audits ». Le job « changes » vérifie que chaque test tourne dans une partie et
     # une seule (check_partition dans ios_ci_scope.py).
-    # iOS 18 est réparti de même : sur main, la suite entière en un seul job dépassait les 130 min (runs 49132720851,
-    # 49351140595 et 49448352124, arrêtés après 108 à 116 min de tests UI, une partie encore à faire), depuis que #217 a
-    # porté les audits de 34 à 46 (60 à 69 min). Ses parcours tiennent en un job (89 à 96 min) : pas de « recettes », les
-    # runners macOS sont rares.
-    # Sur une PR, « iOS 18, audits » ne part pas (37 min sur 60 de tests le 12/12/2026) : les jobs « latest » mènent les
-    # audits à chaque PR, et ceux d'iOS 18 tournent après chaque fusion sur main, la nuit et à la demande
-    # (workflow_dispatch).
+    # iOS 18 est en deux jobs : la suite entière en un seul dépassait les 130 min (runs 49132720851, 49351140595 et
+    # 49448352124).
+    # Sur une PR, iOS 18 se réduit à « essentiel » (#188, tests_pr) : tests unitaires, lancement, connexion, courses,
+    # partage et un parcours recettes et menus, environ 29 min de tests au lieu de 75. Le reste d'iOS 18, audits compris,
+    # tourne la nuit, à la demande, et sur main quand la fusion n'est pas identique à une PR verte.
     runs-on: ${{ matrix.runner }}
     env:
       IOS_VERSION: ${{ matrix.ios }}
@@ -190,31 +230,81 @@ jobs:
             tests: -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests
           - part: parcours
             tests: -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests
+          - ios: "18"
+            part: parcours
+            part_pr: essentiel
+            tests_pr: >-
+              -only-testing:ParcoursesTests
+              -only-testing:ParcoursesUITests/ParcoursesUITests
+              -only-testing:ParcoursesUITests/AccountScreenUITests
+              -only-testing:ParcoursesUITests/RootTabsUITests
+              -only-testing:ParcoursesUITests/ItemEditUITests/testLongPressEditsTheItemAndTheTipShowsOnce
+              -only-testing:ParcoursesUITests/ItemEditUITests/testLongPressOpensTheMenuWithoutChecking
+              -only-testing:ParcoursesUITests/ItemEditUITests/testShoppingMenuOpensTheQuantitySheet
+              -only-testing:ParcoursesUITests/SharingUITests/testOwnerSharesTheList
+              -only-testing:ParcoursesUITests/SharingUITests/testViewerSeesAReadOnlyList
+              -only-testing:ParcoursesUITests/SharingUITests/testAnInvitationIsAcceptedFromMyLists
+              -only-testing:ParcoursesUITests/MenusUITests/testTomorrowOpensItsDayView
+              -only-testing:ParcoursesUITests/MenusUITests/testWeekNavigationAndCookedBadge
+              -only-testing:ParcoursesUITests/MenusUITests/testRecipeBook
+              -only-testing:ParcoursesUITests/RecipeChecklistUITests/testStepBarFinishAndUpNext
           - ios: latest
             part: recettes
             tests: >-
               -only-testing:ParcoursesUITests/RecipeFromListUITests
               -only-testing:ParcoursesUITests/MenusUITests
-              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromList
-              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromListAX5
-              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromListDark
               -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDone
               -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneAX5
               -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneDark
               -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneIncreasedContrast
               -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneIncreasedContrastDark
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeIncreasedContrast
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeIncreasedContrastDark
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipe
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeAX5
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDark
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromList
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromListAX5
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromListDark
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBook
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookAX5
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookDark
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookIncreasedContrast
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookIncreasedContrastDark
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesEmpty
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesEmptyAX5
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesEmptyDark
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavorites
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesAX5
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesDark
           - ios: latest
             part: audits
             tests: >-
               -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests
-              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromList
-              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromListAX5
-              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromListDark
               -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDone
               -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneAX5
               -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneDark
               -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneIncreasedContrast
               -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneIncreasedContrastDark
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeIncreasedContrast
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeIncreasedContrastDark
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipe
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeAX5
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDark
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromList
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromListAX5
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeFromListDark
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBook
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookAX5
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookDark
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookIncreasedContrast
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookIncreasedContrastDark
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesEmpty
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesEmptyAX5
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesEmptyDark
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavorites
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesAX5
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesDark
           - ios: latest
             part: parcours
             tests: >-
@@ -306,9 +396,24 @@ jobs:
           xcodebuild test-without-building -project Parcourses.xcodeproj -scheme Parcourses \
             -destination "id=$udid" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 900 \
-            -maximum-test-execution-time-allowance 900 ${{ matrix.tests }}
+            -maximum-test-execution-time-allowance 900 \
+            ${{ github.event_name == 'pull_request' && matrix.tests_pr || matrix.tests }}
+      - name: Relevé des outils (#188)
+        continue-on-error: true
+        env:
+          PART: ${{ matrix.part }}
+          RUNNER_LABEL: ${{ matrix.runner }}
+        run: scripts/tool-versions.sh "app-$IOS_VERSION-$PART" "$RUNNER_LABEL" "$RUNNER_TEMP/outils.json" "$(cat "$RUNNER_TEMP/simulator-udid")"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: ios-outils-app-${{ matrix.ios }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/outils.json
+          retention-days: 7
+          overwrite: true
+      # Seulement en cas d'échec (#188) : l'étape prend 4 à 8 min de machine, et rien n'est à expliquer sur un job vert.
       - name: Diagnostic du simulateur (#256)
-        if: ${{ !cancelled() }}
+        if: failure()
         continue-on-error: true
         # `log show` relit plus d'une heure de journaux : 3 à 4 min sur les runners, deux extractions sur quatre
         # perdues avec une borne de 210 s (run 50506409385).
@@ -348,3 +453,73 @@ jobs:
         with:
           name: xcresult-ios-${{ matrix.ios }}-${{ matrix.part }}
           path: ios/TestResults.xcresult
+
+  # Preuve que ce contenu a passé la CI iOS, relue par le job « changes » des exécutions suivantes (#188). Une preuve
+  # manquante ne fait que relancer les tests.
+  proof:
+    needs: [changes, packages, lint, app]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+        working-directory: .
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: ios-outils-*
+          path: ${{ runner.temp }}/outils
+      - name: Preuve de contenu validé
+        id: record
+        continue-on-error: true
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/outils"
+          python3 .github/scripts/ios_ci_proof.py record "$GITHUB_EVENT_NAME" "$RUNNER_TEMP/outils" "$RUNNER_TEMP/preuve" \
+            | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.record.outputs.recorded == 'true'
+        continue-on-error: true
+        with:
+          name: ios-releve
+          path: ${{ runner.temp }}/preuve/releve.json
+          retention-days: 7
+          overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.record.outputs.valid == 'true'
+        continue-on-error: true
+        with:
+          name: ios-valide-${{ steps.record.outputs.fingerprint }}
+          path: ${{ runner.temp }}/preuve/valide.json
+          retention-days: 7
+          overwrite: true
+
+  # Les PR ne testent qu'une partie d'iOS 18 : un échec sur main ou la nuit ouvre un ticket, ou complète celui déjà
+  # ouvert (#188). Jamais sur une PR : ce job peut écrire des tickets.
+  main-report:
+    needs: [changes, packages, lint, app]
+    if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      issues: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ticket de suivi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/ios_ci_night.py "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"

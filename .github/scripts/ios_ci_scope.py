@@ -24,7 +24,8 @@ JOBS = ("packages", "lint", "app")
 # Vecteurs de test partagés lus par les tests des paquets Swift (Domain, SortEngine).
 PACKAGE_VECTORS = ("sort", "categorize", "quantity", "effective-category", "photos", "spoken-entry")
 # Vecteurs et contrat copiés dans le bundle de ParcoursesTests (ios/project.yml).
-APP_VECTORS = ("sync", "sharing", "attestation", "agent-connection")
+APP_VECTORS = (
+    "sync", "sharing", "attestation", "agent-connection", "recipe-progress", "recipe-times", "list-recipes")
 
 # Fichiers d'ios/ que ni la compilation ni les tests de l'app ne lisent.
 APP_IGNORED = (
@@ -217,7 +218,7 @@ def check_workflow_edits(text: str) -> list:
 def check_gating(text: str) -> list:
     """Chaque job macOS dépend de changes et lit sa propre sortie, sinon il serait sauté en silence."""
     errors = []
-    outputs = set(re.findall(r"(?m)^ {6}(\w+): \$\{\{ steps\.scope\.outputs\.(\w+) \}\}$", text))
+    outputs = set(re.findall(r"(?m)^ {6}(\w+): \$\{\{ steps\.plan\.outputs\.(\w+) \}\}$", text))
     lines = text.splitlines()
     for j in JOBS:
         if (j, j) not in outputs:
@@ -240,6 +241,19 @@ SKIPPED_BY_SCHEME = "AppStoreScreenshotTests"
 # Seule expression admise dans la matrice, au texte près : elle n'est pas évaluée. Événement -> sa valeur.
 EXCLUDED_IOS = "${{ github.event_name == 'pull_request' && '18' || 'aucun' }}"
 EVENTS = {"pull_request": "18", "push": "aucun"}
+# Filtre passé à xcodebuild : sur une PR, tests_pr remplace tests pour les jobs qui en ont un (iOS 18, #188).
+SELECTED_TESTS = "${{ github.event_name == 'pull_request' && matrix.tests_pr || matrix.tests }}"
+# Ce qu'une PR vérifie au moins sur iOS 18 : lancement, courses, connexion, menus, recettes, et les tests unitaires.
+ESSENTIAL = (
+    "ParcoursesTests/Nouvelle/a",
+    "ParcoursesUITests/ParcoursesUITests/testListJourneySurvivesRelaunch",
+    "ParcoursesUITests/ParcoursesUITests/testShoppingJourney",
+    "ParcoursesUITests/AccountScreenUITests/testAnonymousButtonOpensSignInAndAboutKeepsDeletion",
+    "ParcoursesUITests/AccountScreenUITests/testSignOutFromAccount",
+    "ParcoursesUITests/MenusUITests/testWeekNavigationAndCookedBadge",
+    "ParcoursesUITests/MenusUITests/testRecipeBook",
+    "ParcoursesUITests/RecipeChecklistUITests/testStepBarFinishAndUpNext",
+)
 
 
 def scan_tests(sources: list) -> set:
@@ -305,24 +319,25 @@ def matrix_jobs(text: str, event: str) -> list:
     return jobs
 
 
-def runs(job: dict, test: str) -> bool:
+def runs(job: dict, test: str, event: str) -> bool:
     """Le job lance-t-il ce test ? Comme xcodebuild : choisi (ou aucun -only-testing), et pas exclu."""
-    filters = TEST_FILTER.findall(job.get("tests", ""))
+    selected = (event == "pull_request" and job.get("tests_pr")) or job.get("tests", "")
+    filters = TEST_FILTER.findall(selected)
     matched = {kind for kind, name in filters if f"{test}/".startswith(f"{name}/")}
     return ("only" in matched or all(kind != "only" for kind, _ in filters)) and "skip" not in matched
 
 
 def check_partition(text: str, tests: set) -> list:
     """Pour chaque iOS, chaque test tourne dans un job et un seul, y compris un test à venir (classe, audit ou test
-    unitaire nouveaux). Seule absence voulue : les audits d'iOS 18 sur une PR.
+    unitaire nouveaux). Sur une PR, iOS 18 est réduit : chaque test y tourne une fois au plus, et ceux d'ESSENTIAL une fois.
 
     Chaque filtre vise un test existant : xcodebuild ne signale pas un filtre sans effet, et une classe renommée
     laisserait un job sans test.
     """
     errors = []
     command = re.search(r"(?m)^ +xcodebuild test-without-building(?:.*\\\n)*.*$", "\n".join(blocks(text)["app"]))
-    if not command or "${{ matrix.tests }}" not in command.group():
-        errors.append("${{ matrix.tests }} n'est pas passé à xcodebuild : chaque job lancerait toute la suite")
+    if not command or SELECTED_TESTS not in command.group():
+        errors.append("le filtre de la matrice n'est pas passé à xcodebuild : chaque job lancerait toute la suite")
     classes = {t.rsplit("/", 1)[0] for t in tests}
     future = {f"{c}/testNouveau" for c in classes} | {"ParcoursesUITests/Nouvelle/testA", "ParcoursesTests/Nouvelle/a"}
     for event in EVENTS:
@@ -332,12 +347,15 @@ def check_partition(text: str, tests: set) -> list:
             continue
         for ios in ("18", "latest"):
             for test in sorted(tests | future):
-                parts = [j["part"] for j in jobs if j["ios"] == ios and runs(j, test)]
-                wanted = 0 if (event, ios) == ("pull_request", "18") and test.startswith(f"{AUDITS}/") else 1
-                if len(parts) != wanted:
-                    errors.append(f"{event}, iOS {ios} : {test} dans {len(parts)} job(s) {parts}, attendu {wanted}")
+                parts = [j["part"] for j in jobs if j["ios"] == ios and runs(j, test, event)]
+                reduced = (event, ios) == ("pull_request", "18") and test not in ESSENTIAL
+                if len(parts) > 1 or (not parts and not reduced):
+                    errors.append(f"{event}, iOS {ios} : {test} dans {len(parts)} job(s) {parts}, attendu 1")
+    for test in ESSENTIAL:
+        if test not in tests | future:
+            errors.append(f"test essentiel introuvable : {test}")
     for _, name in TEST_FILTER.findall("\n".join(blocks(text)["app"])):
-        if not any(f"{t}/".startswith(f"{name}/") for t in tests):
+        if name != "ParcoursesTests" and not any(f"{t}/".startswith(f"{name}/") for t in tests):
             errors.append(f"filtre sans test correspondant : {name}")
     return errors
 
@@ -351,6 +369,8 @@ def check_partition_rule(text: str, tests: set) -> list:
         "classe jouée deux fois": (text.replace(f"-skip-testing:{menus}\n", "\n"), tests),
         "audit oublié": (text.replace(f"-only-testing:{done}\n", "\n"), tests),
         "audit joué deux fois": (text.replace(f"-skip-testing:{done}\n", "\n"), tests),
+        "iOS 18 essentiel sans connexion": (
+            text.replace("-only-testing:ParcoursesUITests/AccountScreenUITests\n", "\n"), tests),
         "classe renommée": (text, {t.replace("/MenusUITests/", "/Autre/") for t in tests}),
         "audit renommé": (text, tests - {done}),
         "job créé sur les PR": (
@@ -358,8 +378,8 @@ def check_partition_rule(text: str, tests: set) -> list:
         "exclusion constante": (text.replace(EXCLUDED_IOS, "${{ '18' }}"), tests),
         "exclusion sur un autre événement": (
             text.replace("== 'pull_request' && '18'", "!= 'workflow_dispatch' && '18'"), tests),
-        "filtre non transmis": (text.replace(" ${{ matrix.tests }}", ""), tests),
-        "filtre en commentaire": (text.replace(" ${{ matrix.tests }}", "\n          # ${{ matrix.tests }}"), tests),
+        "filtre non transmis": (text.replace(SELECTED_TESTS, ""), tests),
+        "filtre en commentaire": (text.replace(f" \\\n            {SELECTED_TESTS}", f"\n          # {SELECTED_TESTS}"), tests),
     }
     errors = [f"répartition : {name} non vu" for name, (t, c) in broken.items() if not check_partition(t, c)]
     errors += [f"répartition : cas « {name} » sans effet" for name, case in broken.items() if case == (text, tests)]
