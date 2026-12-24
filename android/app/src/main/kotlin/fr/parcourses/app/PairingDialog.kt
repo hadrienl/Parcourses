@@ -13,7 +13,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -25,6 +29,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.MarketModal
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 
 /** Approbation d'une connexion d'agent (#158, lot 2), comme la feuille d'iOS (`PairingView`). */
@@ -38,8 +44,11 @@ internal fun PairingDialog(
     LaunchedEffect(state, state.retries) { if (state.phase == PairingPhase.Loading) state.claim() }
     LaunchedEffect(state, state.phase) { state.followDelivery() }
     val scope = rememberCoroutineScope()
+    // Changement de compte en cours (#340) : fermer l'interrompt avant de rendre la demande.
+    var switching by remember { mutableStateOf<Job?>(null) }
     val close: () -> Unit = {
         scope.launch {
+            switching?.cancelAndJoin()
             state.release()
             actions.close()
         }
@@ -51,7 +60,9 @@ internal fun PairingDialog(
             title = { Text("Approuver une connexion") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                    PairingContent(state, accountEmail, actions)
+                    PairingContent(state, accountEmail, actions.signIn) {
+                        switching = scope.launch { if (state.leaveAccount()) actions.switchAccount() }
+                    }
                 }
             },
             confirmButton = {
@@ -85,9 +96,9 @@ internal fun PairingDialog(
 private fun PairingContent(
     state: PairingState,
     accountEmail: String?,
-    actions: PairingActions,
+    signIn: () -> Unit,
+    switchAccount: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     when (state.phase) {
         PairingPhase.Loading -> {
             Text("Lecture de la demande…")
@@ -95,18 +106,13 @@ private fun PairingContent(
 
         PairingPhase.NeedsAccount -> {
             Text("Connectez-vous avec votre compte e-mail pour approuver cette connexion.")
-            TextButton(onClick = actions.signIn, modifier = Modifier.testTag("pairingSignIn")) {
+            TextButton(onClick = signIn, modifier = Modifier.testTag("pairingSignIn")) {
                 Text("Se connecter")
             }
         }
 
         PairingPhase.Ready -> {
-            PairingRequest(state, accountEmail) {
-                scope.launch {
-                    state.release()
-                    actions.switchAccount()
-                }
-            }
+            PairingRequest(state, accountEmail, switchAccount)
         }
 
         PairingPhase.Approved -> {
@@ -137,7 +143,11 @@ private fun PairingRequest(
     AgentNote("Informations d’identité transmises : ${state.scope.ifBlank { "aucune" }}.")
     AgentHeading("Compte")
     if (accountEmail != null) Text(accountEmail)
-    TextButton(onClick = switchAccount) { Text("Changer de compte") }
+    // Désactivé aussi pendant l'envoi d'une décision : l'écran partirait sans la montrer (#340).
+    TextButton(onClick = switchAccount, enabled = !state.busy) { Text("Changer de compte") }
+    state.switchMessage?.let {
+        AgentNote(it, Modifier.testTag("pairingSwitchMessage").semantics { liveRegion = LiveRegionMode.Polite })
+    }
     AgentHeading("Calendriers")
     if (state.calendars.isEmpty()) Text("Créez d’abord un calendrier.")
     state.calendars.forEach { calendar ->
