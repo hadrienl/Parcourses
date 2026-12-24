@@ -164,10 +164,14 @@ internal data class RecipeStepTimer(
     }
 }
 
-/** Minuteur arrêté parce que l'étape a changé, ou que le plat n'est plus au menu ([removed]) : annoncé à l'écran. */
+/**
+ * Minuteur arrêté parce que l'étape a changé, ou que la recette est partie ([removed]) : du menu, ou des favoris si le
+ * minuteur venait d'une copie ([favorite], #325). Annoncé à l'écran.
+ */
 internal data class RecipeStoppedTimer(
     val id: UUID,
     val recipe: String,
     val stepNumber: Int,
     val removed: Boolean,
+    val favorite: Boolean = false,
 )

@@ -3,6 +3,7 @@ package fr.parcourses.app
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuFavorite
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -222,7 +223,14 @@ internal class RecipeProgressStore(
             cancelTimers(progress, keeping = kept[id])
                 .filterValues { it.endsAt > now }
                 .map { (index, timer) ->
-                    RecipeStoppedTimer(timer.id, timer.title, index + 1, removed = id !in keeping)
+                    RecipeStoppedTimer(
+                        timer.id,
+                        timer.title,
+                        index + 1,
+                        removed = id !in keeping,
+                        // Gardée avec les coches : l'origine se retrouve après une relance, la copie déjà partie.
+                        favorite = progress.revision == MenuFavorite.REVISION,
+                    )
                 }
         }
     }

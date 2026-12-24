@@ -17,7 +17,7 @@ Une nouvelle coche lance au plus un minuteur pour l’étape. Une coche déjà p
 Toute modification du repas par un membre ou un agent (parts, date, recette) change sa révision. Les coches sont alors effacées (#184), avec une exception pour les minuteurs.
 
 - Le minuteur d’une étape qui garde sa place et son texte continue, avec la coche de cette étape, la même échéance et la même alerte. Changer les parts ou la date ne l’interrompt donc pas.
-- Si le texte de l’étape a changé, si elle a changé de place ou si le plat n’est plus au menu, le minuteur s’arrête et son alerte est annulée. « Minuteur arrêté » s’affiche par-dessus l’écran ouvert, avec la recette, le numéro de l’étape et la raison, jusqu’à « OK ». Un minuteur déjà terminé est retiré sans message.
+- Si le texte de l’étape a changé, si elle a changé de place, si le plat n’est plus au menu ou si la recette, ouverte depuis les favoris, n’y est plus (#325), le minuteur s’arrête et son alerte est annulée. « Minuteur arrêté » s’affiche par-dessus l’écran ouvert, avec la recette, le numéro de l’étape et la raison, jusqu’à « OK ». Un minuteur déjà terminé est retiré sans message.
 - La comparaison porte sur le texte enregistré au lancement. Elle a lieu à la réception du calendrier, donc quand l’app est ouverte : une modification faite pendant que l’app est fermée n’arrête l’alerte qu’au retour dans l’app.
 
 ## État local et affichage

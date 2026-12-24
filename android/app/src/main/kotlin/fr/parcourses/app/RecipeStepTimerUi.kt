@@ -148,7 +148,11 @@ internal fun StoppedTimersBanner(
     val lines =
         stopped.map {
             stringResource(
-                if (it.removed) R.string.recipe_timer_stopped_removed else R.string.recipe_timer_stopped_changed,
+                when {
+                    !it.removed -> R.string.recipe_timer_stopped_changed
+                    it.favorite -> R.string.recipe_timer_stopped_unfavorited
+                    else -> R.string.recipe_timer_stopped_removed
+                },
                 it.recipe,
                 it.stepNumber,
             )
