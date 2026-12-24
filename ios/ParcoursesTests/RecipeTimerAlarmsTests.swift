@@ -222,6 +222,7 @@ import os
     let running = timer()
     alarms.schedule(running, destination: destination)
     await wait { center.isHolding }
+    #expect(fallback.pending == [running.id])
     center.release()
     await wait { center.requests == 1 }
     try? await Task.sleep(for: .milliseconds(200))
@@ -237,6 +238,7 @@ import os
     let running = timer()
     alarms.schedule(running, destination: destination)
     await wait { center.isHolding }
+    #expect(fallback.pending == [running.id])
     alarms.cancel([running.id])
     center.release()
     await wait { center.requests == 1 }
