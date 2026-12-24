@@ -108,7 +108,8 @@ nonisolated final class AgentBrowserUITests: ParcoursesUITestCase {
     open.tap()
     let link = app.webViews.links["Ouvrir dans Parcourses"]
     XCTAssertTrue(link.waitForExistence(timeout: 60), "page de l'agent chargée")
-    link.tap()
+    // Au centre du lien : iOS 18 vise son début, sous la bande de 24 points du balayage retour, qui prend le toucher.
+    link.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     let shown = app.descendants(matching: .any)[identifier].firstMatch
     confirmOpening(in: app, until: shown)
     XCTAssertTrue(shown.waitForExistence(timeout: 15), "approbation affichée")
