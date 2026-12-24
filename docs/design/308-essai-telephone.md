@@ -2,8 +2,6 @@
 
 Environ 15 minutes par téléphone. À faire avec une recette dont deux étapes donnent une durée courte, par exemple « Repos 1 min » et « Cuire 2 min ». Un simulateur ne dit rien du son réel, du mode silencieux ni du redémarrage : c'est ce qu'on vérifie ici.
 
-Android est livré le premier ; les essais iPhone attendent la PR iOS du même ticket.
-
 ## iPhone, iOS 26 ou plus
 
 1. Cocher « Repos 1 min ». La demande d'autorisation des alarmes apparaît : accepter. Verrouiller le téléphone.
@@ -27,7 +25,7 @@ Android est livré le premier ; les essais iPhone attendent la PR iOS du même t
 
 10. Alarmes autorisées de nouveau. Réglages › Notifications › Aperçus › Jamais, puis relancer un minuteur et verrouiller.
    - Décompte « Minuteur de recette », alarme « Minuteur terminé », sans plat ni étape. Avec « Si déverrouillé », le plat et l'étape sont affichés. Changer le réglage pendant un minuteur, rouvrir Parcourses, verrouiller : l'alarme suit.
-   - Notifications refusées mais alarmes acceptées, aperçus sur « Si déverrouillé » : noter si le plat est affiché. S'il ne l'est pas, iOS répond « Jamais » à tort.
+   - Notifications jamais demandées ou refusées, mais alarmes acceptées, aperçus sur « Si déverrouillé » : noter si le plat est affiché. S'il ne l'est pas, iOS répond « Jamais » à tort.
 11. **Installation neuve :** supprimer puis réinstaller l'app, refuser les alarmes au premier minuteur.
    - L'app demande alors les notifications ; acceptées, la fin est signalée par une notification.
 12. Couper les alarmes dans Réglages **pendant** un minuteur, puis rouvrir l'app et la quitter.

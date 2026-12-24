@@ -135,6 +135,33 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     row(app, "recipe.step.0").tap()
   }
 
+  /// Sonnerie ouverte depuis un minuteur, puis widget vide touché (#308) : les feuilles se ferment et Menus s'affiche.
+  @MainActor
+  func testSoundSettingsOpenFromATimerAndTheEmptyWidgetShowsMenus() throws {
+    let app = launch(menus: "timers", notificationsDenied: true)
+    openRecipe(app)
+    row(app, "recipe.step.0").tap()
+    let sound = app.buttons["recipe.timer.sound.0"]
+    scrollBack(to: sound, in: app)
+    revealInSheet(sound, in: app)
+    sound.tap()
+    let settings = app.navigationBars["Minuteurs de recette"]
+    XCTAssertTrue(settings.waitForExistence(timeout: 5))
+    capture(app, "sonnerie-depuis-un-minuteur")
+    settings.buttons["OK"].tap()
+    XCTAssertTrue(settings.waitForNonExistence(timeout: 5))
+
+    sound.tap()
+    XCTAssertTrue(settings.waitForExistence(timeout: 5))
+    // Par le système : `app.open` relancerait l’app, et les feuilles disparaîtraient d’elles-mêmes.
+    XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "parcourses://recipe-timers")))
+    XCTAssertTrue(settings.waitForNonExistence(timeout: 10))
+    XCTAssertTrue(sound.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(app.tabBars.buttons["Menus"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.tabBars.buttons["Menus"].isSelected)
+    capture(app, "widget-vide-menus")
+  }
+
   /// Un proche change les parts et la deuxième étape (#229) : le premier minuteur continue et dit qu'il ne sonnera pas,
   /// le second s'arrête et l'app le dit.
   @MainActor

@@ -26,6 +26,8 @@ struct ParcoursesApp: App {
     // Astuces TipKit (#110), avant le premier écran.
     ParcoursesTips.configure()
     RecipeStepNotifications.shared.install()
+    // Boutons de l'alarme d'un minuteur (#308), avant tout `perform()`.
+    RecipeAlarmRouter.handler = RecipeAlarmActions.shared
     #if DEBUG
       // Tests UI de la CI sur le dernier iOS : animations coupées (#188).
       UITestAnimations.configure()
@@ -50,6 +52,8 @@ struct ParcoursesApp: App {
       case .active:
         app.sync?.foreground()
         app.sharing?.scenePhaseChanged(isActive: true)
+        // Minuteurs en cours (#308) : alertes reprises après une mise à jour ou un passage par Réglages.
+        RecipeAlarmSettings.rearmRunningTimers()
         Task {
           await app.foreground()
           // Canal temps réel et invitations, une fois le compte relu (#87, lot 87.4).
@@ -81,6 +85,8 @@ struct ParcoursesApp: App {
           // Reçu au-dessus de la racine : pendant la reprise d'une suppression, elle n'est pas là, et le lien l'attend
           // dans `SharingCenter` (#248).
           .onOpenURL { url in
+            // Widget des minuteurs (#308).
+            if let link = RecipeTimersLink(url: url) { return RecipeTimersWidgetRouter.open(link) }
             if !pairing.open(url: url) { _ = app.sharing?.open(url: url) }
           }
           .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in

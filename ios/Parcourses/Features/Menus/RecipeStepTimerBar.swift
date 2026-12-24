@@ -4,8 +4,11 @@ import UIKit
 struct RecipeStepTimerBar: View {
   let timer: RecipeStepTimer
   let index: Int
-  /// Notifications refusées : le minuteur ne sonnera pas, et la barre le dit tant qu'il est en cours.
-  var alertsOff = false
+  /// Notifications ou alarmes refusées : le minuteur ne sonnera pas, ou pas en mode silencieux, et la barre le dit tant
+  /// qu'il est en cours.
+  var alerts = RecipeAlertState.alarm
+  /// « Changer la sonnerie » : la recette ouvre la feuille, qui survit ainsi à la fin ou à l'arrêt du minuteur.
+  let changeSound: () -> Void
 
   @Environment(\.openURL) private var openURL
 
@@ -14,16 +17,46 @@ struct RecipeStepTimerBar: View {
       let remaining = timer.remainingSeconds(at: context.date)
       VStack(alignment: .leading, spacing: 4) {
         progress(remaining, at: context.date)
-        if alertsOff && remaining > 0 { alertsOffButton }
+        if remaining > 0 { soundButton }
+        if remaining > 0 {
+          switch alerts {
+          case .alarm, .notification: EmptyView()
+          case .alarmsRefused:
+            settingsButton(
+              "Alarmes désactivées : muet en mode silencieux · Réglages", hint: "Ouvre les réglages de Parcourses",
+              url: UIApplication.openSettingsURLString
+            )
+            .accessibilityIdentifier("recipe.timer.alarmsRefused.\(index)")
+          case .off:
+            settingsButton(
+              "Notifications désactivées · Réglages", hint: "Ouvre les réglages de notification de Parcourses",
+              url: UIApplication.openNotificationSettingsURLString
+            )
+            .accessibilityIdentifier("recipe.timer.alertsOff.\(index)")
+          }
+        }
       }
     }
   }
 
-  private var alertsOffButton: some View {
+  /// Réglage de la sonnerie, depuis un minuteur en cours (#308).
+  private var soundButton: some View {
+    Button(action: changeSound) {
+      Text("Changer la sonnerie")
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .foregroundStyle(Kitchen.accent)
+    .accessibilityIdentifier("recipe.timer.sound.\(index)")
+  }
+
+  private func settingsButton(_ title: String, hint: String, url: String) -> some View {
     Button {
-      if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+      if let url = URL(string: url) { openURL(url) }
     } label: {
-      Text("Notifications désactivées · Réglages")
+      Text(title)
         .font(.subheadline)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(.rect)
@@ -31,8 +64,7 @@ struct RecipeStepTimerBar: View {
     .buttonStyle(.plain)
     .foregroundStyle(Kitchen.ink)
     .underline()
-    .accessibilityHint("Ouvre les réglages de notification de Parcourses")
-    .accessibilityIdentifier("recipe.timer.alertsOff.\(index)")
+    .accessibilityHint(hint)
   }
 
   private func progress(_ remaining: Int, at date: Date) -> some View {
@@ -100,5 +132,7 @@ private struct StoppedTimersBanner: ViewModifier {
 }
 
 extension View {
-  func stoppedTimersBanner(_ model: MenusModel) -> some View { modifier(StoppedTimersBanner(model: model)) }
+  func stoppedTimersBanner(_ model: MenusModel) -> some View {
+    modifier(StoppedTimersBanner(model: model)).modifier(RingingTimersBanner())
+  }
 }

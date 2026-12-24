@@ -261,7 +261,7 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
     defer { if scheduling[entry.id]?.token == token { scheduling[entry.id] = nil } }
     switch await center.authorizationStatus() {
     case .notDetermined:
-      guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
+      guard (try? await center.requestAuthorization(options: TestSound.alertOptions)) == true else { return }
     case .authorized, .provisional, .ephemeral:
       break
     default:

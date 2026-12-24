@@ -7,6 +7,12 @@ import os
   func schedule(_ timer: RecipeStepTimer, destination: RecipeDestination)
   func cancel(_ ids: [UUID])
   func alertsOff() async -> Bool
+  /// Comment un minuteur se fera entendre (#308).
+  func alertState() async -> RecipeAlertState
+}
+
+extension RecipeStepNotifying {
+  func alertState() async -> RecipeAlertState { await alertsOff() ? .off : .notification }
 }
 
 /// Part du centre de notifications utile aux minuteurs, remplacée dans les tests.
@@ -31,54 +37,92 @@ extension UNUserNotificationCenter: RecipeStepCenter {
   }
 }
 
+/// Minuteurs par notifications (#229) : iOS 18, ou alarmes refusées (#308). La sonnerie de 28 s est relancée par deux
+/// rappels tant que rien ne l'a arrêtée ; app ouverte, `RecipeTimerRinger` la joue en boucle.
 @MainActor final class RecipeStepNotifications: NSObject, RecipeStepNotifying, UNUserNotificationCenterDelegate {
   static let shared = RecipeStepNotifications()
 
   private let center: any RecipeStepCenter
+  private let ringer: RecipeTimerRinger
   private let logger = Logger(subsystem: "app.parcourses", category: "RecipeStepTimer")
-  private var scheduling = Set<UUID>()
+  /// Minuteurs en cours de pose, avec la dernière destination demandée.
+  private var scheduling: [UUID: RecipeDestination] = [:]
   private var authorization: Task<Bool, Never>?
 
-  init(center: any RecipeStepCenter = UNUserNotificationCenter.current()) {
+  init(
+    center: any RecipeStepCenter = TestSound.stepCenter, ringer: RecipeTimerRinger = .shared
+  ) {
     self.center = center
+    self.ringer = ringer
     super.init()
   }
 
-  func install() { UNUserNotificationCenter.current().delegate = self }
+  func install() {
+    UNUserNotificationCenter.current().delegate = self
+    // Seule catégorie de l'app. Hors du fil principal : l'appel attend le système.
+    DispatchQueue.global(qos: .userInitiated).async {
+      UNUserNotificationCenter.current().setNotificationCategories([
+        UNNotificationCategory(
+          identifier: Self.category,
+          actions: [
+            UNNotificationAction(identifier: Self.stopAction, title: "Arrêter"),
+            UNNotificationAction(identifier: Self.openAction, title: "Ouvrir la recette", options: .foreground),
+          ], intentIdentifiers: [],
+          // Aperçus masqués par l'iPhone : ni plat ni étape, même texte que sur Android.
+          hiddenPreviewsBodyPlaceholder: "Minuteur terminé", options: .customDismissAction)
+      ])
+    }
+  }
 
   func alertsOff() async -> Bool { await center.authorizationStatus() == .denied }
 
   func schedule(_ timer: RecipeStepTimer, destination: RecipeDestination) {
-    // Déjà en cours, pendant la demande d'autorisation par exemple : une seule demande par minuteur.
-    guard scheduling.insert(timer.id).inserted else { return }
+    // Déjà en cours, pendant la demande d'autorisation par exemple : la pose suivra la dernière demande.
+    guard scheduling.updateValue(destination, forKey: timer.id) == nil else { return }
     Task {
-      defer { scheduling.remove(timer.id) }
-      guard await canNotify(), scheduling.contains(timer.id) else { return }
-      let remaining = timer.endsAt.timeIntervalSinceNow
-      guard remaining > 0 else { return }
-
-      let content = UNMutableNotificationContent()
-      content.title = timer.title
-      content.body = timer.body
-      content.sound = .default
-      content.userInfo = destination.userInfo
-      let request = UNNotificationRequest(
-        identifier: Self.key(timer.id), content: content,
-        trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, remaining), repeats: false))
+      defer { scheduling[timer.id] = nil }
+      guard await canNotify() else { return }
       do {
-        try await center.add(request)
+        // Repris tant que la destination ou la sonnerie a changé pendant la pose : mêmes identifiants, remplacés.
+        var placed: (destination: RecipeDestination, sound: RecipeAlarmSound)?
+        while let destination = scheduling[timer.id], timer.endsAt > .now {
+          let sound = RecipeAlarmSettings.sound()
+          if let placed, placed == (destination, sound) { break }
+          try await add(timer, destination: destination, sound: sound)
+          placed = (destination, sound)
+        }
         // Une décoche peut survenir pendant que le système enregistre la demande.
-        if !scheduling.contains(timer.id) { cancel([timer.id]) }
+        if scheduling[timer.id] == nil { cancel([timer.id]) }
       } catch {
         logger.error("Programmation du minuteur impossible : \(error.localizedDescription)")
       }
     }
   }
 
+  /// La fin, puis ses rappels : retirés ensemble dès qu'on arrête.
+  private func add(_ timer: RecipeStepTimer, destination: RecipeDestination, sound: RecipeAlarmSound) async throws {
+    let content = UNMutableNotificationContent()
+    content.title = timer.title
+    content.body = timer.body
+    content.sound = UNNotificationSound(named: UNNotificationSoundName(sound.fileName))
+    content.categoryIdentifier = Self.category
+    content.threadIdentifier = Self.key(timer.id)
+    content.userInfo = destination.userInfo
+    for (key, delay) in zip(Self.keys(timer.id), [0] + RecipeAlarmDefaults.followUps) {
+      try await center.add(
+        UNNotificationRequest(
+          identifier: key, content: content,
+          trigger: UNTimeIntervalNotificationTrigger(
+            timeInterval: max(1, timer.endsAt.timeIntervalSinceNow + delay), repeats: false)))
+      guard scheduling[timer.id] != nil else { break }
+    }
+  }
+
   func cancel(_ ids: [UUID]) {
     guard !ids.isEmpty else { return }
-    scheduling.subtract(ids)
-    let keys = ids.map(Self.key)
+    for id in ids { scheduling[id] = nil }
+    ringer.silence(ids)
+    let keys = ids.flatMap(Self.keys)
     // Appels synchrones vers le service du système : s'il tarde à répondre, ils figeraient l'app sur le fil principal.
     // Sans ordre à garder avec `schedule` : un minuteur annulé n'est jamais reprogrammé sous le même identifiant.
     // L'activité déclarée laisse au retrait le temps de finir si l'app passe aussitôt en arrière-plan. Le bloc peut être
@@ -90,12 +134,25 @@ extension UNUserNotificationCenter: RecipeStepCenter {
     }
   }
 
+  /// « Arrêter », ou alerte touchée ou écartée : plus de son ni de rappel. L'étape reste cochée, « Terminé ».
+  func acknowledge(_ id: UUID) {
+    cancel([id])
+    RecipeTimersPublisher.shared.markStopped(id)
+  }
+
   private func canNotify() async -> Bool {
     if let authorization { return await authorization.value }
     let task = Task {
-      switch await center.authorizationStatus() {
+      let status = await center.authorizationStatus()
+      logger.notice("Autorisation des notifications : \(status.rawValue)")
+      switch status {
       case .notDetermined:
-        return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+        do {
+          return try await center.requestAuthorization(options: TestSound.alertOptions)
+        } catch {
+          logger.error("Demande de notifications impossible : \(error.localizedDescription)")
+          return false
+        }
       case .authorized, .provisional, .ephemeral:
         return true
       default:
@@ -107,14 +164,44 @@ extension UNUserNotificationCenter: RecipeStepCenter {
     return await task.value
   }
 
-  private nonisolated static func key(_ id: UUID) -> String { "recipe-step.\(id.uuidString)" }
+  nonisolated static let category = "recipe-step"
+  nonisolated static let stopAction = "recipe-step.stop"
+  nonisolated static let openAction = "recipe-step.open"
+  private nonisolated static let prefix = "recipe-step."
+
+  private nonisolated static func key(_ id: UUID) -> String { prefix + id.uuidString }
+
+  /// Identifiants de la fin et de ses rappels : « recipe-step.<id> », puis « .1 », « .2 ».
+  nonisolated static func keys(_ id: UUID) -> [String] {
+    [key(id)] + RecipeAlarmDefaults.followUps.indices.map { "\(key(id)).\($0 + 1)" }
+  }
+
+  /// Minuteur d'une notification, fin ou rappel ; `nil` pour les autres notifications de l'app.
+  nonisolated static func timerId(_ identifier: String) -> UUID? {
+    guard identifier.hasPrefix(prefix) else { return nil }
+    return UUID(uuidString: String(identifier.dropFirst(prefix.count).prefix(36)))
+  }
 
   nonisolated func userNotificationCenter(
     _ center: UNUserNotificationCenter, willPresent notification: UNNotification
   ) async -> UNNotificationPresentationOptions {
-    let identifier = notification.request.identifier
-    return identifier.hasPrefix("recipe-step.") || identifier.hasPrefix(RecipeFavoriteReminders.idPrefix)
-      ? [.banner, .list, .sound] : []
+    let request = notification.request
+    if let id = Self.timerId(request.identifier) {
+      let timer = RingingTimer(
+        id: id, title: request.content.title, body: request.content.body,
+        destination: RecipeDestination(userInfo: request.content.userInfo))
+      return await present(timer, isFollowUp: request.identifier != Self.key(id))
+    }
+    return request.identifier.hasPrefix(RecipeFavoriteReminders.idPrefix) ? [.banner, .list, .sound] : []
+  }
+
+  /// App ouverte : la sonnerie joue en boucle dans l'app. Un rappel ne remontre rien ; il la relance si la dictée ou un
+  /// passage en arrière-plan l'avait empêchée.
+  func present(_ timer: RingingTimer, isFollowUp: Bool) async -> UNNotificationPresentationOptions {
+    let plays = await ringer.ring(timer)
+    var options: UNNotificationPresentationOptions = isFollowUp ? [] : [.banner, .list]
+    if !plays { options.insert(.sound) }
+    return options
   }
 
   /// Notification de recette touchée (#235) : sa destination attend que l'app l'ouvre, à froid comme à chaud.
@@ -124,12 +211,15 @@ extension UNUserNotificationCenter: RecipeStepCenter {
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
+    let timerId = Self.timerId(response.notification.request.identifier)
     let destination =
-      response.actionIdentifier == UNNotificationDefaultActionIdentifier
+      [UNNotificationDefaultActionIdentifier, Self.openAction].contains(response.actionIdentifier)
       ? RecipeDestination(userInfo: response.notification.request.content.userInfo) : nil
     // Rappelé une seule fois, sur le fil principal.
     nonisolated(unsafe) let done = completionHandler
     DispatchQueue.main.async {
+      // « Arrêter », alerte touchée ou écartée : tout coupe la sonnerie (#308).
+      if let timerId { RecipeStepNotifications.shared.acknowledge(timerId) }
       if let destination { RecipeNotificationRouter.shared.receive(destination) }
       done()
     }

@@ -96,7 +96,7 @@ import UserNotifications
     allow: Bool, defaults: UserDefaults = .standard, center: UNUserNotificationCenter = .current()
   ) async {
     defaults.set(true, forKey: askedKey)
-    if allow { _ = try? await center.requestAuthorization(options: [.alert, .sound]) }
+    if allow { _ = try? await center.requestAuthorization(options: TestSound.alertOptions) }
   }
 
   /// `YYYY-MM-DDTHH:MM` en composantes de date locale, grégoriennes quel que soit le calendrier de l'appareil.

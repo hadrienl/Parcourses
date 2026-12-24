@@ -43,8 +43,10 @@ struct RecipeDetail: View {
   @State private var undo: RecipeProgress?
   @State private var detent = PresentationDetent.large
   /// Notifications refusées : dit sous chaque minuteur en cours (#229).
-  @State private var alertsOff = false
+  @State private var alerts = RecipeAlertState.alarm
   @State private var enlargedIngredient: Int?
+  /// Réglage de la sonnerie, ouvert depuis un minuteur en cours (#308).
+  @State private var showsAlarmSettings = false
   /// VoiceOver va à l'étape d'une notification.
   @AccessibilityFocusState private var focusedStep: Int?
   /// Favori en cours d'ajout ou de retrait (#235).
@@ -200,6 +202,14 @@ struct RecipeDetail: View {
         try? await Task.sleep(for: Self.undoDelay)
         if !Task.isCancelled { undo = nil }
       }
+      .sheet(isPresented: $showsAlarmSettings) {
+        NavigationStack {
+          RecipeAlarmSettingsView()
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showsAlarmSettings = false } } }
+        }
+        // La feuille cache celui de la recette.
+        .modifier(RingingTimersBanner())
+      }
       .confirmationDialog("Retirer des favoris ?", isPresented: $confirmsCopyRemoval, titleVisibility: .visible) {
         Button("Retirer des favoris", role: .destructive) { toggleFavorite() }
         Button("Annuler", role: .cancel) {}
@@ -234,7 +244,11 @@ struct RecipeDetail: View {
     // Relu au retour dans l'app : après la demande du système ou un passage par les réglages.
     .task(id: scenePhase) {
       guard cooking, scenePhase == .active, let store else { return }
-      alertsOff = await store.refreshAlerts()
+      alerts = await store.refreshAlerts()
+    }
+    // Minuteur arrêté depuis son décompte, hors de l'app (#308).
+    .onReceive(NotificationCenter.default.publisher(for: RecipeAlarmActions.timersChanged)) { _ in
+      if let store { progress = store.progress(for: entry) }
     }
     .onChange(of: entry.currentRevision) { _, _ in
       progress = store?.progress(for: entry) ?? RecipeProgress(entryId: entry.id, revision: entry.currentRevision)
@@ -418,7 +432,7 @@ struct RecipeDetail: View {
         .accessibilityFocused($focusedStep, equals: index)
         stepPhoto(index, step)
         if let timer = progress.stepTimers?[index] {
-          RecipeStepTimerBar(timer: timer, index: index, alertsOff: alertsOff)
+          RecipeStepTimerBar(timer: timer, index: index, alerts: alerts) { showsAlarmSettings = true }
         }
       }
       .kitchenListRow()

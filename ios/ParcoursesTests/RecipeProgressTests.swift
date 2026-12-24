@@ -255,10 +255,10 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     sink.forget()
     sink.isOff = true
     let reopened = RecipeProgressStore(accountId: account, defaults: defaults, notifications: sink)
-    #expect(await reopened.refreshAlerts())
+    #expect(await reopened.refreshAlerts() == .off)
     #expect(sink.pending.isEmpty)
     sink.isOff = false
-    #expect(await !reopened.refreshAlerts())
+    #expect(await reopened.refreshAlerts() == .notification)
     #expect(sink.pending == [timer.id])
   }
 

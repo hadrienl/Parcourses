@@ -70,6 +70,7 @@ struct AccountView: View {
           }.kitchenRow()
         }
         RecipeFavoriteReminderSetting().kitchenRow()
+        Section { RecipeAlarmSettingsLink() }.kitchenRow()
         Section { AccountAboutLink() }.kitchenRow()
       }
       .accessibilityIdentifier("accountContent")

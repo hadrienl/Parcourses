@@ -42,6 +42,7 @@ private struct AccountPresentations: ViewModifier {
     content
       .sheet(item: $chrome.signIn) { link in
         AccountSignInView(link: link) { Task { await account?.linkDidFinish() } }
+          .modifier(RingingTimersBanner())
       }
       // Déconnexion interrompue au lancement : l'alerte et le voile viennent ici. L'onglet Compte actif les porte
       // lui-même.
