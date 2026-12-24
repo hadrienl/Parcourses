@@ -767,6 +767,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       }
     }
     if measuresPairing { found = confirmPairing(found, app, screen) }
+    if screen == "menus-ax5" { found = confirmMenusTitle(found, app, screen) }
     let problems = texts.map { confirmByMeasure(found, app, screen, texts: $0) } ?? found.map(\.message)
     // Journal : lisible dans la sortie de xcodebuild même si la consignation de l'échec est lente. Les exceptions
     // y figurent aussi, avec leur règle, pour qu'une exception trop large se voie à la relecture.
@@ -1322,6 +1323,31 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     auditRecipeFromList(arguments: [], suffix: "-sombre", dark: true)
   }
 
+  /// Menus en AX5 : le nom du calendrier, « Menus du foyer », a été signalé « rogné » sur iOS 18 (run 51453375666), alors
+  /// que la capture le montre entier, sur deux lignes, et que le même écran passait avant. Le signalement de ce seul
+  /// titre n'est levé que si son cadre, entier entre la barre de navigation et le bas de l'écran, a la hauteur de tout
+  /// son texte.
+  @MainActor
+  private func confirmMenusTitle(_ problems: [Problem], _ app: XCUIApplication, _ screen: String) -> [Problem] {
+    let title = "Menus du foyer"
+    return problems.compactMap { problem in
+      guard problem.audit == .textClipped, problem.type == .staticText, let element = problem.element, element.exists,
+        element.label == title
+      else { return problem }
+      let frame = problem.frame
+      let needed = TextGrowth.height(title, .headline, width: frame.width)
+      let isWhole =
+        frame.height >= needed * 0.9 && frame.minY >= app.navigationBars.firstMatch.frame.maxY
+        && frame.maxY <= app.windows.firstMatch.frame.maxY
+      let measure = "« \(title) » \(frame), \(Int(needed)) pt au moins"
+      NSLog("%@", "AUDIT-TEXTES[\(screen)] \(isWhole ? "levé par la mesure" : "retenu") : \(measure)")
+      guard !isWhole else { return nil }
+      var problem = problem
+      problem.message += " — mesure : \(measure)"
+      return problem
+    }
+  }
+
   /// Écran Menus « Marché » (#202, lot 3) : semaine (cartes de plat, soirée libre), puis vue du jour d'aujourd'hui.
   /// Onglet Menus (#212).
   @MainActor
@@ -1504,7 +1530,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       if let known = Self.pairingStyles[label.lowercased()] {
         needed = TextGrowth.height(label, known.style, bold: known.bold, width: width)
       } else if label.hasPrefix("Dans tous les cas") {
-        // Seul texte dont le cadre comprend les marges.
+        // Son cadre comprend les marges de côté.
         needed = TextGrowth.height(label, .footnote, width: frame.width - Self.pairingMargins)
       } else if label.hasSuffix(email) {
         // Adresse seule, ou ligne qui la regroupe avec son titre.
