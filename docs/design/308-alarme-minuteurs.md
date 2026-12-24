@@ -145,6 +145,8 @@ L'utilisateur a validé la maquette et les cinq premiers points, puis ajouté le
 
 **Demande d'autorisation des alarmes sans réponse**, iOS 26 et plus : si les notifications sont déjà permises, l'une d'elles couvre le minuteur, puis l'alarme la remplace. Fini avant la réponse, le minuteur ainsi signalé ne sonne pas une seconde fois.
 
-**Limite, iPhone sans alarme du système** (iOS 18, ou alarmes refusées), app ouverte : le bandeau « Arrêter » est visible dans les onglets, la recette, le mode courses, et les feuilles Minuteurs de recette et Connexion. Les autres feuilles (choix du magasin, partage, dictée, navigateur d'agent et son approbation…) le cachent : les fermer pour arrêter le son.
+**Limite, iPhone sans alarme du système** (iOS 18, ou alarmes refusées), app ouverte : le bandeau « Arrêter » est visible dans les onglets, la recette, le mode courses, et les feuilles Minuteurs de recette et Connexion. Les autres feuilles (choix du magasin, partage, dictée, navigateur d'agent et son approbation…) le cachent. Toucher la notification, l'écarter ou choisir « Arrêter » dessus coupe aussi le son, sans fermer la feuille : fermer l'approbation d'un agent rendrait sa demande.
+
+**Limite, navigateur d'agent ouvert sans demande affichée :** « Ouvrir la recette » sur l'alarme, ou un minuteur touché dans le widget, le ferme. Pendant une approbation ou l'attente de la connexion, la recette attend.
 
 Écarts de réalisation : sons en WAV sur Android, l'encodeur Vorbis disponible ajoutant un blanc au raccord ; `ViewFlipper` à la place d'`AdapterViewFlipper`, sans service à écrire ; avant Android 12, la grande taille montre quatre minuteurs puis « et N autres ».
