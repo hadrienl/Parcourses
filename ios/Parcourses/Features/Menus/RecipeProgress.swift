@@ -196,8 +196,10 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
         .map { index, timer in
           RecipeStoppedTimer(
             id: timer.id, recipe: timer.title, stepNumber: index + 1, removed: !entryIds.contains(id),
-            // Gardée avec les coches : l'origine se retrouve après une relance, la copie déjà partie.
-            favorite: progress.revision == MenuFavorite.revision)
+            // Origine gardée avec les coches, la copie déjà partie. Minuteur sans calendrier (version antérieure) : la
+            // révision en décide, comme sur Android.
+            favorite: timer.calendarId.map { $0 == MenuFavorite.noCalendar }
+              ?? (progress.revision == MenuFavorite.revision))
         }
     }
   }

@@ -75,7 +75,7 @@ import os
     #expect(alarm.countdownStep == nil)
   }
 
-  /// Notifications jamais demandées, cas courant quand les alarmes suffisent : l'iPhone ne répond pas « Jamais ».
+  /// L'autorisation dépend des essais passés sur ce simulateur : le cas « jamais demandées » reste à voir sur iPhone.
   @available(iOS 26.0, *)
   @Test func theSystemDoesNotAnswerNeverByDefault() async {
     let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
@@ -179,6 +179,40 @@ import os
     #expect(short.endsAt <= .now)
     try? await Task.sleep(for: .milliseconds(100))
     #expect(center.scheduled.map(\.timer.id) == [short.id])
+  }
+
+  /// Notifications déjà permises : elles couvrent la demande d'autorisation, puis cèdent la place à l'alarme.
+  @Test func aNotificationCoversTheTimerWhileAsking() async {
+    let center = FakeAlarmCenter(.notDetermined, delay: .milliseconds(500))
+    let alarms = RecipeTimerAlarms(alarms: center, fallback: fallback, defaults: Self.defaults())
+    fallback.isAllowed = true
+    let running = timer()
+    alarms.schedule(running, destination: destination)
+    await wait { !fallback.pending.isEmpty }
+    #expect(fallback.pending == [running.id])
+    #expect(center.scheduled.isEmpty)
+    await wait { fallback.pending.isEmpty }
+    #expect(center.scheduled.map(\.timer.id) == [running.id])
+    #expect(fallback.pending.isEmpty)
+  }
+
+  /// Fini pendant la demande, déjà signalé par sa notification : pas de seconde alerte à l'accord.
+  @Test func aCoveredTimerEndingWhileAskingDoesNotRingTwice() async {
+    let center = FakeAlarmCenter(.notDetermined, delay: .milliseconds(1_200))
+    let alarms = RecipeTimerAlarms(alarms: center, fallback: fallback, defaults: Self.defaults())
+    fallback.isAllowed = true
+    let short = timer(seconds: 1)
+    alarms.schedule(short, destination: destination)
+    await wait { center.requests == 1 }
+    try? await Task.sleep(for: .milliseconds(200))
+    #expect(center.scheduled.isEmpty)
+    #expect(fallback.pending == [short.id])
+  }
+
+  /// L'app sous test n'atteint jamais AlarmKit : son alarme sonnerait sur le Mac.
+  @Test func theSharedEngineHasNoSystemAlarmInTests() {
+    #expect(TestSound.isMuted)
+    #expect(!RecipeTimerAlarms.shared.usesSystemAlarms)
   }
 
   /// Aucune alarme posée, minuteur déjà fini : la notification en place n'est pas retirée.

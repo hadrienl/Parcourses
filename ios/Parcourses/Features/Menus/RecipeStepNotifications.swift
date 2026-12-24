@@ -7,11 +7,14 @@ import os
   func schedule(_ timer: RecipeStepTimer, destination: RecipeDestination)
   func cancel(_ ids: [UUID])
   func alertsOff() async -> Bool
+  /// Notifications déjà permises : en poser une ne demande rien.
+  func alertsAllowed() async -> Bool
   /// Comment un minuteur se fera entendre (#308).
   func alertState() async -> RecipeAlertState
 }
 
 extension RecipeStepNotifying {
+  func alertsAllowed() async -> Bool { false }
   func alertState() async -> RecipeAlertState { await alertsOff() ? .off : .notification }
 }
 
@@ -75,6 +78,7 @@ extension UNUserNotificationCenter: RecipeStepCenter {
   }
 
   func alertsOff() async -> Bool { await center.authorizationStatus() == .denied }
+  func alertsAllowed() async -> Bool { await center.authorizationStatus() == .authorized }
 
   func schedule(_ timer: RecipeStepTimer, destination: RecipeDestination) {
     // Déjà en cours, pendant la demande d'autorisation par exemple : la pose suivra la dernière demande.

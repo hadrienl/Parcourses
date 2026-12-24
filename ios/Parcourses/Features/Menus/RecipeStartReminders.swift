@@ -51,7 +51,7 @@ import UserNotifications
         let content = UNMutableNotificationContent()
         content.title = reminder.title
         content.body = reminder.notice.body
-        content.sound = .default
+        content.sound = TestSound.isMuted ? nil : .default
         content.threadIdentifier = "recipe-start"
         guard let components = components(reminder.fireAt) else { continue }
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)

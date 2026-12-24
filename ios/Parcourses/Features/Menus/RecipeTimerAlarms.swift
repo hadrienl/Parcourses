@@ -74,15 +74,16 @@ nonisolated extension RecipeAlarmCenter {
 
   private static var systemCenter: (any RecipeAlarmCenter)? {
     #if DEBUG
-      // Tests UI : sans la demande d'autorisation d'AlarmKit, sauf dans l'essai qui la vise.
-      let environment = ProcessInfo.processInfo.environment
-      if environment["PARCOURSES_TEST_STORE"] != nil, environment["PARCOURSES_TEST_ALARMKIT"] != "1" { return nil }
+      // En test, ni demande d'autorisation ni son d'AlarmKit, que l'app ne peut pas couper. Seule exception : l'essai à
+      // la main qui le vise, sur un simulateur qui refuse les alarmes.
+      if TestSound.isMuted, ProcessInfo.processInfo.environment["PARCOURSES_TEST_ALARMKIT"] != "1" { return nil }
     #endif
     if #available(iOS 26.0, *) { return SystemRecipeAlarmCenter() }
     return nil
   }
 
   private let alarms: (any RecipeAlarmCenter)?
+  var usesSystemAlarms: Bool { alarms != nil }
   private let fallback: any RecipeStepNotifying
   private let logger = Logger(subsystem: "app.parcourses", category: "RecipeAlarm")
   /// Minuteurs en cours de pose, avec la dernière destination demandée.
@@ -119,6 +120,7 @@ nonisolated extension RecipeAlarmCenter {
     let isRunning = timer.endsAt > .now
     Task {
       defer { scheduling[timer.id] = nil }
+      let isCovered = await coverWhileAsking(timer, alarms)
       guard await canAlarm(alarms) else {
         // Alarmes coupées depuis la pose : la notification la remplace, sans dépendre de ce qu'iOS en a fait.
         if signatures[timer.id.uuidString] != nil { await withdraw(timer.id, from: alarms) }
@@ -131,8 +133,8 @@ nonisolated extension RecipeAlarmCenter {
       do {
         // Repris tant que la demande a changé pendant la pose.
         var placed: String?
-        // Fini pendant la demande d'autorisation, sans alarme encore posée : elle sonne tout de suite.
-        let ringsLate = isRunning && signatures[timer.id.uuidString] == nil
+        // Fini pendant la demande d'autorisation, sans alarme ni notification posée : elle sonne tout de suite.
+        let ringsLate = isRunning && !isCovered && signatures[timer.id.uuidString] == nil
         while let alarm = await pending(timer, ringsLate: ringsLate && placed == nil, in: alarms),
           alarm.signature != placed
         {
@@ -150,6 +152,16 @@ nonisolated extension RecipeAlarmCenter {
         if let destination = scheduling[timer.id] { fallback.schedule(timer, destination: destination) }
       }
     }
+  }
+
+  /// La demande d'autorisation peut rester sans réponse jusqu'à la fin du minuteur : si les notifications sont déjà
+  /// permises, l'une d'elles la signale en attendant. L'alarme la remplace une fois posée.
+  private func coverWhileAsking(_ timer: RecipeStepTimer, _ alarms: any RecipeAlarmCenter) async -> Bool {
+    guard await alarms.authorization() == .notDetermined, await fallback.alertsAllowed(), timer.endsAt > .now,
+      let destination = scheduling[timer.id]
+    else { return false }
+    fallback.schedule(timer, destination: destination)
+    return true
   }
 
   /// Aperçus relus à chaque pose : au retour dans l'app, un réglage changé repose les alarmes en cours.

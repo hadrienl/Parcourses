@@ -234,6 +234,13 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
         "Gâteau, étape 1 : cette recette n’est plus dans vos favoris."
       ])
     #expect(relaunched().prune(keeping: []).map(\.message) == ["Gâteau, étape 1 : ce plat n’est plus au menu."])
+
+    // Cache antérieur à #184, sans révision : toujours un plat du calendrier.
+    relaunched().toggleStep(0, in: entry(revision: nil, instructions: ["Enfourner 45 min."]))
+    #expect(
+      relaunched().prune(keeping: []).map(\.message) == [
+        "Spaghetti bolognaise, étape 1 : ce plat n’est plus au menu."
+      ])
   }
 
   /// Recette ouverte avant tout nettoyage : même règle que `prune`.
@@ -421,8 +428,10 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
   private(set) var pending = Set<UUID>()
 
   var isOff = false
+  var isAllowed = false
 
   func alertsOff() async -> Bool { isOff }
+  func alertsAllowed() async -> Bool { isAllowed }
 
   /// Dernière destination de chaque minuteur.
   private(set) var destinations: [UUID: RecipeDestination] = [:]
