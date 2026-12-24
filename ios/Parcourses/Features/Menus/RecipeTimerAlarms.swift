@@ -76,7 +76,9 @@ nonisolated extension RecipeAlarmCenter {
     #if DEBUG
       // En test, ni demande d'autorisation ni son d'AlarmKit, que l'app ne peut pas couper. Seule exception : l'essai à
       // la main qui le vise, sur un simulateur qui refuse les alarmes.
-      if TestSound.isMuted, ProcessInfo.processInfo.environment["PARCOURSES_TEST_ALARMKIT"] != "1" { return nil }
+      let environment = ProcessInfo.processInfo.environment
+      let isTested = TestSound.isMuted || environment["PARCOURSES_TEST_STORE"] != nil
+      if isTested, environment["PARCOURSES_TEST_ALARMKIT"] != "1" { return nil }
     #endif
     if #available(iOS 26.0, *) { return SystemRecipeAlarmCenter() }
     return nil

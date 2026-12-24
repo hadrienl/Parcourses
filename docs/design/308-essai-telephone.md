@@ -30,6 +30,8 @@ Environ 15 minutes par téléphone. À faire avec une recette dont deux étapes 
    - L'app demande alors les notifications ; acceptées, la fin est signalée par une notification.
 12. Couper les alarmes dans Réglages **pendant** un minuteur, puis rouvrir l'app et la quitter.
    - Une seule alerte à la fin, pas deux.
+13. **Notifications déjà acceptées, alarmes jamais demandées** (mise à jour depuis une version sans alarme) : cocher « Repos 1 min », laisser la demande sans réponse, verrouiller.
+   - Une notification signale la fin.
 
 ## iPhone, iOS 18 (si disponible)
 

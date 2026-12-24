@@ -183,14 +183,15 @@ import os
 
   /// Notifications déjà permises : elles couvrent la demande d'autorisation, puis cèdent la place à l'alarme.
   @Test func aNotificationCoversTheTimerWhileAsking() async {
-    let center = FakeAlarmCenter(.notDetermined, delay: .milliseconds(500))
+    let center = FakeAlarmCenter(.notDetermined, holdsAnswer: true)
     let alarms = RecipeTimerAlarms(alarms: center, fallback: fallback, defaults: Self.defaults())
     fallback.isAllowed = true
     let running = timer()
     alarms.schedule(running, destination: destination)
-    await wait { !fallback.pending.isEmpty }
+    await wait { center.isHolding }
     #expect(fallback.pending == [running.id])
     #expect(center.scheduled.isEmpty)
+    center.release()
     await wait { fallback.pending.isEmpty }
     #expect(center.scheduled.map(\.timer.id) == [running.id])
     #expect(fallback.pending.isEmpty)
@@ -198,15 +199,50 @@ import os
 
   /// Fini pendant la demande, déjà signalé par sa notification : pas de seconde alerte à l'accord.
   @Test func aCoveredTimerEndingWhileAskingDoesNotRingTwice() async {
-    let center = FakeAlarmCenter(.notDetermined, delay: .milliseconds(1_200))
+    let center = FakeAlarmCenter(.notDetermined, holdsAnswer: true)
     let alarms = RecipeTimerAlarms(alarms: center, fallback: fallback, defaults: Self.defaults())
     fallback.isAllowed = true
-    let short = timer(seconds: 1)
+    let short = timer(seconds: 3)
     alarms.schedule(short, destination: destination)
+    await wait { center.isHolding }
+    #expect(fallback.pending == [short.id])
+    await wait { short.endsAt <= .now }
+    center.release()
     await wait { center.requests == 1 }
     try? await Task.sleep(for: .milliseconds(200))
     #expect(center.scheduled.isEmpty)
     #expect(fallback.pending == [short.id])
+  }
+
+  /// Alarmes refusées : la notification qui couvrait la demande reste la seule alerte.
+  @Test func refusingAlarmsKeepsTheCoveringNotification() async {
+    let center = FakeAlarmCenter(.notDetermined, answer: .denied, holdsAnswer: true)
+    let alarms = RecipeTimerAlarms(alarms: center, fallback: fallback, defaults: Self.defaults())
+    fallback.isAllowed = true
+    let running = timer()
+    alarms.schedule(running, destination: destination)
+    await wait { center.isHolding }
+    center.release()
+    await wait { center.requests == 1 }
+    try? await Task.sleep(for: .milliseconds(200))
+    #expect(center.scheduled.isEmpty)
+    #expect(fallback.pending == [running.id])
+  }
+
+  /// Étape décochée pendant la demande : la notification est retirée, et l'accord ne pose rien.
+  @Test func uncheckingWhileAskingLeavesNoAlert() async {
+    let center = FakeAlarmCenter(.notDetermined, holdsAnswer: true)
+    let alarms = RecipeTimerAlarms(alarms: center, fallback: fallback, defaults: Self.defaults())
+    fallback.isAllowed = true
+    let running = timer()
+    alarms.schedule(running, destination: destination)
+    await wait { center.isHolding }
+    alarms.cancel([running.id])
+    center.release()
+    await wait { center.requests == 1 }
+    try? await Task.sleep(for: .milliseconds(200))
+    #expect(center.scheduled.isEmpty)
+    #expect(fallback.pending.isEmpty)
   }
 
   /// L'app sous test n'atteint jamais AlarmKit : son alarme sonnerait sur le Mac.
@@ -582,16 +618,20 @@ nonisolated private final class FakeAlarmCenter: RecipeAlarmCenter {
   private let delay: Duration
   private let holds: Bool
   private let isUnreadable: Bool
+  /// La demande d'autorisation attend `release()`.
+  private let holdsAnswer: Bool
 
   init(
     _ status: RecipeAlarmAuthorization, answer: RecipeAlarmAuthorization = .authorized, fails: Bool = false,
-    holds: Bool = false, isUnreadable: Bool = false, delay: Duration = .milliseconds(50)
+    holds: Bool = false, isUnreadable: Bool = false, delay: Duration = .milliseconds(50),
+    holdsAnswer: Bool = false
   ) {
     state = OSAllocatedUnfairLock(uncheckedState: State(status: status, fails: fails))
     self.answer = answer
     self.delay = delay
     self.holds = holds
     self.isUnreadable = isUnreadable
+    self.holdsAnswer = holdsAnswer
   }
 
   var requests: Int { state.withLock { $0.requests } }
@@ -612,8 +652,12 @@ nonisolated private final class FakeAlarmCenter: RecipeAlarmCenter {
 
   func requestAuthorization() async -> RecipeAlarmAuthorization {
     let answer = answer
-    // Laisse le second minuteur arriver pendant la demande.
-    try? await Task.sleep(for: delay)
+    if holdsAnswer {
+      await withCheckedContinuation { hold in state.withLock { $0.holding = hold } }
+    } else {
+      // Laisse le second minuteur arriver pendant la demande.
+      try? await Task.sleep(for: delay)
+    }
     return state.withLock {
       $0.requests += 1
       $0.status = answer

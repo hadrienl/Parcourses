@@ -143,6 +143,8 @@ L'utilisateur a validé la maquette et les cinq premiers points, puis ajouté le
 7. **Aperçus masqués, alarme d'iOS 26 et plus** (décision du coordinateur, réversible) : aperçus sur « Jamais », l'alarme dit « Minuteur terminé » et le décompte « Minuteur de recette », sans plat ni étape. « Toujours » et « Si déverrouillé », réglage par défaut de beaucoup d'iPhone : le plat et l'étape restent, car le système ne sait pas les montrer au déverrouillage. Le réglage est relu à chaque pose et à chaque retour dans l'app (`RecipeAlarm.hidesRecipe`). **Limite :** changé pendant un minuteur, il ne vaut qu'une fois Parcourses rouverte.
 8. **Widget iOS, téléphone verrouillé :** le plat et l'étape sont masqués si l'iPhone masque le contenu des widgets, comme pour les courses ; le temps restant est toujours affiché.
 
+**Demande d'autorisation des alarmes sans réponse**, iOS 26 et plus : si les notifications sont déjà permises, l'une d'elles couvre le minuteur, puis l'alarme la remplace. Fini avant la réponse, le minuteur ainsi signalé ne sonne pas une seconde fois.
+
 **Limite, iPhone sans alarme du système** (iOS 18, ou alarmes refusées), app ouverte : le bandeau « Arrêter » est visible dans les onglets, la recette, le mode courses, et les feuilles Minuteurs de recette et Connexion. Les autres feuilles (choix du magasin, partage, dictée, navigateur d'agent et son approbation…) le cachent : les fermer pour arrêter le son.
 
 Écarts de réalisation : sons en WAV sur Android, l'encodeur Vorbis disponible ajoutant un blanc au raccord ; `ViewFlipper` à la place d'`AdapterViewFlipper`, sans service à écrire ; avant Android 12, la grande taille montre quatre minuteurs puis « et N autres ».
