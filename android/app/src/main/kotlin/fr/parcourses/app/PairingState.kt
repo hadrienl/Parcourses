@@ -56,6 +56,10 @@ internal class PairingState(
         private set
     var message by mutableStateOf<String?>(null)
         private set
+
+    /** Pourquoi le compte n'a pas changé, sous « Changer de compte » (#340). */
+    var switchMessage by mutableStateOf<String?>(null)
+        private set
     var failure by mutableStateOf("")
         private set
     var clientName by mutableStateOf("")
@@ -73,6 +77,9 @@ internal class PairingState(
     /** Calendrier → écriture permise. Absent : non partagé. */
     val rights = mutableStateMapOf<String, Boolean>()
     private var attemptId: String? = null
+
+    /** Décision partie sans réponse claire (#340) ; vrai si un accord a pu être enregistré, `null` sans doute. */
+    private var unanswered: Boolean? = null
 
     /** Échéance de la demande (`System.nanoTime`), 285 s au plus (serveur). */
     private var deadline = 0L
@@ -102,6 +109,7 @@ internal class PairingState(
                     },
                 )
             attemptId = data.text("attempt_id")
+            unanswered = null
             val seconds = (data["expires_in"] as? JsonPrimitive)?.longOrNull ?: MAX_SECONDS
             deadline = System.nanoTime() + seconds * NANOS_PER_SECOND
             calendars =
@@ -140,25 +148,12 @@ internal class PairingState(
         if (busy || phase != PairingPhase.Ready) return
         busy = true
         message = null
+        switchMessage = null
+        // Avant l'envoi : une rotation l'interrompt sans que la réponse soit lue.
+        val before = unanswered
+        unanswered = approve || before == true
         try {
-            val data =
-                call(
-                    buildJsonObject {
-                        put("action", "decide")
-                        put("attempt_id", attempt)
-                        put("decision", if (approve) "approve" else "deny")
-                        if (approve) {
-                            putJsonArray("calendars") {
-                                rights.forEach { (id, writable) ->
-                                    addJsonObject {
-                                        put("id", id)
-                                        put("writable", writable)
-                                    }
-                                }
-                            }
-                        }
-                    },
-                )
+            val data = call(decisionBody(attempt, approve, rights))
             // La décision rendue par le serveur, pas celle demandée : après une réponse perdue, la première l'emporte.
             when (data.text("state")) {
                 "approved" -> phase = PairingPhase.Approved
@@ -169,9 +164,11 @@ internal class PairingState(
             throw e
         } catch (e: Refusal) {
             if (e.code in RETRYABLE) {
+                // Décision jamais prise en compte : seul un envoi précédent peut encore laisser un doute.
+                if (e.code != "in_progress") unanswered = before
                 message = text(e.code)
             } else {
-                fail("La connexion n’a pas abouti. Relancez-la depuis votre agent.")
+                fail(NOT_COMPLETED)
             }
         } catch (_: Exception) {
             // Réponse perdue : la même décision peut être renvoyée, le serveur ne la rejoue pas auprès d'Auth.
@@ -238,15 +235,89 @@ internal class PairingState(
 
                 PairingDelivery.Unconfirmed -> {
                     "Accord enregistré, mais Parcourses n’a pas pu confirmer la connexion. Vérifiez dans " +
-                        (if (clientName == UNNAMED) "votre agent" else clientName) +
-                        " que Parcourses est connecté ; sinon, recommencez."
+                        "$agentName que Parcourses est connecté ; sinon, recommencez."
                 }
             }
+
+    /**
+     * « Changer de compte » (#340) : rend la demande, boutons désactivés, et dit si le compte peut changer. Une
+     * décision partie sans réponse est d'abord relue : enregistrée, elle s'affiche et le compte reste.
+     */
+    suspend fun leaveAccount(): Boolean {
+        val attempt = attemptId?.takeIf { !busy && phase == PairingPhase.Ready } ?: return false
+        busy = true
+        switchMessage = null
+        var leaves = false
+        try {
+            leaves = unanswered == null || isStillUndecided(attempt)
+            if (leaves) sendRelease(attempt)
+        } catch (e: CancellationException) {
+            leaves = false
+            throw e
+        } finally {
+            // Le compte change : les boutons restent désactivés jusqu'à la disparition du dialogue.
+            busy = leaves
+        }
+        return leaves
+    }
+
+    /** Relit la décision enregistrée par le serveur ; vrai s'il n'en a aucune. Sinon, montre ce qu'il en est. */
+    private suspend fun isStillUndecided(attempt: String): Boolean {
+        when (deliveryAnswer(attempt)) {
+            "claimed" -> {
+                // Doute levé : interrompu avant de partir, un second appui n'a plus rien à relire.
+                unanswered = null
+                return true
+            }
+
+            "approved", "delivered" -> {
+                phase = PairingPhase.Approved
+            }
+
+            "denied" -> {
+                phase = PairingPhase.Denied
+            }
+
+            "deciding" -> {
+                switchMessage = text("in_progress")
+            }
+
+            "failed" -> {
+                fail(NOT_COMPLETED)
+            }
+
+            // Annulée depuis la page de l'agent : seulement possible avant toute décision.
+            "cancelled" -> {
+                fail(GONE)
+            }
+
+            "not_found" -> {
+                fail(if (unanswered == true) approvalMayBeRecorded else GONE)
+            }
+
+            else -> {
+                switchMessage = UNKNOWN_DECISION
+            }
+        }
+        return false
+    }
+
+    private val approvalMayBeRecorded: String
+        get() =
+            "Cette demande n’est plus valable, mais votre accord a peut-être été enregistré avec ce compte. " +
+                "Vérifiez dans $agentName que Parcourses est connecté ; sinon, recommencez."
+
+    /** Nom du client dans une phrase. */
+    private val agentName get() = if (clientName == UNNAMED) "votre agent" else clientName
 
     /** Dialogue fermé sans décision : la demande redevient disponible. */
     suspend fun release() {
         val attempt = attemptId ?: return
         if (phase != PairingPhase.Ready || busy) return
+        sendRelease(attempt)
+    }
+
+    private suspend fun sendRelease(attempt: String) {
         try {
             call(
                 buildJsonObject {
@@ -284,6 +355,9 @@ internal class PairingState(
         private val LOST = setOf("not_found", "account_required")
         private val WRITERS = setOf("owner", "editor")
         private val RETRYABLE = setOf("calendar_access_denied", "in_progress", "rate_limited")
+        private const val NOT_COMPLETED = "La connexion n’a pas abouti. Relancez-la depuis votre agent."
+        private const val UNKNOWN_DECISION =
+            "Votre réponse a peut-être déjà été enregistrée avec ce compte. Vérifiez la connexion, puis réessayez."
         const val GONE = "Cette demande n’est plus valable. Relancez la connexion depuis votre agent."
 
         /** Droits déjà accordés à ce client, sinon le calendrier unique en lecture seule. */
@@ -307,6 +381,27 @@ internal class PairingState(
                 "in_progress" -> "La décision est en cours. Patientez un instant, puis réessayez."
                 else -> "Le service Parcourses est indisponible. Vérifiez la connexion, puis réessayez."
             }
+    }
+}
+
+/** Demande `decide` ; [rights] : calendriers partagés par un accord. */
+private fun decisionBody(
+    attempt: String,
+    approve: Boolean,
+    rights: Map<String, Boolean>,
+) = buildJsonObject {
+    put("action", "decide")
+    put("attempt_id", attempt)
+    put("decision", if (approve) "approve" else "deny")
+    if (approve) {
+        putJsonArray("calendars") {
+            rights.forEach { (id, writable) ->
+                addJsonObject {
+                    put("id", id)
+                    put("writable", writable)
+                }
+            }
+        }
     }
 }
 
