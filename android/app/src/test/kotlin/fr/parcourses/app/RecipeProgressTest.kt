@@ -3,6 +3,7 @@ package fr.parcourses.app
 import android.app.Application
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.parcourses.core.model.MenuFavorite
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -220,6 +221,21 @@ class RecipeProgressTest {
         )
         assertEquals(setOf(resting.id, baking.id), spy.cancelled)
         assertEquals(emptyList<String>(), store.storedEntryIds())
+    }
+
+    /** Copie favorite retirée, même après une relance : l'arrêt nomme les favoris, pas le menu (#325). */
+    @Test
+    fun aRemovedCopyIsToldApartFromARemovedMeal() {
+        val copy = "$ID-copie"
+        val meal = store().toggleStep(ID, 1, 0, 2700, "Gâteau").stepTimers.getValue(0)
+        val favorite = store().toggleStep(copy, MenuFavorite.REVISION, 1, 600, "Soupe").stepTimers.getValue(1)
+        assertEquals(
+            setOf(
+                RecipeStoppedTimer(meal.id, "Gâteau", 1, removed = true),
+                RecipeStoppedTimer(favorite.id, "Soupe", 2, removed = true, favorite = true),
+            ),
+            store().prune(emptySet()).toSet(),
+        )
     }
 
     /** Recette ouverte avant tout nettoyage : même règle que [RecipeProgressStore.prune]. */

@@ -48,7 +48,9 @@ import fr.parcourses.feature.storepicker.StorePickerRoute
 import fr.parcourses.feature.storepicker.StorePickerViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -157,10 +159,14 @@ fun ParcoursesNavHost(
     }
 
     // Lien d'invitation (#87) : sa carte pour un compte e-mail, connexion d'abord pour un anonyme ou sans session.
+    // Pendant une suppression ou une déconnexion, il attend la fin et la lecture du message (#311).
     LaunchedEffect(container) {
-        container.invitationLinkOpenings.collect {
+        container.invitationLinkToOpen.filterNotNull().collectLatest { link ->
+            container.awaitAccountIdle()
             val account = container.accountSession.state.first()
-            navigation.openInvitationLink(container, signedIn = account.opensInvitationDirectly)
+            if (container.claimInvitationLink(link)) {
+                navigation.openInvitationLink(container, signedIn = account.opensInvitationDirectly)
+            }
         }
     }
 

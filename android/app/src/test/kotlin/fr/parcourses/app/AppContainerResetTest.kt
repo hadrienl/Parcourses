@@ -14,6 +14,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -92,4 +93,36 @@ class AppContainerResetTest {
             assertEquals(1, container.generation.value)
             assertTrue(container.consumeNavigationReset())
         }
+
+    /** Un lien d'invitation attend que le lancement ait repris la suppression, puis que son message soit lu (#311). */
+    @Test
+    fun theAccountIsIdleOnlyOnceTheResumedDeletionIsRead() =
+        runBlocking {
+            container.deletionFlag.write(AccountDeletionMarker(AccountDeletionPhase.Requested, null))
+            // Lancement pas encore vérifié : aucune suppression ne se voit, mais elle peut venir.
+            assertEquals(AccountDeletionState.Idle, container.accountDeletion.state.value)
+            assertNull(withTimeoutOrNull(200) { container.awaitAccountIdle() })
+
+            container.start(scope)
+            withTimeout(5_000) { container.accountDeletion.state.first { it == AccountDeletionState.Done } }
+            assertNull(withTimeoutOrNull(200) { container.awaitAccountIdle() })
+
+            container.accountDeletion.acknowledge()
+            withTimeout(5_000) { container.awaitAccountIdle() }
+        }
+
+    /** Un lien ne s'ouvre qu'une fois ; retouché, même identique, il s'ouvre de nouveau, et remplace le précédent. */
+    @Test
+    fun anInvitationLinkIsClaimedOnceAndCountsAgainWhenTouchedAgain() {
+        container.offerInvitation("t1")
+        val first = checkNotNull(container.invitationLinkToOpen.value)
+        container.offerInvitation("t1")
+        val second = checkNotNull(container.invitationLinkToOpen.value)
+
+        assertFalse("remplacé", container.claimInvitationLink(first))
+        assertTrue(container.claimInvitationLink(second))
+        assertFalse("déjà ouvert", container.claimInvitationLink(second))
+        assertNull(container.invitationLinkToOpen.value)
+        assertEquals("t1", container.pendingInvitation.value)
+    }
 }

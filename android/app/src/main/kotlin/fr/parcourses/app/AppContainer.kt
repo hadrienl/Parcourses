@@ -7,6 +7,7 @@ import fr.parcourses.core.data.EntryAnalyzer
 import fr.parcourses.core.data.account.AccountDeletion
 import fr.parcourses.core.data.account.AccountDeletionFlag
 import fr.parcourses.core.data.account.AccountDeletionHost
+import fr.parcourses.core.data.account.AccountDeletionTiming
 import fr.parcourses.core.data.account.AccountKindFlag
 import fr.parcourses.core.data.account.AccountLink
 import fr.parcourses.core.data.account.AccountLinkHost
@@ -99,6 +100,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -117,6 +119,12 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
+
+/**
+ * Un lien d'invitation touché, dont le jeton reste dans [AppContainer.pendingInvitation]. Comparé par identité : le
+ * même lien touché deux fois compte deux fois.
+ */
+class InvitationLinkToOpen
 
 /** Ce qu'un compte anonyme voulait faire avant d'être invité à se connecter (#87). */
 sealed interface AfterSignIn {
@@ -148,6 +156,8 @@ class AppContainer(
         SupabaseConfig.create(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY),
     /** Serveur à la place de Supabase, pour les tests du parcours complet. */
     private val remote: RemoteGateway? = null,
+    /** Délais de la suppression du compte ; les tests les allongent. */
+    private val deletionTiming: AccountDeletionTiming = AccountDeletionTiming(),
     /** Ouverture de la base : celle de l'app, ou une base en mémoire pour les tests. */
     private val openDatabase: (Context) -> ParcoursesDatabase = { ParcoursesDatabaseFactory.create(it, IO) },
 ) {
@@ -559,9 +569,11 @@ class AppContainer(
             categories.seedIfNeeded()
             awaitRolesRepaired()
             if (gateway != null) startNetworkMonitor()
-            if (accountDeletion.resumeAtLaunch()) return@launch
             // Déconnexion interrompue (#87) : la purge reprend, voile affiché.
-            if (accountSignOut?.resumeAtLaunch() == true) return@launch
+            val resumes = accountDeletion.resumeAtLaunch() || accountSignOut?.resumeAtLaunch() == true
+            // Après la reprise, déjà visible dans son état : un lien ne passe pas entre les deux (#311).
+            launchOperationsChecked.value = true
+            if (resumes) return@launch
             // Une Live Update restée d'un lancement précédent ne survit que si sa visite est encore ouverte.
             liveUpdates.reconcile()
             gateway?.let { remote ->
@@ -610,6 +622,7 @@ class AppContainer(
                 purge = purge,
                 host = DeletionHost(),
                 isOnline = { networkMonitor.isOnline },
+                timing = deletionTiming,
                 accountKind = { accountKind.kind.value },
                 isSessionStorageStuck = { sessionMaintenance?.isSessionStorageStuck?.value == true },
                 // Compte e-mail seulement : après « Continuer sans compte », le nouveau compte n'est pas suspendu.
@@ -897,14 +910,34 @@ class AppContainer(
     val pendingInvitation: StateFlow<String?> get() = invitationToken
     private val invitationToken = MutableStateFlow<String?>(null)
 
-    private val invitationEvents = Channel<String>(Channel.BUFFERED)
-
-    /** Liens d'invitation reçus par l'activité : un seul collecteur, la navigation. */
-    val invitationLinkOpenings: Flow<String> = invitationEvents.receiveAsFlow()
+    /**
+     * Lien d'invitation reçu par l'activité et pas encore ouvert ; un second le remplace. Gardé jusqu'à
+     * [claimInvitationLink] : une rotation pendant l'attente ([awaitAccountIdle]) ne le perd pas (#311).
+     */
+    val invitationLinkToOpen: StateFlow<InvitationLinkToOpen?> get() = linkToOpen
+    private val linkToOpen = MutableStateFlow<InvitationLinkToOpen?>(null)
 
     fun offerInvitation(token: String) {
         invitationToken.value = token
-        invitationEvents.trySend(token)
+        linkToOpen.value = InvitationLinkToOpen()
+    }
+
+    /** Vrai pour un seul appelant : à lui d'ouvrir [link]. Faux s'il est déjà ouvert, ou remplacé par un autre. */
+    fun claimInvitationLink(link: InvitationLinkToOpen): Boolean = linkToOpen.compareAndSet(link, null)
+
+    /** Le lancement a repris la suppression ou la déconnexion interrompue, s'il y en avait une. */
+    private val launchOperationsChecked = MutableStateFlow(false)
+
+    /**
+     * Attend qu'aucune suppression ni déconnexion ne tourne, reprise au lancement comprise, et que son message soit
+     * lu (#311) : elle vide la navigation, et une carte ouverte avant la fin disparaîtrait. Même attente qu'iOS
+     * (#248), sauf pendant la confirmation d'avant l'opération : le lien s'ouvre alors tout de suite.
+     */
+    suspend fun awaitAccountIdle() {
+        val signOut = accountSignOut?.state ?: flowOf(AccountSignOutState.Idle)
+        combine(launchOperationsChecked, accountDeletion.state, signOut) { checked, deletion, signingOut ->
+            checked && deletion == AccountDeletionState.Idle && signingOut == AccountSignOutState.Idle
+        }.first { it }
     }
 
     /** L'invitation a été traitée (acceptée, refusée, fermée) : le jeton est oublié. */

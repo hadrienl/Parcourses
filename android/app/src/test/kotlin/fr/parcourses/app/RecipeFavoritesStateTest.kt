@@ -2,6 +2,10 @@ package fr.parcourses.app
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.network.RemoteError
@@ -19,6 +23,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -28,6 +33,9 @@ import kotlin.uuid.Uuid
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
 class RecipeFavoritesStateTest {
+    @get:Rule
+    val rule = createComposeRule()
+
     private val prefs =
         ApplicationProvider.getApplicationContext<Application>().getSharedPreferences("menus", Context.MODE_PRIVATE)
     private val server = Server()
@@ -44,6 +52,7 @@ class RecipeFavoritesStateTest {
     private class Server : RemoteGateway by unused {
         val account = Uuid.random()
         var favorites = listOf<String>()
+        var meals = true
         val requests = mutableListOf<Pair<String, JsonObject>>()
         val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
         var refusal: RemoteError? = null
@@ -88,8 +97,10 @@ class RecipeFavoritesStateTest {
                 more: String = "",
             ) =
                 """{"id":"$id","calendar_id":"cal","date":"2026-12-22","servings":4,"revision":3,"recipe":$recipe$more}"""
-            return """{"calendars":[{"id":"cal","name":"Menus","role":"viewer"}],"entries":[
-                ${entry("e1", soup, favorite)},${entry("e2", soup, favorite)},${entry("e3", """{"name":"Riz"}""")}],
+            val entries =
+                listOf(entry("e1", soup, favorite), entry("e2", soup, favorite), entry("e3", """{"name":"Riz"}"""))
+            return """{"calendars":[{"id":"cal","name":"Menus","role":"viewer"}],
+                "entries":[${if (meals) entries.joinToString() else ""}],
                 "favorites":[${favorites.joinToString {
                 """{"id":"$it","servings":4,"created_at":"2026-12-20T10:00:00Z","recipe":$soup}"""
             }}]}"""
@@ -129,6 +140,31 @@ class RecipeFavoritesStateTest {
             assertEquals(listOf("Cuire"), copy.steps)
             assertTrue(state.isFavoriteCopy("f1"))
             assertFalse(state.isFavoriteCopy("e1"))
+        }
+
+    /** Copie retirée des favoris, puis plat retiré du calendrier : chaque arrêt nomme le bon endroit (#325). */
+    @Test
+    fun aStoppedTimerSaysWhereItsRecipeWasRemovedFrom() =
+        runBlocking {
+            server.favorites = listOf("f1")
+            val state = state()
+            state.reload()
+            listOf("f1" to 0L, "e1" to 3L).forEach { (id, revision) ->
+                state.progress.toggleStep(id, revision, 0, 2700, "Soupe", "Étape 1", "Cuire")
+            }
+            rule.setContent { StoppedTimersBanner(state) }
+            val fromFavorites = "Soupe, étape 1 : cette recette n’est plus dans vos favoris."
+            val fromMenu = "Soupe, étape 1 : ce plat n’est plus au menu."
+
+            assertEquals(RecipeFavoriteOutcome.Done, state.toggleFavorite("f1"))
+            rule.onNodeWithText(fromFavorites).assertIsDisplayed()
+            rule.onNodeWithText(fromMenu).assertDoesNotExist()
+            rule.onNodeWithText("OK").performClick()
+
+            server.meals = false
+            state.reload()
+            rule.onNodeWithText(fromMenu).assertIsDisplayed()
+            rule.onNodeWithText(fromFavorites).assertDoesNotExist()
         }
 
     /** Cache d'une version antérieure à #235 : aucun favori, aucune erreur. */
