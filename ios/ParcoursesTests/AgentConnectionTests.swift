@@ -134,6 +134,83 @@ struct AgentConnectionTests {
     #expect(model.message == PairingModel.text(""))
   }
 
+  /// « Connecté » seulement quand le serveur confirme que l'agent a ouvert sa session (#335).
+  @Test func theAgentIsConnectedOnlyOnceTheReturnIsDelivered() async {
+    let model = await ready([
+      .success(#"{"state":"approved"}"#), .success(#"{"state":"approved"}"#), .failure(.network),
+      .success(#"{"error":"rate_limited"}"#), .success(#"{"state":"delivered"}"#),
+    ])
+    await model.decide(approve: true)
+    #expect(model.delivery == .waiting)
+    #expect(!model.approvedText.contains("Claude est connecté"))
+    await model.followDelivery(every: .zero)
+    #expect(model.delivery == .delivered)
+    #expect(model.approvedText == "Claude est connecté.")
+  }
+
+  @Test(arguments: [
+    (#"{"error":"not_found"}"#, PairingModel.Delivery.unconfirmed),
+    // Serveur d'avant cette lecture : l'accord est enregistré, rien de plus.
+    (#"{"error":"invalid_request"}"#, .waiting),
+  ])
+  func aReturnNotSeenIsNeitherConnectedNorFailed(answer: String, delivery: PairingModel.Delivery) async {
+    let model = await ready([.success(#"{"state":"approved"}"#), .success(answer)])
+    await model.decide(approve: true)
+    await model.followDelivery(every: .zero)
+    #expect(model.delivery == delivery)
+    #expect(!model.approvedText.contains("Claude est connecté"))
+    #expect(model.approvedText.hasPrefix("Accord enregistré"))
+  }
+
+  /// Échéance de la demande passée, toujours sans « remis » : lecture arrêtée, rien n'est affirmé.
+  @Test func theDeadlineEndsTheWait() async {
+    let model = PairingModel(secret: PairingSecret(claimSecret: nil, code: "7K3M9QXZ")) { body in
+      String(decoding: body, as: UTF8.self).contains(#""claim""#)
+        ? Data(
+          #"{"attempt_id":"a","client_name":"Claude","redirect_host":"claude.ai","scope":"","already_consented":false,"grants":[],"expires_in":0}"#
+            .utf8) : Data(#"{"state":"approved"}"#.utf8)
+    }
+    await model.claim(calendars: [])
+    await model.decide(approve: true)
+    await model.followDelivery(every: .zero)
+    #expect(model.delivery == .unconfirmed)
+  }
+
+  /// Changement de compte sur place : la demande est rendue, la confirmation se redonne, et rien ne se décide entre-temps.
+  @Test func changingAccountReturnsTheRequest() async {
+    let model = await ready([.success(#"{"ok":true}"#)])
+    model.confirmed = true
+    #expect(await model.reset())
+    #expect(model.phase == .loading)
+    #expect(!model.confirmed)
+    #expect(await !model.reset())
+  }
+
+  @Test func aDeniedRequestHasNothingToFollow() async {
+    let model = await ready([.success(#"{"state":"denied"}"#)])
+    await model.decide(approve: false)
+    await model.followDelivery(every: .zero)
+    #expect(model.delivery == .waiting)
+  }
+
+  /// L'approbation se ferme avec le navigateur qui la porte ; un lien pas encore affiché revient à la racine (#335).
+  @Test func theRequestFollowsTheBrowserThatShowsIt() {
+    let center = PairingCenter()
+    let secret = PairingSecret(claimSecret: nil, code: "7K3M9QXZ")
+    center.browserOpened()
+    center.present(secret)
+    center.shownOverBrowser()
+    center.browserClosed()
+    #expect(center.secret == nil)
+    #expect(!center.isPresented)
+
+    center.browserOpened()
+    center.present(secret)
+    center.browserClosed()
+    #expect(center.secret == secret)
+    #expect(center.isPresented && !center.isBrowserOpen)
+  }
+
   @Test func withoutASessionTheSheetOffersToSignIn() async {
     let model = PairingModel(secret: PairingSecret(claimSecret: nil, code: "7K3M9QXZ")) { _ in
       throw RemoteError.unauthorized

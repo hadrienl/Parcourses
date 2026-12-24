@@ -85,7 +85,7 @@
           defaults.removeObject(forKey: key)
         }
       }
-      if ["fresh", "empty", "timers"].contains(ProcessInfo.processInfo.environment[menusVariable]) {
+      if ["fresh", "empty", "timers", "timers-short"].contains(ProcessInfo.processInfo.environment[menusVariable]) {
         let defaults = UserDefaults.standard
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.") {
           defaults.removeObject(forKey: key)
@@ -206,12 +206,21 @@
       let request = try JSONSerialization.jsonObject(with: body) as? [String: Any]
       switch request?["action"] as? String {
       case "claim":
+        // Prise en charge refusée avec ce code (#335) : `account_required`, `not_found`.
+        if let code = ProcessInfo.processInfo.environment["PARCOURSES_TEST_PAIRING_REFUSAL"] {
+          return try JSONSerialization.data(withJSONObject: ["error": code])
+        }
         return try JSONSerialization.data(withJSONObject: [
           "attempt_id": "11111111-1111-4111-8111-111111111111", "client_name": "Claude",
           "redirect_host": "claude.ai", "scope": "email", "already_consented": false, "grants": [],
         ])
       case "decide":
-        return try JSONSerialization.data(withJSONObject: ["state": "approved", "client_id": "test-agent"])
+        let state = request?["decision"] as? String == "deny" ? "denied" : "approved"
+        return try JSONSerialization.data(withJSONObject: ["state": state, "client_id": "test-agent"])
+      case "status":
+        // Connexion jamais confirmée si `PARCOURSES_TEST_PAIRING_LOST` est posée (#335).
+        let isLost = ProcessInfo.processInfo.environment["PARCOURSES_TEST_PAIRING_LOST"] != nil
+        return try JSONSerialization.data(withJSONObject: isLost ? ["error": "not_found"] : ["state": "delivered"])
       default:
         return try JSONSerialization.data(withJSONObject: ["ok": true])
       }
@@ -304,6 +313,8 @@
       // `timers-changed` : un proche a changé les parts et la deuxième étape pendant la cuisson (#229).
       let changed = variant == "timers-changed"
       let timed = variant == "timers" || changed
+      // `timers-short` : 15 et 40 secondes, pour voir sonner une alarme (#308).
+      let short = variant == "timers-short"
       let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
       let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
       var snapshot: [String: Any] = [
@@ -314,7 +325,7 @@
             "date": Date.now.formatted(day), "position": 0,
             "servings": changed ? 4 : 2, "ready": false,
             "shopping_outdated": false, "revision": changed ? 2 : 1,
-            "recipe": Self.spaghetti(timed: timed, changed: changed),
+            "recipe": Self.spaghetti(timed: timed, changed: changed, short: short),
           ].merging(favoriteRecipe == nil ? [:] : ["favorite_id": Self.menusFavoriteId]) { $1 },
           [
             "id": Self.menusTomorrowEntryId.uuidString, "calendar_id": Self.menusCalendarId.uuidString,
@@ -397,7 +408,7 @@
 
     /// « Spaghetti bolognaise » : 3 ingrédients, 3 étapes, 35 min ; minutées avec `timers`, changées avec
     /// `timers-changed` (#229).
-    private static func spaghetti(timed: Bool, changed: Bool) -> [String: Any] {
+    private static func spaghetti(timed: Bool, changed: Bool, short: Bool = false) -> [String: Any] {
       [
         "name": "Spaghetti bolognaise", "prepTime": "PT15M", "cookTime": "PT20M",
         "recipeIngredient": [
@@ -406,8 +417,15 @@
           ["name": "Spaghetti", "value": 200, "unitCode": "GRM"],
         ],
         "recipeInstructions": [
-          ["text": timed ? "Faire dorer le bœuf haché 45 min." : "Faire dorer le bœuf haché."],
-          ["text": timed ? "Laisser mijoter \(changed ? 12 : 10) min." : "Ajouter les tomates et laisser mijoter."],
+          [
+            "text": short
+              ? "Faire dorer 15 s." : timed ? "Faire dorer le bœuf haché 45 min." : "Faire dorer le bœuf haché."
+          ],
+          [
+            "text": short
+              ? "Laisser mijoter 40 s."
+              : timed ? "Laisser mijoter \(changed ? 12 : 10) min." : "Ajouter les tomates et laisser mijoter."
+          ],
           ["text": "Cuire les spaghetti et servir."],
         ],
       ]

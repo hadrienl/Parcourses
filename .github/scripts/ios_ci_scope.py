@@ -252,6 +252,7 @@ ESSENTIAL = (
     "ParcoursesUITests/AccountScreenUITests/testSignOutFromAccount",
     "ParcoursesUITests/MenusUITests/testWeekNavigationAndCookedBadge",
     "ParcoursesUITests/MenusUITests/testRecipeBook",
+    "ParcoursesUITests/AgentBrowserUITests/testTheAgentPageFinishesAfterApproval",
     "ParcoursesUITests/RecipeChecklistUITests/testStepBarFinishAndUpNext",
 )
 

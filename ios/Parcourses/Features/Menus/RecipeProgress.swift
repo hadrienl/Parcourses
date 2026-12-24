@@ -73,16 +73,19 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
   private let defaults: UserDefaults
   private let now: () -> Date
   private let notifications: any RecipeStepNotifying
+  private let widget: RecipeTimersPublisher?
 
   init(
     accountId: UUID, defaults: UserDefaults = .standard, now: @escaping () -> Date = { .now },
-    notifications: any RecipeStepNotifying = RecipeStepNotifications.shared
+    notifications: any RecipeStepNotifying = RecipeTimerAlarms.shared, widget: RecipeTimersPublisher? = nil
   ) {
     key = Self.key(accountId: accountId)
     self.accountId = accountId
     self.defaults = defaults
     self.now = now
     self.notifications = notifications
+    // Coches d'un test ou d'un aperçu : hors du widget de l'appareil.
+    self.widget = widget ?? (defaults === UserDefaults.standard ? .shared : nil)
   }
 
   static func key(accountId: UUID) -> String { "menus.progress.\(accountId)" }
@@ -192,26 +195,46 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
         .sorted { $0.key < $1.key }
         .map { index, timer in
           RecipeStoppedTimer(
-            id: timer.id, recipe: timer.title, stepNumber: index + 1, removed: !entryIds.contains(id))
+            id: timer.id, recipe: timer.title, stepNumber: index + 1, removed: !entryIds.contains(id),
+            // Origine gardée avec les coches, la copie déjà partie. Minuteur sans calendrier (version antérieure) : la
+            // révision en décide, comme sur Android.
+            favorite: timer.calendarId.map { $0 == MenuFavorite.noCalendar }
+              ?? (progress.revision == MenuFavorite.revision))
         }
     }
   }
 
   func cancelAllTimers() {
     for progress in load().values { cancelTimers(in: progress) }
+    widget?.publish([])
   }
 
-  /// Les notifications sont refusées pour l'app : un minuteur en cours ne sonnera pas.
-  /// Rend « notifications refusées » ; sinon reprogramme les minuteurs en cours. L'accord a pu être donné dans les
+  /// Rend la façon dont un minuteur se fera entendre (#308) ; `off`, ni alarme ni notification : il ne sonnera pas. Sinon
+  /// reprogramme les minuteurs en cours. L'accord a pu être donné dans les
   /// réglages, recette fermée ou app arrêtée : rien n'en garde la trace. Même identifiant, donc jamais de doublon.
-  func refreshAlerts() async -> Bool {
-    guard await !notifications.alertsOff() else { return true }
-    rearmFuture()
-    return false
+  func refreshAlerts() async -> RecipeAlertState {
+    let state = await notifications.alertState()
+    if state != .off { rearmFuture() }
+    return state
+  }
+
+  /// « Arrêter le minuteur » depuis son décompte (#308) : l'étape reste cochée, sans minuteur.
+  func stopTimer(_ id: UUID) {
+    var all = load()
+    for (entryId, progress) in all {
+      guard let index = progress.stepTimers?.first(where: { $0.value.id == id })?.key else { continue }
+      all[entryId]?.stepTimers?[index] = nil
+      if all[entryId]?.stepTimers?.isEmpty == true { all[entryId]?.stepTimers = nil }
+      save(all)
+    }
+    notifications.cancel([id])
   }
 
   func rearmFuture() {
-    for progress in load().values { rearm(progress) }
+    let all = load()
+    for progress in all.values { rearm(progress) }
+    // Minuteur lancé avant l'arrivée du widget : son résumé n'est pas encore écrit.
+    widget?.publish(summaries(all))
   }
 
   /// Programme de nouveau les minuteurs en cours, pour la révision de `progress`. Même identifiant : l'alerte est
@@ -231,6 +254,22 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
       accountId: accountId, calendarId: isCopy ? nil : timer.calendarId, entryId: isCopy ? nil : progress.entryId,
       favoriteId: isCopy || timer.calendarId == nil ? progress.entryId : nil, revision: progress.revision,
       source: RecipeDestination.stepTimer, stepIndex: index)
+  }
+
+  /// Minuteurs à montrer dans le widget (#308) ; ceux finis depuis longtemps restent dans les coches, pas ici.
+  private func summaries(_ all: [UUID: RecipeProgress]) -> [RecipeTimerSummary] {
+    let limit = now().addingTimeInterval(-RecipeTimersSnapshot.finishedFor)
+    return all.values.flatMap { progress in
+      (progress.stepTimers ?? [:]).filter { $0.value.endsAt > limit }.map { index, timer in
+        // À la seconde, comme les coches relues : sinon le premier passage par le disque changerait le résumé.
+        let endsAt = Date(timeIntervalSince1970: timer.endsAt.timeIntervalSince1970.rounded(.down))
+        return RecipeTimerSummary(
+          id: timer.id, recipe: timer.title, stepNumber: index + 1, step: timer.step,
+          startedAt: endsAt.addingTimeInterval(-Double(timer.durationSeconds)), endsAt: endsAt,
+          destination: destination(of: timer, at: index, in: progress).json)
+      }
+    }
+    .sorted { $0.id.uuidString < $1.id.uuidString }
   }
 
   /// Annule les minuteurs absents de `keeping` et les rend.
@@ -260,6 +299,7 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
   }
 
   private func save(_ all: [UUID: RecipeProgress]) {
+    widget?.publish(summaries(all))
     guard !all.isEmpty else {
       defaults.removeObject(forKey: key)
       return

@@ -51,7 +51,7 @@ import UserNotifications
         let content = UNMutableNotificationContent()
         content.title = reminder.title
         content.body = reminder.notice.body
-        content.sound = .default
+        content.sound = TestSound.isMuted ? nil : .default
         content.threadIdentifier = "recipe-start"
         guard let components = components(reminder.fireAt) else { continue }
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
@@ -96,7 +96,7 @@ import UserNotifications
     allow: Bool, defaults: UserDefaults = .standard, center: UNUserNotificationCenter = .current()
   ) async {
     defaults.set(true, forKey: askedKey)
-    if allow { _ = try? await center.requestAuthorization(options: [.alert, .sound]) }
+    if allow { _ = try? await center.requestAuthorization(options: TestSound.alertOptions) }
   }
 
   /// `YYYY-MM-DDTHH:MM` en composantes de date locale, grégoriennes quel que soit le calendrier de l'appareil.

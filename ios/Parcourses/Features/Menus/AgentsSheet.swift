@@ -118,7 +118,7 @@ struct AgentConnectDetail: View {
       Section {
         Button("Ajouter à Claude") { showsClaudeBrowser = true }.bold().accessibilityIdentifier("agentsClaudeOpen")
           .sheet(isPresented: $showsClaudeBrowser) {
-            AgentBrowser(url: url).ignoresSafeArea()
+            AgentBrowserSheet(url: AgentBrowserSheet.address(url), menus: model)
           }
         ShareLink("Envoyer le lien vers mon ordinateur", item: url)
         tokenLink("Utiliser un jeton à la place")
@@ -193,6 +193,40 @@ struct AgentConnectDetail: View {
     if copied == done {
       Label(done, systemImage: "checkmark").foregroundStyle(.secondary).accessibilityIdentifier("agentsCopied")
     }
+  }
+}
+
+/// Navigateur intégré, avec l'approbation de la connexion par-dessus (#335) : la page de l'agent reste ouverte dessous,
+/// vient chercher son retour et termine seule. Ne dépend pas de l'écran qui l'ouvre.
+struct AgentBrowserSheet: View {
+  let url: URL
+  let menus: MenusModel
+  @Environment(PairingCenter.self) private var pairing: PairingCenter?
+
+  var body: some View {
+    AgentBrowser(url: url).ignoresSafeArea()
+      .onAppear { pairing?.browserOpened() }
+      .onDisappear { pairing?.browserClosed() }
+      .sheet(isPresented: isPairing) {
+        if let pairing, let secret = pairing.secret {
+          PairingSheet(secret: secret, menus: menus, switchAccount: nil, close: { pairing.clear() })
+            .onAppear { pairing.shownOverBrowser() }
+        }
+      }
+  }
+
+  private var isPairing: Binding<Bool> {
+    Binding(
+      get: { pairing?.isPresented == true && pairing?.isBrowserOpen == true },
+      set: { if !$0, pairing?.isPresented == true { pairing?.clear() } })
+  }
+
+  /// Tests UI : page locale à la place de claude.ai (Debug seulement).
+  static func address(_ url: URL) -> URL {
+    #if DEBUG
+      if let page = ProcessInfo.processInfo.environment["PARCOURSES_TEST_AGENT_PAGE"].flatMap(URL.init) { return page }
+    #endif
+    return url
   }
 }
 

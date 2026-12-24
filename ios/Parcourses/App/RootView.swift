@@ -22,6 +22,7 @@ struct RootView: View {
   @State private var isStarting = false
   /// Notification de recette touchée (#235), en attente d'être ouverte.
   @State private var notifications = RecipeNotificationRouter.shared
+  @State private var timersWidget = RecipeTimersWidgetRouter.shared
   @State private var notifiedRecipeUnavailable = false
   /// Ce qu'en dit l'alerte : recette disparue, ou pas encore chargée.
   @State private var notifiedRecipeFailure = RecipeDestinationOutcome.unavailable
@@ -52,17 +53,12 @@ struct RootView: View {
       // Connexion d'agent ouverte par un lien (#158, lot 2) ; fermée, la demande est abandonnée.
       .sheet(isPresented: presentedPairing) {
         if let pairing, let secret = pairing.secret {
-          NavigationStack {
-            PairingView(
-              secret: secret, menus: menus,
-              switchAccount: {
-                pairing.keep(secret)
-                navigation.select(.account)
-              }, close: { pairing.clear() }
-            )
-            .id(secret)
-            .toolbar { Button("Fermer") { pairing.clear() } }
-          }
+          PairingSheet(
+            secret: secret, menus: menus,
+            switchAccount: {
+              pairing.keep(secret)
+              navigation.select(.account)
+            }, close: { pairing.clear() })
         }
       }
       .onChange(of: account?.email) { pairing?.accountChanged() }
@@ -99,6 +95,17 @@ struct RootView: View {
         session = await environment.resumeShopping()
         environment.endOrphanActivities(keeping: session?.visitId)
         isStarting = false
+      }
+      // Widget des minuteurs, vide (#308) : l'onglet Menus. Pendant les courses, l'app s'ouvre où elle en était.
+      .onChange(of: timersWidget.opensMenus && !isStarting, initial: true) { _, opens in
+        guard opens else { return }
+        timersWidget.opensMenus = false
+        guard session == nil else { return }
+        Task {
+          // Une feuille cacherait Menus : fermée d'abord, sauf si elle doit rester (saisie, alerte).
+          if !PresentedSheets.areLocked(overShopping: false) { await PresentedSheets.close(overShopping: false) }
+          navigation.openWeek()
+        }
       }
       // Notification de recette touchée (#235) : ouverte une fois les menus relus, à froid comme à chaud. Pendant les
       // courses, elle s'ouvre par-dessus, sans les arrêter.
@@ -245,6 +252,8 @@ struct RootView: View {
       // Les écrans déjà ouverts relisent coches, ajouts et retraits.
       NotificationCenter.default.post(name: .syncDidChangeData, object: nil)
     }
+    // Minuteur qui sonne pendant les courses (#308).
+    .modifier(RingingTimersBanner())
     .recipeSheet(menus, $navigation.shoppingRecipe, onDismiss: {}) {
       RecipeDetail(
         entry: $0, mode: .cooking, store: menus.progressStore, backTitle: "Retour aux courses",
@@ -298,10 +307,16 @@ struct RootView: View {
       set: { if !navigation.blocksTabChanges { sharing?.openedLink = $0 } })
   }
 
+  /// Navigateur intégré ouvert : c'est lui qui présente l'approbation (`AgentBrowserSheet`, #335).
   private var presentedPairing: Binding<Bool> {
     Binding(
-      get: { pairing?.isPresented == true && !navigation.blocksTabChanges },
-      set: { if !$0, !navigation.blocksTabChanges, pairing?.isPresented == true { pairing?.clear() } })
+      get: { pairing?.isPresented == true && pairing?.isBrowserOpen == false && !navigation.blocksTabChanges },
+      set: {
+        guard !$0, let pairing, pairing.isPresented, !pairing.isBrowserOpen, !navigation.blocksTabChanges else {
+          return
+        }
+        pairing.clear()
+      })
   }
 
   private var tabs: some View {

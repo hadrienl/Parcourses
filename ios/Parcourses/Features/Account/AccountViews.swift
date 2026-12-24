@@ -27,6 +27,7 @@ private struct AccountPromptsPresentation: ViewModifier {
     content
       .sheet(item: $prompts.signIn) { link in
         AccountSignInView(link: link) { Task { await account?.linkDidFinish() } }
+          .modifier(RingingTimersBanner())
       }
       .alert("Se déconnecter ?", isPresented: $prompts.confirmsSignOut) {
         Button("Se déconnecter", role: .destructive) { Task { await account?.signOut() } }

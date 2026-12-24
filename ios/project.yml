@@ -76,6 +76,8 @@ targets:
         BGTaskSchedulerPermittedIdentifiers: [app.parcourses.sync]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSSupportsLiveActivities: true
+        # Alarme des minuteurs de recette (#308), AlarmKit (iOS 26 et plus).
+        NSAlarmKitUsageDescription: "Parcourses fait sonner une alarme à la fin d'un minuteur de recette, même en mode silencieux."
         NSLocationWhenInUseUsageDescription: "Parcourses utilise votre position une seule fois pour trouver le magasin où vous êtes. Elle n'est ni conservée ni envoyée ailleurs que pour cette recherche."
         NSLocationTemporaryUsageDescriptionDictionary:
           StorePicker: "La position précise permet de proposer le magasin où vous êtes. Elle n'est pas conservée."

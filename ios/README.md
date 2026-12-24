@@ -107,7 +107,7 @@ TestFlight, fiche App Store et captures passent par fastlane, depuis `ios/` : `b
 | `app (iOS latest, audits)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : les audits d'accessibilité hors recettes, animations coupées (#188) |
 | `app (iOS latest, recettes)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : `RecipeFromListUITests`, `MenusUITests` et les audits `testAuditRecipe…`, cités un par un dans `ios.yml` (pas une règle par préfixe : un nouvel audit va dans `audits`), animations coupées (#188) |
 | `app (iOS latest, parcours)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : tous les autres tests, animations coupées (#188) |
-| `app (iOS 18, essentiel)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6, téléchargé par le job ; PR seulement : tests unitaires, lancement, connexion, courses, partage, un parcours menus et recettes (liste `tests_pr` dans `ios.yml`) |
+| `app (iOS 18, essentiel)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6, téléchargé par le job ; PR seulement : tests unitaires, lancement, connexion, courses, partage, un parcours menus et recettes, approbation d’un agent (liste `tests_pr` dans `ios.yml`) |
 | `app (iOS 18, parcours)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6 ; hors PR : tous les tests sauf les audits d'accessibilité |
 | `app (iOS 18, audits)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6 ; hors PR : audits d'accessibilité |
 
