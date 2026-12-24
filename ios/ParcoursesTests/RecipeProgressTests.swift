@@ -214,6 +214,28 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     #expect(defaults.data(forKey: RecipeProgressStore.key(accountId: account)) == nil)
   }
 
+  /// Copie retirée des favoris pendant son minuteur (#325) : le message parle des favoris, pas du menu.
+  @Test func aTimerOfARemovedFavoriteNamesTheFavorites() throws {
+    let recipe = MenuRecipe(
+      name: "Gâteau", recipeIngredient: [], recipeInstructions: [MenuStep(text: "Enfourner 45 min.")])
+    let copy = MenuFavorite(id: UUID(), recipe: recipe, servings: 2, createdAt: "2026-12-20T10:00:00+00:00")
+    // Plat du calendrier dont la recette est aussi en favori : il reste « au menu ».
+    let dish = MenuEntry(
+      id: UUID(), calendarId: UUID(), date: "2026-12-24", position: 0, servings: 2, recipe: recipe, ready: false,
+      shoppingOutdated: false, revision: 1, favoriteId: copy.id)
+    // Un magasin neuf à chaque fois, comme après une relance de l'app.
+    let sink = StepNotificationSpy()
+    let relaunched = { RecipeProgressStore(accountId: self.account, defaults: self.defaults, notifications: sink) }
+    relaunched().toggleStep(0, in: copy.menuEntry)
+    relaunched().toggleStep(0, in: dish)
+
+    #expect(
+      relaunched().prune(keeping: [dish.id]).map(\.message) == [
+        "Gâteau, étape 1 : cette recette n’est plus dans vos favoris."
+      ])
+    #expect(relaunched().prune(keeping: []).map(\.message) == ["Gâteau, étape 1 : ce plat n’est plus au menu."])
+  }
+
   /// Recette ouverte avant tout nettoyage : même règle que `prune`.
   @Test func openingAModifiedMealKeepsOnlyTheTimersOfUnchangedSteps() throws {
     let sink = StepNotificationSpy()

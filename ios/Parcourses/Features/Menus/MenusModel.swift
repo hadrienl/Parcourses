@@ -105,8 +105,11 @@ nonisolated struct MenuFavorite: Codable, Identifiable, Equatable {
   var menuEntry: MenuEntry {
     MenuEntry(
       id: id, calendarId: Self.noCalendar, date: String(createdAt.prefix(10)), position: 0, servings: servings,
-      recipe: recipe, ready: false, shoppingOutdated: false, revision: 0, favoriteId: id)
+      recipe: recipe, ready: false, shoppingOutdated: false, revision: Self.revision, favoriteId: id)
   }
+
+  /// Révision d'une copie, immuable ; un plat du calendrier commence à 1.
+  static let revision = 0
 
   /// Calendrier d'un favori ouvert en cuisine : aucun.
   static let noCalendar = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
