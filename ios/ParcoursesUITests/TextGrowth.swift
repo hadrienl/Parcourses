@@ -4,15 +4,22 @@ import XCTest
 /// Écrans de compte dont l'audit à chaud ne peut pas mesurer tous les textes : longs, ils sortent de l'écran quand
 /// l'audit agrandit le texte, et leur liste recrée les cellules.
 nonisolated enum AccountTextScreen: Hashable {
-  case account, aboutEmail, aboutAnonymous
+  /// `accountBlocked` : Compte avec le bandeau « Changement de compte inachevé » (#129).
+  case account, accountBlocked, aboutEmail, aboutAnonymous
+
+  var isAccount: Bool { self == .account || self == .accountBlocked }
 
   /// Liste de l'écran : celles des autres onglets, et Compte sous À propos, restent dans l'arbre d'accessibilité.
-  var list: String { self == .account ? "accountContent" : "aboutContent" }
+  var list: String { isAccount ? "accountContent" : "aboutContent" }
 
   /// Textes qui doivent avoir été mesurés, partie de la clé « identifiant|libellé » : un texte propre à l'écran, et le
   /// dernier de la liste, qui prouve qu'elle a été parcourue jusqu'au bout.
   var required: [String] {
-    self == .account ? ["|Adresse e-mail", "|À propos"] : ["aboutPrivacyDetails|", "|Version"]
+    switch self {
+    case .account: ["|Adresse e-mail", "|À propos"]
+    case .accountBlocked: ["Changement de compte inachevé", "|À propos"]
+    case .aboutEmail, .aboutAnonymous: ["aboutPrivacyDetails|", "|Version"]
+    }
   }
 }
 
@@ -66,10 +73,14 @@ nonisolated struct TextGrowth {
         continue
       }
       let growth = after.size.width * after.size.height / (before.size.width * before.size.height)
-      if growth < Self.minimumGrowth {
+      let needed = Self.minimumHeight(after, row: row)
+      // Bouton sur toute la ligne (« Réessayer ») : sa largeur ne change pas et sa hauteur minimale cache le texte par
+      // défaut. Il a grandi s'il était trop bas pour le texte en AX5 et ne l'est plus : à taille fixe, il n'aurait pas
+      // bougé.
+      let outgrewItsRow = before.size.height < needed && after.size.height >= needed
+      if growth < Self.minimumGrowth, !outgrewItsRow {
         failures.append("« \(after.label) » : ne grandit pas, surface × \(String(format: "%.2f", growth))")
       }
-      let needed = Self.minimumHeight(after, row: row)
       heights.append(
         "\(after.label.prefix(24)) \(Int(after.size.height))/\(Int(needed)) ×\(String(format: "%.1f", growth))")
       if after.size.height < needed {
@@ -114,9 +125,11 @@ nonisolated struct TextGrowth {
     return (needed - min(needed * 0.1, height("A", style(text.label), width: width) / 2)).rounded(.down)
   }
 
-  private static func height(_ text: String, _ style: UIFont.TextStyle, width: CGFloat) -> CGFloat {
+  /// Hauteur de ce texte entier en AX5, à cette largeur.
+  static func height(_ text: String, _ style: UIFont.TextStyle, bold: Bool = false, width: CGFloat) -> CGFloat {
     let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
-    let font = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
+    let regular = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
+    let font = bold ? UIFont.systemFont(ofSize: regular.pointSize, weight: .bold) : regular
     let fits = { (word: Substring) in String(word).size(withAttributes: [.font: font]).width <= width }
     // Comme à l'écran : seul un mot plus long qu'une ligne est coupé, par un trait d'union (« CARTOGRA- PHIQUES »).
     let words = text.split(separator: " ").flatMap { word in
@@ -136,6 +149,22 @@ nonisolated struct TextGrowth {
 }
 
 extension ParcoursesUITestCase {
+  /// Changement de compte interrompu au lancement, et toutes les purges en échec (#129).
+  static let blockedSwitch = [
+    "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_PENDING_SWITCH": "1", "PARCOURSES_TEST_PURGE_FAILURES": "10",
+  ]
+
+  /// Onglet Compte avec son bandeau « Changement de compte inachevé », app lancée avec `blockedSwitch`.
+  @MainActor
+  func openBlockedAccount(_ app: XCUIApplication) {
+    XCTAssertTrue(tabButton("Compte", in: app).waitForExistence(timeout: 15))
+    // Rejeu du changement de compte en échec au lancement, puis à deux retours au premier plan : seuil atteint.
+    Thread.sleep(forTimeInterval: 2)
+    for _ in 0..<2 { returnToForeground(app) }
+    openAccount(app)
+    XCTAssertTrue(app.descendants(matching: .any)["switchBlocked"].waitForExistence(timeout: 15))
+  }
+
   /// Mesure directe des textes d'un écran de compte, sans l'audit et sans changement de taille à chaud : l'app est
   /// lancée à chaque taille, et chaque texte est amené à l'écran.
   @MainActor
@@ -143,9 +172,10 @@ extension ParcoursesUITestCase {
     let measures = ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"].map { size in
       let app = launch(
         reset: true, launchArguments: ["-UIPreferredContentSizeCategoryName", size],
-        settings: screen == .aboutAnonymous ? [:] : ["PARCOURSES_TEST_SHARING": "owner"])
-      openTab("Compte", in: app)
-      if screen != .account { openAbout(app) }
+        settings: screen == .aboutAnonymous
+          ? [:] : screen == .accountBlocked ? Self.blockedSwitch : ["PARCOURSES_TEST_SHARING": "owner"])
+      if screen == .accountBlocked { openBlockedAccount(app) } else { openTab("Compte", in: app) }
+      if !screen.isAccount { openAbout(app) }
       // L'écran poussé finit d'arriver : ses cadres bougent sinon.
       Thread.sleep(forTimeInterval: 1)
       return measureTexts(in: app, list: screen.list)

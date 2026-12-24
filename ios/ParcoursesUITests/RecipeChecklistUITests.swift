@@ -32,7 +32,11 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     // En AX5, le repas est sous le pli de l'écran Menus.
     reveal(meal, in: app, betweenBars: true)
     meal.tap()
-    XCTAssertTrue(app.switches["recipe.ingredient.0"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.descendants(matching: .any)["recipeDetail"].waitForExistence(timeout: 10))
+    // En AX5 sur un petit écran, l'en-tête remplit la feuille : la liste ne crée la première ligne qu'en défilant.
+    let first = app.switches["recipe.ingredient.0"]
+    if !first.waitForExistence(timeout: 5) { app.swipeUp(velocity: .slow) }
+    XCTAssertTrue(first.waitForExistence(timeout: 10))
   }
 
   @MainActor
@@ -436,7 +440,7 @@ private struct MarchePalette {
 }
 
 /// Pixels d'une capture, en RVB 8 bits sRGB, lus par coordonnées en points.
-private struct Pixels {
+struct Pixels {
   struct Color: CustomStringConvertible {
     let red: Int, green: Int, blue: Int
     var description: String { "rgb(\(red), \(green), \(blue))" }

@@ -36,7 +36,8 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
   /// Ferme un menu contextuel ouvert (ou rien, s'il n'y en a pas) par un toucher en haut de l'écran.
   @MainActor
   func dismissMenu(_ app: XCUIApplication) {
-    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+    // Sur le titre, sous la Dynamic Island : plus haut, l'appui s'y perdait sur iPhone 15 et le menu restait ouvert.
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.11)).tap()
     Thread.sleep(forTimeInterval: 1)
   }
 

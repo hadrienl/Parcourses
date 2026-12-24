@@ -1,6 +1,6 @@
 import XCTest
 
-/// Bouton compte de Mes listes et écran Compte (#108), sur le serveur en mémoire de `UITestSharingGateway`. Les
+/// Écran Compte (#108), ouvert par son onglet (#212), sur le serveur en mémoire de `UITestSharingGateway`. Les
 /// captures (`compte-…`) servent à la PR (`xcrun xcresulttool export attachments`).
 nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
   @MainActor
@@ -29,19 +29,11 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", label)).firstMatch
   }
 
-  @MainActor
-  private func openAccount(_ app: XCUIApplication) {
-    let account = app.buttons["account"]
-    XCTAssertTrue(account.waitForExistence(timeout: 15))
-    account.tap()
-    XCTAssertTrue(app.navigationBars["Compte"].waitForExistence(timeout: 15))
-  }
-
   // MARK: - Compte e-mail
 
-  /// La pastille reste une fois connecté, porte le prénom dans son libellé lu, et ouvre l'écran Compte.
+  /// L'onglet Compte porte l'adresse, le prénom, la déconnexion et la suppression.
   @MainActor
-  func testSignedInButtonOpensAccount() {
+  func testAccountTabShowsEmailAccount() {
     runAccount(dark: false, largeText: false)
   }
 
@@ -60,20 +52,15 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     let app = launch("owner", dark: dark, largeText: largeText)
     let name = (dark ? "-sombre" : "-clair") + (largeText ? "-texte-agrandi" : "")
     waitForLists(app)
-    let account = app.buttons["account"]
-    XCTAssertTrue(account.waitForExistence(timeout: 15))
-    // Le prénom est relu sur le serveur après le lancement.
-    let named = NSPredicate(format: "label == %@", "Compte, Hadrien")
-    expectation(for: named, evaluatedWith: account)
-    waitForExpectations(timeout: 15)
-    XCTAssertFalse(app.buttons["signIn"].exists)
     capture(app, "compte-1-mes-listes\(name)")
 
     openAccount(app)
     let email = app.descendants(matching: .any)["accountEmail"]
     XCTAssertTrue(email.waitForExistence(timeout: 10))
     XCTAssertTrue(email.label.contains("hadrien@exemple.fr"), email.label)
-    XCTAssertTrue(app.buttons["accountName"].label.contains("Hadrien"), app.buttons["accountName"].label)
+    // Le prénom est relu sur le serveur après le lancement.
+    expectation(for: NSPredicate(format: "label CONTAINS %@", "Hadrien"), evaluatedWith: app.buttons["accountName"])
+    waitForExpectations(timeout: 15)
     XCTAssertTrue(app.buttons["signOut"].exists)
     capture(app, "compte-2-ecran\(name)")
     let delete = app.buttons["deleteMyData"]
@@ -90,8 +77,6 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     XCTAssertTrue(message.exists)
     confirmation.buttons.matching(identifier: "cancelDeletion").firstMatch.tap()
     XCTAssertTrue(confirmation.waitForNonExistence(timeout: 10))
-    app.buttons["closeAccount"].tap()
-    XCTAssertTrue(app.navigationBars["Compte"].waitForNonExistence(timeout: 10))
 
     // À propos ne dit plus rien du compte, ni de la suppression : elle est dans Compte.
     openAbout(app)
@@ -111,7 +96,7 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     }
   }
 
-  /// Prénom modifié depuis l'écran Compte : la pastille et son libellé suivent.
+  /// Prénom modifié depuis l'écran Compte : il y est encore après un passage par un autre onglet.
   @MainActor
   func testEditNameFromAccount() {
     let app = launch("owner")
@@ -138,13 +123,13 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     let updated = NSPredicate(format: "label CONTAINS %@", "Élodie")
     expectation(for: updated, evaluatedWith: nameRow)
     waitForExpectations(timeout: 15)
-    app.buttons["closeAccount"].tap()
-    let account = app.buttons["account"]
-    expectation(for: NSPredicate(format: "label == %@", "Compte, Élodie"), evaluatedWith: account)
-    waitForExpectations(timeout: 15)
+    openTab("Listes", in: app)
+    openAccount(app)
+    XCTAssertTrue(nameRow.label.contains("Élodie"), nameRow.label)
   }
 
-  /// « Se déconnecter » depuis l'écran Compte : confirmation, puis l'app repart en compte anonyme avec « Se connecter ».
+  /// « Se déconnecter » depuis l'écran Compte : confirmation, puis l'app repart sur Aujourd'hui, en compte
+  /// anonyme : l'onglet Compte propose « Se connecter ».
   /// La purge elle-même est couverte par les tests unitaires de `AccountSession` ; le faux serveur garde le même
   /// identifiant et redescend ses listes.
   @MainActor
@@ -159,23 +144,23 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     capture(app, "compte-6-se-deconnecter")
     // iOS 27 expose deux fois le bouton de l'alerte (bouton et son contenu) : le premier suffit.
     app.alerts.buttons.matching(identifier: "confirmSignOut").firstMatch.tap()
-    XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 30))
-    XCTAssertFalse(app.buttons["account"].exists)
-    // « Se connecter » existe sous la feuille Compte avant qu'elle ait fini de se fermer (vidéo du run 49448352124,
-    // iOS 18.6 : feuille encore en train de descendre) : on attend la fin de sa fermeture.
-    XCTAssertTrue(app.navigationBars["Compte"].waitForNonExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["newList"].waitForExistence(timeout: 30))
+    XCTAssertFalse(app.navigationBars["Compte"].exists)
     capture(app, "compte-7-apres-deconnexion")
+    openAccount(app)
+    XCTAssertTrue(app.buttons["userSignIn"].waitForExistence(timeout: 15))
+    XCTAssertFalse(app.buttons["signOut"].exists)
   }
 
   // MARK: - Compte anonyme
 
   /// Anonyme : « Se connecter » ouvre la connexion, et la suppression des données reste dans À propos.
   @MainActor
-  func testAnonymousButtonOpensSignInAndAboutKeepsDeletion() {
+  func testAnonymousTabOpensSignInAndAboutKeepsDeletion() {
     let app = launch("anonymous")
-    let signIn = app.buttons["signIn"]
+    openAccount(app)
+    let signIn = app.buttons["userSignIn"]
     XCTAssertTrue(signIn.waitForExistence(timeout: 15))
-    XCTAssertFalse(app.buttons["account"].exists)
     capture(app, "compte-8-anonyme")
 
     openAbout(app)
@@ -185,11 +170,8 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     XCTAssertTrue(delete.exists)
     XCTAssertFalse(app.descendants(matching: .any)["signOut"].exists)
     app.navigationBars.buttons["Compte"].tap()
-    openTab("Aujourd'hui", in: app)
     XCTAssertTrue(app.navigationBars["À propos"].waitForNonExistence(timeout: 10))
 
-    signIn.tap()
-    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 15))
-    XCTAssertFalse(app.navigationBars["Compte"].exists)
+    tap(signIn, until: app.textFields.firstMatch)
   }
 }

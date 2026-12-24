@@ -28,6 +28,9 @@ struct DictationTiming {
   var maximum = Duration.seconds(30)
   /// VoiceOver : sa voix ne doit pas finir dans le micro. L'annonce « À l'écoute » part, puis le micro s'ouvre.
   var voiceOverPause = Duration.milliseconds(1200)
+  /// « Ajouter N articles » prend la place de « Terminé » : un appui parti pour « Terminé » (double appui, ou écoute
+  /// arrêtée seule au même instant) n'ajoute rien avant ce délai.
+  var reviewPause = Duration.milliseconds(700)
   /// Cadence de la surveillance des délais.
   var tick = Duration.milliseconds(100)
 }
@@ -69,6 +72,7 @@ final class DictationModel: Identifiable {
   private let isVoiceOverRunning: () -> Bool
   private var run: Task<Void, Never>?
   private var lastChange = ContinuousClock.now
+  private var reviewStart = ContinuousClock.now
   /// « Terminé » touché avant que le micro soit ouvert : honoré dès que `engine.start` rend la main.
   private var stopRequested = false
   /// Flux du moteur ouvert : `engine.stop()` a quelque chose à arrêter.
@@ -174,9 +178,12 @@ final class DictationModel: Identifiable {
     entries[index].entry = entry
   }
 
-  /// « Ajouter N articles » : les articles relus, et le panneau se ferme.
+  /// « Ajouter N articles » : les articles relus, une seule fois, et le panneau se ferme. Rien si la relecture vient
+  /// d'apparaître (`reviewPause`).
   func confirm() -> [AnalyzedEntry] {
-    guard phase == .review, !entries.isEmpty else { return [] }
+    guard phase == .review, !isClosed, !entries.isEmpty, ContinuousClock.now - reviewStart >= timing.reviewPause else {
+      return []
+    }
     isClosed = true
     return entries.map(\.entry)
   }
@@ -279,6 +286,7 @@ final class DictationModel: Identifiable {
     heard = SpeechEvent.joined(settled, volatile)
     level = 0
     entries = analyze(heard).map { DictatedEntry(entry: $0) }
+    reviewStart = .now
     phase = entries.isEmpty ? .nothingHeard : .review
   }
 }

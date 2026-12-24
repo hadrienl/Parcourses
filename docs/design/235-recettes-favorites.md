@@ -37,16 +37,10 @@ les écarts d'Android sont à la fin. Le contrat serveur est dans `docs/weekly-m
 
 ## Agents
 
-- Création d'un jeton personnel : interrupteur « Lire mes recettes favorites », décoché, envoyé en
-  `read_favorites` à `token_create`.
-- Liste des agents : même interrupteur par agent qui a encore un calendrier, envoyé à `agent_favorites_set`. Le
-  choix s'affiche tout de suite ; en cas d'échec, l'interrupteur revient en arrière avec une alerte. VoiceOver lit le
-  nom de l'agent avec l'interrupteur.
-
-- Approbation d'une connexion (#158, lot 2) : même case, décochée. Cochée, l'accès est enregistré après
-  l'approbation par `agent_favorites_set`, pour le `client_id` rendu par la décision (`oauth-pairing`). Échec, ou
-  identifiant absent : la connexion reste valable et l'écran renvoie à « Agents autorisés ». Laissée décochée pour un
-  agent qui lit déjà les favoris, elle ne retire rien, et le texte de la case le dit.
+Sur iOS comme sur Android, la lecture des favoris ne se choisit pas : tout agent connecté lit les favoris du compte, sans
+les modifier (décision du 22 décembre 2026, #320). iOS a retiré ses interrupteurs ; Android n'en a jamais eu. La création d'un jeton et l'approbation d'une connexion l'annoncent sous les calendriers :
+« Dans tous les cas, l’agent pourra lire toutes vos recettes favorites, sans les modifier. » Les apps déjà installées
+peuvent encore envoyer `read_favorites` ou `agent_favorites_set` : le serveur l'accepte, sans effet.
 
 ## Rappel après une recette
 
@@ -90,7 +84,7 @@ notification portent, sous `destination` :
 3. Autre compte, plat retiré ou accès perdu : onglet Menus, alerte « Recette indisponible ». Recette absente de
    l'appareil et serveur sans réponse : alerte « Recette pas encore chargée », jamais « indisponible ».
 4. La recette visée est déjà ouverte : son onglet est montré, sans la rouvrir. Une autre feuille est ouverte
-   (recette, compte, partage, agents) : elle se ferme d'abord.
+   (recette, partage, agents) : elle se ferme d'abord.
 5. Plat présent : son calendrier devient le calendrier choisi, puis son jour s'ouvre dans Menus, et sa recette
    par-dessus (comme « Cuisiner » depuis l'accueil). Favori présent : onglet Recettes, copie ouverte.
 6. Courses en cours (décision du 21/12/2026) : la recette, ou l'alerte, s'ouvre par-dessus le mode courses, sans

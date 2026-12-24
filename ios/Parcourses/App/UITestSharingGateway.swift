@@ -13,9 +13,13 @@
   ///
   /// `PARCOURSES_TEST_PENDING_SWITCH=1` : changement de compte interrompu (drapeau `account.switch` posé), rejoué au
   /// lancement vers le compte du scénario (#129).
+  ///
+  /// `PARCOURSES_TEST_PENDING_DELETION` : suppression du compte interrompue, reprise au lancement (#248). `offline`,
+  /// abandonnée faute de réseau ; `doubt`, issue impossible à confirmer ; `done`, compte déjà supprimé du serveur.
   actor UITestSharingGateway: RemoteGateway {
     static let variable = "PARCOURSES_TEST_SHARING"
     static let pendingSwitchVariable = "PARCOURSES_TEST_PENDING_SWITCH"
+    static let pendingDeletionVariable = "PARCOURSES_TEST_PENDING_DELETION"
 
     nonisolated enum Scenario: String {
       case owner, viewer, invitation, anonymous, demo
@@ -40,7 +44,7 @@
     private var signedOut = false
     private var agentTokenCreated = false
     /// `PARCOURSES_TEST_FAVORITES_FAILURE` (#235) : `limit`, ajout refusé, 200 favoris ; `network`, ajout sans réseau ;
-    /// `reread`, écriture réussie puis plus aucune relecture (favoris comme agents).
+    /// `reread`, écriture réussie puis plus aucune relecture.
     static let favoritesFailureVariable = "PARCOURSES_TEST_FAVORITES_FAILURE"
     private let favoritesFailure = ProcessInfo.processInfo.environment[favoritesFailureVariable]
     private var rereadFails = false
@@ -54,6 +58,8 @@
       ProcessInfo.processInfo.environment["PARCOURSES_TEST_FAVORITES"] == nil
       ? nil : UITestSharingGateway.spaghetti(timed: false, changed: false)
     static let menusFavoriteId = "99999999-9999-4999-8999-999999999999"
+    /// Prénom modifié depuis l'écran Compte : relu à chaque retour sur l'onglet, comme sur le vrai serveur.
+    private var editedName: String?
 
     /// `nil` hors scénario de partage.
     static func fromEnvironment() -> UITestSharingGateway? {
@@ -85,7 +91,17 @@
           defaults.removeObject(forKey: key)
         }
       }
-      return UITestSharingGateway(scenario: scenario)
+      let gateway = UITestSharingGateway(scenario: scenario)
+      let deletionFlags = UserDefaultsAccountDeletionFlagStore()
+      if let deletion = ProcessInfo.processInfo.environment[pendingDeletionVariable] {
+        deletionFlags.save(
+          AccountDeletionFlag(
+            accountId: gateway.me, phase: deletion == "done" ? .serverDeleted : .requested,
+            rpcAttempted: deletion == "doubt", accountKind: .email))
+      } else {
+        deletionFlags.clear()
+      }
+      return gateway
     }
 
     init(scenario: Scenario) {
@@ -156,7 +172,9 @@
     }
 
     private func names() -> [UUID: String] {
-      [Self.hadrien: "Hadrien", Self.lea: "Léa", Self.tom: "Tom"]
+      var names = [Self.hadrien: "Hadrien", Self.lea: "Léa", Self.tom: "Tom"]
+      if let editedName { names[me] = editedName }
+      return names
     }
 
     // MARK: - Session
@@ -224,27 +242,6 @@
       let variant =
         IllustratedDemoSwitch.isActive ? "illustrated" : ProcessInfo.processInfo.environment[Self.menusVariable]
       if rereadFails, action == "snapshot" || action == "agent_grants" { throw RemoteError.network }
-      // Agent déjà connecté à un calendrier (#235), pour l'interrupteur de lecture des favoris.
-      if favoritesFailure == "reread", action == "agent_grants" {
-        return try JSONSerialization.data(withJSONObject: [
-          "grants": [
-            [
-              "client_id": "test-agent", "client_name": "Claude", "kind": "oauth",
-              "calendar_id": Self.menusCalendarId.uuidString, "read_favorites": false,
-            ]
-          ]
-        ])
-      }
-      if favoritesFailure == nil, action == "agent_favorites_set" {
-        let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
-        guard args?["client_id"] as? String == "test-agent" else { throw RemoteError.unexpected }
-        return try JSONSerialization.data(withJSONObject: ["client_id": "test-agent", "read_favorites": true])
-      }
-      if favoritesFailure == "network", action == "agent_favorites_set" { throw RemoteError.network }
-      if favoritesFailure == "reread", action == "agent_favorites_set" {
-        rereadFails = true
-        return try JSONSerialization.data(withJSONObject: ["ok": true])
-      }
       // Aucun agent connecté : la feuille « Agents autorisés » l'affiche.
       if variant != nil, action == "agent_grants" {
         let grants =
@@ -263,7 +260,7 @@
       }
       if variant == "token", action == "token_create" {
         let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
-        guard args?["days"] as? Int == 90, args?["read_favorites"] as? Bool == false,
+        guard args?["days"] as? Int == 90, args?["read_favorites"] == nil,
           let calendars = args?["calendars"] as? [[String: Any]], calendars.count == 1,
           calendars[0]["writable"] as? Bool == false
         else { throw RemoteError.unexpected }
@@ -507,7 +504,10 @@
     func deleteAccount() async throws { throw RemoteError.notSent }
     func signOutLocally() async throws {}
     func localSessionAccountId() async throws -> UUID? { me }
-    func confirmAccountDeleted() async throws -> Bool { false }
+    func confirmAccountDeleted() async throws -> Bool {
+      if ProcessInfo.processInfo.environment[Self.pendingDeletionVariable] == "doubt" { throw RemoteError.network }
+      return false
+    }
 
     // MARK: - Listes et articles
 
@@ -629,7 +629,7 @@
       throw RemoteError.network
     }
     func displayName() async throws -> String? { scenario == .anonymous || signedOut ? nil : names()[me] }
-    func setDisplayName(_ name: String) async throws {}
+    func setDisplayName(_ name: String) async throws { editedName = name }
     func signOut() async throws { signedOut = true }
     func deleteAccount(accessToken: String) async throws {}
 

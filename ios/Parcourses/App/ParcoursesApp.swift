@@ -77,6 +77,15 @@ struct ParcoursesApp: App {
       switch app.environment {
       case .success(let environment):
         content(environment, app: app)
+          // Lien d'invitation par le schéma de l'app (#87 §5) ou lien universel (lot 87.7) : la racine présente la carte.
+          // Reçu au-dessus de la racine : pendant la reprise d'une suppression, elle n'est pas là, et le lien l'attend
+          // dans `SharingCenter` (#248).
+          .onOpenURL { url in
+            if !pairing.open(url: url) { _ = app.sharing?.open(url: url) }
+          }
+          .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+            if !pairing.open(userActivity: activity) { _ = app.sharing?.open(userActivity: activity) }
+          }
           // Teinte de l'app : l'accent du ticket (8:1 sur le papier en clair), avec sa variante Contraste augmenté.
           // Posée à la racine pour que les feuilles et le plein écran en héritent ; l'asset AccentColor (mêmes
           // valeurs, sans la variante Contraste augmenté) sert aux contrôles système hors de cette hiérarchie (alertes).
@@ -102,13 +111,6 @@ struct ParcoursesApp: App {
         .environment(app.sharing)
         .environment(pairing)
         .environment(dictation)
-        // Lien d'invitation par le schéma de l'app (#87 §5) ou lien universel (lot 87.7) : la racine présente la carte.
-        .onOpenURL { url in
-          if !pairing.open(url: url) { _ = app.sharing?.open(url: url) }
-        }
-        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-          if !pairing.open(userActivity: activity) { _ = app.sharing?.open(userActivity: activity) }
-        }
         .task {
           // Scène déjà active au premier affichage : le canal temps réel peut s'ouvrir. Connectée en arrière-plan, il
           // attend le passage à `.active`.

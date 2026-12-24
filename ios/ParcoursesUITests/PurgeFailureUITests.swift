@@ -16,13 +16,6 @@ nonisolated final class PurgeFailureUITests: ParcoursesUITestCase {
     return launch(reset: true, settings: settings)
   }
 
-  @MainActor
-  private func openAccount(_ app: XCUIApplication) {
-    let account = app.buttons["account"]
-    XCTAssertTrue(account.waitForExistence(timeout: 15))
-    tap(account, until: app.navigationBars["Compte"])
-  }
-
   /// Alerte de la déconnexion, quel que soit son message.
   @MainActor
   private func signOutAlert(_ app: XCUIApplication) -> XCUIElement {
@@ -88,8 +81,10 @@ nonisolated final class PurgeFailureUITests: ParcoursesUITestCase {
     XCTAssertTrue(text(Self.helpMessage, in: alert).exists)
 
     // 4ᵉ essai réussi : l'alerte disparaît, l'app repart en compte anonyme.
-    tap(retry, until: app.buttons["signIn"], timeout: 30)
+    tap(retry, until: app.buttons["newList"], timeout: 30)
     XCTAssertFalse(alert.exists)
+    openAccount(app)
+    XCTAssertTrue(app.buttons["userSignIn"].waitForExistence(timeout: 15))
   }
 
   /// Changement de compte interrompu dont le rejeu échoue au lancement puis à chaque retour au premier plan : le

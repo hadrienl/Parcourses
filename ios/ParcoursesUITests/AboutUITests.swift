@@ -40,12 +40,7 @@ nonisolated final class AboutUITests: ParcoursesUITestCase {
     XCTAssertFalse(app.staticTexts["yourDataDescription"].exists)
     capture(app, "a-propos-compte-email")
     app.navigationBars.buttons["Compte"].tap()
-    openTab("Aujourd'hui", in: app)
     XCTAssertTrue(app.navigationBars["À propos"].waitForNonExistence(timeout: 15))
-
-    let account = app.buttons["account"]
-    XCTAssertTrue(account.waitForExistence(timeout: 15))
-    account.tap()
     XCTAssertTrue(app.navigationBars["Compte"].waitForExistence(timeout: 15))
     let yourData = app.staticTexts["yourDataDescription"]
     reveal(yourData, in: app)

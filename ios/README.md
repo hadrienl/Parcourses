@@ -31,10 +31,11 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
   Listes · Compte), une pile par onglet. `AppNavigation` (`App/AppNavigation.swift`) porte l'onglet choisi, les piles (en
   identifiants) et les renvois de l'accueil : `openList`, `openInvitations`, `openWeek`, `openDay`, `cook`. Un seul
   `MenusModel` pour l'accueil, Menus et le carnet.
-- Choix du magasin, mode courses (plein écran, sans barre d'onglets), carte d'un lien d'invitation et raccourcis du compte
+- Choix du magasin, mode courses (plein écran, sans barre d'onglets), carte d'un lien d'invitation et connexion
   sont présentés une fois par la racine. L’onglet Compte réutilise `AccountView` pour un compte e-mail et donne
   accès à la connexion sinon ; À propos est poussé dans sa pile, avec tous ses contenus et actions. Le bouton ⓘ
-  disparaît, les raccourcis compte/connexion en tête des autres onglets restent (`RootChrome.swift`).
+  et les raccourcis compte/connexion en tête des autres onglets disparaissent : l'onglet Compte est le seul accès. Le
+  bandeau de session perdue reste en tête des racines (`RootChrome.swift`).
 - Les actions flottantes d’Aujourd’hui/Listes, de Menus et de la saisie de liste utilisent `floatingActionBar` :
   `safeAreaBar` sur iOS 26+, `safeAreaInset` sur iOS 18. Aucun aplat ne masque le contenu sous les contrôles ni sous les
   onglets ; les marges de fin restent calculées par la zone sûre. Actions en verre teinté interactif, matériau sur
@@ -159,8 +160,8 @@ alors avec une bêta.
   `SyncDecisionVectorTests` contre tous les fichiers de `shared/test-vectors/sync/` (copiés dans le bundle de test).
 - Comptes : `AccountLink` (adresse, code à 6 chiffres, reprise vers un compte existant), `AccountSession` (état pour les
   écrans, déconnexion, « Continuer sans compte »), drapeau `account.kind`. Écrans dans `Features/Account/`.
-- Bouton compte, en tête de chaque onglet (#108, #212) : `AccountEntry` (« Se connecter » en anonyme, pastille de l'initiale sinon), qui
-  ouvre l'écran Compte (`AccountView` : adresse, prénom, Se déconnecter, Vos données). Tests et captures `compte-…` :
+- Onglet Compte (#108, #212), `AccountTab` : « Se connecter » en anonyme, `AccountView` sinon (adresse, prénom, Se
+  déconnecter, Vos données). Tests et captures `compte-…` :
   `AccountScreenUITests`.
 - Intégration : `scripts/integration-test.sh` lit les codes dans Mailpit (`MAILPIT_URL` de `supabase status`, par
   défaut `http://127.0.0.1:56324`) et vérifie en base que l'ancien compte anonyme a été supprimé après la reprise.

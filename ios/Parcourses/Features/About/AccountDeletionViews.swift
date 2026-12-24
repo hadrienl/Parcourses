@@ -67,11 +67,21 @@ private struct AccountDeletionPresentation: ViewModifier {
   let isHidden: Bool
   @Environment(\.openURL) private var openURL
   @State private var outcome: AccountDeletionOutcome?
+  /// « Réessayer » ou « Annuler » touché, action pas encore finie : le voile couvre l'écran, et l'alerte ne revient pas
+  /// d'elle-même.
+  @State private var isActing = false
+  /// « Annuler » touché : le voile n'annonce pas une suppression.
+  @State private var isCancelling = false
+  /// Durée laissée à l'alerte pour se fermer. Même marge que `SignOutFailurePresentation` : iOS 27 abandonne sans rien
+  /// dire une alerte représentée pendant sa fermeture.
+  private static let dismissalDelay = Duration.seconds(1)
 
   func body(content: Content) -> some View {
     content
       .overlay {
-        if !isHidden, deletion?.status == .deleting { AccountDeletionVeil() }
+        if !isHidden, isActing || deletion?.status == .deleting {
+          AccountDeletionVeil(isCancelling: isCancelling)
+        }
       }
       // Chaque issue publiée, même identique à la précédente (« Réessayez dans un instant »), est présentée.
       .onChange(of: deletion?.revision) {
@@ -80,13 +90,24 @@ private struct AccountDeletionPresentation: ViewModifier {
       .onChange(of: isHidden) { _, hidden in
         outcome = hidden ? nil : deletion.flatMap { AccountDeletionOutcome($0) }
       }
+      // Alerte fermée sans bouton (par le système) : l'issue n'est pas lue et l'onglet Compte reste bloqué. Elle revient
+      // tant que le statut n'a pas changé (#248).
+      .task(id: isUnread) {
+        guard isUnread else { return }
+        try? await Task.sleep(for: Self.dismissalDelay)
+        guard !Task.isCancelled, isUnread else { return }
+        outcome = deletion.flatMap { AccountDeletionOutcome($0) }
+      }
       .alert(outcome?.title ?? "", isPresented: isPresented, presenting: outcome) { outcome in
         switch outcome.kind {
         case .doubt:
-          Button("Réessayer") { Task { await deletion?.retry() } }
+          Button("Réessayer") { act { await deletion?.retry() } }
             .accessibilityIdentifier("retryDeletion")
-          Button("Annuler", role: .cancel) { Task { await deletion?.cancel() } }
-            .accessibilityIdentifier("abandonDeletion")
+          Button("Annuler", role: .cancel) {
+            isCancelling = true
+            act { await deletion?.cancel() }
+          }
+          .accessibilityIdentifier("abandonDeletion")
         case .writeToUs:
           // L'adresse est aussi dans le message : sans app Mail, elle reste lisible.
           if let url = PrivacyLinks.deletionRequest {
@@ -107,6 +128,22 @@ private struct AccountDeletionPresentation: ViewModifier {
       }
   }
 
+  /// Une issue attend d'être lue et rien ne la montre.
+  private var isUnread: Bool {
+    outcome == nil && !isActing && !isHidden && deletion.flatMap { AccountDeletionOutcome($0) } != nil
+  }
+
+  /// L'action part une fois l'alerte fermée : refusée tout de suite, elle la représentait pendant sa fermeture (#248).
+  private func act(_ action: @escaping () async -> Void) {
+    isActing = true
+    Task {
+      try? await Task.sleep(for: Self.dismissalDelay)
+      await action()
+      isActing = false
+      isCancelling = false
+    }
+  }
+
   private var isPresented: Binding<Bool> {
     Binding(get: { outcome != nil }, set: { if !$0 { outcome = nil } })
   }
@@ -114,17 +151,22 @@ private struct AccountDeletionPresentation: ViewModifier {
 
 /// Voile bloquant, non annulable : la requête est partie, l'interrompre laisserait un état inconnu.
 private struct AccountDeletionVeil: View {
+  /// « Annuler » vérifie d'abord que le compte existe encore.
+  let isCancelling: Bool
+
   var body: some View {
     ZStack {
       Color.black.opacity(0.2).ignoresSafeArea()
-      ProgressView("Suppression…")
+      ProgressView(isCancelling ? "Vérification…" : "Suppression…")
         .padding()
         .parcoursesGlass(in: RoundedRectangle(cornerRadius: TicketMetrics.radius * 2, style: .continuous))
     }
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isModal)
     .accessibilityIdentifier("accountDeletionProgress")
-    .onAppear { AccessibilityNotification.Announcement("Suppression de vos données…").post() }
+    .onAppear {
+      AccessibilityNotification.Announcement(isCancelling ? "Vérification…" : "Suppression de vos données…").post()
+    }
   }
 }
 

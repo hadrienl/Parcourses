@@ -1,21 +1,20 @@
 import SwiftUI
 
-/// Écran Compte d'un compte e-mail (#108 ; maquette `sharing-v1.html`, écran 4 « Compte »), ouvert par la pastille de
-/// l'écran Listes ou l’onglet Compte : adresse, prénom modifiable, déconnexion et suppression.
+/// Écran Compte d'un compte e-mail (#108 ; maquette `sharing-v1.html`, écran 4 « Compte »), racine de
+/// l'onglet Compte : adresse, prénom modifiable, déconnexion et suppression. `AccountTab` présente les alertes et le
+/// voile de la déconnexion et de la suppression.
 /// Un compte anonyme trouve la connexion dans cet onglet. Android : `AccountScreen`.
 struct AccountView: View {
   private let theme = ListSurfaceTheme.market
   let account: AccountSession
-  var isTab = false
   var onBlockingChange: (Bool) -> Void = { _ in }
-  @Environment(\.dismiss) private var dismiss
   /// Absent dans les aperçus et les tests sans app : la section « Vos données » est alors masquée.
   @Environment(AccountDeletion.self) private var deletion: AccountDeletion?
   @State private var prompts = AccountPrompts()
   @State private var confirmsDeletion = false
   /// Lu à l'ouverture de la confirmation : une visite ouverte ajoute une phrase.
   @State private var interruptsShopping = false
-  /// « Se déconnecter » touché, synchro en cours de suspension : l'écran ne se ferme pas avant la confirmation, dont
+  /// « Se déconnecter » touché, synchro en cours de suspension : l'onglet ne se quitte pas avant la confirmation, dont
   /// l'« Annuler » reprend la synchro (sinon elle resterait suspendue jusqu'au lancement suivant).
   @State private var preparesSignOut = false
 
@@ -70,48 +69,26 @@ struct AccountView: View {
             confirmsDeletion = true
           }.kitchenRow()
         }
-        if isTab {
-          RecipeFavoriteReminderSetting().kitchenRow()
-          Section { AccountAboutLink() }.kitchenRow()
-        }
+        RecipeFavoriteReminderSetting().kitchenRow()
+        Section { AccountAboutLink() }.kitchenRow()
       }
       .accessibilityIdentifier("accountContent")
       .font(.body)
       .ticketBackground()
       .navigationTitle("Compte")
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        if !isTab {
-          ToolbarItem(placement: .confirmationAction) {
-            Button("OK") { dismiss() }
-              .disabled(isBlocking)
-              .accessibilityIdentifier("closeAccount")
-          }
-        }
-      }
       .accountDeletionConfirmation(
         $confirmsDeletion, deletion: deletion,
         message: AccountDeletionTexts.confirmation(
           deletesServerData: deletion?.deletesServerData ?? false, isEmailAccount: true,
           interruptsShopping: interruptsShopping))
     }
-    // Le message de fin suit le type de compte noté dans le drapeau de suppression (#122), pas `account.kind`, purgé.
-    .accountDeletionPresentation(deletion, isHidden: isTab)
     .accountPrompts($prompts, account: account)
-    .signOutFailurePresentation(account, isHidden: isTab)
-    .overlay {
-      if account.isSigningOut, !isTab { SignOutVeil() }
-    }
-    // Une fois la requête partie, et tant qu'un doute attend « Réessayer » ou « Annuler », la feuille reste ouverte.
-    .interactiveDismissDisabled(isBlocking)
-    .onChange(of: isBlocking, initial: true) { _, blocked in if isTab { onBlockingChange(blocked) } }
-    .onDisappear { if isTab { onBlockingChange(false) } }
+    // Une fois la requête partie, et tant qu'un doute attend « Réessayer » ou « Annuler », on ne change pas d'onglet.
+    .onChange(of: isBlocking, initial: true) { _, blocked in onBlockingChange(blocked) }
+    .onDisappear { onBlockingChange(false) }
     // Prénom relu sur le serveur à l'ouverture, comme le faisait À propos.
     .task { await account.refresh() }
-    // Plus de compte e-mail (déconnexion achevée, « Continuer sans compte ») : rien à montrer ici.
-    .onChange(of: account.kind) { _, kind in
-      if !isTab, kind != .email, !isBlocking { dismiss() }
-    }
   }
 
   /// Adresse en lecture, coupée n'importe où aux grandes tailles de texte (maquette, écran 4).
@@ -171,7 +148,7 @@ struct AccountView: View {
     .accessibilityIdentifier("signOut")
   }
 
-  /// Suppression ou déconnexion en cours, ou doute sans réponse : rien ne ferme l'écran sans un choix explicite.
+  /// Suppression ou déconnexion en cours, ou doute sans réponse : rien ne quitte l'écran sans un choix explicite.
   private var isBlocking: Bool {
     deletion?.status == .deleting || deletion?.status == .failed(.unknown) || account.isSigningOut
       || preparesSignOut || prompts.confirmsSignOut

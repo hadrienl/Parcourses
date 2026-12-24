@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// « Agents autorisés » (#158, lot 1) : connecter un agent (Claude, Codex, ChatGPT, autre), puis les agents connectés,
+/// « Agents autorisés » (#158, lot 1) : connecter un agent (Claude, Grok, ChatGPT, autre), puis les agents connectés,
 /// révocables. Même structure sur Android (`MenuAgents`).
 struct AgentsSheet: View {
   let model: MenusModel
@@ -14,9 +14,6 @@ struct AgentsSheet: View {
   var switchAccount: (PairingSecret) -> Void = { _ in
     // Sans changement de compte.
   }
-  /// Lecture des favoris choisie, affichée tout de suite, en attendant la réponse du serveur (#235).
-  @State private var favoriteChoices: [String: Bool] = [:]
-  @State private var favoritesFailed = false
 
   var body: some View {
     let endpoint = model.endpoint?.absoluteString
@@ -57,18 +54,6 @@ struct AgentsSheet: View {
                 )
                 .font(.subheadline).foregroundStyle(.secondary)
               }
-              // Un jeton expiré n'a plus de calendrier : rien à ouvrir.
-              if grant["calendar_id"] is String {
-                Toggle(
-                  "Lire mes recettes favorites",
-                  isOn: Binding(
-                    get: { favoriteChoices[client] ?? (grant["read_favorites"] as? Bool == true) },
-                    set: { value in Task { await setFavorites(client, value) } })
-                )
-                .disabled(model.busy || favoriteChoices[client] != nil)
-                .accessibilityLabel("Lire mes recettes favorites, \(grant["client_name"] as? String ?? "Agent")")
-                .accessibilityIdentifier("agentsFavorites.\(client)")
-              }
               Button("Révoquer", role: .destructive) {
                 Task {
                   _ = await model.perform("agent_revoke", ["client_id": client])
@@ -86,29 +71,8 @@ struct AgentsSheet: View {
         }
       }
       .navigationTitle("Agents autorisés").toolbar { Button("Fermer", action: close) }
-      .alert("Accès aux favoris non modifié", isPresented: $favoritesFailed) {
-        Button("OK", role: .cancel) {}
-      } message: {
-        Text("Vérifiez la connexion, puis réessayez.")
-      }
       .task { await refreshGrants() }
     }
-  }
-
-  /// Ouvre ou retire la seule lecture des favoris (#235), sans toucher aux calendriers de l'agent.
-  private func setFavorites(_ client: String, _ value: Bool) async {
-    favoriteChoices[client] = value
-    let done =
-      await model.perform(
-        "agent_favorites_set", ["client_id": client, "read_favorites": value], reportsError: false) != nil
-    // Accordé ou retiré par le serveur : retenu tout de suite, pour rester juste si la relecture échoue.
-    if done, let index = grants?.firstIndex(where: { $0["client_id"] as? String == client }) {
-      grants?[index]["read_favorites"] = value
-    }
-    await refreshGrants()
-    // Échec : l'interrupteur revient à l'état lu sur le serveur.
-    favoriteChoices[client] = nil
-    if !done { favoritesFailed = true }
   }
 
   private func refreshGrants() async {
@@ -122,7 +86,7 @@ struct AgentsSheet: View {
   }
 }
 
-/// Marche à suivre pour un agent : lien, commande ou adresse, avec de quoi les copier ou les envoyer.
+/// Marche à suivre pour un agent : lien ou adresse, avec de quoi les copier ou les envoyer.
 struct AgentConnectDetail: View {
   let client: AgentClient
   let endpoint: String
@@ -136,7 +100,7 @@ struct AgentConnectDetail: View {
     List {
       switch client {
       case .claude: claude
-      case .codex: codex
+      case .grok: grok
       case .chatgpt: chatGPT
       case .other: other
       }
@@ -166,22 +130,16 @@ struct AgentConnectDetail: View {
     }
   }
 
-  @ViewBuilder private var codex: some View {
-    let command = AgentConnection.codexCommand(endpoint: endpoint)
-    Section("Avec un jeton (recommandé)") {
-      tokenLink("Créer un jeton")
-    }
-    Section("Avec le navigateur") {
-      Text("Dans un terminal, sur la machine où tourne Codex (CLI, app ou extension) :")
-      Text(command).font(.callout.monospaced()).textSelection(.enabled).accessibilityIdentifier("agentsCodexCommand")
-    }
+  @ViewBuilder private var grok: some View {
     Section {
-      copyButton("Copier la commande", command, done: "Commande copiée", id: "agentsCodexCopy")
-      ShareLink("Partager la commande", item: command)
-    } footer: {
       Text(
-        "Votre navigateur s’ouvre : choisissez vos calendriers dans les 5 minutes. Si le navigateur est sur une autre machine, lancez ensuite « codex mcp login parcourses --no-browser »."
+        "Sur grok.com/connectors : « New Connector », puis « Custom ». Collez l’adresse ci-dessous, puis connectez-vous à Parcourses et choisissez vos calendriers."
       )
+    }
+    address
+    Section {
+      Text("Grok Business ou Enterprise : un administrateur de l’équipe doit d’abord ajouter le connecteur.")
+        .font(.subheadline).foregroundStyle(.secondary)
     }
   }
 
@@ -224,7 +182,7 @@ struct AgentConnectDetail: View {
     }
   }
 
-  /// Copie dans le presse-papiers universel, pour coller sur l'ordinateur : ni lien ni commande ne portent de secret.
+  /// Copie dans le presse-papiers universel, pour coller sur l'ordinateur : ni lien ni adresse ne portent de secret.
   @ViewBuilder private func copyButton(_ title: String, _ text: String, done: String, id: String) -> some View {
     Button(title) {
       UIPasteboard.general.string = text
@@ -264,8 +222,6 @@ private struct AgentTokenDetail: View {
   @State private var name: String
   @State private var days = 90
   @State private var rights: [UUID: Bool]
-  /// Lecture des recettes favorites (#235), jamais accordée d'office.
-  @State private var readFavorites = false
   @State private var token: String?
   @State private var message: String?
   @State private var copiedLabel: String?
@@ -290,27 +246,16 @@ private struct AgentTokenDetail: View {
             "Ce jeton donne accès à vos menus comme vous l’avez choisi. Ne le partagez pas ; il ne sera plus affiché.")
           secret(token, label: "Copier le jeton")
         }
-        if client == .codex {
-          Section("Terminal (CLI)") {
-            Text("Ajoutez la variable à votre ~/.zshrc pour la conserver.")
-            secret(AgentConnection.codexTokenCommand(endpoint: endpoint, token: token), label: "Copier la commande")
-          }
-          Section("App Codex ou extension") {
-            Text("Dans ~/.codex/config.toml :")
-            secret(AgentConnection.codexTokenConfig(endpoint: endpoint, token: token), label: "Copier la configuration")
-          }
-        } else {
-          Section("Adresse MCP") {
-            Text(endpoint).textSelection(.enabled)
-            ShareLink("Partager l’adresse", item: endpoint)
-            if client == .claude {
-              Text("Dans Claude, choisissez « API key », collez le jeton et sélectionnez « Authorization: Bearer ».")
-              if let url = AgentConnection.claudeURL(endpoint: endpoint) {
-                ShareLink("Envoyer le lien vers mon ordinateur", item: url)
-              }
-            } else {
-              secret("Authorization: Bearer " + token, label: "Copier l’en-tête")
+        Section("Adresse MCP") {
+          Text(endpoint).textSelection(.enabled)
+          ShareLink("Partager l’adresse", item: endpoint)
+          if client == .claude {
+            Text("Dans Claude, choisissez « API key », collez le jeton et sélectionnez « Authorization: Bearer ».")
+            if let url = AgentConnection.claudeURL(endpoint: endpoint) {
+              ShareLink("Envoyer le lien vers mon ordinateur", item: url)
             }
+          } else {
+            secret("Authorization: Bearer " + token, label: "Copier l’en-tête")
           }
         }
       } else if !completed {
@@ -320,7 +265,7 @@ private struct AgentTokenDetail: View {
             Text("Déconseillé sur Claude Team ou Enterprise : la clé serait partagée par toute l’organisation.")
           }
         }
-        Section("Calendriers") {
+        Section {
           if model.snapshot.calendars.isEmpty { Text("Créez d’abord un calendrier.") }
           ForEach(model.snapshot.calendars) { calendar in
             Toggle(
@@ -340,14 +285,10 @@ private struct AgentTokenDetail: View {
                   }))
             }
           }
-        }
-        Section {
-          Toggle("Lire mes recettes favorites", isOn: $readFavorites)
-            .accessibilityIdentifier("agentsTokenFavorites")
         } header: {
-          Text("Recettes favorites")
+          Text("Calendriers")
         } footer: {
-          Text(AgentFavoritesText.footer)
+          Text(AgentFavoritesText.note).accessibilityIdentifier("agentsFavoritesNote")
         }
         Section("Durée") {
           Picker("Expiration", selection: $days) {
@@ -379,9 +320,7 @@ private struct AgentTokenDetail: View {
     creating = true
     defer { creating = false }
     let calendars = rights.map { ["id": $0.key.uuidString, "writable": $0.value] as [String: Any] }
-    guard
-      let result = await model.perform(
-        "token_create", ["name": name, "days": days, "calendars": calendars, "read_favorites": readFavorites])
+    guard let result = await model.perform("token_create", ["name": name, "days": days, "calendars": calendars])
     else {
       message = "Impossible de créer le jeton. Vérifiez la connexion et les droits, puis réessayez."
       return
@@ -408,16 +347,8 @@ private struct AgentTokenDetail: View {
   }
 }
 
-/// Texte de la lecture des favoris par un agent (#235), commun à la création d'un jeton et à l'approbation d'une connexion.
+/// Lecture des favoris par tout agent connecté (#320) : annoncée à la création d'un jeton et à l'approbation d'une
+/// connexion, sans choix à part.
 enum AgentFavoritesText {
-  static let footer =
-    "L’agent pourra lire vos recettes favorites privées pour vous les proposer, tant qu’il garde l’accès à au moins "
-    + "un calendrier. Il ne pourra ni les modifier ni les retirer."
-  /// Approbation d'un agent déjà connu : le serveur garde l'accès donné auparavant.
-  static let knownAgent =
-    " Si cet agent les lit déjà, laisser cette case décochée ne lui retire pas l’accès : faites-le dans « Agents "
-    + "autorisés »."
-  static let pairingFailed =
-    "La connexion est valable, mais l’accès à vos recettes favorites n’a pas pu être enregistré. Réglez-le dans "
-    + "« Agents autorisés »."
+  static let note = "Dans tous les cas, l’agent pourra lire toutes vos recettes favorites, sans les modifier."
 }

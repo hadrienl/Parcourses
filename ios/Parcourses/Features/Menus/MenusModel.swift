@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import SwiftUI
 
-nonisolated struct MenuCalendar: Codable, Identifiable {
+nonisolated struct MenuCalendar: Codable, Identifiable, Equatable {
   let id: UUID
   let name: String
   let role: String
@@ -62,7 +62,7 @@ nonisolated struct MenuRecipe: Codable, Equatable {
     image = try? container.decodeIfPresent(MenuImage.self, forKey: .image)
   }
 }
-nonisolated struct MenuEntry: Codable, Identifiable {
+nonisolated struct MenuEntry: Codable, Identifiable, Equatable {
   let id: UUID
   let calendarId: UUID
   let date: String
@@ -111,7 +111,7 @@ nonisolated struct MenuFavorite: Codable, Identifiable, Equatable {
   /// Calendrier d'un favori ouvert en cuisine : aucun.
   static let noCalendar = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 }
-nonisolated struct MenuBatch: Codable, Identifiable {
+nonisolated struct MenuBatch: Codable, Identifiable, Equatable {
   let id: UUID
   let calendarId: UUID
   let listId: UUID?
@@ -127,12 +127,12 @@ nonisolated struct MenuBatch: Codable, Identifiable {
     case completedAt = "completed_at"
   }
 }
-nonisolated struct MenuInvitation: Codable, Identifiable {
+nonisolated struct MenuInvitation: Codable, Identifiable, Equatable {
   let id: UUID
   let name: String
   let role: String
 }
-nonisolated struct MenuSnapshot: Codable {
+nonisolated struct MenuSnapshot: Codable, Equatable {
   var calendars: [MenuCalendar] = []
   var entries: [MenuEntry] = []
   var batches: [MenuBatch] = []
@@ -184,7 +184,11 @@ nonisolated struct MenuSnapshot: Codable {
   var snapshot = MenuSnapshot()
   var endpoint: URL?
   var selected: UUID?
-  var error: String?
+  var error: String? {
+    didSet { if error != nil { errorCount += 1 } }
+  }
+  /// Nombre d'erreurs signalées : deux échecs de suite portent le même texte, l'écran doit voir le second (#251).
+  private(set) var errorCount = 0
   var offline = false
   var busy = false
   /// Minuteurs arrêtés par une modification du calendrier (#229), affichés jusqu'à leur lecture.
@@ -281,7 +285,8 @@ nonisolated struct MenuSnapshot: Codable {
   private func fetch() async {
     guard !busy else { return }
     guard let gateway else {
-      error = "Connectez-vous pour accéder aux menus partagés."
+      // Relu toutes les 3 s : signalé une seule fois.
+      if error == nil { error = "Connectez-vous pour accéder aux menus partagés." }
       return
     }
     let marker = purgeMarker()
@@ -300,7 +305,10 @@ nonisolated struct MenuSnapshot: Codable {
         reloadRequested = true
         return
       }
-      snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: data)
+      let received = try JSONDecoder().decode(MenuSnapshot.self, from: data)
+      // Relu toutes les 3 s : réécrire un instantané identique reconstruisait le menu ouvert, et l'appui en cours sur
+      // une de ses lignes était perdu (#338).
+      if received != snapshot { snapshot = received }
       hasSnapshot = true
       snapshotsRead += 1
       sessionRefused = false
@@ -336,7 +344,8 @@ nonisolated struct MenuSnapshot: Codable {
         MenuImageCache.shared.reconcile(account: id, defaults: defaults)
       }
       offline = true
-      if snapshot.calendars.isEmpty {
+      // Relu toutes les 3 s : l'erreur déjà affichée n'est ni remplacée, ni signalée de nouveau.
+      if snapshot.calendars.isEmpty, self.error == nil {
         self.error = "Menus indisponibles. Vérifiez votre connexion et connectez-vous à un compte e-mail."
       }
     }
@@ -376,25 +385,26 @@ nonisolated struct MenuSnapshot: Codable {
     } catch { return nil }
   }
 
-  /// `reportsError` faux : l'appelant montre lui-même l'échec (feuille de recette, feuille des agents), le message
-  /// des menus n'est pas touché.
-  @discardableResult func perform(
-    _ action: String, _ arguments: [String: Any] = [:], reportsError: Bool = true
-  ) async -> [String: Any]? {
-    guard !busy, gateway != nil else { return nil }
-    if reportsError { error = nil }
+  /// Une action demandée pendant une autre n'est pas envoyée, et le dit (#251).
+  @discardableResult func perform(_ action: String, _ arguments: [String: Any] = [:]) async -> [String: Any]? {
+    guard !busy else {
+      error = Self.busyMessage
+      return nil
+    }
+    guard gateway != nil else { return nil }
+    error = nil
     do {
       return try await request(action, arguments)
     } catch {
-      if reportsError {
-        self.error =
-          error is ListNotReady
-          ? "La liste attend sa synchronisation. Réessayez."
-          : "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
-      }
+      self.error =
+        error is ListNotReady
+        ? "La liste attend sa synchronisation. Réessayez."
+        : "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
       return nil
     }
   }
+
+  private static let busyMessage = "Une autre action est en cours. Réessayez dans un instant."
 
   /// Liste générée par le serveur, pas encore sur l'appareil.
   private struct ListNotReady: Error {}
@@ -406,7 +416,13 @@ nonisolated struct MenuSnapshot: Codable {
   ) async throws -> [String: Any]? {
     guard !busy, let gateway else { throw RemoteError.unexpected }
     busy = true
-    defer { busy = false }
+    // Rendu avant la relecture des menus : une autre action peut avoir commencé depuis, son `busy` n'est pas à nous.
+    var isBusyOurs = true
+    defer {
+      if isBusyOurs { busy = false }
+      // Action finie : « Une autre action est en cours » n'est plus vrai.
+      if error == Self.busyMessage { error = nil }
+    }
     var args = arguments
     if let selected { args["calendar_id"] = selected.uuidString }
     let marker = purgeMarker()
@@ -433,6 +449,7 @@ nonisolated struct MenuSnapshot: Codable {
     }
     defaults.removeObject(forKey: pendingKey)
     busy = false
+    isBusyOurs = false
     confirmed(result)
     await load()
     if offline, !wasPurged(since: marker) { confirmed(result) }
