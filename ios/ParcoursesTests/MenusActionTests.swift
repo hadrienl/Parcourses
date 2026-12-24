@@ -1,4 +1,6 @@
 import Foundation
+import Observation
+import Synchronization
 import Testing
 
 @testable import Parcourses
@@ -101,5 +103,27 @@ struct MenusActionTests {
     endSecond.finish()
     #expect(await next.value)
     #expect(!model.busy)
+  }
+
+  /// Relus toutes les 3 s : des menus inchangés ne signalent rien aux vues. Sinon le menu « … » ouvert est reconstruit
+  /// et l'appui en cours sur une de ses lignes est perdu (#338).
+  @Test func onlyAChangedSnapshotIsSignalled() async throws {
+    let served = Mutex(Self.snapshot)
+    let model = try await Self.model { _ in served.withLock { $0 } }
+    await model.load()
+    let signals = Mutex(0)
+    withObservationTracking {
+      _ = (model.snapshot, model.calendar, model.endpoint, model.selected, model.offline, model.error, model.busy)
+    } onChange: {
+      signals.withLock { $0 += 1 }
+    }
+    await model.load()
+    #expect(signals.withLock { $0 } == 0)
+    // Un vrai changement est toujours montré.
+    let renamed = String(decoding: Self.snapshot, as: UTF8.self).replacingOccurrences(of: "Foyer", with: "Maison")
+    served.withLock { $0 = Data(renamed.utf8) }
+    await model.load()
+    #expect(signals.withLock { $0 } == 1)
+    #expect(model.calendar?.name == "Maison")
   }
 }

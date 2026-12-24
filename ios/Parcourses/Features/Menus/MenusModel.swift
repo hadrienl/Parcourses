@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import SwiftUI
 
-nonisolated struct MenuCalendar: Codable, Identifiable {
+nonisolated struct MenuCalendar: Codable, Identifiable, Equatable {
   let id: UUID
   let name: String
   let role: String
@@ -62,7 +62,7 @@ nonisolated struct MenuRecipe: Codable, Equatable {
     image = try? container.decodeIfPresent(MenuImage.self, forKey: .image)
   }
 }
-nonisolated struct MenuEntry: Codable, Identifiable {
+nonisolated struct MenuEntry: Codable, Identifiable, Equatable {
   let id: UUID
   let calendarId: UUID
   let date: String
@@ -111,7 +111,7 @@ nonisolated struct MenuFavorite: Codable, Identifiable, Equatable {
   /// Calendrier d'un favori ouvert en cuisine : aucun.
   static let noCalendar = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 }
-nonisolated struct MenuBatch: Codable, Identifiable {
+nonisolated struct MenuBatch: Codable, Identifiable, Equatable {
   let id: UUID
   let calendarId: UUID
   let listId: UUID?
@@ -127,12 +127,12 @@ nonisolated struct MenuBatch: Codable, Identifiable {
     case completedAt = "completed_at"
   }
 }
-nonisolated struct MenuInvitation: Codable, Identifiable {
+nonisolated struct MenuInvitation: Codable, Identifiable, Equatable {
   let id: UUID
   let name: String
   let role: String
 }
-nonisolated struct MenuSnapshot: Codable {
+nonisolated struct MenuSnapshot: Codable, Equatable {
   var calendars: [MenuCalendar] = []
   var entries: [MenuEntry] = []
   var batches: [MenuBatch] = []
@@ -305,7 +305,10 @@ nonisolated struct MenuSnapshot: Codable {
         reloadRequested = true
         return
       }
-      snapshot = try JSONDecoder().decode(MenuSnapshot.self, from: data)
+      let received = try JSONDecoder().decode(MenuSnapshot.self, from: data)
+      // Relu toutes les 3 s : réécrire un instantané identique reconstruisait le menu ouvert, et l'appui en cours sur
+      // une de ses lignes était perdu (#338).
+      if received != snapshot { snapshot = received }
       hasSnapshot = true
       snapshotsRead += 1
       sessionRefused = false
