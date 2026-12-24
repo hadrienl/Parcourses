@@ -73,6 +73,22 @@ struct RecipeStartRemindersTests {
     #expect(center.events == ["-recipe-start-old", "+\(key)", "-recipe-start-old", "-\(key)"])
   }
 
+  /// Les purges des autres tests appellent le vrai centre de notifications. S'il ne répond pas, cette suite n'attend pas
+  /// derrière elles (run 51453375666).
+  @Test(.timeLimit(.minutes(1))) func anotherCenterWithoutAnswerHoldsNothingBack() async throws {
+    let (answer, answering) = AsyncStream.makeStream(of: Void.self)
+    let silent = FakeFavoriteCenter(status: .denied, pending: [], delivered: [])
+    silent.onStatus = { for await _ in answer {} }
+    let dish = Self.dish()
+    let waiting = Task { await RecipeStartReminders.schedule(entries: [dish], now: Self.now, center: silent) }
+    try? await Task.sleep(for: .milliseconds(100))
+    let center = FakeFavoriteCenter(status: .authorized, pending: ["recipe-start-old"], delivered: [])
+    await RecipeStartReminders.cancelAll(center: center)
+    #expect(center.events == ["-recipe-start-old"])
+    answering.finish()
+    await waiting.value
+  }
+
   /// Premier calendrier après un lancement, sans rappel devenu inutile : aucun retrait n'est demandé au système.
   @Test func nothingToRemoveNeverCallsTheSystem() async throws {
     let center = FakeFavoriteCenter(status: .authorized, pending: ["timer"], delivered: [])

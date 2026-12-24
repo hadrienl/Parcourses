@@ -7,17 +7,21 @@ import UserNotifications
 @MainActor enum RecipeStartReminders {
   /// Rappels déjà programmés dans ce lancement : on ne touche au centre de notifications que s'ils changent.
   private static var scheduled: [RecipeStart.Reminder]?
-  // Une purge ou une modification attend la programmation précédente avant de modifier le centre.
-  private static var update: Task<Void, Never>?
+  // Une purge ou une modification attend la programmation précédente avant de modifier le centre. Une file par centre :
+  // l'app n'en a qu'un, mais un test ne doit pas attendre la réponse du système à la purge d'un autre test.
+  private static var updates: [ObjectIdentifier: Task<Void, Never>] = [:]
 
-  private static func enqueue(_ operation: @escaping @MainActor () async -> Void) async {
+  private static func enqueue(
+    on center: any RecipeReminderCenter, _ operation: @escaping @MainActor () async -> Void
+  ) async {
     guard !Task.isCancelled else { return }
-    let previous = update
+    let key = ObjectIdentifier(center as AnyObject)
+    let previous = updates[key]
     let next = Task {
       await previous?.value
       await operation()
     }
-    update = next
+    updates[key] = next
     await next.value
   }
   /// Explication déjà montrée sur cet appareil : la question n'est posée qu'une fois par installation.
@@ -30,7 +34,7 @@ import UserNotifications
   ) async {
     let reminders = RecipeStart.startReminders(
       now: RecipeStart.localStamp(now), entries: entries.map(RecipeStart.Entry.init))
-    await enqueue {
+    await enqueue(on: center) {
       guard [.authorized, .provisional, .ephemeral].contains(await center.authorizationStatus()) else {
         scheduled = nil
         return
@@ -64,7 +68,7 @@ import UserNotifications
   /// Déconnexion ou suppression du compte : plus aucun rappel, ni en attente ni affiché. Rend la main une fois les
   /// retraits terminés.
   static func cancelAll(center: any RecipeReminderCenter = UNUserNotificationCenter.current()) async {
-    await enqueue {
+    await enqueue(on: center) {
       scheduled = nil
       let pending = await center.pendingIDs()
       ReminderRemovals.remove(pending: pending.filter { $0.hasPrefix(RecipeStart.idPrefix) }, center: center)
