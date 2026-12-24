@@ -715,7 +715,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   private func audit(
     _ app: XCUIApplication, _ screen: String, modal: Bool = false,
     passes: [(name: String, types: XCUIAccessibilityAuditType)] = auditPasses, texts: AccountTextScreen? = nil,
-    file: StaticString = #filePath, line: UInt = #line
+    measuresPairing: Bool = false, file: StaticString = #filePath, line: UInt = #line
   ) {
     // Chauffe d'abord : son audit Dynamic Type remet la taille du texte en place, la pause qui suit laisse la mise en
     // page se stabiliser avant le relevé de l'écran.
@@ -766,6 +766,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         }
       }
     }
+    if measuresPairing { found = confirmPairing(found, app, screen) }
     let problems = texts.map { confirmByMeasure(found, app, screen, texts: $0) } ?? found.map(\.message)
     // Journal : lisible dans la sortie de xcodebuild même si la consignation de l'échec est lente. Les exceptions
     // y figurent aussi, avec leur règle, pour qu'une exception trop large se voie à la relecture.
@@ -1445,7 +1446,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       // Mesurée directement, avant de dégager la barre du haut : en AX5, la ligne à dégager est si haute que la note
       // sort ensuite de l'écran, et l'audit ne la voit plus.
       let (label, frame) = (note.label, note.frame)
-      let needed = TextGrowth.height(label, .footnote, width: frame.width)
+      let needed = TextGrowth.height(label, .footnote, width: frame.width - Self.pairingMargins)
       print("NOTE FAVORIS \(frame), \(needed) pt au moins")
       XCTAssertGreaterThanOrEqual(frame.height, needed * 0.9, "« \(label) » rogné en AX5")
     } else {
@@ -1459,7 +1460,76 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     }
     clearNavigationBar(in: app)
     XCTAssertTrue(form.exists && bar.exists, "formulaire d'approbation fermé avant l'audit")
-    audit(app, "agents-approbation\(suffix)", modal: true)
+    audit(app, "agents-approbation\(suffix)", modal: true, measuresPairing: arguments == Self.ax5)
+  }
+
+  /// Marges de côté d'une ligne du formulaire, 20 pt chacune. Sans elles, la note des favoris a le nombre de lignes
+  /// affiché : 6 sur iPhone 17, 5 sur les écrans plus larges.
+  private static let pairingMargins: CGFloat = 40
+
+  /// Textes de l'approbation et leur style, pour la mesure en AX5. Les en-têtes sont mesurés au plus petit style.
+  private static let pairingStyles: [String: (style: UIFont.TextStyle, bold: Bool)] = [
+    "compte": (.footnote, false), "adresse e-mail": (.footnote, false), "changer de compte": (.body, false),
+    "calendriers": (.footnote, false), "menus du foyer": (.body, false), "autoriser l’écriture": (.body, false),
+    "j’ai lancé moi-même cette connexion": (.body, false), "autoriser": (.body, true), "refuser": (.body, false),
+  ]
+
+  /// Approbation en AX5 : l'audit signale par moments un ou deux textes « rognés » sans désigner d'élément, selon la
+  /// position du défilement, y compris quand aucun texte n'est rogné ni coupé par un bord (iOS 27.2, 24/12/2026). Le test
+  /// mesure alors lui-même tous les textes du formulaire à l'écran. Ces signalements ne sont levés que si chacun a été
+  /// mesuré et tient en entier (un seul cadre par libellé). Un signalement qui désigne un élément, ou d'un autre type,
+  /// reste bloquant.
+  @MainActor
+  private func confirmPairing(_ problems: [Problem], _ app: XCUIApplication, _ screen: String) -> [Problem] {
+    let isCandidate = { (problem: Problem) in problem.audit == .textClipped && problem.type == nil }
+    guard problems.contains(where: isCandidate) else { return problems }
+    let form = app.collectionViews["pairingForm"]
+    let top = app.navigationBars.firstMatch.frame.maxY
+    let bottom = app.windows.firstMatch.frame.maxY
+    let types = [XCUIElement.ElementType.staticText, .button, .switch].map(\.rawValue)
+    let texts = form.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@", types))
+      .allElementsBoundByIndex.map { (type: $0.elementType, label: $0.label, frame: $0.frame) }
+      .filter { !$0.label.isEmpty && $0.frame.maxY > top && $0.frame.minY < bottom }
+    var measures: [String] = []
+    var failures: [String] = []
+    for (label, same) in Dictionary(grouping: texts, by: \.label) {
+      // Le texte lui-même quand il est exposé. Sinon sa ligne, sans ses marges de côté ni l'interrupteur ; sa hauteur
+      // garde environ 30 pt de marges.
+      let own = same.filter { $0.type == .staticText }.min { $0.frame.height < $1.frame.height }
+      guard let text = own ?? same.max(by: { $0.frame.height < $1.frame.height }) else { continue }
+      let frame = text.frame
+      let width = frame.width - (own != nil ? 0 : text.type == .switch ? 110 : Self.pairingMargins)
+      let email = "hadrien@exemple.fr"
+      let needed: CGFloat
+      if let known = Self.pairingStyles[label.lowercased()] {
+        needed = TextGrowth.height(label, known.style, bold: known.bold, width: width)
+      } else if label.hasPrefix("Dans tous les cas") {
+        // Seul texte dont le cadre comprend les marges.
+        needed = TextGrowth.height(label, .footnote, width: frame.width - Self.pairingMargins)
+      } else if label.hasSuffix(email) {
+        // Adresse seule, ou ligne qui la regroupe avec son titre.
+        let title = label == email ? 0 : TextGrowth.height("Adresse e-mail", .footnote, width: width)
+        needed = title + TextGrowth.height(email, .body, width: width)
+      } else {
+        failures.append("« \(label) » non mesuré")
+        continue
+      }
+      let measure = "« \(label) » \(Int(frame.height)) pt pour \(Int(needed))"
+      if frame.height >= needed * 0.9 { measures.append(measure) } else { failures.append(measure) }
+    }
+    let isWhole = failures.isEmpty && !measures.isEmpty
+    NSLog("%@", "AUDIT-TEXTES[\(screen)] entiers : \(measures.sorted()) ; en échec : \(failures.sorted())")
+    return problems.compactMap { problem in
+      guard isCandidate(problem) else { return problem }
+      if isWhole {
+        NSLog("%@", "AUDIT-TEXTES[\(screen)] levé par la mesure : \(problem.message)")
+        return nil
+      }
+      var problem = problem
+      problem.message +=
+        " — mesure : \(failures.isEmpty ? "aucun texte trouvé" : failures.sorted().joined(separator: ", "))"
+      return problem
+    }
   }
 
   @MainActor
