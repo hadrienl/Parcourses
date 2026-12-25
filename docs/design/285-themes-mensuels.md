@@ -100,7 +100,7 @@ Raison : un widget devrait se redessiner le 1er du mois sans que l'app soit ouve
 | Couples | Seuil | Le plus bas des douze mois |
 | --- | --- | --- |
 | Texte principal sur fond, carte, bandeau | 4,5:1 | 12,91:1 (juin, clair) |
-| Texte secondaire sur fond, carte, bandeau | 4,5:1 | 5,06:1 (décembre, clair) |
+| Texte secondaire sur fond, carte, bandeau, ingrédient consulté | 4,5:1 | 5,06:1 (décembre, clair) |
 | Accent en texte sur fond, carte, bandeau | 4,5:1 | 4,73:1 (mars, clair) |
 | Texte des boutons, principal et secondaire | 4,5:1 | 5,77:1 (mai, clair) |
 | Texte sur article tout juste ajouté | 4,5:1 | 4,58:1 (décembre, clair) |
