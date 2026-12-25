@@ -11,6 +11,8 @@ mapping="${1:-app/build/outputs/mapping/release/mapping.txt}"
 kept=(
   "fr.parcourses.core.data.sync.ListSyncWorker"                         # nom enregistré par WorkManager
   "fr.parcourses.app.RecipeFavoriteWorker"                             # idem (#235)
+  "fr.parcourses.app.RecipeStartWorker"                                # idem (#225)
+  "fr.parcourses.app.RecipeStartRefreshWorker"                         # idem (#230)
   "com.google.crypto.tink.shaded.protobuf.InvalidProtocolBufferException" # AeadSource.isCorruptionProof
 )
 
