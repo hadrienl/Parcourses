@@ -469,6 +469,30 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     returnFromReminder(app)
   }
 
+  /// Rappel « à lancer la veille » (#364) : sa recette s'ouvre. Plat retiré du menu depuis : onglet Menus, et l'alerte.
+  @MainActor
+  func testStartReminderOpensItsRecipeOrSaysItIsGone() {
+    let app = launch(
+      reset: true,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh",
+        "PARCOURSES_TEST_NOTIFIED_ENTRY":
+          "77777777-7777-4777-8777-777777777777,00000000-0000-4000-8000-000000000364",
+        "PARCOURSES_TEST_NOTIFIED_SOURCE": "start_reminder",
+      ])
+    XCTAssertTrue(tabButton("Aujourd'hui", in: app).waitForExistence(timeout: 15))
+    returnFromReminder(app)
+    openTab("Compte", in: app)
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+    app.activate()
+    let alert = app.alerts["Recette indisponible"]
+    XCTAssertTrue(alert.waitForExistence(timeout: 20))
+    alert.buttons["OK"].tap()
+    XCTAssertTrue(tabButton("Menus", in: app).isSelected)
+    XCTAssertFalse(app.navigationBars["Spaghetti bolognaise"].exists)
+  }
+
   /// Alerte d'un minuteur (#243) : la recette s'ouvre à son étape ; déjà ouverte ailleurs, elle y revient. Recette
   /// modifiée depuis : elle s'ouvre en haut.
   @MainActor

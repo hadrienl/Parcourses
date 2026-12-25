@@ -182,6 +182,23 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
   func favorite(_ id: UUID) -> MenuFavorite? { favorites.first { $0.id == id } }
 }
 
+/// Témoin des données de menus sur l'appareil. Sous le préfixe `menus.`, il part avec elles à la déconnexion ou à la
+/// suppression du compte (`LocalDataPurge`) : une réponse partie avant l'effacement ne retrouve plus son témoin, et rien
+/// de l'ancien compte n'est réécrit. Commun à `MenusModel` et à la relecture sans écran (`RecipeStartMenus`, #364).
+@MainActor extension UserDefaults {
+  private static let menusPurgeMarkerKey = "menus.purge-marker"
+
+  /// Témoin en cours, posé au besoin.
+  func menusPurgeMarker() -> String {
+    if let marker = string(forKey: Self.menusPurgeMarkerKey) { return marker }
+    let marker = UUID().uuidString
+    set(marker, forKey: Self.menusPurgeMarkerKey)
+    return marker
+  }
+
+  func wereMenusPurged(since marker: String) -> Bool { string(forKey: Self.menusPurgeMarkerKey) != marker }
+}
+
 @MainActor @Observable final class MenusModel {
   private(set) var hasSnapshot = false
   var snapshot = MenuSnapshot()
@@ -229,19 +246,14 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
   /// La dernière lecture a été refusée : session absente ou expirée (#243). Une panne de réseau n'en dit rien.
   @ObservationIgnored private(set) var sessionRefused = false
 
-  /// Témoin des données de menus sur l'appareil. Sous le préfixe `menus.`, il part avec elles à la déconnexion ou à la
-  /// suppression du compte (`LocalDataPurge`) : une réponse partie avant l'effacement ne retrouve plus son témoin, et
-  /// rien de l'ancien compte n'est réécrit.
-  private static let purgeMarkerKey = "menus.purge-marker"
+  /// Quand l'instantané a été demandé au serveur, cache compris ; `nil` si on l'ignore. Les rappels de la veille ne
+  /// suivent pas un instantané plus ancien que leur dernière relecture sans écran (#364).
+  @ObservationIgnored private(set) var snapshotReadAt: Date?
+  private static let snapshotReadAtKey = "menus.snapshot-read-at"
 
-  private func purgeMarker() -> String {
-    if let marker = defaults.string(forKey: Self.purgeMarkerKey) { return marker }
-    let marker = UUID().uuidString
-    defaults.set(marker, forKey: Self.purgeMarkerKey)
-    return marker
-  }
+  private func purgeMarker() -> String { defaults.menusPurgeMarker() }
 
-  private func wasPurged(since marker: String) -> Bool { defaults.string(forKey: Self.purgeMarkerKey) != marker }
+  private func wasPurged(since marker: String) -> Bool { defaults.wereMenusPurged(since: marker) }
 
   /// Relit les menus en attendant `limit` au plus ; vrai si le serveur a répondu à temps. Sinon l'instantané gardé sur
   /// l'appareil est montré, et la lecture continue derrière.
@@ -312,6 +324,7 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
       }
       loadCachedAccount(id)
       MenuImageCache.shared.activate(account: id, gateway: gateway)
+      let readAt = Date.now
       let data = try await gateway.menusRequest(action: "snapshot", arguments: Data("{}".utf8))
       // Compte quitté pendant la lecture : sa réponse n'est ni montrée ni gardée, les menus sont relus.
       guard !wasPurged(since: marker) else {
@@ -319,6 +332,9 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
         return
       }
       let received = try JSONDecoder().decode(MenuSnapshot.self, from: data)
+      // Avant l'instantané : l'écran redessiné par lui lit aussi sa date.
+      snapshotReadAt = readAt
+      defaults.set(readAt, forKey: Self.snapshotReadAtKey)
       // Relu toutes les 3 s : réécrire un instantané identique reconstruisait le menu ouvert, et l'appui en cours sur
       // une de ses lignes était perdu (#338).
       if received != snapshot { snapshot = received }
@@ -378,6 +394,7 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
       .flatMap { try? JSONDecoder().decode(MenuSnapshot.self, from: $0) }
     // Sans cache, rien n'est encore connu de ce compte : ses rappels (#225) attendent la première réponse.
     hasSnapshot = cached != nil
+    snapshotReadAt = cached == nil ? nil : defaults.object(forKey: Self.snapshotReadAtKey) as? Date
     snapshot = cached ?? MenuSnapshot()
     selected = snapshot.calendars.first?.id
   }

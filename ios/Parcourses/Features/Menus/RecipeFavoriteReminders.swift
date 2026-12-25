@@ -12,7 +12,7 @@ nonisolated struct RecipeDestination: Equatable, Sendable {
   var entryId: UUID? = nil
   var favoriteId: UUID? = nil
   var revision: Int? = nil
-  /// `favorite_reminder` (#235), `step_timer` (#243), `start_reminder` (#230).
+  /// `favorite_reminder` (#235), `step_timer` (#243), `start_reminder` (#364, Android #230).
   let source: String
   /// Étape à montrer, seulement si la révision n'a pas changé.
   var stepIndex: Int? = nil
@@ -20,6 +20,8 @@ nonisolated struct RecipeDestination: Equatable, Sendable {
   static let key = "destination"
   /// `source` des minuteurs d'étape (#243).
   static let stepTimer = "step_timer"
+  /// `source` des rappels « à lancer la veille » (#364).
+  static let startReminder = "start_reminder"
 
   var userInfo: [String: Any] {
     var values: [String: Any] = ["kind": "recipe", "accountId": accountId.uuidString, "source": source]
@@ -102,6 +104,7 @@ nonisolated struct RecipeStepTarget: Equatable, Sendable {
     /// plan, comme le système le livre, sans dépendre des bannières ni de l'autorisation du simulateur. Plusieurs plats
     /// séparés par une virgule : un par retour, le dernier se répète. `PARCOURSES_TEST_NOTIFIED_STEP` en fait l'alerte
     /// d'un minuteur (#243), pour cette étape (base zéro) et la révision `PARCOURSES_TEST_NOTIFIED_REVISION`.
+    /// `PARCOURSES_TEST_NOTIFIED_SOURCE` impose une autre source, `start_reminder` par exemple (#364).
     func receiveUITestNotification() {
       Self.uiTestReturns += 1
       let environment = ProcessInfo.processInfo.environment
@@ -114,7 +117,8 @@ nonisolated struct RecipeStepTarget: Equatable, Sendable {
         RecipeDestination(
           accountId: UITestSharingGateway.hadrien, entryId: entry,
           revision: environment["PARCOURSES_TEST_NOTIFIED_REVISION"].flatMap { Int($0) },
-          source: step == nil ? "favorite_reminder" : RecipeDestination.stepTimer, stepIndex: step))
+          source: environment["PARCOURSES_TEST_NOTIFIED_SOURCE"]
+            ?? (step == nil ? "favorite_reminder" : RecipeDestination.stepTimer), stepIndex: step))
     }
   #endif
 

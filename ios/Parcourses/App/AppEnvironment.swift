@@ -159,7 +159,11 @@ final class AppEnvironment {
         return (try? AccountRekey.resendCount(in: container.mainContext, previousAccountId: cursors.accountId)) ?? 0
       },
       synchronize: { await sync?.synchronize() },
-      sessionDidChange: { sync?.sessionDidChange() },
+      sessionDidChange: {
+        sync?.sessionDidChange()
+        // Compte e-mail connecté : ses rappels « à lancer la veille », sans attendre la visite de Menus (#364).
+        RecipeStartRefresh.start()
+      },
       previousAccountId: { cursors.accountId },
       pendingChanges: pendingChanges,
       suspendSync: { await sync?.suspend() },

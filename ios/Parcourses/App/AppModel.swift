@@ -37,6 +37,8 @@ final class AppModel {
     let gateway = injected == nil ? AuthBootstrap.makeGateway(keychain: keychain) : nil
     self.gateway = gateway
     attestation = gateway.map { DeviceAttestation(gateway: $0) }
+    // Rappels « à lancer la veille » (#364) : l'app peut être lancée en arrière-plan, sans écran.
+    RecipeStartRefresh.configure(gateway: gateway)
     environment = Result { try injected ?? AppEnvironment.live(gateway: gateway, keychain: keychain) }
     isResumingDeletion = flags.isDeletionPending
     let current = try? environment.get()

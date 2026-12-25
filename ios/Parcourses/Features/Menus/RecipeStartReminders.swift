@@ -1,12 +1,22 @@
 import Foundation
 import UserNotifications
 
-/// Notifications locales « à lancer la veille » (#225). Reprogrammées à chaque calendrier reçu qui les change : les
-/// rappels devenus inutiles (`recipe-start-…`) sont retirés, puis ceux de `RecipeStart.startReminders` sont posés. Sans
-/// autorisation, rien n'est programmé ; le bandeau et la puce restent.
+/// Notifications locales « à lancer la veille » (#225). Reprogrammées à chaque calendrier reçu qui les change, par un
+/// écran ou sans écran (`RecipeStartRefresh`, #364) : les rappels devenus inutiles (`recipe-start-…`) sont retirés, puis
+/// ceux de `RecipeStart.startReminders` sont posés. Sans autorisation, rien n'est programmé ; le bandeau et la puce
+/// restent.
 @MainActor enum RecipeStartReminders {
-  /// Rappels déjà programmés dans ce lancement : on ne touche au centre de notifications que s'ils changent.
-  private static var scheduled: [RecipeStart.Reminder]?
+  /// Rappels posés, avec le compte et le fuseau pour lesquels ils valent.
+  private struct Plan: Equatable {
+    let accountId: UUID
+    let timeZone: String
+    let reminders: [RecipeStart.Reminder]
+  }
+
+  /// Rappels déjà programmés dans ce lancement, par centre : on n'y touche que s'ils changent.
+  private static var scheduled: [ObjectIdentifier: Plan] = [:]
+  /// Date de la lecture des menus d'où viennent les rappels posés. Sous `menus.` : effacée avec eux par la purge.
+  static let readAtKey = "menus.start-reminders-read-at"
   // Une purge ou une modification attend la programmation précédente avant de modifier le centre. Une file par centre :
   // l'app n'en a qu'un, mais un test ne doit pas attendre la réponse du système à la purge d'un autre test.
   private static var updates: [ObjectIdentifier: Task<Void, Never>] = [:]
@@ -27,49 +37,106 @@ import UserNotifications
   /// Explication déjà montrée sur cet appareil : la question n'est posée qu'une fois par installation.
   static let askedKey = "recipeStart.permissionAsked"
 
-  /// Programme les rappels des plats de tous les calendriers.
+  /// Programme les rappels des plats de tous les calendriers. `readAt` : quand ces menus ont été demandés au serveur ;
+  /// plus anciens que ceux des rappels posés (menus gardés sur l'appareil, hors ligne), ils sont ignorés. `isCurrent` est
+  /// vérifié juste avant ; faux, rien ne change.
   static func schedule(
-    entries: [MenuEntry], now: Date = .now,
-    center: any RecipeReminderCenter = UNUserNotificationCenter.current()
+    entries: [MenuEntry], accountId: UUID, readAt: Date, now: Date = .now, timeZone: TimeZone = .current,
+    defaults: UserDefaults = .standard, center: any RecipeReminderCenter = UNUserNotificationCenter.current(),
+    isCurrent: @escaping @MainActor () -> Bool = { true }
   ) async {
-    let reminders = RecipeStart.startReminders(
-      now: RecipeStart.localStamp(now), entries: entries.map(RecipeStart.Entry.init))
+    let stamp = RecipeStart.localStamp(now)
+    let dishes = entries.map(RecipeStart.Entry.init)
+    let reminders = RecipeStart.startReminders(now: stamp, entries: dishes)
+    let plan = Plan(accountId: accountId, timeZone: timeZone.identifier, reminders: reminders)
+    let key = ObjectIdentifier(center as AnyObject)
     await enqueue(on: center) {
       guard [.authorized, .provisional, .ephemeral].contains(await center.authorizationStatus()) else {
-        scheduled = nil
+        scheduled[key] = nil
         return
       }
-      guard reminders != scheduled else { return }
+      guard isCurrent(), !isOutdated(readAt, defaults: defaults) else { return }
+      defaults.set(readAt, forKey: readAtKey)
+      guard plan != scheduled[key] else { return }
       let pending = await center.pendingIDs()
-      let wanted = Set(reminders.map(\.id))
+      let wanted = Set(reminders.map(\.id)).union(dueToday(stamp, dishes))
       ReminderRemovals.remove(
         pending: pending.filter { $0.hasPrefix(RecipeStart.idPrefix) && !wanted.contains($0) }, center: center)
       // Les identifiants resservent (`recipe-start-<repas>`) : un retrait en retard emporterait le nouveau rappel.
       await ReminderRemovals.done()
       var complete = true
       for reminder in reminders {
-        let content = UNMutableNotificationContent()
-        content.title = reminder.title
-        content.body = reminder.notice.body
-        content.sound = TestSound.isMuted ? nil : .default
-        content.threadIdentifier = "recipe-start"
-        guard let components = components(reminder.fireAt) else { continue }
-        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        guard let request = request(reminder, accountId: accountId) else { continue }
         do {
-          try await center.add(UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger))
+          try await center.add(request)
         } catch {
           complete = false
         }
       }
-      scheduled = complete ? reminders : nil
+      scheduled[key] = complete ? plan : nil
+    }
+  }
+
+  /// Contenu et déclencheur d'un rappel ; l'appui ouvre la recette (#364). `nil` si sa date est illisible.
+  static func request(_ reminder: RecipeStart.Reminder, accountId: UUID) -> UNNotificationRequest? {
+    guard let components = components(reminder.fireAt) else { return nil }
+    let content = UNMutableNotificationContent()
+    content.title = reminder.title
+    content.body = reminder.notice.body
+    content.sound = TestSound.isMuted ? nil : .default
+    content.threadIdentifier = "recipe-start"
+    if let entryId = UUID(uuidString: reminder.notice.entryId) {
+      content.userInfo =
+        RecipeDestination(accountId: accountId, entryId: entryId, source: RecipeDestination.startReminder).userInfo
+    }
+    return UNNotificationRequest(
+      identifier: reminder.id, content: content,
+      trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false))
+  }
+
+  /// Des menus plus récents ont déjà servi. Une date à venir (horloge reculée depuis) ne compte pas.
+  private static func isOutdated(_ readAt: Date, defaults: UserDefaults) -> Bool {
+    guard let last = defaults.object(forKey: readAtKey) as? Date, last <= .now else { return false }
+    return readAt < last
+  }
+
+  /// Rappels de ce soir dont l'heure est passée : peut-être en train de s'afficher, ils ne sont plus à programmer mais pas
+  /// à retirer non plus.
+  private static func dueToday(_ stamp: String, _ entries: [RecipeStart.Entry]) -> Set<String> {
+    guard stamp.suffix(5) >= "\(RecipeStart.reminderHour):00" else { return [] }
+    return Set(
+      RecipeStart.startsToday(today: String(stamp.prefix(10)), entries: entries).map {
+        RecipeStart.idPrefix + $0.entryId
+      })
+  }
+
+  /// App ouverte à l'heure du rappel : menus relus avant de le montrer. Faux si le plat n'est plus à lancer aujourd'hui, ou
+  /// si le compte a été quitté. Sans réponse du serveur, le rappel vaut tel qu'il a été programmé. App fermée, iOS
+  /// l'affiche sans lancer aucun code.
+  static func isStillDue(
+    _ destination: RecipeDestination?, menus: RecipeStartMenus?, now: Date = .now,
+    within limit: Duration = RecipeNotificationRouter.readLimit
+  ) async -> Bool {
+    // Rappel d'une version antérieure, ou build sans serveur : rien à vérifier.
+    guard let destination, let menus else { return true }
+    switch await menus.read(within: limit, marker: menus.marker()) {
+    case .fresh(let accountId, let entries, _):
+      let dishes = entries.filter { $0.id == destination.entryId }.map(RecipeStart.Entry.init)
+      return accountId == destination.accountId
+        && !RecipeStart.startsToday(today: RecipeStart.localDay(now), entries: dishes).isEmpty
+    case .noAnswer: return true
+    case .closed: return false
     }
   }
 
   /// Déconnexion ou suppression du compte : plus aucun rappel, ni en attente ni affiché. Rend la main une fois les
   /// retraits terminés.
-  static func cancelAll(center: any RecipeReminderCenter = UNUserNotificationCenter.current()) async {
+  static func cancelAll(
+    defaults: UserDefaults = .standard, center: any RecipeReminderCenter = UNUserNotificationCenter.current()
+  ) async {
     await enqueue(on: center) {
-      scheduled = nil
+      scheduled[ObjectIdentifier(center as AnyObject)] = nil
+      defaults.removeObject(forKey: readAtKey)
       let pending = await center.pendingIDs()
       ReminderRemovals.remove(pending: pending.filter { $0.hasPrefix(RecipeStart.idPrefix) }, center: center)
       let delivered = await center.deliveredIDs()

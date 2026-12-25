@@ -97,6 +97,17 @@ notification portent, sous `destination` :
    relecture refusée par le serveur vaut session perdue.
 9. Notification sans `destination` (version antérieure de l'app) : l'app s'ouvre, sans recette.
 
+## Rappel de la veille sur iOS (#364)
+
+- `source` `start_reminder`, avec le compte et le plat, sans révision ni étape, comme sur Android (#230).
+- Les menus sont relus sans écran (`RecipeStartRefresh`, `RecipeStartMenus`) à l'ouverture de l'app, à la connexion et à
+  chaque actualisation en arrière-plan accordée par iOS. C'est celle de la synchro (`app.parcourses.sync`) : iOS n'accepte
+  qu'une demande en attente par app et choisit le moment. Pas d'heure fixe, et rien de garanti.
+- Rien n'est écrit dans le cache des menus. Des menus gardés sur l'appareil ne remplacent pas les rappels posés par une
+  lecture plus récente (`readAt`).
+- App ouverte à 18 h : le rappel s'affiche après une relecture de 3 s au plus ; plat retiré ou déplacé, rien. App fermée
+  ou en arrière-plan, iOS l'affiche sans lancer de code : il vaut selon la dernière relecture.
+
 ## Volet Android
 
 Mêmes textes, mêmes noms et mêmes règles. Ce qui diffère :

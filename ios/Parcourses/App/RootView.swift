@@ -361,7 +361,8 @@ struct RootView: View {
     .onChange(of: navigation.tab, initial: true) { _, tab in chrome.isAccountTabSelected = tab == .account }
     .recipeStartPermissionPrompt(
       entries: account?.kind == .email && account?.isSigningOut != true && account?.needsSignIn != true
-        && menus.hasSnapshot ? menus.snapshot.entries : nil
+        && menus.hasSnapshot ? menus.snapshot.entries : nil,
+      accountId: menus.accountId, readAt: menus.snapshotReadAt
     )
     .accountPresentations(account, chrome: chrome)
   }

@@ -56,19 +56,23 @@ struct RecipeStartBanner: View {
 extension View {
   /// Explication puis demande d'autorisation des notifications (#225), une fois par installation, la première fois
   /// qu'un plat à lancer d'avance est à venir. « Pas maintenant » comme un refus ne changent rien d'autre.
-  func recipeStartPermissionPrompt(entries: [MenuEntry]?) -> some View {
-    modifier(RecipeStartPermissionPrompt(entries: entries))
+  /// `accountId` et `readAt` : compte de ces plats, et quand ils ont été demandés au serveur.
+  func recipeStartPermissionPrompt(entries: [MenuEntry]?, accountId: UUID?, readAt: Date?) -> some View {
+    modifier(RecipeStartPermissionPrompt(entries: entries, accountId: accountId, readAt: readAt))
   }
 }
 
 private struct RecipeStartPermissionPrompt: ViewModifier {
   let entries: [MenuEntry]?
+  let accountId: UUID?
+  let readAt: Date?
   @Environment(\.scenePhase) private var scenePhase
   @State private var asking = false
   @State private var answered = false
 
   private struct ScheduleInput: Equatable {
     let entries: [RecipeStart.Entry]?
+    let accountId: UUID?
     let scenePhase: ScenePhase
     let answered: Bool
   }
@@ -76,14 +80,17 @@ private struct RecipeStartPermissionPrompt: ViewModifier {
   func body(content: Content) -> some View {
     content
       .task(
-        id: ScheduleInput(entries: entries?.map(RecipeStart.Entry.init), scenePhase: scenePhase, answered: answered)
+        id: ScheduleInput(
+          entries: entries?.map(RecipeStart.Entry.init), accountId: accountId, scenePhase: scenePhase,
+          answered: answered)
       ) {
         guard scenePhase == .active else { return }
-        guard let entries else {
+        guard let entries, let accountId else {
           asking = false
           return
         }
-        await RecipeStartReminders.schedule(entries: entries)
+        // Date inconnue : menus gardés par une version antérieure, plus anciens que toute relecture.
+        await RecipeStartReminders.schedule(entries: entries, accountId: accountId, readAt: readAt ?? .distantPast)
         let shouldAsk = await RecipeStartReminders.shouldAsk(entries: entries)
         if !Task.isCancelled { asking = shouldAsk }
       }

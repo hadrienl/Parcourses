@@ -56,6 +56,8 @@ struct ParcoursesApp: App {
         RecipeAlarmSettings.rearmRunningTimers()
         Task {
           await app.foreground()
+          // Rappels « à lancer la veille » à jour quel que soit l'écran ouvert (#364).
+          RecipeStartRefresh.start()
           // Canal temps réel et invitations, une fois le compte relu (#87, lot 87.4).
           await app.sharing?.foreground()
         }
@@ -143,7 +145,10 @@ extension ParcoursesApp {
     guard let sync = runtime?.sync else { return }
     // Une seule tâche planifiée à la fois : la suivante se demande ici.
     SyncRuntime.scheduleBackgroundRefresh()
+    // Rappels « à lancer la veille » (#364), en même temps que la synchro : le temps accordé est compté.
+    async let reminders: Void = RecipeStartRefresh.refresh()
     await sync.backgroundRefresh()
+    await reminders
   }
 }
 
