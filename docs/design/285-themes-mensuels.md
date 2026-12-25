@@ -1,6 +1,6 @@
 # Thèmes de couleurs par mois (#285)
 
-Proposition du 25 décembre 2026, complétée par le **panier du mois** à la demande de l'utilisateur, qui a aimé les palettes. **À valider avant toute mise en œuvre.** Maquette : [`285-themes-mensuels.html`](285-themes-mensuels.html) (à ouvrir dans un navigateur : choix du mois, clair ou sombre, iOS ou Android, contraste augmenté).
+Conception validée le 25 décembre 2026. Maquette : [`285-themes-mensuels.html`](285-themes-mensuels.html) (à ouvrir dans un navigateur : choix du mois, clair ou sombre, iOS ou Android, contraste augmenté).
 
 ## En bref
 
@@ -195,11 +195,11 @@ Les deux sortent dans la même version. Aucun changement côté serveur.
 - **Captures :** les tests fixent la palette et le panier de base, donc les captures actuelles ne changent pas avec la date. Les tests d'interface iOS, qui lancent l'app à la date réelle, la fixent par un argument de lancement. S'y ajoute une planche des douze mois et des cinq accessoires, en clair et en sombre.
 - **Sur téléphone :** les douze mois en changeant la date, le verre d'iOS 26, l'écran d'alarme d'Android.
 
-## Choix à faire
+## Décisions
 
-Les palettes ont plu à l'utilisateur. Restent :
+Validé par l'utilisateur le 25 décembre 2026 :
 
-1. **Les douze paniers** : validation, ou dessins à reprendre. Recommandation : les garder.
-2. **Durée des accessoires de fête** : environ une semaine, et tout décembre pour Noël (recommandé), ou tout le mois pour chacun.
-3. **Place du réglage** : en tête d'À propos (recommandé), ou cinquième ligne « Apparence » dans Compte.
-4. **Widgets et minuteurs hors de l'app** : thème de base (recommandé), ou couleurs du mois.
+1. Les douze palettes, les douze paniers et les cinq accessoires, tels que dans la maquette.
+2. Un accessoire se montre environ une semaine autour de sa fête, aux dates du tableau. Noël dure tout décembre.
+3. « Couleurs du mois » est allumé par défaut, en tête d'À propos. Éteint : palette et panier d'aujourd'hui, toute l'année.
+4. Les widgets et les minuteurs affichés hors de l'app gardent le thème de base.
