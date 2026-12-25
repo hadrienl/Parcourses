@@ -235,6 +235,36 @@ class RecipeNotificationHostTest {
         }
     }
 
+    /** Rappel de la veille (#230) : le jour du plat, puis sa recette, sans viser d'étape. */
+    @Test
+    fun aStartReminderOpensItsRecipe() {
+        show()
+        rule.runOnIdle { router.receive(startReminder(gratin)) }
+        awaitRecipe()
+        rule.runOnIdle {
+            assertEquals(gratin, navigation.recipe)
+            assertNull(navigation.stepTarget)
+            assertEquals(AppTab.Menus, navigation.tab)
+            assertTrue(navigation.current is Route.MenuDay)
+        }
+    }
+
+    /** Plat supprimé, ou calendrier qui n'est plus partagé : les menus relus ne le contiennent pas. */
+    @Test
+    fun aStartReminderWithoutItsRecipeReturnsToTheMenus() {
+        show()
+        rule.runOnIdle { router.receive(startReminder(UUID.randomUUID().toString())) }
+        awaitText("Recette indisponible")
+        rule.runOnIdle {
+            assertNull(navigation.recipe)
+            assertNull("consommé", router.pending.value)
+            assertEquals(AppTab.Menus, navigation.tab)
+        }
+    }
+
+    private fun startReminder(entry: String) =
+        RecipeDestination(gateway.account.toString(), entryId = entry, source = RecipeDestination.START_REMINDER)
+
     /** Dialogue des menus ouvert (partage, saisie) : la recette se pose par-dessus, il reste dessous. */
     @Test
     fun anOpenMenusDialogIsKeptUnderTheRecipe() {

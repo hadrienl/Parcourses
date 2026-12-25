@@ -462,6 +462,25 @@ class AppContainer(
         }
     }
 
+    /** Menus relus sans écran, pour les rappels « à lancer la veille » (#230). `null` sans Supabase. */
+    internal val startMenus: RecipeStartMenus? by lazy {
+        gateway?.let { remote ->
+            RecipeStartMenus(
+                remote,
+                cache = context.getSharedPreferences("menus", 0),
+                isAccountOpen = {
+                    accountKind.kind.value == AccountKind.Email &&
+                        !deletionFlag.isPending && !signOutFlag.isPending && !switchFlag.isPending
+                },
+            )
+        }
+    }
+
+    /** Compte e-mail : rappels de veille tenus à jour quel que soit l'écran ouvert, puis en arrière-plan (#230). */
+    private fun refreshStartReminders() {
+        if (gateway != null && accountKind.kind.value == AccountKind.Email) RecipeStartRefresh.start(context)
+    }
+
     /** Astuce « Maintiens un article pour changer sa quantité » (#110) : vue une fois par appareil. */
     val quantityTip: QuantityTipMemory by lazy { SharedPreferencesQuantityTipMemory(context) }
 
@@ -644,7 +663,8 @@ class AppContainer(
                 RecipeStepNotifications(context).clearMenus()
                 menuImages?.cache?.purge()
                 // Rappels « à lancer la veille » (#225) : ils nommaient les plats de ce compte.
-                RecipeStartReminders.cancelAll(context)
+                RecipeStartRefresh.cancelAll(context)
+                RecipeStartReminders.purge(context)
                 // Rappels après une recette (#235) : ceux déjà programmés ne diraient plus rien, menus effacés.
                 RecipeFavoriteReminders.purge(context)
                 // Recettes des listes (#181) : rangées avec les menus, effacées avec eux.
@@ -813,6 +833,7 @@ class AppContainer(
         sessionChanges.update { it + 1 }
         coordinator?.sessionDidChange()
         realtime?.sessionChanged()
+        refreshStartReminders()
     }
 
     // region Partage (#87, lot 87.6)
@@ -963,6 +984,7 @@ class AppContainer(
         // Base pas encore ouverte : le lancement demandera lui-même une descente.
         if (!storage.isReady) return
         coordinator?.requestSync(pull = true)
+        refreshStartReminders()
     }
 
     /** Vrai après un premier passage du processus en arrière-plan, comme `AppModel.hasEnteredBackground` sur iOS. */

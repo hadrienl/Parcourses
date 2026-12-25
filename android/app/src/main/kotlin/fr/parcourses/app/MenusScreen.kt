@@ -165,19 +165,23 @@ internal fun rememberMenusState(
     return retain(gateway, emailAccount, switches) {
         val app = context.applicationContext
         val density = Density(app)
-        MenusState(
-            gateway,
-            context.getSharedPreferences("menus", 0),
-            prepareList,
-            RecipeStepNotifications(app),
-            scheduleReminders = { entries -> RecipeStartReminders.schedule(app, entries) },
-            preparePhotos = { entries ->
-                withContext(Dispatchers.Default) {
-                    DishPhotos.prepare(app, density, entries.map { it.recipe.ingredients })
-                }
-            },
-            images = images,
-            favoriteReminders = RecipeFavoriteReminders(app),
-        )
+        lateinit var state: MenusState
+        state =
+            MenusState(
+                gateway,
+                context.getSharedPreferences("menus", 0),
+                prepareList,
+                RecipeStepNotifications(app),
+                scheduleReminders = { entries -> RecipeStartReminders.schedule(app, state.accountId, entries) },
+                remindersInPlace = { RecipeStartReminders.areScheduled(state.accountId, it) },
+                preparePhotos = { entries ->
+                    withContext(Dispatchers.Default) {
+                        DishPhotos.prepare(app, density, entries.map { it.recipe.ingredients })
+                    }
+                },
+                images = images,
+                favoriteReminders = RecipeFavoriteReminders(app),
+            )
+        state
     }
 }

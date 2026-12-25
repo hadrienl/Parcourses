@@ -108,5 +108,9 @@ Mêmes textes, mêmes noms et mêmes règles. Ce qui diffère :
   une file hors du fil principal, dans l'ordre des demandes. Le canal est de basse importance, donc silencieux.
 - **Autorisation** : la question de l'app précède celle du système. Elle n'est pas posée si la personne a déjà répondu à
   celle des minuteurs ou de la veille.
+- **Rappel de la veille (#230)** : `source` `start_reminder`, avec le compte et le plat, sans révision ni étape. Les menus
+  sont relus par WorkManager (`RecipeStartRefresh`) à l'ouverture de l'app, toutes les 3 h et à 17 h 30, puis à l'heure
+  du rappel. Rien n'est écrit dans le cache des menus : hors ligne, un plat jamais affiché dans l'app donne « Recette pas
+  encore chargée ».
 - **Notification touchée** : comme pour les minuteurs (#243), la recette se pose par-dessus un écran à ne pas quitter.
 - **Carnet** : trois rangées de puces qui passent à la ligne en grand texte ; plus de deux colonnes sur un écran large.
