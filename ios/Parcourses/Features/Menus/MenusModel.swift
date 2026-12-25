@@ -463,7 +463,11 @@ struct MenuInvitationDraft {
   func loadSharing() async -> MenuSharing? {
     guard let asked = selected else { return nil }
     let result = await perform("sharing", calendar: asked)
-    guard selected == asked else { return nil }
+    guard selected == asked else {
+      // L'échec de cette lecture ne concerne pas le calendrier affiché maintenant.
+      if result == nil, !busy { error = nil }
+      return nil
+    }
     let rows = result?["members"] as? [[String: Any]] ?? []
     return MenuSharing(
       calendarId: asked,

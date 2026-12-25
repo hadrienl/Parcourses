@@ -37,12 +37,12 @@
     static let tom = UUID(uuidString: "33333333-3333-4333-8333-333333333333") ?? UUID()
     static let listId = UUID(uuidString: "44444444-4444-4444-8444-444444444444") ?? UUID()
     static let invitationId = UUID(uuidString: "55555555-5555-4555-8555-555555555555") ?? UUID()
-    /// Jeton du lien de test (`https://<hôte>/i/#…`, ou `parcourses://invitation#…` sans hôte).
     /// Produit du catalogue proposé en suggestion, signalable (#173).
     static let catalogProductId = UUID(uuidString: "99999999-9999-4999-8999-999999999999") ?? UUID()
     /// `PARCOURSES_TEST_REPORT_ERROR` : erreur renvoyée par `report-content` et `block_user` (`report_limit`…, ou
     /// `offline` pour une absence de réponse).
     static let reportErrorVariable = "PARCOURSES_TEST_REPORT_ERROR"
+    /// Jeton du lien de test (`https://<hôte>/i/#…`, ou `parcourses://invitation#…` sans hôte).
     static let token = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCde"
     /// Lien de la même invitation, envoyé à l'adresse du compte : la carte s'ouvre signalable (#173).
     static let matchingToken = "MaTcHiNgToKeNmAtChInGtOkEn0123456789-_AbCde"

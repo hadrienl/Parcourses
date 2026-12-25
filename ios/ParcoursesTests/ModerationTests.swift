@@ -574,7 +574,7 @@ private let tom = UITestSharingGateway.tom
     #expect((await model.perform("sharing")?["members"] as? [Any])?.isEmpty == true)
   }
 
-  /// Refus : rien ne change. Contenu disparu : il quitte l'écran et le cache aussitôt, même si la relecture échoue.
+  /// Refus : rien ne change.
   @Test func refusalsKeepTheInvitation() async throws {
     let gateway = UITestSharingGateway(scenario: .viewer, reportError: "report_limit", menusSharing: "invitation")
     let model = try await menus(gateway)

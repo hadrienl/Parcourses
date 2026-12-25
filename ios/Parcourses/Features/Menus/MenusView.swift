@@ -547,6 +547,8 @@ private struct MenusSharingSheet: View {
   private func moderate(_ request: ModerationRequest, _ choice: ModerationChoice) {
     guard let sharingCenter else { return }
     moderating = true
+    // L'échec d'une action précédente ne reste pas en tête, à côté de l'issue de celle-ci.
+    model.error = nil
     Task {
       let reply = await model.moderate(request, choice, center: sharingCenter)
       moderating = false
@@ -597,9 +599,12 @@ private struct MenusSharingSheet: View {
         Task {
           let sent = await model.perform(
             "invite", ["email": invitation.email, "role": role], calendar: opened.calendarId)
-          if sent != nil, isCurrent { sharing = nil }
+          guard sent != nil, isCurrent else { return }
+          invitation.email = ""
+          // Un signalement ou un blocage ouvert entre-temps garde la feuille : son issue s'y affiche (#173).
+          if !moderating, moderation == nil { sharing = nil }
         }
-      }.disabled(model.busy || !invitation.email.contains("@"))
+      }.disabled(model.busy || moderating || !invitation.email.contains("@"))
       RulesNotice()
       ForEach(Array(members.enumerated()), id: \.offset) { _, member in
         if let id = member["id"] {
@@ -614,7 +619,7 @@ private struct MenusSharingSheet: View {
               if removed != nil, isCurrent { sharing?.members.removeAll { $0["id"] == id } }
             }
           }
-          .disabled(model.busy)
+          .disabled(model.busy || moderating)
         }
       }
     }
