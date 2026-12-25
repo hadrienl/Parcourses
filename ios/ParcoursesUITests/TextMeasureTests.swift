@@ -81,49 +81,78 @@ nonisolated final class TextMeasureTests: XCTestCase {
   }
 
   /// Feuille de recette en AX5, cadres d'après la capture d'iOS 18.6 (run 51800145095), ingrédients exposés en un ou deux
-  /// textes. Un texte qui perd une ligne, un texte absent ou un titre à l'étroit sont signalés.
+  /// textes. Un texte qui perd une ligne, raccourci ou absent, et un titre de barre coupé sont signalés.
   @MainActor
   func testRecipeSheetTexts() {
     typealias Text = RecipeSheetTexts.Text
-    func text(_ label: String, _ width: CGFloat, _ height: CGFloat) -> Text {
-      Text(label: label, frame: CGRect(x: 40, y: 200, width: width, height: height))
+    func text(_ label: String, _ width: CGFloat, _ height: CGFloat, ink: [CGFloat] = []) -> Text {
+      Text(label: label, frame: CGRect(x: 40, y: 200, width: width, height: height), ink: ink)
     }
-    let step = "1. Couper les tomates en dés de 2 cm, garder le jus."
-    let tomatoes = text("Tomates, 4 pièce(s), ingrédient consulté", 334, 125.3)
-    let common = [tomatoes, text("PRÉPARATION", 334, 52.3), text(step, 334, 250.7)]
-    let split = [
+    func full(_ label: String, bold: Bool = false) -> CGFloat { TextGrowth.width(label, .body, bold: bold) - 4 }
+    let consulted = "Tomates, 4 pièce(s), ingrédient consulté"
+    let consultedInk = [full("▸ Tomates", bold: true), full("4 pièce(s)", bold: true)]
+    let common: [Text] = [
+      text(consulted, 334, 125.3, ink: consultedInk), text("PRÉPARATION", 334, 52.3),
+      text("1. Couper les tomates en dés de 2 cm, garder le jus.", 334, 250.7),
+    ]
+    let split: [Text] = [
       text("Basilic", 155, 62.7), text("1 pièce(s)", 224, 62.7), text("Poivron", 176, 62.7), text("200 g", 146, 62.7),
     ]
-    let joined = [text("Basilic, 1 pièce(s)", 334, 177.3), text("Poivron, 200 g", 334, 177.3)]
-    let bar = [
-      Text(label: "Fermer", frame: CGRect(x: 20, y: 72, width: 65, height: 24)),
-      Text(label: "Ratatouille", frame: CGRect(x: 156, y: 70, width: 101, height: 22)),
+    // La première bande est celle de la vignette, que le cadre peut comprendre ou non.
+    let joined: [Text] = [
+      text("Basilic, 1 pièce(s)", 334, 177.3, ink: [37, full("Basilic"), full("1 pièce(s)")]),
+      text("Poivron, 200 g", 334, 125.3, ink: [full("Poivron"), full("200 g")]),
     ]
-    func failures(_ list: [Text], bar titles: [Text]? = nil, row: CGFloat = 374) -> [String] {
-      RecipeSheetTexts(
-        list: list, row: row, bar: titles ?? bar, screen: CGRect(x: 0, y: 0, width: 414, height: 896)
-      ).failures
+    func bar(_ close: CGFloat = 65, _ title: CGFloat = 101) -> [Text] {
+      [
+        Text(label: "Fermer", frame: CGRect(x: 20, y: 72, width: close, height: 24)),
+        Text(label: "Ratatouille", frame: CGRect(x: 156, y: 70, width: title, height: 22)),
+      ]
     }
-    XCTAssertEqual(failures(common + split), [])
-    XCTAssertEqual(failures(common + joined), [])
+    func failures(_ list: [Text], bar titles: [Text]? = nil, row: CGFloat = 374) -> [String] {
+      RecipeSheetTexts(list: list, row: row, bar: titles ?? bar()).failures
+    }
     for list in [common + split, common + joined] {
+      XCTAssertEqual(failures(list), [])
       for index in list.indices {
+        let whole = list[index]
         var shorter = list
-        let lost: CGFloat = list[index].label == "PRÉPARATION" ? 26 : 62.7
+        // Vignette comprise dans le cadre : elle remplace la ligne perdue, sur la hauteur et sur la capture.
+        let lost: CGFloat = whole.label == "PRÉPARATION" ? 26 : 62.7
         shorter[index] = text(
-          list[index].label, list[index].frame.width, list[index].frame.height - lost)
-        XCTAssertEqual(failures(shorter).count, 1, "une ligne perdue passe : \(list[index].label)")
-        XCTAssertFalse(failures(list.filter { $0.label != list[index].label }).isEmpty, "absent : \(list[index].label)")
+          whole.label, whole.frame.width, whole.frame.height - lost, ink: Array(whole.ink.dropLast()))
+        XCTAssertEqual(failures(shorter).count, 1, "une ligne perdue passe : \(whole.label)")
+        shorter.remove(at: index)
+        XCTAssertFalse(failures(shorter).isEmpty, "absent : \(whole.label)")
       }
     }
+    // « ▸ Toma… » au-dessus de la quantité entière : le cadre commun ne change pas, l'encre si.
+    var cut = common + split
+    cut[0].ink[0] -= 40
+    XCTAssertEqual(failures(cut).count, 1)
     // « Poivr… » : une seule ligne, trop étroite pour le mot.
-    XCTAssertEqual(failures(common + split.dropLast(2) + [text("Poivron", 110, 62.7), split[3]]).count, 1)
+    cut = common + split
+    cut[5] = text("Poivron", 110, 62.7)
+    XCTAssertEqual(failures(cut).count, 1)
     XCTAssertFalse(failures(common + split, row: 0).isEmpty, "largeur inconnue : bloquant")
     XCTAssertFalse(failures(common + split, bar: []).isEmpty, "barre non lue : bloquant")
-    let cramped = Text(label: "Ratatouille", frame: CGRect(x: 90, y: 70, width: 101, height: 22))
-    XCTAssertFalse(failures(common + split, bar: [bar[0], cramped]).isEmpty, "titre contre « Fermer »")
-    let cut = Text(label: "Ratatouille", frame: CGRect(x: 170, y: 70, width: 60, height: 22))
-    XCTAssertFalse(failures(common + split, bar: [bar[0], cut]).isEmpty, "titre raccourci")
+    XCTAssertEqual(failures(common + split, bar: bar(65, 90)).count, 1, "titre coupé, loin de ses voisins")
+    XCTAssertEqual(failures(common + split, bar: bar(55, 101)).count, 1, "« Fermer » coupé")
+  }
+
+  /// Encre lue sur une image : deux lignes et un filet, en clair et en sombre.
+  func testInkLines() throws {
+    for (paper, ink) in [(UInt32(0xFFFFFF), UInt32(0x8A8A8E)), (0x1C1C1E, 0xFFFFFF)] {
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = 2
+      let image = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 130), format: format).image { _ in
+        Self.fill(paper, CGRect(x: 0, y: 0, width: 300, height: 130))
+        Self.fill(ink, CGRect(x: 10, y: 10, width: 200, height: 40))
+        Self.fill(ink, CGRect(x: 10, y: 70, width: 120, height: 40))
+        Self.fill(ink, CGRect(x: 0, y: 128, width: 300, height: 1))
+      }
+      XCTAssertEqual(RecipeSheetTexts.inkLines(try XCTUnwrap(image.cgImage), scale: 2), [200, 120])
+    }
   }
 
   /// Barre translucide : fond à ±3 près. Un texte noir y est mesuré, un texte pâle reste trop pâle, et un dégradé plus

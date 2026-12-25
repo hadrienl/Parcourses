@@ -181,11 +181,20 @@ nonisolated struct TextGrowth {
     return (needed - min(needed * 0.1, height("A", style(text.label), width: width) / 2)).rounded(.down)
   }
 
-  /// Hauteur de ce texte entier en AX5, à cette largeur.
-  static func height(_ text: String, _ style: UIFont.TextStyle, bold: Bool = false, width: CGFloat) -> CGFloat {
+  /// Largeur de ce texte en AX5, sur une seule ligne.
+  static func width(_ text: String, _ style: UIFont.TextStyle, bold: Bool = false) -> CGFloat {
+    (text as NSString).size(withAttributes: [.font: font(style, bold: bold)]).width
+  }
+
+  private static func font(_ style: UIFont.TextStyle, bold: Bool) -> UIFont {
     let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
     let regular = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
-    let font = bold ? UIFont.systemFont(ofSize: regular.pointSize, weight: .bold) : regular
+    return bold ? UIFont.systemFont(ofSize: regular.pointSize, weight: .bold) : regular
+  }
+
+  /// Hauteur de ce texte entier en AX5, à cette largeur.
+  static func height(_ text: String, _ style: UIFont.TextStyle, bold: Bool = false, width: CGFloat) -> CGFloat {
+    let font = Self.font(style, bold: bold)
     let fits = { (word: Substring) in String(word).size(withAttributes: [.font: font]).width <= width }
     // Comme à l'écran : seul un mot plus long qu'une ligne est coupé, par un trait d'union (« CARTOGRA- PHIQUES »).
     let words = text.split(separator: " ").flatMap { word in

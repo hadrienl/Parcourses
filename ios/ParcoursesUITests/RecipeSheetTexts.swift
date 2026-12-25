@@ -2,98 +2,138 @@ import UIKit
 import XCTest
 
 /// Feuille de recette du mode courses en AX5, défilée jusqu'à l'ingrédient consulté (« recette-liste-ingredient-ax5 ») :
-/// place de chaque texte visible, comparée à celle qu'il lui faut entier (#362).
+/// place de chaque texte visible, comparée à celle qu'il lui faut entier (#362). Limite : un texte que son parent coupe
+/// sans réduire son cadre d'accessibilité n'est pas vu.
 nonisolated struct RecipeSheetTexts {
   struct Text {
     let label: String
     let frame: CGRect
+    /// Largeur des lignes de texte vues sur la capture, de haut en bas : relevée quand un seul cadre réunit deux textes.
+    var ink: [CGFloat] = []
+
+    var isHighlighted: Bool { label.hasSuffix(RecipeSheetTexts.highlighted) }
+    var isStep: Bool { label.range(of: #"^\d+\. "#, options: .regularExpression) != nil }
+
+    /// « Nom, quantité » dans un même cadre : les deux textes, l'un sous l'autre à l'écran.
+    var parts: [String]? {
+      let text = isHighlighted ? String(label.dropLast(RecipeSheetTexts.highlighted.count)) : label
+      guard !isStep, let comma = text.range(of: ", ", options: .backwards) else { return nil }
+      return [(isHighlighted ? "▸ " : "") + String(text[..<comma.lowerBound]), String(text[comma.upperBound...])]
+    }
   }
 
-  /// Textes rognés, attendus mais absents, ou à l'étroit dans la barre. Vide : tous les textes visibles tiennent.
+  /// Textes trop à l'étroit pour être entiers, ou attendus mais absents.
   let failures: [String]
-  /// Pour le journal : hauteur sur hauteur exigée, pour chaque texte de la liste.
-  let heights: [String]
+  /// Pour le journal : place sur place exigée, pour chaque texte.
+  let sizes: [String]
 
   /// Textes que cette position montre toujours, sans la casse (en-tête en majuscules sur iOS 18).
   private static let required = [
-    "tomates", "4 pièce(s)", "basilic", "1 pièce(s)", "poivron", "200 g", "préparation", "1. couper les tomates",
+    "tomates, 4 pièce(s), ingrédient consulté", "basilic", "1 pièce(s)", "poivron", "200 g", "préparation",
+    "1. couper les tomates",
   ]
-  private static let requiredInBar = ["Fermer", "Ratatouille"]
+  /// Textes de la barre et largeur de leur cadre, entiers sur la capture d'iOS 18.6 : 65 et 101 pt (run 51800145095).
+  private static let bar: [String: CGFloat] = ["Fermer": 62, "Ratatouille": 98]
 
   /// Fin du libellé de l'ingrédient consulté, dont le cadre réunit le nom et la quantité, en gras.
   private static let highlighted = ", ingrédient consulté"
 
-  /// Vignette au-dessus du nom d'un ingrédient (`PhotoMetrics.thumbnailMax`) et son écart.
-  private static let photo: CGFloat = 44 + 8
+  /// Ce que l'encre d'une ligne peut perdre sur sa largeur calculée : les blancs avant et après ses lettres.
+  private static let bearings: CGFloat = 8
 
   /// Marges d'une ligne de la liste, comprises dans la largeur de sa cellule.
   private static let rowMargins: CGFloat = 32
 
-  /// Place libre à garder de part et d'autre d'un texte de la barre. Le système n'y raccourcit un texte que s'il touche
-  /// son voisin ou le bord.
-  private static let barGap: CGFloat = 12
-
   /// `list` : textes de la liste, cadres entiers, même s'ils dépassent de l'écran. `row` : largeur d'une cellule.
-  init(list: [Text], row: CGFloat, bar: [Text], screen: CGRect) {
+  init(list: [Text], row: CGFloat, bar: [Text]) {
     var failures: [String] = []
-    var heights: [String] = []
+    var sizes: [String] = []
     if row <= Self.rowMargins { failures.append("largeur des lignes de la liste non relevée") }
     for required in Self.required where !list.contains(where: { $0.label.lowercased().contains(required) }) {
       failures.append("« \(required) » : texte attendu absent de la feuille")
     }
     for text in list {
       let needed = Self.minimumHeight(text, row: row)
-      heights.append("\(text.label.prefix(24)) \(Int(text.frame.height))/\(Int(needed))")
+      sizes.append("\(text.label.prefix(24)) \(Int(text.frame.height))/\(Int(needed))")
       if text.frame.height < needed {
         failures.append("« \(text.label) » : rogné, \(text.frame.height) pt pour \(needed) pt au moins")
+      } else if let parts = text.parts {
+        // La hauteur et la largeur communes ne disent pas si l'un des deux textes est raccourci (« Toma… ») : la
+        // capture, si. Une ligne chacun ; au-dessus, il peut y avoir la vignette.
+        let widths = parts.map { TextGrowth.width($0, .body, bold: text.isHighlighted) - Self.bearings }
+        let ink = text.ink.suffix(parts.count)
+        sizes.append("encre \(ink.map { Int($0) })/\(widths.map { Int($0) })")
+        if ink.count < widths.count || zip(ink, widths).contains(where: { $0 < $1 }) {
+          failures.append("« \(text.label) » : raccourci ou illisible sur la capture, \(ink) pt pour \(widths) pt")
+        }
       }
     }
-    for required in Self.requiredInBar where !bar.contains(where: { $0.label == required }) {
-      failures.append("« \(required) » : texte attendu absent de la barre")
-    }
-    var left = screen.minX
-    let sorted = bar.sorted { $0.frame.minX < $1.frame.minX }
-    for (index, text) in sorted.enumerated() {
-      let right = index + 1 < sorted.count ? sorted[index + 1].frame.minX : screen.maxX
-      // Le système plafonne la taille des textes de la barre, sans descendre sous celle par défaut (17 pt).
-      let font = UIFont.systemFont(ofSize: 17)
-      let natural = (text.label as NSString).size(withAttributes: [.font: font])
-      let isWhole =
-        text.frame.width >= natural.width.rounded(.down) && text.frame.height >= natural.height.rounded(.down)
-      if !isWhole || text.frame.minX - left < Self.barGap || right - text.frame.maxX < Self.barGap {
-        failures.append("« \(text.label) » : à l'étroit dans la barre, \(text.frame)")
+    for (label, width) in Self.bar.sorted(by: { $0.key < $1.key }) {
+      guard let text = bar.first(where: { $0.label == label }) else {
+        failures.append("« \(label) » : texte attendu absent de la barre")
+        continue
       }
-      left = text.frame.maxX
+      sizes.append("\(label) \(Int(text.frame.width))/\(Int(width)) de large")
+      if text.frame.width < width || text.frame.height < 20 {
+        failures.append("« \(label) » : à l'étroit dans la barre, \(text.frame.size)")
+      }
+    }
+    for text in bar where Self.bar[text.label] == nil {
+      failures.append("« \(text.label) » : texte inattendu dans la barre, non mesuré")
     }
     self.failures = failures
-    self.heights = heights
+    self.sizes = sizes
   }
 
   /// Hauteur qu'il faut au moins à ce texte en AX5. Même tolérance que `TextGrowth` : 10 %, une demi-ligne au plus.
   private static func minimumHeight(_ text: Text, row: CGFloat) -> CGFloat {
     // 1 pt de plus : les cadres sont arrondis au pixel, et un mot ne doit pas être coupé pour si peu.
     let width = max(min(text.frame.width, row - rowMargins), 1) + 1
-    let height = { (label: String, style: UIFont.TextStyle, bold: Bool) in
-      TextGrowth.height(label, style, bold: bold, width: width)
+    // En-tête de section : en `footnote` et en majuscules sur iOS 18.
+    let isHeader = !text.isStep && text.label == text.label.uppercased() && text.label != text.label.lowercased()
+    let needed = (text.parts ?? [text.label])
+      .map { TextGrowth.height($0, isHeader ? .footnote : .body, bold: text.isHighlighted, width: width) }
+      .reduce(0, +)
+    let line = TextGrowth.height("A", .body, width: width)
+    return (needed - min(needed * 0.1, line / 2)).rounded(.down)
+  }
+
+  /// Largeur, en points, des lignes de texte de cette image, de haut en bas : bandes de plus de 10 pt de haut, séparées
+  /// par un blanc. Les filets de la liste, plus fins, n'en sont pas. `scale` : pixels par point.
+  static func inkLines(_ image: CGImage, scale: CGFloat) -> [CGFloat] {
+    let (width, height) = (image.width, image.height)
+    var bytes = [UInt8](repeating: 0, count: width * height)
+    let drawn = bytes.withUnsafeMutableBytes { buffer in
+      guard
+        let context = CGContext(
+          data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+      else { return false }
+      context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+      return true
     }
-    let needed: CGFloat
-    var extra: CGFloat = 0
-    let isHighlighted = text.label.hasSuffix(highlighted)
-    let label = isHighlighted ? String(text.label.dropLast(highlighted.count)) : text.label
-    let isStep = label.range(of: #"^\d+\. "#, options: .regularExpression) != nil
-    if !isStep, let comma = label.range(of: ", ", options: .backwards) {
-      // « Nom, quantité » dans un même cadre : les deux textes sont l'un sous l'autre. L'ingrédient consulté n'a pas de
-      // vignette ; celle des autres compte en entier, sans quoi elle cacherait une ligne perdue.
-      let name = (isHighlighted ? "▸ " : "") + String(label[..<comma.lowerBound])
-      needed =
-        height(name, .body, isHighlighted) + height(String(label[comma.upperBound...]), .body, isHighlighted)
-      extra = isHighlighted ? 0 : photo
-    } else {
-      // En-tête de section : en `footnote` et en majuscules sur iOS 18.
-      let isHeader = label.count > 3 && label == label.uppercased() && label != label.lowercased()
-      needed = height(label, isHeader && !isStep ? .footnote : .body, false)
+    guard drawn, scale > 0 else { return [] }
+    var counts = [Int](repeating: 0, count: 256)
+    for byte in bytes { counts[Int(byte)] += 1 }
+    let background = counts.indices.max { counts[$0] < counts[$1] } ?? 255
+    var lines: [CGFloat] = []
+    var (left, right, rows) = (width, -1, 0)
+    for y in 0...height {
+      var (first, last) = (width, -1)
+      if y < height {
+        for x in 0..<width where abs(Int(bytes[y * width + x]) - background) > 60 {
+          first = min(first, x)
+          last = x
+        }
+      }
+      if last >= 0 {
+        (left, right, rows) = (min(left, first), max(right, last), rows + 1)
+        continue
+      }
+      if CGFloat(rows) > 10 * scale { lines.append(CGFloat(right - left + 1) / scale) }
+      (left, right, rows) = (width, -1, 0)
     }
-    return (needed - min(needed * 0.1, height("A", .body, false) / 2) + extra).rounded(.down)
+    return lines
   }
 }
 
@@ -102,15 +142,22 @@ extension ParcoursesUITestCase {
   @MainActor
   func measureRecipeSheet(_ app: XCUIApplication) -> RecipeSheetTexts {
     let screen = app.windows.firstMatch.frame
+    let shot = XCUIScreen.main.screenshot().image
     let texts = { (root: XCUIElementSnapshot?) in
       root.map(Self.deepestTexts)?.map { RecipeSheetTexts.Text(label: $0.label, frame: $0.frame) } ?? []
     }
-    let bar = try? app.navigationBars.firstMatch.snapshot()
+    let bar = try? app.navigationBars["Ratatouille"].firstMatch.snapshot()
     let list = try? app.collectionViews["recipeDetail"].firstMatch.snapshot()
     let top = bar?.frame.maxY ?? 0
-    return RecipeSheetTexts(
-      // Un texte dont moins de 1 pt dépasse de la barre n'est pas visible.
-      list: texts(list).filter { $0.frame.maxY > top + 1 && $0.frame.minY < screen.maxY },
-      row: list.map(Self.widestCell) ?? 0, bar: texts(bar), screen: screen)
+    // Un texte dont moins de 1 pt dépasse de la barre n'est pas visible.
+    var visible = texts(list).filter { $0.frame.maxY > top + 1 && $0.frame.minY < screen.maxY }
+    for index in visible.indices where visible[index].parts != nil {
+      let frame = visible[index].frame
+      // Coupé par un bord, il ne peut pas être lu en entier : aucune encre, donc un échec.
+      guard frame.minY >= top, frame.maxY <= screen.maxY, let image = Self.crop(shot, to: frame, of: screen, inset: 0)
+      else { continue }
+      visible[index].ink = RecipeSheetTexts.inkLines(image, scale: CGFloat(image.width) / frame.width)
+    }
+    return RecipeSheetTexts(list: visible, row: list.map(Self.widestCell) ?? 0, bar: texts(bar))
   }
 }

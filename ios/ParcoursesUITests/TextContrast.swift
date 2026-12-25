@@ -304,7 +304,7 @@ extension ParcoursesUITestCase {
   }
 
   /// Image du cadre, moins 1 pt de chaque côté : le filet entre deux lignes de la liste est sur le bord.
-  private static func crop(
+  static func crop(
     _ image: UIImage, to frame: CGRect, of screen: CGRect, inset: CGFloat = 1
   ) -> CGImage? {
     guard let source = image.cgImage, screen.width > 0 else { return nil }
