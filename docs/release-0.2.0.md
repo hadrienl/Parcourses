@@ -2,33 +2,57 @@
 
 Visée le 26 décembre 2026. Ticket #371. État au 25 décembre au soir : **rien n'est envoyé aux stores ni en production**.
 
-## Avant tout : deux points bloquants
+## Avant tout : quatre points bloquants
 
-1. **« Signaler et bloquer » (#173) manque dans les apps de `main`.** Le code n'est que sur `release/0.1` (#177, #178).
-   Apple a refusé l'app sur ce motif (règle 1.2). À reporter, calendriers partagés compris, avant de geler `main`.
-2. **Politique de confidentialité** : la version en ligne ne décrit pas la dictée Android. Elle l'est dans #309, donc
-   #309 doit être en ligne avant que la version Android soit disponible.
+1. **« Signaler et bloquer » (#173)** manque dans les apps de `main`. Apple a refusé l'app sur ce motif (règle 1.2). Le
+   report de la 0.1 (#177, #178) est en cours sur `feat/173-ios-main` et `feat/173-android-main`. Les calendriers
+   partagés sont du code nouveau, présent sur aucune branche avant celles-ci.
+2. **Politique de confidentialité.** La version en ligne ne décrit ni la dictée Android, ni les photos de recettes, et
+   dit encore qu'un agent se reconnecte « sans rien redemander », faux depuis #365. Les relecteurs des stores la lisent :
+   elle doit être à jour **avant la soumission**. #309 ne peut pas partir si tôt, sa page d'accueil annonce la 0.2.0.
+   Proposition : une petite PR avec seulement la politique et la page « Supprimer mes données ».
+3. **CI iOS de `main`** : les derniers runs complets échouent. #370 corrige #356 et #346 ; il reste les douze audits de
+   #362.
+4. **La fiche Play est commune à toute l'app** : l'envoyer montre les menus à des personnes qui téléchargent encore la
+   0.1.1. Elle part donc avec la mise en production, **publication gérée** activée.
 
 ## Ce que nous faisons, dans l'ordre
 
 | # | Étape | Accord de l'utilisateur |
 | --- | --- | --- |
-| 1 | Reporter « Signaler et bloquer », relecture indépendante, CI | Oui, avant de commencer |
-| 2 | Fusionner les PR retenues pour la 0.2.0, puis `release/0.2.0` (version, textes) | Oui |
-| 3 | Vérifier en production, en lecture seule : migrations de `main`, `menus-mcp`, `oauth-pairing`, `report-content`, `moderation-digest`, `menu-images` et leurs secrets | Oui |
-| 4 | Si #365 est retenue : migration `20261225100001`, puis fusion (publie le site), puis `menus-mcp` | Oui, à chaque étape |
-| 5 | Si #186 est retenu : migration `20261225120001` (#366) avant les apps | Oui |
-| 6 | Ajouter « Photos » au manifeste iOS et à son test, si la déclaration ci-dessous est confirmée | Non |
-| 7 | Refaire les captures (plus bas) | Validation des images |
-| 8 | Geler `main`, puis `gh workflow run iOS --ref main` : 1 h 30 environ, vert sur le commit exact | Non |
-| 9 | Construire l'AAB (`versionCode=4`, `versionName=0.2.0`), vérifier sa signature, en garder une copie | Non |
-| 10 | `fastlane beta` (iOS) et `fastlane android internal` | Oui |
-| 11 | Après les essais : `fastlane metadata` (iOS), `fastlane android metadata images:true` | Oui |
-| 12 | Remettre à zéro le compte de revue : `select accounts.reset_review_account(false);` | Oui |
-| 13 | Une fois les deux apps acceptées : dater la politique, fusionner #309, puis `fix/371-chemins-connexion-agents` | Oui, chaque fusion publie le site |
-| 14 | Sortir les deux apps, fermer #179 (aucun flag n'a été ajouté) | Oui |
+| 1 | Finir « Signaler et bloquer » sur iOS et Android, relecture indépendante, CI | Oui, pour chaque fusion |
+| 2 | Fusionner #370, la correction de #362, les PR retenues, puis `release/0.2.0` (version, textes) | Oui |
+| 3 | Vérifier la production, en lecture seule (liste plus bas). S'il manque quelque chose : migrations d'abord, fonctions ensuite | Oui |
+| 4 | Ajouter « Photos » au manifeste iOS et à son test, si la déclaration ci-dessous est confirmée | Non |
+| 5 | Refaire les captures (plus bas) | Validation des images |
+| 6 | Geler `main`, puis `gh workflow run iOS --ref main` : 1 h 30 environ, vert sur le commit exact ; CI Android verte aussi | Non |
+| 7 | Vérifier que les apps auront un serveur : `parcourses.supabase.prod.url` et `.key` (Gradle ou variables), `ios/Config/Cloud.xcconfig`. Sans eux, l'AAB se construit quand même, mais reste local | Non |
+| 8 | Construire l'AAB (`versionCode=4`, à confirmer dans l'Explorateur d'app bundles ; `versionName=0.2.0`), vérifier sa signature, en garder une copie | Non |
+| 9 | `fastlane beta` (iOS) et `fastlane android internal`, puis essais, synchronisation entre deux appareils comprise | Oui |
+| 10 | Mettre en ligne la politique de confidentialité (point bloquant 2) | Oui, publie le site |
+| 11 | Remettre à zéro le compte de revue, **juste avant chaque soumission et après chaque refus** : `select accounts.reset_review_account(false);` | Oui |
+| 12 | iOS : regarder la version en préparation (une 0.1.2 serait renommée), `fastlane metadata`, choisir le build, « Publier manuellement », soumettre | Oui |
+| 13 | Android : `fastlane android metadata validate_only:true images:true` pour vérifier. Puis activer la publication gérée, promouvoir la version 4 en production, envoyer la fiche et soumettre | Oui |
+| 14 | Une fois les deux apps acceptées, le même jour : passer #309 en « prête » et la fusionner, puis `fix/371-chemins-connexion-agents`, puis sortir les deux apps | Oui, chaque fusion publie le site |
+| 15 | Fermer #179 (aucun flag n'a été ajouté) | Oui |
 
-Un build ne part que si tout tient : aucune étape 10 avant la fin des étapes 1 à 9.
+Un build ne part que si tout tient : aucune étape 9 avant la fin des étapes 1 à 8.
+
+**Étape 14, si #309 est fusionnée en squash** :
+`git rebase --onto origin/main <dernier commit de feat/landing-marche> fix/371-chemins-connexion-agents`.
+
+**Si #186 est retenu** : migration `20261225120001` (#366) avant les apps. Une fois l'app distribuée, plus de retour
+arrière complet.
+
+**Étape 3, à vérifier en production** :
+
+- migrations de `main` ;
+- fonctions `menus-mcp`, `oauth-pairing`, `report-content`, `moderation-digest`, `menu-images`, `send-invitation`,
+  `send-calendar-invitation`, `review-sign-in`, `attest-device` ;
+- secrets Vault de `menu-images` et de `moderation-digest` (`…_url` et `…_secret`). Sans ceux de `menu-images`, les
+  photos ne sont jamais effacées et la politique devient fausse.
+
+Déjà confirmé par la coordination : `report-content`, `moderation-digest` et `menu-images` sont actives.
 
 ## Ce que l'utilisateur fait
 
@@ -75,6 +99,7 @@ ChatGPT, page d'accueil pour les trois.
 - [ ] **Sécurité des données** : Photos collectées **oui**, partagées **non**, traitement éphémère **non**, facultatif,
       finalité « Fonctionnement de l'application ». Ne pas déclarer d'enregistrement vocal. Le reste suit
       `docs/play-data-safety.md`, §4 (et §5.9, dans #309).
+- [ ] **Accès à l'application** : adresse et code du compte de revue, les menus exigent un compte.
 - [ ] **Statut de professionnel** (commerçant, DSA) : à déclarer par l'utilisateur, nous ne pouvons pas répondre à sa place.
 
 ### 5. App Store Connect
@@ -88,14 +113,14 @@ ChatGPT, page d'accueil pour les trois.
   >
   > Pour les menus : connectez-vous avec le compte de démonstration, puis ouvrez l'onglet Menus. Des plats y sont déjà. Ouvrez un plat pour voir sa recette, cochez une étape avec une durée pour lancer un minuteur, et touchez « Faire les courses » pour créer une liste.
   >
-  > L'app n'embarque aucune intelligence artificielle et n'envoie rien à un service d'IA. L'utilisateur peut connecter lui-même son propre assistant (Claude ou ChatGPT, par exemple) depuis Compte, « Connexion agents ». Il choisit les calendriers accessibles, donne son accord avant tout accès, et peut le révoquer au même endroit. Cette connexion est facultative et n'est pas nécessaire pour tester l'app.
+  > L'app n'embarque aucune intelligence artificielle et n'envoie rien à un service d'IA. L'utilisateur peut connecter lui-même son propre assistant (Claude ou ChatGPT, par exemple) depuis Compte, « Connexion agents ». Il choisit les calendriers accessibles, donne son accord avant tout accès, et peut le révoquer au même endroit. Un assistant connecté peut aussi lire les recettes favorites, sans les modifier ; l'app l'indique avant l'accord. Cette connexion est facultative et n'est pas nécessaire pour tester l'app.
   >
   > Le micro sert seulement à dicter des articles. La reconnaissance se fait sur l'appareil, et l'audio n'est ni enregistré ni envoyé.
   >
-  > Contenu des utilisateurs : une invitation, un membre, une liste ou un calendrier partagé et une suggestion peuvent être signalés, et leur auteur bloqué, depuis leur menu. Les signalements sont examinés sous 24 heures.
+  > Contenu des utilisateurs : une invitation, un membre, une liste ou un calendrier partagé peuvent être signalés, et la personne à l'origine bloquée, depuis leur menu. Un mot proposé par le catalogue commun, anonyme, peut être signalé par un appui long. Les signalements sont examinés sous 24 heures.
 
-- [ ] **Nouveautés** : `ios/fastlane/metadata/fr-FR/release_notes.txt`, envoyé par `fastlane metadata`. Si aucune version n'a
-      encore été publiée, Apple n'a pas ce champ : le dire avant l'étape 11, le fichier est à mettre de côté.
+- [ ] **Nouveautés** : `ios/fastlane/metadata/fr-FR/release_notes.txt`, envoyé par `fastlane metadata`.
+- [ ] **Statut de commerçant** (DSA) : à vérifier ici aussi.
 
 ## Captures
 
@@ -108,15 +133,17 @@ Les captures en place datent des 4 et 5 décembre : elles montrent l'ancienne pr
 | Menus de la semaine, recette avec minuteur, dictée | À créer | À créer |
 | Image de présentation 1024 × 500 | Sans objet | À relancer, puis comparer |
 
-- **iOS** : ajouter les trois écrans à `AppStoreScreenshotTests.swift`, puis `bundle exec fastlane screenshots`. Le
+- **iOS** : ajouter les trois écrans à `ios/ParcoursesUITests/Screenshots/AppStoreScreenshotTests.swift`, puis `bundle exec fastlane screenshots`. Le
   simulateur « iPhone 17 Pro Max » est effacé.
 - **Android** : ajouter les trois écrans à `PlayListingImagesTest.kt` (8 captures au plus, il y en aura 9 : retirer
   « Partage »), puis `bundle exec fastlane android screenshots`, sans émulateur.
-- Les deux compilent : sous `scripts/build-lock.sh`, 7,5 Go libres au départ, arrêt sous 5,5 Go, simulateur éteint ensuite.
-- Magasins fictifs, aucune marque, aucun nom réel.
+- Les deux compilent : sous `PARCOURSES_BUILD_MIN_FREE_KB=7864320 scripts/build-lock.sh`, 7,5 Go libres au départ, arrêt sous 5,5 Go, simulateur éteint ensuite.
+- Magasins fictifs, aucune marque, aucun nom réel. Les données de démonstration citent encore Auch et Garros : les
+  remplacer dans `UITestDemoData.swift` et `PlayListingImagesTest.kt` **avant** de refaire les captures.
 
 ## Hors de la 0.2.0, sauf décision contraire
 
 - Thèmes par mois (#285) : absents des textes, à ajouter seulement s'ils sont fusionnés.
 - Rayon choisi à la main (#186) : migration et trois PR, proposé pour la version suivante.
-- Photos de recettes : absentes des fiches tant que le service `menu-images` n'est pas vérifié en production.
+- Photos de recettes : le service `menu-images` est actif, mais les fiches n'en parlent pas.
+- iOS 18 : pris en charge et testé en CI, mais aucun essai sur un vrai téléphone n'est prévu.
