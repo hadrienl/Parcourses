@@ -1,7 +1,7 @@
 -- Rayon choisi à la main (#186) : colonnes et droits, vote de l'appelant, « Autres » en abstention à la publication.
 begin;
 \ir 00_helpers.psql
-select plan(53);
+select plan(59);
 
 select tests.create_user('alice186@test.local') as alice \gset
 select tests.create_user('bob186@test.local') as bob \gset
@@ -34,7 +34,8 @@ select ok(has_column_privilege('authenticated', 'public.list_items', c, 'INSERT'
           and has_column_privilege('authenticated', 'public.list_items', c, 'UPDATE')
           and has_column_privilege('authenticated', 'public.list_items', c, 'SELECT'), c || ' ouverte aux comptes')
 from unnest(array['chosen_category_slug', 'chosen_category_at']) as c;
-select ok(not has_function_privilege('authenticated', 'catalog.vote_chosen_category()', 'EXECUTE'), 'déclencheur fermé aux clients');
+select ok(not has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), f || ' fermée aux clients')
+from unnest(array['catalog.vote_chosen_category()', 'catalog.clamp_chosen_category_at()', 'catalog.clear_renamed_choice()']) as f;
 
 -- Liste d'Alice, partagée : Bob éditeur, Carol lectrice ; Dave étranger.
 insert into public.lists (id, owner_id, name) values ('00000000-0000-0000-0000-0000000186a0', :'alice', 'Courses');
@@ -196,6 +197,18 @@ update public.list_items set chosen_category_slug = 'baby', chosen_category_at =
 update public.list_items set label = 'Raclettes fumées', product_id = :'raclette' where id = '00000000-0000-0000-0000-0000000186b1';
 select is((select chosen_category_slug from public.list_items where id = '00000000-0000-0000-0000-0000000186b1'), 'baby', 'même mot et produit ensemble : choix gardé');
 
+-- Toujours le même mot : x final et ponctuation avec le produit ; libellé envoyé seul, jamais regardé.
+update public.list_items set label = 'Tuyau', product_id = null, chosen_category_slug = null, chosen_category_at = null where id = '00000000-0000-0000-0000-0000000186b1';
+update public.list_items set chosen_category_slug = 'baby' where id = '00000000-0000-0000-0000-0000000186b1';
+update public.list_items set label = 'Tuyaux', product_id = :'raclette' where id = '00000000-0000-0000-0000-0000000186b1';
+select is((select chosen_category_slug from public.list_items where id = '00000000-0000-0000-0000-0000000186b1'), 'baby', 'x final : choix gardé');
+update public.list_items set label = 'Attrape mouches', product_id = null, chosen_category_slug = null, chosen_category_at = null where id = '00000000-0000-0000-0000-0000000186b1';
+update public.list_items set chosen_category_slug = 'baby' where id = '00000000-0000-0000-0000-0000000186b1';
+update public.list_items set label = 'Attrape-mouches !', product_id = :'raclette' where id = '00000000-0000-0000-0000-0000000186b1';
+select is((select chosen_category_slug from public.list_items where id = '00000000-0000-0000-0000-0000000186b1'), 'baby', 'ponctuation : choix gardé');
+update public.list_items set label = 'Pain épices' where id = '00000000-0000-0000-0000-0000000186b1';
+select is((select chosen_category_slug from public.list_items where id = '00000000-0000-0000-0000-0000000186b1'), 'baby', 'libellé seul : choix gardé');
+
 -- Nouvelle app : le choix envoyé avec le libellé vaut pour le nouveau mot, même rayon compris ; vidé, il part.
 update public.list_items set chosen_category_slug = 'baby', chosen_category_at = '2026-12-20T10:00:00Z' where id = '00000000-0000-0000-0000-0000000186b1';
 update public.list_items set label = 'Nigelle', product_id = null, chosen_category_slug = 'baby', chosen_category_at = '2026-12-21T10:00:00Z'
@@ -242,6 +255,23 @@ select is((select chosen_category_slug from public.list_items where id = '000000
 delete from auth.users where id = :'bob';
 select is((select chosen_category_slug from public.list_items where id = '00000000-0000-0000-0000-0000000186b2'), 'bebe', 'compte supprimé : le choix reste dans la liste partagée');
 select is(tests.c186_vote('rince-biberons', :'bob'), null, 'compte supprimé : son vote part');
+
+-- Rayon choisi parmi les votes des comptes établis seulement : deux comptes récents ne l'imposent pas.
+select tests.clear_authentication();
+select tests.create_user('erin186@test.local') as erin \gset
+select tests.create_user('frank186@test.local') as frank \gset
+select tests.create_user(null, true) as zoe \gset
+select tests.authenticate_as(:'yann');
+select * from public.resolve_products('[{"name": "Bidule", "category_slug": "pets"}]');
+select tests.authenticate_as(:'zoe');
+select * from public.resolve_products('[{"name": "Bidule", "category_slug": "pets"}]');
+select tests.authenticate_as(:'alice');
+select * from public.resolve_products('[{"name": "Bidule", "category_slug": "household"}]');
+select tests.authenticate_as(:'erin');
+select * from public.resolve_products('[{"name": "Bidule", "category_slug": "other"}]');
+select tests.authenticate_as(:'frank');
+select results_eq($$ select category_slug from public.resolve_products('[{"name": "Bidule", "category_slug": "other"}]') $$,
+                  $$ values ('household') $$, 'deux votes récents ne choisissent pas le rayon');
 
 select * from finish();
 rollback;

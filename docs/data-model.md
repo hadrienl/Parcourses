@@ -87,7 +87,7 @@ auth.users ─┬─< lists ─┬─< list_items >─ products >─ categories
 | `…_device_attestation.sql` | Preuve d'appareil (#137) : `accounts.device_attestations`, défis à usage unique `accounts.attestation_challenges`, interrupteur `accounts.attestation_policy`, `catalog.is_established` recréée (anonyme : 7 jours ET attesté quand la preuve est exigée), RPC `attestation_challenge` (`authenticated`), `consume_attestation_challenge` et `record_device_attestation` (`service_role`, pour l'Edge Function `attest-device`), purge `accounts-attestation-challenges-purge` (04:27 UTC) |
 | `…_review_account.sql` | Compte de revue des stores (#149) : réglage sur une ligne `accounts.review_access` (interrupteur, adresse unique, comptes, magasin, compteur d'échecs, verrou), journal `accounts.review_sign_in_log` (purge `accounts-review-log-purge`, 04:33 UTC), RPC `review_sign_in_attempt` (`service_role`), `accounts.setup_review_account` et `accounts.reset_review_account` (`postgres`), trigger `parcourses_guard_review_credentials` sur `auth.users`, trigger `review_access_disabled` (coupure : sessions fermées) |
 | `…_suggestion_hides.sql` | Suggestions personnelles masquées (#191, lot 1) : `suggestion_hides`, RPC `set_suggestion_hidden` et `hidden_suggestions` ; voir « Suggestions masquées » |
-| `…_chosen_category.sql` | Rayon choisi à la main (#186) : `list_items.chosen_category_slug` et `chosen_category_at`, vote de l'appelant (`catalog.vote_chosen_category`), « Autres » en abstention dans `catalog.publish_claimed` et `catalog.publish_matured` |
+| `…_chosen_category.sql` | Rayon choisi à la main (#186) : `list_items.chosen_category_slug` et `chosen_category_at`, vote de l'appelant (`catalog.vote_chosen_category`), heure future bornée (`catalog.clamp_chosen_category_at`), choix effacé quand une ancienne app change le mot (`catalog.clear_renamed_choice`), « Autres » en abstention dans `catalog.publish_claimed` et `catalog.publish_matured` |
 
 Toutes les migrations sont rejouables (`if not exists`, `drop policy if exists`, `create or replace`).
 Une nouvelle table est **fermée par défaut** (`alter default privileges ... revoke all`) : sa migration
@@ -207,7 +207,8 @@ l'article, sous ses droits : tous les membres de la liste voient le choix, le pr
 (`shared/reference/chosen_category.ts`).
 
 Le trigger `list_items_vote_chosen_category` (`security definer`) reporte ce choix dans la revendication **de
-l'appelant** sur le produit de l'article, s'il en a une : c'est son vote pour le rayon du produit. Il ne crée rien, ne
+l'appelant** sur le produit de l'article, s'il en a une : c'est son vote pour le rayon du produit. Poser le
+produit d'un article rangé par un autre membre fait donc voter celui qui le pose. Il ne crée rien, ne
 consomme aucun quota, ne renvoie rien et ne publie pas : la publication attend une revendication suivante ou le job
 nocturne. Un choix effacé laisse le dernier vote. Un produit déjà publié garde son rayon.
 
@@ -217,6 +218,9 @@ Le trigger `list_items_clamp_chosen_category_at` ramène à l'heure du serveur u
 Le trigger `list_items_clear_renamed_choice` efface le choix quand le mot change (libellé et `product_id` envoyés
 ensemble) sans que le choix change : c'est une ancienne app, et l'ancien rayon ne vaut pas pour le nouveau mot. Le même mot
 écrit autrement garde son choix. Une nouvelle app envoie toujours le choix du nouveau mot, même vide.
+
+Course acceptée : un membre range un article qu'un autre vient de renommer ; la dernière écriture gagne et le rayon suit le
+nouveau mot, à corriger à la main.
 
 Fusionner deux catégories (`on delete set null` viderait les choix) : déplacer d'abord
 `list_items.chosen_category_slug` et `catalog.product_claims.category_id` vers la catégorie gardée.
