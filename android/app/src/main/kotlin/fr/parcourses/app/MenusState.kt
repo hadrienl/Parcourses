@@ -187,6 +187,13 @@ internal class MenusState(
 
     /** Premier calendrier créé, pas encore relu : ce n'est pas « aucun calendrier », qui inviterait à un doublon. */
     val awaitsFirstCalendar get() = awaitedId != null && calendars.isEmpty()
+
+    /**
+     * Calendrier pour lequel le dialogue ouvert a été demandé : ses actions le visent, même si la sélection change
+     * ensuite (#369).
+     */
+    var dialogCalendar by mutableStateOf("")
+        private set
     var dialog by mutableStateOf<String?>(null)
     var completing by mutableStateOf<MenuBatch?>(null)
     var grants by mutableStateOf(emptyList<JsonObject>())
@@ -515,21 +522,22 @@ internal class MenusState(
 
     /**
      * Envoie une action. Une fois partie, elle va à son terme même si l'écran se ferme : annulée, elle se perdrait sans
-     * message.
+     * message. [calendar] : calendrier visé, celui d'un dialogue déjà ouvert ou, sinon, la sélection.
      */
     suspend fun action(
         kind: String,
         args: JsonObject = buildJsonObject {},
+        calendar: String = selectedId,
     ): JsonObject? {
         if (busy) error = "Une autre action est en cours. Réessayez dans un instant."
         if (busy || gateway == null) return null
         busy = true
         error = null
         return try {
-            val (pendingKey, requestId) = requestFor(kind, args)
+            val (pendingKey, requestId) = requestFor(kind, args, calendar)
             val result =
                 withContext(NonCancellable) {
-                    gateway.menusRequest(kind, withRequest(requestId, args))
+                    gateway.menusRequest(kind, withRequest(requestId, args, calendar))
                 }
             if (kind == "calendar_create") awaitedId = result.text("calendar_id").ifBlank { null }
             if (kind == "shopping_generate") {
@@ -565,9 +573,10 @@ internal class MenusState(
     private fun withRequest(
         requestId: String,
         args: JsonObject,
+        calendar: String,
     ) = buildJsonObject {
         put("request_id", requestId)
-        if (selectedId.isNotBlank()) put("calendar_id", selectedId)
+        if (calendar.isNotBlank()) put("calendar_id", calendar)
         args.forEach { (k, v) -> put(k, v) }
     }
 
@@ -584,9 +593,10 @@ internal class MenusState(
         busy = true
         try {
             withContext(NonCancellable) {
-                val (pendingKey, requestId) = requestFor(kind, args)
+                val calendar = selectedId
+                val (pendingKey, requestId) = requestFor(kind, args, calendar)
                 val marker = purgeMarker()
-                val result = gateway.menusRequest(kind, withRequest(requestId, args))
+                val result = gateway.menusRequest(kind, withRequest(requestId, args, calendar))
                 // Compte quitté pendant l'opération : sa réponse ne touche plus à l'appareil.
                 if (wasPurged(marker)) throw RemoteError.AccountChanged()
                 cache.edit().remove(pendingKey).apply()
@@ -703,6 +713,7 @@ internal class MenusState(
                     put("start_date", from)
                     put("end_date", until)
                 },
+                dialogCalendar,
             ) ?: return
         dialog = null
         openList(result.text("list_id"))
@@ -711,11 +722,12 @@ internal class MenusState(
     private fun requestFor(
         kind: String,
         args: JsonObject,
+        calendar: String,
     ): Pair<String, String> {
         val intent =
             buildJsonObject {
                 put("kind", kind)
-                put("calendar_id", selectedId)
+                put("calendar_id", calendar)
                 put("args", args)
             }.toString()
         val key = "pending.$accountId"
@@ -740,10 +752,40 @@ internal class MenusState(
     }
 
     suspend fun show(kind: String) {
-        if (kind == "share") members = action("sharing")?.rows("members").orEmpty()
-        // Écran quitté pendant la demande : le dialogue s'ouvrirait tout seul à la visite suivante.
-        currentCoroutineContext().ensureActive()
+        val asked = selectedId
+        if (kind == "share") {
+            val read = action("sharing", calendar = asked)?.rows("members").orEmpty()
+            // Autre calendrier choisi avant la réponse : la feuille montrerait les membres du précédent (#369).
+            if (selectedId != asked) return
+            // Écran quitté pendant la demande : le dialogue s'ouvrirait tout seul à la visite suivante.
+            currentCoroutineContext().ensureActive()
+            members = read
+        }
+        dialogCalendar = asked
         dialog = kind
+    }
+
+    /** « Inviter » dans la feuille ouverte ; elle se ferme si le serveur l'a fait. */
+    suspend fun invite(
+        email: String,
+        viewer: Boolean,
+    ) {
+        val calendar = dialogCalendar
+        val args =
+            buildJsonObject {
+                put("email", email)
+                put("role", if (viewer) "viewer" else "editor")
+            }
+        val sent = action("invite", args, calendar) != null
+        // Fermée pendant l'envoi, puis un autre dialogue ouvert : celui-là reste.
+        if (sent && dialog == "share" && dialogCalendar == calendar) dialog = null
+    }
+
+    /** « Retirer l'accès ». Comme iOS : retiré de la liste seulement si le serveur l'a fait. */
+    suspend fun removeMember(id: String) {
+        val calendar = dialogCalendar
+        val removed = action("member_remove", buildJsonObject { put("user_id", id) }, calendar) != null
+        if (removed && dialogCalendar == calendar) members = members.filter { it.text("user_id") != id }
     }
 
     /**

@@ -108,15 +108,7 @@ private fun MenuShare(state: MenusState) {
                                 if (member.text("role") == "editor") "Éditeur" else "Lecteur",
                         )
                         TextButton(
-                            onClick = {
-                                scope.launch {
-                                    val id = member.text("user_id")
-                                    // Comme iOS : retiré de la liste seulement si le serveur l'a fait.
-                                    if (state.action("member_remove", buildJsonObject { put("user_id", id) }) != null) {
-                                        state.members = state.members.filter { it.text("user_id") != id }
-                                    }
-                                }
-                            },
+                            onClick = { scope.launch { state.removeMember(member.text("user_id")) } },
                         ) {
                             Text("Retirer l’accès")
                         }
@@ -126,21 +118,7 @@ private fun MenuShare(state: MenusState) {
             confirmButton = {
                 TextButton(
                     enabled = !state.busy && email.contains("@"),
-                    onClick = {
-                        scope.launch {
-                            if (
-                                state.action(
-                                    "invite",
-                                    buildJsonObject {
-                                        put("email", email)
-                                        put("role", if (viewer) "viewer" else "editor")
-                                    },
-                                ) != null
-                            ) {
-                                state.dialog = null
-                            }
-                        }
-                    },
+                    onClick = { scope.launch { state.invite(email, viewer) } },
                 ) {
                     Text("Inviter")
                 }
