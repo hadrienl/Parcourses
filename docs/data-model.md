@@ -87,6 +87,7 @@ auth.users ─┬─< lists ─┬─< list_items >─ products >─ categories
 | `…_device_attestation.sql` | Preuve d'appareil (#137) : `accounts.device_attestations`, défis à usage unique `accounts.attestation_challenges`, interrupteur `accounts.attestation_policy`, `catalog.is_established` recréée (anonyme : 7 jours ET attesté quand la preuve est exigée), RPC `attestation_challenge` (`authenticated`), `consume_attestation_challenge` et `record_device_attestation` (`service_role`, pour l'Edge Function `attest-device`), purge `accounts-attestation-challenges-purge` (04:27 UTC) |
 | `…_review_account.sql` | Compte de revue des stores (#149) : réglage sur une ligne `accounts.review_access` (interrupteur, adresse unique, comptes, magasin, compteur d'échecs, verrou), journal `accounts.review_sign_in_log` (purge `accounts-review-log-purge`, 04:33 UTC), RPC `review_sign_in_attempt` (`service_role`), `accounts.setup_review_account` et `accounts.reset_review_account` (`postgres`), trigger `parcourses_guard_review_credentials` sur `auth.users`, trigger `review_access_disabled` (coupure : sessions fermées) |
 | `…_suggestion_hides.sql` | Suggestions personnelles masquées (#191, lot 1) : `suggestion_hides`, RPC `set_suggestion_hidden` et `hidden_suggestions` ; voir « Suggestions masquées » |
+| `…_chosen_category.sql` | Rayon choisi à la main (#186) : `list_items.chosen_category_slug` et `chosen_category_at`, vote de l'appelant (`catalog.vote_chosen_category`), « Autres » en abstention dans `catalog.publish_claimed` et `catalog.publish_matured` |
 
 Toutes les migrations sont rejouables (`if not exists`, `drop policy if exists`, `create or replace`).
 Une nouvelle table est **fermée par défaut** (`alter default privileges ... revoke all`) : sa migration
@@ -100,7 +101,7 @@ doit ajouter ses `grant` et sa RLS (le test `02_rls_enabled` échoue sinon).
 | `products` | ✅ produits publiés seulement (RLS `published_at is not null`) | — | — | — |
 | `store_edges`, `store_entries`, `store_stats`, `store_graph_snapshots` | — (RPC `store_graph_snapshot`) | — | — | — |
 | `lists` | ✅ propriétaire et membres | `id, name` | `name`, propriétaire seulement | ✅ propriétaire seulement |
-| `list_items` | ✅ propriétaire et membres | `id, list_id, label, quantity, product_id, checked_at` : propriétaire et éditeurs | `label, quantity, product_id, checked_at, list_id` : propriétaire et éditeurs | ✅ propriétaire et éditeurs |
+| `list_items` | ✅ propriétaire et membres | `id, list_id, label, quantity, product_id, checked_at, chosen_category_slug, chosen_category_at` : propriétaire et éditeurs | `label, quantity, product_id, checked_at, list_id, chosen_category_slug, chosen_category_at` : propriétaire et éditeurs | ✅ propriétaire et éditeurs |
 | `list_members` | ✅ membres de la liste et son propriétaire | — (RPC) | — (RPC) | — (RPC) |
 | `list_item_tombstones` | ✅ listes lisibles (`sharing.readable_list_ids()`) | — (trigger) | — | — (purge) |
 | `suggestion_hides` | ✅ ses lignes (RPC `hidden_suggestions`) | — (RPC `set_suggestion_hidden`) | — (RPC) | — (cascade) |
@@ -164,7 +165,7 @@ depuis #46 : les versions installées des apps n'y voient aucune différence.
   `catalog.is_publishable` ; catégorie connue autre que `bio`, le rayon bio dépend du magasin, #28) **revendique** la
   forme pour le compte : le produit est créé, privé,
   s'il n'existe pas. Il est renvoyé avec **le libellé et la catégorie de l'appelant** (ceux de sa première
-  revendication), jamais ceux d'un autre compte.
+  revendication, ou le rayon qu'il a choisi depuis, #186), jamais ceux d'un autre compte.
 - Un produit privé que l'appelant n'a pas revendiqué (entrée sans catégorie, forme refusée, plafond atteint) donne `id` nul,
   **comme un produit absent** : la réponse ne dit jamais si un autre compte a saisi ce libellé.
 - Un libellé de plus de 200 caractères (longueur brute, espaces compris) est écarté avant toute normalisation :
@@ -197,6 +198,19 @@ renvoyés, et les premières entrées de l'appel passent avant les suivantes. Le
 l'appel peut revendiquer quelque chose, et il sérialise les revendications (donc les publications) du jour.
 - `SECURITY DEFINER` (les clients ne peuvent écrire ni `products` ni `catalog`), réservée à `authenticated`.
 
+## Rayon choisi à la main (#186)
+
+`list_items.chosen_category_slug` (nul : rayon automatique, calculé par l'appareil) porte le rayon choisi par une
+personne pour un article, et `chosen_category_at` l'heure de ce choix selon l'appareil. Les deux voyagent avec
+l'article, sous ses droits : tous les membres de la liste voient le choix, le propriétaire et les éditeurs le changent.
+`bio` est refusé (il dépend du magasin, #28), un slug inconnu aussi. La règle de calcul du rayon est commune aux apps
+(`shared/reference/chosen_category.ts`).
+
+Le trigger `list_items_vote_chosen_category` (`security definer`) reporte ce choix dans la revendication **de
+l'appelant** sur le produit de l'article, s'il en a une : c'est son vote pour le rayon du produit. Il ne crée rien, ne
+consomme aucun quota, ne renvoie rien et ne publie pas : la publication attend une revendication suivante ou le job
+nocturne. Un choix effacé laisse le dernier vote. Un produit déjà publié garde son rayon.
+
 ## Catalogue : produit privé, publication à 3 comptes (#69)
 
 Un libellé saisi librement peut contenir une donnée personnelle (« médicament de Paul »). Un produit naît donc
@@ -220,7 +234,9 @@ Un libellé saisi librement peut contenir une donnée personnelle (« médicamen
   verrouillage des revendications du produit (une suppression de compte en cours est attendue et ne compte pas). Libellé : le plus fréquent parmi les
   revendications (même forme normalisée : seules la casse, les accents et les espaces diffèrent), débarrassé des
   caractères de contrôle et des espaces répétés ; à égalité en tête, la forme normalisée. Catégorie : la plus
-  votée ; à égalité, le plus petit id (#47 : elle n'est plus fixée par le premier créateur). Aucun départage par
+  votée hors « Autres » ; à égalité, le plus petit id (#47 : elle n'est plus fixée par le premier créateur).
+  « Autres » est une abstention (#186) : un seul vote utile suffit, et sans vote utile le produit reste privé, ses
+  revendications gardées. Aucun départage par
   l'ancienneté : deux comptes qui saisissent deux graphies ne font pas publier celle du premier créateur. Les
   revendications sont alors supprimées.
 - **Filtre** (`catalog.is_publishable`), appliqué **dès la revendication** depuis #47 (une forme refusée n'est ni

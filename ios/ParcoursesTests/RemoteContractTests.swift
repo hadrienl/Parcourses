@@ -24,6 +24,11 @@ struct RemoteContractTests {
     "stores", "store_edges", "store_entries", "store_stats", "store_graph_snapshots", "suggestion_hides",
   ]
 
+  /// Colonnes déjà servies que l'app ne lit ni n'envoie encore (#186, lot serveur). À vider avec le lot iOS.
+  private static let pendingColumns: [String: Set<String>] = [
+    "list_items": ["chosen_category_at", "chosen_category_slug"]
+  ]
+
   /// Colonnes accordées à `authenticated` : `verb` vaut `insert` ou `update`, lues dans les migrations.
   private static func granted(_ verb: String, on table: String) throws -> Set<String> {
     let directory = try #require(Bundle(for: BundleToken.self).url(forResource: "migrations", withExtension: nil))
@@ -36,7 +41,7 @@ struct RemoteContractTests {
         columns.formUnion(list.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) })
       }
     }
-    return columns
+    return columns.subtracting(pendingColumns[table, default: []])
   }
 
   private static func encodedKeys(_ value: some Encodable) throws -> Set<String> {
@@ -79,6 +84,7 @@ struct RemoteContractTests {
     for dto in Self.readDTOs {
       let columns = try #require(Self.contract[dto.table], "table \(dto.table) absente du contrat")
       let expected = Set(columns).subtracting(Self.serverOnlyColumns[dto.table, default: []])
+        .subtracting(Self.pendingColumns[dto.table, default: []])
       #expect(Set(dto.columns) == expected, "\(dto) ≠ \(dto.table)")
     }
   }

@@ -1,0 +1,403 @@
+{
+  "id": "001-remembered-choice",
+  "function": "rememberedChoice",
+  "description": "Choix retenu pour un mot (#186) : article de même forme normalisée dont l'heure du choix (`chosen_category_at`) est la plus récente. L'ordre de l'historique ne compte pas, et une coche ou une quantité ne change pas cette heure. À heure égale : plus petit identifiant, en minuscules, octet par octet.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "historique vide",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "article sans choix",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": null,
+            "chosen_category_at": null
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "autre mot",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "goupillon",
+            "chosen_category_id": "baby",
+            "chosen_category_at": "2026-12-20T10:00:00Z"
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "un choix",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "household",
+            "chosen_category_at": "2026-12-20T10:00:00Z"
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": {
+        "category_id": "household",
+        "chosen_at": "2026-12-20T10:00:00Z"
+      }
+    },
+    {
+      "name": "le choix le plus récent gagne",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "baby",
+            "chosen_category_at": "2026-12-20T10:00:00Z"
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "household",
+            "chosen_category_at": "2026-12-24T18:30:00Z"
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": {
+        "category_id": "household",
+        "chosen_at": "2026-12-24T18:30:00Z"
+      }
+    },
+    {
+      "name": "l'ordre de l'historique ne compte pas",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "household",
+            "chosen_category_at": "2026-12-24T18:30:00Z"
+          },
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "baby",
+            "chosen_category_at": "2026-12-20T10:00:00Z"
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": {
+        "category_id": "household",
+        "chosen_at": "2026-12-24T18:30:00Z"
+      }
+    },
+    {
+      "name": "article sans choix à côté d'un choix",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": null,
+            "chosen_category_at": null
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "household",
+            "chosen_category_at": "2026-12-20T10:00:00Z"
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": {
+        "category_id": "household",
+        "chosen_at": "2026-12-20T10:00:00Z"
+      }
+    },
+    {
+      "name": "même heure : plus petit identifiant",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "household",
+            "chosen_category_at": "2026-12-20T10:00:00Z"
+          },
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "baby",
+            "chosen_category_at": "2026-12-20T10:00:00Z"
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": {
+        "category_id": "baby",
+        "chosen_at": "2026-12-20T10:00:00Z"
+      }
+    },
+    {
+      "name": "même heure : identifiants comparés en minuscules",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBBB",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "household",
+            "chosen_category_at": "2026-12-20T10:00:00Z"
+          },
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "baby",
+            "chosen_category_at": "2026-12-20T10:00:00Z"
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": {
+        "category_id": "baby",
+        "chosen_at": "2026-12-20T10:00:00Z"
+      }
+    },
+    {
+      "name": "heure inconnue : plus ancienne que toute autre",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "baby",
+            "chosen_category_at": null
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "household",
+            "chosen_category_at": "2026-12-20T10:00:00Z"
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": {
+        "category_id": "household",
+        "chosen_at": "2026-12-20T10:00:00Z"
+      }
+    },
+    {
+      "name": "seule heure inconnue : retenue quand même",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "baby",
+            "chosen_category_at": null
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": {
+        "category_id": "baby",
+        "chosen_at": null
+      }
+    },
+    {
+      "name": "« Autres » choisi exprès : retenu",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "other",
+            "chosen_category_at": "2026-12-20T10:00:00Z"
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": {
+        "category_id": "other",
+        "chosen_at": "2026-12-20T10:00:00Z"
+      }
+    },
+    {
+      "name": "rayon inconnu de cette version : ignoré",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "garden",
+            "chosen_category_at": "2026-12-24T18:30:00Z"
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "household",
+            "chosen_category_at": "2026-12-20T10:00:00Z"
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": {
+        "category_id": "household",
+        "chosen_at": "2026-12-20T10:00:00Z"
+      }
+    },
+    {
+      "name": "« bio » : ignoré, il dépend du magasin",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "bio",
+            "chosen_category_at": "2026-12-20T10:00:00Z"
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "forme vide : jamais retenue",
+      "input": {
+        "normalized_name": "",
+        "history": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "",
+            "chosen_category_id": "household",
+            "chosen_category_at": "2026-12-20T10:00:00Z"
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": null
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+{
+  "id": "003-offers-category-choice",
+  "function": "offersCategoryChoice",
+  "description": "Pastille « Ranger … » après un ajout (#186) : seulement si le classifieur n'a rien trouvé, sans choix retenu ni rayon de produit autre que « Autres ».",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "mot inconnu",
+      "input": {
+        "match": "none",
+        "remembered": null,
+        "product": null,
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "produit classé « Autres »",
+      "input": {
+        "match": "none",
+        "remembered": null,
+        "product": "other",
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "reconnu par mot-clé",
+      "input": {
+        "match": "keyword",
+        "remembered": null,
+        "product": null,
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "reconnu après correction",
+      "input": {
+        "match": "fuzzy",
+        "remembered": null,
+        "product": null,
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "reconnu par une marque",
+      "input": {
+        "match": "brand",
+        "remembered": null,
+        "product": null,
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "reconnu par un modificateur",
+      "input": {
+        "match": "override",
+        "remembered": null,
+        "product": null,
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "choix retenu",
+      "input": {
+        "match": "none",
+        "remembered": "household",
+        "product": null,
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "« Autres » déjà choisi exprès",
+      "input": {
+        "match": "none",
+        "remembered": "other",
+        "product": null,
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "produit rangé au catalogue",
+      "input": {
+        "match": "none",
+        "remembered": null,
+        "product": "household",
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "choix retenu inconnu de cette version",
+      "input": {
+        "match": "none",
+        "remembered": "garden",
+        "product": null,
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": true
+    }
+  ]
+}

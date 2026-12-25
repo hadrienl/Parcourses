@@ -1,0 +1,173 @@
+-- Rayon choisi à la main (#186) : colonnes et droits, vote de l'appelant, « Autres » en abstention à la publication.
+begin;
+\ir 00_helpers.psql
+select plan(35);
+
+select tests.create_user('alice186@test.local') as alice \gset
+select tests.create_user('bob186@test.local') as bob \gset
+select tests.create_user('carol186@test.local') as carol \gset
+select tests.create_user('dave186@test.local') as dave \gset
+select tests.create_user(null, true) as yann \gset
+
+create function tests.c186_published(p_norm text) returns boolean
+language sql security definer set search_path = '' as $$
+  select coalesce((select p.published_at is not null from public.products as p where p.normalized_name = p_norm), false)
+$$;
+create function tests.c186_vote(p_norm text, p_user uuid) returns text
+language sql security definer set search_path = '' as $$
+  select k.slug
+  from catalog.product_claims as c
+  join public.products as p on p.id = c.product_id
+  join public.categories as k on k.id = c.category_id
+  where p.normalized_name = p_norm and c.user_id = p_user
+$$;
+create function tests.c186_used(p_user uuid) returns integer
+language sql security definer set search_path = '' as $$
+  select coalesce(sum(p.created), 0)::integer from catalog.product_creations as p where p.user_id = p_user
+$$;
+grant execute on function tests.c186_published(text), tests.c186_vote(text, uuid), tests.c186_used(uuid) to authenticated;
+
+-- 1. Colonnes : facultatives, écrites par les clients, fermées à anon. Fonction du déclencheur fermée.
+select col_is_null('public', 'list_items', 'chosen_category_slug', 'rayon choisi facultatif');
+select col_is_null('public', 'list_items', 'chosen_category_at', 'heure du choix facultative');
+select ok(has_column_privilege('authenticated', 'public.list_items', c, 'INSERT')
+          and has_column_privilege('authenticated', 'public.list_items', c, 'UPDATE')
+          and has_column_privilege('authenticated', 'public.list_items', c, 'SELECT'), c || ' ouverte aux comptes')
+from unnest(array['chosen_category_slug', 'chosen_category_at']) as c;
+select ok(not has_function_privilege('authenticated', 'catalog.vote_chosen_category()', 'EXECUTE'), 'déclencheur fermé aux clients');
+
+-- Liste d'Alice, partagée : Bob éditeur, Carol lectrice ; Dave étranger.
+insert into public.lists (id, owner_id, name) values ('00000000-0000-0000-0000-0000000186a0', :'alice', 'Courses');
+insert into public.list_members (list_id, user_id, role) values
+  ('00000000-0000-0000-0000-0000000186a0', :'bob', 'editor'),
+  ('00000000-0000-0000-0000-0000000186a0', :'carol', 'viewer');
+
+-- 2. Écriture d'une ancienne app : sans les colonnes, elles restent nulles.
+select tests.authenticate_as(:'alice');
+insert into public.list_items (id, list_id, label) values
+  ('00000000-0000-0000-0000-0000000186a1', '00000000-0000-0000-0000-0000000186a0', 'Attrape-mouches');
+select results_eq($$ select chosen_category_slug, chosen_category_at from public.list_items where id = '00000000-0000-0000-0000-0000000186a1' $$,
+                  $$ values (null::text, null::timestamptz) $$, 'ancienne app : aucun choix');
+
+-- 3. Droits : ceux de l'article.
+select tests.authenticate_as(:'bob');
+update public.list_items set chosen_category_slug = 'household', chosen_category_at = '2026-12-25T10:00:00Z'
+where id = '00000000-0000-0000-0000-0000000186a1';
+select tests.authenticate_as(:'alice');
+select is((select chosen_category_slug from public.list_items where id = '00000000-0000-0000-0000-0000000186a1'), 'household',
+          'choix de l''éditeur lu par la propriétaire');
+select is((select updated_by from public.list_items where id = '00000000-0000-0000-0000-0000000186a1'), :'bob'::uuid,
+          'le choix compte comme une modification');
+select tests.authenticate_as(:'carol');
+update public.list_items set chosen_category_slug = 'pets' where id = '00000000-0000-0000-0000-0000000186a1';
+select is((select chosen_category_slug from public.list_items where id = '00000000-0000-0000-0000-0000000186a1'), 'household',
+          'lectrice : elle voit le choix, ne le change pas');
+select tests.authenticate_as(:'dave');
+update public.list_items set chosen_category_slug = 'pets' where id = '00000000-0000-0000-0000-0000000186a1';
+select is_empty($$ select 1 from public.list_items where id = '00000000-0000-0000-0000-0000000186a1' $$, 'étranger : article invisible');
+select tests.authenticate_as(:'alice');
+select is((select chosen_category_slug from public.list_items where id = '00000000-0000-0000-0000-0000000186a1'), 'household',
+          'étranger : choix intact');
+select throws_ok($$ update public.list_items set chosen_category_slug = 'bio' where id = '00000000-0000-0000-0000-0000000186a1' $$,
+                 '23514', null, 'bio refusé : il dépend du magasin');
+select throws_ok($$ update public.list_items set chosen_category_slug = 'inconnu' where id = '00000000-0000-0000-0000-0000000186a1' $$,
+                 '23503', null, 'rayon inconnu refusé');
+-- Ancienne app : une quantité ou une coche n'efface pas le choix.
+update public.list_items set quantity = '2', checked_at = now() where id = '00000000-0000-0000-0000-0000000186a1';
+select is((select chosen_category_slug from public.list_items where id = '00000000-0000-0000-0000-0000000186a1'), 'household',
+          'ancienne app : une autre modification garde le choix');
+select lives_ok($$ update public.list_items set chosen_category_slug = null, chosen_category_at = null
+                   where id = '00000000-0000-0000-0000-0000000186a1' $$, 'choix effaçable (renommage)');
+
+-- 4. Vote : la revendication de l'appelant suit son choix, jamais celle d'un autre, sans quota.
+select id as glue from public.resolve_products('[{"name": "Attrape-mouches", "category_slug": "other"}]') \gset
+select tests.authenticate_as(:'bob');
+select id as glue_bob from public.resolve_products('[{"name": "Attrape-mouches", "category_slug": "other"}]') \gset
+select is(:'glue_bob'::uuid, :'glue'::uuid, 'même produit pour les deux comptes');
+select tests.authenticate_as(:'alice');
+select tests.c186_used(:'alice') as used_before \gset
+update public.list_items set product_id = :'glue' where id = '00000000-0000-0000-0000-0000000186a1';
+select is(tests.c186_vote('attrape-mouches', :'alice'), 'other', 'produit sans choix : vote inchangé');
+update public.list_items set chosen_category_slug = 'household', chosen_category_at = now()
+where id = '00000000-0000-0000-0000-0000000186a1';
+select is(tests.c186_vote('attrape-mouches', :'alice'), 'household', 'choix après la résolution : le vote suit');
+select is(tests.c186_vote('attrape-mouches', :'bob'), 'other', 'le vote d''un autre compte ne bouge pas');
+select is(tests.c186_used(:'alice'), :used_before, 'aucun quota consommé');
+update public.list_items set chosen_category_slug = null, chosen_category_at = null
+where id = '00000000-0000-0000-0000-0000000186a1';
+select is(tests.c186_vote('attrape-mouches', :'alice'), 'household', 'choix effacé : dernier vote gardé');
+
+-- Produit posé après le choix.
+update public.list_items set product_id = null, chosen_category_slug = 'pets' where id = '00000000-0000-0000-0000-0000000186a1';
+select is(tests.c186_vote('attrape-mouches', :'alice'), 'household', 'choix sans produit : aucun vote');
+update public.list_items set product_id = :'glue' where id = '00000000-0000-0000-0000-0000000186a1';
+select is(tests.c186_vote('attrape-mouches', :'alice'), 'pets', 'produit posé après le choix : le vote suit');
+
+-- Article arrivé en une seule insertion, déjà résolu et rangé (hors ligne).
+select tests.authenticate_as(:'bob');
+insert into public.list_items (id, list_id, label, product_id, chosen_category_slug, chosen_category_at) values
+  ('00000000-0000-0000-0000-0000000186a2', '00000000-0000-0000-0000-0000000186a0', 'Attrape-mouches', :'glue', 'household', now());
+select is(tests.c186_vote('attrape-mouches', :'bob'), 'household', 'insertion complète : le vote suit');
+
+-- Compte sans revendication : rien n'est créé.
+select tests.clear_authentication();
+insert into public.lists (id, owner_id, name) values ('00000000-0000-0000-0000-0000000186d0', :'dave', 'Dave');
+select tests.authenticate_as(:'dave');
+insert into public.list_items (list_id, label, product_id, chosen_category_slug) values
+  ('00000000-0000-0000-0000-0000000186d0', 'Attrape-mouches', :'glue', 'pets');
+select is(tests.c186_vote('attrape-mouches', :'dave'), null, 'sans revendication : aucun vote créé');
+
+-- 5. Publication : « other » est une abstention. Trois « other » : privé, même la nuit.
+select tests.authenticate_as(:'alice');
+select id as wick from public.resolve_products('[{"name": "Goupillon", "category_slug": "other"}]') \gset
+insert into public.list_items (id, list_id, label, product_id) values
+  ('00000000-0000-0000-0000-0000000186a3', '00000000-0000-0000-0000-0000000186a0', 'Goupillon', :'wick');
+select tests.authenticate_as(:'bob');
+select * from public.resolve_products('[{"name": "Goupillon", "category_slug": "other"}]');
+select tests.authenticate_as(:'carol');
+select results_eq($$ select id is not null, category_slug from public.resolve_products('[{"name": "Goupillon", "category_slug": "other"}]') $$,
+                  $$ values (true, 'other') $$, 'troisième « other » : réponse habituelle');
+select ok(not tests.c186_published('goupillon'), 'trois « other » : privé');
+select tests.clear_authentication();
+select catalog.publish_matured();
+select ok(not tests.c186_published('goupillon'), 'trois « other » : privé après la nuit aussi');
+select is((select count(*)::int from catalog.product_claims where product_id = :'wick'), 3, 'revendications gardées');
+
+-- Un seul compte range le mot : publié la nuit suivante, dans son rayon.
+select tests.authenticate_as(:'alice');
+update public.list_items set chosen_category_slug = 'baby', chosen_category_at = now() where id = '00000000-0000-0000-0000-0000000186a3';
+select ok(not tests.c186_published('goupillon'), 'le choix ne publie pas lui-même');
+select tests.clear_authentication();
+select catalog.publish_matured();
+select results_eq($$ select k.slug from public.products as p join public.categories as k on k.id = p.category_id
+                     where p.normalized_name = 'goupillon' and p.published_at is not null $$,
+                  $$ values ('baby') $$, 'un vote utile sur trois : publié dans son rayon');
+select tests.authenticate_as(:'alice');
+select lives_ok($$ update public.list_items set chosen_category_slug = 'household' where id = '00000000-0000-0000-0000-0000000186a3' $$,
+                'choix après la publication : accepté pour soi');
+select results_eq($$ select k.slug from public.products as p join public.categories as k on k.id = p.category_id where p.normalized_name = 'goupillon' $$,
+                  $$ values ('baby') $$, 'produit publié : son rayon ne change pas');
+
+-- Vote utile déjà présent quand le troisième compte arrive : publié aussitôt ; « other » majoritaire ne gagne pas.
+select * from public.resolve_products('[{"name": "Cure-pipes", "category_slug": "household"}]');
+select tests.authenticate_as(:'bob');
+select * from public.resolve_products('[{"name": "Cure-pipes", "category_slug": "other"}]');
+select tests.authenticate_as(:'dave');
+select results_eq($$ select category_slug from public.resolve_products('[{"name": "Cure-pipes", "category_slug": "other"}]') $$,
+                  $$ values ('household') $$, 'deux « other », un « household » : publié en « household »');
+
+-- Le vote d'un compte récent ne suffit pas : il ne compte pas encore.
+select tests.authenticate_as(:'alice');
+select * from public.resolve_products('[{"name": "Terreau", "category_slug": "other"}]');
+select tests.authenticate_as(:'bob');
+select * from public.resolve_products('[{"name": "Terreau", "category_slug": "other"}]');
+select tests.authenticate_as(:'dave');
+select * from public.resolve_products('[{"name": "Terreau", "category_slug": "other"}]');
+select tests.authenticate_as(:'yann');
+select * from public.resolve_products('[{"name": "Terreau", "category_slug": "household"}]');
+select tests.clear_authentication();
+select catalog.publish_matured();
+select ok(not tests.c186_published('terreau'), 'seul vote utile d''un compte récent : privé');
+
+select * from finish();
+rollback;

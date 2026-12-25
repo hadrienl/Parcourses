@@ -1,0 +1,212 @@
+{
+  "id": "002-resolved-category",
+  "function": "resolvedCategory",
+  "description": "Rayon d'un article (#186) : choix porté par l'article, sinon choix retenu pour le mot, sinon rayon du produit au catalogue sauf « Autres », sinon classifieur.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "rien : classifieur",
+      "input": {
+        "chosen": null,
+        "remembered": null,
+        "product": null,
+        "classified": "produce",
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": "produce"
+    },
+    {
+      "name": "rien de connu : « Autres »",
+      "input": {
+        "chosen": null,
+        "remembered": null,
+        "product": null,
+        "classified": "other",
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": "other"
+    },
+    {
+      "name": "produit avant le classifieur",
+      "input": {
+        "chosen": null,
+        "remembered": null,
+        "product": "household",
+        "classified": "produce",
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": "household"
+    },
+    {
+      "name": "produit classé « Autres » : classifieur",
+      "input": {
+        "chosen": null,
+        "remembered": null,
+        "product": "other",
+        "classified": "produce",
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": "produce"
+    },
+    {
+      "name": "choix retenu avant le produit",
+      "input": {
+        "chosen": null,
+        "remembered": "baby",
+        "product": "household",
+        "classified": "produce",
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": "baby"
+    },
+    {
+      "name": "choix de l'article avant tout",
+      "input": {
+        "chosen": "household",
+        "remembered": "baby",
+        "product": "produce",
+        "classified": "other",
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": "household"
+    },
+    {
+      "name": "« Autres » choisi exprès",
+      "input": {
+        "chosen": "other",
+        "remembered": "baby",
+        "product": "household",
+        "classified": "produce",
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": "other"
+    },
+    {
+      "name": "« Autres » retenu exprès",
+      "input": {
+        "chosen": null,
+        "remembered": "other",
+        "product": "household",
+        "classified": "produce",
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": "other"
+    },
+    {
+      "name": "choix inconnu de cette version : ignoré",
+      "input": {
+        "chosen": "garden",
+        "remembered": null,
+        "product": "household",
+        "classified": "other",
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": "household"
+    },
+    {
+      "name": "choix retenu inconnu : ignoré",
+      "input": {
+        "chosen": null,
+        "remembered": "garden",
+        "product": null,
+        "classified": "produce",
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": "produce"
+    },
+    {
+      "name": "produit de rayon inconnu : classifieur",
+      "input": {
+        "chosen": null,
+        "remembered": null,
+        "product": "garden",
+        "classified": "produce",
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": "produce"
+    },
+    {
+      "name": "« bio » choisi : ignoré",
+      "input": {
+        "chosen": "bio",
+        "remembered": null,
+        "product": null,
+        "classified": "produce",
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": "produce"
+    }
+  ]
+}

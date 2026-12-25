@@ -1,0 +1,147 @@
+-- Rayon choisi à la main pour un article (#186, lot serveur).
+-- 1. list_items.chosen_category_slug et chosen_category_at : le choix voyage avec l'article, donc vers les autres
+--    appareils et les autres membres de la liste. Nul : rayon automatique, calculé par l'appareil comme avant. Les
+--    versions installées des apps n'écrivent ni ne lisent ces colonnes : rien ne change pour elles.
+-- 2. Le choix d'un compte devient son vote pour le rayon du mot dans le catalogue commun.
+-- 3. « Autres » est une abstention : un mot que personne n'a rangé reste privé, au lieu d'être publié dans « Autres ».
+-- Aucune ligne existante n'est modifiée.
+
+-- « bio » est refusé : ce rayon dépend du magasin (#28). chosen_category_at est l'heure de l'appareil au moment du
+-- choix : elle ne sert qu'aux apps, pour retenir le choix le plus récent d'un même mot.
+alter table public.list_items
+  add column if not exists chosen_category_slug text
+    constraint list_items_chosen_category_slug_fkey
+    references public.categories (slug) on update cascade on delete set null
+    constraint list_items_chosen_category_not_bio check (chosen_category_slug <> 'bio'),
+  add column if not exists chosen_category_at timestamptz;
+
+-- Mêmes colonnes ouvertes que label ou quantity ; la RLS de list_items limite l'écriture au propriétaire et aux
+-- éditeurs de la liste. Le select, accordé sur la table, couvre déjà les nouvelles colonnes.
+grant insert (chosen_category_slug, chosen_category_at) on public.list_items to authenticated;
+grant update (chosen_category_slug, chosen_category_at) on public.list_items to authenticated;
+
+-- Le choix devient le vote de son auteur : la revendication de l'appelant sur le produit de l'article, et elle seule,
+-- prend le rayon choisi. La première catégorie envoyée à resolve_products, souvent « other », n'est donc plus
+-- définitive. Sans effet sans session, sans produit ou sans choix, si le compte n'a pas revendiqué le produit, ou si
+-- le produit est publié (ses revendications sont supprimées). Rien n'est renvoyé au client ni compté dans les
+-- quotas : aucun oracle sur le catalogue. La publication qu'un vote rend possible attend le job nocturne
+-- (catalog.publish_matured) : écrire un article ne verrouille aucun produit.
+-- SECURITY DEFINER, justifié : les clients n'ont aucun droit sur catalog.product_claims.
+create or replace function catalog.vote_chosen_category()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update catalog.product_claims as c
+  set category_id = k.id
+  from public.categories as k
+  where k.slug = new.chosen_category_slug
+    and c.product_id = new.product_id
+    and c.user_id = (select auth.uid())
+    and c.category_id is distinct from k.id;
+  return null;
+end;
+$$;
+revoke all on function catalog.vote_chosen_category() from public, anon, authenticated;
+
+-- À l'insertion aussi : un article créé, résolu et rangé hors ligne arrive en une seule fois.
+drop trigger if exists list_items_vote_chosen_category on public.list_items;
+create trigger list_items_vote_chosen_category
+  after insert or update of chosen_category_slug, product_id on public.list_items
+  for each row
+  when (new.chosen_category_slug is not null and new.product_id is not null)
+  execute function catalog.vote_chosen_category();
+
+-- Publication (#47, #138). Inchangée, sauf (#186) : « other » est une abstention. Le seuil reste de 3 comptes établis
+-- qui ont saisi le mot, mais le rayon est le plus voté parmi les autres catégories ; un seul vote utile suffit. Sans
+-- vote utile, le produit reste privé, et ses revendications sont gardées pour la nuit où quelqu'un l'aura rangé.
+create or replace function catalog.publish_claimed(p_product_ids uuid[])
+returns integer
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  v_product record;
+  v_label text;
+  v_category smallint;
+  v_published integer := 0;
+begin
+  for v_product in
+    select p.id, p.normalized_name
+    from public.products as p
+    where p.id = any (p_product_ids) and p.published_at is null
+      and not exists (select 1 from catalog.product_unpublications as u where u.product_id = p.id)
+    order by p.normalized_name
+    for no key update
+  loop
+    continue when not catalog.is_publishable(v_product.normalized_name);
+    perform 1 from catalog.product_claims as c where c.product_id = v_product.id order by c.user_id for update;
+    continue when (
+      select count(*) from catalog.product_claims as c
+      where c.product_id = v_product.id and catalog.is_established(c.user_id)
+    ) < catalog.min_publish_accounts();
+
+    -- Remis à nul à chaque tour : sans vote utile, la requête ne renvoie aucune ligne.
+    v_category := null;
+    select c.category_id into v_category
+    from catalog.product_claims as c
+    inner join public.categories as k on k.id = c.category_id
+    where c.product_id = v_product.id and k.slug <> 'other' and catalog.is_established(c.user_id)
+    group by c.category_id
+    order by count(*) desc, c.category_id
+    limit 1;
+    continue when v_category is null;
+
+    -- Libellé en tête seulement s'il l'est seul, sinon la forme normalisée.
+    select case when count(*) filter (where v.n = v.top) = 1
+                then max(v.label) filter (where v.n = v.top)
+                else left(v_product.normalized_name, 200) end
+    into v_label
+    from (
+      select c.label, count(*) as n, max(count(*)) over () as top
+      from catalog.product_claims as c
+      where c.product_id = v_product.id and catalog.is_established(c.user_id)
+      group by c.label
+    ) as v;
+
+    -- Libellé publié : caractères de contrôle et espaces répétés ramenés à un espace.
+    update public.products as p
+    set published_at = now(),
+        name = btrim(regexp_replace(v_label, '[[:cntrl:][:space:]]+', ' ', 'g')),
+        category_id = v_category
+    where p.id = v_product.id;
+
+    delete from catalog.product_claims as c where c.product_id = v_product.id;
+    v_published := v_published + 1;
+  end loop;
+  return v_published;
+end;
+$$;
+
+-- Publication nocturne (job catalog-claims-publish, #47, #138). Inchangée, sauf (#186) : un produit sans vote utile
+-- n'est pas repris chaque nuit pour rien.
+create or replace function catalog.publish_matured()
+returns integer
+language plpgsql
+volatile
+set search_path = ''
+as $$
+begin
+  return catalog.publish_claimed(array(
+    select c.product_id
+    from catalog.product_claims as c
+    inner join public.products as p on p.id = c.product_id and p.published_at is null
+    left join public.categories as k on k.id = c.category_id
+    where catalog.is_publishable(p.normalized_name) and catalog.is_established(c.user_id)
+      and not exists (select 1 from catalog.product_unpublications as u where u.product_id = p.id)
+    group by c.product_id
+    having count(*) >= catalog.min_publish_accounts() and bool_or(k.slug <> 'other')
+  ));
+end;
+$$;
+
+revoke all on function catalog.publish_claimed(uuid[]) from public, anon, authenticated;
+revoke all on function catalog.publish_matured() from public, anon, authenticated;

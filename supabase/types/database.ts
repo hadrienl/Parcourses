@@ -91,17 +91,23 @@ isOneToOne: false
                   ]
                 },"list_items": {
                   Row: {
-                    "checked_at": string | null,"created_at": string,"id": string,"label": string,"list_id": string,"product_id": string | null,"quantity": string | null,"updated_at": string,"updated_by": string | null
+                    "checked_at": string | null,"chosen_category_at": string | null,"chosen_category_slug": string | null,"created_at": string,"id": string,"label": string,"list_id": string,"product_id": string | null,"quantity": string | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "checked_at"?: string | null,"created_at"?: string,"id"?: string,"label": string,"list_id": string,"product_id"?: string | null,"quantity"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "checked_at"?: string | null,"chosen_category_at"?: string | null,"chosen_category_slug"?: string | null,"created_at"?: string,"id"?: string,"label": string,"list_id": string,"product_id"?: string | null,"quantity"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "checked_at"?: string | null,"created_at"?: string,"id"?: string,"label"?: string,"list_id"?: string,"product_id"?: string | null,"quantity"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "checked_at"?: string | null,"chosen_category_at"?: string | null,"chosen_category_slug"?: string | null,"created_at"?: string,"id"?: string,"label"?: string,"list_id"?: string,"product_id"?: string | null,"quantity"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "list_items_chosen_category_slug_fkey"
+      columns: ["chosen_category_slug"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["slug"]
+    },{
       foreignKeyName: "list_items_list_id_fkey"
       columns: ["list_id"]
 isOneToOne: false
