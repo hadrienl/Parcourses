@@ -589,7 +589,8 @@ class SyncEngine(
                 // Rien d'inséré : l'article est déjà sur le serveur (réponse d'une insertion perdue). Ses champs
                 // partent en mise à jour, sinon une coche faite depuis n'arriverait jamais ; 0 ligne suit le chemin
                 // habituel. Un rayon jamais choisi ici (#186) n'est pas envoyé : un autre membre a pu en choisir un
-                // depuis. Si le mot a changé, le serveur efface lui-même l'ancien choix.
+                // depuis. Si le mot a changé, le serveur efface lui-même l'ancien choix. Limite connue : un choix
+                // recopié à l'ajout (mot déjà rangé) part, lui, et l'emporte sur celui fait ailleurs entre-temps.
                 val silent = if (row.chosenCategorySlug == null) CHOICE_FIELDS else emptySet()
                 val columns = changed.ifEmpty { ListItemFields.ALL } - silent
                 if (!gateway.insertItem(row) && columns.isNotEmpty()) patch(row, columns)

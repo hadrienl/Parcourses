@@ -530,6 +530,7 @@ class ListDetailViewModel(
         val target = choosingAisle.value ?: return
         choosingAisle.value = null
         val offered = aisleOffer.value
+        val turn = offerTurn
         val at = now()
         viewModelScope.launch(start = CoroutineStart.ATOMIC) {
             withContext(NonCancellable) {
@@ -539,7 +540,8 @@ class ListDetailViewModel(
                         lists.applyEdit(edit, target.id, analyzer, at)
                         // Écriture refusée : rien n'est annoncé et la pastille reste.
                         aisleOffer.compareAndSet(offered, null)
-                        filedAisle.value = target.copy(categoryId = categoryId)
+                        // Écran quitté entre-temps : rien à annoncer au retour.
+                        if (turn == offerTurn) filedAisle.value = target.copy(categoryId = categoryId)
                     }
                 }
             }

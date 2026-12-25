@@ -38,6 +38,15 @@ class AisleOfferLifecycleTest : ListsTest() {
                     ?.label,
             )
 
+            // L'annonce du rangement est lue une fois : l'écran suivant ne la reprend pas.
+            model.openAislePicker()
+            model.chooseAisle("baby")
+            model.uiState.await { it.filedAisle != null }
+            model.uiState.await { it.filedAisle == null }
+
+            model.type("terreau")
+            model.submit()
+            model.uiState.await { it.aisleOffer != null }
             scenario.moveToState(Lifecycle.State.DESTROYED)
             model.uiState.await { it.aisleOffer == null }
         }

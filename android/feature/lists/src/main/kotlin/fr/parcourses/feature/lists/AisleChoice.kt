@@ -83,15 +83,16 @@ internal fun DetailSheets(
     AisleAnnouncement(state.filedAisle, aisleChoice.onAnnounced)
 }
 
-/** Article rangé (#186), une fois l'écriture faite : « X, rayon Y ». */
+/** Article rangé (#186), une fois l'écriture faite : « X, rayon Y ». Lu une seule fois : ni au retour sur l'écran, ni après une rotation. */
 @Composable
 private fun AisleAnnouncement(
     filed: AisleTarget?,
     onAnnounced: () -> Unit,
 ) {
+    var current by remember { mutableStateOf<AisleTarget?>(null) }
     val announcer = rememberAnnouncer()
     val announcement =
-        filed?.let { stringResource(R.string.detail_aisle_filed, it.label, AisleOption.label(it.categoryId)) }
+        current?.let { stringResource(R.string.detail_aisle_filed, it.label, AisleOption.label(it.categoryId)) }
     // Région polie, seule voie d'annonce à partir de l'API 36 ; vide, TalkBack ne s'y arrête pas.
     if (announcer == null) {
         Box(
@@ -101,11 +102,16 @@ private fun AisleAnnouncement(
             },
         )
     }
+    LaunchedEffect(filed) {
+        if (filed == null) return@LaunchedEffect
+        current = filed
+        onAnnounced()
+    }
     LaunchedEffect(announcement) {
         if (announcement == null) return@LaunchedEffect
         announcer?.invoke(announcement)
         delay(ANNOUNCEMENT_MS)
-        onAnnounced()
+        current = null
     }
 }
 
