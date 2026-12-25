@@ -1,10 +1,11 @@
 # Thèmes de couleurs par mois (#285)
 
-Proposition du 25 décembre 2026, **à valider avant toute mise en œuvre**. Maquette : [`285-themes-mensuels.html`](285-themes-mensuels.html) (à ouvrir dans un navigateur : choix du mois, clair ou sombre, iOS ou Android, contraste augmenté).
+Proposition du 25 décembre 2026, complétée par le **panier du mois** à la demande de l'utilisateur, qui a aimé les palettes. **À valider avant toute mise en œuvre.** Maquette : [`285-themes-mensuels.html`](285-themes-mensuels.html) (à ouvrir dans un navigateur : choix du mois, clair ou sombre, iOS ou Android, contraste augmenté).
 
 ## En bref
 
 - Le fond et l'accent de l'app changent chaque mois. Les couleurs qui portent un sens ne changent pas.
+- Le panier de l'accueil se remplit de fruits et légumes de saison, avec un accessoire autour des fêtes.
 - Le mois est celui du téléphone. Rien ne passe par le serveur.
 - Un interrupteur « Couleurs du mois », allumé par défaut, permet de garder le thème de base toute l'année.
 - Widgets, notifications et icône gardent le thème de base.
@@ -35,6 +36,62 @@ Le thème de base (« Marché », crème et tomate) ne change pas d'une valeur. 
 - **En sombre**, les accents de janvier et de juillet se ressemblent. Six mois les séparent, et leurs fonds diffèrent.
 - **Les accents peuvent rappeler une couleur de rayon** (mai et l'hygiène, mars et l'épicerie, août et la crèmerie), comme la tomate rappelle déjà l'épicerie. Un écart minimal est vérifié, et le nom du rayon est toujours écrit.
 
+## Le panier du mois
+
+**Aujourd'hui.** Le même petit dessin (panier, courgette, tomates, poireau) paraît à deux endroits, sur iOS et Android :
+
+| Écran | Largeur | Fond |
+| --- | --- | --- |
+| Aujourd'hui, en haut à droite, à côté de la date | 104 | `canvas` |
+| Vue d'un jour, dans Menus, à côté du numéro | 84 | `band` |
+
+C'est un dessin vectoriel de 120 × 90, avec une version claire et une version sombre (`kitchen.home`). Il est décoratif : pas d'animation, rien au toucher. Il disparaît en très grand texte et, dans l'en-tête d'Aujourd'hui sur Android, quand la date manque de place.
+
+**Principe.** Le panier, son anse et ses planches ne bougent pas, ni sa taille ni sa place. Seul le contenu change. La petite feuille au sol reste aussi, dans la teinte de la saison ; en décembre, c'est une feuille de houx. Couronne, cœur, œufs et cocarde se posent devant elle et la cachent.
+
+| Mois | Dans le panier |
+| --- | --- |
+| Janvier | Poireau, poire, clémentines |
+| Février | Chou-fleur, betterave |
+| Mars | Radis, jonquilles |
+| Avril | Asperges, fraises |
+| Mai | Artichaut, fraise, brin de muguet |
+| Juin | Cerises, framboise, courgette |
+| Juillet | Aubergine, tomate, lavande |
+| Août | Pastèque, pêche, maïs |
+| Septembre | Raisin, mirabelle, figues |
+| Octobre | Potiron, pomme, champignon |
+| Novembre | Chou, châtaignes, poireau |
+| Décembre | Clémentines, sapin, sucre d'orge, nœud rouge, houx |
+
+Les produits sont de saison en France. Les dessins sont originaux, sans élément sous licence.
+
+### Accessoires de fête
+
+| Fête | Accessoire | Quand |
+| --- | --- | --- |
+| Épiphanie | Couronne de galette | Du 1er au 8 janvier |
+| Saint-Valentin | Cœur | Du 7 au 14 février |
+| Pâques | Deux œufs peints | De 7 jours avant Pâques au lundi de Pâques |
+| 14 juillet | Cocarde | Du 7 au 14 juillet |
+| Halloween | Le potiron sourit, une chauve-souris | Du 24 au 31 octobre |
+| Noël | Décor du panier de décembre | Tout le mois |
+
+**Règle :** les dates du tableau font foi, bornes comprises. En général : les 7 jours avant la fête et le jour même. Pâques ajoute le lundi férié ; l'Épiphanie va jusqu'au 8, car la galette se partage le premier dimanche après le 1er janvier. Le calcul se fait en jours du calendrier, pas en heures : le changement d'heure tombe fin mars. Il reste ainsi une surprise, et le panier de saison se voit le reste du mois. Noël fait exception, car on le prépare dès le début de décembre. Le muguet, lui, est un contenu de saison : il reste tout le mois de mai.
+
+**Pâques est mobile**, entre le 22 mars et le 25 avril. Ses œufs sont un calque posé sur le panier du mois en cours, mars ou avril : pas de panier de Pâques à part. Si la semaine enjambe les deux mois, le panier change le 1er avril et les œufs restent. La date se calcule sur le téléphone par la formule grégorienne connue (Meeus, une dizaine de lignes), sans réseau ni table à mettre à jour.
+
+### Mise en œuvre du panier
+
+- **Quel mois :** toujours celui d'aujourd'hui, avec la même date et les mêmes déclencheurs que la palette. Dans la vue d'un jour, le panier ne dépend pas du jour affiché : il reste accordé aux couleurs de l'app.
+- **Réglage :** celui des couleurs, sans second interrupteur. « Couleurs du mois » éteint : le panier actuel, toute l'année, sans accessoire de fête.
+- **Accessibilité :** toujours un décor, ignoré par VoiceOver et TalkBack. Aucun libellé ni zone tactile n'est ajouté ou modifié. Rien d'utile n'est dit par le seul panier.
+- **Format :** comme les illustrations actuelles, des SVG dans `design/illustrations/`, repris tels quels par iOS et convertis en `VectorDrawable` pour Android. Douze paniers et cinq calques, en clair et en sombre : 34 fichiers. Les calques ont le même cadre de 120 × 90 et se superposent sans réglage. Noms : mois et fêtes en anglais, écrits comme les illustrations actuelles, par exemple `kitchen-basket-january-light.svg`, `kitchen.basket.january` sur iOS et `kitchen_basket_january_light` sur Android. Fêtes : `epiphany`, `valentine`, `easter`, `bastille_day`, `halloween`.
+- **Un seul composant** réunit le panier et son calque, employé aux deux endroits. Sur Android, `HomeHeader` ne mesure que son premier et son dernier enfant : deux images séparées y feraient disparaître le panier.
+- **Poids :** environ 40 Ko de SVG sur iOS et de 80 à 100 Ko de XML sur Android, avant la compression de l'app. Aucune image en pixels, aucune bibliothèque.
+
+Les dessins sont dans la maquette, qui est leur seule source jusqu'au lot 1.
+
 ## Ce qui change, ce qui ne change pas
 
 **Dix jetons de `Kitchen` changent :** `canvas`, `card`, `band`, `divider`, `photoBackdrop` (en clair), `accent` et sa variante de contraste augmenté, `onAccent` (en sombre), `accentContainer`, `onAccentContainer`. Les listes et les courses suivent, car leur habillage Marché (`ListSurfaceTheme.market`) reprend ces jetons.
@@ -50,7 +107,7 @@ Le thème de base (« Marché », crème et tomate) ne change pas d'une valeur. 
 | `destructive`, `deleteSwipe`, `notFoundSwipe` | Supprimer, erreur, « Pas trouvé » |
 | `Aisle.*` | Familles de rayons |
 | `ink`, `inkMuted`, `outline` | L'encre : lisibilité et identité communes aux douze mois |
-| Illustrations, photos | Dessins et images tels quels |
+| Illustrations (sauf le panier de l'accueil), photos | Dessins et images tels quels |
 
 Le **cœur des favoris** utilise aujourd'hui l'accent, pas une couleur à lui : il suit donc le mois. Son état se lit au cœur plein ou vide.
 
@@ -74,7 +131,7 @@ Quelques surfaces sont encore au thème « ticket » et gardent leur accent bleu
 **Place proposée : Compte, À propos, en tête de page.** Un groupe « Apparence » avec une ligne :
 
 > **Couleurs du mois** (interrupteur, allumé par défaut)
-> Le fond et les boutons changent chaque mois, au fil des saisons. Désactivé, Parcourses garde ses couleurs d'origine toute l'année. Sur cet appareil.
+> Le fond, les boutons et le panier de l'accueil changent chaque mois, au fil des saisons. Désactivé, Parcourses garde ses couleurs d'origine toute l'année. Sur cet appareil.
 
 Compte garde ses quatre lignes, décidées dans #336. Des quatre pages, À propos est la seule qui parle de l'app elle-même. Contrepartie : cette page n'avait que de l'information, et ce n'est pas le premier endroit où l'on cherche un réglage de couleur. L'autre choix est une cinquième ligne « Apparence », plus facile à trouver, mais qui revient sur #336.
 
@@ -118,12 +175,12 @@ Raison : un widget devrait se redessiner le 1er du mois sans que l'app soit ouve
 
 - Mêmes noms sur iOS et Android : `KitchenPalette`, avec `base` puis `january` à `december`.
 - Les valeurs sont dans un fichier commun, `shared/test-vectors/monthly-theme/palettes.json`, repris de la maquette. Chaque app garde les siennes dans son code, et un test les compare à ce fichier.
-- Dans le même dossier, des cas communs « instant, fuseau, réglage » donnent la palette attendue.
+- Dans le même dossier, des cas communs « instant, fuseau, réglage » donnent la palette, le panier et l'accessoire attendus.
 - `SYNC.md` : une ligne par lot.
 
 ## Lots
 
-1. **iOS :** fichiers communs, palettes, changement de mois, réglage, tests.
+1. **iOS :** fichiers communs, SVG des paniers, palettes, panier et fêtes, changement de mois, réglage, tests.
 2. **Android :** même contenu, à partir des mêmes fichiers, plus le fond des dialogues au texte rouge.
 
 Les deux sortent dans la même version. Aucun changement côté serveur.
@@ -131,14 +188,18 @@ Les deux sortent dans la même version. Aucun changement côté serveur.
 ## Tests
 
 - **Communs :** 31 janvier 23 h 59 et 1er février 0 h 00, 31 décembre et 1er janvier, 29 février, même instant dans deux fuseaux qui ne sont pas au même mois, réglage éteint, calendrier du téléphone non grégorien.
+- **Fêtes :** premier et dernier jour de chaque accessoire, la veille et le lendemain ; Pâques en mars (28 mars 2027), en avril (16 avril 2028) et à cheval (1er avril 2029), dates extrêmes (23 mars 2160, 25 avril 2038).
 - **Contrastes :** les tests existants (`KitchenContrastTests`, `KitchenTest`, `MarketListContrastTest`) parcourent les treize palettes au lieu d'une.
 - **App ouverte :** passage de minuit simulé, la couleur change et l'écran garde sa saisie.
 - **Réglage :** mémorisé après relance et après déconnexion, effet immédiat.
-- **Captures :** les tests fixent la palette de base, donc les captures actuelles ne changent pas avec la date. Les tests d'interface iOS, qui lancent l'app à la date réelle, la fixent par un argument de lancement. S'y ajoute une planche des douze mois, en clair et en sombre.
+- **Captures :** les tests fixent la palette et le panier de base, donc les captures actuelles ne changent pas avec la date. Les tests d'interface iOS, qui lancent l'app à la date réelle, la fixent par un argument de lancement. S'y ajoute une planche des douze mois et des cinq accessoires, en clair et en sombre.
 - **Sur téléphone :** les douze mois en changeant la date, le verre d'iOS 26, l'écran d'alarme d'Android.
 
 ## Choix à faire
 
-1. **Les douze palettes** : validation, ou mois à reprendre. Recommandation : les garder toutes.
-2. **Place du réglage** : en tête d'À propos (recommandé), ou cinquième ligne « Apparence » dans Compte.
-3. **Widgets et minuteurs hors de l'app** : thème de base (recommandé), ou couleurs du mois.
+Les palettes ont plu à l'utilisateur. Restent :
+
+1. **Les douze paniers** : validation, ou dessins à reprendre. Recommandation : les garder.
+2. **Durée des accessoires de fête** : environ une semaine, et tout décembre pour Noël (recommandé), ou tout le mois pour chacun.
+3. **Place du réglage** : en tête d'À propos (recommandé), ou cinquième ligne « Apparence » dans Compte.
+4. **Widgets et minuteurs hors de l'app** : thème de base (recommandé), ou couleurs du mois.
