@@ -508,11 +508,12 @@ struct RecipeDetail: View {
           Button {
             onOpen(upNext)
           } label: {
-            UpNextCard(title: MenuWeek.upNextTitle(upNext, today: HomeSummary.dayString(.now)), entry: upNext)
+            UpNextCard(
+              title: MenuWeek.upNextTitle(upNext, today: HomeSummary.dayString(CurrentDay.shared.date)), entry: upNext)
           }
           .buttonStyle(.plain)
           .accessibilityLabel(
-            "\(MenuWeek.upNextTitle(upNext, today: HomeSummary.dayString(.now))) : \(upNext.recipe.name)"
+            "\(MenuWeek.upNextTitle(upNext, today: HomeSummary.dayString(CurrentDay.shared.date))) : \(upNext.recipe.name)"
           )
           .accessibilityHint("Ouvre cette recette")
           .accessibilityIdentifier("recipe.upNext")

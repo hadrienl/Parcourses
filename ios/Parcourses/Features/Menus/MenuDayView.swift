@@ -19,7 +19,7 @@ struct MenuDayView: View {
 
   var body: some View {
     let date = MenuWeek.date(day) ?? .now
-    let menuDay = MenuWeek.menuDay(date, snapshot: model.snapshot, calendarId: model.selected, today: .now)
+    let menuDay = MenuWeek.menuDay(date, snapshot: model.snapshot, calendarId: model.selected, today: model.today)
     ScrollView {
       VStack(alignment: .leading, spacing: Space.s) {
         header(menuDay)

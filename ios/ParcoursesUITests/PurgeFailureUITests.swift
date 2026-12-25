@@ -32,7 +32,7 @@ nonisolated final class PurgeFailureUITests: ParcoursesUITestCase {
   @MainActor
   func testSignOutAlertOffersHelpAtTheThirdFailure() {
     let app = launch(failures: 3, pendingSwitch: false)
-    openAccount(app)
+    openUserConnection(app)
     let signOut = app.buttons["signOut"]
     XCTAssertTrue(signOut.waitForExistence(timeout: 10))
     // iOS 27 expose deux fois le bouton de l'alerte (bouton et son contenu) : le premier suffit.
@@ -83,19 +83,19 @@ nonisolated final class PurgeFailureUITests: ParcoursesUITestCase {
     // 4ᵉ essai réussi : l'alerte disparaît, l'app repart en compte anonyme.
     tap(retry, until: app.buttons["newList"], timeout: 30)
     XCTAssertFalse(alert.exists)
-    openAccount(app)
-    XCTAssertTrue(app.buttons["userSignIn"].waitForExistence(timeout: 15))
+    openUserConnection(app)
+    XCTAssertTrue(app.textFields["accountEmailField"].waitForExistence(timeout: 15))
   }
 
   /// Changement de compte interrompu dont le rejeu échoue au lancement puis à chaque retour au premier plan : le
-  /// bandeau de l'écran Compte n'apparaît qu'au 3ᵉ échec. « Réessayer » réussi le fait disparaître.
+  /// bandeau de Compte n'apparaît qu'au 3ᵉ échec. « Réessayer » réussi le fait disparaître.
   @MainActor
   func testSwitchBlockedBannerAppearsAtTheThirdFailure() {
     let app = launch(failures: 3, pendingSwitch: true)
     // 1ᵉʳ échec : rejeu du lancement.
     openAccount(app)
     let banner = app.descendants(matching: .any)["switchBlocked"]
-    XCTAssertTrue(app.descendants(matching: .any)["accountEmail"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.buttons["userConnection"].waitForExistence(timeout: 15))
     Thread.sleep(forTimeInterval: 2)
     XCTAssertFalse(banner.exists)
     // 2ᵉ échec : retour au premier plan.

@@ -112,15 +112,31 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     XCTAssertTrue(app.navigationBars["Compte"].waitForExistence(timeout: 15), file: file, line: line)
   }
 
-  /// À propos est une destination de la pile Compte, conservée entre les onglets.
+  /// Page de Compte ouverte par sa ligne, depuis n'importe quel onglet ou une autre page de Compte. La pile Compte est
+  /// conservée entre les onglets.
   @MainActor
-  func openAbout(_ app: XCUIApplication) {
+  private func openAccountPage(_ title: String, row identifier: String, in app: XCUIApplication) {
     if !tabButton("Compte", in: app).isSelected { openTab("Compte", in: app) }
-    if app.navigationBars["À propos"].exists { return }
-    let about = app.buttons["about"]
-    reveal(about, in: app)
-    tap(about, until: app.navigationBars["À propos"])
+    if app.navigationBars[title].exists { return }
+    let back = app.navigationBars.buttons["Compte"]
+    if back.exists, back.isHittable { tap(back, until: app.navigationBars["Compte"]) }
+    let row = app.buttons[identifier]
+    reveal(row, in: app)
+    tap(row, until: app.navigationBars[title])
   }
+
+  @MainActor
+  func openAbout(_ app: XCUIApplication) { openAccountPage("À propos", row: "about", in: app) }
+
+  /// Adresse, prénom, déconnexion ou formulaire de connexion, et suppression des données (#336).
+  @MainActor
+  func openUserConnection(_ app: XCUIApplication) {
+    openAccountPage("Connexion utilisateur", row: "userConnection", in: app)
+  }
+
+  /// Agents connectés et approbations (#336).
+  @MainActor
+  func openAgents(_ app: XCUIApplication) { openAccountPage("Connexion agents", row: "agentConnections", in: app) }
 
   /// Ouvre une liste depuis son répertoire, sans confondre les lignes gardées dans les onglets inactifs.
   @MainActor

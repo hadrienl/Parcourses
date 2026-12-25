@@ -24,9 +24,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   ]
 
   /// Boutons « OK » des feuilles, en `.confirmationAction`, et « Fermer » de la recette (#184), en
-  /// `.cancellationAction`, même capsule de verre (exception 1 bis).
+  /// `.cancellationAction`, même capsule de verre (exception 1 bis). « Fermer » de l'approbation d'un agent : son texte est
+  /// à 19,9:1 en clair et 8,6:1 en sombre sur les captures de l'audit (iOS 27.2, 25/12/2026).
   private static let sheetConfirmButtons: Set<String> = [
-    "closeSupportAddress", "closeRecipe",
+    "closeSupportAddress", "closeRecipe", "closePairing",
   ]
 
   /// Titre et salutation de la fin de recette (#202, règle 10).
@@ -195,7 +196,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     //    #2340C8 sur le verre du bouton, #F7F7FC, `testAuditAbout`) et à 4,9:1 en sombre (#8FA6FF sur #3A3A3C,
     //    `testAuditAccountDark`), mesuré le 20/11/2026 sur le simulateur iOS 27.0. L'audit mesure apparemment la
     //    capsule de verre que le système dessine autour du bouton, et non son texte. Borné à ces boutons, à ce type et à
-    //    iOS 27 et plus : sur iOS 18 et 26, les mêmes boutons passent l'audit.
+    //    iOS 27 et plus : sur iOS 18 et 26, les mêmes boutons passent l'audit. S'y ajoutent « Fermer » de la recette et
+    //    de l'approbation d'un agent, même capsule : mesures et liste à `sheetConfirmButtons`.
     if issue.auditType == .contrast, let id = issue.element?.identifier, sheetConfirmButtons.contains(id),
       ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
     {
@@ -856,6 +858,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       settings: ["PARCOURSES_TEST_SHARING": "owner"])
     openTab("Compte", in: app)
     audit(app, "onglet-compte", texts: .account)
+    openUserConnection(app)
+    audit(app, "connexion-utilisateur", texts: .userConnection)
     openAbout(app)
     audit(app, "onglet-compte-a-propos", texts: .aboutEmail)
   }
@@ -1024,8 +1028,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       reset: true, launchArguments: arguments, dark: dark, settings: ["PARCOURSES_TEST_SHARING": "invitation"])
     XCTAssertTrue(app.descendants(matching: .any)["invitationCard"].waitForExistence(timeout: 15))
     openAccount(app)
-    // En AX5, « Se déconnecter » est sous le pli : l'adresse, en tête, suffit à dire que l'écran est prêt.
-    XCTAssertTrue(app.descendants(matching: .any)["accountEmail"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.buttons["userConnection"].waitForExistence(timeout: 15))
     audit(app, "onglet-compte\(suffix)", texts: .account)
   }
 
@@ -1043,6 +1046,34 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   func testAuditAccountDark() {
     auditAccount(arguments: [], suffix: "-sombre", dark: true)
   }
+
+  /// Compte suspendu, puis Connexion utilisateur et Connexion agents sans compte (#336).
+  @MainActor
+  private func auditAccountProblems(arguments: [String], suffix: String, dark: Bool = false) {
+    let suspended = launch(
+      reset: true, launchArguments: arguments, dark: dark, settings: Self.suspendedAccount)
+    openAccount(suspended)
+    XCTAssertTrue(suspended.descendants(matching: .any)["accountSuspended"].waitForExistence(timeout: 15))
+    audit(suspended, "compte-suspendu\(suffix)", texts: .accountSuspended)
+    suspended.terminate()
+
+    let anonymous = launch(
+      reset: true, launchArguments: arguments, dark: dark, settings: ["PARCOURSES_TEST_SHARING": "anonymous"])
+    openUserConnection(anonymous)
+    XCTAssertTrue(anonymous.textFields["accountEmailField"].waitForExistence(timeout: 15))
+    audit(anonymous, "connexion-utilisateur-sans-compte\(suffix)")
+    openAgents(anonymous)
+    audit(anonymous, "connexion-agents-sans-compte\(suffix)")
+  }
+
+  @MainActor
+  func testAuditAccountProblems() { auditAccountProblems(arguments: [], suffix: "") }
+
+  @MainActor
+  func testAuditAccountProblemsDark() { auditAccountProblems(arguments: [], suffix: "-sombre", dark: true) }
+
+  @MainActor
+  func testAuditAccountProblemsAX5() { auditAccountProblems(arguments: Self.ax5, suffix: "-ax5") }
 
   /// Recette ouverte depuis l'écran Menus, en cuisine (#184) : cases, étape en cours, carte de fin. Feuille modale.
   @MainActor
@@ -1432,11 +1463,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let app = launch(
       reset: true, launchArguments: arguments, dark: dark,
       settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token"])
-    openTab("Menus", in: app)
-    let actions = app.buttons["Actions du calendrier"]
-    XCTAssertTrue(actions.waitForExistence(timeout: 15))
-    actions.tap()
-    app.buttons["Agents autorisés"].tap()
+    openAgents(app)
+    audit(app, "connexion-agents\(suffix)", texts: .agents)
+    // La mesure des textes relance l'app.
+    if !app.collectionViews["agentsContent"].exists { openAgents(app) }
     // En AX5, la ligne n'existe qu'une fois la liste défilée : `reveal` la cherche en glissant.
     let entry = app.buttons["agentsApprove"]
     reveal(entry, in: app)
@@ -1698,6 +1728,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // La mesure des textes relance l'app : retour au même état.
     if !app.descendants(matching: .any)["switchBlocked"].exists { openBlockedAccount(app) }
 
+    openUserConnection(app)
     let signOut = app.buttons["signOut"]
     // Bouton entier à l'écran : en AX5, il ne dépassait que de 14 pt en bas et l'appui tombait à 7 pt du bord, sur la
     // barre d'accueil du système (iOS 18.6, run 49944679547), alors que XCUI le juge « hittable ».

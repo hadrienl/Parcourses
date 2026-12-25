@@ -282,7 +282,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   }
 }
 
-/// Contenu commun de la feuille ouverte par un lien et de la page ouverte depuis « Agents autorisés ».
+/// Contenu de la feuille d'une demande, ouverte par un lien ou par le code saisi dans « Connexion agents ».
 struct PairingView: View {
   let menus: MenusModel
   /// Sans action : le compte se change sur place, sans quitter l'écran qui a lancé la connexion.
@@ -383,7 +383,7 @@ struct PairingView: View {
       }
       Section("Compte") {
         if let email = account?.email {
-          // Nommée, comme dans l'écran Compte : l'audit juge illisible une adresse lue seule.
+          // Nommée, comme dans Connexion utilisateur : l'audit juge illisible une adresse lue seule.
           VStack(alignment: .leading, spacing: 2) {
             Text("Adresse e-mail").font(.footnote).foregroundStyle(.secondary)
             Text(email).fixedSize(horizontal: false, vertical: true)
@@ -446,18 +446,17 @@ struct PairingSheet: View {
     NavigationStack {
       PairingView(secret: secret, menus: menus, switchAccount: switchAccount, close: close)
         .id(secret)
-        .toolbar { Button("Fermer", action: close) }
+        // L'accent n'est qu'à 4,4:1 sur le verre de la barre, en sombre. Contraste non audité sur iOS 27 : l'audit y
+        // mesure la capsule de verre, pas le texte (`ParcoursesAccessibilityUITests`, exception 1 bis).
+        .toolbar { Button("Fermer", action: close).tint(.primary).accessibilityIdentifier("closePairing") }
     }
   }
 }
 
-/// Saisie du code court affiché par la page de connexion.
+/// Saisie du code court affiché par la page de connexion. La demande s'ouvre ensuite par-dessus « Connexion agents ».
 struct PairingCodeEntry: View {
-  let menus: MenusModel
-  let switchAccount: (PairingSecret) -> Void
-  let close: () -> Void
+  let onSubmit: (PairingSecret) -> Void
   @State private var text = ""
-  @State private var submitted: PairingSecret?
 
   var body: some View {
     Form {
@@ -468,7 +467,8 @@ struct PairingCodeEntry: View {
           .font(.title3.monospaced())
           .accessibilityIdentifier("pairingCodeField")
         Button("Continuer") {
-          submitted = AgentConnection.pairingCode(text: text).map { PairingSecret(claimSecret: nil, code: $0) }
+          guard let code = AgentConnection.pairingCode(text: text) else { return }
+          onSubmit(PairingSecret(claimSecret: nil, code: code))
         }
         .disabled(AgentConnection.pairingCode(text: text) == nil)
         .accessibilityIdentifier("pairingCodeSubmit")
@@ -477,10 +477,8 @@ struct PairingCodeEntry: View {
       }
     }
     .navigationTitle("Saisir un code")
-    .holdsSheet(when: !text.isEmpty && submitted == nil)
-    .navigationDestination(item: $submitted) { secret in
-      PairingView(secret: secret, menus: menus, switchAccount: { switchAccount(secret) }, close: close)
-    }
+    .navigationBarTitleDisplayMode(.inline)
+    .holdsSheet(when: !text.isEmpty)
   }
 }
 

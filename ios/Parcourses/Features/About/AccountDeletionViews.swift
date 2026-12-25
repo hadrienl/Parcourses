@@ -26,7 +26,7 @@ private struct AccountDeletionOutcome {
 
   /// Textes communs à iOS et Android (#68 §5.2, §5.7, relecture de 68.2, lot 87.8 et #122).
   init?(_ deletion: AccountDeletion) {
-    let server = deletion.deletesServerData
+    let server = deletion.deletesServerData && !deletion.isDeviceOnly
     switch deletion.status {
     case .idle, .deleting:
       return nil
@@ -34,7 +34,11 @@ private struct AccountDeletionOutcome {
       kind = .acknowledgement
       title = "Vos données ont été supprimées."
       message = nil
-    case .deletedFromDevice(let isEmailAccount):
+    case .deletedFromDevice(_, deviceOnly: true):
+      kind = .writeToUs
+      title = AccountDeletionTexts.deviceOnlyDoneTitle
+      message = AccountDeletionTexts.deviceOnlyDoneMessage
+    case .deletedFromDevice(let isEmailAccount, deviceOnly: false):
       kind = isEmailAccount ? .writeToUs : .acknowledgement
       title = "Vos données ont été supprimées de cet appareil."
       message = AccountDeletionTexts.deletedFromDeviceMessage(isEmailAccount: isEmailAccount)
@@ -46,6 +50,10 @@ private struct AccountDeletionOutcome {
       kind = .acknowledgement
       title = "La suppression n'a pas abouti."
       message = "Rien n'a été effacé. Réessayez plus tard."
+    case .failed(.suspended):
+      kind = .acknowledgement
+      title = AccountSuspendedTexts.title
+      message = AccountDeletionTexts.suspendedMessage
     case .failed(.unknown) where !server:
       kind = .doubt
       title = "La suppression n'a pas abouti."
@@ -193,41 +201,45 @@ struct AccountDeletionResumeView: View {
   }
 }
 
-/// Section « Vos données » (#68) : dans Compte pour un compte e-mail, dans À propos pour un compte anonyme, qui n'a
-/// pas d'écran Compte (#108). La confirmation est posée sur l'écran par `accountDeletionConfirmation`.
-struct YourDataSection: View {
-  @Environment(\.listSurfaceTheme) private var theme
-  let deletion: AccountDeletion
-  let isEmailAccount: Bool
-  /// Suppression ou déconnexion en cours : rien d'autre ne se lance.
-  let isBlocked: Bool
-  let onDelete: () -> Void
+/// Phrase de « Vos données » (#68), dans Connexion utilisateur (#336) : ce qui sera effacé, et où.
+struct YourDataDescription: View {
+  let text: String
 
   var body: some View {
-    Section {
-      Text(AccountDeletionTexts.yourData(deletesServerData: deletion.deletesServerData, isEmailAccount: isEmailAccount))
-        .fixedSize(horizontal: false, vertical: true)
-        .foregroundStyle(theme.ink)
-        .padding(.vertical, Space.xs)
-        .accessibilityIdentifier("yourDataDescription")
-      Button(role: .destructive, action: onDelete) {
-        Text("Supprimer mes données…")
-          .lineLimit(nil)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .touchTarget()
-          .padding(.vertical, Space.xs)
-      }
-      .disabled(isBlocked)
-      .accessibilityHint("Demande une confirmation avant d'effacer")
-      .accessibilityIdentifier("deleteMyData")
-    } header: {
-      Text("Vos données").foregroundStyle(theme.inkMuted)
-    }
+    Text(text)
+      .foregroundStyle(Kitchen.inkMuted)
+      .fixedSize(horizontal: false, vertical: true)
+      .accessibilityIdentifier("yourDataDescription")
   }
 }
 
-/// Textes de la suppression, communs à À propos (compte anonyme) et à Compte (compte e-mail), et à Android (#68 §5.2,
+/// « Supprimer mes données… », ou « Effacer les données de cet appareil… » quand le serveur ne peut pas supprimer le
+/// compte d'ici. La confirmation est posée sur l'écran par `accountDeletionConfirmation`.
+struct DeleteMyDataButton: View {
+  let deviceOnly: Bool
+  /// Suppression ou déconnexion en cours : rien d'autre ne se lance.
+  let isBlocked: Bool
+  let action: () -> Void
+  @Environment(\.dynamicTypeSize) private var typeSize
+
+  var body: some View {
+    Button(role: .destructive, action: action) {
+      HStack(spacing: Space.s) {
+        if !typeSize.isAccessibilitySize { Image(systemName: "trash").accessibilityHidden(true) }
+        Text(deviceOnly ? AccountDeletionTexts.deviceOnlyAction : "Supprimer mes données…")
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.vertical, Space.xs)
+      .touchTarget(minHeight: TicketMetrics.rowMin)
+    }
+    .disabled(isBlocked)
+    .accessibilityHint("Demande une confirmation avant d'effacer")
+    .accessibilityIdentifier("deleteMyData")
+  }
+}
+
+/// Textes de la suppression, communs à iOS et Android (#68 §5.2,
 /// §5.7, #108, #87 lot 87.8, #122). Sans utilisation, nos serveurs suppriment un compte anonyme après 365 jours, un
 /// compte e-mail après 3 ans, prévenu par e-mail au moins 30 jours avant (#118).
 nonisolated enum AccountDeletionTexts {
@@ -236,18 +248,37 @@ nonisolated enum AccountDeletionTexts {
     isEmailAccount ? "votre compte (adresse e-mail et prénom)" : "votre identifiant anonyme"
   }
 
+  /// Compte suspendu ou sans session (#336) : le compte reste sur le serveur, l'app le dit avant et après.
+  static let deviceOnlyAction = "Effacer les données de cet appareil…"
+  static let deviceOnlyConfirmationTitle = "Effacer les données de cet appareil ?"
+  static let deviceOnlyDoneTitle = "Les données de cet appareil ont été effacées."
+  static let deviceOnlyDoneMessage =
+    "\(accountStays) Pour demander leur suppression, écrivez à parcourses@hadrien.eu depuis l'adresse de votre compte, avec l'objet « Supprimer mes données »."
+  static let suspendedMessage =
+    "Ce compte est suspendu. Rien n'a été effacé. Vous pouvez encore effacer les données de cet appareil seulement."
+  private static let accountStays =
+    "Votre compte et ses données restent sur nos serveurs tant que votre demande écrite n'est pas traitée."
+
   /// Section « Vos données ».
-  static func yourData(deletesServerData: Bool, isEmailAccount: Bool) -> String {
-    deletesServerData
+  static func yourData(deletesServerData: Bool, isEmailAccount: Bool, deviceOnly: Bool = false) -> String {
+    if deviceOnly { return "Vous pouvez effacer les données de cet appareil seulement. \(accountStays)" }
+    return deletesServerData
       ? "Vous pouvez effacer vos listes, vos visites et \(accountWords(isEmailAccount: isEmailAccount)), sur cet appareil et sur nos serveurs."
       : "Vous pouvez effacer vos listes et vos visites de cet appareil."
   }
 
   /// Message de « Supprimer toutes vos données ? ». Une liste partagée passe à l'un de ses membres (lot 87.8) : seul un
   /// compte e-mail peut partager une liste, la phrase n'est que pour lui (#122).
-  static func confirmation(deletesServerData: Bool, isEmailAccount: Bool, interruptsShopping: Bool) -> String {
+  static func confirmation(
+    deletesServerData: Bool, isEmailAccount: Bool, interruptsShopping: Bool, deviceOnly: Bool = false
+  ) -> String {
     var sentences: [String]
-    if deletesServerData {
+    if deviceOnly {
+      sentences = [
+        "Vos listes, vos visites et vos articles cochés seront effacés de cet appareil seulement.", accountStays,
+        "Vous pourrez nous écrire juste après.",
+      ]
+    } else if deletesServerData {
       sentences = [
         "Vos listes, vos visites et vos articles cochés seront effacés de cet appareil et de nos serveurs, ainsi que \(accountWords(isEmailAccount: isEmailAccount))."
       ]
@@ -272,14 +303,18 @@ nonisolated enum AccountDeletionTexts {
 }
 
 extension View {
-  /// Alerte « Supprimer toutes vos données ? » de la section « Vos données ».
+  /// Alerte « Supprimer toutes vos données ? » de la section « Vos données ». `deviceOnly` : elle annonce l'appareil
+  /// seulement, et rien d'autre ne sera touché.
   func accountDeletionConfirmation(
-    _ isPresented: Binding<Bool>, deletion: AccountDeletion?, message: String
+    _ isPresented: Binding<Bool>, deletion: AccountDeletion?, deviceOnly: Bool, message: String
   ) -> some View {
-    alert("Supprimer toutes vos données ?", isPresented: isPresented) {
-      Button("Supprimer", role: .destructive) {
+    alert(
+      deviceOnly ? AccountDeletionTexts.deviceOnlyConfirmationTitle : "Supprimer toutes vos données ?",
+      isPresented: isPresented
+    ) {
+      Button(deviceOnly ? "Effacer" : "Supprimer", role: .destructive) {
         guard let deletion else { return }
-        Task { await deletion.delete() }
+        Task { await deletion.delete(deviceOnly: deviceOnly) }
       }
       .accessibilityIdentifier("confirmDeletion")
       Button("Annuler", role: .cancel) {}

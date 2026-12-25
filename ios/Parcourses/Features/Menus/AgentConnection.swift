@@ -1,6 +1,6 @@
 import Foundation
 
-/// Agent IA à connecter depuis « Agents autorisés » (#158, lot 1). Mêmes noms sur Android.
+/// Agent IA à connecter depuis « Connexion agents » (#158, lot 1). Mêmes noms sur Android.
 enum AgentClient: String, CaseIterable, Identifiable, Sendable {
   case claude, grok, chatgpt, other
 

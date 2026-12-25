@@ -6,12 +6,14 @@ import SwiftUI
 /// En-tête : salutation, date du jour en titre, illustration décorative (masquée aux tailles d'accessibilité).
 struct HomeHeader: View {
   let date: Date
+  /// Heure de la salutation : `date` ne change qu'avec le jour.
+  let hour: Int
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     HStack(alignment: .top, spacing: Space.s) {
       VStack(alignment: .leading, spacing: 2) {
-        Text(HomeSummary.greeting(hour: Calendar.current.component(.hour, from: date)))
+        Text(HomeSummary.greeting(hour: hour))
           .font(Kitchen.Font.greeting)
           .foregroundStyle(Kitchen.inkMuted)
         Text(HomeSummary.dateTitle(date))

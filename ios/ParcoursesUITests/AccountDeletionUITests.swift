@@ -104,7 +104,7 @@ nonisolated final class AccountDeletionUITests: ParcoursesUITestCase {
   @MainActor
   func testImmediateFailureShowsItsMessage() {
     let app = launch(reset: true, settings: ["PARCOURSES_TEST_SHARING": "owner"])
-    openTab("Compte", in: app)
+    openUserConnection(app)
     let button = app.buttons["deleteMyData"]
     reveal(button, in: app)
     button.tap()
@@ -122,7 +122,7 @@ nonisolated final class AccountDeletionUITests: ParcoursesUITestCase {
   func testVoiceOverLabels() {
     let app = launch(reset: true, launchArguments: Self.localOnly)
     XCTAssertTrue(app.staticTexts["Aucune liste"].waitForExistence(timeout: 15))
-    openAbout(app)
+    openUserConnection(app)
     let button = app.buttons["deleteMyData"]
     reveal(button, in: app)
     XCTAssertEqual(button.label, "Supprimer mes données…")
@@ -138,11 +138,11 @@ nonisolated final class AccountDeletionUITests: ParcoursesUITestCase {
     confirmation.buttons["Annuler"].firstMatch.tap()
   }
 
-  /// À propos, puis « Supprimer mes données… » : renvoie l'alerte de confirmation.
+  /// Connexion utilisateur, puis « Supprimer mes données… » : renvoie l'alerte de confirmation.
   @MainActor
   @discardableResult
   private func openConfirmation(_ app: XCUIApplication) -> XCUIElement {
-    openAbout(app)
+    openUserConnection(app)
     let button = app.buttons["deleteMyData"]
     reveal(button, in: app)
     button.tap()

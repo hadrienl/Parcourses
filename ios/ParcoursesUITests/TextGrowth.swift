@@ -4,20 +4,30 @@ import XCTest
 /// Écrans de compte dont l'audit à chaud ne peut pas mesurer tous les textes : longs, ils sortent de l'écran quand
 /// l'audit agrandit le texte, et leur liste recrée les cellules.
 nonisolated enum AccountTextScreen: Hashable {
-  /// `accountBlocked` : Compte avec le bandeau « Changement de compte inachevé » (#129).
-  case account, accountBlocked, aboutEmail, aboutAnonymous
-
-  var isAccount: Bool { self == .account || self == .accountBlocked }
+  /// `accountBlocked` : Compte avec le bandeau « Changement de compte inachevé » (#129). `accountSuspended` : avec le
+  /// bandeau « Compte suspendu » (#336). `userConnection` et `agents` : leurs pages, avec un compte
+  /// e-mail.
+  case account, accountBlocked, accountSuspended, userConnection, agents, aboutEmail, aboutAnonymous
 
   /// Liste de l'écran : celles des autres onglets, et Compte sous À propos, restent dans l'arbre d'accessibilité.
-  var list: String { isAccount ? "accountContent" : "aboutContent" }
+  var list: String {
+    switch self {
+    case .account, .accountBlocked, .accountSuspended: "accountContent"
+    case .userConnection: "userConnectionContent"
+    case .agents: "agentsContent"
+    case .aboutEmail, .aboutAnonymous: "aboutContent"
+    }
+  }
 
   /// Textes qui doivent avoir été mesurés, partie de la clé « identifiant|libellé » : un texte propre à l'écran, et le
   /// dernier de la liste, qui prouve qu'elle a été parcourue jusqu'au bout.
   var required: [String] {
     switch self {
-    case .account: ["|Adresse e-mail", "|À propos"]
+    case .account: ["|Connexion utilisateur", "|À propos"]
+    case .userConnection: ["|Adresse e-mail", "yourDataDescription|"]
+    case .agents: ["Approuver une connexion", "|Aucun agent connecté pour l’instant."]
     case .accountBlocked: ["Changement de compte inachevé", "|À propos"]
+    case .accountSuspended: ["Compte suspendu", "|À propos"]
     case .aboutEmail, .aboutAnonymous: ["aboutPrivacyDetails|", "|Version"]
     }
   }
@@ -28,6 +38,8 @@ nonisolated struct TextMeasures {
   struct Text {
     let label: String
     var size: CGSize
+    /// Cadre du bouton entier, faute de texte exposé à part.
+    var isWholeButton = false
   }
 
   /// Par identifiant et libellé.
@@ -55,7 +67,26 @@ nonisolated struct TextGrowth {
   /// Pour le journal : hauteur en AX5 sur hauteur exigée, et agrandissement de chaque texte.
   let heights: [String]
 
-  init(_ screen: AccountTextScreen, standard: TextMeasures, largest: TextMeasures) {
+  /// Sans son pictogramme, masqué en AX5, un bouton n'expose plus son texte à part : le même libellé passe de « |Se
+  /// déconnecter » à « signOut|Se déconnecter ». Il reprend sa clé par défaut. Le cadre mesuré devient celui du bouton,
+  /// dont la surface ne dit rien du texte : seule sa hauteur compte, au-delà du minimum d'une ligne (`rowMin`).
+  private static func aligned(_ largest: TextMeasures, with standard: TextMeasures) -> TextMeasures {
+    var result = largest
+    for (key, text) in largest.texts where standard.texts[key] == nil && !key.hasPrefix("|") {
+      let plain = "|\(text.label)"
+      guard standard.texts[plain] != nil, largest.texts[plain] == nil else { continue }
+      result.texts[key] = nil
+      // Deux boutons de même libellé : le plus bas compte, celui qui ne grandirait pas.
+      if result.texts[plain].map({ $0.size.height > text.size.height }) ?? true {
+        result.texts[plain] = TextMeasures.Text(label: text.label, size: text.size, isWholeButton: true)
+      }
+      if result.firstScreen.remove(key) != nil { result.firstScreen.insert(plain) }
+    }
+    return result
+  }
+
+  init(_ screen: AccountTextScreen, standard: TextMeasures, largest measured: TextMeasures) {
+    let largest = Self.aligned(measured, with: standard)
     var failures: [String] = []
     var pushedOut: Set<String> = []
     if !standard.isComplete { failures.append("liste non parcourue en entier à la taille par défaut") }
@@ -73,7 +104,9 @@ nonisolated struct TextGrowth {
         continue
       }
       let growth = after.size.width * after.size.height / (before.size.width * before.size.height)
-      let needed = Self.minimumHeight(after, row: row)
+      // Une ligne de texte en AX5 demande 56 pt, tolérance comprise, la hauteur minimale d'une ligne : un texte à taille
+      // fixe y passerait.
+      let needed = max(Self.minimumHeight(after, row: row), after.isWholeButton ? Self.rowMin + 1 : 0)
       // Bouton sur toute la ligne (« Réessayer ») : sa largeur ne change pas et sa hauteur minimale cache le texte par
       // défaut. Il a grandi s'il était trop bas pour le texte en AX5 et ne l'est plus : à taille fixe, il n'aurait pas
       // bougé.
@@ -97,12 +130,22 @@ nonisolated struct TextGrowth {
 
   /// Textes plus petits que le corps de texte, par début de libellé : titres d'une valeur et note sous l'adresse. Les
   /// en-têtes de section sont en `body`, en majuscules sur iOS 18 (2 et 3 lignes de `body` en AX5, run 50065413454).
-  private static let footnotes = ["Adresse e-mail", "Prénom", "Votre adresse ne sert qu'à vous connecter"]
+  private static let footnotes = [
+    "Adresse e-mail", "Prénom", "Votre adresse ne sert qu'à vous connecter", "Vous connectez un agent",
+  ]
+
+  /// Ce que propose chaque agent, sous son nom.
+  private static let subheadlines = [
+    "Lien vers claude.ai", "Sur grok.com", "Business, Enterprise", "Adresse du serveur MCP",
+  ]
 
   /// Éléments « titre, valeur » dont le cadre réunit les deux textes, l'un sous l'autre en AX5. Leur hauteur minimale
   /// est la somme des deux, sans quoi l'un, qui grandit, cacherait l'autre, à taille fixe. L'adresse et le prénom
   /// exposent leurs deux textes sur iOS 27.2 : ils ne sont ici qu'au cas où un autre iOS ne le ferait pas.
-  private static let titled = ["Version, ", "Adresse e-mail, ", "Prénom, "]
+  private static let titled = ["Version, ", "Adresse e-mail, ", "Prénom, ", "Compte suspendu, "]
+
+  /// Hauteur minimale d'une ligne (`TicketMetrics.rowMin`).
+  private static let rowMin: CGFloat = 56
 
   /// Marges d'une ligne (`kitchenRow()`), comprises dans le cadre d'un texte qui en occupe toute la largeur.
   private static let rowMargins: CGFloat = 32
@@ -113,7 +156,8 @@ nonisolated struct TextGrowth {
   static func minimumHeight(_ text: TextMeasures.Text, row: CGFloat) -> CGFloat {
     let width = min(text.size.width, row - rowMargins)
     let style = { (label: String) -> UIFont.TextStyle in
-      footnotes.contains { label.hasPrefix($0) } ? .footnote : .body
+      if footnotes.contains(where: { label.hasPrefix($0) }) { return .footnote }
+      return subheadlines.contains { label.hasPrefix($0) } ? .subheadline : .body
     }
     var needed = height(text.label, style(text.label), width: width)
     if let title = titled.first(where: text.label.hasPrefix) {
@@ -154,6 +198,19 @@ extension ParcoursesUITestCase {
     "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_PENDING_SWITCH": "1", "PARCOURSES_TEST_PURGE_FAILURES": "10",
   ]
 
+  /// Compte suspendu par le serveur (#336).
+  static let suspendedAccount = ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_SESSION": "suspended"]
+
+  private static func settings(_ screen: AccountTextScreen) -> [String: String] {
+    switch screen {
+    case .aboutAnonymous: [:]
+    case .accountBlocked: blockedSwitch
+    case .accountSuspended: suspendedAccount
+    case .account, .userConnection, .aboutEmail: ["PARCOURSES_TEST_SHARING": "owner"]
+    case .agents: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token"]
+    }
+  }
+
   /// Onglet Compte avec son bandeau « Changement de compte inachevé », app lancée avec `blockedSwitch`.
   @MainActor
   func openBlockedAccount(_ app: XCUIApplication) {
@@ -172,10 +229,14 @@ extension ParcoursesUITestCase {
     let measures = ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"].map { size in
       let app = launch(
         reset: true, launchArguments: ["-UIPreferredContentSizeCategoryName", size],
-        settings: screen == .aboutAnonymous
-          ? [:] : screen == .accountBlocked ? Self.blockedSwitch : ["PARCOURSES_TEST_SHARING": "owner"])
+        settings: Self.settings(screen))
       if screen == .accountBlocked { openBlockedAccount(app) } else { openTab("Compte", in: app) }
-      if !screen.isAccount { openAbout(app) }
+      switch screen {
+      case .account, .accountBlocked, .accountSuspended: break
+      case .userConnection: openUserConnection(app)
+      case .agents: openAgents(app)
+      case .aboutEmail, .aboutAnonymous: openAbout(app)
+      }
       // L'écran poussé finit d'arriver : ses cadres bougent sinon.
       Thread.sleep(forTimeInterval: 1)
       return measureTexts(in: app, list: screen.list)

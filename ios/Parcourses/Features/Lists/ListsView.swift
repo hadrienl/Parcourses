@@ -163,8 +163,9 @@ struct ListsView: View {
 
   /// Accueil : jour, menus (ouverts dans l'onglet Menus), courses en cours, puis les listes.
   @ViewBuilder private var today: some View {
-    let now = Date.now
-    HomeHeader(date: now)
+    // Suivi à minuit (#348).
+    let now = menusModel?.today ?? CurrentDay.shared.date
+    HomeHeader(date: now, hour: Calendar.current.component(.hour, from: .now))
       .padding(.top, Space.xs)
     if let menus = menusSnapshot {
       let today = HomeSummary.dayString(now)

@@ -652,7 +652,7 @@ actor SyncEngine {
     _ error: RemoteError, for work: OutboxWork, singleChecks: inout Set<UUID>
   ) async throws -> Next {
     switch error {
-    case .accountChanged, .unauthorized, .network, .keychainLocked, .accountGone, .notSent:
+    case .accountChanged, .unauthorized, .network, .keychainLocked, .accountGone, .accountSuspended, .notSent:
       return stop(on: error)
 
     case .unexpected:

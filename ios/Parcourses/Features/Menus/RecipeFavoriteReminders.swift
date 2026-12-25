@@ -303,7 +303,7 @@ extension UNUserNotificationCenter: RecipeReminderCenter {
   }
 }
 
-/// Réglage « Rappel après une recette », dans Compte → Réglages. L'explication en pied de section, hors de
+/// Réglage « Rappel après une recette », dans Compte, Minuteries. L'explication en pied de section, hors de
 /// l'interrupteur : en très grand texte, le libellé d'un `Toggle` n'a pas toute la largeur.
 struct RecipeFavoriteReminderSetting: View {
   @State private var enabled = RecipeFavoriteReminders.isEnabled()
@@ -317,8 +317,6 @@ struct RecipeFavoriteReminderSetting: View {
       .onChange(of: enabled) { _, value in Task { await RecipeFavoriteReminders.setEnabled(value) } }
       .accessibilityHint("Une heure après la dernière étape, propose d’ajouter le plat à vos favoris")
       .accessibilityIdentifier("settings.recipeFavoriteReminder")
-    } header: {
-      Text("Réglages")
     } footer: {
       Text("Une heure après la dernière étape, propose d’ajouter le plat à vos favoris. Sur cet appareil.")
         .fixedSize(horizontal: false, vertical: true)

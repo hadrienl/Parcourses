@@ -58,8 +58,10 @@
       ProcessInfo.processInfo.environment["PARCOURSES_TEST_FAVORITES"] == nil
       ? nil : UITestSharingGateway.spaghetti(timed: false, changed: false)
     static let menusFavoriteId = "99999999-9999-4999-8999-999999999999"
-    /// Prénom modifié depuis l'écran Compte : relu à chaque retour sur l'onglet, comme sur le vrai serveur.
+    /// Prénom modifié depuis Connexion utilisateur : relu à chaque retour sur l'onglet, comme sur le vrai serveur.
     private var editedName: String?
+    /// Adresse liée pendant le test.
+    private var linkedEmail: String?
 
     /// `nil` hors scénario de partage.
     static func fromEnvironment() -> UITestSharingGateway? {
@@ -251,7 +253,7 @@
       let variant =
         IllustratedDemoSwitch.isActive ? "illustrated" : ProcessInfo.processInfo.environment[Self.menusVariable]
       if rereadFails, action == "snapshot" || action == "agent_grants" { throw RemoteError.network }
-      // Aucun agent connecté : la feuille « Agents autorisés » l'affiche.
+      // Aucun agent connecté : la page « Connexion agents » l'affiche.
       if variant != nil, action == "agent_grants" {
         let grants =
           agentTokenCreated
@@ -521,7 +523,12 @@
     func serverDate() async throws -> Date? { .now }
     func deleteAccount() async throws { throw RemoteError.notSent }
     func signOutLocally() async throws {}
-    func localSessionAccountId() async throws -> UUID? { me }
+    /// `PARCOURSES_TEST_SESSION` (#336) : `lost`, compte e-mail sans session enregistrée ; `suspended`, compte suspendu ;
+    /// `accepts`, sans compte, toute adresse et tout code ouvrent le compte ; `refuses`, tout code est refusé.
+    static let sessionVariable = "PARCOURSES_TEST_SESSION"
+    private let sessionState = ProcessInfo.processInfo.environment[sessionVariable]
+    func localSessionAccountId() async throws -> UUID? { sessionState == "lost" && !signedOut ? nil : me }
+    func isAccountSuspended() async -> Bool { sessionState == "suspended" && !signedOut }
     func confirmAccountDeleted() async throws -> Bool {
       if ProcessInfo.processInfo.environment[Self.pendingDeletionVariable] == "doubt" { throw RemoteError.network }
       return false
@@ -634,6 +641,7 @@
     func accountEmail() async throws -> String? {
       // Après « Se déconnecter » (#108) : la session repart anonyme.
       if signedOut { return nil }
+      if let linkedEmail { return linkedEmail }
       return switch scenario {
       case .anonymous: nil
       case .owner, .demo: "hadrien@exemple.fr"
@@ -641,21 +649,36 @@
       case .invitation: "lea@exemple.fr"
       }
     }
-    func linkEmail(_ email: String) async throws { throw RemoteError.network }
+    func linkEmail(_ email: String) async throws {
+      guard sessionState == "accepts" || sessionState == "refuses" else { throw RemoteError.network }
+    }
     func signInWithEmail(_ email: String) async throws { throw RemoteError.network }
     func verifyCode(email: String, code: String, purpose: EmailCodePurpose) async throws -> VerifiedCode {
-      throw RemoteError.network
+      guard sessionState == "accepts" || sessionState == "refuses" else { throw RemoteError.network }
+      // Le temps de voir le blocage de la page.
+      try await Task.sleep(for: .seconds(8))
+      if sessionState == "refuses" { throw AuthRequestError(status: 403, code: "otp_expired") }
+      linkedEmail = email
+      return VerifiedCode(accountId: me, previousAnonymousToken: nil)
     }
-    func displayName() async throws -> String? { scenario == .anonymous || signedOut ? nil : names()[me] }
+    func displayName() async throws -> String? {
+      (scenario == .anonymous && linkedEmail == nil) || signedOut ? nil : names()[me]
+    }
     func setDisplayName(_ name: String) async throws { editedName = name }
-    func signOut() async throws { signedOut = true }
+    /// `PARCOURSES_TEST_SLOW_SIGN_OUT` : réponse après 8 s, le temps de voir le blocage des onglets.
+    func signOut() async throws {
+      if ProcessInfo.processInfo.environment["PARCOURSES_TEST_SLOW_SIGN_OUT"] != nil {
+        try await Task.sleep(for: .seconds(8))
+      }
+      signedOut = true
+    }
     func deleteAccount(accessToken: String) async throws {}
 
     // MARK: - Preuve d'appareil (#137)
 
     // Le simulateur n'a pas App Attest : `DeviceAttestation` s'arrête sur `unsupported` sans appeler ces deux-là.
     func attestationAccount() async throws -> AttestationAccount {
-      AttestationAccount(id: me, isAnonymous: scenario == .anonymous || signedOut)
+      AttestationAccount(id: me, isAnonymous: (scenario == .anonymous && linkedEmail == nil) || signedOut)
     }
     func attestationChallenge() async throws -> AttestationReply {
       AttestationReply(httpStatus: 200, status: "not_configured")

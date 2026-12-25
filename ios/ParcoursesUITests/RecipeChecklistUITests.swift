@@ -145,7 +145,7 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     scrollBack(to: sound, in: app)
     revealInSheet(sound, in: app)
     sound.tap()
-    let settings = app.navigationBars["Minuteurs de recette"]
+    let settings = app.navigationBars["Minuteries"]
     XCTAssertTrue(settings.waitForExistence(timeout: 5))
     capture(app, "sonnerie-depuis-un-minuteur")
     settings.buttons["OK"].tap()

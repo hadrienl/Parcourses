@@ -3,87 +3,200 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// « Agents autorisés » (#158, lot 1) : connecter un agent (Claude, Grok, ChatGPT, autre), puis les agents connectés,
-/// révocables. Même structure sur Android (`MenuAgents`).
-struct AgentsSheet: View {
+/// « Connexion agents » (#158, #336) : connecter un agent (Claude, Grok, ChatGPT, autre), approuver une connexion lancée
+/// sur un autre appareil (#333), puis les agents connectés, révocables. Sans compte, leur liste ne peut pas se lire :
+/// elle est absente. Page de la vue Compte. Android : `AgentsScreen`.
+struct AgentsView: View {
   let model: MenusModel
-  let close: () -> Void
+  let prompts: AccountPrompts
+  @Environment(AccountSession.self) private var account: AccountSession?
+  @Environment(PairingCenter.self) private var pairing: PairingCenter?
+  @Environment(RootChrome.self) private var chrome
+  @Environment(\.dynamicTypeSize) private var typeSize
   /// Agents connectés ; `nil` tant qu'ils n'ont pas été lus.
   @State private var grants: [[String: Any]]?
-  /// « Changer de compte » pendant une approbation : la demande est gardée.
-  var switchAccount: (PairingSecret) -> Void = { _ in
-    // Sans changement de compte.
-  }
+  @State private var grantsFailed = false
+  @State private var isRetrying = false
+  /// Révocation refusée : dite ici, et non dans Menus.
+  @State private var failure: String?
+
+  private var isConnected: Bool { account?.kind == .email && account?.needsSignIn == false }
 
   var body: some View {
-    let endpoint = model.endpoint?.absoluteString
-    NavigationStack {
-      List {
-        if let endpoint {
-          Section("Connecter un agent") {
-            ForEach(AgentClient.allCases) { client in
-              NavigationLink(value: client) {
-                VStack(alignment: .leading, spacing: 2) {
-                  Text(client.title)
-                  Text(client.subtitle).font(.subheadline).foregroundStyle(.secondary)
-                }
+    List {
+      if let account, account.kind == .email {
+        SessionLostSection(account: account, prompts: prompts)
+      } else {
+        signIn
+      }
+      if model.endpoint != nil {
+        Section("Connecter un agent") {
+          ForEach(AgentClient.allCases) { client in
+            NavigationLink(value: AccountRoute.agentSteps(client)) {
+              VStack(alignment: .leading, spacing: 2) {
+                Text(client.title).foregroundStyle(Kitchen.ink)
+                Text(client.subtitle).font(.subheadline).foregroundStyle(Kitchen.inkMuted)
               }
-              .accessibilityIdentifier(client.testTag)
+              .padding(.vertical, Space.xs)
+              .touchTarget()
             }
+            .accessibilityIdentifier(client.testTag)
           }
+        }.kitchenRow()
+      }
+      Section {
+        NavigationLink(value: AccountRoute.agentCode) {
+          Text("Approuver une connexion").foregroundStyle(Kitchen.ink).padding(.vertical, Space.xs).touchTarget()
         }
-        Section {
-          NavigationLink("Approuver une connexion") {
-            PairingCodeEntry(menus: model, switchAccount: switchAccount, close: close)
-          }
-          .accessibilityIdentifier("agentsApprove")
-        }
-        Section("Agents connectés") {
-          if grants?.isEmpty == true {
-            Text("Aucun agent connecté pour l’instant.").foregroundStyle(.secondary)
-          }
-          ForEach(Array((grants ?? []).enumerated()), id: \.offset) { _, grant in
-            if let client = grant["client_id"] as? String {
-              Text(grant["client_name"] as? String ?? "Agent")
-              if grant["kind"] as? String == "token" {
-                Text("Jeton \(grant["hint"] as? String ?? "")").font(.subheadline)
-                Text(grant["expired"] as? Bool == true ? "Expiré" : "Expire le \(agentDate(grant["expires_at"]))")
-                Text(
-                  grant["last_used_at"] is String
-                    ? "Dernière utilisation le \(agentDate(grant["last_used_at"]))" : "Jamais utilisé"
-                )
-                .font(.subheadline).foregroundStyle(.secondary)
-              }
-              Button("Révoquer", role: .destructive) {
-                Task {
-                  _ = await model.perform("agent_revoke", ["client_id": client])
-                  close()
-                }
-              }
+        .accessibilityIdentifier("agentsApprove")
+      } footer: {
+        Text(AgentsTexts.approveNote)
+          .foregroundStyle(Kitchen.inkMuted)
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityIdentifier("agentsApproveNote")
+      }.kitchenRow()
+      if isConnected { connectedAgents }
+    }
+    .accessibilityIdentifier("agentsContent")
+    .ticketBackground()
+    .navigationTitle("Connexion agents")
+    .navigationBarTitleDisplayMode(.inline)
+    .task { await model.loadEndpoint() }
+    // Relus au retour d'une page, et après une demande affichée par-dessus : elle a pu ajouter un agent.
+    .task(id: isConnected && pairing?.isPresented != true) {
+      if isConnected, pairing?.isPresented != true { await refreshGrants() }
+    }
+  }
+
+  private var signIn: some View {
+    Section {
+      Text(AgentsTexts.needsAccount)
+        .foregroundStyle(Kitchen.ink)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, Space.xs)
+      Button {
+        chrome.signIn = account?.makeLink()
+      } label: {
+        Text("Se connecter").frame(maxWidth: .infinity, alignment: .leading).touchTarget()
+      }
+      .foregroundStyle(Kitchen.accent)
+      .disabled(account?.isSignOutPending == true)
+      .accessibilityIdentifier("agentsSignIn")
+    }.kitchenRow()
+  }
+
+  // MARK: - Agents connectés
+
+  @ViewBuilder private var connectedAgents: some View {
+    if grants != nil || grantsFailed || isRetrying {
+      Section("Agents connectés") {
+        if let failure { note(failure) }
+        if isRetrying {
+          ProgressView("Chargement…").frame(minHeight: TicketMetrics.touchMin)
+        } else if grantsFailed {
+          note(AgentsTexts.unreadable)
+          Button {
+            Task {
+              isRetrying = true
+              await refreshGrants()
+              isRetrying = false
             }
+          } label: {
+            Text("Réessayer").frame(maxWidth: .infinity, alignment: .leading).touchTarget()
           }
+          .foregroundStyle(Kitchen.accent)
+          .accessibilityIdentifier("agentsRetry")
+        } else if grants?.isEmpty == true {
+          note("Aucun agent connecté pour l’instant.")
+        }
+        ForEach(Array((grants ?? []).enumerated()), id: \.offset) { _, grant in
+          if let client = grant["client_id"] as? String { row(grant, client: client) }
+        }
+      }.kitchenRow()
+    }
+  }
+
+  private func note(_ text: String) -> some View {
+    Text(text)
+      .foregroundStyle(Kitchen.ink)
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.vertical, Space.xs)
+  }
+
+  /// « Révoquer » passe sous le texte aux tailles d'accessibilité.
+  private func row(_ grant: [String: Any], client: String) -> some View {
+    let name = grant["client_name"] as? String ?? "Agent"
+    let layout =
+      typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Space.s))
+    return layout {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(name).foregroundStyle(Kitchen.ink)
+        if grant["kind"] as? String == "token" {
+          Group {
+            Text("Jeton \(grant["hint"] as? String ?? "")")
+            Text(grant["expired"] as? Bool == true ? "Expiré" : "Expire le \(agentDate(grant["expires_at"]))")
+            Text(
+              grant["last_used_at"] is String
+                ? "Dernière utilisation le \(agentDate(grant["last_used_at"]))" : "Jamais utilisé")
+          }
+          .font(.subheadline)
+          .foregroundStyle(Kitchen.inkMuted)
         }
       }
-      // Hors de la `List` : une destination déclarée dans un conteneur paresseux serait ignorée.
-      .navigationDestination(for: AgentClient.self) { client in
-        if let endpoint {
-          AgentConnectDetail(client: client, endpoint: endpoint, model: model, refreshGrants: refreshGrants)
-        }
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      Button(role: .destructive) {
+        Task { await revoke(client) }
+      } label: {
+        Text("Révoquer").touchTarget()
       }
-      .navigationTitle("Agents autorisés").toolbar { Button("Fermer", action: close) }
-      .task { await refreshGrants() }
+      // Seul le bouton agit, pas toute la ligne.
+      .buttonStyle(.borderless)
+      .disabled(model.busy)
+      .accessibilityLabel("Révoquer \(name)")
+      .accessibilityIdentifier("agentsRevoke")
+    }
+    .padding(.vertical, Space.xs)
+  }
+
+  private func revoke(_ client: String) async {
+    failure = nil
+    if await model.perform("agent_revoke", ["client_id": client]) != nil {
+      grants?.removeAll { $0["client_id"] as? String == client }
+      await refreshGrants()
+    } else {
+      failure = model.error
+      model.error = nil
+      if let failure { AccessibilityNotification.Announcement(failure).post() }
     }
   }
 
   private func refreshGrants() async {
-    if let rows = await model.loadGrants() {
-      var seen = Set<String>()
-      grants = rows.filter { row in
-        guard let id = row["client_id"] as? String else { return false }
-        return seen.insert(id).inserted
-      }
+    let rows = await model.loadGrants()
+    // Page quittée pendant la lecture : ce n'est pas un échec.
+    guard !Task.isCancelled else { return }
+    grantsFailed = rows == nil
+    guard let rows else {
+      grants = nil
+      AccessibilityNotification.Announcement(AgentsTexts.unreadable).post()
+      return
+    }
+    var seen = Set<String>()
+    grants = rows.filter { row in
+      guard let id = row["client_id"] as? String else { return false }
+      return seen.insert(id).inserted
     }
   }
+}
+
+/// Textes de « Connexion agents », les mêmes que sur Android.
+nonisolated enum AgentsTexts {
+  /// À quoi sert « Approuver une connexion » (#333).
+  static let approveNote =
+    "Vous connectez un agent sur un autre appareil ? Saisissez ici le code affiché sur sa page de connexion."
+  static let needsAccount = "Connectez-vous avec votre compte e-mail pour autoriser un agent."
+  static let unreadable = "Impossible de lire les agents connectés. Vérifiez la connexion."
 }
 
 /// Marche à suivre pour un agent : lien ou adresse, avec de quoi les copier ou les envoyer.
@@ -91,21 +204,25 @@ struct AgentConnectDetail: View {
   let client: AgentClient
   let endpoint: String
   let model: MenusModel
-  let refreshGrants: () async -> Void
   @State private var showsClaudeBrowser = false
   /// Confirmation affichée sous le bouton de copie (et annoncée à VoiceOver).
   @State private var copied: String?
 
   var body: some View {
     List {
-      switch client {
-      case .claude: claude
-      case .grok: grok
-      case .chatgpt: chatGPT
-      case .other: other
+      Group {
+        switch client {
+        case .claude: claude
+        case .grok: grok
+        case .chatgpt: chatGPT
+        case .other: other
+        }
       }
+      .listRowBackground(Kitchen.card)
     }
+    .ticketBackground()
     .navigationTitle(client.title)
+    .navigationBarTitleDisplayMode(.inline)
   }
 
   @ViewBuilder private var claude: some View {
@@ -166,12 +283,8 @@ struct AgentConnectDetail: View {
   }
 
   private func tokenLink(_ label: String) -> some View {
-    NavigationLink {
-      AgentTokenDetail(client: client, endpoint: endpoint, model: model, refreshGrants: refreshGrants)
-    } label: {
-      Text(label)
-    }
-    .accessibilityIdentifier("agentsCreateToken")
+    NavigationLink(label, value: AccountRoute.agentToken(client))
+      .accessibilityIdentifier("agentsCreateToken")
   }
 
   @ViewBuilder private var address: some View {
@@ -247,12 +360,12 @@ private func agentDate(_ value: Any?) -> String {
   return calendarDate.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR")))
 }
 
-/// Le secret reste uniquement dans l'état de cette page, détruit en revenant en arrière.
-private struct AgentTokenDetail: View {
+/// Le secret reste uniquement dans l'état de cette page, détruit en revenant en arrière. Un passage par un autre onglet
+/// le garde : il n'est montré qu'une fois.
+struct AgentTokenDetail: View {
   let client: AgentClient
   let endpoint: String
   let model: MenusModel
-  let refreshGrants: () async -> Void
   @State private var name: String
   @State private var days = 90
   @State private var rights: [UUID: Bool]
@@ -262,11 +375,10 @@ private struct AgentTokenDetail: View {
   @State private var completed = false
   @State private var creating = false
 
-  init(client: AgentClient, endpoint: String, model: MenusModel, refreshGrants: @escaping () async -> Void) {
+  init(client: AgentClient, endpoint: String, model: MenusModel) {
     self.client = client
     self.endpoint = endpoint
     self.model = model
-    self.refreshGrants = refreshGrants
     _name = State(initialValue: client.title)
     let calendars = model.snapshot.calendars
     _rights = State(initialValue: calendars.count == 1 ? [calendars[0].id: false] : [:])
@@ -343,10 +455,11 @@ private struct AgentTokenDetail: View {
       }
       if let message { Section { Text(message).foregroundStyle(.secondary) } }
     }
+    .ticketBackground()
     .navigationTitle(completed ? "Jeton créé" : "Créer un jeton")
+    .navigationBarTitleDisplayMode(.inline)
     // Le jeton n'est montré qu'une fois : une notification touchée (#235) attend que la page soit quittée.
     .holdsSheet(when: creating || token != nil)
-    .onDisappear { token = nil }
   }
 
   private func create() async {
@@ -362,7 +475,6 @@ private struct AgentTokenDetail: View {
     completed = true
     token = result["token"] as? String
     if token == nil { message = "Le jeton a été créé mais n’a pas pu s’afficher : révoquez-le et recommencez." }
-    await refreshGrants()
   }
 
   private func secret(_ text: String, label: String) -> some View {
