@@ -8,7 +8,8 @@ nonisolated struct RecipeSheetTexts {
   struct Text {
     let label: String
     let frame: CGRect
-    /// Largeur des lignes de texte vues sur la capture, de haut en bas : relevée quand un seul cadre réunit deux textes.
+    /// Largeur des lignes de texte vues sur la capture, de haut en bas : relevée quand un seul cadre
+    /// réunit deux textes, et dans la barre.
     var ink: [CGFloat] = []
 
     var isHighlighted: Bool { label.hasSuffix(RecipeSheetTexts.highlighted) }
@@ -32,14 +33,16 @@ nonisolated struct RecipeSheetTexts {
     "tomates, 4 pièce(s), ingrédient consulté", "basilic", "1 pièce(s)", "poivron", "200 g", "préparation",
     "1. couper les tomates",
   ]
-  /// Textes de la barre et largeur de leur cadre, entiers sur la capture d'iOS 18.6 : 65 et 101 pt (run 51800145095).
+  /// Textes de la barre et largeur d'encre exigée. Entiers sur la capture d'iOS 18.6 (run 51800145095), ils font 63,3 et
+  /// 99,7 pt. L'encre, et non le cadre : celui d'un bouton comprend ses marges.
   private static let bar: [String: CGFloat] = ["Fermer": 62, "Ratatouille": 98]
 
   /// Fin du libellé de l'ingrédient consulté, dont le cadre réunit le nom et la quantité, en gras.
   private static let highlighted = ", ingrédient consulté"
 
-  /// Ce que l'encre d'une ligne peut perdre sur sa largeur calculée : les blancs avant et après ses lettres.
-  private static let bearings: CGFloat = 8
+  /// Ce que l'encre d'une ligne peut perdre sur sa largeur calculée : les blancs avant et après ses lettres, 5 à
+  /// 8 pt sur la même capture. Les textes de cette feuille, raccourcis, perdraient au moins 13 pt.
+  private static let bearings: CGFloat = 10
 
   /// Marges d'une ligne de la liste, comprises dans la largeur de sa cellule.
   private static let rowMargins: CGFloat = 32
@@ -73,9 +76,9 @@ nonisolated struct RecipeSheetTexts {
         failures.append("« \(label) » : texte attendu absent de la barre")
         continue
       }
-      sizes.append("\(label) \(Int(text.frame.width))/\(Int(width)) de large")
-      if text.frame.width < width || text.frame.height < 20 {
-        failures.append("« \(label) » : à l'étroit dans la barre, \(text.frame.size)")
+      sizes.append("\(label) encre \(text.ink.map { Int($0) })/\(Int(width))")
+      if text.ink.count != 1 || text.ink[0] < width {
+        failures.append("« \(label) » : raccourci ou illisible dans la barre, \(text.ink) pt, cadre \(text.frame)")
       }
     }
     for text in bar where Self.bar[text.label] == nil {
@@ -158,6 +161,13 @@ extension ParcoursesUITestCase {
       else { continue }
       visible[index].ink = RecipeSheetTexts.inkLines(image, scale: CGFloat(image.width) / frame.width)
     }
-    return RecipeSheetTexts(list: visible, row: list.map(Self.widestCell) ?? 0, bar: texts(bar))
+    var titles = texts(bar)
+    for index in titles.indices {
+      let frame = titles[index].frame
+      // 2 pt de plus de chaque côté : la dernière lettre touche le bord du cadre.
+      guard !frame.isEmpty, let image = Self.crop(shot, to: frame, of: screen, inset: -2) else { continue }
+      titles[index].ink = RecipeSheetTexts.inkLines(image, scale: CGFloat(image.width) / (frame.width + 4))
+    }
+    return RecipeSheetTexts(list: visible, row: list.map(Self.widestCell) ?? 0, bar: titles)
   }
 }

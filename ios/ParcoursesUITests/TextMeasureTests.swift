@@ -85,14 +85,13 @@ nonisolated final class TextMeasureTests: XCTestCase {
   @MainActor
   func testRecipeSheetTexts() {
     typealias Text = RecipeSheetTexts.Text
+    // Encres lues sur la même capture.
     func text(_ label: String, _ width: CGFloat, _ height: CGFloat, ink: [CGFloat] = []) -> Text {
       Text(label: label, frame: CGRect(x: 40, y: 200, width: width, height: height), ink: ink)
     }
-    func full(_ label: String, bold: Bool = false) -> CGFloat { TextGrowth.width(label, .body, bold: bold) - 4 }
     let consulted = "Tomates, 4 pièce(s), ingrédient consulté"
-    let consultedInk = [full("▸ Tomates", bold: true), full("4 pièce(s)", bold: true)]
     let common: [Text] = [
-      text(consulted, 334, 125.3, ink: consultedInk), text("PRÉPARATION", 334, 52.3),
+      text(consulted, 334, 125.3, ink: [236.7, 240.3]), text("PRÉPARATION", 334, 52.3),
       text("1. Couper les tomates en dés de 2 cm, garder le jus.", 334, 250.7),
     ]
     let split: [Text] = [
@@ -100,13 +99,13 @@ nonisolated final class TextMeasureTests: XCTestCase {
     ]
     // La première bande est celle de la vignette, que le cadre peut comprendre ou non.
     let joined: [Text] = [
-      text("Basilic, 1 pièce(s)", 334, 177.3, ink: [37, full("Basilic"), full("1 pièce(s)")]),
-      text("Poivron, 200 g", 334, 125.3, ink: [full("Poivron"), full("200 g")]),
+      text("Basilic, 1 pièce(s)", 334, 177.3, ink: [35.7, 139.3, 209]),
+      text("Poivron, 200 g", 334, 125.3, ink: [160.3, 130]),
     ]
-    func bar(_ close: CGFloat = 65, _ title: CGFloat = 101) -> [Text] {
+    func bar(_ close: CGFloat = 63.3, _ title: CGFloat = 99.7) -> [Text] {
       [
-        Text(label: "Fermer", frame: CGRect(x: 20, y: 72, width: close, height: 24)),
-        Text(label: "Ratatouille", frame: CGRect(x: 156, y: 70, width: title, height: 22)),
+        Text(label: "Fermer", frame: CGRect(x: 20, y: 72, width: 73, height: 34), ink: [close]),
+        Text(label: "Ratatouille", frame: CGRect(x: 156, y: 70, width: 101, height: 22), ink: [title]),
       ]
     }
     func failures(_ list: [Text], bar titles: [Text]? = nil, row: CGFloat = 374) -> [String] {
@@ -128,7 +127,7 @@ nonisolated final class TextMeasureTests: XCTestCase {
     }
     // « ▸ Toma… » au-dessus de la quantité entière : le cadre commun ne change pas, l'encre si.
     var cut = common + split
-    cut[0].ink[0] -= 40
+    cut[0].ink[0] = 215.4
     XCTAssertEqual(failures(cut).count, 1)
     // « Poivr… » : une seule ligne, trop étroite pour le mot.
     cut = common + split
@@ -136,8 +135,8 @@ nonisolated final class TextMeasureTests: XCTestCase {
     XCTAssertEqual(failures(cut).count, 1)
     XCTAssertFalse(failures(common + split, row: 0).isEmpty, "largeur inconnue : bloquant")
     XCTAssertFalse(failures(common + split, bar: []).isEmpty, "barre non lue : bloquant")
-    XCTAssertEqual(failures(common + split, bar: bar(65, 90)).count, 1, "titre coupé, loin de ses voisins")
-    XCTAssertEqual(failures(common + split, bar: bar(55, 101)).count, 1, "« Fermer » coupé")
+    XCTAssertEqual(failures(common + split, bar: bar(63.3, 90)).count, 1, "titre coupé, loin de ses voisins")
+    XCTAssertEqual(failures(common + split, bar: bar(55, 99.7)).count, 1, "« Fermer » coupé")
   }
 
   /// Encre lue sur une image : deux lignes et un filet, en clair et en sombre.
