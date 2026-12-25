@@ -230,6 +230,28 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     XCTAssertFalse(app.textFields["codeField"].exists)
   }
 
+  /// Minuteries en très grand texte (#360) : un nom d'un seul mot tient sur une ligne, comme « Verres », le plus court.
+  @MainActor
+  func testSoundNamesAreNeverCutInsideAWord() {
+    let app = launch(
+      reset: true,
+      launchArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"],
+      settings: ["PARCOURSES_TEST_SHARING": "owner"])
+    openAccount(app)
+    let row = app.buttons["recipeAlarmSettings"]
+    reveal(row, in: app)
+    row.tap()
+    var heights: [String: CGFloat] = [:]
+    for sound in ["minuterie", "bouilloire", "casserole", "verres"] {
+      let button = app.buttons["recipeAlarm.sound.\(sound)"]
+      reveal(button, in: app)
+      heights[sound] = button.frame.height
+      if sound == "bouilloire" { capture(app, "minuteries-ax5") }
+    }
+    let line = heights["verres"] ?? 0
+    for (sound, height) in heights { XCTAssertEqual(height, line, accuracy: 4, "\(sound) : \(heights)") }
+  }
+
   // MARK: - Onglets pendant une opération de compte
 
   /// Un article ajouté pendant une déconnexion serait effacé sans avertissement : aucun onglet ne s'ouvre, puis tous
