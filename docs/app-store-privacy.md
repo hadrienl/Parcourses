@@ -85,7 +85,7 @@ d'Apple : c'est l'utilisateur qui choisit l'assistant, et les données ne lui pa
 une IA tierce. Ce que fait le code :
 
 - **Consentement** : page `https://parcourses.hadrien.eu/oauth/` (serveur OAuth de Supabase Auth, code d'autorisation et PKCE). Accord donné dans
-  l'app (QR code, lien ou code court, `oauth-pairing`), ou sur la page après un code e-mail pour un compte existant ; nom déclaré par l'assistant (enregistrement dynamique, non vérifié) et hôte de retour affichés, un calendrier unique coché d'avance en lecture seule, aucun s'il y en a plusieurs, « Refuser » possible
+  l'app (QR code, lien ou code court, `oauth-pairing`), ou sur la page après un code e-mail pour un compte existant ; nom déclaré par l'assistant (enregistrement dynamique, non vérifié) et hôte de retour affichés, un calendrier unique coché d'avance en lecture seule, aucun s'il y en a plusieurs, « Refuser » possible. À chaque reconnexion, dans l'app comme sur la page, les accès actuels sont cochés, à garder ou à modifier (#237)
   (`site/oauth/oauth.js`).
 - **Droits** : par calendrier, lecture seule, ou lecture et écriture si la personne le choisit (`menus.agent_grants`) ; lecture des recettes favorites du compte pour tout assistant connecté, sans autorisation à part (#320). Le
   jeton OAuth prend le rôle isolé `menu_agent` (`menus_access_token_hook`), qui n'a que `menus_execute`, limité à huit
