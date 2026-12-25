@@ -123,7 +123,7 @@
   const GRANT_REFUSED = "Vous n’avez plus le droit de partager l’un des calendriers cochés. Décochez-le ou rechargez la page, puis réessayez.";
   // Seule source de ce texte : l'écran « Cette demande n'est plus valable » l'affiche tel quel.
   const AUTHORIZATION_REFUSED =
-    "Elle a expiré ou a été refusée. Relancez la connexion depuis votre agent (ChatGPT, Claude ou Codex) : une nouvelle page s’ouvrira, où vous pourrez autoriser l’accès.";
+    "Elle a expiré ou a été refusée. Relancez la connexion depuis votre agent (ChatGPT ou Claude, par exemple) : une nouvelle page s’ouvrira, où vous pourrez autoriser l’accès.";
   // action : action de menus_execute quand le chemin est celui de l'appel de données (même chemin pour toutes).
   function describeError(path, status, data, action) {
     const where = String(path);
