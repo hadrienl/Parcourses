@@ -48,12 +48,81 @@ nonisolated final class AccountDeletionUITests: ParcoursesUITestCase {
     XCTAssertTrue(relaunched.staticTexts["Aucune liste"].waitForExistence(timeout: 15))
   }
 
+  /// Lien d'invitation touché pendant la reprise d'une suppression (#248) : sa carte s'ouvre une fois le message lu, que
+  /// le compte soit gardé ou supprimé.
+  @MainActor
+  func testLinkOpenedWhileADeletionResumesShowsItsCard() throws {
+    let link = try XCTUnwrap(URL(string: "parcourses://invitation#AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCde"))
+    for (outcome, title) in [("offline", "Connexion requise."), ("done", "Vos données ont été supprimées.")] {
+      let app = launch(
+        reset: true, settings: ["PARCOURSES_TEST_SHARING": "invitation", "PARCOURSES_TEST_PENDING_DELETION": outcome])
+      let message = app.alerts[title]
+      XCTAssertTrue(message.waitForExistence(timeout: 20), outcome)
+      app.open(link)
+      XCTAssertTrue(message.waitForExistence(timeout: 20), outcome)
+      let card = app.buttons["closeInvitationSheet"]
+      XCTAssertFalse(card.exists, "la carte attend que le message soit lu")
+      message.buttons["OK"].firstMatch.tap()
+      XCTAssertTrue(card.waitForExistence(timeout: 20), outcome)
+      capture(app, "lien-apres-reprise-\(outcome)")
+      app.terminate()
+    }
+  }
+
+  /// « Annuler » refusé tout de suite (envoi trop récent) : le message « Réessayez dans un instant » s'affiche, l'écran
+  /// ne reste pas sans issue (#248).
+  @MainActor
+  func testRefusedCancelShowsItsMessage() {
+    let app = launch(
+      reset: true, settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_PENDING_DELETION": "doubt"])
+    let alert = app.alerts["La suppression n'a pas pu être confirmée."]
+    XCTAssertTrue(alert.waitForExistence(timeout: 20))
+    alert.buttons["Annuler"].firstMatch.tap()
+    let retry = alert.staticTexts["Réessayez dans un instant."]
+    XCTAssertTrue(retry.waitForExistence(timeout: 15))
+    // Encore une fois : même issue, même texte.
+    alert.buttons["Annuler"].firstMatch.tap()
+    XCTAssertTrue(closesBriefly(alert), "l'alerte se ferme")
+    XCTAssertTrue(retry.waitForExistence(timeout: 15), "le message revient")
+    alert.buttons["Réessayer"].firstMatch.tap()
+    XCTAssertTrue(closesBriefly(alert), "l'alerte se ferme")
+    XCTAssertTrue(alert.waitForExistence(timeout: 15), "le doute est présenté de nouveau")
+  }
+
+  /// L'alerte refermée ne revient qu'une seconde plus tard : `waitForNonExistence`, qui regarde une fois par seconde,
+  /// peut manquer ce moment. Relevés enchaînés sans pause.
+  @MainActor
+  private func closesBriefly(_ alert: XCUIElement) -> Bool {
+    let deadline = Date.now.addingTimeInterval(8)
+    while Date.now < deadline {
+      if !alert.exists { return true }
+    }
+    return false
+  }
+
+  /// Échec immédiat, pendant que la confirmation se ferme : le message s'affiche, puis l'onglet se débloque.
+  @MainActor
+  func testImmediateFailureShowsItsMessage() {
+    let app = launch(reset: true, settings: ["PARCOURSES_TEST_SHARING": "owner"])
+    openUserConnection(app)
+    let button = app.buttons["deleteMyData"]
+    reveal(button, in: app)
+    button.tap()
+    let confirmation = app.alerts["Supprimer toutes vos données ?"]
+    XCTAssertTrue(confirmation.waitForExistence(timeout: 15))
+    confirmation.buttons["Supprimer"].firstMatch.tap()
+    let message = app.alerts["Connexion requise."]
+    XCTAssertTrue(message.waitForExistence(timeout: 15))
+    message.buttons["OK"].firstMatch.tap()
+    openTab("Listes", in: app)
+  }
+
   /// Libellés lus par VoiceOver : section, bouton et son indice, confirmation et ses boutons.
   @MainActor
   func testVoiceOverLabels() {
     let app = launch(reset: true, launchArguments: Self.localOnly)
     XCTAssertTrue(app.staticTexts["Aucune liste"].waitForExistence(timeout: 15))
-    openAbout(app)
+    openUserConnection(app)
     let button = app.buttons["deleteMyData"]
     reveal(button, in: app)
     XCTAssertEqual(button.label, "Supprimer mes données…")
@@ -69,11 +138,11 @@ nonisolated final class AccountDeletionUITests: ParcoursesUITestCase {
     confirmation.buttons["Annuler"].firstMatch.tap()
   }
 
-  /// À propos, puis « Supprimer mes données… » : renvoie l'alerte de confirmation.
+  /// Connexion utilisateur, puis « Supprimer mes données… » : renvoie l'alerte de confirmation.
   @MainActor
   @discardableResult
   private func openConfirmation(_ app: XCUIApplication) -> XCUIElement {
-    openAbout(app)
+    openUserConnection(app)
     let button = app.buttons["deleteMyData"]
     reveal(button, in: app)
     button.tap()

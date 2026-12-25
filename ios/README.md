@@ -31,10 +31,11 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
   Listes · Compte), une pile par onglet. `AppNavigation` (`App/AppNavigation.swift`) porte l'onglet choisi, les piles (en
   identifiants) et les renvois de l'accueil : `openList`, `openInvitations`, `openWeek`, `openDay`, `cook`. Un seul
   `MenusModel` pour l'accueil, Menus et le carnet.
-- Choix du magasin, mode courses (plein écran, sans barre d'onglets), carte d'un lien d'invitation et raccourcis du compte
+- Choix du magasin, mode courses (plein écran, sans barre d'onglets), carte d'un lien d'invitation et connexion
   sont présentés une fois par la racine. L’onglet Compte réutilise `AccountView` pour un compte e-mail et donne
   accès à la connexion sinon ; À propos est poussé dans sa pile, avec tous ses contenus et actions. Le bouton ⓘ
-  disparaît, les raccourcis compte/connexion en tête des autres onglets restent (`RootChrome.swift`).
+  et les raccourcis compte/connexion en tête des autres onglets disparaissent : l'onglet Compte est le seul accès. Le
+  bandeau de session perdue reste en tête des racines (`RootChrome.swift`).
 - Les actions flottantes d’Aujourd’hui/Listes, de Menus et de la saisie de liste utilisent `floatingActionBar` :
   `safeAreaBar` sur iOS 26+, `safeAreaInset` sur iOS 18. Aucun aplat ne masque le contenu sous les contrôles ni sous les
   onglets ; les marges de fin restent calculées par la zone sûre. Actions en verre teinté interactif, matériau sur
@@ -103,15 +104,35 @@ TestFlight, fiche App Store et captures passent par fastlane, depuis `ios/` : `b
 | --- | --- | --- | --- |
 | `packages` | `xcode-27` | 27.x / iOS 27 | aucun |
 | `lint` | `xcode-27` | 27.x / iOS 27 | aucun ; quand l'app change, il vérifie aussi l'hôte des invitations et compile le bundle iPhone Release signé ad hoc |
-| `app (iOS latest, audits)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : les autres audits d'accessibilité, animations coupées (#188) |
-| `app (iOS latest, recettes)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : `RecipeFromListUITests`, `MenusUITests` et 8 audits cités un par un dans `ios.yml` (`testAuditRecipeFromList…`, `testAuditRecipeDone…` : pas une règle par préfixe, un nouvel audit va dans `audits`), animations coupées (#188) |
+| `app (iOS latest, audits)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : les audits d'accessibilité hors recettes, animations coupées (#188) |
+| `app (iOS latest, recettes)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : `RecipeFromListUITests`, `MenusUITests` et les audits `testAuditRecipe…`, cités un par un dans `ios.yml` (pas une règle par préfixe : un nouvel audit va dans `audits`), animations coupées (#188) |
 | `app (iOS latest, parcours)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : tous les autres tests, animations coupées (#188) |
-| `app (iOS 18, parcours)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6, téléchargé par le job : tous les tests sauf les audits d'accessibilité |
-| `app (iOS 18, audits)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6, téléchargé par le job : audits d'accessibilité, hors PR seulement |
+| `app (iOS 18, essentiel)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6, téléchargé par le job ; PR seulement : tests unitaires, lancement, connexion, courses, partage, un parcours menus et recettes, approbation d’un agent (liste `tests_pr` dans `ios.yml`) |
+| `app (iOS 18, parcours)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6 ; hors PR : tous les tests sauf les audits d'accessibilité |
+| `app (iOS 18, audits)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6 ; hors PR : audits d'accessibilité |
 
-Sur une PR, `app (iOS 18, audits)` ne part pas : les jobs `latest` y mènent déjà les audits d'accessibilité. Ils
-tournent sur iOS 18 après chaque fusion sur `main`, chaque nuit (2 h 23 UTC) et à la demande : `gh workflow run iOS
---ref <branche>`, ou « Run workflow » dans l'onglet Actions.
+GitHub ne donne que 5 jobs macOS à la fois à tout le dépôt : les économiser compte plus que paralléliser (mesures et choix
+dans `docs/design/188-duree-ci-ios.md`).
+
+**Contenu déjà validé.** Une exécution entièrement verte dépose une preuve, valable 7 jours (2 pour la nuit, soit un passage au moins toutes les 3 nuits) : l'empreinte de tous les
+fichiers du dépôt, sauf ceux que la CI iOS ne lit pas (`IGNORED` dans `.github/scripts/ios_ci_proof.py`), et les versions de
+Xcode et du simulateur de chaque job. Sur main, un job dont le contenu exact a une preuve n'est pas rejoué. Au moindre doute
+(fichier différent, exécution pas entièrement verte, autre Xcode relevé depuis, API muette), tout est lancé. Si la CI iOS
+se met à lire un dossier d'`IGNORED`, l'en retirer.
+
+**Nuit.** Le passage complet, iOS 18 compris, est prévu à 19 h 23 UTC. Il est sauté si ce contenu a déjà passé la CI
+complète. Un échec, la nuit ou après une fusion, ouvre le
+ticket « CI iOS : échec sur main », ou complète celui qui est déjà ouvert. Une preuve de PR ne vaut jamais pour les tests
+d'iOS 18 que la PR n'a pas lancés : la nuit les joue.
+
+**À la main.** `gh workflow run iOS --ref <branche ou étiquette>` lance toujours tout. À faire avant chaque livraison
+(`docs/release-ios.md`).
+
+**Faute de machine.** GitHub annule un job qui n'obtient pas de machine. `.github/workflows/ios-rerun.yml` relance alors
+ces jobs seuls, à la fin de l'exécution, deux fois au plus. Un vrai échec ou une annulation voulue n'est jamais relancé.
+
+Les règles se testent sans réseau, depuis la racine : `python3 .github/scripts/test_ios_ci.py` et
+`python3 .github/scripts/ios_ci_scope.py --self-test`.
 
 Les builds livrés doivent être compilés avec le SDK iOS 27 (ITMS-90725, obligatoire en avril 2027) : tout ce qui
 ressemble à la livraison tourne donc sur `xcode-27`. La cible minimale iOS 18 ne peut pas y être testée. L'image
@@ -139,8 +160,8 @@ alors avec une bêta.
   `SyncDecisionVectorTests` contre tous les fichiers de `shared/test-vectors/sync/` (copiés dans le bundle de test).
 - Comptes : `AccountLink` (adresse, code à 6 chiffres, reprise vers un compte existant), `AccountSession` (état pour les
   écrans, déconnexion, « Continuer sans compte »), drapeau `account.kind`. Écrans dans `Features/Account/`.
-- Bouton compte, en tête de chaque onglet (#108, #212) : `AccountEntry` (« Se connecter » en anonyme, pastille de l'initiale sinon), qui
-  ouvre l'écran Compte (`AccountView` : adresse, prénom, Se déconnecter, Vos données). Tests et captures `compte-…` :
+- Onglet Compte (#108, #212), `AccountTab` : « Se connecter » en anonyme, `AccountView` sinon (adresse, prénom, Se
+  déconnecter, Vos données). Tests et captures `compte-…` :
   `AccountScreenUITests`.
 - Intégration : `scripts/integration-test.sh` lit les codes dans Mailpit (`MAILPIT_URL` de `supabase status`, par
   défaut `http://127.0.0.1:56324`) et vérifie en base que l'ancien compte anonyme a été supprimé après la reprise.
@@ -232,7 +253,7 @@ Le constat n'a pas été reproduit. Aucune étape n'attend 60 s et le message n'
 
 La cause la plus probable reste un état propre au simulateur supprimé : c'est une hypothèse, pas une cause démontrée. Sur la durée mesurée de `testShoppingJourney`, rien n'empêche la CI de passer à iOS 27, que `scripts/simulator.sh latest` prendra dès que le runner le proposera. Suite UI complète en CI sur `xcode-27` (20/11/2026, simulateur iOS 27.2) : 1,27 fois plus lente que sur iOS 26.5, sans attente de 60 s ni message « App animations complete notification not received ». Trois écarts propres à iOS 27, traités :
 
-- L'audit de contraste signale le bouton système « OK » des feuilles Compte et adresse du support (déjà constaté pendant #108). Son texte est pourtant à 7,9:1 en clair et 4,9:1 en sombre sur les captures : exception « 1 bis » de `ParcoursesAccessibilityUITests`, bornée à ces boutons et à iOS 27.
+- L'audit de contraste signale le bouton système « OK » des feuilles Compte et adresse du support (déjà constaté pendant #108). Son texte est pourtant à 7,9:1 en clair et 4,9:1 en sombre sur les captures : exception « 1 bis » de `ParcoursesAccessibilityUITests`, bornée à iOS 27 et aux boutons de `sheetConfirmButtons`. Depuis, « Fermer » de la recette et de l'approbation d'un agent s'y ajoutent, pour la même capsule de verre.
 - Sur iOS 27.2 seulement (pas sur 27.0), l'audit de la feuille « articles restants », à mi-hauteur, signale un texte non localisé : la liste du mode courses et son compteur, visibles sous le voile, comme pour le panneau de l'article (2 quater). Exception « 2 sexies », bornée à cet écran, à la taille par défaut, à iOS 27 et à un constat.
 - L'alerte « La déconnexion n'a pas abouti. » ne revenait pas toujours après « Réessayer » : une purge qui échoue tout de suite la représentait pendant sa fermeture, ce qu'iOS 27 abandonne. La nouvelle tentative part une seconde après l'appui, et l'alerte reste masquée jusqu'au rendu qui suit son résultat (`SignOutFailurePresentation`).
 

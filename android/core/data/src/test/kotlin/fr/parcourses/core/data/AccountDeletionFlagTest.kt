@@ -22,6 +22,17 @@ import kotlin.uuid.Uuid
 class AccountDeletionFlagTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
+    /** #336 : « cet appareil seulement » survit à la mort du processus ; un drapeau ordinaire n'en dit rien. */
+    @Test
+    fun theFlagKeepsADeviceOnlyScope() {
+        val flag = SharedPreferencesAccountDeletionFlag(context)
+        val marker = AccountDeletionMarker(AccountDeletionPhase.Requested, null, null, AccountKind.Email, true)
+        flag.write(marker)
+        assertEquals(marker, SharedPreferencesAccountDeletionFlag(context).read())
+        flag.write(marker.copy(deviceOnly = false))
+        assertEquals(marker.copy(deviceOnly = false), flag.read())
+    }
+
     @Test
     fun theFlagSurvivesARelaunchWithItsPhaseAndAccount() {
         val account = Uuid.random().toString()

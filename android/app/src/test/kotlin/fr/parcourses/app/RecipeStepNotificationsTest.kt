@@ -35,7 +35,8 @@ class RecipeStepNotificationsTest {
 
     @Test
     fun cancellationRemovesPendingAndDeliveredAlarmsAndRejectsLateDelivery() {
-        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        // Sans accès aux alarmes exactes : la notification simple. Avec : `RecipeAlarmServiceTest`.
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
         val store = store()
         val baking = store.toggleStep("meal", 1, 0, 2, "Gâteau", "Étape 1 terminée").stepTimers.getValue(0)
         val resting = store.toggleStep("meal", 1, 1, 1, "Gâteau", "Étape 2 terminée").stepTimers.getValue(1)

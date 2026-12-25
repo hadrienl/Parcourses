@@ -1,7 +1,7 @@
 import Foundation
 
 /// Accès au conteneur partagé entre l'app et ses extensions.
-enum AppGroup {
+nonisolated enum AppGroup {
   /// Identifiant lu dans l'Info.plist, renseigné par `APP_GROUP_ID` (xcconfig).
   static var identifier: String {
     guard

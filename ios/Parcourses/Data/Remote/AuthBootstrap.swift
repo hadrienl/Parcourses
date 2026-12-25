@@ -14,6 +14,11 @@ enum AuthBootstrap {
   static func makeGateway(bundle: Bundle = .main, keychain: GuardedSecureStore) -> (any RemoteGateway)? {
     resetAfterReinstall(keychain: keychain)
     #if DEBUG
+      // Tests UI : une remise à zéro efface aussi la suppression laissée en plan par un test précédent, sinon l'app
+      // la reprendrait au lancement (#248).
+      if ProcessInfo.processInfo.environment["PARCOURSES_TEST_STORE_RESET"] != nil {
+        UserDefaultsAccountDeletionFlagStore().clear()
+      }
       // Tests UI : build sans passerelle, quel que soit `Local.xcconfig`.
       if ProcessInfo.processInfo.arguments.contains(localOnlyArgument) { return nil }
       // Tests UI du partage (#87, lot 87.4) : serveur en mémoire.

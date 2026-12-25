@@ -32,7 +32,11 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     // En AX5, le repas est sous le pli de l'écran Menus.
     reveal(meal, in: app, betweenBars: true)
     meal.tap()
-    XCTAssertTrue(app.switches["recipe.ingredient.0"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.descendants(matching: .any)["recipeDetail"].waitForExistence(timeout: 10))
+    // En AX5 sur un petit écran, l'en-tête remplit la feuille : la liste ne crée la première ligne qu'en défilant.
+    let first = app.switches["recipe.ingredient.0"]
+    if !first.waitForExistence(timeout: 5) { app.swipeUp(velocity: .slow) }
+    XCTAssertTrue(first.waitForExistence(timeout: 10))
   }
 
   @MainActor
@@ -129,6 +133,33 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     revealInSheet(baking, in: app)
     XCTAssertTrue(baking.exists)
     row(app, "recipe.step.0").tap()
+  }
+
+  /// Sonnerie ouverte depuis un minuteur, puis widget vide touché (#308) : les feuilles se ferment et Menus s'affiche.
+  @MainActor
+  func testSoundSettingsOpenFromATimerAndTheEmptyWidgetShowsMenus() throws {
+    let app = launch(menus: "timers", notificationsDenied: true)
+    openRecipe(app)
+    row(app, "recipe.step.0").tap()
+    let sound = app.buttons["recipe.timer.sound.0"]
+    scrollBack(to: sound, in: app)
+    revealInSheet(sound, in: app)
+    sound.tap()
+    let settings = app.navigationBars["Minuteries"]
+    XCTAssertTrue(settings.waitForExistence(timeout: 5))
+    capture(app, "sonnerie-depuis-un-minuteur")
+    settings.buttons["OK"].tap()
+    XCTAssertTrue(settings.waitForNonExistence(timeout: 5))
+
+    sound.tap()
+    XCTAssertTrue(settings.waitForExistence(timeout: 5))
+    // Par le système : `app.open` relancerait l’app, et les feuilles disparaîtraient d’elles-mêmes.
+    XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "parcourses://recipe-timers")))
+    XCTAssertTrue(settings.waitForNonExistence(timeout: 10))
+    XCTAssertTrue(sound.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(app.tabBars.buttons["Menus"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.tabBars.buttons["Menus"].isSelected)
+    capture(app, "widget-vide-menus")
   }
 
   /// Un proche change les parts et la deuxième étape (#229) : le premier minuteur continue et dit qu'il ne sonnera pas,
@@ -436,7 +467,7 @@ private struct MarchePalette {
 }
 
 /// Pixels d'une capture, en RVB 8 bits sRGB, lus par coordonnées en points.
-private struct Pixels {
+struct Pixels {
   struct Color: CustomStringConvertible {
     let red: Int, green: Int, blue: Int
     var description: String { "rgb(\(red), \(green), \(blue))" }

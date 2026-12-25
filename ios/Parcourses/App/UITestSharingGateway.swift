@@ -13,9 +13,13 @@
   ///
   /// `PARCOURSES_TEST_PENDING_SWITCH=1` : changement de compte interrompu (drapeau `account.switch` posé), rejoué au
   /// lancement vers le compte du scénario (#129).
+  ///
+  /// `PARCOURSES_TEST_PENDING_DELETION` : suppression du compte interrompue, reprise au lancement (#248). `offline`,
+  /// abandonnée faute de réseau ; `doubt`, issue impossible à confirmer ; `done`, compte déjà supprimé du serveur.
   actor UITestSharingGateway: RemoteGateway {
     static let variable = "PARCOURSES_TEST_SHARING"
     static let pendingSwitchVariable = "PARCOURSES_TEST_PENDING_SWITCH"
+    static let pendingDeletionVariable = "PARCOURSES_TEST_PENDING_DELETION"
 
     nonisolated enum Scenario: String {
       case owner, viewer, invitation, anonymous, demo
@@ -40,7 +44,7 @@
     private var signedOut = false
     private var agentTokenCreated = false
     /// `PARCOURSES_TEST_FAVORITES_FAILURE` (#235) : `limit`, ajout refusé, 200 favoris ; `network`, ajout sans réseau ;
-    /// `reread`, écriture réussie puis plus aucune relecture (favoris comme agents).
+    /// `reread`, écriture réussie puis plus aucune relecture.
     static let favoritesFailureVariable = "PARCOURSES_TEST_FAVORITES_FAILURE"
     private let favoritesFailure = ProcessInfo.processInfo.environment[favoritesFailureVariable]
     private var rereadFails = false
@@ -54,6 +58,10 @@
       ProcessInfo.processInfo.environment["PARCOURSES_TEST_FAVORITES"] == nil
       ? nil : UITestSharingGateway.spaghetti(timed: false, changed: false)
     static let menusFavoriteId = "99999999-9999-4999-8999-999999999999"
+    /// Prénom modifié depuis Connexion utilisateur : relu à chaque retour sur l'onglet, comme sur le vrai serveur.
+    private var editedName: String?
+    /// Adresse liée pendant le test.
+    private var linkedEmail: String?
 
     /// `nil` hors scénario de partage.
     static func fromEnvironment() -> UITestSharingGateway? {
@@ -79,13 +87,23 @@
           defaults.removeObject(forKey: key)
         }
       }
-      if ["fresh", "empty", "timers"].contains(ProcessInfo.processInfo.environment[menusVariable]) {
+      if ["fresh", "empty", "timers", "timers-short"].contains(ProcessInfo.processInfo.environment[menusVariable]) {
         let defaults = UserDefaults.standard
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.") {
           defaults.removeObject(forKey: key)
         }
       }
-      return UITestSharingGateway(scenario: scenario)
+      let gateway = UITestSharingGateway(scenario: scenario)
+      let deletionFlags = UserDefaultsAccountDeletionFlagStore()
+      if let deletion = ProcessInfo.processInfo.environment[pendingDeletionVariable] {
+        deletionFlags.save(
+          AccountDeletionFlag(
+            accountId: gateway.me, phase: deletion == "done" ? .serverDeleted : .requested,
+            rpcAttempted: deletion == "doubt", accountKind: .email))
+      } else {
+        deletionFlags.clear()
+      }
+      return gateway
     }
 
     init(scenario: Scenario) {
@@ -156,7 +174,9 @@
     }
 
     private func names() -> [UUID: String] {
-      [Self.hadrien: "Hadrien", Self.lea: "Léa", Self.tom: "Tom"]
+      var names = [Self.hadrien: "Hadrien", Self.lea: "Léa", Self.tom: "Tom"]
+      if let editedName { names[me] = editedName }
+      return names
     }
 
     // MARK: - Session
@@ -188,12 +208,21 @@
       let request = try JSONSerialization.jsonObject(with: body) as? [String: Any]
       switch request?["action"] as? String {
       case "claim":
+        // Prise en charge refusée avec ce code (#335) : `account_required`, `not_found`.
+        if let code = ProcessInfo.processInfo.environment["PARCOURSES_TEST_PAIRING_REFUSAL"] {
+          return try JSONSerialization.data(withJSONObject: ["error": code])
+        }
         return try JSONSerialization.data(withJSONObject: [
           "attempt_id": "11111111-1111-4111-8111-111111111111", "client_name": "Claude",
           "redirect_host": "claude.ai", "scope": "email", "already_consented": false, "grants": [],
         ])
       case "decide":
-        return try JSONSerialization.data(withJSONObject: ["state": "approved", "client_id": "test-agent"])
+        let state = request?["decision"] as? String == "deny" ? "denied" : "approved"
+        return try JSONSerialization.data(withJSONObject: ["state": state, "client_id": "test-agent"])
+      case "status":
+        // Connexion jamais confirmée si `PARCOURSES_TEST_PAIRING_LOST` est posée (#335).
+        let isLost = ProcessInfo.processInfo.environment["PARCOURSES_TEST_PAIRING_LOST"] != nil
+        return try JSONSerialization.data(withJSONObject: isLost ? ["error": "not_found"] : ["state": "delivered"])
       default:
         return try JSONSerialization.data(withJSONObject: ["ok": true])
       }
@@ -224,28 +253,7 @@
       let variant =
         IllustratedDemoSwitch.isActive ? "illustrated" : ProcessInfo.processInfo.environment[Self.menusVariable]
       if rereadFails, action == "snapshot" || action == "agent_grants" { throw RemoteError.network }
-      // Agent déjà connecté à un calendrier (#235), pour l'interrupteur de lecture des favoris.
-      if favoritesFailure == "reread", action == "agent_grants" {
-        return try JSONSerialization.data(withJSONObject: [
-          "grants": [
-            [
-              "client_id": "test-agent", "client_name": "Claude", "kind": "oauth",
-              "calendar_id": Self.menusCalendarId.uuidString, "read_favorites": false,
-            ]
-          ]
-        ])
-      }
-      if favoritesFailure == nil, action == "agent_favorites_set" {
-        let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
-        guard args?["client_id"] as? String == "test-agent" else { throw RemoteError.unexpected }
-        return try JSONSerialization.data(withJSONObject: ["client_id": "test-agent", "read_favorites": true])
-      }
-      if favoritesFailure == "network", action == "agent_favorites_set" { throw RemoteError.network }
-      if favoritesFailure == "reread", action == "agent_favorites_set" {
-        rereadFails = true
-        return try JSONSerialization.data(withJSONObject: ["ok": true])
-      }
-      // Aucun agent connecté : la feuille « Agents autorisés » l'affiche.
+      // Aucun agent connecté : la page « Connexion agents » l'affiche.
       if variant != nil, action == "agent_grants" {
         let grants =
           agentTokenCreated
@@ -263,7 +271,7 @@
       }
       if variant == "token", action == "token_create" {
         let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
-        guard args?["days"] as? Int == 90, args?["read_favorites"] as? Bool == false,
+        guard args?["days"] as? Int == 90, args?["read_favorites"] == nil,
           let calendars = args?["calendars"] as? [[String: Any]], calendars.count == 1,
           calendars[0]["writable"] as? Bool == false
         else { throw RemoteError.unexpected }
@@ -307,6 +315,8 @@
       // `timers-changed` : un proche a changé les parts et la deuxième étape pendant la cuisson (#229).
       let changed = variant == "timers-changed"
       let timed = variant == "timers" || changed
+      // `timers-short` : 15 et 40 secondes, pour voir sonner une alarme (#308).
+      let short = variant == "timers-short"
       let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
       let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
       var snapshot: [String: Any] = [
@@ -317,7 +327,7 @@
             "date": Date.now.formatted(day), "position": 0,
             "servings": changed ? 4 : 2, "ready": false,
             "shopping_outdated": false, "revision": changed ? 2 : 1,
-            "recipe": Self.spaghetti(timed: timed, changed: changed),
+            "recipe": Self.spaghetti(timed: timed, changed: changed, short: short),
           ].merging(favoriteRecipe == nil ? [:] : ["favorite_id": Self.menusFavoriteId]) { $1 },
           [
             "id": Self.menusTomorrowEntryId.uuidString, "calendar_id": Self.menusCalendarId.uuidString,
@@ -400,7 +410,7 @@
 
     /// « Spaghetti bolognaise » : 3 ingrédients, 3 étapes, 35 min ; minutées avec `timers`, changées avec
     /// `timers-changed` (#229).
-    private static func spaghetti(timed: Bool, changed: Bool) -> [String: Any] {
+    private static func spaghetti(timed: Bool, changed: Bool, short: Bool = false) -> [String: Any] {
       [
         "name": "Spaghetti bolognaise", "prepTime": "PT15M", "cookTime": "PT20M",
         "recipeIngredient": [
@@ -409,8 +419,15 @@
           ["name": "Spaghetti", "value": 200, "unitCode": "GRM"],
         ],
         "recipeInstructions": [
-          ["text": timed ? "Faire dorer le bœuf haché 45 min." : "Faire dorer le bœuf haché."],
-          ["text": timed ? "Laisser mijoter \(changed ? 12 : 10) min." : "Ajouter les tomates et laisser mijoter."],
+          [
+            "text": short
+              ? "Faire dorer 15 s." : timed ? "Faire dorer le bœuf haché 45 min." : "Faire dorer le bœuf haché."
+          ],
+          [
+            "text": short
+              ? "Laisser mijoter 40 s."
+              : timed ? "Laisser mijoter \(changed ? 12 : 10) min." : "Ajouter les tomates et laisser mijoter."
+          ],
           ["text": "Cuire les spaghetti et servir."],
         ],
       ]
@@ -506,8 +523,16 @@
     func serverDate() async throws -> Date? { .now }
     func deleteAccount() async throws { throw RemoteError.notSent }
     func signOutLocally() async throws {}
-    func localSessionAccountId() async throws -> UUID? { me }
-    func confirmAccountDeleted() async throws -> Bool { false }
+    /// `PARCOURSES_TEST_SESSION` (#336) : `lost`, compte e-mail sans session enregistrée ; `suspended`, compte suspendu ;
+    /// `accepts`, sans compte, toute adresse et tout code ouvrent le compte ; `refuses`, tout code est refusé.
+    static let sessionVariable = "PARCOURSES_TEST_SESSION"
+    private let sessionState = ProcessInfo.processInfo.environment[sessionVariable]
+    func localSessionAccountId() async throws -> UUID? { sessionState == "lost" && !signedOut ? nil : me }
+    func isAccountSuspended() async -> Bool { sessionState == "suspended" && !signedOut }
+    func confirmAccountDeleted() async throws -> Bool {
+      if ProcessInfo.processInfo.environment[Self.pendingDeletionVariable] == "doubt" { throw RemoteError.network }
+      return false
+    }
 
     // MARK: - Listes et articles
 
@@ -616,6 +641,7 @@
     func accountEmail() async throws -> String? {
       // Après « Se déconnecter » (#108) : la session repart anonyme.
       if signedOut { return nil }
+      if let linkedEmail { return linkedEmail }
       return switch scenario {
       case .anonymous: nil
       case .owner, .demo: "hadrien@exemple.fr"
@@ -623,21 +649,36 @@
       case .invitation: "lea@exemple.fr"
       }
     }
-    func linkEmail(_ email: String) async throws { throw RemoteError.network }
+    func linkEmail(_ email: String) async throws {
+      guard sessionState == "accepts" || sessionState == "refuses" else { throw RemoteError.network }
+    }
     func signInWithEmail(_ email: String) async throws { throw RemoteError.network }
     func verifyCode(email: String, code: String, purpose: EmailCodePurpose) async throws -> VerifiedCode {
-      throw RemoteError.network
+      guard sessionState == "accepts" || sessionState == "refuses" else { throw RemoteError.network }
+      // Le temps de voir le blocage de la page.
+      try await Task.sleep(for: .seconds(8))
+      if sessionState == "refuses" { throw AuthRequestError(status: 403, code: "otp_expired") }
+      linkedEmail = email
+      return VerifiedCode(accountId: me, previousAnonymousToken: nil)
     }
-    func displayName() async throws -> String? { scenario == .anonymous || signedOut ? nil : names()[me] }
-    func setDisplayName(_ name: String) async throws {}
-    func signOut() async throws { signedOut = true }
+    func displayName() async throws -> String? {
+      (scenario == .anonymous && linkedEmail == nil) || signedOut ? nil : names()[me]
+    }
+    func setDisplayName(_ name: String) async throws { editedName = name }
+    /// `PARCOURSES_TEST_SLOW_SIGN_OUT` : réponse après 8 s, le temps de voir le blocage des onglets.
+    func signOut() async throws {
+      if ProcessInfo.processInfo.environment["PARCOURSES_TEST_SLOW_SIGN_OUT"] != nil {
+        try await Task.sleep(for: .seconds(8))
+      }
+      signedOut = true
+    }
     func deleteAccount(accessToken: String) async throws {}
 
     // MARK: - Preuve d'appareil (#137)
 
     // Le simulateur n'a pas App Attest : `DeviceAttestation` s'arrête sur `unsupported` sans appeler ces deux-là.
     func attestationAccount() async throws -> AttestationAccount {
-      AttestationAccount(id: me, isAnonymous: scenario == .anonymous || signedOut)
+      AttestationAccount(id: me, isAnonymous: (scenario == .anonymous && linkedEmail == nil) || signedOut)
     }
     func attestationChallenge() async throws -> AttestationReply {
       AttestationReply(httpStatus: 200, status: "not_configured")

@@ -541,7 +541,7 @@ private actor Gate {
 }
 
 /// Centre de notifications enregistreur : statut d'autorisation fixe, réponse à la demande choisie.
-nonisolated private final class FakeFavoriteCenter: RecipeReminderCenter {
+nonisolated final class FakeFavoriteCenter: RecipeReminderCenter {
   private struct State {
     var status: UNAuthorizationStatus
     var grants: Bool
@@ -551,10 +551,20 @@ nonisolated private final class FakeFavoriteCenter: RecipeReminderCenter {
     var deliveredRemoved: [String] = []
     var touchedMainThread = false
     var stalled = false
+    /// Retraits et ajouts en attente, dans l'ordre reçu : « -id », « +id ».
+    var events: [String] = []
   }
   private let state: OSAllocatedUnfairLock<State>
 
-  init(status: UNAuthorizationStatus, grants: Bool = true) {
+  private let pending: [String]
+  private let delivered: [String]
+
+  init(
+    status: UNAuthorizationStatus, grants: Bool = true, pending: [String] = ["recipe-favorite.pending", "timer"],
+    delivered: [String] = ["recipe-favorite.shown", "timer"]
+  ) {
+    self.pending = pending
+    self.delivered = delivered
     state = OSAllocatedUnfairLock(uncheckedState: State(status: status, grants: grants))
   }
 
@@ -580,7 +590,10 @@ nonisolated private final class FakeFavoriteCenter: RecipeReminderCenter {
 
   func add(_ request: UNNotificationRequest) async throws {
     let identifier = request.identifier
-    state.withLock { $0.added.append(identifier) }
+    state.withLock {
+      $0.added.append(identifier)
+      $0.events.append("+" + identifier)
+    }
   }
 
   /// Un retrait a eu lieu sur le fil principal.
@@ -594,12 +607,16 @@ nonisolated private final class FakeFavoriteCenter: RecipeReminderCenter {
     state.withLock { $0.touchedMainThread = $0.touchedMainThread || isMain }
     // Sur le fil principal, l'attente ne finirait jamais : on la refuse, le témoin suffit à l'échec.
     while !isMain, state.withLock({ $0.stalled }) { Thread.sleep(forTimeInterval: 0.01) }
-    state.withLock { $0.removed += identifiers }
+    state.withLock {
+      $0.removed += identifiers
+      $0.events += identifiers.map { "-" + $0 }
+    }
   }
 
   var deliveredRemoved: [String] { state.withLock { $0.deliveredRemoved } }
-  func pendingIDs() async -> [String] { ["recipe-favorite.pending", "timer"] }
-  func deliveredIDs() async -> [String] { ["recipe-favorite.shown", "timer"] }
+  var events: [String] { state.withLock { $0.events } }
+  func pendingIDs() async -> [String] { pending }
+  func deliveredIDs() async -> [String] { delivered }
 
   func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
     let isMain = Thread.isMainThread

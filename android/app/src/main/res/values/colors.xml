@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_canvas">#FFFBF3E6</color>
+    <!-- Widget des minuteurs : `ink`, `inkMuted` et `accent` de `Kitchen.colors`. -->
+    <color name="widget_ink">#FF2A1F17</color>
+    <color name="widget_ink_muted">#FF6B5849</color>
+    <color name="widget_accent">#FFB93A12</color>
 </resources>

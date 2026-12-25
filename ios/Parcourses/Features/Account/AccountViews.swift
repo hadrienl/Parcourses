@@ -1,35 +1,101 @@
 import SwiftUI
 
-/// Ce que l'écran Compte demande : les présentations vivent au niveau de l'écran, une feuille ou une alerte posée dans
-/// une ligne de `List` étant fragile.
-struct AccountPrompts {
-  var signIn: AccountLink?
+/// Ce que la vue Compte et ses pages demandent (#108, #336) : les présentations vivent au niveau de l'onglet, une
+/// feuille ou une alerte posée dans une ligne de `List` étant fragile.
+@MainActor @Observable final class AccountPrompts {
   var confirmsSignOut = false
+  var confirmsAnonymous = false
   var editsName = false
   var nameInput = ""
   var nameFailed = false
   /// Compté après la suspension de la synchro : des entrées (`pending` ou `failed`) restent dans la file.
-  var losesChanges = false
+  private(set) var losesChanges = false
+  /// Bouton touché, synchro en cours de suspension : la confirmation suit.
+  private var isPreparing = false
+  /// Départ confirmé, jusqu'à son issue : l'alerte se ferme avant que `AccountSession` ne commence.
+  private var isConfirmed = false
+
+  /// La synchro est suspendue, ou va l'être : « Annuler » la reprend.
+  var isLeaving: Bool { isPreparing || confirmsSignOut || confirmsAnonymous || isConfirmed }
+
+  /// « Se déconnecter ».
+  func signOut(_ account: AccountSession) {
+    leave(account) { self.confirmsSignOut = true }
+  }
+
+  /// « Continuer sans compte ».
+  func leaveWithoutAccount(_ account: AccountSession) {
+    leave(account) { self.confirmsAnonymous = true }
+  }
+
+  /// Bouton de la confirmation : aucun instant sans blocage entre l'alerte et l'opération.
+  func confirm(_ operation: @escaping () async -> Void) {
+    isConfirmed = true
+    Task {
+      await operation()
+      isConfirmed = false
+    }
+  }
+
+  /// Synchro suspendue avant de compter ce qui reste dans la file.
+  private func leave(_ account: AccountSession, confirm: @escaping () -> Void) {
+    guard !isLeaving else { return }
+    isPreparing = true
+    Task {
+      losesChanges = await account.prepareToLeave()
+      confirm()
+      isPreparing = false
+    }
+  }
 }
 
 extension View {
-  /// Feuille de reconnexion et alertes de l'écran Compte.
-  func accountPrompts(_ prompts: Binding<AccountPrompts>, account: AccountSession?) -> some View {
+  /// Alertes de la vue Compte et de ses pages.
+  func accountPrompts(_ prompts: AccountPrompts, account: AccountSession?) -> some View {
     modifier(AccountPromptsPresentation(prompts: prompts, account: account))
+  }
+
+  /// Confirmation de « Continuer sans compte ».
+  func continueWithoutAccountConfirmation(_ prompts: AccountPrompts, account: AccountSession?) -> some View {
+    modifier(ContinueWithoutAccountConfirmation(prompts: prompts, account: account))
+  }
+}
+
+private struct ContinueWithoutAccountConfirmation: ViewModifier {
+  @Bindable var prompts: AccountPrompts
+  let account: AccountSession?
+
+  func body(content: Content) -> some View {
+    content.alert("Continuer sans compte ?", isPresented: $prompts.confirmsAnonymous) {
+      Button("Continuer sans compte", role: .destructive) {
+        prompts.confirm { await account?.continueWithoutAccount() }
+      }
+      .accessibilityIdentifier("confirmContinueWithoutAccount")
+      Button("Annuler", role: .cancel) { account?.cancelLeaving() }
+    } message: {
+      Text(message)
+    }
+  }
+
+  /// Les listes du compte restent sur le serveur, l'appareil repart vide (README des vecteurs).
+  private var message: String {
+    var sentences = [
+      "Les listes de votre compte seront retirées de cet appareil, mais restent dans votre compte. Vous repartirez avec un compte anonyme vide."
+    ]
+    if prompts.losesChanges { sentences.append("Les modifications pas encore envoyées seront perdues.") }
+    return sentences.joined(separator: " ")
   }
 }
 
 private struct AccountPromptsPresentation: ViewModifier {
-  @Binding var prompts: AccountPrompts
+  @Bindable var prompts: AccountPrompts
   let account: AccountSession?
 
   func body(content: Content) -> some View {
     content
-      .sheet(item: $prompts.signIn) { link in
-        AccountSignInView(link: link) { Task { await account?.linkDidFinish() } }
-      }
+      .continueWithoutAccountConfirmation(prompts, account: account)
       .alert("Se déconnecter ?", isPresented: $prompts.confirmsSignOut) {
-        Button("Se déconnecter", role: .destructive) { Task { await account?.signOut() } }
+        Button("Se déconnecter", role: .destructive) { prompts.confirm { await account?.signOut() } }
           .accessibilityIdentifier("confirmSignOut")
         Button("Annuler", role: .cancel) { account?.cancelLeaving() }
       } message: {
@@ -96,6 +162,10 @@ private struct SignOutFailurePresentation: ViewModifier {
 
   func body(content: Content) -> some View {
     content
+      // Alerte fermée par « Réessayer » ou « Nous écrire » : un article ajouté serait effacé avec le reste.
+      .overlay {
+        if isRetrying || isContacting, !isHidden { SignOutVeil() }
+      }
       .alert(PurgeHelpTexts.signOutTitle, isPresented: isPresented) {
         Button(PurgeHelpTexts.retry) {
           isRetrying = true
@@ -156,32 +226,31 @@ private struct SignOutFailurePresentation: ViewModifier {
   }
 }
 
-/// Bandeau de l'écran Listes : un compte e-mail dont la session a disparu ne crée plus de compte anonyme (vecteur
-/// `009`), la synchro attend la reconnexion.
+/// Bandeau en tête des autres onglets : un compte e-mail dont la session a disparu ne crée plus de compte anonyme
+/// (vecteur `009`), la synchro attend la reconnexion. Compte suspendu (#336) : pas de « Se reconnecter ».
 struct SessionLostBanner: View {
   let account: AccountSession
   let onReconnect: () -> Void
-  @State private var confirmsAnonymous = false
-  @State private var losesChanges = false
+  @State private var prompts = AccountPrompts()
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.xs) {
-      Label("Reconnectez-vous pour synchroniser.", systemImage: "key")
-        .foregroundStyle(Palette.ink)
-      Button(action: onReconnect) {
-        Text("Se reconnecter").frame(maxWidth: .infinity)
-      }
-      .prominentButton()
-      .accessibilityIdentifier("reconnect")
-      Button("Continuer sans compte") {
-        Task {
-          losesChanges = await account.prepareToLeave()
-          confirmsAnonymous = true
+      if account.isSuspended {
+        Label(AccountSuspendedTexts.message, systemImage: "lock")
+          .foregroundStyle(Palette.ink)
+      } else {
+        Label("Reconnectez-vous pour synchroniser.", systemImage: "key")
+          .foregroundStyle(Palette.ink)
+        Button(action: onReconnect) {
+          Text("Se reconnecter").frame(maxWidth: .infinity)
         }
+        .prominentButton()
+        .accessibilityIdentifier("reconnect")
       }
-      .frame(maxWidth: .infinity)
-      .touchTarget()
-      .accessibilityIdentifier("continueWithoutAccount")
+      Button("Continuer sans compte") { prompts.leaveWithoutAccount(account) }
+        .frame(maxWidth: .infinity)
+        .touchTarget()
+        .accessibilityIdentifier("continueWithoutAccount")
     }
     .padding(Space.s)
     .background(Palette.paper, in: RoundedRectangle(cornerRadius: TicketMetrics.radius * 2, style: .continuous))
@@ -191,22 +260,7 @@ struct SessionLostBanner: View {
     }
     .padding(.horizontal, Space.m)
     .padding(.bottom, Space.xs)
-    .alert("Continuer sans compte ?", isPresented: $confirmsAnonymous) {
-      Button("Continuer sans compte", role: .destructive) { Task { await account.continueWithoutAccount() } }
-        .accessibilityIdentifier("confirmContinueWithoutAccount")
-      Button("Annuler", role: .cancel) { account.cancelLeaving() }
-    } message: {
-      Text(message)
-    }
-  }
-
-  /// Les listes du compte restent sur le serveur, l'appareil repart vide (README des vecteurs).
-  private var message: String {
-    var sentences = [
-      "Les listes de votre compte seront retirées de cet appareil, mais restent dans votre compte. Vous repartirez avec un compte anonyme vide."
-    ]
-    if losesChanges { sentences.append("Les modifications pas encore envoyées seront perdues.") }
-    return sentences.joined(separator: " ")
+    .continueWithoutAccountConfirmation(prompts, account: account)
   }
 }
 

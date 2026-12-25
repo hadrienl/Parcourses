@@ -25,7 +25,7 @@ nonisolated struct AgentConnectionVectorFile: Sendable, CustomTestStringConverti
   }()
 }
 
-/// Lien Claude et commande Codex de « Connecter un agent » (#158, lot 1) : vecteurs communs avec Android.
+/// Lien Claude et connexions à approuver de « Connecter un agent » (#158) : vecteurs communs avec Android.
 struct AgentConnectionTests {
   /// Toutes les fonctions des vecteurs sont prises en charge : un fichier ajouté doit l'être des deux côtés.
   @Test func everyFunctionOfTheVectorsIsKnown() throws {
@@ -34,10 +34,7 @@ struct AgentConnectionTests {
       #expect(object["format_version"] as? Int == 1, "\(file.name)")
       return try #require(object["function"] as? String)
     }
-    #expect(
-      Set(functions) == [
-        "claudeURL", "codexCommand", "codexTokenCommand", "codexTokenConfig", "pairingCode", "pairingLink",
-      ])
+    #expect(Set(functions) == ["claudeURL", "pairingCode", "pairingLink"])
   }
 
   @Test(arguments: AgentConnectionVectorFile.all)
@@ -65,13 +62,6 @@ struct AgentConnectionTests {
       let expected = try #require(testCase["expected"] as? String)
       switch object["function"] as? String {
       case "claudeURL": #expect(AgentConnection.claudeURL(endpoint: endpoint)?.absoluteString == expected, "\(name)")
-      case "codexCommand": #expect(AgentConnection.codexCommand(endpoint: endpoint) == expected, "\(name)")
-      case "codexTokenCommand":
-        let token = try #require(input["token"] as? String)
-        #expect(AgentConnection.codexTokenCommand(endpoint: endpoint, token: token) == expected, "\(name)")
-      case "codexTokenConfig":
-        let token = try #require(input["token"] as? String)
-        #expect(AgentConnection.codexTokenConfig(endpoint: endpoint, token: token) == expected, "\(name)")
       default: Issue.record("fonction inconnue dans \(file.name)")
       }
     }
@@ -79,10 +69,10 @@ struct AgentConnectionTests {
 
   /// Les quatre agents, dans l'ordre de la liste, avec les identifiants de test d'Android.
   @Test func clientsKeepTheirOrderAndTags() {
-    #expect(AgentClient.allCases.map(\.title) == ["Claude", "Codex", "ChatGPT", "Autre agent"])
+    #expect(AgentClient.allCases.map(\.title) == ["Claude", "Grok", "ChatGPT", "Autre agent"])
     #expect(
       AgentClient.allCases.map(\.testTag) == [
-        "agentsConnectClaude", "agentsConnectCodex", "agentsConnectChatGPT", "agentsConnectOther",
+        "agentsConnectClaude", "agentsConnectGrok", "agentsConnectChatGPT", "agentsConnectOther",
       ])
   }
 }
@@ -118,55 +108,23 @@ struct AgentConnectionTests {
     #expect(model.phase == .approved)
   }
 
-  /// Approbation avec la case des favoris (#235), `answer` étant la réponse à la décision.
-  private func decided(
-    _ answer: String, approve: Bool = true, reads: Bool, saves: Bool = true, isShown: Bool = true
-  ) async -> (model: PairingModel, granted: [String], reported: Bool) {
-    var granted: [String] = []
-    var reported = false
-    var answers = [Self.claimed, Data(answer.utf8)]
-    let model = PairingModel(
-      secret: PairingSecret(claimSecret: nil, code: "7K3M9QXZ"), send: { _ in answers.removeFirst() },
-      grantFavorites: {
-        granted.append($0)
-        return saves
-      }, reportMissedFailure: { reported = true })
-    model.isShown = isShown
+  /// Seuls les calendriers se choisissent : la lecture des favoris va avec la connexion (#320).
+  @Test func theDecisionSendsNoFavoritesChoice() async throws {
+    var sent: [Data] = []
+    var answers = [Self.claimed, Data(#"{"state":"approved","client_id":"agent-1"}"#.utf8)]
+    let model = PairingModel(secret: PairingSecret(claimSecret: nil, code: "7K3M9QXZ")) {
+      sent.append($0)
+      return answers.removeFirst()
+    }
     await model.claim(calendars: [])
-    #expect(!model.readFavorites, "jamais accordée d'office")
-    model.readFavorites = reads
-    await model.decide(approve: approve)
-    return (model, granted, reported)
-  }
-
-  @Test func favoritesAreOpenedOnlyToTheApprovedAgentAndOnlyWhenAsked() async {
-    let approved = #"{"state":"approved","client_id":"agent-1"}"#
-    let asked = await decided(approved, reads: true)
-    #expect(asked.granted == ["agent-1"])
-    #expect(asked.model.favorites == .saved)
-    #expect(!asked.model.needsAttention)
-    let unasked = await decided(approved, reads: false)
-    #expect(unasked.granted.isEmpty)
-    #expect(unasked.model.favorites == .unchanged)
-    let denied = await decided(#"{"state":"denied","client_id":"agent-1"}"#, approve: false, reads: true)
-    #expect(denied.granted.isEmpty)
-    #expect(denied.model.phase == .denied)
-  }
-
-  /// Accès non enregistré, ou agent non identifié : la connexion reste approuvée et la personne est prévenue.
-  @Test func aFavoritesFailureKeepsTheConnection() async {
-    let failed = await decided(#"{"state":"approved","client_id":"agent-1"}"#, reads: true, saves: false)
-    #expect(failed.model.phase == .approved)
-    #expect(failed.model.favorites == .failed)
-    #expect(failed.model.needsAttention)
-    #expect(!failed.reported, "l'écran le montre déjà")
-    let closed = await decided(
-      #"{"state":"approved","client_id":"agent-1"}"#, reads: true, saves: false, isShown: false)
-    #expect(closed.reported, "écran fermé : prévenue ailleurs")
-    let unknown = await decided(#"{"state":"approved"}"#, reads: true)
-    #expect(unknown.model.phase == .approved)
-    #expect(unknown.model.favorites == .failed)
-    #expect(unknown.granted.isEmpty, "aucun agent deviné")
+    #expect(model.needsAttention)
+    await model.decide(approve: true)
+    #expect(model.phase == .approved)
+    #expect(!model.needsAttention)
+    let last = try #require(sent.last)
+    let decision = try #require(try JSONSerialization.jsonObject(with: last) as? [String: Any])
+    #expect(Set(decision.keys) == ["action", "attempt_id", "decision", "calendars"])
+    #expect(sent.count == 2)
   }
 
   @Test func anUnknownDecisionIsNeverShownAsDone() async {
@@ -174,6 +132,83 @@ struct AgentConnectionTests {
     await model.decide(approve: true)
     #expect(model.phase == .ready)
     #expect(model.message == PairingModel.text(""))
+  }
+
+  /// « Connecté » seulement quand le serveur confirme que l'agent a ouvert sa session (#335).
+  @Test func theAgentIsConnectedOnlyOnceTheReturnIsDelivered() async {
+    let model = await ready([
+      .success(#"{"state":"approved"}"#), .success(#"{"state":"approved"}"#), .failure(.network),
+      .success(#"{"error":"rate_limited"}"#), .success(#"{"state":"delivered"}"#),
+    ])
+    await model.decide(approve: true)
+    #expect(model.delivery == .waiting)
+    #expect(!model.approvedText.contains("Claude est connecté"))
+    await model.followDelivery(every: .zero)
+    #expect(model.delivery == .delivered)
+    #expect(model.approvedText == "Claude est connecté.")
+  }
+
+  @Test(arguments: [
+    (#"{"error":"not_found"}"#, PairingModel.Delivery.unconfirmed),
+    // Serveur d'avant cette lecture : l'accord est enregistré, rien de plus.
+    (#"{"error":"invalid_request"}"#, .waiting),
+  ])
+  func aReturnNotSeenIsNeitherConnectedNorFailed(answer: String, delivery: PairingModel.Delivery) async {
+    let model = await ready([.success(#"{"state":"approved"}"#), .success(answer)])
+    await model.decide(approve: true)
+    await model.followDelivery(every: .zero)
+    #expect(model.delivery == delivery)
+    #expect(!model.approvedText.contains("Claude est connecté"))
+    #expect(model.approvedText.hasPrefix("Accord enregistré"))
+  }
+
+  /// Échéance de la demande passée, toujours sans « remis » : lecture arrêtée, rien n'est affirmé.
+  @Test func theDeadlineEndsTheWait() async {
+    let model = PairingModel(secret: PairingSecret(claimSecret: nil, code: "7K3M9QXZ")) { body in
+      String(decoding: body, as: UTF8.self).contains(#""claim""#)
+        ? Data(
+          #"{"attempt_id":"a","client_name":"Claude","redirect_host":"claude.ai","scope":"","already_consented":false,"grants":[],"expires_in":0}"#
+            .utf8) : Data(#"{"state":"approved"}"#.utf8)
+    }
+    await model.claim(calendars: [])
+    await model.decide(approve: true)
+    await model.followDelivery(every: .zero)
+    #expect(model.delivery == .unconfirmed)
+  }
+
+  /// Changement de compte sur place : la demande est rendue, la confirmation se redonne, et rien ne se décide entre-temps.
+  @Test func changingAccountReturnsTheRequest() async {
+    let model = await ready([.success(#"{"ok":true}"#)])
+    model.confirmed = true
+    #expect(await model.reset())
+    #expect(model.phase == .loading)
+    #expect(!model.confirmed)
+    #expect(await !model.reset())
+  }
+
+  @Test func aDeniedRequestHasNothingToFollow() async {
+    let model = await ready([.success(#"{"state":"denied"}"#)])
+    await model.decide(approve: false)
+    await model.followDelivery(every: .zero)
+    #expect(model.delivery == .waiting)
+  }
+
+  /// L'approbation se ferme avec le navigateur qui la porte ; un lien pas encore affiché revient à la racine (#335).
+  @Test func theRequestFollowsTheBrowserThatShowsIt() {
+    let center = PairingCenter()
+    let secret = PairingSecret(claimSecret: nil, code: "7K3M9QXZ")
+    center.browserOpened()
+    center.present(secret)
+    center.shownOverBrowser()
+    center.browserClosed()
+    #expect(center.secret == nil)
+    #expect(!center.isPresented)
+
+    center.browserOpened()
+    center.present(secret)
+    center.browserClosed()
+    #expect(center.secret == secret)
+    #expect(center.isPresented && !center.isBrowserOpen)
   }
 
   @Test func withoutASessionTheSheetOffersToSignIn() async {

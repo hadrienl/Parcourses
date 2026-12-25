@@ -84,8 +84,8 @@ Le retour utilisateur demande une cinquième destination utilisateur et le retra
 (`AppTab.account`, symbole `person.crop.circle`) suit Listes : il reprend la vue Compte pour un compte e-mail et donne
 accès à la connexion pour un compte anonyme. Sans serveur, les informations et la gestion locale restent accessibles.
 
-« À propos » est poussé depuis cet onglet : cartographie/ODbL, confidentialité et politique, version, gestion des
-données anonymes. Son bouton OK de feuille disparaît au profit du retour natif vers Compte. Les raccourcis compte et
+« À propos » est poussé depuis cet onglet : cartographie/ODbL, confidentialité et politique, version. La gestion des
+données est dans « Connexion utilisateur », avec ou sans compte (#336). Son bouton OK de feuille disparaît au profit du retour natif vers Compte. Les raccourcis compte et
 connexion en tête des autres onglets sont conservés. Les alertes et voiles restent présentés par un seul hôte actif ;
 les changements d’onglet sont bloqués pendant les opérations qui interdisaient déjà la fermeture de la feuille.
 
@@ -122,6 +122,13 @@ remplace le raccourci. Les racines e-mail, anonyme et locale sont couvertes apr�
 Compte (onglet et feuille) et À propos réutilisent `marketListSurface`, `ticketBackground` résolu dans ce thème,
 `kitchenRow` et les couleurs Marché. Les actions destructives gardent leur rôle et leurs confirmations ; les opérations
 et données ne changent pas. Le défilement Liquid Glass validé par l’utilisateur est conservé.
+
+### Retrait des raccourcis compte (15 décembre)
+
+Après essai sur iPhone, l'utilisateur demande de retirer partout le bouton en haut à gauche. Les raccourcis compte et
+connexion disparaissent des quatre autres onglets, connecté comme anonyme : cette décision remplace leur maintien décrit
+plus haut. L'onglet Compte est le seul accès ; la feuille Compte, qui n'a plus d'entrée, est retirée. Le bandeau de session
+perdue reste en tête des racines : il signale une synchro arrêtée et n'apparaît que dans ce cas.
 
 ### Préparation des parcours CI sous le verre
 

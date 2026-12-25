@@ -21,6 +21,8 @@ nonisolated enum AccountLinkError: Error, Sendable, Equatable {
   /// Trop de codes demandés, ou trop d'essais.
   case rateLimited
   case offline
+  /// Le compte de l'adresse saisie est suspendu (`user_banned`, #336), qu'il soit ou non celui de l'appareil.
+  case suspended
   case unknown
 }
 
@@ -365,7 +367,7 @@ final class AccountLink {
     do {
       try await withTimeout(Self.timeout) { try await gateway.setDisplayName(name) }
     } catch {
-      // Le prénom se corrige dans À propos → Compte.
+      // Le prénom se corrige dans Compte → Connexion utilisateur.
       Self.logger.notice("Prénom non enregistré : \(AuthBootstrap.publicCode(of: error), privacy: .public)")
     }
   }
@@ -386,6 +388,7 @@ final class AccountLink {
     case let error as AccountLinkError: return error
     case let error as AuthRequestError:
       if error.status == 429 { return .rateLimited }
+      if error.code == AuthRequestError.bannedCode { return .suspended }
       return error.code.map(Self.invalidEmailCodes.contains) == true ? .invalidEmail : .unknown
     case let error as RemoteError: return error == .network || error == .notSent ? .offline : .unknown
     default: return .unknown
@@ -397,6 +400,7 @@ final class AccountLink {
     switch error {
     case let error as AuthRequestError:
       if error.status == 429 { return .rateLimited }
+      if error.code == AuthRequestError.bannedCode { return .suspended }
       guard (400..<500).contains(error.status) else { return .unknown }
       // Le code de revue (#149) n'expire jamais : un refus est toujours un code faux.
       guard purpose != .review else { return .invalidCode }

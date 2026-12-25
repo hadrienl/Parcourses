@@ -46,9 +46,8 @@ personnalisation, ni marketing.
 
 - **Politique de confidentialité** (obligatoire) : `https://parcourses.hadrien.eu/confidentialite/`.
 - **Suppression du compte** : elle se fait dans l'app (règle 5.1.1(v) de l'App Review), par « Supprimer mes
-  données… ». Avec un compte e-mail, le bouton est dans l'écran « Compte » (initiale ou icône de personne en haut de chaque onglet) ; sans
-  compte e-mail, il est dans « À propos ». Un relecteur Apple qui se connecte avec un compte de démonstration passe
-  donc par l'écran « Compte ». La page `https://parcourses.hadrien.eu/supprimer-mes-donnees/` donne la marche à suivre
+  données… ». Avec ou sans compte e-mail, le bouton est dans l'onglet « Compte », « Connexion utilisateur » (#336). Un
+  relecteur Apple qui se connecte avec un compte de démonstration suit ce chemin. La page `https://parcourses.hadrien.eu/supprimer-mes-donnees/` donne la marche à suivre
   et le recours par e-mail.
 
 ## Manifeste de confidentialité
@@ -95,7 +94,7 @@ une IA tierce. Ce que fait le code :
   Ni listes, ni partage, ni courses, ni suppression de compte. Le jeton est un JWT Supabase : il porte l'adresse
   e-mail du compte (claim `email`, que le hook ne retire pas), ce que dit la politique. Les droits sur un calendrier sont l'intersection
   du consentement et du rôle actuel, revérifiés à chaque appel (`menus.access`).
-- **Révocation** : « Menus » › « Agents autorisés » › « Révoquer » (iOS `MenusView.swift`, Android `MenusScreen.kt`) :
+- **Révocation** : « Compte » › « Connexion agents » › « Révoquer » (#336, `AgentsView.swift`, `AgentsScreen.kt`) :
   action `agent_revoke`, qui retire le consentement OAuth et toutes les autorisations de cet assistant. La suppression
   du compte les retire aussi (cascade).
 

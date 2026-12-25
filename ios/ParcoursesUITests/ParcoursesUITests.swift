@@ -236,7 +236,10 @@ nonisolated final class ParcoursesUITests: ParcoursesUITestCase {
     tomatoes.swipeLeft()
     let delete = app.buttons["Supprimer"]
     XCTAssertTrue(delete.waitForExistence(timeout: 15))
-    row(app, "tomates", "non coché").swipeRight()
+    // Départ fixé dans la ligne : `swipeRight()` part de la gouttière sur iPhone 17 (#355).
+    let start = app.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: 100, dy: row(app, "tomates", "non coché").frame.midY))
+    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 200, dy: 0)))
     XCTAssertTrue(delete.waitForNonExistence(timeout: 15), "le glisser vers la droite referme la ligne")
     XCTAssertTrue(app.descendants(matching: .any)["listTitle"].exists, "l'écran Liste reste affiché")
     XCTAssertTrue(row(app, "tomates", "non coché").exists)

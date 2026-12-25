@@ -7,6 +7,7 @@ import fr.parcourses.core.data.sync.SyncDecisions
 import fr.parcourses.core.network.AuthRequestError
 import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
+import fr.parcourses.core.network.USER_BANNED_CODE
 import fr.parcourses.core.network.dto.EmailCodePurpose
 import fr.parcourses.core.network.dto.VerifiedCode
 import kotlinx.coroutines.CancellationException
@@ -52,6 +53,9 @@ enum class AccountLinkError(
     ExpiredCode("expiredCode"),
     RateLimited("rateLimited"),
     Offline("offline"),
+
+    /** Le compte de l'adresse saisie est suspendu (`user_banned`, #336), qu'il soit ou non celui de l'appareil. */
+    Suspended("suspended"),
     Unknown("unknown"),
 }
 
@@ -424,6 +428,7 @@ class AccountLink(
     private fun requestError(error: RemoteError): AccountLinkError =
         when {
             error is AuthRequestError && error.status == HTTP_TOO_MANY_REQUESTS -> AccountLinkError.RateLimited
+            error is AuthRequestError && error.code == USER_BANNED_CODE -> AccountLinkError.Suspended
             error is AuthRequestError && error.code in ADDRESS_REFUSALS -> AccountLinkError.InvalidEmail
             error is RemoteError.Network -> AccountLinkError.Offline
             else -> AccountLinkError.Unknown
@@ -441,6 +446,10 @@ class AccountLink(
 
             error is AuthRequestError && error.status == HTTP_TOO_MANY_REQUESTS -> {
                 AccountLinkError.RateLimited
+            }
+
+            error is AuthRequestError && error.code == USER_BANNED_CODE -> {
+                AccountLinkError.Suspended
             }
 
             error is AuthRequestError && error.status in HTTP_CLIENT_ERRORS -> {

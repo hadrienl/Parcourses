@@ -2,11 +2,14 @@ package fr.parcourses.app
 
 import android.content.Context
 import android.util.Log
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import fr.parcourses.core.categorizer.CategoryClassifier
 import fr.parcourses.core.data.EntryAnalyzer
 import fr.parcourses.core.data.account.AccountDeletion
 import fr.parcourses.core.data.account.AccountDeletionFlag
 import fr.parcourses.core.data.account.AccountDeletionHost
+import fr.parcourses.core.data.account.AccountDeletionTiming
 import fr.parcourses.core.data.account.AccountKindFlag
 import fr.parcourses.core.data.account.AccountLink
 import fr.parcourses.core.data.account.AccountLinkHost
@@ -99,6 +102,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -117,6 +121,12 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
+
+/**
+ * Un lien d'invitation touché, dont le jeton reste dans [AppContainer.pendingInvitation]. Comparé par identité : le
+ * même lien touché deux fois compte deux fois.
+ */
+class InvitationLinkToOpen
 
 /** Ce qu'un compte anonyme voulait faire avant d'être invité à se connecter (#87). */
 sealed interface AfterSignIn {
@@ -148,6 +158,8 @@ class AppContainer(
         SupabaseConfig.create(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY),
     /** Serveur à la place de Supabase, pour les tests du parcours complet. */
     private val remote: RemoteGateway? = null,
+    /** Délais de la suppression du compte ; les tests les allongent. */
+    private val deletionTiming: AccountDeletionTiming = AccountDeletionTiming(),
     /** Ouverture de la base : celle de l'app, ou une base en mémoire pour les tests. */
     private val openDatabase: (Context) -> ParcoursesDatabase = { ParcoursesDatabaseFactory.create(it, IO) },
 ) {
@@ -330,7 +342,13 @@ class AppContainer(
     /** Compte de l'appareil pour les écrans (#87) : type, adresse, prénom, session perdue. */
     val accountSession: AccountSession by lazy {
         // Le compteur lit le vrai drapeau `account.switch` à chaque échec (#129).
-        AccountSession(gateway, accountKind, waitsForSession, PurgeFailureCounter { switchFlag.isPending })
+        AccountSession(
+            gateway,
+            accountKind,
+            waitsForSession,
+            PurgeFailureCounter { switchFlag.isPending },
+            sessionMaintenance?.isAccountSuspended ?: MutableStateFlow(false),
+        )
     }
 
     private val sessionChanges = MutableStateFlow(0)
@@ -446,6 +464,37 @@ class AppContainer(
         }
     }
 
+    /** Menus relus sans écran, pour les rappels « à lancer la veille » (#230). `null` sans Supabase. */
+    internal val startMenus: RecipeStartMenus? by lazy {
+        gateway?.let { remote ->
+            RecipeStartMenus(
+                remote,
+                cache = context.getSharedPreferences("menus", 0),
+                isAccountOpen = {
+                    accountKind.kind.value == AccountKind.Email &&
+                        !deletionFlag.isPending && !signOutFlag.isPending && !switchFlag.isPending
+                },
+            )
+        }
+    }
+
+    /**
+     * Compte e-mail : rappels de veille tenus à jour quel que soit l'écran ouvert, puis en arrière-plan (#230).
+     * [readNow] : relecture tout de suite. Inutile dans un processus réveillé par un travail de fond, qui fait la
+     * sienne.
+     */
+    private fun refreshStartReminders(readNow: Boolean) {
+        if (gateway == null || accountKind.kind.value != AccountKind.Email) return
+        RecipeStartRefresh.start(context, readNow)
+    }
+
+    private val isProcessStarted: Boolean
+        get() =
+            ProcessLifecycleOwner
+                .get()
+                .lifecycle.currentState
+                .isAtLeast(Lifecycle.State.STARTED)
+
     /** Astuce « Maintiens un article pour changer sa quantité » (#110) : vue une fois par appareil. */
     val quantityTip: QuantityTipMemory by lazy { SharedPreferencesQuantityTipMemory(context) }
 
@@ -553,9 +602,11 @@ class AppContainer(
             categories.seedIfNeeded()
             awaitRolesRepaired()
             if (gateway != null) startNetworkMonitor()
-            if (accountDeletion.resumeAtLaunch()) return@launch
             // Déconnexion interrompue (#87) : la purge reprend, voile affiché.
-            if (accountSignOut?.resumeAtLaunch() == true) return@launch
+            val resumes = accountDeletion.resumeAtLaunch() || accountSignOut?.resumeAtLaunch() == true
+            // Après la reprise, déjà visible dans son état : un lien ne passe pas entre les deux (#311).
+            launchOperationsChecked.value = true
+            if (resumes) return@launch
             // Une Live Update restée d'un lancement précédent ne survit que si sa visite est encore ouverte.
             liveUpdates.reconcile()
             gateway?.let { remote ->
@@ -604,8 +655,11 @@ class AppContainer(
                 purge = purge,
                 host = DeletionHost(),
                 isOnline = { networkMonitor.isOnline },
+                timing = deletionTiming,
                 accountKind = { accountKind.kind.value },
                 isSessionStorageStuck = { sessionMaintenance?.isSessionStorageStuck?.value == true },
+                // Compte e-mail seulement : après « Continuer sans compte », le nouveau compte n'est pas suspendu.
+                isAccountSuspended = { accountSession.current.suspended },
             ),
             maintenanceScope,
         )
@@ -623,7 +677,8 @@ class AppContainer(
                 RecipeStepNotifications(context).clearMenus()
                 menuImages?.cache?.purge()
                 // Rappels « à lancer la veille » (#225) : ils nommaient les plats de ce compte.
-                RecipeStartReminders.cancelAll(context)
+                RecipeStartRefresh.cancelAll(context)
+                RecipeStartReminders.purge(context)
                 // Rappels après une recette (#235) : ceux déjà programmés ne diraient plus rien, menus effacés.
                 RecipeFavoriteReminders.purge(context)
                 // Recettes des listes (#181) : rangées avec les menus, effacées avec eux.
@@ -792,6 +847,7 @@ class AppContainer(
         sessionChanges.update { it + 1 }
         coordinator?.sessionDidChange()
         realtime?.sessionChanged()
+        refreshStartReminders(readNow = isProcessStarted)
     }
 
     // region Partage (#87, lot 87.6)
@@ -889,14 +945,34 @@ class AppContainer(
     val pendingInvitation: StateFlow<String?> get() = invitationToken
     private val invitationToken = MutableStateFlow<String?>(null)
 
-    private val invitationEvents = Channel<String>(Channel.BUFFERED)
-
-    /** Liens d'invitation reçus par l'activité : un seul collecteur, la navigation. */
-    val invitationLinkOpenings: Flow<String> = invitationEvents.receiveAsFlow()
+    /**
+     * Lien d'invitation reçu par l'activité et pas encore ouvert ; un second le remplace. Gardé jusqu'à
+     * [claimInvitationLink] : une rotation pendant l'attente ([awaitAccountIdle]) ne le perd pas (#311).
+     */
+    val invitationLinkToOpen: StateFlow<InvitationLinkToOpen?> get() = linkToOpen
+    private val linkToOpen = MutableStateFlow<InvitationLinkToOpen?>(null)
 
     fun offerInvitation(token: String) {
         invitationToken.value = token
-        invitationEvents.trySend(token)
+        linkToOpen.value = InvitationLinkToOpen()
+    }
+
+    /** Vrai pour un seul appelant : à lui d'ouvrir [link]. Faux s'il est déjà ouvert, ou remplacé par un autre. */
+    fun claimInvitationLink(link: InvitationLinkToOpen): Boolean = linkToOpen.compareAndSet(link, null)
+
+    /** Le lancement a repris la suppression ou la déconnexion interrompue, s'il y en avait une. */
+    private val launchOperationsChecked = MutableStateFlow(false)
+
+    /**
+     * Attend qu'aucune suppression ni déconnexion ne tourne, reprise au lancement comprise, et que son message soit
+     * lu (#311) : elle vide la navigation, et une carte ouverte avant la fin disparaîtrait. Même attente qu'iOS
+     * (#248), sauf pendant la confirmation d'avant l'opération : le lien s'ouvre alors tout de suite.
+     */
+    suspend fun awaitAccountIdle() {
+        val signOut = accountSignOut?.state ?: flowOf(AccountSignOutState.Idle)
+        combine(launchOperationsChecked, accountDeletion.state, signOut) { checked, deletion, signingOut ->
+            checked && deletion == AccountDeletionState.Idle && signingOut == AccountSignOutState.Idle
+        }.first { it }
     }
 
     /** L'invitation a été traitée (acceptée, refusée, fermée) : le jeton est oublié. */
@@ -922,6 +998,8 @@ class AppContainer(
         // Base pas encore ouverte : le lancement demandera lui-même une descente.
         if (!storage.isReady) return
         coordinator?.requestSync(pull = true)
+        // Appelé par `onStart` de l'activité, avant que le processus ne soit compté au premier plan.
+        refreshStartReminders(readNow = true)
     }
 
     /** Vrai après un premier passage du processus en arrière-plan, comme `AppModel.hasEnteredBackground` sur iOS. */

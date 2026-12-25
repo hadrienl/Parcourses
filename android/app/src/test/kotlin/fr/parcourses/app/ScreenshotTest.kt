@@ -468,17 +468,6 @@ class ScreenshotTest {
     @Test
     fun aboutLarge() = capture("about-200", fontScale = 2f) { AboutScreen("0.1.0 (1)", {}) }
 
-    // Clé de session illisible (#51) : la section « Session » passe en tête.
-    private val stuckSession = SessionResetUiState(visible = true)
-
-    @Test
-    fun aboutSessionLight() =
-        capture("about-session-light") { AboutScreen("0.1.0 (1)", {}, sessionReset = stuckSession) }
-
-    @Test
-    fun aboutSessionDark() =
-        capture("about-session-dark", dark = true) { AboutScreen("0.1.0 (1)", {}, sessionReset = stuckSession) }
-
     // endregion
 
     // region Compte (#87)
@@ -488,9 +477,9 @@ class ScreenshotTest {
             account = AccountState(AccountKind.Email, email = "lea.martin-dubois@exemple.fr", displayName = "Léa"),
         )
 
-    // Écran Compte (#108) : adresse, prénom, déconnexion, « Vos données ».
+    // Vue Compte (#336) : quatre lignes.
     @Composable
-    private fun Account() = AccountScreen(emailAccount, AccountActions(), {})
+    private fun Account() = AccountScreen(emailAccount, AccountLinks(), {})
 
     @Test
     fun accountLight() = capture("account-light") { Account() }
@@ -501,18 +490,115 @@ class ScreenshotTest {
     @Test
     fun accountLarge() = capture("account-200", fontScale = 2f) { Account() }
 
-    // Compte anonyme (#233) : connexion et À propos ; session illisible, À propos le dit.
-    private val anonymous = AccountLinks(signIn = true, aboutNeedsAttention = true)
+    // Connexion utilisateur : adresse, prénom, déconnexion, « Vos données » ; sans compte, le formulaire.
+    @Composable
+    private fun UserConnection() = UserConnectionScreen(emailAccount, AccountActions(), {})
 
     @Test
+    fun userConnectionLight() = capture("user-connection-light") { UserConnection() }
+
+    @Test
+    fun userConnectionDark() = capture("user-connection-dark", dark = true) { UserConnection() }
+
+    @Test
+    fun userConnectionLarge() = capture("user-connection-200", fontScale = 2f) { UserConnection() }
+
+    @Test
+    fun userConnectionAnonymousLight() =
+        capture("user-connection-anonymous-light") {
+            UserConnectionScreen(AccountUiState(), AccountActions(), {}, form = UserConnectionForm())
+        }
+
+    // Bandeaux de la vue Compte : clé de session illisible (#51), compte suspendu.
+    private val stuckSession = SessionResetUiState(visible = true)
+
+    @Test
+    fun accountSessionLight() =
+        capture("account-session-light") {
+            AccountScreen(AccountUiState(), AccountLinks(), {}, sessionReset = stuckSession)
+        }
+
+    @Test
+    fun accountSessionDark() =
+        capture("account-session-dark", dark = true) {
+            AccountScreen(AccountUiState(), AccountLinks(), {}, sessionReset = stuckSession)
+        }
+
+    private val suspendedAccount =
+        emailAccount.copy(account = emailAccount.account.copy(needsSignIn = true, suspended = true))
+
+    @Test
+    fun accountSuspendedLight() =
+        capture("account-suspended-light") { AccountScreen(suspendedAccount, AccountLinks(), {}) }
+
+    @Test
+    fun accountSuspendedLarge() =
+        capture("account-suspended-200", fontScale = 2f) { AccountScreen(suspendedAccount, AccountLinks(), {}) }
+
+    // Minuteries (#308) : réglage de la sonnerie, tout autorisé puis tout refusé, et alarme en plein écran.
+    @Composable
+    private fun AlarmSettings(state: RecipeAlarmSettingsState = RecipeAlarmSettingsState()) =
+        RecipeAlarmSettingsScreen(state, RecipeAlarmSettingsActions())
+
+    @Test
+    fun alarmSettingsLight() = capture("recipe-alarm-settings-light") { AlarmSettings() }
+
+    @Test
+    fun alarmSettingsDark() =
+        capture("recipe-alarm-settings-dark", dark = true) {
+            AlarmSettings(
+                RecipeAlarmSettingsState(
+                    playing = RecipeAlarmSound.Minuterie,
+                    exactAllowed = false,
+                    alertsEnabled = false,
+                    fullScreen = true,
+                    fullScreenAllowed = false,
+                ),
+            )
+        }
+
+    @Test
+    fun alarmSettingsLarge() = capture("recipe-alarm-settings-200", fontScale = 2f) { AlarmSettings() }
+
+    @Composable
+    private fun RingingAlarm(hidesDetails: Boolean = false) {
+        val destination = RecipeDestination("a", null, "m", null, 1, RecipeDestination.STEP_TIMER, 0)
+        val timer =
+            RingingTimer(
+                id = java.util.UUID(0, 1),
+                title = "Lasagnes aux poireaux",
+                body = "Étape 4 terminée · Enfourner 45 min",
+                // 19:30 dans le fuseau de la machine : même image ici et en CI.
+                endsAt =
+                    java.time.LocalDateTime
+                        .of(2026, 12, 22, 19, 30)
+                        .atZone(java.time.ZoneId.systemDefault())
+                        .toInstant(),
+                destination = destination,
+            )
+        RecipeAlarmScreen(listOf(timer), hidesDetails, onStop = {}, onOpen = {})
+    }
+
+    @Test
+    fun alarmLight() = capture("recipe-alarm-light") { RingingAlarm() }
+
+    @Test
+    fun alarmHidden() = capture("recipe-alarm-hidden") { RingingAlarm(hidesDetails = true) }
+
+    @Test
+    fun alarmDark() = capture("recipe-alarm-dark", dark = true) { RingingAlarm() }
+
+    @Test
+    fun alarmLarge() = capture("recipe-alarm-200", fontScale = 2f) { RingingAlarm() }
+
+    // Compte anonyme : « Non connecté ».
+    @Test
     fun accountAnonymousLight() =
-        capture("account-anonymous-light") { AccountScreen(AccountUiState(), AccountActions(), {}, links = anonymous) }
+        capture("account-anonymous-light") { AccountScreen(AccountUiState(), AccountLinks(), {}) }
 
     @Test
     fun accountAnonymousDark() =
-        capture("account-anonymous-dark", dark = true) {
-            AccountScreen(AccountUiState(), AccountActions(), {}, links = anonymous)
-        }
+        capture("account-anonymous-dark", dark = true) { AccountScreen(AccountUiState(), AccountLinks(), {}) }
 
     // Bouton compte toujours visible (#108) : la pastille de l'initiale, une fois connecté.
     private val signedIn = ListsAccountUi(entry = AccountEntry.Account("L"), displayName = "Léa")
@@ -576,7 +662,7 @@ class ScreenshotTest {
             )
         }
 
-    // À propos d'un compte e-mail : ni compte ni « Vos données », qui sont dans l'écran Compte.
+    // À propos d'un compte e-mail.
     @Test
     fun aboutEmailLight() = capture("about-email-light") { AboutScreen("0.1.0 (1)", {}, isEmailAccount = true) }
 

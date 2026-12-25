@@ -17,7 +17,7 @@ final class AccountTabHost {
     window = UIWindow(windowScene: scene)
     navigation.select(.account)
     window.rootViewController = UIHostingController(
-      rootView: AccountTab(isActive: true)
+      rootView: AccountTab(menus: MenusModel(gateway: nil), isActive: true)
         .environment(navigation).environment(RootChrome()).environment(account).environment(deletion)
         .onAppear { [weak self] in self?.hasAppeared = true })
     window.makeKeyAndVisible()
@@ -26,11 +26,23 @@ final class AccountTabHost {
   /// Premier rendu fait : l'onglet observe désormais l'opération, qui peut commencer.
   func appears() async -> Bool { await waits { self.hasAppeared } }
 
+  /// Pile de pages réellement affichée.
+  var stack: UINavigationController? {
+    func find(_ controller: UIViewController?) -> UINavigationController? {
+      guard let controller else { return nil }
+      if let found = controller as? UINavigationController { return found }
+      return controller.children.lazy.compactMap(find).first
+    }
+    return find(window.rootViewController)
+  }
+
   /// Titre de l'alerte présentée.
-  var alertTitle: String? {
+  var alertTitle: String? { alert?.title }
+
+  var alert: UIAlertController? {
     var controller = window.rootViewController
     while let next = controller?.presentedViewController { controller = next }
-    return (controller as? UIAlertController)?.title
+    return controller as? UIAlertController
   }
 
   /// Attend un rendu qui remplit `condition`, au plus 10 s.
@@ -72,6 +84,26 @@ final class AccountTabHost {
     #expect(host.navigation.select(.today))
   }
 
+  /// Message de fin fermé par le système, sans bouton (#248) : il revient, sinon l'onglet resterait bloqué sans rien à
+  /// l'écran.
+  @Test func anUnreadOutcomeComesBackWhenItsAlertIsClosed() async throws {
+    let app = try DeletionHarness()
+    let deletion = app.makeDeletion()
+    let host = try AccountTabHost(deletion: deletion)
+    defer { host.close() }
+    #expect(await host.appears())
+    await deletion.delete()
+    #expect(await host.waits(until: { host.alert != nil }))
+    let first = try #require(host.alert)
+    first.dismiss(animated: false)
+    #expect(await host.waits(until: { host.alert != nil && host.alert !== first }))
+    #expect(host.alertTitle == first.title)
+    #expect(host.navigation.blocksTabChanges)
+
+    deletion.acknowledge()
+    #expect(await host.waits(until: { !host.navigation.blocksTabChanges }))
+  }
+
   /// « Supprimer toutes vos données ? » affichée : un lien reçu ne présente pas sa carte par-dessus.
   @Test func confirmingADeletionHoldsTheTab() async throws {
     let deletion = try DeletionHarness().makeDeletion()
@@ -85,6 +117,41 @@ final class AccountTabHost {
 
     deletion.isConfirming = false
     #expect(await host.waits(until: { !host.navigation.blocksTabChanges }))
+  }
+
+  /// Second appui sur l'onglet pendant une opération : le système vide la pile, la page revient (#336).
+  @Test func theSystemCannotPopAPageDuringAnOperation() async throws {
+    let deletion = try DeletionHarness().makeDeletion()
+    let host = try AccountTabHost(deletion: deletion)
+    defer { host.close() }
+    host.navigation.openAccount(.userConnection)
+    #expect(await host.appears())
+    #expect(await host.waits(until: { host.stack?.viewControllers.count == 2 }))
+    deletion.isConfirming = true
+    #expect(await host.waits(until: { host.navigation.blocksTabChanges }))
+
+    host.stack?.popToRootViewController(animated: false)
+    try await Task.sleep(for: .seconds(1))
+    #expect(host.navigation.account == [.userConnection])
+    #expect(host.stack?.viewControllers.count == 2)
+  }
+
+  /// Page ouverte pendant une suppression (#336) : aucun renvoi vers une autre page de Compte ne la quitte.
+  @Test func theUserConnectionPageStaysOpenDuringADeletion() async throws {
+    let app = try DeletionHarness()
+    let deletion = app.makeDeletion()
+    let host = try AccountTabHost(deletion: deletion)
+    defer { host.close() }
+    host.navigation.openAccount(.userConnection)
+    #expect(await host.appears())
+    await deletion.delete()
+    #expect(await host.waits(until: { host.navigation.blocksTabChanges }))
+    host.navigation.openAccount(.about)
+    #expect(host.navigation.account == [.userConnection])
+    deletion.acknowledge()
+    #expect(await host.waits(until: { !host.navigation.blocksTabChanges }))
+    host.navigation.openAccount(.about)
+    #expect(host.navigation.account == [.about])
   }
 
   /// L'app reconstruite après une suppression garde le lien d'invitation reçu pendant celle-ci.

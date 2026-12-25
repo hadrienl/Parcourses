@@ -17,6 +17,9 @@ actor AccountGateway: RemoteGateway {
   var deleteFailure: (any Error)?
   var email: String?
   var localSession: UUID? = UUID()
+  var suspended = false
+  func setSuspended(_ value: Bool) { suspended = value }
+  func isAccountSuspended() async -> Bool { suspended }
   var signOutFailure: (any Error)?
   /// `localSessionAccountId` lève (Keychain verrouillé).
   var sessionReadFailure: (any Error)?
@@ -538,6 +541,27 @@ final class LinkProbe {
     #expect(AccountLink.validDisplayName(raw) == expected)
   }
 
+  /// Adresse d'un compte suspendu (#336) : dit à la demande du code comme à sa vérification, sans changer le compte
+  /// ouvert.
+  @Test func aSuspendedAddressIsToldWithoutTouchingTheOpenAccount() async {
+    let (link, gateway, kinds, _) = makeLink()
+    let banned = AuthRequestError(status: 403, code: AuthRequestError.bannedCode)
+    link.email = "lea@exemple.fr"
+    await gateway.setLinkFailure(banned)
+    await link.requestCode()
+    #expect(link.error == .suspended)
+    await gateway.setLinkFailure(nil)
+    await link.requestCode()
+    await gateway.setVerifyFailures([banned])
+    await link.verify(code: "000000")
+    #expect(link.error == .suspended)
+    #expect(link.phase == .enterCode)
+    #expect(kinds.kind == .anonymous)
+    #expect(
+      AccountSignInForm.message(for: .suspended, phase: .enterCode, unknownAccount: false)
+        == "Le compte de cette adresse est suspendu : il ne peut pas se connecter pour le moment.")
+  }
+
   @Test(arguments: [
     ("lea@exemple.fr", true), ("lea.martin+courses@exemple.co.uk", true), ("lea@exemple", false),
     ("léa@exemple.fr", false), ("lea exemple.fr", false), ("@exemple.fr", false),
@@ -548,17 +572,17 @@ final class LinkProbe {
 
   @Test func messagesFollowTheMockups() {
     #expect(
-      AccountSignInView.message(for: .rateLimited, phase: .enterEmail, unknownAccount: false)
+      AccountSignInForm.message(for: .rateLimited, phase: .enterEmail, unknownAccount: false)
         == "Trop de codes demandés. Réessayez dans 1 min.")
     #expect(
-      AccountSignInView.message(for: .rateLimited, phase: .enterCode, unknownAccount: false)
+      AccountSignInForm.message(for: .rateLimited, phase: .enterCode, unknownAccount: false)
         == "Trop d'essais. Patientez une minute avant de réessayer.")
     #expect(
-      AccountSignInView.message(for: .invalidEmail, phase: .enterEmail, unknownAccount: true)
+      AccountSignInForm.message(for: .invalidEmail, phase: .enterEmail, unknownAccount: true)
         == "Aucun compte n'utilise cette adresse.")
-    #expect(AccountSignInView.addedListsMessage(0) == nil)
-    #expect(AccountSignInView.addedListsMessage(1) == "La liste de ce téléphone a été ajoutée à votre compte.")
-    #expect(AccountSignInView.addedListsMessage(2) == "Les 2 listes de ce téléphone ont été ajoutées à votre compte.")
+    #expect(AccountSignInForm.addedListsMessage(0) == nil)
+    #expect(AccountSignInForm.addedListsMessage(1) == "La liste de ce téléphone a été ajoutée à votre compte.")
+    #expect(AccountSignInForm.addedListsMessage(2) == "Les 2 listes de ce téléphone ont été ajoutées à votre compte.")
   }
 }
 
@@ -638,6 +662,55 @@ private final class SignOutHost: AccountDeletionHost {
     #expect(setup.kinds.kind == .anonymous)
     #expect(!setup.session.needsSignIn)
     #expect(await setup.gateway.calls == ["ensureSession"])
+  }
+
+  /// Compte suspendu (#336) : sa session est encore sur l'appareil. « Continuer sans compte » l'oublie, puis purge.
+  @Test func aSuspendedAccountCanStillContinueWithoutAccount() async throws {
+    let setup = try makeSetup(kind: .email)
+    _ = try SwiftDataListRepository(context: setup.container.mainContext).createList(name: "Courses", at: .now)
+    await setup.gateway.setSuspended(true)
+    await setup.session.refresh()
+    #expect(setup.session.isSuspended)
+    #expect(setup.session.needsSignIn)
+    #expect(await setup.session.deletesDeviceOnly())
+    await setup.session.continueWithoutAccount()
+    #expect(try ModelContext(setup.container).fetchCount(FetchDescriptor<ShoppingList>()) == 0)
+    #expect(setup.kinds.kind == .anonymous)
+    #expect(!setup.session.isSuspended)
+    #expect(await setup.gateway.calls == ["signOut", "ensureSession"])
+  }
+
+  /// Un compte anonyme suspendu n'a pas de bandeau ; une session absente n'est pas une suspension.
+  @Test func onlyAnEmailAccountIsShownAsSuspended() async throws {
+    let anonymous = try makeSetup(kind: .anonymous)
+    await anonymous.gateway.setSuspended(true)
+    await anonymous.session.refresh()
+    #expect(!anonymous.session.isSuspended)
+    #expect(!anonymous.session.needsSignIn)
+    #expect(await anonymous.session.deletesDeviceOnly() == false)
+
+    let lost = try makeSetup(kind: .email)
+    await lost.gateway.setLocalSession(nil)
+    await lost.session.refresh()
+    #expect(!lost.session.isSuspended)
+    #expect(lost.session.needsSignIn)
+    #expect(await lost.session.deletesDeviceOnly())
+  }
+
+  /// Session enregistrée, ou Keychain illisible : la suppression ordinaire reste proposée.
+  @Test func aStoredOrUnreadableSessionKeepsTheOrdinaryDeletion() async throws {
+    let setup = try makeSetup(kind: .email)
+    await setup.session.refresh()
+    #expect(await setup.session.deletesDeviceOnly() == false)
+    await setup.gateway.setSessionReadFailure(RemoteError.keychainLocked)
+    #expect(await setup.session.deletesDeviceOnly() == false)
+  }
+
+  /// Déconnexion en attente de sa purge : pas de feuille, mais la page garde son formulaire, désactivé.
+  @Test func aPendingSignOutKeepsOnlyThePageForm() throws {
+    let setup = try makeSetup(kind: .anonymous, signOutPending: true)
+    #expect(setup.session.makeLink() == nil)
+    #expect(setup.session.makeFormLink() != nil)
   }
 
   /// Déconnexion : la synchro est suspendue avant de compter la file, entrées `failed` comprises.

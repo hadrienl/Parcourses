@@ -55,6 +55,33 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.navigationBars["Spaghetti bolognaise"].exists)
   }
 
+  /// Action en échec depuis le bas de la semaine : l'écran remonte à son message, même identique au précédent (#251).
+  @MainActor
+  func testASecondIdenticalFailureIsShownAgain() {
+    let app = launchWithMenus()
+    openTab("Menus", in: app)
+    let week = app.descendants(matching: .any)["menusWeek"]
+    XCTAssertTrue(week.waitForExistence(timeout: 15))
+    let message = week.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "L’opération n’a pas abouti."))
+      .firstMatch
+    for attempt in 1...2 {
+      week.swipeUp()
+      week.swipeUp()
+      if attempt == 2 { XCTAssertFalse(message.isHittable, "la semaine est défilée") }
+      app.buttons["Actions du calendrier"].firstMatch.tap()
+      let create = app.buttons["Nouveau calendrier"].firstMatch
+      XCTAssertTrue(create.waitForExistence(timeout: 10))
+      create.tap()
+      let confirm = app.alerts.buttons["Créer"].firstMatch
+      XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+      confirm.tap()
+      XCTAssertTrue(message.waitForExistence(timeout: 15))
+      expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: message)
+      waitForExpectations(timeout: 10)
+    }
+    capture(app, "menus-echec-repete")
+  }
+
   /// Un appui sur un jour de la bande de la semaine ouvre sa vue jour.
   @MainActor
   func testWeekDayOpensItsDayView() {
@@ -138,7 +165,7 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(dish.label.hasSuffix(", cuisiné"), dish.label)
   }
 
-  /// Sans calendrier : état vide illustré ; « Connecter mon agent » ouvre les agents autorisés.
+  /// Sans calendrier : état vide illustré ; « Connecter mon agent » ouvre Connexion agents, dans Compte (#336).
   @MainActor
   func testEmptyState() {
     let app = launchWithMenus("empty")
@@ -148,23 +175,34 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertFalse(app.buttons["menusShopping"].exists)
     capture(app, "menus-vide")
     app.buttons["menusConnectAgent"].tap()
-    XCTAssertTrue(app.navigationBars["Agents autorisés"].waitForExistence(timeout: 15))
-    XCTAssertTrue(app.staticTexts["Aucun agent connecté pour l’instant."].waitForExistence(timeout: 15))
-    for tag in ["agentsConnectClaude", "agentsConnectCodex", "agentsConnectChatGPT", "agentsConnectOther"] {
+    XCTAssertTrue(app.navigationBars["Connexion agents"].waitForExistence(timeout: 15))
+    XCTAssertTrue(tabButton("Compte", in: app).isSelected)
+    for tag in ["agentsConnectClaude", "agentsConnectGrok", "agentsConnectChatGPT", "agentsConnectOther"] {
       XCTAssertTrue(app.buttons[tag].exists, tag)
     }
-    // Codex (#158, lot 1) : une seule commande, copiée avec une confirmation.
-    app.buttons["agentsConnectCodex"].tap()
-    let command = app.staticTexts["agentsCodexCommand"]
-    XCTAssertTrue(command.waitForExistence(timeout: 15))
+    // À quoi sert « Approuver une connexion » (#333).
+    let approveNote = app.staticTexts["agentsApproveNote"]
+    reveal(approveNote, in: app)
     XCTAssertEqual(
-      command.label, "codex mcp add parcourses --url https://parcourses.test/functions/v1/menus-mcp")
-    capture(app, "agents-codex")
-    let copy = app.buttons["agentsCodexCopy"]
+      approveNote.label,
+      "Vous connectez un agent sur un autre appareil ? Saisissez ici le code affiché sur sa page de connexion.")
+    reveal(app.staticTexts["Aucun agent connecté pour l’instant."], in: app)
+    XCTAssertFalse(app.staticTexts["Codex"].exists)
+    capture(app, "connexion-agents")
+    app.swipeDown()
+    // Grok (#313) : la marche à suivre et l'adresse, copiée avec une confirmation.
+    app.buttons["agentsConnectGrok"].tap()
+    let endpoint = app.staticTexts["menusAgentsEndpoint"]
+    XCTAssertTrue(endpoint.waitForExistence(timeout: 15))
+    XCTAssertEqual(endpoint.label, "https://parcourses.test/functions/v1/menus-mcp")
+    XCTAssertTrue(
+      app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "grok.com/connectors")).firstMatch.exists)
+    capture(app, "agents-grok")
+    let copy = app.buttons["agentsEndpointCopy"]
     reveal(copy, in: app)
     copy.tap()
     XCTAssertTrue(app.descendants(matching: .any)["agentsCopied"].waitForExistence(timeout: 15))
-    app.navigationBars.buttons.element(boundBy: 0).tap()
+    app.navigationBars["Grok"].buttons["Connexion agents"].tap()
     app.buttons["agentsConnectClaude"].tap()
     XCTAssertTrue(app.buttons["agentsClaudeOpen"].waitForExistence(timeout: 15))
   }
@@ -173,49 +211,39 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   @MainActor
   func testApproveConnectionByCode() {
     let app = launchWithMenus("token")
-    approveByCode(app, favorites: false)
-    XCTAssertFalse(app.staticTexts["Cet agent peut lire vos recettes favorites."].exists)
+    approveByCode(app)
     capture(app, "agents-connexion-approuvee")
   }
 
-  /// Favoris demandés à l'approbation (#235) : enregistrés ensuite ; un échec laisse la connexion valable et prévient.
+  /// « Changer de compte » sur une demande ouvre Connexion utilisateur, où se déconnecter (#336).
   @MainActor
-  func testApproveConnectionWithFavorites() {
-    var app = launchWithMenus("token")
-    approveByCode(app, favorites: true)
-    XCTAssertTrue(app.staticTexts["Cet agent peut lire vos recettes favorites."].waitForExistence(timeout: 15))
-    app.terminate()
-    app = launch(
-      reset: true,
-      settings: [
-        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token",
-        "PARCOURSES_TEST_FAVORITES_FAILURE": "network",
-      ])
-    approveByCode(app, favorites: true)
-    XCTAssertTrue(app.staticTexts["pairingFavoritesFailed"].waitForExistence(timeout: 15))
-    XCTAssertTrue(app.staticTexts["pairingResult"].label.hasPrefix("Connexion approuvée"))
-    capture(app, "agents-connexion-favoris-echec")
+  func testChangingAccountFromAnApprovalOpensUserConnection() {
+    let app = launchWithMenus("token")
+    openApprovalByCode(app)
+    let change = app.buttons["pairingSwitchAccount"]
+    reveal(change, in: app)
+    change.tap()
+    XCTAssertTrue(app.navigationBars["Connexion utilisateur"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.buttons["signOut"].waitForExistence(timeout: 15))
+    XCTAssertFalse(app.staticTexts["pairingClient"].exists)
   }
 
-  /// Allume un interrupteur et le vérifie. Sur une machine de CI très lente, l'appui se perdait : la suite approuvait
-  /// sans la case (run 50970598586). Refait une fois, seulement si l'interrupteur est resté éteint.
+  /// Lecture des favoris annoncée, sans interrupteur à part (#320).
   @MainActor
-  private func switchOn(_ element: XCUIElement, line: UInt = #line) {
-    let isOn = NSPredicate(format: "value == %@", "1")
-    for _ in 0..<2 where element.value as? String == "0" {
-      element.switches.firstMatch.tap()
-      _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isOn, object: element)], timeout: 10)
-    }
-    XCTAssertEqual(element.value as? String, "1", "interrupteur allumé", line: line)
+  private func checkFavoritesNote(_ app: XCUIApplication, line: UInt = #line) {
+    let note = app.staticTexts["agentsFavoritesNote"]
+    reveal(note, in: app)
+    XCTAssertEqual(
+      note.label, "Dans tous les cas, l’agent pourra lire toutes vos recettes favorites, sans les modifier.", line: line
+    )
+    XCTAssertEqual(
+      app.switches.matching(NSPredicate(format: "label CONTAINS[c] %@", "favori")).count, 0, "aucun choix à part",
+      line: line)
   }
 
   @MainActor
-  private func approveByCode(_ app: XCUIApplication, favorites: Bool) {
-    openTab("Menus", in: app)
-    let actions = app.buttons["Actions du calendrier"]
-    XCTAssertTrue(actions.waitForExistence(timeout: 15))
-    actions.tap()
-    app.buttons["Agents autorisés"].tap()
+  private func openApprovalByCode(_ app: XCUIApplication) {
+    openAgents(app)
     let entry = app.buttons["agentsApprove"]
     reveal(entry, in: app)
     entry.tap()
@@ -225,36 +253,31 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     field.typeText("7k3m-9qxz")
     app.buttons["pairingCodeSubmit"].tap()
     XCTAssertTrue(app.staticTexts["pairingClient"].waitForExistence(timeout: 15))
+  }
+
+  @MainActor
+  private func approveByCode(_ app: XCUIApplication) {
+    openApprovalByCode(app)
     let approve = app.buttons["pairingApprove"]
     reveal(approve, in: app)
     XCTAssertFalse(approve.isEnabled)
-    let reads = app.switches["pairingFavorites"]
-    reveal(reads, in: app)
-    XCTAssertEqual(reads.value as? String, "0", "décochée par défaut")
-    if favorites { switchOn(reads) }
+    checkFavoritesNote(app)
     let confirm = app.switches["pairingConfirm"]
     reveal(confirm, in: app)
     switchOn(confirm)
-    XCTAssertEqual(reads.value as? String, favorites ? "1" : "0", "choix gardé jusqu'à l'approbation")
     XCTAssertTrue(approve.isEnabled)
     approve.tap()
     XCTAssertTrue(app.staticTexts["pairingResult"].waitForExistence(timeout: 15))
   }
 
   @MainActor
-  func testCodexPersonalToken() {
+  func testPersonalToken() {
     let app = launchWithMenus("token")
-    openTab("Menus", in: app)
-    let actions = app.buttons["Actions du calendrier"]
-    XCTAssertTrue(actions.waitForExistence(timeout: 15))
-    actions.tap()
-    app.buttons["Agents autorisés"].tap()
-    app.buttons["agentsConnectCodex"].tap()
+    openAgents(app)
+    app.buttons["agentsConnectOther"].tap()
     app.buttons["agentsCreateToken"].tap()
-    // Lecture des favoris (#235) : proposée, décochée ; la passerelle de test refuse un jeton qui l'accorderait.
-    let consent = app.switches["agentsTokenFavorites"]
-    reveal(consent, in: app)
-    XCTAssertEqual(consent.value as? String, "0")
+    // La passerelle de test refuse un jeton qui enverrait encore un choix pour les favoris.
+    checkFavoritesNote(app)
     let submit = app.buttons["agentsTokenSubmit"]
     reveal(submit, in: app)
     XCTAssertTrue(submit.isEnabled)
@@ -264,20 +287,26 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(copy.exists)
     copy.tap()
     XCTAssertTrue(app.staticTexts["Copié pour 10 minutes"].waitForExistence(timeout: 15))
-    app.navigationBars.buttons.element(boundBy: 0).tap()
+    let header = app.buttons["Copier l’en-tête"]
+    reveal(header, in: app)
+    XCTAssertTrue(header.exists)
+    app.navigationBars["Jeton créé"].buttons.element(boundBy: 0).tap()
     XCTAssertTrue(app.buttons["agentsCreateToken"].waitForExistence(timeout: 15))
     app.buttons["agentsCreateToken"].tap()
     XCTAssertTrue(app.buttons["agentsTokenSubmit"].waitForExistence(timeout: 15))
     XCTAssertFalse(app.buttons["Copier le jeton"].exists)
-    app.navigationBars.buttons.element(boundBy: 0).tap()
-    app.navigationBars.buttons.element(boundBy: 0).tap()
+    app.navigationBars["Créer un jeton"].buttons.element(boundBy: 0).tap()
+    app.navigationBars["Autre agent"].buttons["Connexion agents"].tap()
     let hint = app.staticTexts["Jeton pcs_aaaa…"]
     reveal(hint, in: app)
     XCTAssertTrue(hint.exists)
-    let revoke = app.buttons["Révoquer"]
+    // Agent connecté avant #313 : toujours listé sous son nom, et révocable.
+    XCTAssertTrue(app.staticTexts["Codex"].exists)
+    let revoke = app.buttons["Révoquer Codex"]
     reveal(revoke, in: app)
+    capture(app, "connexion-agents-un-agent")
     revoke.tap()
-    XCTAssertTrue(app.buttons["Actions du calendrier"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.staticTexts["Aucun agent connecté pour l’instant."].waitForExistence(timeout: 15))
   }
 
   /// Carnet de recettes (#202, lot 3, PR C), onglet Recettes (#212) : filtre « Toutes », libellé lu d'une carte,
@@ -391,7 +420,7 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.alerts.staticTexts["Vérifiez la connexion, puis réessayez."].exists)
   }
 
-  /// Écriture réussie, relecture impossible : le cœur et l'accès de l'agent montrent le nouvel état.
+  /// Écriture réussie, relecture impossible : le cœur montre le nouvel état.
   @MainActor
   func testConfirmedChangesSurviveAFailedReread() {
     let (app, heart) = openSpaghetti(failure: "reread")
@@ -400,26 +429,6 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     // Au moins une relecture périodique en échec (toutes les 3 s).
     Thread.sleep(forTimeInterval: 4)
     XCTAssertEqual(heart.value as? String, "Dans les favoris")
-    app.terminate()
-
-    let agents = launch(
-      reset: true,
-      settings: [
-        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh",
-        "PARCOURSES_TEST_FAVORITES_FAILURE": "reread",
-      ])
-    openTab("Menus", in: agents)
-    let actions = agents.buttons["Actions du calendrier"]
-    XCTAssertTrue(actions.waitForExistence(timeout: 15))
-    actions.tap()
-    agents.buttons["Agents autorisés"].tap()
-    let access = agents.switches["agentsFavorites.test-agent"]
-    reveal(access, in: agents)
-    XCTAssertEqual(access.value as? String, "0")
-    // Le contrôle lui-même, à droite de la ligne.
-    access.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-    expectation(for: NSPredicate(format: "value == '1' AND isEnabled == true"), evaluatedWith: access)
-    waitForExpectations(timeout: 15)
   }
 
   // MARK: - Ouverture depuis une notification (#235)
@@ -544,31 +553,19 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   @MainActor
   func testReminderOpensItsRecipeOverAgents() {
     let app = launchNotified()
-    openTab("Menus", in: app)
-    let actions = app.buttons["Actions du calendrier"]
-    let agents = app.navigationBars["Agents autorisés"]
-    XCTAssertTrue(actions.waitForExistence(timeout: 15))
-    actions.tap()
-    app.buttons["Agents autorisés"].tap()
-    returnFromReminder(app, replacing: agents)
-    // La feuille fermée par l'app peut se rouvrir.
-    app.navigationBars.buttons.element(boundBy: 0).tap()
-    XCTAssertTrue(actions.waitForExistence(timeout: 15))
-    actions.tap()
-    app.buttons["Agents autorisés"].tap()
-    XCTAssertTrue(agents.waitForExistence(timeout: 15))
+    openAgents(app)
+    returnFromReminder(app)
+    // La page est restée ouverte dans son onglet.
+    openTab("Compte", in: app)
+    XCTAssertTrue(app.navigationBars["Connexion agents"].waitForExistence(timeout: 15))
   }
 
   /// Jeton affiché une seule fois : la recette du rappel attend que sa page soit quittée.
   @MainActor
   func testReminderWaitsForTheDisplayedToken() {
     let app = launchNotified(menus: "token")
-    openTab("Menus", in: app)
-    let actions = app.buttons["Actions du calendrier"]
-    XCTAssertTrue(actions.waitForExistence(timeout: 15))
-    actions.tap()
-    app.buttons["Agents autorisés"].tap()
-    app.buttons["agentsConnectCodex"].tap()
+    openAgents(app)
+    app.buttons["agentsConnectOther"].tap()
     app.buttons["agentsCreateToken"].tap()
     let submit = app.buttons["agentsTokenSubmit"]
     reveal(submit, in: app)
@@ -612,10 +609,8 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   @MainActor
   func testReminderOpensItsRecipeOverAccount() {
     let app = launchNotified()
-    let account = app.buttons["account"].firstMatch
-    XCTAssertTrue(account.waitForExistence(timeout: 15))
-    account.tap()
-    returnFromReminder(app, replacing: app.buttons["closeAccount"])
+    openAccount(app)
+    returnFromReminder(app)
   }
 
   @MainActor

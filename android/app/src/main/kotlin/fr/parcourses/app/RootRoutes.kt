@@ -148,6 +148,7 @@ internal fun rememberRootChrome(
                 displayName = account.displayName,
                 entryEnabled = free,
                 needsSignIn = account.needsSignIn && free,
+                suspended = account.suspended,
                 needsAttention = sessionStuck,
                 unsentChanges = unsent,
                 onSignIn = { navigation.signIn(container) },

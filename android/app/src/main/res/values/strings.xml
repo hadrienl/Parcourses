@@ -19,17 +19,26 @@
     <string name="about_font_body">JetBrains Mono, © The JetBrains Mono Project Authors, sous licence SIL Open Font License 1.1.</string>
     <string name="about_version_title">Version</string>
 
-    <!-- À propos, section « Vos données » et suppression (#68 §5.2) : mêmes textes qu'iOS. -->
+    <!-- Connexion utilisateur, section « Vos données » et suppression (#68 §5.2, #336) : mêmes textes qu'iOS. -->
     <string name="about_account_title">Vos données</string>
     <string name="about_account_body">Vous pouvez effacer vos listes, vos visites et votre identifiant anonyme, sur cet appareil et sur nos serveurs.</string>
     <string name="about_account_body_email">Vous pouvez effacer vos listes, vos visites et votre compte (adresse e-mail et prénom), sur cet appareil et sur nos serveurs.</string>
     <!-- Build sans Supabase (§5.7) : l'appareil seul. -->
     <string name="about_account_body_local">Vous pouvez effacer vos listes et vos visites de cet appareil.</string>
     <!-- Confidentialité, seulement avec un serveur. -->
-    <string name="about_privacy_deletion">Vous pouvez supprimer ces données à tout moment ci-dessous. Sur nos serveurs, elles sont aussi supprimées après 365 jours sans utilisation de l\'app.</string>
-    <!-- Compte e-mail (#108) : « Vos données » est dans l'écran Compte, plus sous la confidentialité. Purgé après 3 ans
+    <string name="about_privacy_deletion">Vous pouvez supprimer ces données à tout moment dans Compte, Connexion utilisateur. Sur nos serveurs, elles sont aussi supprimées après 365 jours sans utilisation de l\'app.</string>
+    <!-- Compte e-mail (#108) : purgé après 3 ans
          sans utilisation, prévenu par e-mail au moins 30 jours avant (#118, #122) : pas de 365 jours. -->
-    <string name="about_privacy_deletion_account">Vous pouvez supprimer ces données à tout moment depuis l\'écran Compte. Sur nos serveurs, elles sont aussi supprimées après 3 ans sans utilisation de l\'app ; un e-mail vous prévient au moins 30 jours avant.</string>
+    <string name="about_privacy_deletion_account">Vous pouvez supprimer ces données à tout moment dans Compte, Connexion utilisateur. Sur nos serveurs, elles sont aussi supprimées après 3 ans sans utilisation de l\'app ; un e-mail vous prévient au moins 30 jours avant.</string>
+    <!-- Compte suspendu ou sans session (#336) : l'appareil seul. Jamais « compte supprimé ». -->
+    <string name="about_account_body_device">Vous pouvez effacer les données de cet appareil seulement. Votre compte et ses données restent sur nos serveurs tant que votre demande écrite n\'est pas traitée.</string>
+    <string name="about_account_action_device">Effacer les données de cet appareil…</string>
+    <string name="about_account_confirm_title_device">Effacer les données de cet appareil ?</string>
+    <string name="about_account_confirm_body_device">Vos listes, vos visites et vos articles cochés seront effacés de cet appareil seulement. Votre compte et ses données restent sur nos serveurs tant que votre demande écrite n\'est pas traitée. Vous pourrez nous écrire juste après.</string>
+    <string name="about_account_confirm_action_device">Effacer</string>
+    <string name="about_account_done_device_title">Les données de cet appareil ont été effacées.</string>
+    <string name="about_account_done_device_body">Votre compte et ses données restent sur nos serveurs tant que votre demande écrite n\'est pas traitée. Pour demander leur suppression, écrivez à parcourses@hadrien.eu depuis l\'adresse de votre compte, avec l\'objet « Supprimer mes données ».</string>
+    <string name="about_account_suspended">Ce compte est suspendu. Rien n\'a été effacé. Vous pouvez encore effacer les données de cet appareil seulement.</string>
     <string name="about_account_action">Supprimer mes données…</string>
     <string name="about_account_confirm_title">Supprimer toutes vos données ?</string>
     <!-- Compte anonyme : il ne peut pas partager de liste, pas de phrase sur les listes partagées (#122). -->
@@ -60,8 +69,9 @@
     <string name="about_account_retry">Réessayer</string>
     <string name="about_account_ok">OK</string>
 
-    <!-- À propos, section « Session » : seulement quand la clé de session reste illisible (#51, Android). -->
-    <string name="about_session_title">Session</string>
+    <!-- Bandeau de la vue Compte, seulement quand la clé de session reste illisible (#51, #336, Android). -->
+    <string name="account_session_unreadable_title">Session illisible</string>
+    <string name="account_session_done_title">Session réinitialisée</string>
     <string name="about_session_body">Parcourses n\'arrive plus à lire la clé qui protège votre session sur cet appareil. Vos listes ne sont plus synchronisées.</string>
     <string name="about_session_action">Réinitialiser la session</string>
     <string name="about_session_confirm_title">Réinitialiser la session ?</string>
@@ -70,16 +80,21 @@
     <string name="about_session_confirm_body_email">Vous devrez vous reconnecter avec votre adresse e-mail pour synchroniser vos listes. Rien n\'est effacé sur cet appareil.</string>
     <string name="about_session_confirm_action">Réinitialiser</string>
     <string name="about_session_cancel">Annuler</string>
-    <string name="about_session_done">Session réinitialisée. Vos listes se synchronisent de nouveau dès que le réseau le permet.</string>
-    <string name="about_session_done_email">Session réinitialisée. Reconnectez-vous avec votre adresse e-mail pour synchroniser vos listes.</string>
+    <string name="about_session_done">Vos listes se synchronisent de nouveau dès que le réseau le permet.</string>
+    <string name="about_session_done_email">Reconnectez-vous avec votre adresse e-mail pour synchroniser vos listes.</string>
     <string name="about_session_failed">La réinitialisation n\'a pas abouti. Réessayez plus tard.</string>
 
     <!-- Écran Compte (#87, lot 87.5 ; #108) : textes des maquettes (design/sharing-v1.html, §9.4). -->
     <string name="account_title">Compte</string>
     <string name="account_back">Retour</string>
     <string name="account_sign_in">Se connecter</string>
-    <!-- Ligne « À propos », quand une action y est proposée (#51). -->
-    <string name="needs_attention">%1$s, action requise</string>
+    <!-- Lignes et pages de la vue Compte (#336) : mêmes noms qu'iOS. -->
+    <string name="account_user_connection">Connexion utilisateur</string>
+    <string name="account_signed_out">Non connecté</string>
+    <string name="account_agents">Connexion agents</string>
+    <!-- Compte suspendu (#336) : phrase de la page de connexion des agents. -->
+    <string name="account_suspended_title">Compte suspendu</string>
+    <string name="account_suspended_body">Ce compte est suspendu : il ne peut pas se connecter pour le moment.</string>
     <string name="account_session_lost">Reconnectez-vous pour synchroniser.</string>
     <string name="account_reconnect">Se reconnecter</string>
     <string name="account_email">Adresse e-mail</string>
@@ -106,6 +121,7 @@
     <string name="account_retry">Réessayer</string>
     <string name="account_cancel">Annuler</string>
     <string name="account_ok">OK</string>
+    <string name="account_name_save">Enregistrer</string>
     <string name="account_name_save_failed">Le prénom n\'a pas pu être enregistré. Réessayez avec du réseau.</string>
 
     <!-- Se connecter, lier une adresse -->
@@ -139,6 +155,7 @@
     <string name="link_error_rate_limited">Trop de codes demandés. Réessayez dans 1 min.</string>
     <string name="link_error_too_many_codes">Trop d’essais. Patientez une minute avant de réessayer.</string>
     <string name="link_error_offline">Il faut du réseau pour recevoir un code.</string>
+    <string name="link_error_suspended">Le compte de cette adresse est suspendu : il ne peut pas se connecter pour le moment.</string>
     <string name="link_error_unknown">Le code n\'a pas pu être envoyé. Vérifiez l\'adresse et réessayez.</string>
     <string name="link_unsent_warning">Avec une autre adresse, les listes de cet appareil en seront retirées. Les modifications pas encore envoyées seront perdues.</string>
     <string name="link_merging">Rapprochement de vos listes…</string>
@@ -188,7 +205,6 @@
     <string name="recipe_favorite_notification_body">Ajoutez « %1$s » à vos favoris si elle vous a plu.</string>
     <string name="recipe_favorite_permission_title">Un rappel après la recette ?</string>
     <string name="recipe_favorite_permission_text">Une heure après la dernière étape, Parcourses peut vous proposer d’ajouter le plat à vos favoris.</string>
-    <string name="account_settings">Réglages</string>
     <string name="recipe_servings">%1$s parts</string>
     <string name="recipe_servings_unknown">Quantités pour une personne · parts à préciser</string>
     <!-- Lu par TalkBack après l'ingrédient consulté depuis la liste de courses (#181). -->
@@ -203,7 +219,58 @@
     <string name="recipe_timer_a11y">Minuteur de l’étape %1$d</string>
     <string name="recipe_timer_permission_title">Être prévenu à la fin ?</string>
     <string name="recipe_timer_permission_text">Autorisez les notifications pour être prévenu quand un minuteur se termine, même écran verrouillé.</string>
-    <string name="recipe_timer_exact_late">Les alertes de minuteur peuvent être retardées.</string>
+    <string name="recipe_timer_exact_late">Sans accès aux alarmes, un minuteur n’envoie qu’une notification, parfois en retard.</string>
+    <string name="recipe_timer_exact_silent">Sans accès aux alarmes ni notifications, rien ne signale la fin d’un minuteur.</string>
+    <string name="recipe_alarm_channel">Alarme des minuteurs</string>
+    <string name="recipe_alarm_stop">Arrêter</string>
+    <string name="recipe_alarm_open">Ouvrir la recette</string>
+    <string name="recipe_alarm_stop_a11y">Arrêter la sonnerie, %1$s</string>
+    <string name="recipe_ended_channel">Minuteurs terminés</string>
+    <string name="recipe_timer_ended_at">Terminé à %1$s</string>
+    <plurals name="recipe_alarm_ringing_title">
+        <item quantity="one">Minuteur terminé</item>
+        <item quantity="other">%1$d minuteurs terminés</item>
+    </plurals>
+    <string name="recipe_alarm_hidden">Minuteur terminé</string>
+    <string name="recipe_alarm_stop_hidden_a11y">Arrêter la sonnerie</string>
+    <string name="recipe_alarm_settings">Minuteries</string>
+    <string name="recipe_alarm_change_sound">Changer la sonnerie</string>
+    <string name="recipe_alarm_sound">Sonnerie</string>
+    <string name="recipe_alarm_sound_text">Vaut aussi pour les minuteurs en cours. Sur cet appareil.</string>
+    <string name="recipe_sound_minuterie">Minuterie</string>
+    <string name="recipe_sound_clochette">Clochette du passe</string>
+    <string name="recipe_sound_triangle">Triangle du dîner</string>
+    <string name="recipe_sound_bouilloire">Bouilloire</string>
+    <string name="recipe_sound_casserole">Casserole</string>
+    <string name="recipe_sound_verres">Verres</string>
+    <string name="recipe_sound_play">Écouter</string>
+    <string name="recipe_sound_stop">Arrêter</string>
+    <string name="recipe_alarm_exact_title">Alarmes non autorisées</string>
+    <string name="recipe_alarm_exact_text">La fin d’un minuteur n’envoie qu’une notification, parfois en retard.</string>
+    <string name="recipe_alarm_exact_silent_text">Rien ne signale la fin d’un minuteur. Avec cet accès, il sonne.</string>
+    <string name="recipe_alarm_alerts_title">Notifications non autorisées</string>
+    <string name="recipe_alarm_alerts_text">Un minuteur sonne, mais il faut ouvrir Parcourses pour l’arrêter.</string>
+    <string name="recipe_alarm_alerts_silent_text">Avec les notifications seules, la fin d’un minuteur est signalée, parfois en retard.</string>
+    <string name="recipe_alarm_open_settings">Ouvrir les réglages</string>
+    <string name="recipe_alarm_full_screen">Alarme en plein écran</string>
+    <string name="recipe_alarm_full_screen_text">Téléphone verrouillé, l’alarme occupe tout l’écran.</string>
+    <string name="recipe_alarm_full_screen_allow">Autoriser le plein écran dans les réglages</string>
+    <string name="widget_timers_title">Minuteurs en cours</string>
+    <string name="widget_timers_description">Le temps restant de vos étapes en cours.</string>
+    <string name="widget_timers_next">Suivant</string>
+    <string name="widget_timers_next_a11y">Minuteur suivant</string>
+    <string name="widget_timers_position">%1$d sur %2$d</string>
+    <string name="widget_timer_step">Étape %1$d</string>
+    <string name="widget_timer_step_text">Étape %1$d · %2$s</string>
+    <plurals name="widget_timers_more">
+        <item quantity="one">et %1$d autre</item>
+        <item quantity="other">et %1$d autres</item>
+    </plurals>
+    <string name="widget_timers_empty">Aucun minuteur</string>
+    <string name="widget_timers_empty_text">Cochez une étape avec une durée, par exemple « Enfourner 45 min », pour en lancer un.</string>
+    <string name="widget_timers_preview_time" translatable="false">12:34</string>
+    <string name="widget_timers_preview_recipe">Lasagnes aux poireaux</string>
+    <string name="widget_timers_preview_step">Étape 4 · Enfourner 45 min</string>
     <string name="recipe_timer_exact_settings">Ouvrir les réglages des alarmes</string>
     <string name="recipe_timer_alerts_off">Notifications désactivées · Réglages</string>
     <plurals name="recipe_timer_stopped_title">
@@ -213,6 +280,7 @@
     </plurals>
     <string name="recipe_timer_stopped_changed">%1$s, étape %2$d : cette étape a été modifiée.</string>
     <string name="recipe_timer_stopped_removed">%1$s, étape %2$d : ce plat n’est plus au menu.</string>
+    <string name="recipe_timer_stopped_unfavorited">%1$s, étape %2$d : cette recette n’est plus dans vos favoris.</string>
     <string name="recipe_timer_stopped_ok">OK</string>
     <plurals name="recipe_timer_hours">
         <item quantity="one">%d heure</item>

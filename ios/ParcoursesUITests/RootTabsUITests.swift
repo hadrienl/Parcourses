@@ -12,10 +12,11 @@ nonisolated final class RootTabsUITests: ParcoursesUITestCase {
       XCTAssertFalse(app.navigationBars.buttons["about"].exists)
       XCTAssertGreaterThanOrEqual(tabButton(name, in: app).frame.height, 44)
     }
-    XCTAssertTrue(app.descendants(matching: .any)["accountEmail"].exists)
+    XCTAssertFalse(app.buttons["closeAccount"].exists)
+    openUserConnection(app)
+    XCTAssertTrue(app.descendants(matching: .any)["accountEmail"].waitForExistence(timeout: 15))
     XCTAssertTrue(app.buttons["accountName"].exists)
     XCTAssertTrue(app.buttons["signOut"].exists)
-    XCTAssertFalse(app.buttons["closeAccount"].exists)
     let delete = app.buttons["deleteMyData"]
     reveal(delete, in: app)
     XCTAssertTrue(delete.isHittable)
@@ -31,15 +32,19 @@ nonisolated final class RootTabsUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.navigationBars["Compte"].waitForExistence(timeout: 15))
   }
 
-  /// Les préférences des toolbars inactives ne fournissent pas de raccourci à Compte ; le retour reste natif.
+  /// Aucun raccourci compte ou connexion en tête des cinq racines, connecté, anonyme ou sans serveur : Compte est le seul
+  /// accès, et ses sous-écrans gardent leur retour natif.
   @MainActor
-  func testAccountRootHasNoToolbarShortcutAndKeepsBackNavigation() {
+  func testRootsHaveNoAccountShortcutAndAccountKeepsBackNavigation() {
     for scenario in ["owner", "anonymous", "local"] {
       let app = launch(
         reset: true,
         launchArguments: scenario == "local" ? AccountDeletionUITests.localOnly : [],
         settings: scenario == "local" ? [:] : ["PARCOURSES_TEST_SHARING": scenario])
-      for tab in ["Menus", "Recettes", "Listes", "Aujourd'hui", "Compte"] { openTab(tab, in: app) }
+      for tab in ["Menus", "Recettes", "Listes", "Aujourd'hui", "Compte"] {
+        openTab(tab, in: app)
+        if tab != "Compte" { assertNoAccountShortcut(app, tab: tab, scenario: scenario) }
+      }
       let root = app.navigationBars["Compte"]
       XCTAssertTrue(root.waitForExistence(timeout: 15))
       XCTAssertEqual(root.buttons.count, 0, "Bouton résiduel à la racine Compte (\(scenario))")
@@ -52,27 +57,44 @@ nonisolated final class RootTabsUITests: ParcoursesUITestCase {
       XCTAssertTrue(root.waitForExistence(timeout: 15))
       XCTAssertEqual(root.buttons.count, 0)
       if scenario != "local" {
+        let user = app.buttons["userConnection"]
+        XCTAssertTrue(user.waitForExistence(timeout: 15))
+        XCTAssertTrue(user.label.contains(scenario == "owner" ? "hadrien@exemple.fr" : "Non connecté"), user.label)
+        // Retour de Compte : le raccourci ne revient pas.
         openTab("Aujourd'hui", in: app)
-        XCTAssertTrue(app.buttons[scenario == "owner" ? "account" : "signIn"].waitForExistence(timeout: 15))
+        assertNoAccountShortcut(app, tab: "Aujourd'hui", scenario: scenario)
       }
       app.terminate()
     }
   }
 
+  /// Rien dans la moitié gauche de la barre de navigation, et aucun bouton de compte ailleurs en tête. Le compte est
+  /// chargé au lancement : laisser le temps à un bouton tardif de paraître.
+  @MainActor
+  private func assertNoAccountShortcut(_ app: XCUIApplication, tab: String, scenario: String) {
+    Thread.sleep(forTimeInterval: 1)
+    capture(app, "racine-\(tab)-\(scenario)")
+    let leading = app.navigationBars.buttons.allElementsBoundByIndex.filter {
+      $0.isHittable && $0.frame.midX < app.frame.midX
+    }
+    XCTAssertEqual(leading.map(\.label), [], "Bouton en tête à gauche de \(tab) (\(scenario))")
+    let account = NSPredicate(format: "label BEGINSWITH 'Compte' OR label == 'Se connecter'")
+    XCTAssertEqual(app.navigationBars.buttons.matching(account).count, 0, "\(tab) (\(scenario))")
+  }
+
   @MainActor
   func testAnonymousAccountTabOpensSignIn() {
     let app = launch(reset: true, settings: ["PARCOURSES_TEST_SHARING": "anonymous"])
-    openTab("Compte", in: app)
-    let signIn = app.buttons["userSignIn"]
-    XCTAssertTrue(signIn.waitForExistence(timeout: 15))
-    signIn.tap()
-    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 15))
+    openUserConnection(app)
+    XCTAssertTrue(app.textFields["accountEmailField"].waitForExistence(timeout: 15))
+    // La page montre aussi « Vos données » : le clavier attend un appui.
+    XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2))
   }
 
   @MainActor
   func testSignOutFromAccountTabReturnsToAnonymousAccount() {
     let app = launch(reset: true, settings: ["PARCOURSES_TEST_SHARING": "owner"])
-    openTab("Compte", in: app)
+    openUserConnection(app)
     let signOut = app.buttons["signOut"]
     let confirm = app.alerts.buttons.matching(identifier: "confirmSignOut").firstMatch
     tap(signOut, until: confirm)
@@ -81,10 +103,9 @@ nonisolated final class RootTabsUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.buttons["accountName"].exists)
     tap(signOut, until: confirm)
     // La purge reconstruit toute l’app : elle repart sur Aujourd’hui.
-    tap(confirm, until: app.buttons["signIn"])
-    openTab("Compte", in: app)
-    XCTAssertTrue(app.buttons["userSignIn"].waitForExistence(timeout: 15))
-    openAbout(app)
+    tap(confirm, until: app.buttons["newList"])
+    openUserConnection(app)
+    XCTAssertTrue(app.textFields["accountEmailField"].waitForExistence(timeout: 15))
     let delete = app.buttons["deleteMyData"]
     reveal(delete, in: app)
     XCTAssertTrue(delete.isHittable)
@@ -95,7 +116,7 @@ nonisolated final class RootTabsUITests: ParcoursesUITestCase {
     let app = launch(
       reset: true, launchArguments: ["-UIPreferredContentSizeCategoryName", size],
       settings: ["PARCOURSES_TEST_SHARING": "owner"])
-    openTab("Compte", in: app)
+    openUserConnection(app)
     let email = app.descendants(matching: .any)["accountEmail"]
     XCTAssertTrue(email.waitForExistence(timeout: 15))
     let emailHeight = email.frame.height

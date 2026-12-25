@@ -81,12 +81,14 @@ Deno.test("Jumelage : accord, refus, agent déjà autorisé, secrets", async () 
     redirect_uris: [callback],
     token_endpoint_auth_method: "none",
   })).data.client_id;
+  const verifiers = new Map<string, string>();
   const authorize = async () => {
+    const verifier = random();
     const challenge = b64url(
       new Uint8Array(
         await crypto.subtle.digest(
           "SHA-256",
-          new TextEncoder().encode(random()),
+          new TextEncoder().encode(verifier),
         ),
       ),
     );
@@ -101,7 +103,25 @@ Deno.test("Jumelage : accord, refus, agent déjà autorisé, secrets", async () 
         scope: "email",
       }),
     );
-    return new URL(r.location!).searchParams.get("authorization_id")!;
+    const id = new URL(r.location!).searchParams.get("authorization_id")!;
+    verifiers.set(id, verifier);
+    return id;
+  };
+  // L'agent échange le code reçu à son adresse de retour : Auth ouvre alors sa session.
+  const exchange = async (redirect: string, authorization_id: string) => {
+    const r = await fetch(url + "/auth/v1/oauth/token", {
+      method: "POST",
+      headers: { apikey: anonKey },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code: new URL(redirect).searchParams.get("code")!,
+        redirect_uri: callback,
+        client_id: client,
+        code_verifier: verifiers.get(authorization_id)!,
+      }),
+    });
+    const text = await r.text();
+    assertEquals(r.status, 200, text);
   };
   const begin = async () => {
     const browser = { id: crypto.randomUUID(), poll_secret: random() };
@@ -119,7 +139,7 @@ Deno.test("Jumelage : accord, refus, agent déjà autorisé, secrets", async () 
     });
     assertEquals(replay.data.claim_secret, started.data.claim_secret);
     assertEquals(replay.data.code, started.data.code);
-    return { browser, ...started.data };
+    return { browser, authorization_id, ...started.data };
   };
 
   // Accord par le code court, en lecture seule.
@@ -143,6 +163,34 @@ Deno.test("Jumelage : accord, refus, agent déjà autorisé, secrets", async () 
   // L'app reçoit l'identifiant de l'agent accepté, pour lui ouvrir ensuite les favoris (#235).
   assertEquals(decided.data, { state: "approved", client_id: client });
   assertEquals((await pairing(decide, jwt)).data, { state: "approved" });
+  // Remise du retour, lue par l'app (#335) : l'état seul, pour le compte qui a décidé.
+  const status = { action: "status", attempt_id: claim.data.attempt_id };
+  assertEquals(await pairing(status, jwt), {
+    status: 200,
+    data: { state: "approved" },
+  });
+  assertEquals((await pairing(status)).status, 403);
+  const stranger = `pair-${crypto.randomUUID()}@example.invalid`;
+  await api(
+    "/auth/v1/admin/users",
+    { email: stranger, password, email_confirm: true },
+    serviceKey,
+    serviceKey,
+  );
+  const strangerJwt = (await api("/auth/v1/token?grant_type=password", {
+    email: stranger,
+    password,
+  })).data.access_token;
+  const missing = { status: 404, data: { error: "not_found" } };
+  assertEquals(await pairing(status, strangerJwt), missing);
+  assertEquals(
+    await pairing({ ...status, attempt_id: crypto.randomUUID() }, jwt),
+    missing,
+  );
+  assertEquals(
+    (await pairing({ ...status, attempt_id: "x" }, jwt)).status,
+    400,
+  );
   const polled = await pairing({ action: "poll", ...first.browser });
   assert(polled.data.redirect_url.startsWith(callback + "?code="));
   assertEquals(
@@ -157,6 +205,10 @@ Deno.test("Jumelage : accord, refus, agent déjà autorisé, secrets", async () 
   assertEquals((await pairing({ action: "poll", ...first.browser })).data, {
     state: "delivered",
   });
+  // Accusé reçu, code pas encore échangé : l'app ne dit pas « connecté ».
+  assertEquals((await pairing(status, jwt)).data, { state: "approved" });
+  await exchange(polled.data.redirect_url, first.authorization_id);
+  assertEquals((await pairing(status, jwt)).data, { state: "delivered" });
   const grants = (await rpc("agent_grants", {})).grants;
   assertEquals(grants.length, 1);
   assertEquals(grants[0].writable, false);
@@ -183,10 +235,24 @@ Deno.test("Jumelage : accord, refus, agent déjà autorisé, secrets", async () 
     state: "claimed",
   });
   await pairing({ ...decide, attempt_id: known.data.attempt_id }, jwt);
-  assert(
-    (await pairing({ action: "poll", ...again.browser })).data.redirect_url
-      .startsWith(callback + "?code="),
-  );
+  const returned =
+    (await pairing({ action: "poll", ...again.browser })).data.redirect_url;
+  assert(returned.startsWith(callback + "?code="));
+  // Autre connexion du même agent pendant ce temps : sa session ne vaut pas pour celle-ci.
+  const parallel = await begin();
+  const other = await pairing({ action: "claim", code: parallel.code }, jwt);
+  await pairing({ ...decide, attempt_id: other.data.attempt_id }, jwt);
+  const states = async () =>
+    await Promise.all(
+      [known, other].map(async ({ data }) =>
+        (await pairing({ action: "status", attempt_id: data.attempt_id }, jwt))
+          .data.state
+      ),
+    );
+  assertEquals(await states(), ["approved", "approved"]);
+  // Sans accusé de réception : la session suffit.
+  await exchange(returned, again.authorization_id);
+  assertEquals(await states(), ["delivered", "approved"]);
 
   // Refus d'un nouveau client : retour d'erreur, aucun droit.
   await rpc("agent_revoke", { client_id: client });
@@ -214,8 +280,9 @@ Deno.test("Jumelage : accord, refus, agent déjà autorisé, secrets", async () 
   assertEquals((await pairing({ action: "cancel", ...fourth.browser })).data, {
     state: "cancelled",
   });
+  // Par l'autre compte : le premier a déjà fait ses cinq prises en charge de la minute.
   assertEquals(
-    (await pairing({ action: "claim", code: fourth.code }, jwt)).status,
+    (await pairing({ action: "claim", code: fourth.code }, strangerJwt)).status,
     404,
   );
 });

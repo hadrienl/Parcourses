@@ -35,7 +35,7 @@ struct LocalDataPurge {
   init(
     container: ModelContainer, keychain: any SecureStore = KeychainStore(), defaults: UserDefaults = .standard,
     urlCache: URLCache = .shared, seedSource: @escaping @MainActor () throws -> CategorySeed = CategorySeed.bundled,
-    timers: any RecipeStepNotifying = RecipeStepNotifications.shared,
+    timers: any RecipeStepNotifying = RecipeTimerAlarms.shared,
     injectedFailure: @escaping @MainActor (Step) throws -> Void = { _ in }
   ) {
     self.container = container

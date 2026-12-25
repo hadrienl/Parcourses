@@ -73,6 +73,62 @@ class SignInContextTest {
         assertNull(container.pendingInvitation.value)
     }
 
+    /** Même chose depuis Connexion utilisateur (#336) : la page tenue par une saisie garde sa place et son étape. */
+    @Test
+    fun aLinkKeepsAUserConnectionUnderWay() {
+        val navigation = newNavigation()
+        navigation.openUserConnection(container)
+        assertEquals(listOf(Route.Account, Route.UserConnection()), navigation.overlay)
+        assertFalse(navigation.isSigningIn)
+        navigation.holdsUserConnection = true
+        assertTrue(navigation.isSigningIn)
+        navigation.signIn(container, AfterSignIn.Invitation)
+        assertEquals(listOf(Route.Account, Route.UserConnection(SignInContext.Invitation)), navigation.overlay)
+        container.offerInvitation("jeton")
+        container.accountKind.write(AccountKind.Email)
+        navigation.closeSignIn(container, showsLists = true)
+        assertTrue(navigation.current is Route.Invitation)
+    }
+
+    /** Rien de saisi : la page n'est pas une connexion en cours, « Se connecter » s'ouvre par-dessus. */
+    @Test
+    fun anIdleUserConnectionDoesNotHoldALink() {
+        val navigation = newNavigation()
+        navigation.openUserConnection(container)
+        navigation.signIn(container, AfterSignIn.Invitation)
+        assertEquals(Route.SignIn(SignInContext.Invitation), navigation.current)
+    }
+
+    /** « Voir mes listes » ouvre les listes ; Retour ramène à Compte. */
+    @Test
+    fun theEndOfAUserConnectionShowsTheLists() {
+        val navigation = newNavigation()
+        container.accountKind.write(AccountKind.Email)
+        navigation.openUserConnection(container)
+        navigation.closeSignIn(container, showsLists = true)
+        assertTrue(navigation.overlay.isEmpty())
+        assertEquals(AppTab.Lists, navigation.tab)
+
+        navigation.openUserConnection(container)
+        navigation.back(container)
+        assertEquals(listOf<Any>(Route.Account), navigation.overlay)
+    }
+
+    /** « Se reconnecter » depuis une page de Compte : « Voir mes listes » ouvre aussi les listes. */
+    @Test
+    fun theListsOpenAfterReconnectingFromAnAccountPage() {
+        for (page in listOf(Route.UserConnection(), Route.Agents)) {
+            val navigation = newNavigation()
+            container.accountKind.write(AccountKind.Email)
+            navigation.present(Route.Account)
+            navigation.present(page)
+            navigation.signIn(container)
+            navigation.closeSignIn(container, showsLists = true)
+            assertTrue(navigation.overlay.isEmpty())
+            assertEquals(AppTab.Lists, navigation.tab)
+        }
+    }
+
     /** Compte e-mail sans session : la carte ne pourrait pas se lire, la connexion passe d'abord. */
     @Test
     fun aLinkWithoutASessionSignsInFirst() {

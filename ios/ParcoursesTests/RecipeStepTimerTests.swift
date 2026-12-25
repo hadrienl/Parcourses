@@ -66,7 +66,7 @@ import os
     center.answer(true)
     await wait { !center.added.isEmpty }
     try? await Task.sleep(for: .milliseconds(100))
-    #expect(center.added == ["recipe-step.\(kept.id.uuidString)"])
+    #expect(center.added == RecipeStepNotifications.keys(kept.id))
     #expect(center.requests == 1)
   }
 
@@ -102,8 +102,25 @@ import os
   @Test func alertCarriesItsRecipeAndStep() async {
     let center = FakeStepCenter(status: .authorized)
     RecipeStepNotifications(center: center).schedule(timer(), destination: destination)
-    await wait { !center.added.isEmpty }
-    #expect(center.destinations == [destination])
+    await wait { center.added.count == 3 }
+    #expect(center.destinations == [destination, destination, destination])
+  }
+
+  /// Sans AlarmKit : la fin, puis deux rappels à 30 et 60 s, chacun avec la sonnerie choisie et ses boutons.
+  @Test func theEndAndItsFollowUpsRing() async throws {
+    let center = FakeStepCenter(status: .authorized)
+    let running = timer()
+    RecipeStepNotifications(center: center).schedule(running, destination: destination)
+    await wait { center.alerts.count == 3 }
+    let alerts = center.alerts
+    #expect(alerts.count == 3)
+    let end = try #require(alerts.first?.delay)
+    #expect(abs(end - 600) < 5)
+    for (alert, followUp) in zip(alerts, [0.0, 30, 60]) {
+      #expect(abs(alert.delay - end - followUp) < 2)
+      #expect(alert.sound == UNNotificationSound(named: .init(RecipeAlarmSettings.sound().fileName)))
+      #expect(alert.category == RecipeStepNotifications.category)
+    }
   }
 
   /// Les rappels de la veille (#225) se retirent par préfixe : celui des minuteurs ne doit pas y répondre.
@@ -113,7 +130,7 @@ import os
     notifications.schedule(running, destination: destination)
     await wait { center.isAsking }
     center.answer(true)
-    await wait { !center.added.isEmpty }
+    await wait { center.added.count == 3 }
     #expect(center.added.allSatisfy { !$0.hasPrefix(RecipeStart.idPrefix) })
     notifications.cancel([running.id])
     await wait { !center.removed.isEmpty }
@@ -124,6 +141,11 @@ import os
 
 /// Centre de notifications dont la demande d'autorisation attend `answer` et, au choix, l'ajout attend `finishAdd`.
 nonisolated private final class FakeStepCenter: RecipeStepCenter {
+  struct Alert {
+    let delay: TimeInterval
+    let sound: UNNotificationSound?
+    let category: String
+  }
   private struct State {
     var status: UNAuthorizationStatus
     var holdsAdd: Bool
@@ -132,6 +154,7 @@ nonisolated private final class FakeStepCenter: RecipeStepCenter {
     var requests = 0
     var added: [String] = []
     var destinations: [RecipeDestination] = []
+    var alerts: [Alert] = []
     var removed: [String] = []
     var removedAfterAdd: [String] = []
     var removedOnMainThread: Bool?
@@ -142,6 +165,7 @@ nonisolated private final class FakeStepCenter: RecipeStepCenter {
     state = OSAllocatedUnfairLock(uncheckedState: State(status: status, holdsAdd: holdsAdd))
   }
 
+  var alerts: [Alert] { state.withLockUnchecked { $0.alerts } }
   var destinations: [RecipeDestination] { state.withLock { $0.destinations } }
   var isAdding: Bool { state.withLock { $0.adding != nil } }
   var removedAfterAdd: [String] { state.withLock { $0.removedAfterAdd } }
@@ -186,7 +210,11 @@ nonisolated private final class FakeStepCenter: RecipeStepCenter {
       await withCheckedContinuation { continuation in state.withLock { $0.adding = continuation } }
     }
     let destination = RecipeDestination(userInfo: request.content.userInfo)
-    state.withLock {
+    let alert = Alert(
+      delay: (request.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval ?? 0, sound: request.content.sound,
+      category: request.content.categoryIdentifier)
+    state.withLockUnchecked {
+      $0.alerts.append(alert)
       $0.added.append(id)
       if let destination { $0.destinations.append(destination) }
     }

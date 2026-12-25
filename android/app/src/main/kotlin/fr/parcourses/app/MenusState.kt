@@ -123,6 +123,20 @@ private fun JsonObject.nearEntries(): List<MenuEntry> {
 
 /** Témoin des menus sur l'appareil, effacé avec eux par la purge du compte (`RecipeStepNotifications.clearMenus`). */
 private const val PURGE_MARKER = "purge-marker"
+private val markerLock = Any()
+
+/**
+ * Témoin en cours, posé au besoin : une réponse partie avant une purge ne le retrouve plus, comme sur iOS. Commun à
+ * [MenusState] et à la relecture en arrière-plan ([RecipeStartMenus]).
+ */
+internal fun SharedPreferences.purgeMarker(): String =
+    // Posé par l'écran ou par un travail de fond : jamais deux témoins différents à la fois.
+    synchronized(markerLock) {
+        getString(PURGE_MARKER, null)
+            ?: UUID.randomUUID().toString().also { edit().putString(PURGE_MARKER, it).apply() }
+    }
+
+internal fun SharedPreferences.wasPurged(marker: String) = getString(PURGE_MARKER, null) != marker
 
 /** Compte quitté pendant une lecture : sa réponse n'est ni montrée, ni gardée. */
 private class MenusPurged : Exception()
@@ -143,6 +157,8 @@ internal class MenusState(
     private val prepareList: suspend (String) -> Unit,
     notifications: RecipeStepNotifying? = null,
     private val scheduleReminders: (List<RecipeStart.Entry>) -> Unit = {},
+    /** Rappels toujours en place : la relecture en arrière-plan (#230) a pu les remplacer depuis. */
+    private val remindersInPlace: (List<RecipeStart.Entry>) -> Boolean = { true },
     private val preparePhotos: suspend (List<MenuEntry>) -> Unit = {},
     /** Lecture et écriture du cache des menus, JSON compris : jamais sur le fil principal. */
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -175,20 +191,13 @@ internal class MenusState(
     var completing by mutableStateOf<MenuBatch?>(null)
     var grants by mutableStateOf(emptyList<JsonObject>())
 
-    /** Agents connectés lus depuis l'ouverture de la feuille : avant, « Aucun agent connecté » serait faux. */
+    /** Agents connectés lus : avant, « Aucun agent connecté » serait faux. */
     var grantsLoaded by mutableStateOf(false)
         private set
 
-    /** Agent dont la feuille des agents montre la marche à suivre (#158, lot 1) ; `null` : la liste. */
-    var agentClient by mutableStateOf<AgentClient?>(null)
-
-    /** Code saisi dans la feuille des agents (#158, lot 2) : la racine présente la demande. */
-    var pairingRequested by mutableStateOf<PairingSecret?>(null)
-
-    fun approvePairing(secret: PairingSecret) {
-        pairingRequested = secret
-        dialog = null
-    }
+    /** Dernière lecture des agents connectés en échec : « Connexion agents » le dit et propose de réessayer. */
+    var grantsFailed by mutableStateOf(false)
+        private set
 
     var members by mutableStateOf(emptyList<JsonObject>())
 
@@ -371,12 +380,9 @@ internal class MenusState(
         }
     }
 
-    /** Témoin en cours, posé au besoin : une réponse partie avant une purge ne le retrouve plus, comme sur iOS. */
-    private fun purgeMarker(): String =
-        cache.getString(PURGE_MARKER, null)
-            ?: UUID.randomUUID().toString().also { cache.edit().putString(PURGE_MARKER, it).apply() }
+    private fun purgeMarker(): String = cache.purgeMarker()
 
-    private fun wasPurged(marker: String) = cache.getString(PURGE_MARKER, null) != marker
+    private fun wasPurged(marker: String) = cache.wasPurged(marker)
 
     private fun ensureNotPurged(marker: String) {
         if (wasPurged(marker)) throw MenusPurged()
@@ -500,7 +506,7 @@ internal class MenusState(
     private fun scheduleIfChanged() {
         val entries = startEntries
         val reminders = RecipeStart.startReminders(java.time.LocalDateTime.now(), entries)
-        if (reminders == scheduledReminders) return
+        if (reminders == scheduledReminders && remindersInPlace(entries)) return
         // Un rappel ne doit jamais faire passer le calendrier reçu pour hors connexion.
         runCatching { scheduleReminders(entries) }
             .onSuccess { scheduledReminders = reminders }
@@ -734,34 +740,21 @@ internal class MenusState(
     }
 
     suspend fun show(kind: String) {
-        when (kind) {
-            "share" -> {
-                members = action("sharing")?.rows("members").orEmpty()
-            }
-
-            // Comme iOS, la feuille des agents s'ouvre tout de suite, sur l'adresse ; elle lit ses agents elle-même
-            // (`loadGrants`), comme le `.task` d'iOS (#226, écart 9).
-            "agents" -> {
-                grants = emptyList()
-                grantsLoaded = false
-                agentClient = null
-                dialog = kind
-                return
-            }
-        }
+        if (kind == "share") members = action("sharing")?.rows("members").orEmpty()
         // Écran quitté pendant la demande : le dialogue s'ouvrirait tout seul à la visite suivante.
         currentCoroutineContext().ensureActive()
         dialog = kind
     }
 
     /**
-     * Agents autorisés, lus à chaque affichage de la feuille : une rotation pendant la lecture la relance au lieu de
-     * laisser une liste vide. Feuille fermée entre-temps : rien à montrer.
+     * Agents connectés, lus à chaque affichage de « Connexion agents » : une rotation pendant la lecture la relance au
+     * lieu de laisser une liste vide.
      */
     suspend fun loadGrants() {
         // Lecture seule : ni verrou `busy` ni envoi non annulable, réservés aux écritures. Une lecture annulée par la
-        // rotation laisserait sinon `busy` levé, et la feuille recréée ne pourrait plus lire.
+        // rotation laisserait sinon `busy` levé, et la page recréée ne pourrait plus lire.
         val server = gateway ?: return
+        grantsFailed = false
         val read =
             try {
                 server
@@ -772,13 +765,18 @@ internal class MenusState(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                error = ACTION_FAILED
+                grantsFailed = true
                 return
             }
-        if (dialog == "agents") {
-            grants = read
-            grantsLoaded = true
-        }
+        grants = read
+        grantsLoaded = true
+    }
+
+    /** Retire l'accès de l'agent [clientId] ; faux, et [error] dit pourquoi, si le serveur ne l'a pas fait. */
+    suspend fun revoke(clientId: String): Boolean {
+        action("agent_revoke", buildJsonObject { put("client_id", clientId) }) ?: return false
+        grants = grants.filter { it.text("client_id") != clientId }
+        return true
     }
 
     suspend fun openList(

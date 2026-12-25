@@ -31,7 +31,7 @@ class UnreachableServerParcoursesApp : ParcoursesApp() {
         }
 }
 
-/** Vue Compte recouverte par un lien d'invitation (#260) : sa confirmation est fermée pour de bon. */
+/** Connexion utilisateur recouverte par un lien d'invitation (#260) : sa confirmation est fermée pour de bon. */
 @RunWith(AndroidJUnit4::class)
 @Config(application = UnreachableServerParcoursesApp::class)
 class AccountLeaveTest {
@@ -58,6 +58,8 @@ class AccountLeaveTest {
         ActivityScenario.launch<MainActivity>(intent()).use { scenario ->
             await("lists-account")
             rule.onNodeWithTag("lists-account").performClick()
+            await(TAG_ACCOUNT_USER)
+            rule.onNodeWithTag(TAG_ACCOUNT_USER).performClick()
             await(TAG_ACCOUNT_DELETE)
             rule.onNodeWithTag(TAG_ACCOUNT_DELETE).performScrollTo().performClick()
             await(TAG_ACCOUNT_DELETE_CONFIRM)
@@ -67,7 +69,7 @@ class AccountLeaveTest {
             await(TAG_INVITATION_CLOSE)
             rule.onNodeWithTag(TAG_INVITATION_CLOSE).performClick()
 
-            // La vue Compte attendait dessous, sans sa confirmation.
+            // Connexion utilisateur attendait dessous, sans sa confirmation.
             await(TAG_ACCOUNT_DELETE)
             rule.onNodeWithTag(TAG_ACCOUNT_DELETE).performScrollTo().assertIsDisplayed()
             rule.onNodeWithTag(TAG_ACCOUNT_DELETE_CONFIRM).assertDoesNotExist()

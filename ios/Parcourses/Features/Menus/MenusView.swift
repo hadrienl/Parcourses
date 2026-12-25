@@ -15,7 +15,6 @@ struct MenusView: View {
   @State var model: MenusModel
   @Bindable var navigation: AppNavigation
   @Environment(\.scenePhase) private var scenePhase
-  @Environment(PairingCenter.self) private var pairing: PairingCenter?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var typeSize
   /// Jours passés de la semaine en cours, repliés par défaut.
@@ -32,8 +31,8 @@ struct MenusView: View {
   @State private var generatedList: UUID?
   @State private var start = Date.now
   @State private var end = Date.now
-  @State private var agents = false
   @State private var members: [[String: String]] = []
+  private static let topId = "menusTop"
 
   init(model: MenusModel, navigation: AppNavigation) {
     _model = State(initialValue: model)
@@ -42,10 +41,21 @@ struct MenusView: View {
 
   var body: some View {
     NavigationStack(path: $navigation.menus) {
-      ScrollView {
-        VStack(alignment: .leading, spacing: Space.s) { content }
-          .padding(.horizontal, Space.m)
-          .padding(.bottom, Space.m)
+      ScrollViewReader { proxy in
+        ScrollView {
+          VStack(alignment: .leading, spacing: Space.s) { content }
+            .padding(.horizontal, Space.m)
+            .padding(.bottom, Space.m)
+            .id(Self.topId)
+        }
+        // Une erreur s'affiche en tête : y remonter, même pour un texte identique au précédent. Sinon une action lancée
+        // du bas de l'écran échoue sans rien dire (#251).
+        .onChange(of: model.errorCount) {
+          guard let error = model.error else { return }
+          proxy.scrollTo(Self.topId, anchor: .top)
+          // La feuille de la période annonce elle-même la sienne ; un autre onglet n'a pas à lire celle-ci.
+          if !period, navigation.tab == .menus { AccessibilityNotification.Announcement(error).post() }
+        }
       }
       .background(Kitchen.canvas)
       .accessibilityIdentifier("menusWeek")
@@ -73,9 +83,7 @@ struct MenusView: View {
                 }
                 sharing = true
               }
-            }.disabled(
-              model.calendar?.role != "owner")
-            Button("Agents autorisés", systemImage: "key") { agents = true }
+            }.disabled(model.busy || model.calendar?.role != "owner")
           } label: {
             Image(systemName: "ellipsis.circle").accessibilityLabel("Actions du calendrier")
           }
@@ -103,13 +111,6 @@ struct MenusView: View {
           }
         }
       ) { periodSheet }
-      .sheet(isPresented: $agents) {
-        AgentsSheet(model: model, close: { agents = false }) { secret in
-          pairing?.keep(secret)
-          agents = false
-          navigation.select(.account)
-        }
-      }
     }
     .tint(Kitchen.accent)
     // Sur la pile entière, et non sur la semaine : ouverte d'emblée sur une vue jour (depuis l'accueil), la semaine
@@ -131,7 +132,7 @@ struct MenusView: View {
     .recipeSheet(model, $navigation.menusRecipe, onDismiss: refreshCooked) {
       RecipeDetail(
         entry: $0, mode: .cooking, store: model.progressStore,
-        upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(.now)),
+        upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(model.today)),
         favorite: model.favoriteControl(for: $0), stepTarget: $navigation.stepTarget
       ) { navigation.menusRecipe = $0.id }
     }
@@ -148,7 +149,7 @@ struct MenusView: View {
       header
       weekNavigation
       let days = MenuWeek.days(
-        from: navigation.menusWeek, snapshot: model.snapshot, calendarId: model.selected, today: .now)
+        from: navigation.menusWeek, snapshot: model.snapshot, calendarId: model.selected, today: model.today)
       let isCurrentWeek = days.contains(where: \.isToday)
       let past = isCurrentWeek ? days.filter(\.isPast) : []
       if !past.isEmpty {
@@ -157,7 +158,7 @@ struct MenusView: View {
       }
       ForEach(days.filter { !past.contains($0) }) { daySection($0) }
     } else if !model.busy {
-      MenusEmptyState(onCreate: { creating = true }, onAgents: { agents = true })
+      MenusEmptyState(onCreate: { creating = true }, onAgents: { navigation.openAccount(.agents) })
     }
   }
 
@@ -179,7 +180,8 @@ struct MenusView: View {
         }
       } label: {
         HStack(spacing: 4) {
-          Text(model.calendar?.name ?? "Calendrier")
+          // Sur plusieurs lignes, le libellé d'un `Menu` se centre de lui-même (#349).
+          Text(model.calendar?.name ?? "Calendrier").multilineTextAlignment(.leading)
           Image(systemName: "chevron.down")
             .font(.caption.weight(.bold))
             .accessibilityHidden(true)
@@ -192,7 +194,7 @@ struct MenusView: View {
       .accessibilityLabel("Calendrier, \(model.calendar?.name ?? "aucun")")
       .accessibilityHint("Change de calendrier")
       .accessibilityIdentifier("menusCalendarPicker")
-      Text(MenuWeek.title(start: navigation.menusWeek, today: .now))
+      Text(MenuWeek.title(start: navigation.menusWeek, today: model.today))
         .font(Kitchen.Font.screenTitle)
         .foregroundStyle(Kitchen.ink)
         .accessibilityAddTraits(.isHeader)
@@ -203,7 +205,7 @@ struct MenusView: View {
 
   /// ‹ 8 – 14 décembre › ; hors de la semaine en cours, « Revenir à cette semaine ».
   private var weekNavigation: some View {
-    let current = MenuWeek.start(of: .now)
+    let current = MenuWeek.start(of: model.today)
     return HStack(alignment: .center, spacing: Space.xs) {
       roundButton("chevron.left", label: "Semaine précédente", id: "menusPreviousWeek") { moveWeek(by: -1) }
       VStack(spacing: 0) {
@@ -344,10 +346,12 @@ struct MenusView: View {
               Task { _ = await model.perform("invitation_accept", ["id": invite.id.uuidString]) }
             }
             .kitchenButton(.primary)
+            .disabled(model.busy)
             Button("Refuser", role: .destructive) {
               Task { _ = await model.perform("invitation_decline", ["id": invite.id.uuidString]) }
             }
             .kitchenButton(.tonal)
+            .disabled(model.busy)
           }
         }
         .padding(.vertical, Space.s)
@@ -394,7 +398,7 @@ struct MenusView: View {
     navigation.menusWeek = start
     showsPast = false
     AccessibilityNotification.Announcement(
-      "\(MenuWeek.title(start: start, today: .now)), \(MenuWeek.spokenRange(start: start))"
+      "\(MenuWeek.title(start: start, today: model.today)), \(MenuWeek.spokenRange(start: start))"
     ).post()
   }
 
@@ -422,6 +426,7 @@ struct MenusView: View {
                 if await model.perform("member_remove", ["user_id": id]) != nil { members.removeAll { $0["id"] == id } }
               }
             }
+            .disabled(model.busy)
           }
         }
       }.navigationTitle("Partager les menus").toolbar { Button("Fermer") { sharing = false } }

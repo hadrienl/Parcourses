@@ -5,16 +5,20 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.data.account.AccountDeletion
 import fr.parcourses.core.data.account.AccountDeletionError
+import fr.parcourses.core.data.account.AccountDeletionFlag
 import fr.parcourses.core.data.account.AccountDeletionHost
 import fr.parcourses.core.data.account.AccountDeletionMarker
 import fr.parcourses.core.data.account.AccountDeletionPhase
+import fr.parcourses.core.data.account.AccountState
 import fr.parcourses.core.data.account.InMemoryAccountDeletionFlag
 import fr.parcourses.core.data.account.InMemoryAccountKindFlag
 import fr.parcourses.core.data.account.LocalDataPurge
 import fr.parcourses.core.data.sync.AccountKind
 import fr.parcourses.core.data.sync.InMemorySyncCursors
 import fr.parcourses.core.database.ParcoursesDatabaseFactory
+import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
+import fr.parcourses.core.network.StoredSessionAccount
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +41,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import kotlin.uuid.Uuid
 
 /** Confirmation et états de « Supprimer mes données » (#68) : rien sans confirmation, une seule suppression. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -61,13 +66,65 @@ class AccountDeletionViewModelTest {
         AccountDeletionViewModel(
             deletion = deletion,
             hasOpenVisit = { visitOpen },
-            start = {
+            start = { deviceOnly ->
                 starts++
+                startedDeviceOnly = deviceOnly
                 deletion.value = AccountDeletionState.Running
                 true
             },
             localOnly = localOnly,
+            isDeviceOnly = { suspended },
         )
+
+    /** La page dit la portée avant toute confirmation. */
+    @Test
+    fun thePageShowsTheScopeOnceRead() {
+        suspended = true
+        val model = model()
+        assertFalse(model.state.value.deviceOnly)
+        runBlocking { model.refreshScope() }
+        assertTrue(model.state.value.deviceOnly)
+        assertFalse(model.state.value.confirming)
+    }
+
+    private var suspended = false
+    private var startedDeviceOnly = false
+
+    /** #336 : la suppression a la portée lue dans la confirmation, même si le compte change d'état entre-temps. */
+    @Test
+    fun theDeletionKeepsTheScopeShownInTheConfirmation() {
+        suspended = true
+        val model = model()
+        model.actions.onRequest()
+        assertTrue(model.state.value.deviceOnly)
+        suspended = false
+        runBlocking { model.refreshScope() }
+        assertTrue(model.state.value.deviceOnly)
+        model.actions.onConfirm()
+        assertTrue(startedDeviceOnly)
+    }
+
+    /**
+     * #336 : l'appareil seul si le compte est suspendu ou n'a plus de session enregistrée. Un refus passager, session
+     * présente, ou un stockage illisible gardent la suppression ordinaire, qui interroge le serveur.
+     */
+    @Test
+    fun onlyASuspensionOrAMissingSessionLimitsTheDeletionToTheDevice() =
+        runBlocking {
+            val lost = AccountState(AccountKind.Email, email = "lea@exemple.fr", needsSignIn = true)
+            val withSession = gateway { StoredSessionAccount(Uuid.random(), "lea@exemple.fr") }
+            assertFalse(deletesDeviceOnly(lost, withSession))
+            assertTrue(deletesDeviceOnly(lost.copy(suspended = true), withSession))
+            assertTrue(deletesDeviceOnly(lost, gateway { null }))
+            assertFalse(deletesDeviceOnly(lost, gateway { throw RemoteError.SecureStorageLocked() }))
+            assertFalse(deletesDeviceOnly(AccountState(AccountKind.Anonymous), gateway { null }))
+            assertFalse(deletesDeviceOnly(lost, gateway = null))
+        }
+
+    private fun gateway(session: () -> StoredSessionAccount?): RemoteGateway =
+        object : RemoteGateway by unreachable() {
+            override suspend fun storedSessionAccount() = session()
+        }
 
     @Test
     fun nothingStartsWithoutConfirmation() {
@@ -201,6 +258,21 @@ class AccountDeletionViewModelTest {
             assertEquals(1, host.rebuilds)
             controller.acknowledge()
             assertEquals(AccountDeletionState.Idle, controller.state.value)
+        }
+
+    /** #336 : le drapeau ne s'écrit pas (disque plein) ; l'échec garde la portée, que « Réessayer » reprend. */
+    @Test
+    fun aFailureBeforeTheFlagKeepsTheDeviceOnlyScope() =
+        runBlocking {
+            val broken =
+                object : AccountDeletionFlag by InMemoryAccountDeletionFlag() {
+                    override fun write(marker: AccountDeletionMarker): Unit = error("disque plein")
+                }
+            val purge = LocalDataPurge(db, InMemorySyncCursors())
+            val controller = AccountDeletionController(AccountDeletion(null, broken, purge, Host(), { true }), scope)
+            controller.start(deviceOnly = true)
+            val failed = AccountDeletionState.Failed(AccountDeletionError.Unknown, deviceOnly = true)
+            assertEquals(failed, withTimeout(5_000) { controller.state.first { it is AccountDeletionState.Failed } })
         }
 
     @Test

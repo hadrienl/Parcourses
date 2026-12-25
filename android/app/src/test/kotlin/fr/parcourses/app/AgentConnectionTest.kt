@@ -30,13 +30,6 @@ class AgentConnectionTest {
             .filter { it.extension == "json" }
             .sortedBy { it.name }
             .map { Json.parseToJsonElement(it.readText()).jsonObject }
-            // Commandes Codex : retirées d'Android (#313), leurs vecteurs partent avec iOS.
-            .filterNot {
-                it
-                    .getValue("function")
-                    .jsonPrimitive.content
-                    .startsWith("codex")
-            }
 
     @Test
     fun everyVectorFunctionIsKnown() {

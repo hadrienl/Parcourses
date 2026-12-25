@@ -139,15 +139,24 @@ nonisolated struct RecipeStepTimer: Codable, Equatable, Sendable {
   }
 }
 
-/// Minuteur arrêté parce que l'étape a changé, ou que le plat n'est plus au menu (`removed`) : annoncé à l'écran.
+/// Minuteur arrêté parce que l'étape a changé, ou que la recette est partie (`removed`) : du menu, ou des favoris si le
+/// minuteur venait d'une copie (`favorite`, #325). Annoncé à l'écran.
 nonisolated struct RecipeStoppedTimer: Equatable, Identifiable, Sendable {
   let id: UUID
   let recipe: String
   let stepNumber: Int
   let removed: Bool
+  var favorite = false
 
   var message: String {
-    "\(recipe), étape \(stepNumber) : "
-      + (removed ? "ce plat n’est plus au menu." : "cette étape a été modifiée.")
+    let reason =
+      if !removed {
+        "cette étape a été modifiée."
+      } else if favorite {
+        "cette recette n’est plus dans vos favoris."
+      } else {
+        "ce plat n’est plus au menu."
+      }
+    return "\(recipe), étape \(stepNumber) : \(reason)"
   }
 }

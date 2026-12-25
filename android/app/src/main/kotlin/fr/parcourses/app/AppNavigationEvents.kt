@@ -14,9 +14,12 @@ internal fun AppNavigation.openInvitations() = openInLists(Route.Invitations)
 /** Pastille du compte, en tête des onglets : la vue Compte par-dessus. Retour ramène à l'onglet d'où l'on vient. */
 internal fun AppNavigation.openAccount() = present(Route.Account)
 
-/** « À propos », posé sur la vue Compte. Un double appui ne l'empile pas deux fois. */
-internal fun AppNavigation.openAbout() {
-    if (current == Route.Account) present(Route.About)
+/** « Voir mes listes », à la fin d'une connexion : « Mes listes », rien par-dessus. */
+internal fun AppNavigation.showLists() {
+    overlay.clear()
+    recipe = null
+    select(AppTab.Lists)
+    lists.popToRoot()
 }
 
 /**
@@ -83,9 +86,11 @@ internal fun AppNavigation.openLinkedShopping(visit: ResumableVisit) {
     lists.openLinkedShopping(visit)
 }
 
-/** Données supprimées (#68) : tout repart sur Aujourd'hui. */
+/** Données supprimées (#68) ou déconnexion : retour à Aujourd'hui, sous la vue Compte si l'on en venait (#336). */
 internal fun AppNavigation.reset(today: LocalDate) {
     closeAccountRoutes(today)
+    val fromAccount = Route.Account in overlay
     overlay.clear()
+    if (fromAccount) overlay.add(Route.Account)
     if (tab != AppTab.Today) select(AppTab.Today)
 }

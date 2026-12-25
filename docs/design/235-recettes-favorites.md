@@ -37,16 +37,10 @@ les écarts d'Android sont à la fin. Le contrat serveur est dans `docs/weekly-m
 
 ## Agents
 
-- Création d'un jeton personnel : interrupteur « Lire mes recettes favorites », décoché, envoyé en
-  `read_favorites` à `token_create`.
-- Liste des agents : même interrupteur par agent qui a encore un calendrier, envoyé à `agent_favorites_set`. Le
-  choix s'affiche tout de suite ; en cas d'échec, l'interrupteur revient en arrière avec une alerte. VoiceOver lit le
-  nom de l'agent avec l'interrupteur.
-
-- Approbation d'une connexion (#158, lot 2) : même case, décochée. Cochée, l'accès est enregistré après
-  l'approbation par `agent_favorites_set`, pour le `client_id` rendu par la décision (`oauth-pairing`). Échec, ou
-  identifiant absent : la connexion reste valable et l'écran renvoie à « Agents autorisés ». Laissée décochée pour un
-  agent qui lit déjà les favoris, elle ne retire rien, et le texte de la case le dit.
+Sur iOS comme sur Android, la lecture des favoris ne se choisit pas : tout agent connecté lit les favoris du compte, sans
+les modifier (décision du 22 décembre 2026, #320). iOS a retiré ses interrupteurs ; Android n'en a jamais eu. La création d'un jeton et l'approbation d'une connexion l'annoncent sous les calendriers :
+« Dans tous les cas, l’agent pourra lire toutes vos recettes favorites, sans les modifier. » Les apps déjà installées
+peuvent encore envoyer `read_favorites` ou `agent_favorites_set` : le serveur l'accepte, sans effet.
 
 ## Rappel après une recette
 
@@ -57,7 +51,7 @@ les écarts d'Android sont à la fin. Le contrat serveur est dans `docs/weekly-m
 - Retiré à l'ajout aux favoris, quand la préparation reprend (une étape décochée), quand le réglage est coupé, à la
   sortie du compte (purge locale), et à chaque instantané où le plat porte `favorite_id` (recette mise en favori
   depuis un autre plat, un autre appareil ou un agent). Une annulation pendant la programmation l'emporte.
-- Réglage « Rappel après une recette », Compte → Réglages, actif par défaut, propre à l'appareil
+- Réglage « Rappel après une recette », Compte → Minuteries (#336), actif par défaut, propre à l'appareil
   (`recipeFavoriteReminder.enabled`).
 - L'autorisation du système est demandée à ce moment-là si elle n'a jamais été posée. Après un refus, rien n'est
   redemandé.
@@ -90,7 +84,7 @@ notification portent, sous `destination` :
 3. Autre compte, plat retiré ou accès perdu : onglet Menus, alerte « Recette indisponible ». Recette absente de
    l'appareil et serveur sans réponse : alerte « Recette pas encore chargée », jamais « indisponible ».
 4. La recette visée est déjà ouverte : son onglet est montré, sans la rouvrir. Une autre feuille est ouverte
-   (recette, compte, partage, agents) : elle se ferme d'abord.
+   (recette, partage, agents) : elle se ferme d'abord.
 5. Plat présent : son calendrier devient le calendrier choisi, puis son jour s'ouvre dans Menus, et sa recette
    par-dessus (comme « Cuisiner » depuis l'accueil). Favori présent : onglet Recettes, copie ouverte.
 6. Courses en cours (décision du 21/12/2026) : la recette, ou l'alerte, s'ouvre par-dessus le mode courses, sans
@@ -114,5 +108,9 @@ Mêmes textes, mêmes noms et mêmes règles. Ce qui diffère :
   une file hors du fil principal, dans l'ordre des demandes. Le canal est de basse importance, donc silencieux.
 - **Autorisation** : la question de l'app précède celle du système. Elle n'est pas posée si la personne a déjà répondu à
   celle des minuteurs ou de la veille.
+- **Rappel de la veille (#230)** : `source` `start_reminder`, avec le compte et le plat, sans révision ni étape. Les menus
+  sont relus par WorkManager (`RecipeStartRefresh`) à l'ouverture de l'app, toutes les 3 h et à 17 h 30, puis à l'heure
+  du rappel. Rien n'est écrit dans le cache des menus : hors ligne, un plat jamais affiché dans l'app donne « Recette pas
+  encore chargée ».
 - **Notification touchée** : comme pour les minuteurs (#243), la recette se pose par-dessus un écran à ne pas quitter.
 - **Carnet** : trois rangées de puces qui passent à la ligne en grand texte ; plus de deux colonnes sur un écran large.

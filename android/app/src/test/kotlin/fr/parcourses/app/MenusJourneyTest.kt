@@ -24,10 +24,12 @@ import fr.parcourses.core.network.dto.VerifiedCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -112,7 +114,7 @@ class MenusJourneyTest {
         )
     }
 
-    /** Rotation pendant la lecture des agents : la feuille reste ouverte et relit ses agents (relecture de #279). */
+    /** Rotation pendant la lecture des agents : la page reste ouverte et relit ses agents (relecture de #279). */
     @Test
     fun theAgentsAreReadAgainAfterARotationDuringTheirReading() {
         val gate = CompletableDeferred<Unit>()
@@ -126,11 +128,14 @@ class MenusJourneyTest {
                     }
                 }
             }
-        overflow("Agents autorisés")
+        rule.onNodeWithTag("lists-account").performClick()
+        awaitText(TAG_ACCOUNT_AGENTS)
+        rule.onNodeWithTag(TAG_ACCOUNT_AGENTS).performClick()
+        awaitText("Connecter un agent")
         rotate()
         gate.complete(Unit)
         awaitText("Révoquer")
-        rule.onNodeWithText("Agents autorisés").assertExists()
+        rule.onNodeWithText("Agents connectés").assertExists()
     }
 
     @Test
@@ -295,11 +300,23 @@ internal class MenusServer : RemoteGateway by unreachable() {
     /** Décision rendue par le serveur, quelle que soit celle demandée ; `null` : réponse perdue. */
     var pairingDecision: String? = "approved"
 
+    /** Réponses à `status` (#335), dans l'ordre ; `null` : réseau coupé. La dernière se répète. */
+    var pairingStatuses: List<String?> = listOf("""{"state":"delivered"}""")
+
+    /** Secondes avant l'échéance de la demande. */
+    var pairingExpiresIn = 180
+
     /** Aucune session sur l'appareil. */
     var pairingSignedOut = false
 
     /** Le service du jumelage ne répond pas. */
     var pairingOffline = false
+
+    /** Refus rendu par le service à une décision ; `null` : aucun. */
+    var pairingError: String? = null
+
+    /** Demandes du jumelage retenues jusqu'à ce que leur porte s'ouvre, par action. */
+    val pairingGates = mutableMapOf<String, CompletableDeferred<Unit>>()
 
     override suspend fun signInWithEmail(email: String) = Unit
 
@@ -322,7 +339,9 @@ internal class MenusServer : RemoteGateway by unreachable() {
                 else -> null
             }
         if (failure != null) throw failure
-        return when (body["action"]?.jsonPrimitive?.content) {
+        val action = body["action"]?.jsonPrimitive?.content
+        pairingGates[action]?.await()
+        return when (action) {
             "claim" -> {
                 buildJsonObject {
                     put("attempt_id", "11111111-1111-4111-8111-111111111111")
@@ -330,12 +349,24 @@ internal class MenusServer : RemoteGateway by unreachable() {
                     put("redirect_host", "claude.ai")
                     put("scope", "email")
                     put("already_consented", false)
+                    put("expires_in", pairingExpiresIn)
                 }
             }
 
+            "status" -> {
+                val answer = pairingStatuses.first()
+                if (pairingStatuses.size > 1) pairingStatuses = pairingStatuses.drop(1)
+                Json.parseToJsonElement(checkNotNull(answer) { "hors ligne" }).jsonObject
+            }
+
+            "release" -> {
+                buildJsonObject { put("ok", true) }
+            }
+
             else -> {
+                val refusal = pairingError
                 val decision = pairingDecision ?: throw IOException("réponse perdue")
-                buildJsonObject { put("state", decision) }
+                buildJsonObject { if (refusal != null) put("error", refusal) else put("state", decision) }
             }
         }
     }

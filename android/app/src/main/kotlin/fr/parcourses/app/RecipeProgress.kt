@@ -3,6 +3,7 @@ package fr.parcourses.app
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuFavorite
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -108,6 +109,7 @@ internal fun List<Int>.toggled(index: Int): List<Int> =
  * donc vidé à la déconnexion avec lui. Rien ne part au serveur.
  * Une coche est écrite à chaque toucher : elle survit à la rotation, à l'arrière-plan et au redémarrage.
  */
+@Suppress("TooManyFunctions") // coches et minuteurs d'un même repas, écrits ensemble
 internal class RecipeProgressStore(
     private val prefs: SharedPreferences,
     private val account: () -> String,
@@ -145,6 +147,7 @@ internal class RecipeProgressStore(
         val next = stored.carriedTo(revision, steps)
         save(if (next.isEmpty) map - entryId else map + (entryId to next))
         cancelTimers(stored, keeping = next)
+        rearm(next)
         return next
     }
 
@@ -215,13 +218,29 @@ internal class RecipeProgressStore(
         if (kept == map) return emptyList()
         save(kept)
         val now = clock.instant()
+        kept.filter { (id, progress) -> progress.revision != map[id]?.revision }.values.forEach(::rearm)
         return map.flatMap { (id, progress) ->
             cancelTimers(progress, keeping = kept[id])
                 .filterValues { it.endsAt > now }
                 .map { (index, timer) ->
-                    RecipeStoppedTimer(timer.id, timer.title, index + 1, removed = id !in keeping)
+                    RecipeStoppedTimer(
+                        timer.id,
+                        timer.title,
+                        index + 1,
+                        removed = id !in keeping,
+                        // Gardée avec les coches : l'origine se retrouve après une relance, la copie déjà partie.
+                        favorite = progress.revision == MenuFavorite.REVISION,
+                    )
                 }
         }
+    }
+
+    /** Recette modifiée : l'alarme et le widget visent la nouvelle révision. */
+    private fun rearm(progress: RecipeProgress) {
+        val now = clock.instant()
+        progress.stepTimers
+            .filterValues { it.endsAt > now }
+            .forEach { (index, timer) -> notifications?.schedule(account(), progress.entryId, index, timer) }
     }
 
     /** Annule les minuteurs absents de [keeping] et les rend. */

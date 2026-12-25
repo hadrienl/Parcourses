@@ -19,7 +19,7 @@ internal fun PairingHost(
     val secret by container.pendingPairing.collectAsState()
     val request = secret ?: return
     val heldFor by container.pairingHeldFor.collectAsState()
-    if (heldFor == accountEmail.orEmpty() || navigation.current is Route.SignIn) return
+    if (heldFor == accountEmail.orEmpty() || navigation.isSigningIn) return
     val state = remember(request, accountEmail) { container.pairingState(request, accountEmail) }
     PairingDialog(
         state,
@@ -31,7 +31,7 @@ internal fun PairingHost(
             },
             switchAccount = {
                 container.holdPairing(accountEmail)
-                navigation.openAccount()
+                navigation.openUserConnection(container)
             },
             close = { container.closePairing() },
         ),

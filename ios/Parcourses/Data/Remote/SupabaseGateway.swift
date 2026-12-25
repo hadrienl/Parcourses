@@ -44,6 +44,8 @@ actor SupabaseGateway: RemoteGateway {
   let reviewSignInURL: URL
   /// Liens construits pour « Copier le lien ».
   let invitationLinks: InvitationLinks
+  /// Compte de la session ouverte suspendu (#336). Posé par un refus de la session, levé par une session ouverte.
+  private var accountSuspended = false
   /// Canal temps réel `user:<uid>` ouvert, `nil` en arrière-plan ou pour un compte anonyme.
   var signalChannel: RealtimeChannelV2?
   /// Tâche qui relaie les événements de ce canal.
@@ -118,7 +120,10 @@ actor SupabaseGateway: RemoteGateway {
       _ = try await self.resolveExistingSession()
       _ = try await self.client.auth.user()
     }
+    accountSuspended = false
   }
+
+  func isAccountSuspended() async -> Bool { accountSuspended }
 
   func sessionAccountId() async throws -> UUID {
     try await mapped { try await self.existingSessionUser() }
@@ -220,12 +225,14 @@ actor SupabaseGateway: RemoteGateway {
       // Réponse 204 sans corps. Idempotente : rejouée après succès, elle ne trouve plus rien et réussit.
       _ = try await rest.rpc("delete_my_account").execute()
     } catch {
+      noteSuspension(error)
       throw Self.classifyForDeletion(error)
     }
   }
 
   func signOutLocally() async throws {
     categoryMap = nil
+    accountSuspended = false
     try await mapped {
       // `LocalDataPurge` a déjà vidé le Keychain : sans session lisible, `signOut` ne contacte pas le serveur.
       // S'il en restait une, le SDK la retire avant d'appeler `logout`, dont l'échec ne change rien.
@@ -264,6 +271,7 @@ actor SupabaseGateway: RemoteGateway {
     } catch let error as AuthError where Self.deletionProofCode(error) != nil {
       return true
     } catch {
+      noteSuspension(error)
       throw Self.classifyForDeletion(error)
     }
   }
@@ -667,6 +675,7 @@ actor SupabaseGateway: RemoteGateway {
       return VerifiedCode(accountId: session.user.id, previousAnonymousToken: left)
     }
     categoryMap = nil
+    accountSuspended = false
     return verified
   }
 
@@ -834,8 +843,21 @@ actor SupabaseGateway: RemoteGateway {
     do {
       return try await operation()
     } catch {
+      noteSuspension(error)
       throw Self.classify(error)
     }
+  }
+
+  /// Seules la session ouverte et sa lecture passent par ici : un code refusé (`mappedAuth`) n'y vient jamais.
+  private func noteSuspension(_ error: any Error) {
+    guard let error = error as? AuthError, Self.isSuspension(error), !accountSuspended else { return }
+    accountSuspended = true
+    Task { @MainActor in NotificationCenter.default.post(name: .accountDidGetSuspended, object: nil) }
+  }
+
+  static func isSuspension(_ error: AuthError) -> Bool {
+    guard case .api(_, .userBanned, _, _) = error else { return false }
+    return true
   }
 
   static func classify(_ error: any Error) -> RemoteError {
@@ -857,7 +879,7 @@ actor SupabaseGateway: RemoteGateway {
     guard case .api(_, let code, _, let response) = error else { return .unauthorized }
     // Côté Auth, 401 et 403 signifient une session refusée, jamais une donnée refusée.
     let status = response.statusCode
-    if status == 401 || status == 403 || code == .userNotFound { return .unauthorized }
+    if status == 401 || status == 403 || code == .userNotFound || code == .userBanned { return .unauthorized }
     return .server(code: String(status))
   }
 
@@ -883,7 +905,7 @@ actor SupabaseGateway: RemoteGateway {
     switch error {
     case let error as AuthError:
       if let code = deletionProofCode(error) { return .accountGone(code: code) }
-      return classify(error)
+      return isSuspension(error) ? .accountSuspended : classify(error)
     case let error as URLError where notSentURLErrors.contains(error.code):
       return .notSent
     default:

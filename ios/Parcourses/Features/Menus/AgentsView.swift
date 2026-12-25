@@ -1,0 +1,500 @@
+import SafariServices
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+/// « Connexion agents » (#158, #336) : connecter un agent (Claude, Grok, ChatGPT, autre), approuver une connexion lancée
+/// sur un autre appareil (#333), puis les agents connectés, révocables. Sans compte, leur liste ne peut pas se lire :
+/// elle est absente. Page de la vue Compte. Android : `AgentsScreen`.
+struct AgentsView: View {
+  let model: MenusModel
+  let prompts: AccountPrompts
+  @Environment(AccountSession.self) private var account: AccountSession?
+  @Environment(PairingCenter.self) private var pairing: PairingCenter?
+  @Environment(RootChrome.self) private var chrome
+  @Environment(\.dynamicTypeSize) private var typeSize
+  /// Agents connectés ; `nil` tant qu'ils n'ont pas été lus.
+  @State private var grants: [[String: Any]]?
+  @State private var grantsFailed = false
+  @State private var isRetrying = false
+  /// Révocation refusée : dite ici, et non dans Menus.
+  @State private var failure: String?
+
+  private var isConnected: Bool { account?.kind == .email && account?.needsSignIn == false }
+
+  var body: some View {
+    List {
+      if let account, account.kind == .email {
+        SessionLostSection(account: account, prompts: prompts)
+      } else {
+        signIn
+      }
+      if model.endpoint != nil {
+        Section("Connecter un agent") {
+          ForEach(AgentClient.allCases) { client in
+            NavigationLink(value: AccountRoute.agentSteps(client)) {
+              VStack(alignment: .leading, spacing: 2) {
+                Text(client.title).foregroundStyle(Kitchen.ink)
+                Text(client.subtitle).font(.subheadline).foregroundStyle(Kitchen.inkMuted)
+              }
+              .padding(.vertical, Space.xs)
+              .touchTarget()
+            }
+            .accessibilityIdentifier(client.testTag)
+          }
+        }.kitchenRow()
+      }
+      Section {
+        NavigationLink(value: AccountRoute.agentCode) {
+          Text("Approuver une connexion").foregroundStyle(Kitchen.ink).padding(.vertical, Space.xs).touchTarget()
+        }
+        .accessibilityIdentifier("agentsApprove")
+      } footer: {
+        Text(AgentsTexts.approveNote)
+          .foregroundStyle(Kitchen.inkMuted)
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityIdentifier("agentsApproveNote")
+      }.kitchenRow()
+      if isConnected { connectedAgents }
+    }
+    .accessibilityIdentifier("agentsContent")
+    .ticketBackground()
+    .navigationTitle("Connexion agents")
+    .navigationBarTitleDisplayMode(.inline)
+    .task { await model.loadEndpoint() }
+    // Relus au retour d'une page, et après une demande affichée par-dessus : elle a pu ajouter un agent.
+    .task(id: isConnected && pairing?.isPresented != true) {
+      if isConnected, pairing?.isPresented != true { await refreshGrants() }
+    }
+  }
+
+  private var signIn: some View {
+    Section {
+      Text(AgentsTexts.needsAccount)
+        .foregroundStyle(Kitchen.ink)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, Space.xs)
+      Button {
+        chrome.signIn = account?.makeLink()
+      } label: {
+        Text("Se connecter").frame(maxWidth: .infinity, alignment: .leading).touchTarget()
+      }
+      .foregroundStyle(Kitchen.accent)
+      .disabled(account?.isSignOutPending == true)
+      .accessibilityIdentifier("agentsSignIn")
+    }.kitchenRow()
+  }
+
+  // MARK: - Agents connectés
+
+  @ViewBuilder private var connectedAgents: some View {
+    if grants != nil || grantsFailed || isRetrying {
+      Section("Agents connectés") {
+        if let failure { note(failure) }
+        if isRetrying {
+          ProgressView("Chargement…").frame(minHeight: TicketMetrics.touchMin)
+        } else if grantsFailed {
+          note(AgentsTexts.unreadable)
+          Button {
+            Task {
+              isRetrying = true
+              await refreshGrants()
+              isRetrying = false
+            }
+          } label: {
+            Text("Réessayer").frame(maxWidth: .infinity, alignment: .leading).touchTarget()
+          }
+          .foregroundStyle(Kitchen.accent)
+          .accessibilityIdentifier("agentsRetry")
+        } else if grants?.isEmpty == true {
+          note("Aucun agent connecté pour l’instant.")
+        }
+        ForEach(Array((grants ?? []).enumerated()), id: \.offset) { _, grant in
+          if let client = grant["client_id"] as? String { row(grant, client: client) }
+        }
+      }.kitchenRow()
+    }
+  }
+
+  private func note(_ text: String) -> some View {
+    Text(text)
+      .foregroundStyle(Kitchen.ink)
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.vertical, Space.xs)
+  }
+
+  /// « Révoquer » passe sous le texte aux tailles d'accessibilité.
+  private func row(_ grant: [String: Any], client: String) -> some View {
+    let name = grant["client_name"] as? String ?? "Agent"
+    let layout =
+      typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Space.s))
+    return layout {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(name).foregroundStyle(Kitchen.ink)
+        if grant["kind"] as? String == "token" {
+          Group {
+            Text("Jeton \(grant["hint"] as? String ?? "")")
+            Text(grant["expired"] as? Bool == true ? "Expiré" : "Expire le \(agentDate(grant["expires_at"]))")
+            Text(
+              grant["last_used_at"] is String
+                ? "Dernière utilisation le \(agentDate(grant["last_used_at"]))" : "Jamais utilisé")
+          }
+          .font(.subheadline)
+          .foregroundStyle(Kitchen.inkMuted)
+        }
+      }
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      Button(role: .destructive) {
+        Task { await revoke(client) }
+      } label: {
+        Text("Révoquer").touchTarget()
+      }
+      // Seul le bouton agit, pas toute la ligne.
+      .buttonStyle(.borderless)
+      .disabled(model.busy)
+      .accessibilityLabel("Révoquer \(name)")
+      .accessibilityIdentifier("agentsRevoke")
+    }
+    .padding(.vertical, Space.xs)
+  }
+
+  private func revoke(_ client: String) async {
+    failure = nil
+    if await model.perform("agent_revoke", ["client_id": client]) != nil {
+      grants?.removeAll { $0["client_id"] as? String == client }
+      await refreshGrants()
+    } else {
+      failure = model.error
+      model.error = nil
+      if let failure { AccessibilityNotification.Announcement(failure).post() }
+    }
+  }
+
+  private func refreshGrants() async {
+    let rows = await model.loadGrants()
+    // Page quittée pendant la lecture : ce n'est pas un échec.
+    guard !Task.isCancelled else { return }
+    grantsFailed = rows == nil
+    guard let rows else {
+      grants = nil
+      AccessibilityNotification.Announcement(AgentsTexts.unreadable).post()
+      return
+    }
+    var seen = Set<String>()
+    grants = rows.filter { row in
+      guard let id = row["client_id"] as? String else { return false }
+      return seen.insert(id).inserted
+    }
+  }
+}
+
+/// Textes de « Connexion agents », les mêmes que sur Android.
+nonisolated enum AgentsTexts {
+  /// À quoi sert « Approuver une connexion » (#333).
+  static let approveNote =
+    "Vous connectez un agent sur un autre appareil ? Saisissez ici le code affiché sur sa page de connexion."
+  static let needsAccount = "Connectez-vous avec votre compte e-mail pour autoriser un agent."
+  static let unreadable = "Impossible de lire les agents connectés. Vérifiez la connexion."
+}
+
+/// Marche à suivre pour un agent : lien ou adresse, avec de quoi les copier ou les envoyer.
+struct AgentConnectDetail: View {
+  let client: AgentClient
+  let endpoint: String
+  let model: MenusModel
+  @State private var showsClaudeBrowser = false
+  /// Confirmation affichée sous le bouton de copie (et annoncée à VoiceOver).
+  @State private var copied: String?
+
+  var body: some View {
+    List {
+      Group {
+        switch client {
+        case .claude: claude
+        case .grok: grok
+        case .chatgpt: chatGPT
+        case .other: other
+        }
+      }
+      .listRowBackground(Kitchen.card)
+    }
+    .ticketBackground()
+    .navigationTitle(client.title)
+    .navigationBarTitleDisplayMode(.inline)
+  }
+
+  @ViewBuilder private var claude: some View {
+    Section {
+      Text(
+        "Ouvre claude.ai avec Parcourses déjà rempli. Confirmez « Ajouter », puis « Connecter » et choisissez vos calendriers."
+      )
+    }
+    if let url = AgentConnection.claudeURL(endpoint: endpoint) {
+      Section {
+        Button("Ajouter à Claude") { showsClaudeBrowser = true }.bold().accessibilityIdentifier("agentsClaudeOpen")
+          .sheet(isPresented: $showsClaudeBrowser) {
+            AgentBrowserSheet(url: AgentBrowserSheet.address(url), menus: model)
+          }
+        ShareLink("Envoyer le lien vers mon ordinateur", item: url)
+        tokenLink("Utiliser un jeton à la place")
+      } footer: {
+        Text(
+          "Claude Team ou Enterprise : demandez à un propriétaire de l’organisation d’ajouter le connecteur, puis connectez-vous."
+        )
+      }
+    }
+  }
+
+  @ViewBuilder private var grok: some View {
+    Section {
+      Text(
+        "Sur grok.com/connectors : « New Connector », puis « Custom ». Collez l’adresse ci-dessous, puis connectez-vous à Parcourses et choisissez vos calendriers."
+      )
+    }
+    address
+    Section {
+      Text("Grok Business ou Enterprise : un administrateur de l’équipe doit d’abord ajouter le connecteur.")
+        .font(.subheadline).foregroundStyle(.secondary)
+    }
+  }
+
+  @ViewBuilder private var chatGPT: some View {
+    Section {
+      Text(
+        "Sur chatgpt.com, avec ChatGPT Business, Enterprise ou Edu : Plugins, « + », puis « Add custom MCP server ». Collez l’adresse ci-dessous et choisissez l’authentification OAuth."
+      )
+    }
+    address
+    Section {
+      Text(
+        "ChatGPT Business : seuls les administrateurs ajoutent le serveur, puis le partagent aux membres. ChatGPT Pro : lecture seule, l’agent pourra consulter les menus sans les modifier. ChatGPT Free, Go et Plus ne permettent pas encore d’ajouter Parcourses."
+      ).font(.subheadline).foregroundStyle(.secondary)
+    }
+  }
+
+  @ViewBuilder private var other: some View {
+    Section {
+      Text("Ajoutez cette adresse comme serveur MCP distant, avec une connexion OAuth.")
+    }
+    address
+    Section { tokenLink("Créer un jeton") }
+  }
+
+  private func tokenLink(_ label: String) -> some View {
+    NavigationLink(label, value: AccountRoute.agentToken(client))
+      .accessibilityIdentifier("agentsCreateToken")
+  }
+
+  @ViewBuilder private var address: some View {
+    Section("Adresse MCP") {
+      Text(endpoint).font(.callout.monospaced()).textSelection(.enabled).accessibilityIdentifier("menusAgentsEndpoint")
+      copyButton("Copier l’adresse", endpoint, done: "Adresse copiée", id: "agentsEndpointCopy")
+      ShareLink("Partager l’adresse", item: endpoint)
+    }
+  }
+
+  /// Copie dans le presse-papiers universel, pour coller sur l'ordinateur : ni lien ni adresse ne portent de secret.
+  @ViewBuilder private func copyButton(_ title: String, _ text: String, done: String, id: String) -> some View {
+    Button(title) {
+      UIPasteboard.general.string = text
+      copied = done
+      AccessibilityNotification.Announcement(done).post()
+    }
+    .accessibilityIdentifier(id)
+    if copied == done {
+      Label(done, systemImage: "checkmark").foregroundStyle(.secondary).accessibilityIdentifier("agentsCopied")
+    }
+  }
+}
+
+/// Navigateur intégré, avec l'approbation de la connexion par-dessus (#335) : la page de l'agent reste ouverte dessous,
+/// vient chercher son retour et termine seule. Ne dépend pas de l'écran qui l'ouvre.
+struct AgentBrowserSheet: View {
+  let url: URL
+  let menus: MenusModel
+  @Environment(PairingCenter.self) private var pairing: PairingCenter?
+
+  var body: some View {
+    AgentBrowser(url: url).ignoresSafeArea()
+      .onAppear { pairing?.browserOpened() }
+      .onDisappear { pairing?.browserClosed() }
+      .sheet(isPresented: isPairing) {
+        if let pairing, let secret = pairing.secret {
+          PairingSheet(secret: secret, menus: menus, switchAccount: nil, close: { pairing.clear() })
+            .onAppear { pairing.shownOverBrowser() }
+        }
+      }
+  }
+
+  private var isPairing: Binding<Bool> {
+    Binding(
+      get: { pairing?.isPresented == true && pairing?.isBrowserOpen == true },
+      set: { if !$0, pairing?.isPresented == true { pairing?.clear() } })
+  }
+
+  /// Tests UI : page locale à la place de claude.ai (Debug seulement).
+  static func address(_ url: URL) -> URL {
+    #if DEBUG
+      if let page = ProcessInfo.processInfo.environment["PARCOURSES_TEST_AGENT_PAGE"].flatMap(URL.init) { return page }
+    #endif
+    return url
+  }
+}
+
+/// Garde le lien de configuration dans le navigateur, même si Claude est installé.
+private struct AgentBrowser: UIViewControllerRepresentable {
+  let url: URL
+
+  func makeUIViewController(context: Context) -> SFSafariViewController {
+    SFSafariViewController(url: url)
+  }
+
+  func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
+}
+
+private func agentDate(_ value: Any?) -> String {
+  guard let value = value as? String else { return "—" }
+  let calendarDate = MenusModel.date(String(value.prefix(10)))
+  return calendarDate.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR")))
+}
+
+/// Le secret reste uniquement dans l'état de cette page, détruit en revenant en arrière. Un passage par un autre onglet
+/// le garde : il n'est montré qu'une fois.
+struct AgentTokenDetail: View {
+  let client: AgentClient
+  let endpoint: String
+  let model: MenusModel
+  @State private var name: String
+  @State private var days = 90
+  @State private var rights: [UUID: Bool]
+  @State private var token: String?
+  @State private var message: String?
+  @State private var copiedLabel: String?
+  @State private var completed = false
+  @State private var creating = false
+
+  init(client: AgentClient, endpoint: String, model: MenusModel) {
+    self.client = client
+    self.endpoint = endpoint
+    self.model = model
+    _name = State(initialValue: client.title)
+    let calendars = model.snapshot.calendars
+    _rights = State(initialValue: calendars.count == 1 ? [calendars[0].id: false] : [:])
+  }
+
+  var body: some View {
+    Form {
+      if let token {
+        Section("Jeton créé") {
+          Text(
+            "Ce jeton donne accès à vos menus comme vous l’avez choisi. Ne le partagez pas ; il ne sera plus affiché.")
+          secret(token, label: "Copier le jeton")
+        }
+        Section("Adresse MCP") {
+          Text(endpoint).textSelection(.enabled)
+          ShareLink("Partager l’adresse", item: endpoint)
+          if client == .claude {
+            Text("Dans Claude, choisissez « API key », collez le jeton et sélectionnez « Authorization: Bearer ».")
+            if let url = AgentConnection.claudeURL(endpoint: endpoint) {
+              ShareLink("Envoyer le lien vers mon ordinateur", item: url)
+            }
+          } else {
+            secret("Authorization: Bearer " + token, label: "Copier l’en-tête")
+          }
+        }
+      } else if !completed {
+        Section("Nom") { TextField("Nom du jeton", text: $name).accessibilityIdentifier("agentsTokenName") }
+        if client == .claude {
+          Section {
+            Text("Déconseillé sur Claude Team ou Enterprise : la clé serait partagée par toute l’organisation.")
+          }
+        }
+        Section {
+          if model.snapshot.calendars.isEmpty { Text("Créez d’abord un calendrier.") }
+          ForEach(model.snapshot.calendars) { calendar in
+            Toggle(
+              calendar.name,
+              isOn: Binding(
+                get: { rights[calendar.id] != nil },
+                set: {
+                  rights[calendar.id] = $0 ? false : nil
+                }))
+            if rights[calendar.id] != nil, calendar.role == "owner" || calendar.role == "editor" {
+              Toggle(
+                "Autoriser l’écriture",
+                isOn: Binding(
+                  get: { rights[calendar.id] == true },
+                  set: {
+                    rights[calendar.id] = $0
+                  }))
+            }
+          }
+        } header: {
+          Text("Calendriers")
+        } footer: {
+          Text(AgentFavoritesText.note).accessibilityIdentifier("agentsFavoritesNote")
+        }
+        Section("Durée") {
+          Picker("Expiration", selection: $days) {
+            Text("30 jours").tag(30)
+            Text("90 jours").tag(90)
+            Text("1 an").tag(365)
+          }
+          .accessibilityIdentifier("agentsTokenDuration")
+        }
+        Section {
+          Button("Créer le jeton") { Task { await create() } }
+            .disabled(
+              model.busy || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 60
+                || rights.isEmpty
+            )
+            .accessibilityIdentifier("agentsTokenSubmit")
+        }
+      }
+      if let message { Section { Text(message).foregroundStyle(.secondary) } }
+    }
+    .ticketBackground()
+    .navigationTitle(completed ? "Jeton créé" : "Créer un jeton")
+    .navigationBarTitleDisplayMode(.inline)
+    // Le jeton n'est montré qu'une fois : une notification touchée (#235) attend que la page soit quittée.
+    .holdsSheet(when: creating || token != nil)
+  }
+
+  private func create() async {
+    message = nil
+    creating = true
+    defer { creating = false }
+    let calendars = rights.map { ["id": $0.key.uuidString, "writable": $0.value] as [String: Any] }
+    guard let result = await model.perform("token_create", ["name": name, "days": days, "calendars": calendars])
+    else {
+      message = "Impossible de créer le jeton. Vérifiez la connexion et les droits, puis réessayez."
+      return
+    }
+    completed = true
+    token = result["token"] as? String
+    if token == nil { message = "Le jeton a été créé mais n’a pas pu s’afficher : révoquez-le et recommencez." }
+  }
+
+  private func secret(_ text: String, label: String) -> some View {
+    VStack(alignment: .leading) {
+      Text(text).font(.callout.monospaced()).privacySensitive()
+      Button(label) {
+        UIPasteboard.general.setItems(
+          [[UTType.plainText.identifier: text]], options: [.expirationDate: Date().addingTimeInterval(600)])
+        copiedLabel = label
+        AccessibilityNotification.Announcement("Copié pour 10 minutes").post()
+      }
+      ShareLink("Partager", item: text)
+      if copiedLabel == label { Text("Copié pour 10 minutes").font(.caption) }
+    }
+    .buttonStyle(.borderless)
+  }
+}
+
+/// Lecture des favoris par tout agent connecté (#320) : annoncée à la création d'un jeton et à l'approbation d'une
+/// connexion, sans choix à part.
+enum AgentFavoritesText {
+  static let note = "Dans tous les cas, l’agent pourra lire toutes vos recettes favorites, sans les modifier."
+}

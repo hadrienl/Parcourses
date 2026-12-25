@@ -118,6 +118,20 @@ struct AppNavigationTests {
     #expect(navigation.lists == [.list(list)])
   }
 
+  /// Page de Compte ouverte d'ailleurs (#336) : elle remplace celle qui l'était, et une opération de compte la garde.
+  @Test func anAccountPageOpensFromElsewhere() {
+    let navigation = AppNavigation()
+    navigation.select(.menus)
+    navigation.openAccount(.agents)
+    #expect(navigation.tab == .account)
+    #expect(navigation.account == [.agents])
+    navigation.openAccount(.userConnection)
+    #expect(navigation.account == [.userConnection])
+    navigation.blocksTabChanges = true
+    navigation.openAccount(.agents)
+    #expect(navigation.account == [.userConnection])
+  }
+
   @Test func remapFollowsTheListIdentifier() {
     let navigation = AppNavigation()
     let old = UUID()

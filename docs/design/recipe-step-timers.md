@@ -17,7 +17,7 @@ Une nouvelle coche lance au plus un minuteur pour l’étape. Une coche déjà p
 Toute modification du repas par un membre ou un agent (parts, date, recette) change sa révision. Les coches sont alors effacées (#184), avec une exception pour les minuteurs.
 
 - Le minuteur d’une étape qui garde sa place et son texte continue, avec la coche de cette étape, la même échéance et la même alerte. Changer les parts ou la date ne l’interrompt donc pas.
-- Si le texte de l’étape a changé, si elle a changé de place ou si le plat n’est plus au menu, le minuteur s’arrête et son alerte est annulée. « Minuteur arrêté » s’affiche par-dessus l’écran ouvert, avec la recette, le numéro de l’étape et la raison, jusqu’à « OK ». Un minuteur déjà terminé est retiré sans message.
+- Si le texte de l’étape a changé, si elle a changé de place, si le plat n’est plus au menu ou si la recette, ouverte depuis les favoris, n’y est plus (#325), le minuteur s’arrête et son alerte est annulée. « Minuteur arrêté » s’affiche par-dessus l’écran ouvert, avec la recette, le numéro de l’étape et la raison, jusqu’à « OK ». Un minuteur déjà terminé est retiré sans message.
 - La comparaison porte sur le texte enregistré au lancement. Elle a lieu à la réception du calendrier, donc quand l’app est ouverte : une modification faite pendant que l’app est fermée n’arrête l’alerte qu’au retour dans l’app.
 
 ## État local et affichage
@@ -42,10 +42,11 @@ Une autorisation accordée après un refus, au retour dans la recette ouverte, p
 
 Le minuteur reprend l’écran de demande d’autorisation de #225, avec sa propre question et sa propre clé (`timerPermissionAsked`) : « Pas maintenant » pour le rappel de la veille ne le rend pas muet. Il dispose de son propre canal. Un `PendingIntent` par UUID réveille le récepteur, qui vérifie que l’échéance existe toujours, correspond à l’UUID reçu et est atteinte avant de publier. La décoche et la remise à zéro annulent le `PendingIntent` et retirent la notification du même UUID.
 
-- Avec l’accès aux alarmes exactes, l’app utilise `setExactAndAllowWhileIdle`. Sur Android 12 et ultérieur, l’accès spécial `SCHEDULE_EXACT_ALARM` peut manquer. Android 14 et ultérieur le refusent par défaut pour la plupart des nouvelles installations concernées.
-- Sans cet accès, `setAndAllowWhileIdle` peut livrer en retard. La recette affiche le retard possible et ouvre les réglages système des alarmes. Le décompte à l’écran reste calculé à partir de l’échéance.
-- Même les alarmes exactes de ce type peuvent être regroupées, retardées ou réordonnées. Android indique un intervalle d’environ une minute entre réveils en usage normal, potentiellement bien plus long en veille prolongée. Deux échéances proches restent indépendantes dans l’app. Leur ordre et leur ponctualité de livraison restent soumis au système.
-- Les échéances futures sont reprogrammées au démarrage de l’app, après redémarrage de l’appareil, mise à jour de l’app ou nouvel octroi de l’accès exact. Android annule les alarmes exactes lors d’une révocation. L’app doit être relancée pour reprogrammer les échéances futures en mode différable. Une échéance passée pendant l’arrêt reste « Terminé » à la reprise.
+Depuis #308, la fin sonne comme une vraie alarme : voir `308-alarme-minuteurs.md`. En résumé :
+
+- Avec l’accès aux alarmes exactes, l’app utilise `setAlarmClock`, que le système ne retarde pas, puis un service au premier plan fait sonner. Sur Android 12 et ultérieur, l’accès spécial `SCHEDULE_EXACT_ALARM` peut manquer. Android 14 et ultérieur le refusent par défaut pour la plupart des nouvelles installations concernées.
+- Sans cet accès, `setAndAllowWhileIdle` peut livrer en retard, et une simple notification signale la fin. La recette le dit et ouvre les réglages système des alarmes. Le décompte à l’écran reste calculé à partir de l’échéance.
+- Les échéances futures sont reprogrammées au démarrage de l’app, après redémarrage de l’appareil, mise à jour de l’app ou nouvel octroi de l’accès exact. Android annule les alarmes exactes lors d’une révocation. L’app doit être relancée pour reprogrammer les échéances futures en mode différable. Une échéance passée téléphone éteint depuis moins d’une heure est signalée au redémarrage, sans sonner : « Terminé à … ».
 
 ## Vérification d’intégration
 

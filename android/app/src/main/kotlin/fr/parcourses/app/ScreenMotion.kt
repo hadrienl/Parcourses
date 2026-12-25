@@ -36,18 +36,24 @@ internal val NavKey.coversTabs: Boolean
     get() =
         when (this) {
             is Route.ShareList, is Route.StorePicker, is Route.Shopping, is Route.ShoppingSummary -> true
-            is Route.SignIn, is Route.Invitation, Route.Account, Route.About -> true
+            is Route.SignIn, is Route.Invitation, Route.Account -> true
+            else -> isAccountPage
+        }
+
+/** Pages ouvertes depuis la vue Compte, poussées dans la même pile. */
+private val NavKey.isAccountPage: Boolean
+    get() =
+        when (this) {
+            is Route.UserConnection, Route.Agents, is Route.AgentSteps, is Route.AgentToken, Route.AgentCode -> true
+            Route.RecipeTimers, Route.About -> true
             else -> false
         }
 
 internal val NavKey.motion: ScreenMotion
     get() =
         when {
-            // Ouvert depuis la vue Compte, dans la même pile.
-            this == Route.About -> ScreenMotion.Push
-
+            isAccountPage -> ScreenMotion.Push
             coversTabs -> ScreenMotion.Cover
-
             else -> ScreenMotion.Push
         }
 

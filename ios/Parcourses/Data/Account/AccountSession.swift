@@ -69,6 +69,8 @@ final class AccountSession {
   private(set) var displayName: String?
   /// Compte e-mail sans session sur l'appareil : bandeau « Reconnectez-vous pour synchroniser ».
   private(set) var needsSignIn = false
+  /// Session refusée parce que le compte est suspendu (`needsSignIn` aussi) : se reconnecter échouerait (#336).
+  private(set) var isSuspended = false
   /// Déconnexion en cours : voile non annulable.
   private(set) var isSigningOut = false
   /// La purge de la déconnexion a échoué : le drapeau reste, « Réessayer » la relance.
@@ -138,7 +140,9 @@ final class AccountSession {
     kind = kinds.kind
     do {
       // Session absente : seul un compte e-mail attend une reconnexion (vecteur `009`).
-      needsSignIn = try await gateway.localSessionAccountId() == nil && kind == .email
+      let hasSession = try await gateway.localSessionAccountId() != nil
+      isSuspended = await gateway.isAccountSuspended() && kind == .email
+      needsSignIn = (kind == .email && !hasSession) || isSuspended
     } catch {
       // Keychain verrouillé : la session existe peut-être, rien ne change.
     }
@@ -148,14 +152,32 @@ final class AccountSession {
     }
   }
 
+  /// Le serveur ne peut pas supprimer le compte d'ici (#336) : suspendu, ou sans session enregistrée. Un refus passager,
+  /// session présente, garde la suppression ordinaire ; un Keychain illisible aussi.
+  func deletesDeviceOnly() async -> Bool {
+    guard let gateway, kind == .email else { return false }
+    if isSuspended { return true }
+    do {
+      return try await gateway.localSessionAccountId() == nil
+    } catch {
+      return false
+    }
+  }
+
   /// Nouveau déroulé de connexion, pour la feuille « Se connecter ». Aucun tant qu'une déconnexion attend sa purge.
   func makeLink() -> AccountLink? {
-    guard let gateway, !isSignOutPending else { return nil }
+    isSignOutPending ? nil : makeFormLink()
+  }
+
+  /// Formulaire de Connexion utilisateur (#336) : affiché même quand une déconnexion attend sa purge, mais désactivé.
+  func makeFormLink() -> AccountLink? {
+    guard let gateway else { return nil }
     var link = dependencies.link
     let base = link.sessionDidChange
     link.sessionDidChange = { [weak self] in
       base()
       self?.needsSignIn = false
+      self?.isSuspended = false
       self?.kind = .email
     }
     link.pendingChanges = dependencies.pendingChanges
@@ -256,7 +278,7 @@ final class AccountSession {
   /// Seuil atteint (#129) : message d'aide et « Nous écrire ».
   var needsPurgeHelp: Bool { purgeFailureCount >= Self.purgeFailureThreshold }
 
-  /// Bandeau « Changement de compte inachevé » de l'écran Compte (#129) : drapeau `account.switch` posé et seuil atteint.
+  /// Bandeau « Changement de compte inachevé » de la vue Compte (#129) : drapeau `account.switch` posé et seuil atteint.
   /// Le drapeau effacé remet le compteur à 0 : le bandeau suit le compteur, observé.
   var isSwitchBlocked: Bool { needsPurgeHelp && hasPendingSwitch }
 
@@ -381,6 +403,7 @@ final class AccountSession {
     email = nil
     displayName = nil
     needsSignIn = false
+    isSuspended = false
     return true
   }
 
@@ -410,10 +433,11 @@ final class AccountSession {
     email = nil
     displayName = nil
     needsSignIn = false
+    isSuspended = false
     host?.restart()
   }
 
-  /// « Continuer sans compte » (compte e-mail sans session) : l'appareil est purgé (#68), puis un compte anonyme vide
+  /// « Continuer sans compte » (compte e-mail sans session, ou suspendu) : l'appareil est purgé (#68), puis un compte anonyme vide
   /// naît et l'app repart (README des vecteurs).
   func continueWithoutAccount() async {
     guard let gateway, needsSignIn, !isSigningOut else { return }
@@ -425,6 +449,8 @@ final class AccountSession {
       self.markSignOutPending()
       self.host?.endShopping()
       await self.host?.stopSync()
+      // Compte suspendu : sa session est encore sur l'appareil.
+      if self.isSuspended { await self.forgetSession(gateway) }
       await self.finishSignOut(gateway)
     }
   }

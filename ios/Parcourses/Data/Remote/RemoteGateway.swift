@@ -31,6 +31,8 @@ nonisolated enum RemoteError: Error, Sendable, Equatable {
   case accountGone(code: String)
   /// Suppression du compte seulement : la requête n'a pas quitté l'appareil (pas de réseau, hôte introuvable).
   case notSent
+  /// Suppression du compte seulement : le compte existe, mais il est suspendu (`user_banned`, #336).
+  case accountSuspended
 
   /// PostgREST ne trouve pas la fonction appelée : serveur en retard d'une migration. Reste `rejected`, la file
   /// n'en dépend pas ; seule la résolution des produits la réessaie plus tôt (`SyncRetryPolicy.resolutionDelay`).
@@ -40,7 +42,7 @@ nonisolated enum RemoteError: Error, Sendable, Equatable {
   var isRetryable: Bool {
     switch self {
     case .network, .unauthorized, .dependencyMissing, .server, .unexpected, .accountChanged, .unknownCategory,
-      .keychainLocked, .accountGone, .notSent:
+      .keychainLocked, .accountGone, .notSent, .accountSuspended:
       true
     case .forbidden, .constraint, .rejected:
       false
@@ -143,6 +145,9 @@ nonisolated struct VerifiedCode: Sendable, Equatable {
 /// Refus de GoTrue sur une demande de code ou sa vérification : statut HTTP et `error_code`, tels que les vecteurs
 /// `010` les décrivent. Le réseau reste `RemoteError.network`.
 nonisolated struct AuthRequestError: Error, Sendable, Equatable {
+  /// Compte suspendu : 400 au rafraîchissement, 403 à la vérification d'un code ou sur `/user` (#336).
+  static let bannedCode = "user_banned"
+
   let status: Int
   let code: String?
 }
@@ -191,6 +196,10 @@ nonisolated protocol RemoteGateway: AttestationGateway {
   /// `user_not_found`, `refresh_token_not_found` ou `session_not_found` ; `false` si le compte répond. Tout le reste
   /// lève : le doute demeure. Sans comparaison au dernier compte connu.
   func confirmAccountDeleted() async throws -> Bool
+  /// Compte de la session ouverte suspendu (`user_banned`, #336) : se reconnecter échouerait. Un code refusé parle de
+  /// l'adresse saisie, peut-être celle d'un autre compte : il n'y change rien. En mémoire seulement. Chaque passage à
+  /// vrai publie `.accountDidGetSuspended`.
+  func isAccountSuspended() async -> Bool
 
   func saveList(_ list: ListUpsert) async throws
   func deleteList(id: UUID) async throws
@@ -323,7 +332,13 @@ nonisolated protocol RealtimeTransport: Sendable {
   func closeUserSignals() async
 }
 
+extension Notification.Name {
+  /// Le serveur vient de refuser la session d'un compte suspendu (#336) : l'état du compte est à relire.
+  static let accountDidGetSuspended = Notification.Name("app.parcourses.accountDidGetSuspended")
+}
+
 nonisolated extension RemoteGateway {
+  func isAccountSuspended() async -> Bool { false }
   func menuImageData(path: String, account: UUID) async throws -> Data { throw RemoteError.unexpected }
   func menusEndpoint() async -> URL? { nil }
   func menusRequest(action: String, arguments: Data) async throws -> Data { throw RemoteError.unexpected }

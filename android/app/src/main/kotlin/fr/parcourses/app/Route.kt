@@ -23,9 +23,42 @@ sealed interface Route : NavKey {
     @Serializable
     data object About : Route
 
-    /** Vue Compte, ouverte par la pastille (#233) : le compte e-mail (#108) ou la connexion, puis « À propos ». */
+    /** Vue Compte, ouverte par la pastille (#233) : quatre lignes, une page chacune (#336). */
     @Serializable
     data object Account : Route
+
+    /**
+     * « Connexion utilisateur » : le compte e-mail ou le formulaire de connexion, et « Vos données ». [context] :
+     * raison de la connexion en cours, changée sur place si un lien d'invitation arrive pendant la saisie.
+     */
+    @Serializable
+    data class UserConnection(
+        val context: SignInContext = SignInContext.SignIn,
+    ) : Route
+
+    /** « Connexion agents » (#158, #336). */
+    @Serializable
+    data object Agents : Route
+
+    /** Marche à suivre pour connecter [client]. */
+    @Serializable
+    data class AgentSteps(
+        val client: AgentClient,
+    ) : Route
+
+    /** Création d'un jeton pour [client]. Le jeton n'est pas dans la route, qui est écrite sur le disque. */
+    @Serializable
+    data class AgentToken(
+        val client: AgentClient,
+    ) : Route
+
+    /** « Saisir un code » : approuver une connexion lancée sur un autre appareil. */
+    @Serializable
+    data object AgentCode : Route
+
+    /** « Minuteries » : sonnerie, alarme en plein écran, rappel après une recette. */
+    @Serializable
+    data object RecipeTimers : Route
 
     /** « Se connecter » (#87) : lier une adresse, ou se reconnecter à un compte e-mail. [context] : pourquoi. */
     @Serializable
@@ -132,6 +165,12 @@ internal val routeConfiguration =
                     subclass(Route.Lists::class)
                     subclass(Route.About::class)
                     subclass(Route.Account::class)
+                    subclass(Route.UserConnection::class)
+                    subclass(Route.Agents::class)
+                    subclass(Route.AgentSteps::class)
+                    subclass(Route.AgentToken::class)
+                    subclass(Route.AgentCode::class)
+                    subclass(Route.RecipeTimers::class)
                     subclass(Route.SignIn::class)
                     subclass(Route.ListDetail::class)
                     subclass(Route.StorePicker::class)

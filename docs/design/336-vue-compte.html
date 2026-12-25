@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#336 · Vue Compte réorganisée</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--page:#eee7dd;--page-ink:#2a1f17;--page-muted:#5d4c3f;--line:#cdbfae}
+body{margin:0;background:var(--page);color:var(--page-ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header,section{max-width:1680px;margin:0 auto;padding:0 32px}
+header{padding-top:40px}
+h1,h2{font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,Roboto,sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+h1{font-size:clamp(28px,4vw,42px);margin:0 0 12px}
+section{padding-top:48px}
+section>h2{font-size:26px;margin:0 0 6px}
+p{max-width:76ch;margin:0 0 12px}
+.lead{color:var(--page-muted)}
+.controls{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0 0}
+.controls button{font:inherit;font-weight:600;min-height:44px;padding:8px 18px;border-radius:22px;border:1px solid #8f7b69;background:#fffdf8;color:#2a1f17;cursor:pointer}
+.controls button[aria-pressed=true]{background:#2a1f17;color:#fffdf8;border-color:#2a1f17}
+button:focus-visible,a:focus-visible,.tw:focus-visible{outline:3px solid #b93a12;outline-offset:3px}
+.phones{display:flex;flex-wrap:wrap;gap:32px 28px;align-items:flex-start;margin-top:20px}
+figure{margin:0;width:375px;max-width:100%}
+figcaption{margin:0 4px 10px;font-size:14px;line-height:1.4;color:var(--page-muted)}
+figcaption b{display:block;color:var(--page-ink);font-size:15px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;max-width:1100px;margin-top:16px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--line)}
+footer{height:64px}
+
+/* Écran : jetons de KitchenTokens.swift / Kitchen.kt */
+.ph{--canvas:#fbf3e6;--card:#fffdf8;--ink:#2a1f17;--muted:#6b5849;--accent:#b93a12;--on-accent:#fff;--herb:#2f6b3a;--ac:#fbdccb;--on-ac:#6e1f05;--saf:#fce6b4;--on-saf:#6a4300;--outline:#8f7b69;--divider:#eadfcf;--red:#d70015;
+  position:relative;overflow:hidden;background:var(--canvas);color:var(--ink);border:1px solid var(--outline);border-radius:38px;min-height:720px;display:flex;flex-direction:column;overflow-wrap:anywhere;hyphens:manual}
+.ph.dark{--canvas:#1b1512;--card:#271f1a;--ink:#f7ede2;--muted:#c9b7a6;--accent:#ff9468;--on-accent:#3a1203;--herb:#93d3a0;--ac:#5a2814;--on-ac:#ffdccb;--saf:#4a3612;--on-saf:#fce2a8;--outline:#9c8a7a;--divider:#3a2f28;--red:#ff6961}
+.ios{font:17px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+.android{font:16px/1.4 Roboto,"Noto Sans",system-ui,sans-serif;border-radius:28px}
+.ios.xl{font-size:53px;line-height:1.18}
+.android.xl{font-size:32px;line-height:1.3}
+.xl{hyphens:auto}
+.status{display:flex;justify-content:space-between;padding:14px 28px 4px;font-size:15px;font-weight:600;line-height:1.3}
+.android .status{font-size:13px;font-weight:500;padding:12px 22px 4px}
+.nav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;min-height:52px;padding:0 12px;font-size:17px;line-height:1.2;font-weight:650;text-align:center}
+.nav .back{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+.ios .nav .back{background:var(--card);border:1px solid var(--divider)}
+.nav svg{width:22px;height:22px}
+.android .nav{grid-template-columns:48px 1fr;text-align:left;font-size:22px;font-weight:800;min-height:64px;padding:0 8px;gap:4px}
+.android.xl .nav{font-size:32px}
+.body{padding:12px 16px 28px;flex:1;display:flex;flex-direction:column;gap:20px}
+.android .body{gap:16px}
+.g{min-width:0}
+.hd{margin:0 16px 8px;color:var(--muted);font-size:.88em;font-weight:600;line-height:1.25}
+.android .hd{margin:0 8px 8px;font-size:.78em;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.ft{margin:8px 16px 0;color:var(--muted);font-size:.8em;line-height:1.35}
+.android .ft{margin:8px 8px 0}
+.xl .hd,.xl .ft{font-size:.83em;margin-left:4px;margin-right:4px}
+.c{background:var(--card);border-radius:20px;overflow:hidden}
+.r{display:flex;align-items:center;gap:12px;min-height:52px;padding:9px 16px;position:relative}
+.android .r{min-height:56px}
+.ios .r+.r:before{content:"";position:absolute;top:0;left:16px;right:16px;border-top:1px solid var(--divider)}
+.r>.t{flex:1;min-width:0}
+.r small,.sub{display:block;font-size:.83em;color:var(--muted);line-height:1.35}
+.r svg{flex:none;width:24px;height:24px}
+.ic{color:var(--accent)}
+.chev{color:var(--muted)}
+.r svg.chev{width:16px;height:16px}
+.act{color:var(--accent)}
+.red,.red .ic{color:var(--red)}
+.off{opacity:.38}
+.p{padding:10px 16px}
+.p p,.p+.p{margin:0}
+.b{font-weight:650}
+.mail{word-break:break-all}
+.mono{font-family:ui-monospace,"SF Mono","Roboto Mono",monospace;font-size:.92em}
+.xl .deco{display:none}
+.xl .r{padding-top:14px;padding-bottom:14px}
+.xl .stack{flex-direction:column;align-items:flex-start;gap:10px}
+.xl .stack>.t{flex:none;width:100%}
+.sw{flex:none;width:52px;height:31px;border-radius:16px;background:var(--outline);position:relative}
+.sw:after{content:"";position:absolute;width:27px;height:27px;border-radius:50%;background:#fff;top:2px;left:2px}
+.sw.on{background:var(--accent)}
+.sw.on:after{left:23px;background:var(--on-accent)}
+.rev{flex:none;min-height:44px;display:inline-flex;align-items:center;color:var(--red);font-weight:600}
+.tag{display:inline-block;margin:2px 0 4px;padding:2px 10px;border-radius:12px;background:#fce6b4;color:#6a4300;font-size:13px;font-weight:700}
+.choices{max-width:76ch;margin:16px 0 0;padding-left:22px}
+.choices li{margin-bottom:8px}
+.form{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.form p{margin:0}
+.form .field{margin:4px 0 0;background:var(--card);letter-spacing:0}
+.form .field{hyphens:none;word-break:break-all}
+.form small{display:block;font-size:.83em;color:var(--muted);line-height:1.35}
+.link{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.btn{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:8px 18px;border-radius:28px;background:var(--accent);color:var(--on-accent);font-weight:700}
+.btn.tonal{background:var(--ac);color:var(--on-ac)}
+.btn.line{background:none;color:var(--ink);border:1px solid var(--outline)}
+.ban{background:var(--saf);color:var(--on-saf);border-radius:20px;padding:14px 16px;display:grid;gap:12px}
+.ban h4{margin:0 0 4px;font-size:1em;font-weight:700;display:flex;gap:8px;align-items:center}
+.ban h4 svg{flex:none;width:22px;height:22px}
+.ban p{margin:0}
+.ban .btn.line{color:var(--on-saf);border-color:currentColor}
+.field{border:1px solid var(--outline);border-radius:14px;padding:12px 14px;margin:16px 16px 6px;min-height:48px;letter-spacing:.08em}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);margin:0 14px 16px;padding:7px 4px;border-radius:32px;background:var(--card);border:1px solid var(--divider);font-size:10px;line-height:1.3;font-weight:600;text-align:center}
+.tabs span{display:grid;justify-items:center;gap:2px;overflow-wrap:normal;hyphens:none}
+.tabs svg{width:24px;height:24px}
+.tabs .on{color:var(--accent)}
+.veil{position:absolute;inset:0;background:#0000004d;display:grid;place-items:center;padding:28px}
+.dlg{background:var(--card);border-radius:28px;padding:22px;width:100%;max-width:310px;display:grid;gap:14px}
+.dlg h4{margin:0;font-size:1.05em;font-weight:700}
+.dlg p{margin:0;font-size:.92em}
+.dlg .two{display:flex;flex-wrap:wrap;gap:10px}
+.dlg .two>*{flex:1 1 110px}
+.ios .dbtn{min-height:46px;border-radius:24px;display:grid;place-items:center;text-align:center;font-weight:600;background:var(--card);border:1px solid var(--outline);padding:6px 12px}
+.xl .dlg{padding:20px 16px}
+.xl .dlg .two{flex-direction:column}
+.xl .dlg .two>*{flex:none}
+.xl .ban h4{display:block}
+.android .two{justify-content:flex-end}
+.android .two>*{flex:0 1 auto}
+.android .dbtn{min-height:48px;display:grid;place-items:center;padding:0 10px;font-weight:600;color:var(--accent)}
+.dbtn.red{color:var(--red)!important}
+.spin{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:22px;padding:20px 24px}
+.spin i{width:24px;height:24px;border-radius:50%;border:3px solid var(--divider);border-top-color:var(--accent)}
+@media(max-width:600px){header,section{padding-left:12px;padding-right:12px}figure{width:100%;max-width:390px;margin:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Compte, remis en ordre</h1>
+  <p>Quatre lignes, chacune ouvre sa page. Mêmes noms et même ordre sur iOS et Android.</p>
+  <p class="lead">Maquette du ticket #336, version retenue le 23 décembre 2026. Écrans déroulés en entier, contenus fictifs, commandes des téléphones inactives.</p>
+  <div class="controls">
+    <button id="swap" aria-pressed="false">Inverser clair et sombre</button>
+    <button id="big" aria-pressed="false">Très grand texte partout</button>
+  </div>
+</header>
+<main id="main"></main>
+<footer></footer>
+<script>
+const I={
+ person:'<circle cx="12" cy="12" r="9.2"/><circle cx="12" cy="9.8" r="3"/><path d="M6.2 18.6c1.2-2.4 3.3-3.6 5.8-3.6s4.6 1.2 5.8 3.6"/>',
+ out:'<path d="M14 4H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 20h8M10 12h10.5M17 8.5l3.5 3.5-3.5 3.5"/>',
+ pen:'<path d="M4 20l1-4.2L16.2 4.6a1.7 1.7 0 0 1 2.4 0l.8.8a1.7 1.7 0 0 1 0 2.4L8.2 19 4 20z"/>',
+ timer:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.8h5M18 6.8l1.4-1.4"/>',
+ key:'<circle cx="8" cy="8.5" r="4.3"/><path d="M11 11.6l8.4 8.4M16 16.6l2.2-2.2M13.6 14.2l1.8-1.8"/>',
+ bell:'<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.8h-15L6 16.5zM10 21h4"/>',
+ trash:'<path d="M5 6.5h14M9.5 6.5V4h5v2.5M6.8 6.5l.8 13.5h8.8l.8-13.5M10.3 10v6.5M13.7 10v6.5"/>',
+ info:'<circle cx="12" cy="12" r="9.2"/><path d="M12 11v6M12 7.2v.1"/>',
+ warn:'<path d="M12 3.8l9.3 16.2H2.7L12 3.8zM12 10v4.6M12 17.2v.1"/>',
+ lock:'<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+ chev:'<path d="M8.5 4.5l7.5 7.5-7.5 7.5"/>',
+ back:'<path d="M15.5 4.5L8 12l7.5 7.5"/>',
+ arrow:'<path d="M20 12H4.5M11 5l-7 7 7 7"/>',
+ play:'<path d="M7.5 4.8v14.4L19 12z" fill="currentColor"/>',
+ radio:'<circle cx="12" cy="12" r="9.2"/>',
+ check:'<circle cx="12" cy="12" r="9.2" fill="currentColor"/><path d="M7.8 12.4l2.9 2.9 5.6-6" stroke="var(--card)"/>',
+ dot:'<circle cx="12" cy="12" r="9.2"/><circle cx="12" cy="12" r="4.6" fill="currentColor"/>',
+ home:'<path d="M4 11l8-7 8 7v9h-5.5v-5.5h-5V20H4z"/>',
+ cal:'<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10.2h16M8.5 3.2v4M15.5 3.2v4"/>',
+ book:'<path d="M12 6.4C10 4.9 7 4.6 4 5v13.6c3-.4 6-.1 8 1.4 2-1.5 5-1.8 8-1.4V5c-3-.4-6-.1-8 1.4zM12 6.4V20"/>',
+ list:'<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.1M4.5 12h.1M4.5 17.5h.1"/>'};
+const ic=(n,c='ic deco')=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+const g=(inner,o={})=>`<div class="g">${o.h?`<div class="hd">${o.h}</div>`:''}<div class="c">${inner}</div>${o.f?`<div class="ft">${o.f}</div>`:''}</div>`;
+const row=(i,t,o={})=>`<div class="r ${o.cls||''}">${i?ic(i):''}<div class="t">${t}${o.s?`<small>${o.s}</small>`:''}</div>${o.end||''}</div>`;
+const chev=ic('chev','chev');
+const nav=(i,t,s)=>row(i,t,{end:chev,s});
+const lab=(l,v,o={})=>`<div class="r ${o.cls||''}"><div class="t"><small>${l}</small>${v}</div>${o.end||''}</div>`;
+const para=t=>`<div class="p">${t}</div>`;
+const sw=on=>`<span class="sw ${on?'on':''}"></span>`;
+const MAIL='<span class="mail">lea.martin@exemple.fr</span>';
+const NOTE="Votre adresse ne sert qu'à vous connecter. Les membres de vos listes voient votre prénom.";
+const REM="Une heure après la dernière étape, propose d'ajouter le plat à vos favoris. Sur cet appareil.";
+const ERASE=k=>`Vous pouvez effacer vos listes, vos visites et ${k?'votre compte (adresse e-mail et prénom)':'votre identifiant anonyme'}, sur cet appareil et sur nos serveurs.`;
+
+/* Après */
+const vos=(k=1)=>g(row('trash','Supprimer mes données…',{cls:'red'}),{h:'Vos données',f:ERASE(k)});
+const ident=(o={})=>(o.ban||'')+g(lab('Adresse e-mail',MAIL)+lab('Prénom','Léa',{end:ic('pen',o.lost?'ic off':'ic')})+(o.lost?'':row('out','Se déconnecter',{cls:'act'})),{f:NOTE})+vos();
+const formulaire=p=>`<div class="form"><p>Retrouvez vos listes et celles qu'on partage avec vous.</p><div><small>Adresse e-mail</small><div class="field" style="color:var(--muted)">prenom@exemple.fr</div></div><div><small>${p=='ios'?'Prénom (facultatif)':'Prénom'}</small><div class="field" style="color:var(--muted)">Prénom</div><small style="margin-top:6px">${p=='ios'?'':'Facultatif. '}Les personnes avec qui vous partagez une liste verront ce prénom.</small></div><div class="btn off">Recevoir un code</div></div>`+vos(0);
+const main=(o={})=>(o.ban||'')+g(nav('person','Connexion utilisateur',o.anon?'Non connecté':MAIL)+nav('key','Connexion agents')+nav('timer','Minuteries')+nav('info','À propos'));
+const ban=(i,t,p,b)=>`<div class="ban"><div><h4>${ic(i,'deco')}${t}</h4>${p?`<p>${p}</p>`:''}</div>${b}</div>`;
+const B={
+ lost:ban('key','Reconnectez-vous pour synchroniser.','','<div class="btn">Se reconnecter</div>'),
+ sw:ban('warn','Changement de compte inachevé',"La synchronisation est arrêtée. Votre appareil manque peut-être d'espace. Libérez-en, puis réessayez. Si le problème continue, supprimez l'app puis réinstallez-la : vos listes restent dans votre compte.",'<div class="btn">Réessayer</div><div class="btn line">Nous écrire</div>'),
+ susp:ban('lock','Compte suspendu','Ce compte est suspendu : il ne peut pas se connecter pour le moment.','<div class="btn">Nous écrire</div><div class="btn line">Continuer sans compte</div>'),
+ key:ban('warn','Session illisible',"Parcourses n'arrive plus à lire la clé qui protège votre session sur cet appareil. Vos listes ne sont plus synchronisées.",'<div class="btn">Réinitialiser la session</div>'),
+ keyok:ban('info','Session réinitialisée','Reconnectez-vous avec votre adresse e-mail pour synchroniser vos listes.','')};
+
+/* Avant : somme de main, fix/ios-lot-245-251-248 et feat/308-alarme-minuteurs */
+const avant={
+ ios:g(lab('Adresse e-mail',MAIL)+lab('Prénom','Léa',{end:ic('pen','ic')})+`<div class="r"><div class="t sub">${NOTE}</div></div>`)
+  +g(row('out','Se déconnecter',{cls:'red'}))
+  +g(para(ERASE(1))+row('','Supprimer mes données…',{cls:'red'}),{h:'Vos données'})
+  +g(row('','Rappel après une recette',{end:sw(1)}),{h:'Réglages',f:REM})
+  +g(nav('timer','Minuteurs de recette'))+g(nav('info','À propos')),
+ android:g(lab('Adresse e-mail',MAIL)+lab('Prénom','Léa',{end:ic('pen','chev" style="width:24px;height:24px')})+`<div class="p sub">${NOTE}</div><div class="p"><span class="btn line" style="display:inline-flex">Se déconnecter</span></div>`)
+  +g(para(ERASE(1))+`<div class="p"><span class="btn line red" style="display:inline-flex;color:var(--red);border-color:var(--red)">Supprimer mes données…</span></div>`,{h:'Vos données'})
+  +g(row('','Rappel après une recette',{s:REM,end:sw(1)}),{h:'Réglages'})
+  +g(row('bell','Minuteurs de recette'))+g(row('info','À propos'))};
+
+/* Sous-pages */
+const connecter=g(nav('','Claude','Lien vers claude.ai, déjà rempli')+nav('','Grok',"Sur grok.com, avec l'adresse du serveur MCP")+nav('','ChatGPT','Business, Enterprise ou Edu, sur le web')+nav('','Autre agent','Adresse du serveur MCP'),{h:'Connecter un agent'});
+const approuver=g(nav('','Approuver une connexion'),{f:'Vous connectez un agent sur un autre appareil ? Saisissez ici le code affiché sur sa page de connexion.'});
+const rev='<span class="rev">Révoquer</span>';
+const agents=l=>connecter+approuver+g(l,{h:'Agents connectés'});
+const liste=row('','Claude',{end:rev,cls:'stack'})+row('','Assistant maison',{s:'Jeton pcs_7Kf2…<br>Expire le 14 mars 2027<br>Dernière utilisation le 21 décembre 2026',end:rev,cls:'stack'});
+const code=`<div class="g"><div class="c"><div class="field mono">7KQ2-M9XD</div><div class="p"><div class="btn">Continuer</div></div></div><div class="ft">Le code est affiché par la page de connexion ouverte par votre agent.</div></div>`;
+const claude=g(para("Ouvre claude.ai avec Parcourses déjà rempli. Confirmez « Ajouter », puis « Connecter » et choisissez vos calendriers."))
+ +g(row('','<b>Ajouter à Claude</b>',{cls:'act'})+row('','Envoyer le lien vers mon ordinateur',{cls:'act'})+nav('','Utiliser un jeton à la place'),{f:"Claude Team ou Enterprise : demandez à un propriétaire de l'organisation d'ajouter le connecteur, puis connectez-vous."});
+const sons=p=>['Minuterie','Clochette du passe','Triangle du dîner','Bouilloire','Casserole','Verres'].map((s,i)=>`<div class="r ${p=='android'?'stack':''}"><div class="t" style="display:flex;gap:12px;align-items:center">${p=='ios'?ic(i?'radio':'check',i?'chev" style="width:24px;height:24px':'ic'):ic(i?'radio':'dot',i?'chev" style="width:24px;height:24px':'ic')}<span>${s}</span></div>${p=='ios'?ic('play','ic'):'<span class="act b">Écouter</span>'}</div>`).join('');
+const notice=p=>g(para(`<div class="b">Alarmes non autorisées</div>${p=='ios'?"La fin d'un minuteur s'affiche en notification, muette en mode silencieux, sauf si Parcourses est ouverte.":"La fin d'un minuteur n'envoie qu'une notification, parfois en retard."}`)+row('','Ouvrir les réglages',{cls:'act'}));
+const minuteurs=(p,n)=>(n?notice(p):'')+g(sons(p),{h:'Sonnerie',f:'Vaut aussi pour les minuteurs en cours. Sur cet appareil.'})+(p=='android'?g(row('','Alarme en plein écran',{s:"Téléphone verrouillé, l'alarme occupe tout l'écran.",end:sw(0),cls:'stack'})):'')+g(row('','Rappel après une recette',{s:REM,end:sw(1),cls:'stack'}));
+const about=p=>g(para("Les magasins et leurs adresses viennent d'OpenStreetMap, sous licence ODbL.")+para('<span class="link">© contributeurs OpenStreetMap (ODbL)</span>'),{h:'Données cartographiques'})
+ +g(para("Parcourses ne vous suit pas et n'utilise aucun outil d'analyse tiers.")+para("Pour apprendre l'ordre des rayons, Parcourses enregistre vos listes, les magasins où vous faites vos courses, l'heure de vos visites et les articles que vous cochez. Ces données sont rattachées à votre compte : votre adresse e-mail ne sert qu'à vous connecter, et seul votre prénom est montré aux membres de vos listes.")+para("Les noms d'articles que vous saisissez restent privés. Un nom ne rejoint le catalogue commun, sans lien avec vous, qu'une fois saisi par au moins trois personnes.")+para("Seule votre position GPS n'est pas conservée : elle sert une seule fois à trouver le magasin où vous êtes, puis elle est oubliée.")+para("Vous pouvez supprimer ces données à tout moment dans Compte, Connexion utilisateur. Sur nos serveurs, elles sont aussi supprimées après 3 ans sans utilisation de l'app ; un e-mail vous prévient au moins 30 jours avant.")+para('<span class="link">Politique de confidentialité</span>'),{h:'Confidentialité'})
+ +(p=='android'?g(para('JetBrains Mono, © The JetBrains Mono Project Authors, sous licence SIL Open Font License 1.1.'),{h:'Police'}):'')
+ +g(row('','Version',{end:'<span class="chev">0.2.0 (214)</span>',cls:'stack'}));
+
+/* Superpositions : posées sur la page d'où part l'action */
+const dlg=(t,m,b)=>`<div class="veil"><div class="dlg">${t?`<h4>${t}</h4>`:''}${m?`<p>${m}</p>`:''}<div class="two">${b.map(([x,c])=>`<div class="dbtn ${c||''}">${x}</div>`).join('')}</div></div></div>`;
+const spin=t=>`<div class="veil"><div class="spin"><i></i>${t}</div></div>`;
+const V={
+ conf:dlg('Supprimer toutes vos données ?',"Vos listes, vos visites et vos articles cochés seront effacés de cet appareil et de nos serveurs, ainsi que votre compte (adresse e-mail et prénom). Une liste que vous partagez avec d'autres passe à l'un de ses membres. Votre contribution anonyme au plan des rayons des magasins est conservée. C'est définitif.",[['Annuler'],['Supprimer','red']]),
+ del:spin('Suppression…'),
+ doubt:dlg("La suppression n'a pas pu être confirmée.",'Vérifiez votre connexion, puis réessayez. Vos données sont peut-être encore sur nos serveurs.',[['Annuler'],['Réessayer']]),
+ done:dlg('Vos données ont été supprimées.','',[['OK']]),
+ out:dlg('Se déconnecter ?','Vos listes restent dans votre compte. Elles seront retirées de cet appareil.',[['Annuler'],['Se déconnecter','red']]),
+ outko:dlg("La déconnexion n'a pas abouti.",'Vos listes sont peut-être encore sur cet appareil. Réessayez pour terminer la déconnexion.',[['Réessayer']]),
+ name:dlg('Prénom',`Les personnes avec qui vous partagez une liste verront ce prénom.<span class="field" style="display:block;margin:12px 0 0;letter-spacing:0">Léa</span>`,[['Annuler'],['Enregistrer']])};
+
+const TABS='<div class="tabs">'+[['home',"Aujourd'hui"],['cal','Menus'],['book','Recettes'],['list','Listes'],['person','Compte']].map(([i,t],k)=>`<span class="${k==4?'on':''}">${ic(i,'')}${t}</span>`).join('')+'</div>';
+/* f(cap, plateforme, thème, contenu, options) */
+const f=(cap,p,th,body,o={})=>{const sub=o.title&&o.title!='Compte',bk=sub||p=='android';
+ return `<figure><figcaption><b>${cap}</b>${p=='ios'?'iOS':'Android'}, <span class="th">${th=='dark'?'sombre':'clair'}</span>${o.note?`. ${o.note}`:''}</figcaption><div class="ph ${p} ${th=='dark'?'dark':''} ${o.xl?'xl lockxl':''}"><div class="status" aria-hidden="true"><span>9:41</span><span>100 %</span></div><div class="nav">${bk?`<span class="back">${ic(p=='ios'?'back':'arrow','')}</span>`:'<span></span>'}<span>${o.title||'Compte'}</span></div><div class="body">${body}</div>${p=='ios'?TABS:''}${o.veil||''}</div></figure>`};
+const two=(cap,fn,o={})=>f(cap,'ios',o.a||'light',fn('ios'),o)+f(cap,'android',o.b||'dark',fn('android'),o);
+const S=(t,p,x)=>`<section><h2>${t}</h2><p class="lead">${p}</p>${x}</section>`;
+const P=x=>`<div class="phones">${x}</div>`;
+const T='title',U='Connexion utilisateur',A='Connexion agents',M='Minuteries';
+const tag=n=>`<br><span class="tag">Décidé, choix ${n}</span>`;
+document.getElementById('main').innerHTML=
+S('La nouvelle vue Compte','Une ligne, une chose. Le détail est derrière, à une touche.',P(two('Connecté',()=>main(),{b:'light'})+two('Connecté',()=>main(),{a:'dark'})))
++S('Connexion utilisateur','Le compte, puis les données. Sans compte, le formulaire est déjà là et la suppression reste visible dessous : le clavier ne s’ouvre qu’en touchant un champ.',P(
+ two('Avec un compte',()=>ident(),{[T]:U})+two('Sans compte',formulaire,{[T]:U,note:'Formulaire actuel, aux couleurs de Compte'})))
++S('Connexion agents',"Le contenu d'« Agents autorisés » devient une page, avec l'explication demandée dans #333. Sur Android, elle remplace la boîte de dialogue.",P(
+ two('Agents connectés',()=>agents(liste),{[T]:A})+two('Approuver une connexion',()=>code,{[T]:'Saisir un code'})+two('Connecter Claude',()=>claude,{[T]:'Claude'})))
++S('Minuteries','La sonnerie et l’alarme, puis « Rappel après une recette » dans son propre groupe, avec son explication. Android reprend aussi la note d’iOS sous les sonneries.',P(
+ two('Minuteries',p=>minuteurs(p),{[T]:M})))
++S('À propos',"Une phrase change : le nouveau chemin de la suppression. La page ne garde que l'information, plus aucune action sur le compte.",P(
+ two('À propos',about,{[T]:'À propos'})))
++S('Deux bandeaux décidés','Repérés par une étiquette sur les écrans.',`<ol class="choices"><li><b>Réinitialiser la session (Android) :</b> dans un bandeau en tête de Compte, au lieu d'À propos.</li><li><b>Compte suspendu :</b> un bandeau qui le dit, au lieu d'une reconnexion qui ne peut pas aboutir.</li></ol>`)
++S('Avant et après',"Avant : ce que donne l'ensemble des branches en cours. Six blocs sur iOS, cinq sur Android, la suppression au milieu, les réglages éparpillés sous elle.",P(
+ f('Avant','ios','light',avant.ios)+f('Après','ios','light',main())+f('Avant','android','light',avant.android)+f('Après','android','light',main())))
++S('États du compte',"Un problème s'affiche toujours au même endroit : un bandeau en tête, avec ce qu'il faut faire. Son bouton agit directement, sans ouvrir de page. S'il y a deux problèmes, les bandeaux s'empilent.",P(
+ two('Non connecté',()=>main({anon:1}),{note:'La première ligne ouvre le formulaire'})
+ +two('Reconnexion nécessaire',()=>main({lost:1,ban:B.lost}))
+ +two('Reconnexion nécessaire, dans la page',()=>ident({lost:1,ban:B.lost}),{[T]:U,note:'Même bandeau'})
+ +two('Changement de compte bloqué',()=>main({ban:B.sw}))
+ +two('Compte suspendu',()=>main({lost:1,ban:B.susp}),{note:'État nouveau dans les apps'+tag(2)})
+ +two('Compte suspendu, dans la page',()=>ident({lost:1,ban:B.susp}),{[T]:U,note:'Même bandeau'+tag(2)})
+ +two('Sans serveur',()=>g(row('trash','Supprimer mes données…',{cls:'red'}),{h:'Vos données',f:'Vous pouvez effacer vos listes et vos visites de cet appareil.'}),{[T]:U,note:'Cas rare : la suppression reste accessible'})
+ +f('Session illisible','android','light',main({ban:B.key}),{note:"Android seulement, aujourd'hui dans À propos"+tag(1)})
+ +f('Session réinitialisée','android','light',main({lost:1,ban:B.keyok+B.lost}),{note:'Bandeau de réussite, puis reconnexion'+tag(1)})))
++S('Suppression, déconnexion, prénom','Chaque confirmation s’ouvre sur la page où l’on se trouve. Suppression : Compte, Connexion utilisateur, « Supprimer mes données… », confirmation. Mêmes textes qu’aujourd’hui. Sur Android, le bouton du prénom devient « Enregistrer », comme sur iOS, au lieu de « Terminer ».',P(
+ two('Suppression : confirmation',()=>ident(),{[T]:U,veil:V.conf})+two('Suppression en cours',()=>ident(),{[T]:U,veil:V.del,note:'Rien d’autre ne répond'})
+ +two('Suppression non confirmée',()=>ident(),{[T]:U,veil:V.doubt})+two('Suppression terminée',()=>main({anon:1}),{veil:V.done})
+ +two('Déconnexion : confirmation',()=>ident(),{[T]:U,veil:V.out})+two('Déconnexion inachevée',()=>ident(),{[T]:U,veil:V.outko})+two('Modifier le prénom',()=>ident(),{[T]:U,veil:V.name})))
++S('États des sous-pages','Rien à montrer, rien à lire ou rien d’autorisé : la page le dit.',P(
+ two('Aucun agent',()=>agents(row('','<span class="chev">Aucun agent connecté pour l’instant.</span>')),{[T]:A})
+ +two('Hors connexion',()=>agents(row('','Impossible de lire les agents connectés. Vérifiez la connexion.')+row('','Réessayer',{cls:'act'})),{[T]:A,note:"Aujourd'hui, la liste reste vide sans explication"})
+ +two('Sans compte connecté',()=>g(para('Connectez-vous avec votre compte e-mail pour autoriser un agent.')+row('person','Se connecter',{cls:'act'}))+connecter+approuver,{[T]:A})
+ +two('Reconnexion nécessaire',()=>B.lost+connecter+approuver,{[T]:A})
+ +two('Alarmes refusées',p=>minuteurs(p,1),{[T]:M})))
++S('Très grande taille de texte','iOS à la plus grande taille d’accessibilité (AX5), Android à 200 %. Les icônes décoratives s’effacent, l’interrupteur et « Révoquer » passent sous leur texte, rien n’est coupé.',P(
+ two('Compte',()=>main(),{xl:1})+two('Reconnexion nécessaire',()=>main({ban:B.lost}),{xl:1})+two('Connexion utilisateur',()=>ident(),{xl:1,[T]:U})+two('Connexion utilisateur, sans compte',formulaire,{xl:1,[T]:U})+two('Connexion agents',()=>agents(liste),{xl:1,[T]:A})+two('Minuteries',p=>minuteurs(p),{xl:1,[T]:M})))
++S('Ce qui change de place','Aucune fonction retirée.',`<div class="tw" tabindex="0" role="region" aria-label="Ce qui change de place"><table><thead><tr><th>Élément</th><th>Avant</th><th>Après</th></tr></thead><tbody>
+<tr><td>Adresse, prénom, Se déconnecter</td><td>En tête de Compte</td><td>Connexion utilisateur ; « Se déconnecter » n'est plus en rouge sur iOS</td></tr>
+<tr><td>Se connecter</td><td>Ligne de Compte, puis formulaire</td><td>Connexion utilisateur : le formulaire, directement</td></tr>
+<tr><td>Supprimer mes données…</td><td>Compte ; À propos sans compte e-mail</td><td>Connexion utilisateur, avec ou sans compte</td></tr>
+<tr><td>Agents autorisés</td><td>Menus, menu « ⋯ »</td><td>Compte, renommé « Connexion agents »</td></tr>
+<tr><td>« Connecter mon agent », quand Menus est vide</td><td>Ouvre la feuille des agents</td><td>Ouvre Connexion agents, dans Compte</td></tr>
+<tr><td>Minuteurs de recette</td><td>Compte, bloc à part</td><td>Compte, renommé « Minuteries »</td></tr>
+<tr><td>Rappel après une recette</td><td>Compte, Réglages</td><td>Minuteries, sous la sonnerie et l'alarme</td></tr>
+<tr><td>Réinitialiser la session (Android)</td><td>À propos</td><td>Bandeau en tête de Compte (choix 1)</td></tr>
+</tbody></table></div>`);
+document.getElementById('swap').onclick=e=>{const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!='true');document.querySelectorAll('.ph').forEach(p=>{p.closest('figure').querySelector('.th').textContent=p.classList.toggle('dark')?'sombre':'clair'})};
+document.getElementById('big').onclick=e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!='true';b.setAttribute('aria-pressed',on);document.querySelectorAll('.ph:not(.lockxl)').forEach(p=>p.classList.toggle('xl',on))};
+</script>
+</body>
+</html>

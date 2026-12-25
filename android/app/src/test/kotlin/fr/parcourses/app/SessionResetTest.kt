@@ -52,7 +52,7 @@ class SessionResetTest {
         }
 
     @Test
-    fun theSectionOnlyShowsWhileTheStorageIsStuck() {
+    fun theBannerOnlyShowsWhileTheStorageIsStuck() {
         val model = model()
         assertFalse(model.state.value.visible)
         stuck.value = true
@@ -81,7 +81,7 @@ class SessionResetTest {
         model.actions.onConfirm()
         model.actions.onConfirm()
         assertEquals(SessionResetPhase.Running, model.state.value.phase)
-        // Le stockage se relit : la section reste, avec son résultat.
+        // Le stockage se relit : le bandeau reste, avec son résultat.
         stuck.value = false
         outcome!!.complete(Unit)
         assertEquals(1, resets)
@@ -100,16 +100,16 @@ class SessionResetTest {
     }
 
     @Test
-    fun theAboutScreenAsksBeforeResetting() {
+    fun theBannerAsksBeforeResetting() {
         stuck.value = true
         val model = model()
         rule.setContent {
             ParcoursesTheme {
                 val state = model.state.collectAsState().value
-                AboutScreen("1.0 (1)", {}, sessionReset = state, sessionResetActions = model.actions)
+                SessionResetBanner(state, model.actions)
             }
         }
-        rule.onNodeWithText("Session", ignoreCase = true).assertExists()
+        rule.onNodeWithText("Session illisible", substring = true).assertExists()
         rule.onNodeWithTag(TAG_SESSION_RESET).performClick()
         rule.onNodeWithText("Réinitialiser la session ?").assertExists()
         rule.onNodeWithTag(TAG_SESSION_RESET_CONFIRM).performClick()
@@ -127,13 +127,7 @@ class SessionResetTest {
         rule.setContent {
             ParcoursesTheme {
                 val state = model.state.collectAsState().value
-                AboutScreen(
-                    "1.0 (1)",
-                    {},
-                    sessionReset = state,
-                    sessionResetActions = model.actions,
-                    isEmailAccount = true,
-                )
+                SessionResetBanner(state, model.actions, isEmailAccount = true)
             }
         }
         rule.onNodeWithTag(TAG_SESSION_RESET).performClick()
@@ -152,14 +146,7 @@ class SessionResetTest {
         model.actions.onRequest()
         model.actions.onConfirm()
         rule.setContent {
-            ParcoursesTheme {
-                AboutScreen(
-                    "1.0 (1)",
-                    {},
-                    sessionReset = model.state.collectAsState().value,
-                    sessionResetActions = model.actions,
-                )
-            }
+            ParcoursesTheme { SessionResetBanner(model.state.collectAsState().value, model.actions) }
         }
         rule.onNodeWithTag(TAG_SESSION_RESET).assertIsNotEnabled()
         outcome!!.complete(Unit)
@@ -187,8 +174,8 @@ class SessionResetTest {
     }
 
     @Test
-    fun noSessionSectionByDefault() {
-        rule.setContent { ParcoursesTheme { AboutScreen("1.0 (1)", {}) } }
-        rule.onNodeWithText("Session", ignoreCase = true).assertDoesNotExist()
+    fun noBannerByDefault() {
+        rule.setContent { ParcoursesTheme { AccountScreen(AccountUiState(), AccountLinks(), {}) } }
+        rule.onNodeWithTag(TAG_SESSION_UNREADABLE).assertDoesNotExist()
     }
 }

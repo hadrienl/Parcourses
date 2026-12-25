@@ -5,41 +5,21 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavKey
 import fr.parcourses.core.data.sync.AccountKind
-import kotlinx.coroutines.flow.StateFlow
 
-/** « À propos », posé sur la vue Compte. [sessionStuck] : clé de session illisible (#51). */
+/** « À propos », posé sur la vue Compte. */
 @Composable
 internal fun AboutRoute(
     container: AppContainer,
     navigation: AppNavigation,
-    sessionStuck: StateFlow<Boolean>,
 ) {
-    val reset: SessionResetViewModel =
-        viewModel(
-            factory = viewModelFactory { initializer { SessionResetViewModel(sessionStuck, container::resetSession) } },
-        )
-    val resetState by reset.state.collectAsState()
-    val deletion = accountDeletionViewModel(container)
-    val deletionState by deletion.state.collectAsState()
     val kind by container.accountKind.kind.collectAsState()
-    OnLeave(navigation, Route.About) {
-        deletion.actions.onDismiss()
-        reset.actions.onDismiss()
-    }
     AboutScreen(
         version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
         onBack = { if (navigation.current == Route.About) navigation.back() },
-        sessionReset = resetState,
-        sessionResetActions = reset.actions,
-        accountDeletion = deletionState,
-        accountDeletionActions = deletion.actions,
-        // Compte e-mail : « Vos données » est dans la vue Compte (#108). Sans serveur, elle ne montre pas de
-        // compte : la suppression reste ici, quel que soit le drapeau `account.kind`.
+        localOnly = container.isLocalOnly,
+        // Sans serveur, pas de compte à décrire, quel que soit le drapeau `account.kind`.
         isEmailAccount = container.gateway != null && kind == AccountKind.Email,
     )
 }

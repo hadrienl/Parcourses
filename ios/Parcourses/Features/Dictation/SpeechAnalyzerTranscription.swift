@@ -166,13 +166,17 @@ nonisolated private final class AudioCapture: @unchecked Sendable {
 
   /// Enregistrement seul, le temps de l'écoute : la musique reprend à la fin (`notifyOthersOnDeactivation`).
   static func activateSession() throws {
+    // Un minuteur qui sonne ne reprend pas la session (#308).
+    MicrophoneUse.begin()
     let session = AVAudioSession.sharedInstance()
     try session.setCategory(.record, mode: .measurement)
     try session.setActive(true, options: .notifyOthersOnDeactivation)
   }
 
   static func deactivateSession() {
-    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    MicrophoneUse.end {
+      try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
   }
 
   func start(

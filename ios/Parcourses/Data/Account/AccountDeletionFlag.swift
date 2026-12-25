@@ -23,18 +23,22 @@ nonisolated struct AccountDeletionFlag: Codable, Equatable, Sendable {
   /// Type du compte à supprimer, noté avec le premier drapeau (#122) : la purge efface `account.kind` avant la fin, et
   /// une reprise doit encore savoir quel message donner. `nil` : drapeau écrit avant #122, `account.kind` fait foi.
   var accountKind: AccountKind?
+  /// La confirmation annonçait l'appareil seulement (#336) : une reprise n'appelle pas non plus le serveur.
+  var deviceOnly: Bool
 
   init(
-    accountId: UUID?, phase: AccountDeletionPhase, rpcAttempted: Bool = false, accountKind: AccountKind? = nil
+    accountId: UUID?, phase: AccountDeletionPhase, rpcAttempted: Bool = false, accountKind: AccountKind? = nil,
+    deviceOnly: Bool = false
   ) {
     self.accountId = accountId
     self.phase = phase
     self.rpcAttempted = rpcAttempted
     self.accountKind = accountKind
+    self.deviceOnly = deviceOnly
   }
 
   private enum CodingKeys: String, CodingKey {
-    case accountId, phase, rpcAttempted, accountKind
+    case accountId, phase, rpcAttempted, accountKind, deviceOnly
   }
 
   init(from decoder: any Decoder) throws {
@@ -46,6 +50,7 @@ nonisolated struct AccountDeletionFlag: Codable, Equatable, Sendable {
     // Valeur inconnue (version future) : comme `account.kind`, elle compte comme un compte e-mail.
     accountKind = try container.decodeIfPresent(String.self, forKey: .accountKind)
       .map { AccountKind(rawValue: $0) ?? .email }
+    deviceOnly = try container.decodeIfPresent(Bool.self, forKey: .deviceOnly) ?? false
   }
 }
 
@@ -78,7 +83,7 @@ nonisolated struct UserDefaultsAccountDeletionFlagStore: AccountDeletionFlagStor
   }
 
   func save(_ flag: AccountDeletionFlag) {
-    // L'encodage d'une structure de quatre champs simples ne peut pas échouer.
+    // L'encodage d'une structure de cinq champs simples ne peut pas échouer.
     let data = (try? JSONEncoder().encode(flag)) ?? Data()
     defaults.set(data, forKey: AccountDeletionFlag.key)
   }

@@ -1,28 +1,20 @@
 package fr.parcourses.app
 
 import android.util.Log
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.Ticket
-import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.network.RemoteError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,15 +29,15 @@ import kotlinx.coroutines.launch
 enum class SessionResetPhase { Idle, Confirming, Running, Done, Failed }
 
 /**
- * Section « Session » d'À propos. [visible] : le stockage chiffré reste illisible, ou une réinitialisation est en
- * cours ou vient de finir (son résultat reste affiché jusqu'au départ de l'écran).
+ * Bandeau « Session illisible » de la vue Compte. [visible] : le stockage chiffré reste illisible, ou une
+ * réinitialisation est en cours ou vient de finir (son résultat reste affiché jusqu'au départ de l'écran).
  */
 data class SessionResetUiState(
     val visible: Boolean = false,
     val phase: SessionResetPhase = SessionResetPhase.Idle,
 )
 
-/** Actions de la section « Session ». */
+/** Actions du bandeau « Session illisible ». */
 data class SessionResetActions(
     val onRequest: () -> Unit = {},
     val onConfirm: () -> Unit = {},
@@ -65,7 +57,7 @@ class SessionResetViewModel(
 
     val state: StateFlow<SessionResetUiState> =
         combine(isStuck, phase) { stuck, current ->
-            // Un échec ne garde la section que tant que le stockage reste bloqué.
+            // Un échec ne garde le bandeau que tant que le stockage reste bloqué.
             val inProgress = current != SessionResetPhase.Idle && current != SessionResetPhase.Failed
             SessionResetUiState(visible = stuck || inProgress, phase = current)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, SessionResetUiState())
@@ -109,51 +101,39 @@ class SessionResetViewModel(
 }
 
 /**
- * Contenu de la section « Session », sous son titre : explication, bouton, résultat, confirmation. [isEmailAccount] :
- * aucun compte anonyme n'est créé (vecteur `009`), la personne devra se reconnecter (#51).
+ * Bandeau « Session illisible » de la vue Compte (#51, #336) : explication, bouton, résultat, confirmation.
+ * [isEmailAccount] : aucun compte anonyme n'est créé (vecteur `009`), la personne devra se reconnecter ; le bandeau de
+ * reconnexion suit alors « Session réinitialisée ».
  */
 @Composable
-internal fun SessionResetContent(
+internal fun SessionResetBanner(
     state: SessionResetUiState,
     actions: SessionResetActions,
     isEmailAccount: Boolean = false,
 ) {
-    Column {
-        val message =
-            when (state.phase) {
-                SessionResetPhase.Done -> {
-                    if (isEmailAccount) R.string.about_session_done_email else R.string.about_session_done
-                }
-
-                SessionResetPhase.Failed -> {
-                    R.string.about_session_failed
-                }
-
-                else -> {
-                    R.string.about_session_body
-                }
-            }
-        Text(
-            stringResource(message),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Ticket.colors.ink,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = TicketDimens.spaceM, vertical = 2.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
+    if (!state.visible) return
+    if (state.phase == SessionResetPhase.Done) {
+        AccountBanner(
+            Icons.Outlined.Info,
+            stringResource(R.string.account_session_done_title),
+            TAG_SESSION_UNREADABLE,
+            stringResource(if (isEmailAccount) R.string.about_session_done_email else R.string.about_session_done),
         )
-        if (state.phase != SessionResetPhase.Done) {
-            OutlinedButton(
-                onClick = actions.onRequest,
-                enabled = state.phase != SessionResetPhase.Running,
-                modifier =
-                    Modifier
-                        .padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs)
-                        .heightIn(min = 48.dp)
-                        .testTag(TAG_SESSION_RESET),
-            ) { Text(stringResource(R.string.about_session_action)) }
-        }
+        return
+    }
+    val failed = state.phase == SessionResetPhase.Failed
+    AccountBanner(
+        Icons.Outlined.Warning,
+        stringResource(R.string.account_session_unreadable_title),
+        TAG_SESSION_UNREADABLE,
+        stringResource(if (failed) R.string.about_session_failed else R.string.about_session_body),
+    ) {
+        BannerButton(
+            stringResource(R.string.about_session_action),
+            actions.onRequest,
+            TAG_SESSION_RESET,
+            enabled = state.phase != SessionResetPhase.Running,
+        )
     }
     if (state.phase == SessionResetPhase.Confirming) SessionResetConfirmDialog(actions, isEmailAccount)
 }
@@ -189,5 +169,6 @@ private fun SessionResetConfirmDialog(
     }
 }
 
+internal const val TAG_SESSION_UNREADABLE = "account-session-unreadable"
 internal const val TAG_SESSION_RESET = "about-session-reset"
 internal const val TAG_SESSION_RESET_CONFIRM = "about-session-reset-confirm"

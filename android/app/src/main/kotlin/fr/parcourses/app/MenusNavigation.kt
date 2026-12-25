@@ -23,6 +23,8 @@ internal class MenusNavigation(
     val onCook: (String) -> Unit,
     val onOpenList: (String) -> Unit,
     val onGeneratedList: (String) -> Unit = onOpenList,
+    /** « Connecter mon agent », sans calendrier : la page « Connexion agents ». */
+    val onAgents: () -> Unit = {},
 )
 
 /**
@@ -96,7 +98,10 @@ internal fun CookingRecipe(
             entry,
             menus.progress,
             kitchen.copy(place = place),
-            banner = { StoppedTimersBanner(menus) },
+            banner = {
+                RingingTimersBanner()
+                StoppedTimersBanner(menus)
+            },
         ) { navigation.recipe = null }
     } else if (id != null && menus.hasSnapshot) {
         // Sans instantané (activité recréée), les menus se relisent : la recette revient avec eux.

@@ -12,8 +12,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -24,9 +23,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.sqlite.driver.AndroidSQLiteDriver
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.data.account.AccountDeletion
+import fr.parcourses.core.data.account.AccountLinkPhase
+import fr.parcourses.core.data.account.AccountLinkState
 import fr.parcourses.core.data.account.AccountState
 import fr.parcourses.core.data.account.InMemoryAccountDeletionFlag
 import fr.parcourses.core.data.account.InMemoryAccountKindFlag
@@ -46,12 +46,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * Écran Compte (#108) et À propos sans section Compte : adresse, prénom, déconnexion et suppression sont dans Compte ;
- * À propos ne garde « Vos données » que pour un compte anonyme. Libellés lus et cibles tactiles. Textes d'un compte
- * e-mail (#87, lot 87.8, #122) : purgé après 3 ans sans utilisation, jamais les 365 jours d'un compte anonyme.
+ * Vue Compte (#336) : quatre lignes et ses bandeaux ; Connexion utilisateur, avec l'adresse, le prénom, la déconnexion
+ * et « Vos données », avec ou sans compte ; À propos, information seulement. Libellés lus et cibles tactiles. Textes
+ * d'un compte e-mail (#87, lot 87.8, #122) : purgé après 3 ans sans utilisation, jamais les 365 jours d'un compte
+ * anonyme.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
@@ -65,28 +67,125 @@ class AccountScreenTest {
     private val email =
         AccountUiState(account = AccountState(AccountKind.Email, email = "hadrien@exemple.fr", displayName = "Hadrien"))
 
-    /** Réglage de l'appareil (#235) : sans compte aussi, actif par défaut, gardé. */
-    @Test
-    fun theRecipeReminderIsSetWithoutAnAccount() {
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        rule.setContent { ParcoursesTheme { AccountScreen(AccountUiState(), AccountActions(), onBack = {}) } }
-        rule
-            .onNodeWithTag(TAG_REMINDER_SETTING)
-            .performScrollTo()
-            .assertIsOn()
-            .performClick()
-            .assertIsOff()
-        assertFalse(RecipeFavoriteReminders.isEnabled(context))
-        rule.onNodeWithTag(TAG_REMINDER_SETTING).performClick()
-        assertTrue(RecipeFavoriteReminders.isEnabled(context))
-    }
+    private val suspended =
+        AccountUiState(
+            AccountState(AccountKind.Email, email = "hadrien@exemple.fr", needsSignIn = true, suspended = true),
+        )
 
+    /** Quatre lignes, dans l'ordre d'iOS, chacune avec sa page ; l'adresse sous Connexion utilisateur. */
     @Test
-    fun theAccountScreenShowsTheAddressTheNameSignOutAndDeletion() {
+    fun theAccountViewHasFourRowsInOrder() {
         val calls = mutableListOf<String>()
         rule.setContent {
             ParcoursesTheme {
                 AccountScreen(
+                    email,
+                    AccountLinks(
+                        onUserConnection = { calls += "user" },
+                        onAgents = { calls += "agents" },
+                        onRecipeTimers = { calls += "timers" },
+                        onAbout = { calls += "about" },
+                    ),
+                    onBack = { calls += "back" },
+                )
+            }
+        }
+        rule.onNodeWithText(text(R.string.account_title)).assertExists()
+        val rows =
+            listOf(
+                TAG_ACCOUNT_USER to "Connexion utilisateur",
+                TAG_ACCOUNT_AGENTS to "Connexion agents",
+                TAG_ALARM_SETTINGS to "Minuteries",
+                TAG_ACCOUNT_ABOUT to "À propos",
+            )
+        for ((tag, title) in rows) {
+            rule
+                .onNodeWithTag(tag)
+                .assert(hasText(title))
+                .assertHasClickAction()
+                .assertHeightIsAtLeast(56.dp)
+                .performClick()
+        }
+        rule.onNodeWithTag(TAG_ACCOUNT_USER).assert(hasText("hadrien@exemple.fr"))
+        rule
+            .onNodeWithTag(TAG_ACCOUNT_BACK)
+            .assert(hasContentDescription(text(R.string.account_back)))
+            .performClick()
+        assertEquals(listOf("user", "agents", "timers", "about", "back"), calls)
+        val tops =
+            rows.map { (tag, _) ->
+                rule
+                    .onNodeWithTag(tag)
+                    .fetchSemanticsNode()
+                    .boundsInRoot.top
+            }
+        assertEquals(tops.sorted(), tops)
+        // Aucun problème : aucun bandeau.
+        for (tag in listOf(
+            TAG_ACCOUNT_SESSION_LOST,
+            TAG_ACCOUNT_SUSPENDED,
+            TAG_SESSION_UNREADABLE,
+            TAG_SWITCH_BLOCKED,
+        )) {
+            rule.onNodeWithTag(tag).assertDoesNotExist()
+        }
+    }
+
+    /** « Non connecté » sans compte ; rien si l'adresse est inconnue ; sans serveur, ni agents ni valeur. */
+    @Test
+    fun theFirstRowSaysWhoIsSignedIn() {
+        var state by mutableStateOf(AccountUiState())
+        var links by mutableStateOf(AccountLinks())
+        rule.setContent { ParcoursesTheme { AccountScreen(state, links, onBack = {}) } }
+        rule.onNodeWithTag(TAG_ACCOUNT_USER).assert(hasText("Non connecté"))
+
+        state = AccountUiState(AccountState(AccountKind.Email))
+        rule.onNodeWithText("Non connecté").assertDoesNotExist()
+
+        state = AccountUiState()
+        links = AccountLinks(server = false)
+        rule.onNodeWithText("Non connecté").assertDoesNotExist()
+        rule.onNodeWithTag(TAG_ACCOUNT_AGENTS).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_ACCOUNT_USER).assertIsDisplayed()
+        rule.onNodeWithTag(TAG_ALARM_SETTINGS).assertIsDisplayed()
+        rule.onNodeWithTag(TAG_ACCOUNT_ABOUT).assertIsDisplayed()
+    }
+
+    /** Compte suspendu : la raison, « Nous écrire », « Continuer sans compte » ; jamais « Se reconnecter ». */
+    @Test
+    fun aSuspendedAccountIsNeverOfferedToReconnect() {
+        var anonymous = 0
+        rule.setContent {
+            ParcoursesTheme {
+                AccountScreen(
+                    suspended,
+                    AccountLinks(),
+                    onBack = {},
+                    sessionLost = SessionLostActions(unsentChanges = 2, onContinueWithoutAccount = { anonymous++ }),
+                )
+            }
+        }
+        rule
+            .onNodeWithText("Compte suspendu", substring = true)
+            .assert(hasText(text(R.string.account_suspended_body)))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+        rule.onNodeWithTag(TAG_ACCOUNT_RECONNECT).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_ACCOUNT_SUSPENDED_CONTACT).assertHeightIsAtLeast(48.dp).performClick()
+        val intent = shadowOf(app).nextStartedActivity
+        assertEquals("mailto:parcourses@hadrien.eu?subject=Parcourses%20%3A%20compte%20suspendu", intent.dataString)
+        // Rien n'est perdu sans confirmation.
+        rule.onNodeWithTag(TAG_ACCOUNT_SUSPENDED_ANONYMOUS).performClick()
+        assertEquals(0, anonymous)
+        rule.onNodeWithTag("lists-anonymous-confirm").performClick()
+        assertEquals(1, anonymous)
+    }
+
+    @Test
+    fun theUserConnectionShowsTheAddressTheNameSignOutAndDeletion() {
+        val calls = mutableListOf<String>()
+        rule.setContent {
+            ParcoursesTheme {
+                UserConnectionScreen(
                     account = email,
                     accountActions =
                         AccountActions(
@@ -94,12 +193,11 @@ class AccountScreenTest {
                             onEditName = { calls += "name" },
                         ),
                     onBack = { calls += "back" },
-                    links = AccountLinks(onAbout = { calls += "about" }),
                     accountDeletionActions = AccountDeletionActions(onRequest = { calls += "delete" }),
                 )
             }
         }
-        rule.onNodeWithText(text(R.string.account_title)).assertExists()
+        rule.onNodeWithText(text(R.string.account_user_connection)).assertExists()
         // Libellé et valeur en une seule annonce, sur une ligne de 56 dp.
         rule
             .onNodeWithTag(TAG_ACCOUNT_EMAIL)
@@ -125,17 +223,12 @@ class AccountScreenTest {
             .assertHeightIsAtLeast(48.dp)
             .performClick()
         rule
-            .onNodeWithTag(TAG_ACCOUNT_ABOUT)
-            .performScrollTo()
-            .assertHeightIsAtLeast(56.dp)
-            .performClick()
-        rule
             .onNodeWithTag(TAG_ACCOUNT_BACK)
             .assert(hasContentDescription(text(R.string.account_back)))
             .performClick()
-        assertEquals(listOf("name", "signOut", "delete", "about", "back"), calls)
+        assertEquals(listOf("name", "signOut", "delete", "back"), calls)
         // Déjà connecté : rien à connecter.
-        rule.onNodeWithTag(TAG_ACCOUNT_SIGN_IN).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_LINK_EMAIL).assertDoesNotExist()
         // Pas de reconnexion tant que la session est là.
         rule.onNodeWithTag(TAG_ACCOUNT_SESSION_LOST).assertDoesNotExist()
     }
@@ -145,10 +238,11 @@ class AccountScreenTest {
         var signIns = 0
         rule.setContent {
             ParcoursesTheme {
-                AccountScreen(
+                UserConnectionScreen(
                     account = email.copy(account = email.account.copy(needsSignIn = true)),
-                    accountActions = AccountActions(onSignIn = { signIns++ }),
+                    accountActions = AccountActions(),
                     onBack = {},
+                    sessionLost = SessionLostActions(onReconnect = { signIns++ }),
                 )
             }
         }
@@ -161,12 +255,22 @@ class AccountScreenTest {
         rule.onNodeWithTag(TAG_ACCOUNT_SIGN_OUT).assertDoesNotExist()
         // Le prénom ne pourrait pas partir sans session : la ligne n'est pas modifiable (comme iOS).
         rule.onNodeWithTag(TAG_ACCOUNT_NAME).assertIsNotEnabled()
+        // La portée vient de l'état de la suppression (`deletesDeviceOnly`), pas de la session perdue.
+        rule.onNodeWithText(text(R.string.about_account_body_email)).assertExists()
     }
 
     @Test
     fun aSignOutInProgressDisablesTheButtonAndTheDialogsAskFirst() {
         var state by mutableStateOf(email.copy(signingOut = true))
-        rule.setContent { ParcoursesTheme { AccountScreen(account = state, accountActions = AccountActions(), {}) } }
+        rule.setContent {
+            ParcoursesTheme {
+                UserConnectionScreen(
+                    account = state,
+                    accountActions = AccountActions(),
+                    {},
+                )
+            }
+        }
         rule.onNodeWithTag(TAG_ACCOUNT_SIGN_OUT).assertIsNotEnabled()
 
         state = email.copy(confirmingSignOut = true, unsentChanges = 2)
@@ -183,7 +287,7 @@ class AccountScreenTest {
     fun withoutAFirstNameTheRowOffersToAddOne() {
         rule.setContent {
             ParcoursesTheme {
-                AccountScreen(
+                UserConnectionScreen(
                     account = email.copy(account = email.account.copy(displayName = null)),
                     accountActions = AccountActions(),
                     onBack = {},
@@ -193,13 +297,31 @@ class AccountScreenTest {
         rule.onNodeWithTag(TAG_ACCOUNT_NAME).assert(hasText(text(R.string.account_name_missing)))
     }
 
+    /** Clé de session illisible : l'adresse n'est pas connue, le prénom ne pourrait pas partir. */
     @Test
-    fun aboutNoLongerHasAnAccountSection() {
+    fun anUnreadableSessionHidesTheAddressAndLocksTheName() {
+        rule.setContent {
+            ParcoursesTheme {
+                UserConnectionScreen(
+                    AccountUiState(AccountState(AccountKind.Email)),
+                    AccountActions(),
+                    onBack = {},
+                    sessionStuck = true,
+                )
+            }
+        }
+        rule.onNodeWithTag(TAG_ACCOUNT_EMAIL).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_ACCOUNT_NAME).assertIsNotEnabled()
+        rule.onNodeWithTag(TAG_ACCOUNT_DELETE).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aboutIsInformationOnly() {
         rule.setContent { ParcoursesTheme { AboutScreen("1.0 (1)", {}, isEmailAccount = true) } }
         rule.onNodeWithText(text(R.string.account_title)).assertDoesNotExist()
         rule.onNodeWithTag(TAG_ACCOUNT_SIGN_OUT).assertDoesNotExist()
         rule.onNodeWithTag(TAG_ACCOUNT_NAME).assertDoesNotExist()
-        // Compte e-mail : la suppression est dans l'écran Compte, pas « ci-dessous ».
+        // La suppression est dans Connexion utilisateur.
         rule.onNodeWithTag(TAG_ACCOUNT_DELETE).assertDoesNotExist()
         rule.onNodeWithText(text(R.string.about_account_title)).assertDoesNotExist()
         rule.onNodeWithText(text(R.string.about_privacy_deletion_account)).assertExists()
@@ -208,9 +330,9 @@ class AccountScreenTest {
         rule.onNodeWithText(text(R.string.about_privacy_deletion)).assertDoesNotExist()
         // Un compte e-mail est purgé après 3 ans sans utilisation, pas 365 jours (#118, #122). Même texte qu'iOS.
         assertEquals(
-            "Vous pouvez supprimer ces données à tout moment depuis l'écran Compte. Sur nos serveurs, elles " +
-                "sont aussi supprimées après 3 ans sans utilisation de l'app ; un e-mail vous prévient au moins " +
-                "30 jours avant.",
+            "Vous pouvez supprimer ces données à tout moment dans Compte, Connexion utilisateur. Sur nos serveurs, " +
+                "elles sont aussi supprimées après 3 ans sans utilisation de l'app ; un e-mail vous prévient au " +
+                "moins 30 jours avant.",
             text(R.string.about_privacy_deletion_account),
         )
         rule.onNodeWithText(ANONYMOUS_PURGE, substring = true).assertDoesNotExist()
@@ -223,25 +345,148 @@ class AccountScreenTest {
     }
 
     @Test
-    fun anAnonymousAccountKeepsItsDataSectionInAbout() {
+    fun anAnonymousAccountSignsInOrDeletesItsDataOnTheSamePage() {
         var deletions = 0
         rule.setContent {
             ParcoursesTheme {
-                AboutScreen("1.0 (1)", {}, accountDeletionActions = AccountDeletionActions(onRequest = { deletions++ }))
+                UserConnectionScreen(
+                    AccountUiState(),
+                    AccountActions(),
+                    onBack = {},
+                    form = UserConnectionForm(),
+                    accountDeletionActions = AccountDeletionActions(onRequest = { deletions++ }),
+                )
             }
         }
-        rule.onNodeWithText(text(R.string.account_title)).assertDoesNotExist()
-        rule.onNodeWithText(text(R.string.about_privacy_deletion)).assertExists()
+        rule.onNodeWithTag(TAG_LINK_EMAIL).assertIsDisplayed().assertIsNotFocused()
+        // La page porte déjà son titre.
+        rule.onNodeWithText(text(R.string.link_title)).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_ACCOUNT_SIGN_OUT).assertDoesNotExist()
         rule.onNodeWithText(text(R.string.about_account_body)).assertExists()
         rule.onNodeWithTag(TAG_ACCOUNT_DELETE).performScrollTo().performClick()
         assertEquals(1, deletions)
+    }
+
+    /** Compte suspendu : avant, la page et la confirmation disent que le compte reste sur le serveur. */
+    @Test
+    fun aSuspendedAccountIsToldBeforeThatOnlyTheDeviceIsErased() {
+        var state by mutableStateOf(AccountDeletionUiState(deviceOnly = true))
+        rule.setContent {
+            ParcoursesTheme { UserConnectionScreen(suspended, AccountActions(), {}, accountDeletion = state) }
+        }
+        rule.onNodeWithText(text(R.string.about_account_body_device)).performScrollTo().assertExists()
+        rule.onNodeWithTag(TAG_ACCOUNT_DELETE).assert(hasText("Effacer les données de cet appareil…"))
+        rule.onNodeWithText(text(R.string.about_account_body_email)).assertDoesNotExist()
+
+        state = AccountDeletionUiState(confirming = true, deviceOnly = true)
+        rule.onNodeWithText("Effacer les données de cet appareil ?").assertIsDisplayed()
+        val body = text(R.string.about_account_confirm_body_device)
+        rule.onNodeWithText(body).assertIsDisplayed()
+        assertTrue(body.contains("effacés de cet appareil seulement"))
+        assertTrue(body.contains(STAYS_ON_SERVER))
+        rule.onNodeWithTag(TAG_ACCOUNT_DELETE_CONFIRM).assert(hasText("Effacer"))
+        rule.onNodeWithText(text(R.string.about_account_confirm_body_email)).assertDoesNotExist()
+    }
+
+    /** Après : seules les données de l'appareil sont dites effacées, et la demande écrite est proposée. */
+    @Test
+    fun aSuspendedAccountIsToldAfterThatItStaysOnTheServer() {
+        rule.setContent {
+            ParcoursesTheme {
+                AccountDeletionOverlay(
+                    AccountDeletionState.DoneLocally(emailAccount = true, deviceOnly = true),
+                    AccountDeletionOverlayActions(),
+                )
+            }
+        }
+        rule.onNodeWithText("Les données de cet appareil ont été effacées.").assertIsDisplayed()
+        rule.onNodeWithTag(TAG_ACCOUNT_MESSAGE).assert(hasText(STAYS_ON_SERVER, substring = true))
+        rule.onNodeWithTag(TAG_ACCOUNT_WRITE).assertIsDisplayed()
+        for (absent in listOf("supprimées", "supprimé", "3 ans", "365 jours")) {
+            rule.onNodeWithText(absent, substring = true).assertDoesNotExist()
+        }
+    }
+
+    /** Déconnexion en attente de purge : se reconnecter ouvrirait un compte que la purge effacerait. */
+    @Test
+    fun theFormIsDisabledWhileASignOutWaitsForItsPurge() {
+        rule.setContent {
+            ParcoursesTheme {
+                UserConnectionScreen(AccountUiState(), AccountActions(), {}, form = UserConnectionForm(enabled = false))
+            }
+        }
+        rule.onNodeWithTag(TAG_LINK_EMAIL).assertIsNotEnabled()
+    }
+
+    /** Le code prend toute la page ; pendant sa vérification, ni retour ni suppression. */
+    @Test
+    fun theCodeStepTakesTheWholePage() {
+        var link by mutableStateOf(AccountLinkState(phase = AccountLinkPhase.EnterCode))
+        rule.setContent {
+            ParcoursesTheme {
+                UserConnectionScreen(
+                    AccountUiState(),
+                    AccountActions(),
+                    onBack = {},
+                    form = UserConnectionForm(AccountLinkUiState(link)),
+                )
+            }
+        }
+        rule.onNodeWithTag(TAG_CODE_FIELD).assertExists()
+        rule.onNodeWithTag(TAG_ACCOUNT_DELETE).assertDoesNotExist()
+        rule.onNodeWithTag(TAG_ACCOUNT_BACK).assertExists()
+        link = link.copy(busy = true)
+        rule.onNodeWithTag(TAG_ACCOUNT_BACK).assertDoesNotExist()
+    }
+
+    /** Sans serveur : ni compte ni formulaire, « Vos données » seulement. */
+    @Test
+    fun withoutAServerOnlyTheDataSectionIsLeft() {
+        rule.setContent {
+            ParcoursesTheme {
+                UserConnectionScreen(
+                    AccountUiState(),
+                    AccountActions(),
+                    onBack = {},
+                    accountDeletion = AccountDeletionUiState(localOnly = true),
+                )
+            }
+        }
+        rule.onNodeWithTag(TAG_LINK_EMAIL).assertDoesNotExist()
+        rule.onNodeWithText(text(R.string.about_account_body_local)).assertIsDisplayed()
+        rule.onNodeWithTag(TAG_ACCOUNT_DELETE).assertIsDisplayed()
+    }
+
+    /** #122 : un compte anonyme ne peut pas partager de liste, sa confirmation n'en parle pas. Même texte qu'iOS. */
+    @Test
+    fun theConfirmationOfAnAnonymousAccountSaysNothingAboutSharedLists() {
+        rule.setContent {
+            ParcoursesTheme {
+                UserConnectionScreen(
+                    AccountUiState(),
+                    AccountActions(),
+                    onBack = {},
+                    form = UserConnectionForm(),
+                    accountDeletion = AccountDeletionUiState(confirming = true),
+                )
+            }
+        }
+        val body = text(R.string.about_account_confirm_body)
+        rule.onNodeWithText(body).assertIsDisplayed()
+        assertEquals(
+            "Vos listes, vos visites et vos articles cochés seront effacés de cet appareil et de nos serveurs, ainsi " +
+                "que votre identifiant anonyme. Votre contribution anonyme au plan des rayons des magasins est " +
+                "conservée. C'est définitif.",
+            body,
+        )
+        assertFalse(body.contains(SHARED_LISTS))
     }
 
     @Test
     fun theDeletionInTheAccountScreenNamesTheEmailAccount() {
         rule.setContent {
             ParcoursesTheme {
-                AccountScreen(
+                UserConnectionScreen(
                     account = email,
                     accountActions = AccountActions(),
                     onBack = {},
@@ -256,7 +501,7 @@ class AccountScreenTest {
         rule.onNodeWithText(confirmation).assertExists()
         // Une liste partagée passe à un membre (#87, lot 87.8) ; rien sur la purge d'un compte anonyme.
         assertTrue(
-            confirmation.contains("ainsi que votre compte (adresse e-mail et prénom). ${AboutScreenTest.SHARED_LISTS}"),
+            confirmation.contains("ainsi que votre compte (adresse e-mail et prénom). $SHARED_LISTS"),
         )
         rule.onNodeWithText(ANONYMOUS_PURGE, substring = true).assertDoesNotExist()
     }
@@ -289,7 +534,7 @@ class AccountScreenTest {
                 ParcoursesTheme {
                     val deletion by model.state.collectAsState()
                     val outcome by controller.state.collectAsState()
-                    AccountScreen(
+                    UserConnectionScreen(
                         account = email,
                         accountActions = AccountActions(),
                         onBack = {},
@@ -320,36 +565,19 @@ class AccountScreenTest {
         }
     }
 
-    /** Compte anonyme : connexion et À propos, sans données de compte ; sans serveur, À propos seul (#233). */
-    @Test
-    fun anAnonymousAccountCanSignInAndReadAbout() {
-        var links by mutableStateOf(AccountLinks(signIn = true))
-        var signIns = 0
-        rule.setContent {
-            ParcoursesTheme {
-                AccountScreen(AccountUiState(), AccountActions(onSignIn = { signIns++ }), {}, links = links)
-            }
-        }
-        rule.onNodeWithTag(TAG_ACCOUNT_SIGN_IN).assertHeightIsAtLeast(56.dp).performClick()
-        assertEquals(1, signIns)
-        rule.onNodeWithTag(TAG_ACCOUNT_EMAIL).assertDoesNotExist()
-        rule.onNodeWithTag(TAG_ACCOUNT_DELETE).assertDoesNotExist()
-        rule.onNodeWithTag(TAG_ACCOUNT_ABOUT_BADGE, useUnmergedTree = true).assertDoesNotExist()
-
-        // Déconnexion en attente de purge : se reconnecter ouvrirait un compte que la purge effacerait.
-        links = AccountLinks(signIn = true, signInEnabled = false, aboutNeedsAttention = true)
-        rule.onNodeWithTag(TAG_ACCOUNT_SIGN_IN).assertIsNotEnabled()
-        rule.onNodeWithTag(TAG_ACCOUNT_ABOUT).assert(hasContentDescription("À propos, action requise"))
-        rule.onNodeWithTag(TAG_ACCOUNT_ABOUT_BADGE, useUnmergedTree = true).assertExists()
-
-        links = AccountLinks()
-        rule.onNodeWithTag(TAG_ACCOUNT_SIGN_IN).assertDoesNotExist()
-        rule.onNodeWithTag(TAG_ACCOUNT_ABOUT).assertIsDisplayed()
-    }
-
     private companion object {
         /** Purge réservée aux comptes anonymes (`about_privacy_deletion`, `about_account_done_local_body`). */
         const val ANONYMOUS_PURGE = "365 jours"
         const val TIMEOUT_MS = 5_000L
+
+        /** Compte suspendu (#336), avant et après l'effacement de l'appareil. */
+        const val STAYS_ON_SERVER =
+            "Votre compte et ses données restent sur nos serveurs tant que votre demande écrite n'est pas traitée."
+
+        /**
+         * #87, lot 87.8 : à la suppression, une liste partagée change de propriétaire au lieu de disparaître. Compte
+         * e-mail seulement (#122).
+         */
+        const val SHARED_LISTS = "Une liste que vous partagez avec d'autres passe à l'un de ses membres."
     }
 }

@@ -25,6 +25,7 @@
     <!-- Action lue après « Appuyez deux fois pour » (iOS : indication « Ouvre votre compte ») -->
     <string name="lists_account_hint">ouvrir votre compte</string>
     <string name="lists_session_lost">Reconnectez-vous pour synchroniser.</string>
+    <string name="lists_session_suspended">Ce compte est suspendu : il ne peut pas se connecter pour le moment.</string>
     <string name="lists_session_reconnect">Se reconnecter</string>
     <string name="lists_session_anonymous">Continuer sans compte</string>
     <string name="lists_anonymous_title">Continuer sans compte ?</string>

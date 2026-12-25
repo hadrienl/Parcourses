@@ -3,6 +3,7 @@ package fr.parcourses.app
 import android.app.Application
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.parcourses.core.model.MenuFavorite
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -203,6 +204,8 @@ class RecipeProgressTest {
         assertEquals(listOf(0, 1), moved.checkedSteps)
         assertEquals(emptyList<Int>(), moved.checkedIngredients)
         assertEquals(emptySet<UUID>(), spy.cancelled)
+        // Reposés pour la nouvelle révision, par le nettoyage seulement.
+        assertEquals(listOf(baking.id, resting.id, baking.id, resting.id), spy.scheduled)
 
         val edited = listOf(steps[0], "Laisser reposer 20 min.", steps[2])
         assertEquals(
@@ -220,6 +223,21 @@ class RecipeProgressTest {
         assertEquals(emptyList<String>(), store.storedEntryIds())
     }
 
+    /** Copie favorite retirée, même après une relance : l'arrêt nomme les favoris, pas le menu (#325). */
+    @Test
+    fun aRemovedCopyIsToldApartFromARemovedMeal() {
+        val copy = "$ID-copie"
+        val meal = store().toggleStep(ID, 1, 0, 2700, "Gâteau").stepTimers.getValue(0)
+        val favorite = store().toggleStep(copy, MenuFavorite.REVISION, 1, 600, "Soupe").stepTimers.getValue(1)
+        assertEquals(
+            setOf(
+                RecipeStoppedTimer(meal.id, "Gâteau", 1, removed = true),
+                RecipeStoppedTimer(favorite.id, "Soupe", 2, removed = true, favorite = true),
+            ),
+            store().prune(emptySet()).toSet(),
+        )
+    }
+
     /** Recette ouverte avant tout nettoyage : même règle que [RecipeProgressStore.prune]. */
     @Test
     fun openingAModifiedMealKeepsOnlyTheTimersOfUnchangedSteps() {
@@ -229,6 +247,7 @@ class RecipeProgressTest {
         val lost = store.toggleStep(ID, 1, 1, 60, step = "Reposer 1 min").stepTimers.getValue(1)
         assertEquals(mapOf(0 to kept), store.progressFor(ID, 2, listOf("Cuire 1 min")).stepTimers)
         assertEquals(setOf(lost.id), spy.cancelled)
+        assertEquals(listOf(kept.id, lost.id, kept.id), spy.scheduled)
     }
 
     /** Un minuteur déjà terminé n'est pas annoncé comme arrêté ; son alerte affichée est retirée. */
@@ -248,13 +267,16 @@ class RecipeProgressTest {
 
     private class NotificationSpy : RecipeStepNotifying {
         val cancelled = mutableSetOf<UUID>()
+        val scheduled = mutableListOf<UUID>()
 
         override fun schedule(
             account: String,
             entry: String,
             index: Int,
             timer: RecipeStepTimer,
-        ) = Unit
+        ) {
+            scheduled += timer.id
+        }
 
         override fun cancel(id: UUID) {
             cancelled += id

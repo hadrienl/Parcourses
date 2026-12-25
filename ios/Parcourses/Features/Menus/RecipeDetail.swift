@@ -43,8 +43,10 @@ struct RecipeDetail: View {
   @State private var undo: RecipeProgress?
   @State private var detent = PresentationDetent.large
   /// Notifications refusées : dit sous chaque minuteur en cours (#229).
-  @State private var alertsOff = false
+  @State private var alerts = RecipeAlertState.alarm
   @State private var enlargedIngredient: Int?
+  /// Réglage de la sonnerie, ouvert depuis un minuteur en cours (#308).
+  @State private var showsAlarmSettings = false
   /// VoiceOver va à l'étape d'une notification.
   @AccessibilityFocusState private var focusedStep: Int?
   /// Favori en cours d'ajout ou de retrait (#235).
@@ -189,7 +191,7 @@ struct RecipeDetail: View {
           }
         }
       }
-      .safeAreaInset(edge: .bottom) {
+      .floatingActionBar {
         VStack(spacing: 0) {
           if undo != nil { undoBanner }
           if cooking, !finished, !steps.isEmpty { stepBar }
@@ -199,6 +201,14 @@ struct RecipeDetail: View {
         guard undo != nil else { return }
         try? await Task.sleep(for: Self.undoDelay)
         if !Task.isCancelled { undo = nil }
+      }
+      .sheet(isPresented: $showsAlarmSettings) {
+        NavigationStack {
+          RecipeAlarmSettingsView()
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showsAlarmSettings = false } } }
+        }
+        // La feuille cache celui de la recette.
+        .modifier(RingingTimersBanner())
       }
       .confirmationDialog("Retirer des favoris ?", isPresented: $confirmsCopyRemoval, titleVisibility: .visible) {
         Button("Retirer des favoris", role: .destructive) { toggleFavorite() }
@@ -234,7 +244,11 @@ struct RecipeDetail: View {
     // Relu au retour dans l'app : après la demande du système ou un passage par les réglages.
     .task(id: scenePhase) {
       guard cooking, scenePhase == .active, let store else { return }
-      alertsOff = await store.refreshAlerts()
+      alerts = await store.refreshAlerts()
+    }
+    // Minuteur arrêté depuis son décompte, hors de l'app (#308).
+    .onReceive(NotificationCenter.default.publisher(for: RecipeAlarmActions.timersChanged)) { _ in
+      if let store { progress = store.progress(for: entry) }
     }
     .onChange(of: entry.currentRevision) { _, _ in
       progress = store?.progress(for: entry) ?? RecipeProgress(entryId: entry.id, revision: entry.currentRevision)
@@ -418,7 +432,7 @@ struct RecipeDetail: View {
         .accessibilityFocused($focusedStep, equals: index)
         stepPhoto(index, step)
         if let timer = progress.stepTimers?[index] {
-          RecipeStepTimerBar(timer: timer, index: index, alertsOff: alertsOff)
+          RecipeStepTimerBar(timer: timer, index: index, alerts: alerts) { showsAlarmSettings = true }
         }
       }
       .kitchenListRow()
@@ -472,6 +486,7 @@ struct RecipeDetail: View {
       .accessibilityIdentifier("recipe.reset")
     } footer: {
       Text("Coches sur ce téléphone seulement.").fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("recipe.resetNote")
     }
     .kitchenListRow(background: .clear)
     .listRowSeparator(.hidden)
@@ -493,11 +508,12 @@ struct RecipeDetail: View {
           Button {
             onOpen(upNext)
           } label: {
-            UpNextCard(title: MenuWeek.upNextTitle(upNext, today: HomeSummary.dayString(.now)), entry: upNext)
+            UpNextCard(
+              title: MenuWeek.upNextTitle(upNext, today: HomeSummary.dayString(CurrentDay.shared.date)), entry: upNext)
           }
           .buttonStyle(.plain)
           .accessibilityLabel(
-            "\(MenuWeek.upNextTitle(upNext, today: HomeSummary.dayString(.now))) : \(upNext.recipe.name)"
+            "\(MenuWeek.upNextTitle(upNext, today: HomeSummary.dayString(CurrentDay.shared.date))) : \(upNext.recipe.name)"
           )
           .accessibilityHint("Ouvre cette recette")
           .accessibilityIdentifier("recipe.upNext")
@@ -547,6 +563,9 @@ struct RecipeDetail: View {
   }
 
   /// Barre basse en cuisine : « Précédente » décoche la dernière étape faite, « Étape faite » coche l'étape en cours.
+  /// L'étape en cours, en orange, passe sous « Étape faite » : sans voile, le libellé tombait à 3,9:1 en sombre.
+  private static let stepButtonVeil = 0.35
+
   private var stepBar: some View {
     let last = progress.checkedSteps.max()
     let layout =
@@ -558,7 +577,7 @@ struct RecipeDetail: View {
       } label: {
         Text("Précédente").frame(maxWidth: .infinity)
       }
-      .kitchenButton(.tonal)
+      .floatingActionButton(.tonal, veil: Self.stepButtonVeil)
       .disabled(last == nil)
       .accessibilityLabel("Étape précédente")
       .accessibilityHint(last.map { "Décoche l'étape \($0 + 1)" } ?? "")
@@ -568,15 +587,21 @@ struct RecipeDetail: View {
       } label: {
         Text("Étape faite").frame(maxWidth: .infinity)
       }
-      .kitchenButton(.primary)
+      .floatingActionButton(veil: Self.stepButtonVeil)
       .accessibilityHint(current.map { "Coche l'étape \($0 + 1)" } ?? "")
       .accessibilityIdentifier("recipe.stepDone")
     }
     .padding(.horizontal, Space.m)
     .padding(.vertical, Space.xs)
-    // Fond qui reçoit les touches : un appui entre les boutons ou sous eux ne coche pas une ligne cachée dessous.
-    .background(Kitchen.canvas.ignoresSafeArea(edges: .bottom))
-    .contentShape(.rect)
+    // La liste se voit sous les boutons (#318), mais ce fond transparent reçoit les touches : un appui entre les boutons
+    // ou sous eux ne coche pas la ligne qui passe dessous.
+    .background {
+      Color.clear
+        .contentShape(.rect)
+        .onTapGesture {}
+        .ignoresSafeArea(edges: .bottom)
+        .accessibilityHidden(true)
+    }
   }
 
   private var undoBanner: some View {
@@ -712,12 +737,19 @@ private struct KitchenListStyle: ViewModifier {
 
   func body(content: Content) -> some View {
     if enabled {
-      // Barre de navigation opaque, couleur du fond : la liste défilée ne se mélange pas au titre ni aux boutons.
-      content
+      let list =
+        content
         .scrollContentBackground(.hidden)
         .background(Kitchen.canvas)
-        .toolbarBackground(Kitchen.canvas, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+      if #available(iOS 26, *) {
+        // Boutons en verre du système : la liste défile dessous (#318), et l'effet de bord garde le titre lisible.
+        list
+      } else {
+        // iOS 18 : barre opaque, couleur du fond ; la liste défilée ne se mélange pas au titre ni aux boutons.
+        list
+          .toolbarBackground(Kitchen.canvas, for: .navigationBar)
+          .toolbarBackground(.visible, for: .navigationBar)
+      }
     } else {
       content
     }

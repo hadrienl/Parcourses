@@ -3,8 +3,8 @@ import Testing
 
 @testable import Parcourses
 
-/// Textes qui suivent le compte (#87, lot 87.8), dans À propos et dans la suppression des données, que celle-ci parte
-/// d'À propos (compte anonyme) ou de l'écran Compte (compte e-mail, #108). Sans utilisation, un compte anonyme est
+/// Textes qui suivent le compte (#87, lot 87.8), dans À propos et dans la suppression des données (Connexion
+/// utilisateur, #336). Sans utilisation, un compte anonyme est
 /// supprimé de nos serveurs après 365 jours, un compte e-mail après 3 ans (#118, #122).
 struct AboutTextsTests {
   @Test func policyLinkPointsToThePublicPage() {
@@ -23,11 +23,11 @@ struct AboutTextsTests {
   @Test(arguments: [
     (
       false,
-      "Vous pouvez supprimer ces données à tout moment ci-dessous. Sur nos serveurs, elles sont aussi supprimées après 365 jours sans utilisation de l'app."
+      "Vous pouvez supprimer ces données à tout moment dans Compte, Connexion utilisateur. Sur nos serveurs, elles sont aussi supprimées après 365 jours sans utilisation de l'app."
     ),
     (
       true,
-      "Vous pouvez supprimer ces données à tout moment depuis l'écran Compte. Sur nos serveurs, elles sont aussi supprimées après 3 ans sans utilisation de l'app ; un e-mail vous prévient au moins 30 jours avant."
+      "Vous pouvez supprimer ces données à tout moment dans Compte, Connexion utilisateur. Sur nos serveurs, elles sont aussi supprimées après 3 ans sans utilisation de l'app ; un e-mail vous prévient au moins 30 jours avant."
     ),
   ])
   func retentionMentionsThePurgeOfEachAccount(isEmailAccount: Bool, expected: String) {
@@ -97,7 +97,27 @@ struct AboutTextsTests {
     )
   }
 
-  /// Un texte montré à un compte e-mail, à À propos comme à l'écran Compte, ne parle jamais des 365 jours d'un compte
+  /// Compte suspendu ou sans session (#336) : la page, la confirmation et le message de fin disent la même chose, sans
+  /// jamais parler d'un compte supprimé. Mêmes textes qu'Android.
+  @Test func deviceOnlyTextsSayTheAccountStays() throws {
+    let stays = "Votre compte et ses données restent sur nos serveurs tant que votre demande écrite n'est pas traitée."
+    let page = AccountDeletionTexts.yourData(deletesServerData: true, isEmailAccount: true, deviceOnly: true)
+    let confirmation = AccountDeletionTexts.confirmation(
+      deletesServerData: true, isEmailAccount: true, interruptsShopping: true, deviceOnly: true)
+    #expect(page == "Vous pouvez effacer les données de cet appareil seulement. \(stays)")
+    #expect(
+      confirmation
+        == "Vos listes, vos visites et vos articles cochés seront effacés de cet appareil seulement. \(stays) Vous pourrez nous écrire juste après. Vos courses en cours seront interrompues."
+    )
+    #expect(AccountDeletionTexts.deviceOnlyDoneMessage.hasPrefix(stays))
+    for text in [page, confirmation, AccountDeletionTexts.deviceOnlyDoneMessage] {
+      #expect(!text.contains("supprimé"), "\(text)")
+    }
+    let mail = try #require(PrivacyLinks.suspension.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) })
+    #expect(mail.queryItems == [URLQueryItem(name: "subject", value: "Parcourses : compte suspendu")])
+  }
+
+  /// Un texte montré à un compte e-mail, à À propos comme dans Connexion utilisateur, ne parle jamais des 365 jours d'un compte
   /// anonyme : sa purge est à 3 ans (#118).
   @Test(arguments: [false, true])
   func emailAccountTextsNeverMentionTheAnonymousPurge(deletesServerData: Bool) {

@@ -1,9 +1,6 @@
 package fr.parcourses.app
 
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,10 +16,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +38,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -65,6 +65,8 @@ internal fun RecipeStepTimerBar(
     alertsOff: Boolean = false,
 ) {
     val now by timerClock(timer.endsAt)
+    // Ici et non dans le bouton : l'écran reste ouvert quand le minuteur se termine.
+    var showsSound by rememberSaveable { mutableStateOf(false) }
     val seconds = timer.remainingSeconds(now)
     val fraction = timer.elapsedFraction(now).toFloat()
     val finished = stringResource(R.string.recipe_timer_finished)
@@ -89,20 +91,30 @@ internal fun RecipeStepTimerBar(
             LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
         }
         if (alertsOff && seconds > 0) StepAlertsOffButton(number)
+        if (seconds > 0) StepSoundButton(number) { showsSound = true }
     }
+    if (showsSound) RecipeAlarmSettingsDialog { showsSound = false }
 }
 
-/** « Notifications désactivées · Réglages » sous un minuteur actif : il ne sonnera pas. */
+/** Réglage de la sonnerie, depuis un minuteur en cours (#308). */
+@Composable
+private fun StepSoundButton(
+    number: Int,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.testTag("recipe_timer_sound_$number"),
+        shape = MaterialTheme.shapes.small,
+    ) { Text(stringResource(R.string.recipe_alarm_change_sound)) }
+}
+
+/** « Notifications désactivées · Réglages » sous un minuteur actif : sa fin ne s'affichera pas. */
 @Composable
 private fun StepAlertsOffButton(number: Int) {
     val context = LocalContext.current
     TextButton(
-        onClick = {
-            val settings =
-                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            runCatching { context.startActivity(settings) }
-        },
+        onClick = context::openAlertSettings,
         modifier = Modifier.testTag("recipe_timer_alerts_off_$number"),
         shape = MaterialTheme.shapes.small,
     ) { Text(stringResource(R.string.recipe_timer_alerts_off)) }
@@ -136,7 +148,11 @@ internal fun StoppedTimersBanner(
     val lines =
         stopped.map {
             stringResource(
-                if (it.removed) R.string.recipe_timer_stopped_removed else R.string.recipe_timer_stopped_changed,
+                when {
+                    !it.removed -> R.string.recipe_timer_stopped_changed
+                    it.favorite -> R.string.recipe_timer_stopped_unfavorited
+                    else -> R.string.recipe_timer_stopped_removed
+                },
                 it.recipe,
                 it.stepNumber,
             )
@@ -175,7 +191,59 @@ internal fun StoppedTimersBanner(
     }
 }
 
+/**
+ * Minuteurs qui sonnent (#308), en tête de l'écran ouvert : « Arrêter » reste à portée même quand les notifications
+ * sont refusées, donc l'alarme invisible. Même nom qu'iOS.
+ */
+@Composable
+internal fun RingingTimersBanner(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val alerts = remember(context) { RecipeStepNotifications(context) }
+    val ringing by RecipeAlarmRinging.timers.collectAsState()
+    if (ringing.isEmpty()) return
+    val colors = Kitchen.colors
+    Column(
+        modifier
+            .padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(BANNER_RADIUS))
+            .background(colors.card)
+            .border(1.dp, colors.divider, RoundedCornerShape(BANNER_RADIUS))
+            .padding(start = TicketDimens.spaceM, top = TicketDimens.spaceS, bottom = TicketDimens.spaceS),
+    ) {
+        ringing.forEach { timer ->
+            val stop = stringResource(R.string.recipe_alarm_stop_a11y, timer.title)
+            Row(verticalAlignment = Alignment.Top) {
+                // Annoncé à son arrivée : notifications refusées, rien d'autre ne le dit à TalkBack.
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                ) {
+                    Text(timer.title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    Text(
+                        timer.body,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.ink,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                TextButton(
+                    onClick = { alerts.acknowledge(timer.id) },
+                    modifier =
+                        Modifier
+                            .heightIn(min = TicketDimens.touchMin)
+                            .testTag(TAG_TIMER_RINGING_STOP)
+                            .semantics { contentDescription = stop },
+                ) { Text(stringResource(R.string.recipe_alarm_stop), fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+}
+
 private val BANNER_RADIUS = 14.dp
+internal const val TAG_TIMER_RINGING_STOP = "recipeTimerRingingStop"
 internal const val TAG_TIMERS_STOPPED = "recipeTimerStopped"
 internal const val TAG_TIMERS_STOPPED_OK = "recipeTimerStoppedOk"
 
@@ -199,26 +267,28 @@ private fun ExactRecipeAlarmControl() {
     val context = LocalContext.current
     val alarms = remember(context) { RecipeStepNotifications(context) }
     var exact by remember(alarms) { mutableStateOf(alarms.exactAllowed) }
+    // Relu aussi : les notifications viennent peut-être d'être accordées, ou coupées dans les réglages.
+    var alertsEnabled by remember(alarms) { mutableStateOf(alarms.alertsEnabled) }
     LifecycleResumeEffect(alarms) {
         exact = alarms.exactAllowed
+        alertsEnabled = alarms.alertsEnabled
         onPauseOrDispose {}
     }
-    if (!exact && RecipeStartReminders.permitted(context)) {
+    if (!exact) {
+        val late =
+            if (alertsEnabled) {
+                R.string.recipe_timer_exact_late
+            } else {
+                R.string.recipe_timer_exact_silent
+            }
         TextButton(
-            onClick = {
-                val settings =
-                    Intent(
-                        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                        Uri.fromParts("package", context.packageName, null),
-                    )
-                runCatching { context.startActivity(settings) }
-            },
+            onClick = context::openExactAlarmSettings,
             modifier = Modifier.padding(horizontal = TicketDimens.spaceM),
             // Pas la pilule par défaut : sur plusieurs lignes (texte agrandi), son arrondi rognerait des lettres.
             shape = MaterialTheme.shapes.small,
         ) {
             Column {
-                Text(stringResource(R.string.recipe_timer_exact_late), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(late), style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.recipe_timer_exact_settings))
             }
         }

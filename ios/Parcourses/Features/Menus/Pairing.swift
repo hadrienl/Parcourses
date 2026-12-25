@@ -26,11 +26,14 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   let scope: String
   let alreadyConsented: Bool
   let grants: [PairingGrant]
+  /// Secondes restantes avant l'échéance de la demande.
+  var expiresIn: Int?
   enum CodingKeys: String, CodingKey {
     case attemptId = "attempt_id"
     case clientName = "client_name"
     case redirectHost = "redirect_host"
     case alreadyConsented = "already_consented"
+    case expiresIn = "expires_in"
     case scope, grants
   }
 }
@@ -39,6 +42,21 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
 @MainActor @Observable final class PairingCenter {
   private(set) var secret: PairingSecret?
   var isPresented = false
+  /// Navigateur intégré ouvert sur la page de l'agent (#335) : l'approbation se présente par-dessus lui. Présentée par
+  /// la racine, elle le fermerait, et la page ne viendrait jamais chercher son retour.
+  private(set) var isBrowserOpen = false
+  /// Demande affichée par-dessus ce navigateur : elle se ferme avec lui.
+  private var isShownOverBrowser = false
+
+  func browserOpened() { isBrowserOpen = true }
+
+  func shownOverBrowser() { isShownOverBrowser = true }
+
+  /// Un lien arrivé pendant la fermeture, encore jamais affiché, revient à la racine.
+  func browserClosed() {
+    isBrowserOpen = false
+    if isShownOverBrowser { clear() }
+  }
 
   func open(url: URL) -> Bool {
     guard let secret = AgentConnection.pairingLink(url: url.absoluteString) else { return false }
@@ -71,6 +89,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   func clear() {
     secret = nil
     isPresented = false
+    isShownOverBrowser = false
   }
 }
 
@@ -80,47 +99,37 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     case failed(String)
   }
 
+  /// Connexion de l'agent, une fois l'accord donné (#335) : « connecté » ne se dit qu'à `delivered`.
+  enum Delivery: Equatable {
+    case waiting, delivered
+    /// Échéance passée sans `delivered`. Ce n'est pas forcément un échec : l'agent peut se connecter plus tard.
+    case unconfirmed
+  }
+
   let secret: PairingSecret
   private(set) var phase = Phase.loading
+  private(set) var delivery = Delivery.waiting
+  private var isFollowing = false
   private(set) var info: PairingRequestInfo?
   private(set) var busy = false
   private(set) var message: String?
   /// Calendrier → écriture permise. Absent : non partagé.
   var rights: [UUID: Bool] = [:]
   var confirmed = false
-  /// Lecture des recettes favorites (#235), jamais accordée d'office.
-  var readFavorites = false
-  private(set) var favorites = FavoritesAccess.unchanged
-
-  /// Accès aux favoris, enregistré après l'approbation. Son échec ne défait pas la connexion.
-  enum FavoritesAccess: Equatable { case unchanged, saving, saved, failed }
 
   private let send: (Data) async throws -> Data
+  /// Échéance de la demande, 285 s au plus (serveur).
+  private var deadline = ContinuousClock.now
 
   static let gone = "Cette demande n’est plus valable. Relancez la connexion depuis votre agent."
 
-  private let grantFavorites: (String) async -> Bool
-  private let reportMissedFailure: () -> Void
-  /// Écran affiché : fermé pendant l'enregistrement des favoris, il ne pourrait plus en montrer l'échec.
-  var isShown = true
-
-  /// `grantFavorites` : ouvre les favoris à l'agent dont l'identifiant est donné ; vrai si le serveur l'a enregistré.
-  /// `reportMissedFailure` : prévient ailleurs si l'écran est déjà fermé.
-  init(
-    secret: PairingSecret, send: @escaping (Data) async throws -> Data,
-    grantFavorites: @escaping (String) async -> Bool = { _ in false },
-    reportMissedFailure: @escaping () -> Void = {}
-  ) {
+  init(secret: PairingSecret, send: @escaping (Data) async throws -> Data) {
     self.secret = secret
     self.send = send
-    self.grantFavorites = grantFavorites
-    self.reportMissedFailure = reportMissedFailure
   }
 
-  /// Décision, accès en cours d'enregistrement ou échec à lire : la feuille ne se ferme pas pour une notification.
-  var needsAttention: Bool {
-    phase == .loading || phase == .ready || favorites == .saving || favorites == .failed
-  }
+  /// Décision à prendre, ou connexion en cours de suivi : la feuille ne se ferme pas pour une notification.
+  var needsAttention: Bool { phase == .loading || phase == .ready || isFollowing }
 
   func claim(calendars: [MenuCalendar]) async {
     phase = .loading
@@ -135,6 +144,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
       let data = try await call(body)
       let info = try JSONDecoder().decode(PairingRequestInfo.self, from: data)
       self.info = info
+      deadline = .now + .seconds(info.expiresIn ?? 285)
       rights = Self.initialRights(grants: info.grants, calendars: calendars)
       phase = .ready
     } catch let refusal as Refusal {
@@ -174,9 +184,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
       // La décision rendue par le serveur, pas celle demandée : après une réponse perdue, la première l'emporte.
       let decision = try JSONDecoder().decode(Decision.self, from: await call(body))
       switch decision.state {
-      case "approved":
-        phase = .approved
-        if approve, readFavorites { await saveFavorites(clientId: decision.clientId) }
+      case "approved": phase = .approved
       case "denied": phase = .denied
       default: message = Self.text("")
       }
@@ -191,15 +199,57 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     }
   }
 
-  /// Sans identifiant (réponse rejouée, serveur plus ancien), aucun agent n'est deviné : l'accès est à régler ensuite.
-  private func saveFavorites(clientId: String?) async {
-    favorites = .saving
-    guard let clientId, await grantFavorites(clientId) else {
-      favorites = .failed
-      if !isShown { reportMissedFailure() }
-      return
+  /// Suit la connexion de l'agent après un accord, jusqu'à l'échéance de la demande.
+  func followDelivery(every interval: Duration = .seconds(2)) async {
+    guard phase == .approved, delivery == .waiting, let info else { return }
+    isFollowing = true
+    defer { isFollowing = false }
+    while !Task.isCancelled {
+      do {
+        let data = try await call(["action": "status", "attempt_id": info.attemptId])
+        if try JSONDecoder().decode(Decision.self, from: data).state == "delivered" {
+          delivery = .delivered
+          return
+        }
+      } catch let refusal as Refusal {
+        switch refusal.code {
+        // Serveur d'avant cette lecture : l'accord est enregistré, l'app n'en sait pas plus.
+        case "invalid_request": return
+        case "not_found", "account_required":
+          delivery = .unconfirmed
+          return
+        default: break
+        }
+      } catch {
+        // Réseau coupé ou service en panne : nouvel essai, sans rien affirmer.
+      }
+      if ContinuousClock.now >= deadline {
+        delivery = .unconfirmed
+        return
+      }
+      try? await Task.sleep(for: interval)
     }
-    favorites = .saved
+  }
+
+  /// Texte d'une connexion approuvée, selon l'état de la connexion. Mêmes textes sur Android.
+  var approvedText: String {
+    switch delivery {
+    case .waiting: "Accord enregistré. Revenez à l’agent sur l’écran qui a lancé la connexion : il la termine."
+    case .delivered: "\(info?.clientName ?? "Cet agent") est connecté."
+    case .unconfirmed:
+      "Accord enregistré, mais Parcourses n’a pas pu confirmer la connexion. Vérifiez dans \(info?.clientName ?? "votre agent") que Parcourses est connecté ; sinon, recommencez."
+    }
+  }
+
+  /// Avant un changement de compte sur place : la demande redevient disponible, puis se relit. L'écran quitte la décision
+  /// avant l'appel : ni second changement ni accord pendant qu'il attend. Faux si une décision est en cours.
+  func reset() async -> Bool {
+    guard let info, phase == .ready, !busy else { return false }
+    phase = .loading
+    self.info = nil
+    confirmed = false
+    _ = try? await call(["action": "release", "attempt_id": info.attemptId])
+    return true
   }
 
   /// Feuille fermée sans décision : la demande redevient disponible.
@@ -209,14 +259,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   }
 
   private struct Refusal: Error { let code: String }
-  private nonisolated struct Decision: Decodable {
-    let state: String
-    let clientId: String?
-    enum CodingKeys: String, CodingKey {
-      case state
-      case clientId = "client_id"
-    }
-  }
+  private nonisolated struct Decision: Decodable { let state: String }
 
   private func call(_ body: [String: Any]) async throws -> Data {
     let data = try await send(JSONSerialization.data(withJSONObject: body))
@@ -239,28 +282,25 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   }
 }
 
-/// Contenu commun de la feuille ouverte par un lien et de la page ouverte depuis « Agents autorisés ».
+/// Contenu de la feuille d'une demande, ouverte par un lien ou par le code saisi dans « Connexion agents ».
 struct PairingView: View {
   let menus: MenusModel
-  let switchAccount: () -> Void
+  /// Sans action : le compte se change sur place, sans quitter l'écran qui a lancé la connexion.
+  let switchAccount: (() -> Void)?
   let close: () -> Void
   @State private var model: PairingModel
   @State private var signIn: AccountLink?
+  /// Changement de compte sur place, pas encore abouti.
+  @State private var isSwitching = false
   @Environment(AccountSession.self) private var account: AccountSession?
 
-  init(secret: PairingSecret, menus: MenusModel, switchAccount: @escaping () -> Void, close: @escaping () -> Void) {
+  init(secret: PairingSecret, menus: MenusModel, switchAccount: (() -> Void)?, close: @escaping () -> Void) {
     self.menus = menus
     self.switchAccount = switchAccount
     self.close = close
     _model = State(
       initialValue: PairingModel(
-        secret: secret, send: { [menus] body in try await menus.pairingRequest(body) },
-        grantFavorites: { [menus] client in
-          await menus.perform(
-            "agent_favorites_set", ["client_id": client, "read_favorites": true], reportsError: false) != nil
-        },
-        // Le bandeau de l'onglet Menus prend le relais.
-        reportMissedFailure: { [menus] in menus.error = AgentFavoritesText.pairingFailed }))
+        secret: secret, send: { [menus] body in try await menus.pairingRequest(body) }))
   }
 
   var body: some View {
@@ -278,25 +318,24 @@ struct PairingView: View {
       case .ready:
         ready
       case .approved:
-        result("Connexion approuvée. Revenez à l’agent sur l’écran qui a lancé la connexion.")
-        favoritesResult
+        result(model.approvedText)
       case .denied:
         result("Connexion refusée.")
       case .failed(let text):
         result(text)
       }
     }
+    .accessibilityIdentifier("pairingForm")
     .navigationTitle("Approuver une connexion")
     .navigationBarTitleDisplayMode(.inline)
     .holdsSheet(when: model.needsAttention)
     .task { await load() }
-    .onAppear { model.isShown = true }
-    .onDisappear {
-      model.isShown = false
-      Task { await model.release() }
-    }
-    .sheet(item: $signIn) { link in
+    .task(id: model.phase) { await model.followDelivery() }
+    .onChange(of: model.delivery) { AccessibilityNotification.Announcement(model.approvedText).post() }
+    .onDisappear { Task { await model.release() } }
+    .sheet(item: $signIn, onDismiss: resumeAfterSwitch) { link in
       AccountSignInView(link: link) {
+        isSwitching = false
         Task {
           await account?.linkDidFinish()
           await load()
@@ -309,6 +348,25 @@ struct PairingView: View {
     // Relus à chaque prise en charge : le compte a pu changer.
     await menus.load()
     await model.claim(calendars: menus.snapshot.calendars)
+  }
+
+  private func changeAccount() async {
+    if let switchAccount {
+      await model.release()
+      switchAccount()
+      return
+    }
+    guard await model.reset() else { return }
+    isSwitching = true
+    signIn = account?.makeLink()
+    if signIn == nil { resumeAfterSwitch() }
+  }
+
+  /// Connexion abandonnée : la demande se relit avec le compte en place.
+  private func resumeAfterSwitch() {
+    guard isSwitching else { return }
+    isSwitching = false
+    Task { await load() }
   }
 
   @ViewBuilder private var ready: some View {
@@ -325,21 +383,18 @@ struct PairingView: View {
       }
       Section("Compte") {
         if let email = account?.email {
-          // Nommée, comme dans l'écran Compte : l'audit juge illisible une adresse lue seule.
+          // Nommée, comme dans Connexion utilisateur : l'audit juge illisible une adresse lue seule.
           VStack(alignment: .leading, spacing: 2) {
             Text("Adresse e-mail").font(.footnote).foregroundStyle(.secondary)
             Text(email).fixedSize(horizontal: false, vertical: true)
           }
           .accessibilityElement(children: .combine)
         }
-        Button("Changer de compte") {
-          Task {
-            await model.release()
-            switchAccount()
-          }
-        }
+        Button("Changer de compte") { Task { await changeAccount() } }
+          .disabled(model.busy)
+          .accessibilityIdentifier("pairingSwitchAccount")
       }
-      Section("Calendriers") {
+      Section {
         if menus.snapshot.calendars.isEmpty { Text("Créez d’abord un calendrier.") }
         ForEach(menus.snapshot.calendars) { calendar in
           Toggle(
@@ -352,16 +407,10 @@ struct PairingView: View {
               isOn: Binding(get: { model.rights[calendar.id] == true }, set: { model.rights[calendar.id] = $0 }))
           }
         }
-      }
-      Section {
-        Toggle("Lire mes recettes favorites", isOn: $model.readFavorites)
-          .accessibilityIdentifier("pairingFavorites")
       } header: {
-        Text("Recettes favorites")
+        Text("Calendriers")
       } footer: {
-        Text(
-          info.alreadyConsented || !info.grants.isEmpty
-            ? AgentFavoritesText.footer + AgentFavoritesText.knownAgent : AgentFavoritesText.footer)
+        Text(AgentFavoritesText.note).accessibilityIdentifier("agentsFavoritesNote")
       }
       Section {
         Toggle("J’ai lancé moi-même cette connexion", isOn: $model.confirmed)
@@ -378,34 +427,36 @@ struct PairingView: View {
     }
   }
 
-  @ViewBuilder private var favoritesResult: some View {
-    switch model.favorites {
-    case .unchanged: EmptyView()
-    case .saving: Section { ProgressView("Enregistrement de l’accès aux favoris…") }
-    case .saved: Section { Text("Cet agent peut lire vos recettes favorites.") }
-    case .failed:
-      Section {
-        Text(AgentFavoritesText.pairingFailed).accessibilityIdentifier("pairingFavoritesFailed")
-          .onAppear { AccessibilityNotification.Announcement(AgentFavoritesText.pairingFailed).post() }
-      }
-    }
-  }
-
   private func result(_ text: String) -> some View {
     Section {
       Text(text).accessibilityIdentifier("pairingResult")
-      Button("Fermer", action: close)
+      Button("Fermer", action: close).accessibilityIdentifier("pairingClose")
     }
   }
 }
 
-/// Saisie du code court affiché par la page de connexion.
-struct PairingCodeEntry: View {
+/// Feuille d'une demande ouverte par un lien, présentée par la racine ou par-dessus le navigateur intégré.
+struct PairingSheet: View {
+  let secret: PairingSecret
   let menus: MenusModel
-  let switchAccount: (PairingSecret) -> Void
+  let switchAccount: (() -> Void)?
   let close: () -> Void
+
+  var body: some View {
+    NavigationStack {
+      PairingView(secret: secret, menus: menus, switchAccount: switchAccount, close: close)
+        .id(secret)
+        // L'accent n'est qu'à 4,4:1 sur le verre de la barre, en sombre. Contraste non audité sur iOS 27 : l'audit y
+        // mesure la capsule de verre, pas le texte (`ParcoursesAccessibilityUITests`, exception 1 bis).
+        .toolbar { Button("Fermer", action: close).tint(.primary).accessibilityIdentifier("closePairing") }
+    }
+  }
+}
+
+/// Saisie du code court affiché par la page de connexion. La demande s'ouvre ensuite par-dessus « Connexion agents ».
+struct PairingCodeEntry: View {
+  let onSubmit: (PairingSecret) -> Void
   @State private var text = ""
-  @State private var submitted: PairingSecret?
 
   var body: some View {
     Form {
@@ -416,7 +467,8 @@ struct PairingCodeEntry: View {
           .font(.title3.monospaced())
           .accessibilityIdentifier("pairingCodeField")
         Button("Continuer") {
-          submitted = AgentConnection.pairingCode(text: text).map { PairingSecret(claimSecret: nil, code: $0) }
+          guard let code = AgentConnection.pairingCode(text: text) else { return }
+          onSubmit(PairingSecret(claimSecret: nil, code: code))
         }
         .disabled(AgentConnection.pairingCode(text: text) == nil)
         .accessibilityIdentifier("pairingCodeSubmit")
@@ -425,10 +477,8 @@ struct PairingCodeEntry: View {
       }
     }
     .navigationTitle("Saisir un code")
-    .holdsSheet(when: !text.isEmpty && submitted == nil)
-    .navigationDestination(item: $submitted) { secret in
-      PairingView(secret: secret, menus: menus, switchAccount: { switchAccount(secret) }, close: close)
-    }
+    .navigationBarTitleDisplayMode(.inline)
+    .holdsSheet(when: !text.isEmpty)
   }
 }
 

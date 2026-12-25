@@ -105,15 +105,38 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
   }
 
-  /// À propos est une destination de la pile Compte, conservée entre les onglets.
+  /// Racine de l'onglet Compte, seul accès au compte et à la connexion (#212).
   @MainActor
-  func openAbout(_ app: XCUIApplication) {
-    if !tabButton("Compte", in: app).isSelected { openTab("Compte", in: app) }
-    if app.navigationBars["À propos"].exists { return }
-    let about = app.buttons["about"]
-    reveal(about, in: app)
-    tap(about, until: app.navigationBars["À propos"])
+  func openAccount(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    openTab("Compte", in: app, file: file, line: line)
+    XCTAssertTrue(app.navigationBars["Compte"].waitForExistence(timeout: 15), file: file, line: line)
   }
+
+  /// Page de Compte ouverte par sa ligne, depuis n'importe quel onglet ou une autre page de Compte. La pile Compte est
+  /// conservée entre les onglets.
+  @MainActor
+  private func openAccountPage(_ title: String, row identifier: String, in app: XCUIApplication) {
+    if !tabButton("Compte", in: app).isSelected { openTab("Compte", in: app) }
+    if app.navigationBars[title].exists { return }
+    let back = app.navigationBars.buttons["Compte"]
+    if back.exists, back.isHittable { tap(back, until: app.navigationBars["Compte"]) }
+    let row = app.buttons[identifier]
+    reveal(row, in: app)
+    tap(row, until: app.navigationBars[title])
+  }
+
+  @MainActor
+  func openAbout(_ app: XCUIApplication) { openAccountPage("À propos", row: "about", in: app) }
+
+  /// Adresse, prénom, déconnexion ou formulaire de connexion, et suppression des données (#336).
+  @MainActor
+  func openUserConnection(_ app: XCUIApplication) {
+    openAccountPage("Connexion utilisateur", row: "userConnection", in: app)
+  }
+
+  /// Agents connectés et approbations (#336).
+  @MainActor
+  func openAgents(_ app: XCUIApplication) { openAccountPage("Connexion agents", row: "agentConnections", in: app) }
 
   /// Ouvre une liste depuis son répertoire, sans confondre les lignes gardées dans les onglets inactifs.
   @MainActor
@@ -178,6 +201,18 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     let scope: XCUIElement = list.map { app.collectionViews[$0] } ?? app
     return scope.descendants(matching: .any)
       .matching(NSPredicate(format: "label == %@ AND value == %@", label, state)).firstMatch
+  }
+
+  /// Allume un interrupteur et le vérifie. Sur une machine de CI très lente, l'appui se perdait : la suite approuvait
+  /// sans la case (run 50970598586). Refait une fois, seulement si l'interrupteur est resté éteint.
+  @MainActor
+  func switchOn(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    let isOn = NSPredicate(format: "value == %@", "1")
+    for _ in 0..<2 where element.value as? String == "0" {
+      element.switches.firstMatch.tap()
+      _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isOn, object: element)], timeout: 10)
+    }
+    XCTAssertEqual(element.value as? String, "1", "interrupteur allumé", file: file, line: line)
   }
 
   /// Fait défiler jusqu'à l'élément : aux grandes tailles de texte, les lignes sortent de l'écran.

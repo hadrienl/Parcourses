@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Racine (#212) : cinq onglets, Aujourd'hui · Menus · Recettes · Listes · Compte, chacun avec sa propre pile.
-/// Le choix du magasin, le mode courses, la carte d'invitation et les raccourcis du compte sont présentés ici,
-/// au-dessus des onglets. Le mode courses est un plein écran : la barre d'onglets n'y paraît pas.
+/// Le choix du magasin, le mode courses, la carte d'invitation et la connexion sont présentés ici, au-dessus
+/// des onglets. Le mode courses est un plein écran : la barre d'onglets n'y paraît pas.
 struct RootView: View {
   let environment: AppEnvironment
   @Environment(SharingCenter.self) private var sharing: SharingCenter?
@@ -22,6 +22,7 @@ struct RootView: View {
   @State private var isStarting = false
   /// Notification de recette touchée (#235), en attente d'être ouverte.
   @State private var notifications = RecipeNotificationRouter.shared
+  @State private var timersWidget = RecipeTimersWidgetRouter.shared
   @State private var notifiedRecipeUnavailable = false
   /// Ce qu'en dit l'alerte : recette disparue, ou pas encore chargée.
   @State private var notifiedRecipeFailure = RecipeDestinationOutcome.unavailable
@@ -52,17 +53,12 @@ struct RootView: View {
       // Connexion d'agent ouverte par un lien (#158, lot 2) ; fermée, la demande est abandonnée.
       .sheet(isPresented: presentedPairing) {
         if let pairing, let secret = pairing.secret {
-          NavigationStack {
-            PairingView(
-              secret: secret, menus: menus,
-              switchAccount: {
-                pairing.keep(secret)
-                navigation.select(.account)
-              }, close: { pairing.clear() }
-            )
-            .id(secret)
-            .toolbar { Button("Fermer") { pairing.clear() } }
-          }
+          PairingSheet(
+            secret: secret, menus: menus,
+            switchAccount: {
+              pairing.keep(secret)
+              navigation.openAccount(.userConnection)
+            }, close: { pairing.clear() })
         }
       }
       .onChange(of: account?.email) { pairing?.accountChanged() }
@@ -72,6 +68,10 @@ struct RootView: View {
         Task { await sharing?.foreground() }
       }
       .onChange(of: account?.needsSignIn) { Task { await sharing?.foreground() } }
+      // Compte suspendu (#336) : la session vient d'être refusée, le compte est relu sans attendre un retour dans l'app.
+      .onReceive(NotificationCenter.default.publisher(for: .accountDidGetSuspended).receive(on: DispatchQueue.main)) {
+        _ in Task { await account?.refresh() }
+      }
       .onChange(of: account?.isSigningOut) { _, active in
         if active == true { navigation.closeAccountRoutes() }
       }
@@ -99,6 +99,17 @@ struct RootView: View {
         session = await environment.resumeShopping()
         environment.endOrphanActivities(keeping: session?.visitId)
         isStarting = false
+      }
+      // Widget des minuteurs, vide (#308) : l'onglet Menus. Pendant les courses, l'app s'ouvre où elle en était.
+      .onChange(of: timersWidget.opensMenus && !isStarting, initial: true) { _, opens in
+        guard opens else { return }
+        timersWidget.opensMenus = false
+        guard session == nil else { return }
+        Task {
+          // Une feuille cacherait Menus : fermée d'abord, sauf si elle doit rester (saisie, alerte).
+          if !PresentedSheets.areLocked(overShopping: false) { await PresentedSheets.close(overShopping: false) }
+          navigation.openWeek()
+        }
       }
       // Notification de recette touchée (#235) : ouverte une fois les menus relus, à froid comme à chaud. Pendant les
       // courses, elle s'ouvre par-dessus, sans les arrêter.
@@ -245,6 +256,8 @@ struct RootView: View {
       // Les écrans déjà ouverts relisent coches, ajouts et retraits.
       NotificationCenter.default.post(name: .syncDidChangeData, object: nil)
     }
+    // Minuteur qui sonne pendant les courses (#308).
+    .modifier(RingingTimersBanner())
     .recipeSheet(menus, $navigation.shoppingRecipe, onDismiss: {}) {
       RecipeDetail(
         entry: $0, mode: .cooking, store: menus.progressStore, backTitle: "Retour aux courses",
@@ -298,25 +311,35 @@ struct RootView: View {
       set: { if !navigation.blocksTabChanges { sharing?.openedLink = $0 } })
   }
 
+  /// Navigateur intégré ouvert : c'est lui qui présente l'approbation (`AgentBrowserSheet`, #335).
   private var presentedPairing: Binding<Bool> {
     Binding(
-      get: { pairing?.isPresented == true && !navigation.blocksTabChanges },
-      set: { if !$0, !navigation.blocksTabChanges, pairing?.isPresented == true { pairing?.clear() } })
+      get: { pairing?.isPresented == true && pairing?.isBrowserOpen == false && !navigation.blocksTabChanges },
+      set: {
+        guard !$0, let pairing, pairing.isPresented, !pairing.isBrowserOpen, !navigation.blocksTabChanges else {
+          return
+        }
+        pairing.clear()
+      })
   }
 
   private var tabs: some View {
     TabView(selection: tabSelection) {
       Tab("Aujourd'hui", systemImage: "house", value: AppTab.today) { todayTab }
+        .locked(navigation.blocksTabChanges)
       Tab("Menus", systemImage: "calendar", value: AppTab.menus) {
         MenusView(model: menus, navigation: navigation)
       }
+      .locked(navigation.blocksTabChanges)
       Tab("Recettes", systemImage: "book", value: AppTab.recipes) {
         RecipesTab(model: menus, navigation: navigation)
       }
+      .locked(navigation.blocksTabChanges)
       Tab("Listes", systemImage: "list.bullet", value: AppTab.lists) { listsTab }
         .badge(sharing?.invitations.count ?? 0)
+        .locked(navigation.blocksTabChanges)
       Tab("Compte", systemImage: "person.crop.circle", value: AppTab.account) {
-        AccountTab(isActive: navigation.tab == .account)
+        AccountTab(menus: menus, isActive: navigation.tab == .account)
       }
     }
     .stoppedTimersBanner(menus)
@@ -434,7 +457,7 @@ private struct RecipesTab: View {
     .recipeSheet(model, $navigation.bookRecipe, onDismiss: refreshCooked) {
       RecipeDetail(
         entry: $0, mode: .cooking, store: model.progressStore,
-        upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(.now)),
+        upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(model.today)),
         backTitle: "Retour au carnet", favorite: model.favoriteControl(for: $0),
         stepTarget: $navigation.stepTarget
       ) { navigation.bookRecipe = $0.id }
@@ -462,4 +485,26 @@ private struct PickerRequest: Identifiable {
 private struct PendingStart {
   var listId: UUID
   let outcome: StorePickerOutcome
+}
+
+extension TabContent {
+  /// Onglet inactif pendant une opération de compte. Le refus de `AppNavigation.select(_:)` ne suffit pas : la barre
+  /// affiche quand même l'onglet touché (iOS 27.2). Avant iOS 18.4, `AccountTab` masque la barre.
+  @TabContentBuilder<TabValue> fileprivate func locked(_ isLocked: Bool) -> some TabContent<TabValue> {
+    if #available(iOS 18.4, *) { disabled(isLocked && !TabLock.hidesTabBar) } else { self }
+  }
+}
+
+/// Façon d'empêcher un changement d'onglet pendant une opération de compte.
+enum TabLock {
+  /// Avant iOS 18.4, un onglet ne se désactive pas : la barre est masquée. Un article ajouté ailleurs pendant une
+  /// déconnexion serait effacé avec le reste, sans avertissement.
+  static let hidesTabBar: Bool = {
+    #if DEBUG
+      // Tests UI : même comportement sur un iOS plus récent.
+      if ProcessInfo.processInfo.environment["PARCOURSES_TEST_TABS_BEFORE_18_4"] != nil { return true }
+    #endif
+    if #available(iOS 18.4, *) { return false }
+    return true
+  }()
 }

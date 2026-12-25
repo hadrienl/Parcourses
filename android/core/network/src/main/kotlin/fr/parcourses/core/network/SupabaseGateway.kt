@@ -70,6 +70,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.filter
@@ -119,6 +120,7 @@ class SupabaseGateway internal constructor(
      * lancée avec Deno (l'image Edge Runtime manque en local).
      */
     functionsUrl: String? = null,
+    override val isAccountSuspended: StateFlow<Boolean> = MutableStateFlow(false),
 ) : RemoteGateway,
     SessionMaintenance,
     RealtimeSignalSource,

@@ -233,6 +233,10 @@ class AccountLinkTest : DataTest() {
             gateway.failNext("verifyCode", AuthRequestError(403, "otp_expired"))
             link.verify("000000")
             assertEquals(AccountLinkError.ExpiredCode, link.state.value.error)
+            // Compte de cette adresse suspendu (#336) : dit tel quel, et non « code faux ».
+            gateway.failNext("verifyCode", AuthRequestError(403, "user_banned"))
+            link.verify("000000")
+            assertEquals(AccountLinkError.Suspended, link.state.value.error)
             link.verify("12")
             assertEquals(AccountLinkError.InvalidCode, link.state.value.error)
             assertEquals(AccountKind.Anonymous, kind.kind.value)

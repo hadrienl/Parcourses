@@ -1,14 +1,14 @@
 import XCTest
 
 /// Écran À propos (#87, lot 87.8) : lien vers la politique de confidentialité, et textes qui suivent la nature du
-/// compte, jusqu'à la suppression depuis l'écran Compte d'un compte e-mail (#108). Avec serveur, le compte vient de
+/// compte, jusqu'à la suppression depuis Connexion utilisateur (#108, #336). Avec serveur, le compte vient de
 /// `UITestSharingGateway` (`owner` : e-mail, `anonymous` : anonyme).
 nonisolated final class AboutUITests: ParcoursesUITestCase {
   private static let anonymousRetention =
-    "Vous pouvez supprimer ces données à tout moment ci-dessous. Sur nos serveurs, elles sont aussi supprimées après 365 jours sans utilisation de l'app."
+    "Vous pouvez supprimer ces données à tout moment dans Compte, Connexion utilisateur. Sur nos serveurs, elles sont aussi supprimées après 365 jours sans utilisation de l'app."
   private static let sharedListsSentence = "Une liste que vous partagez avec d'autres passe à l'un de ses membres."
   private static let emailRetention =
-    "Vous pouvez supprimer ces données à tout moment depuis l'écran Compte. Sur nos serveurs, elles sont aussi supprimées après 3 ans sans utilisation de l'app ; un e-mail vous prévient au moins 30 jours avant."
+    "Vous pouvez supprimer ces données à tout moment dans Compte, Connexion utilisateur. Sur nos serveurs, elles sont aussi supprimées après 3 ans sans utilisation de l'app ; un e-mail vous prévient au moins 30 jours avant."
 
   /// Build sans serveur : le lien est là, sans phrase sur la purge.
   @MainActor
@@ -23,8 +23,8 @@ nonisolated final class AboutUITests: ParcoursesUITestCase {
     capture(app, "a-propos-sans-serveur")
   }
 
-  /// Compte e-mail (#108) : À propos garde le lien, renvoie vers l'écran Compte et annonce la purge à 3 ans (#118,
-  /// #122) ; la suppression, dans Compte, nomme le compte et dit ce que deviennent les listes partagées.
+  /// Compte e-mail (#108) : À propos garde le lien, renvoie vers Connexion utilisateur et annonce la purge à 3 ans (#118,
+  /// #122) ; la suppression, sur cette page, nomme le compte et dit ce que deviennent les listes partagées.
   @MainActor
   func testEmailAccountMentionsTheThreeYearPurge() {
     let app = launchWithServer("owner")
@@ -39,14 +39,7 @@ nonisolated final class AboutUITests: ParcoursesUITestCase {
     XCTAssertFalse(app.buttons["deleteMyData"].exists)
     XCTAssertFalse(app.staticTexts["yourDataDescription"].exists)
     capture(app, "a-propos-compte-email")
-    app.navigationBars.buttons["Compte"].tap()
-    openTab("Aujourd'hui", in: app)
-    XCTAssertTrue(app.navigationBars["À propos"].waitForNonExistence(timeout: 15))
-
-    let account = app.buttons["account"]
-    XCTAssertTrue(account.waitForExistence(timeout: 15))
-    account.tap()
-    XCTAssertTrue(app.navigationBars["Compte"].waitForExistence(timeout: 15))
+    openUserConnection(app)
     let yourData = app.staticTexts["yourDataDescription"]
     reveal(yourData, in: app)
     XCTAssertEqual(
@@ -74,12 +67,15 @@ nonisolated final class AboutUITests: ParcoursesUITestCase {
     let link = policyLink(app)
     reveal(link, in: app)
     XCTAssertTrue(link.exists)
+    XCTAssertFalse(app.buttons["deleteMyData"].exists)
+    capture(app, "a-propos-compte-anonyme")
+    openUserConnection(app)
     let yourData = app.staticTexts["yourDataDescription"]
     reveal(yourData, in: app)
     XCTAssertEqual(
       yourData.label,
       "Vous pouvez effacer vos listes, vos visites et votre identifiant anonyme, sur cet appareil et sur nos serveurs.")
-    capture(app, "a-propos-compte-anonyme")
+    capture(app, "sans-compte-vos-donnees")
     let confirmation = openConfirmation(app)
     XCTAssertTrue(
       hasText(
@@ -115,7 +111,7 @@ nonisolated final class AboutUITests: ParcoursesUITestCase {
     element.staticTexts.matching(NSPredicate(format: "label == %@", text)).firstMatch.exists
   }
 
-  /// « Supprimer mes données… » depuis l'écran ouvert (À propos ou Compte) : renvoie l'alerte de confirmation.
+  /// « Supprimer mes données… » depuis Connexion utilisateur : renvoie l'alerte de confirmation.
   @MainActor
   private func openConfirmation(_ app: XCUIApplication) -> XCUIElement {
     let button = app.buttons["deleteMyData"]

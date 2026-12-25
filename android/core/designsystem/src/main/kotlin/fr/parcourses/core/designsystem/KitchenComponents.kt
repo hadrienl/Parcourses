@@ -210,6 +210,14 @@ object KitchenIcons {
     val account: Painter
         @Composable get() = rememberVectorPainter(Icons.Filled.AccountCircle)
 
+    /** Clé de « Connexion agents » (`key` d'iOS). */
+    val agents: Painter
+        @Composable get() = painterResource(R.drawable.ic_kitchen_key)
+
+    /** Minuteur de « Minuteries » (`timer` d'iOS). */
+    val timer: Painter
+        @Composable get() = painterResource(R.drawable.ic_kitchen_timer)
+
     /** Cœur plein d'une recette favorite (`heart.fill` d'iOS). */
     val favorite: Painter
         @Composable get() = rememberVectorPainter(Icons.Filled.Favorite)

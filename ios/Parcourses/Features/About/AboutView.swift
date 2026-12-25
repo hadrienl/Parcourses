@@ -1,16 +1,12 @@
 import SwiftUI
 
-/// À propos : attribution des données, confidentialité, version. Rien sur le compte (#108) : l'adresse, le prénom et
-/// la déconnexion sont dans l'écran Compte. Seul un compte anonyme, qui n'a pas d'écran Compte, trouve ici « Vos
-/// données » (#68).
+/// À propos : attribution des données, confidentialité, version. Rien sur le compte (#108) : l'adresse, le prénom,
+/// la déconnexion et la suppression des données sont dans Compte, Connexion utilisateur (#336).
 struct AboutView: View {
-  /// Absent dans les aperçus et les tests sans app : la section « Vos données » est alors masquée.
+  /// Absent dans les aperçus et les tests sans app : la durée de conservation est alors masquée.
   @Environment(AccountDeletion.self) private var deletion: AccountDeletion?
   /// Absent sans serveur, dans les aperçus et les tests : le texte de confidentialité est celui d'un compte anonyme.
   @Environment(AccountSession.self) private var account: AccountSession?
-  @State private var confirmsDeletion = false
-  /// Lu à l'ouverture de la confirmation : une visite ouverte ajoute une phrase.
-  @State private var interruptsShopping = false
 
   var body: some View {
     surface.marketListSurface()
@@ -60,12 +56,6 @@ struct AboutView: View {
       } header: {
         Text("Confidentialité").foregroundStyle(Kitchen.inkMuted)
       }.kitchenRow()
-      if let deletion, !isEmailAccount {
-        YourDataSection(deletion: deletion, isEmailAccount: false, isBlocked: isBlocking) {
-          interruptsShopping = deletion.interruptsShopping
-          confirmsDeletion = true
-        }.kitchenRow()
-      }
       Section {
         LabeledContent("Version", value: Self.version).foregroundStyle(Kitchen.ink).padding(.vertical, Space.xs)
       }.kitchenRow()
@@ -75,11 +65,6 @@ struct AboutView: View {
     .ticketBackground()
     .navigationTitle("À propos")
     .navigationBarTitleDisplayMode(.inline)
-    .accountDeletionConfirmation(
-      $confirmsDeletion, deletion: deletion,
-      message: AccountDeletionTexts.confirmation(
-        deletesServerData: deletion?.deletesServerData ?? false, isEmailAccount: false,
-        interruptsShopping: interruptsShopping))
   }
 
   /// Les longs paragraphes gardent toute leur hauteur aux tailles d’accessibilité dans les cellules de List.
@@ -89,12 +74,7 @@ struct AboutView: View {
       .padding(.vertical, Space.xs)
   }
 
-  /// Suppression ou déconnexion en cours, ou doute sans réponse : rien ne ferme l'écran sans un choix explicite.
-  private var isBlocking: Bool {
-    deletion?.status == .deleting || deletion?.status == .failed(.unknown) || account?.isSigningOut == true
-  }
-
-  /// Sans serveur, pas d'écran Compte : « Vos données » reste ici, quel que soit le drapeau `account.kind`.
+  /// Sans serveur, aucun compte e-mail, quel que soit le drapeau `account.kind`.
   private var isEmailAccount: Bool { account?.isAvailable == true && account?.kind == .email }
 
   private static var version: String {
