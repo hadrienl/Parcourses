@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#186 · Choisir le rayon d'un article</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--page:#eee7dd;--page-ink:#2a1f17;--page-muted:#5d4c3f;--line:#cdbfae}
+body{margin:0;background:var(--page);color:var(--page-ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header,section{max-width:1680px;margin:0 auto;padding:0 32px}
+header{padding-top:40px}
+h1,h2{font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,Roboto,sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+h1{font-size:clamp(28px,4vw,42px);margin:0 0 12px}
+section{padding-top:48px}
+section>h2{font-size:26px;margin:0 0 6px}
+p{max-width:76ch;margin:0 0 12px}
+.lead{color:var(--page-muted)}
+.controls{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0 0}
+.controls button{font:inherit;font-weight:600;min-height:44px;padding:8px 18px;border-radius:22px;border:1px solid #8f7b69;background:#fffdf8;color:#2a1f17;cursor:pointer}
+.controls button[aria-pressed=true]{background:#2a1f17;color:#fffdf8;border-color:#2a1f17}
+button:focus-visible,a:focus-visible,.tw:focus-visible{outline:3px solid #b93a12;outline-offset:3px}
+.phones{display:flex;flex-wrap:wrap;gap:32px 28px;align-items:flex-start;margin-top:20px}
+figure{margin:0;width:375px;max-width:100%}
+figcaption{margin:0 4px 10px;font-size:14px;line-height:1.4;color:var(--page-muted)}
+figcaption b{display:block;color:var(--page-ink);font-size:15px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;max-width:1100px;margin-top:16px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--line)}
+footer{height:64px}
+/* Écran : jetons de KitchenTokens.swift / Kitchen.kt, couleurs de rayon de Tokens.swift */
+.ph{--canvas:#fbf3e6;--card:#fffdf8;--band:#f8e6cf;--ink:#2a1f17;--muted:#6b5849;--accent:#b93a12;--on-accent:#fff;--ac:#fbdccb;--outline:#8f7b69;--divider:#eadfcf;--fresh:#1f7a44;--dairy:#2a6fb0;--grocery:#a3520a;--hygiene:#8a3fa0;--none:#6b5849;
+  position:relative;overflow:hidden;background:var(--canvas);color:var(--ink);border:1px solid var(--outline);border-radius:38px;min-height:740px;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.ph.dark{--canvas:#1b1512;--card:#271f1a;--band:#2a211b;--ink:#f7ede2;--muted:#c9b7a6;--accent:#ff9468;--on-accent:#3a1203;--ac:#5a2814;--outline:#9c8a7a;--divider:#3a2f28;--fresh:#6fd39a;--dairy:#86bef2;--grocery:#f2b06a;--hygiene:#e0a3f0;--none:#c9b7a6}
+.ios{font:17px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+.android{font:16px/1.4 Roboto,"Noto Sans",system-ui,sans-serif;border-radius:28px}
+.ios.xl{font-size:53px;line-height:1.18}
+.android.xl{font-size:32px;line-height:1.3}
+.xl{hyphens:auto}
+.ph svg{flex:none;width:24px;height:24px}
+.status{display:flex;justify-content:space-between;padding:14px 28px 4px;font-size:15px;font-weight:600;line-height:1.3}
+.android .status{font-size:13px;font-weight:500;padding:12px 22px 4px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:0 12px;font-size:17px;line-height:1.2}
+.bar>span{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ios .bar>span{background:var(--card);border:1px solid var(--divider);border-radius:22px;padding:0 10px}
+.list{padding:4px 16px 20px;flex:1}
+.list h3{font:800 28px/1.15 ui-rounded,"SF Pro Rounded",Roboto,system-ui,sans-serif;margin:4px 0 6px}
+.xl .list h3{font-size:1.1em}
+.count{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;color:var(--muted);font-size:13px;font-weight:600}
+.xl .count{font-size:.8em}
+.count b{font:800 40px/1.1 ui-rounded,"SF Pro Rounded",Roboto,system-ui,sans-serif;color:var(--ink)}
+.thread{border-left:2px solid var(--divider);margin-left:12px;padding-left:20px}
+.aisle{display:flex;align-items:center;gap:10px;margin:18px 0 2px -37px;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.xl .aisle{font-size:.75em;letter-spacing:.02em}
+.node{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--canvas);border:1.5px solid currentColor}
+.ph .node svg{width:18px;height:18px}
+.it{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 0}
+.xl .it{flex-wrap:wrap}
+.box{flex:none;width:24px;height:24px;border:2px solid var(--outline);border-radius:6px}
+.it .n{flex:1;min-width:0;font-weight:500}
+.it .q{color:var(--muted);font-size:.88em}
+.xl .it .q{flex-basis:100%;padding-left:80px}
+.ph0{flex:none;width:32px;height:32px;display:grid;place-items:center;color:var(--muted)}
+.xl .it .n{flex-basis:50%}
+.dock{margin:0 10px 14px;padding:10px;border-radius:28px;background:var(--card);border:1px solid var(--divider);display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.chip{justify-self:start;max-width:100%;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:24px;background:var(--canvas);border:1px solid var(--outline);font-weight:500}
+.android .chip{min-height:48px}
+.chip svg{color:var(--accent)}
+.in{display:flex;gap:8px;align-items:center}
+.fld{flex:1;min-width:0;min-height:48px;border:1px solid var(--outline);border-radius:14px;padding:12px;color:var(--muted)}
+.go{flex:none;width:52px;min-height:48px;border-radius:24px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center}
+.dim{position:absolute;inset:0;background:#0006}
+.behind{height:72px;flex:none}
+.sheet{position:relative;margin-top:auto;background:var(--canvas);border-radius:28px 28px 0 0;padding:8px 16px 24px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--outline);margin:0 auto}
+.sh{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center;font-size:17px;line-height:1.2;font-weight:650;min-height:44px;gap:8px}
+.sh i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--divider)}
+.sh i.ok{background:var(--accent);color:var(--on-accent);border:0}
+.android .sh{display:flex;text-align:left;font-size:22px;font-weight:700}
+.android .sh i{background:none;border:0;margin-left:-10px}
+.android.xl .sh{font-size:32px}
+.who{margin:0;color:var(--muted);font-size:.88em}
+.lb{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.android .lb{letter-spacing:0;text-transform:none;font-weight:500}
+.ph.xl .lb{font-size:.75em;letter-spacing:.02em}
+.f{border:1px solid var(--outline);border-radius:12px;padding:11px 12px;min-height:48px}
+.qr{display:flex;gap:8px;align-items:center}
+.qr .f{flex:1;min-width:0;text-align:center;color:var(--muted)}
+.rd{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--band);font-weight:700}
+.xl .rd{font-size:28px}
+.un{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.un span{min-width:56px;min-height:44px;display:grid;place-items:center;border:1px solid var(--outline);border-radius:22px;padding:4px 14px;font-weight:600}
+.android .un span{min-height:48px;border-radius:10px}
+.clr{min-height:48px;display:flex;align-items:center;color:var(--accent);font-weight:600}
+.ry{display:flex;align-items:center;gap:12px;min-height:52px;border:1px solid var(--outline);border-radius:12px;padding:10px 12px}
+.ry .t,.o .t{flex:1;min-width:0}
+.ring{outline:3px solid var(--accent);outline-offset:3px}
+.opts{background:var(--card);border-radius:20px;overflow:hidden}
+.o{display:flex;align-items:center;gap:14px;min-height:48px;padding:9px 16px;border-top:1px solid var(--divider)}
+.o:first-child{border-top:0}
+.android .opts{background:none;border-radius:0;margin:0 -16px}
+.android .o{border-top:0;min-height:56px}
+.o.on{font-weight:650}
+.o .ck{color:var(--accent);display:grid}
+.btns{display:flex;justify-content:flex-end;gap:8px}
+.btns span{min-height:48px;display:grid;place-items:center;padding:6px 18px;border-radius:24px;font-weight:600;color:var(--accent);text-align:center}
+.btns .p{background:var(--accent);color:var(--on-accent)}
+.xl .btns{flex-direction:column-reverse}
+.ph.xl .deco{display:none!important}
+@media(max-width:600px){header,section{padding-left:12px;padding-right:12px}figure{width:100%;max-width:390px;margin:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ranger un article au bon rayon</h1>
+  <p>Un article inconnu arrive dans « Autres ». On touche la pastille, on choisit le rayon, et l'app s'en souvient.</p>
+  <p class="lead">Maquette du ticket #186, proposition à valider. Contenus fictifs, commandes des téléphones inactives.</p>
+  <div class="controls">
+    <button id="swap" aria-pressed="false">Inverser clair et sombre</button>
+    <button id="big" aria-pressed="false">Très grand texte partout</button>
+  </div>
+</header>
+<main id="main"></main>
+<footer></footer>
+<script>
+const C=[["produce", "Fruits et légumes", "fresh", "<path d=\"M12 8c-4-1-7 1.5-7 6s3 7 7 7 7-2.5 7-7-3-7-7-6Z\"/><path d=\"M12 8V4.5\"/><path d=\"M12 6c1-2 3-3 5-2.5-.5 2-2.5 3-5 2.5Z\"/>"], ["bakery", "Boulangerie, pâtisserie", "fresh", "<path d=\"M3.5 15c0-4.5 3.8-8 8.5-8s8.5 3.5 8.5 8v1.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5Z\"/><path d=\"M8.5 9.5 10 13\"/><path d=\"M12 8.5V13\"/><path d=\"M15.5 9.5 14 13\"/>"], ["butcher", "Boucherie, volaille", "fresh", "<path d=\"M14.5 4.5c3 0 5 2 5 5 0 4-4 7.5-8 9.5-2 1-4.5.5-5.5-1.5\"/><path d=\"M14.5 4.5c-3 0-5.5 2.5-6.5 6l-2 7\"/><circle cx=\"14\" cy=\"10\" r=\"2\"/><path d=\"M6 17.5 3.5 20\"/>"], ["deli", "Charcuterie, traiteur", "fresh", "<path d=\"M4 12a8 8 0 0 1 16 0\"/><path d=\"M3 12h18\"/><path d=\"M5 12v3.5A3.5 3.5 0 0 0 8.5 19h7a3.5 3.5 0 0 0 3.5-3.5V12\"/><path d=\"M12 4V3\"/>"], ["seafood", "Poissonnerie", "fresh", "<path d=\"M3 12c3-4 7-5.5 11-5 2.5.3 4.5 2 6 5-1.5 3-3.5 4.7-6 5-4 .5-8-1-11-5Z\"/><path d=\"M3 12 1.5 9M3 12l-1.5 3\"/><circle cx=\"16\" cy=\"11\" r=\".8\" fill=\"currentColor\"/>"], ["cheese", "Fromages", "dairy", "<path d=\"M3.5 17V11l14-6.5 3 6.5v6.5H3.5Z\"/><path d=\"M3.5 11h17\"/><circle cx=\"9\" cy=\"14.5\" r=\"1.3\"/><circle cx=\"15\" cy=\"15\" r=\".9\"/>"], ["dairy", "Crèmerie, œufs, ultra-frais", "dairy", "<path d=\"M8 3.5h8\"/><path d=\"M9 3.5v3L7 9.5v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-10l-2-3v-3\"/><path d=\"M7 13h10\"/>"], ["savory-grocery", "Épicerie salée", "grocery", "<rect x=\"5\" y=\"7\" width=\"14\" height=\"13.5\" rx=\"2\"/><path d=\"M7 7V4.5h10V7\"/><path d=\"M5 11h14M5 16.5h14\"/>"], ["bio", "Bio", "bio", "<path d=\"M5.5 18.5C4 10.5 10 4.5 20 4c.5 10-5 16-14.5 14.5Z\"/><path d=\"M3.5 20.5C6.5 15.5 10 12 15 9.5\"/>"], ["world-food", "Produits du monde", "grocery", "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M3.5 12h17\"/><path d=\"M12 3.5c2.5 2.3 3.5 5.2 3.5 8.5s-1 6.2-3.5 8.5c-2.5-2.3-3.5-5.2-3.5-8.5s1-6.2 3.5-8.5Z\"/>"], ["breakfast", "Petit-déjeuner", "grocery", "<path d=\"M4.5 10h12v4.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5Z\"/><path d=\"M16.5 11.5h1.5a2 2 0 0 1 0 4h-1.8\"/><path d=\"M8.5 3.5c-.8 1 .8 2 0 3.5M12.5 3.5c-.8 1 .8 2 0 3.5\"/>"], ["sweet-grocery", "Épicerie sucrée, biscuits", "grocery", "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><circle cx=\"9\" cy=\"9.5\" r=\"1\"/><circle cx=\"14.5\" cy=\"9\" r=\"1\"/><circle cx=\"15\" cy=\"14.5\" r=\"1\"/><circle cx=\"9.5\" cy=\"15\" r=\"1\"/>"], ["snacks", "Apéritif, confiserie", "grocery", "<path d=\"M8 9.5 4.5 6M16 14.5l3.5 3.5\"/><path d=\"M4.5 6 3 9l3-1.5M19.5 18l1.5-3-3 1.5\"/><rect x=\"7\" y=\"8\" width=\"10\" height=\"8\" rx=\"4\" transform=\"rotate(45 12 12)\"/>"], ["beverages", "Eaux, jus, sodas", "dairy", "<path d=\"M10 3.5h4\"/><path d=\"M10.5 3.5v3c-2 1-3 2.5-3 4.5v8.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V11c0-2-1-3.5-3-4.5v-3\"/><path d=\"M7.5 13.5h9\"/>"], ["alcohol", "Bières, vins, spiritueux", "grocery", "<path d=\"M7.5 3.5h9l-.5 5a4 4 0 0 1-8 0Z\"/><path d=\"M12 12.5v8M8.5 20.5h7\"/><path d=\"M8 7h8\"/>"], ["frozen", "Surgelés, glaces", "dairy", "<path d=\"M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9\"/><path d=\"M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5\"/>"], ["baby", "Bébé", "hygiene", "<path d=\"M9 9.5h6l-.5 9.5a1.5 1.5 0 0 1-1.5 1.5h-2A1.5 1.5 0 0 1 9.5 19Z\"/><path d=\"M9 9.5c0-1.8.8-3 3-3s3 1.2 3 3\"/><path d=\"M12 6.5v-3\"/><path d=\"M9.5 13.5h2M9.5 16.5h2\"/>"], ["hygiene", "Hygiène, beauté", "hygiene", "<path d=\"M7 11h10v8.5a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1Z\"/><path d=\"M10 11V7.5h4V11\"/><path d=\"M12 7.5V5h4\"/><path d=\"M16 5v1.5\"/>"], ["household", "Entretien, droguerie", "hygiene", "<path d=\"M8 10h7l1.5 9.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1Z\"/><path d=\"M9.5 10V6h3.5l2 2v2\"/><path d=\"M13 6V4h5l-2 2\"/>"], ["pets", "Animaux", "hygiene", "<circle cx=\"7\" cy=\"10\" r=\"1.6\"/><circle cx=\"10.5\" cy=\"6.5\" r=\"1.6\"/><circle cx=\"14.5\" cy=\"6.5\" r=\"1.6\"/><circle cx=\"18\" cy=\"10\" r=\"1.6\"/><path d=\"M12.5 11.5c-2.5 0-5 3.5-5 6 0 1.5 1.2 2.5 2.7 2.2 1-.2 1.7-.5 2.3-.5s1.3.3 2.3.5c1.5.3 2.7-.7 2.7-2.2 0-2.5-2.5-6-5-6Z\"/>"], ["other", "Autres", "none", "<path d=\"M3.5 6.5 6 4h12l2.5 2.5\"/><path d=\"M4 6.5h16l-1.5 13a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5Z\"/><path d=\"M9 10.5a3 3 0 0 0 6 0\"/>"]];
+const by=Object.fromEntries(C.map(c=>[c[0],c]));
+const sv=(p,w=1.7,cls='')=>`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const P={chev:'<path d="M8.5 4.5l7.5 7.5-7.5 7.5"/>',back:'<path d="M15.5 4.5L8 12l7.5 7.5"/>',arrow:'<path d="M20 12H4.5M11 5l-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',mic:'<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',cart:'<path d="M3.5 5h2.2l2 10.5h9.6L19.5 8H6.4"/><circle cx="9" cy="19" r="1.3"/><circle cx="16" cy="19" r="1.3"/>',off:'<circle cx="12" cy="12" r="8.5"/>',on:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/>'};
+const cat=(id,cls='')=>`<span class="${cls}" style="color:var(--${by[id][2]});display:grid">${sv(by[id][3],1.5)}</span>`;
+const NEW='Attrape-mouches',CAP=NEW;
+const item=(id,n,q='')=>`<div class="it"><span class="box"></span><span class="ph0">${sv(by[id][3],1.5)}</span><span class="n">${n}</span>${q?`<span class="q">${q}</span>`:''}</div>`;
+const aisle=(id,rows)=>`<div class="aisle"><span class="node" style="color:var(--${by[id][2]})">${sv(by[id][3])}</span>${by[id][1]}</div>${rows}`;
+const lst=where=>`<div class="list"><h3>Semaine</h3><div class="count"><span>Articles</span><b>04</b></div><div class="thread">${aisle('produce',item('produce','Poireaux','500 g')+item('produce','Pommes','6'))}${aisle('dairy',item('dairy','Lait demi-écrémé','2 l'))}${aisle(where,item(where,CAP))}</div></div>`;
+const dock=chip=>`<div class="dock">${chip?`<div class="chip">${sv(by.other[3],1.7,'deco')}<span>${chip}</span></div>`:''}<div class="in"><div class="fld">Ajouter un article</div><div class="go">${sv(P.mic,2.2)}</div></div></div>`;
+const scr=(p,x)=>`<div class="bar"><span>${sv(p=='ios'?P.back:P.arrow)}</span><span>${sv(P.cart)}<span class="deco">Faire mes courses</span></span></div>${x}`;
+const sheet=x=>`<div class="behind"></div><div class="dim"></div><div class="sheet"><div class="grab"></div>${x}</div>`;
+const head=(p,t,back,ok)=>p=='ios'?`<div class="sh"><i>${sv(back?P.back:P.x)}</i><span>${t}</span>${ok?`<i class="ok">${sv(P.ok,2.4)}</i>`:'<span></span>'}</div>`:`<div class="sh">${back?`<i>${sv(P.arrow)}</i>`:''}<span>${t}</span></div>`;
+const opts=(p,sel)=>`<div class="opts">${C.filter(c=>c[0]!='bio').map(c=>{const on=c[0]==sel;return `<div class="o ${on?'on':''}">${p=='android'?`<span class="ck">${sv(on?P.on:P.off)}</span>`:''}${cat(c[0],'deco')}<span class="t">${c[1]}</span>${p=='ios'&&on?`<span class="ck">${sv(P.ok,2.4)}</span>`:''}</div>`}).join('')}</div>`;
+const picker=(p,sel,inPanel)=>sheet(head(p,'Choisir un rayon',inPanel)+`<p class="who">Pour « ${NEW} ». Parcourses s'en souviendra la prochaine fois.</p>`+opts(p,sel)+(p=='android'&&!inPanel?'<div class="btns"><span>Annuler</span></div>':''));
+const panel=(p,label,q,id,ring)=>sheet(head(p,'Article',false,1)+`<div><div class="lb">Libellé</div><div class="f">${label}</div></div><div><div class="lb">Quantité</div><div class="qr"><div class="rd">−</div><div class="f">${q||'ex. : 500 g'}</div><div class="rd">+</div></div><div class="un"><span>g</span><span>kg</span><span>l</span></div>${p=='android'?'<div class="clr">Effacer la quantité</div>':''}</div><div><div class="lb">Rayon</div><div class="ry ${ring?'ring':''}">${cat(id,'deco')}<span class="t">${by[id][1]}</span>${sv(P.chev,1.7,'deco')}</div></div>`+(p=='android'?'<div class="btns"><span>Annuler</span><span class="p">Enregistrer</span></div>':''));
+const f=(cap,p,th,body,o)=>`<figure><figcaption><b>${cap}</b>${p=='ios'?'iOS':'Android'}, <span class="th">${th=='dark'?'sombre':'clair'}</span>${o.note?`. ${o.note}`:''}</figcaption><div class="ph ${p} ${th=='dark'?'dark':''} ${o.xl?'xl lockxl':''}"><div class="status" aria-hidden="true"><span>9:41</span><span>100 %</span></div>${body}</div></figure>`;
+const two=(cap,fn,o={})=>f(cap,'ios',o.a||'light',fn('ios'),o)+f(cap,'android',o.b||'dark',fn('android'),o);
+const S=(t,d,x)=>`<section><h2>${t}</h2><p class="lead">${d}</p>${x?`<div class="phones">${x}</div>`:''}</section>`;
+const alt={a:'dark',b:'light'};
+const s1=p=>scr(p,lst('other')+dock(`Ranger « ${NEW} »`)),s2=p=>picker(p,'other'),s3=p=>scr(p,lst('household')+dock());
+document.getElementById('main').innerHTML=
+S('À la saisie','L’article est ajouté tout de suite, comme aujourd’hui. S’il n’est pas reconnu, une pastille apparaît à la place des suggestions. On peut l’ignorer : elle part dès qu’on tape la suite.',two('1. Article non reconnu',s1)+two('2. Choisir un rayon',s2,{note:'Toucher un rayon l’applique et ferme la feuille'})+two('3. Rangé',s3,{note:'L’article passe dans la section de son rayon'}))
++S('Après coup, dans le panneau de l’article','L’appui long ouvre déjà ce panneau dans une liste. Il gagne une ligne « Rayon », pour tous les articles, reconnus ou non. En courses, on y arrive par l’entrée « Quantité », renommée « Quantité et rayon ».',two('Non reconnu',p=>panel(p,CAP,'','other',1))+two('Reconnu, à corriger',p=>panel(p,'Pommes','6','produce',1),alt)+two('Rayon ouvert depuis le panneau',p=>picker(p,'household',1),{note:'Le choix ramène au panneau ; rien n’est écrit avant « Enregistrer »'}))
++S('La fois suivante','Le même mot va directement au bon rayon, dans toutes les listes. Pas de pastille.',two('Saisi à nouveau',s3,alt))
++S('Sans réseau, liste partagée, lecture seule','Aucun nouvel écran. Hors ligne, le choix s’applique aussitôt et part au retour du réseau. Dans une liste partagée, un rayon choisi vaut pour tous les membres. En lecture seule, ni pastille ni panneau, comme aujourd’hui.')
++S('Très grande taille de texte','iOS à la plus grande taille d’accessibilité (AX5), Android à 200 %. Les icônes décoratives s’effacent, les textes passent à la ligne. Seul un nom très long est abrégé, dans la pastille, au-delà de trois lignes.',two('Article non reconnu',s1,{xl:1})+two('Choisir un rayon',s2,{xl:1})+two('Panneau de l’article',p=>panel(p,CAP,'','other'),{xl:1}));
+document.getElementById('swap').onclick=e=>{const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!='true');document.querySelectorAll('.ph').forEach(p=>{p.closest('figure').querySelector('.th').textContent=p.classList.toggle('dark')?'sombre':'clair'})};
+document.getElementById('big').onclick=e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!='true';b.setAttribute('aria-pressed',on);document.querySelectorAll('.ph:not(.lockxl)').forEach(p=>p.classList.toggle('xl',on))};
+</script>
+</body>
+</html>
