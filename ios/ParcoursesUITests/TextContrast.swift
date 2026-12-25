@@ -10,6 +10,9 @@ nonisolated struct TextContrast {
 
   /// Seuil unique, celui du texte courant, même pour les grands textes.
   static let minimum = 4.5
+  /// Écart admis dans le fond d'une barre translucide, par composante : 4 mesuré autour de « Fermer » sur iOS 18.6 (run
+  /// 51750323674), et une marge pour ce qui défile dessous.
+  static let barHaze = 6
 
   let ratio: Double
   let background: String
@@ -201,9 +204,6 @@ extension ParcoursesUITestCase {
     }
     throw moved
   }
-
-  /// Écart admis dans le fond d'une barre translucide, par composante : ±3 mesuré autour de « Fermer » sur iOS 18.6.
-  static let barHaze = 4
 
   /// Mesure le contraste d'un bouton de barre de navigation, désigné par son identifiant. Même exigence que
   /// `measureContrast` : élément du signalement, seul de cet identifiant, dans la barre, écran immobile. Chaque lettre
