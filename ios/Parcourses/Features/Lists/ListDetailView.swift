@@ -41,6 +41,14 @@ struct ListDetailView: View {
   @AccessibilityFocusState private var badgeFocused: Bool
   /// Panneau de l'article ouvert par un appui long (#110).
   @State private var editing: ItemEditTarget?
+  /// Article à ranger (#186) : pastille du dock, ou action VoiceOver de sa ligne.
+  @State private var choosing: AisleTarget?
+  /// Le clavier était ouvert avant la feuille des rayons : il revient après.
+  @State private var refocusesInput = false
+  /// Article qui vient d'être rangé : VoiceOver y revient quand la feuille est partie.
+  @State private var filedItem: UUID?
+  @AccessibilityFocusState private var focusedItem: UUID?
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
   /// Ligne sous le doigt pendant l'appui long : elle s'enfonce légèrement.
   @State private var pressedRow: UUID?
   /// Retour de l'appui long, au plus près du « tic » du menu de « Mes listes » : moteur démarré dès que le doigt se
@@ -185,11 +193,18 @@ struct ListDetailView: View {
     // plutôt que d'échouer ou de perdre la saisie en silence à l'enregistrement.
     .onChange(of: editableIds) { _, ids in
       if let editing, !ids.contains(editing.id) { self.editing = nil }
+      if let choosing, !ids.contains(choosing.id) { self.choosing = nil }
     }
     .sheet(item: $editing.held(dictationIsOnScreen)) { target in
-      ItemEditSheet(target: target, largeText: dynamicTypeSize.isAccessibilitySize) { edit in
+      ItemEditSheet(
+        target: target, largeText: dynamicTypeSize.isAccessibilitySize,
+        reanalyze: { model.resolving(model.entryAnalyzer.analyze(label: $0)) }
+      ) { edit in
         model.save(edit, for: target.id)
       }
+    }
+    .sheet(item: $choosing.held(dictationIsOnScreen), onDismiss: aisleSheetDismissed) { target in
+      AisleSheet(target: target, largeText: dynamicTypeSize.isAccessibilitySize) { file(target, in: $0) }
     }
     .sheet(item: $dictation, onDismiss: { dictationIsOnScreen = false }) { dictation in
       DictationSheet(
@@ -333,6 +348,7 @@ struct ListDetailView: View {
             .accessibilityLabel(row.accessibilityLabel)
             .accessibilityValue(row.accessibilityState)
             .accessibilityHint(row.isChecked ? "Décoche l'article" : "Coche l'article")
+            .accessibilityFocused($focusedItem, equals: row.id)
             .accessibilityAddTraits([.isButton, .isToggle])
             .accessibilityAction {
               // Double-toucher VoiceOver : il coche, et referme la ligne ouverte s'il y en a une.
@@ -342,6 +358,7 @@ struct ListDetailView: View {
             .accessibilityActions {
               if row.isChecked { Button("Décocher") { model.toggle(row) } }
               Button("Modifier la quantité") { edit(row) }
+              Button("Choisir le rayon") { choosing = model.aisleTarget(for: row) }
               Button("Supprimer") { self.delete(row) }
             }
         }
@@ -572,6 +589,7 @@ struct ListDetailView: View {
   private var dock: some View {
     VStack(spacing: 8) {
       let suggestions = model.suggestions
+      if let offer = model.aisleOffer { aisleOfferButton(offer) }
       if !suggestions.isEmpty {
         ScrollView(.horizontal, showsIndicators: false) {
           HStack {
@@ -640,6 +658,57 @@ struct ListDetailView: View {
     .closesOpenLane(closeLane)
   }
 
+  /// Article non reconnu (#186), à la place des suggestions : « Ranger « attrape-mouches » ». Il est déjà dans la
+  /// liste, on peut l'ignorer. Trois lignes au plus ; VoiceOver lit le nom entier.
+  private func aisleOfferButton(_ offer: AisleTarget) -> some View {
+    Button {
+      refocusesInput = inputIsFocused
+      choosing = offer
+    } label: {
+      HStack(spacing: 8) {
+        if !dynamicTypeSize.isAccessibilitySize {
+          Image(AisleStyle.iconName(offer.categoryId))
+            .resizable()
+            .renderingMode(.template)
+            .scaledToFit()
+            .frame(width: 20, height: 20)
+            .foregroundStyle(theme.accent)
+            .accessibilityHidden(true)
+        }
+        Text("Ranger « \(offer.label) »")
+          .font(.system(.body, design: theme.fontDesign).weight(.medium))
+          .foregroundStyle(theme.ink)
+          .lineLimit(3)
+          .multilineTextAlignment(.leading)
+      }
+      .padding(.horizontal, Space.m)
+      .padding(.vertical, 8)
+      .touchTarget()
+      .background(theme.paper, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+      .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(theme.outline) }
+    }
+    .buttonStyle(.plain)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityLabel("Choisir le rayon : \(offer.label)")
+    .accessibilityIdentifier("aisleOffer")
+  }
+
+  /// Rayon touché : écrit aussitôt, puis annoncé une fois la feuille partie.
+  private func file(_ target: AisleTarget, in categoryId: String) {
+    guard model.chooseAisle(categoryId, for: target.id) else { return }
+    filedItem = target.id
+  }
+
+  private func aisleSheetDismissed() {
+    if let filedItem, let row = model.sections.flatMap(\.items).first(where: { $0.id == filedItem }) {
+      AccessibilityNotification.Announcement("\(row.label), rayon \(AisleOption.label(row.categoryId))").post()
+      focusedItem = row.id
+    }
+    filedItem = nil
+    if refocusesInput, !voiceOverEnabled { inputIsFocused = true }
+    refocusesInput = false
+  }
+
   private var showsMicrophone: Bool {
     dictationCenter?.isAvailable == true && model.input.allSatisfy(\.isWhitespace)
       && model.access.capabilities.canEditItems
@@ -653,7 +722,9 @@ struct ListDetailView: View {
     }
     // Panneau précédent encore en train de partir : son `onDismiss` libérerait les présentations sous le nouveau.
     guard !dictationIsOnScreen else { return }
-    guard let next = dictationCenter?.makeModel(analyzer: model.entryAnalyzer, knownLabels: model.knownLabels)
+    guard
+      let next = dictationCenter?.makeModel(
+        analyzer: model.entryAnalyzer, knownLabels: model.knownLabels, resolving: { model.resolving($0) })
     else { return }
     inputIsFocused = false
     closeLane()
@@ -698,6 +769,6 @@ struct ListDetailView: View {
 
   /// Une feuille ou une alerte autre que la dictée est demandée.
   private var wantsAnotherPresentation: Bool {
-    editing != nil || shareModel != nil || signIn != nil || model.errorMessage != nil
+    editing != nil || choosing != nil || shareModel != nil || signIn != nil || model.errorMessage != nil
   }
 }

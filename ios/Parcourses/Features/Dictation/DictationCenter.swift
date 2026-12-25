@@ -46,13 +46,16 @@ final class DictationCenter {
     isAvailable = await engine.isSupported()
   }
 
-  /// Une écoute, pour une liste : `knownLabels` ne sont jamais coupés et aident la reconnaissance.
-  func makeModel(analyzer: EntryAnalyzer, knownLabels: [String]) -> DictationModel? {
+  /// Une écoute, pour une liste : `knownLabels` ne sont jamais coupés et aident la reconnaissance. `resolving` : rayon
+  /// que l'article aura une fois ajouté (`ListRepository.resolving`, #186), montré à la relecture.
+  func makeModel(
+    analyzer: EntryAnalyzer, knownLabels: [String], resolving: @escaping (AnalyzedEntry) -> AnalyzedEntry = { $0 }
+  ) -> DictationModel? {
     guard isAvailable, let engine else { return nil }
     let model = DictationModel(
       engine: engine, after: last, contextualStrings: knownLabels, timing: timing,
-      analyze: { analyzer.analyze(spoken: $0, knownLabels: knownLabels) },
-      reanalyze: { analyzer.analyze(label: $0) })
+      analyze: { analyzer.analyze(spoken: $0, knownLabels: knownLabels).map(resolving) },
+      reanalyze: { resolving(analyzer.analyze(label: $0)) })
     last = model
     return model
   }

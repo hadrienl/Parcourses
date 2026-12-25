@@ -557,7 +557,8 @@
       guard canWrite(item.listId) else { throw RemoteError.forbidden }
       items[item.id] = ListItemRow(
         id: item.id, listId: item.listId, productId: item.productId, label: item.label, quantity: item.quantity,
-        checkedAt: item.checkedAt, createdAt: .now, updatedAt: .now, updatedBy: me)
+        checkedAt: item.checkedAt, createdAt: .now, updatedAt: .now, updatedBy: me,
+        chosenCategorySlug: item.chosenCategorySlug, chosenCategoryAt: item.chosenCategoryAt)
       return true
     }
 
@@ -571,7 +572,11 @@
         label: columns.contains(ListItemFields.label) ? values.label : row.label,
         quantity: columns.contains(ListItemFields.quantity) ? values.quantity : row.quantity,
         checkedAt: columns.contains(ListItemFields.checkedAt) ? values.checkedAt : row.checkedAt,
-        createdAt: row.createdAt, updatedAt: .now, updatedBy: me)
+        createdAt: row.createdAt, updatedAt: .now, updatedBy: me,
+        chosenCategorySlug: columns.contains(ListItemFields.chosenCategorySlug)
+          ? values.chosenCategorySlug : row.chosenCategorySlug,
+        chosenCategoryAt: columns.contains(ListItemFields.chosenCategoryAt)
+          ? values.chosenCategoryAt : row.chosenCategoryAt)
       return true
     }
 

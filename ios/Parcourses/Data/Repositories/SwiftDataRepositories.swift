@@ -124,14 +124,22 @@ final class SwiftDataListRepository: ListRepository {
 
   func addItem(
     listId: UUID, label: String, normalizedName: String, quantity: String?, productId: UUID?, categoryId: String,
-    at date: Date
+    chosenCategoryId: String?, at date: Date
   ) throws -> ListItem {
     _ = try requireActiveList(listId, writing: true)
+    // Le choix retenu est recopié avec sa date : il suit l'article vers les autres membres et appareils.
+    let choice =
+      try chosenCategoryId.map { CategoryChoice(categoryId: $0, chosenAt: date) }
+      ?? context.rememberedChoice(normalizedName: normalizedName)
+    let resolved = try context.resolvedCategoryId(
+      chosen: choice?.categoryId, remembered: nil, productId: productId, label: label, normalizedName: normalizedName,
+      classified: categoryId)
     let position = (try items(listId: listId).last?.position ?? -1) + 1
     let item = try context.atomically {
       let item = ListItem(
         listId: listId, label: label, normalizedName: normalizedName, quantity: quantity, productId: productId,
-        categoryId: categoryId, position: position, updatedAt: date, updatedBy: author())
+        categoryId: resolved, position: position, updatedAt: date, updatedBy: author(),
+        chosenCategoryId: choice?.categoryId, chosenCategoryAt: choice?.chosenAt)
       context.insert(item)
       try context.enqueueUpsert(of: item, at: date, changedFields: ListItemFields.all)
       return item
@@ -153,7 +161,8 @@ final class SwiftDataListRepository: ListRepository {
   }
 
   func updateItem(
-    itemId: UUID, label: String, normalizedName: String, categoryId: String, quantity: String?, at date: Date
+    itemId: UUID, label: String, normalizedName: String, categoryId: String, chosenCategoryId: String?,
+    quantity: String?, at date: Date
   ) throws {
     let item = try requireWritableItem(itemId, shared: true)
     var fields: [String] = []
@@ -164,6 +173,16 @@ final class SwiftDataListRepository: ListRepository {
     // serveur pouvant en avoir posé un que la descente n'a pas encore apporté.
     let forgetsProduct = renamed && item.normalizedName != normalizedName
     if forgetsProduct { fields.append(ListItemFields.productId) }
+    let remembered = try renamed ? context.rememberedChoice(normalizedName: normalizedName) : nil
+    let current = item.chosenCategoryId.map { CategoryChoice(categoryId: $0, chosenAt: item.chosenCategoryAt) }
+    let picked = chosenCategoryId.map { CategoryChoice(categoryId: $0, chosenAt: date) }
+    let choice = ChosenCategory.choiceAfterEdit(
+      current: current, picked: picked, sameForm: !forgetsProduct, remembered: remembered)
+    // Comme le produit : le choix de l'ancien mot part même nul, le serveur pouvant en avoir un que la descente n'a pas
+    // encore apporté.
+    if picked != nil || forgetsProduct {
+      fields += [ListItemFields.chosenCategorySlug, ListItemFields.chosenCategoryAt]
+    }
     guard !fields.isEmpty else { return }
     try context.atomically {
       item.quantity = quantity
@@ -171,15 +190,33 @@ final class SwiftDataListRepository: ListRepository {
         // Reclassé comme à l'ajout : forme normalisée et rayon suivent le libellé (catégorie locale).
         item.label = label
         item.normalizedName = normalizedName
-        item.categoryId = categoryId
       }
       if forgetsProduct { item.productId = nil }
+      item.chosenCategoryId = choice?.categoryId
+      item.chosenCategoryAt = choice?.chosenAt
+      if renamed || picked != nil {
+        item.categoryId = try context.resolvedCategoryId(
+          chosen: choice?.categoryId, remembered: remembered?.categoryId, productId: item.productId, label: label,
+          normalizedName: normalizedName, classified: categoryId)
+      }
       item.updatedAt = date
       item.updatedBy = author()
       item.syncState = .pending
       try context.enqueueUpsert(of: item, at: date, changedFields: fields.sorted())
     }
     onEnqueue()
+  }
+
+  func rememberedChoice(normalizedName: String) throws -> CategoryChoice? {
+    try context.rememberedChoice(normalizedName: normalizedName)
+  }
+
+  func automaticCategoryId(
+    label: String, normalizedName: String, productId: UUID?, classified: String
+  ) throws -> String {
+    try context.resolvedCategoryId(
+      chosen: nil, remembered: try context.rememberedChoice(normalizedName: normalizedName)?.categoryId,
+      productId: productId, label: label, normalizedName: normalizedName, classified: classified)
   }
 
   func setNotFound(itemId: UUID, notFoundAt: Date?, at _: Date) throws {
@@ -665,6 +702,8 @@ final class SwiftDataCategoryRepository: CategoryRepository {
     }
     for item in try context.fetch(FetchDescriptor<ListItem>()) {
       item.categoryId = target(of: item.categoryId)
+      // Un choix fait sur une version plus récente de l'app reste tel quel ; seul un renommage le suit.
+      if let id = item.chosenCategoryId, let renamed = seed.renamedIds[id] { item.chosenCategoryId = renamed }
     }
     for product in try context.fetch(FetchDescriptor<Product>()) {
       if let id = product.categoryId { product.categoryId = target(of: id) }

@@ -264,7 +264,7 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     let ratatouille = menuButton(app, "Recette « Ratatouille »")
     longPress("Tomates, 6", app, until: ratatouille)
     XCTAssertTrue(app.buttons["Pas trouvé"].exists)
-    XCTAssertTrue(app.buttons["Quantité"].exists)
+    XCTAssertTrue(app.buttons["Quantité et rayon"].exists)
     XCTAssertTrue(menuButton(app, "Recette « Salade niçoise »").exists)
     XCTAssertTrue(ratatouille.frame.minY < menuButton(app, "Recette « Salade niçoise »").frame.minY)
     capture(app, "recette-liste-1-menu-deux-recettes")
@@ -312,7 +312,7 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     markBasilNotFound(app)
     let recipe = menuButton(app, "Recette « Ratatouille »")
     longPress("Basilic, 1", state: "introuvable", app, until: recipe)
-    XCTAssertFalse(app.buttons["Quantité"].exists)
+    XCTAssertFalse(app.buttons["Quantité et rayon"].exists)
     XCTAssertFalse(app.buttons["Pas trouvé"].exists)
     capture(app, "recette-liste-3-introuvable")
     recipe.tap()
@@ -324,7 +324,7 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     openBasket(app)
     let gratin = menuButton(app, "Recette « Gratin dauphinois »")
     longPress("Comté", state: "coché", app, until: gratin)
-    XCTAssertFalse(app.buttons["Quantité"].exists)
+    XCTAssertFalse(app.buttons["Quantité et rayon"].exists)
     gratin.tap()
     let use = recipeSheet(app).descendants(matching: .any)["recipeUse"]
     XCTAssertTrue(use.waitForExistence(timeout: 10))
@@ -357,7 +357,7 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
   @MainActor
   func testLongPressNeverChangesAToBuyRow() {
     let app = enterShoppingForLongPresses(basilNotFound: false)
-    repeatLongPress("à prendre", "Tomates, 6", "non coché", app, until: app.buttons["Quantité"], times: 10)
+    repeatLongPress("à prendre", "Tomates, 6", "non coché", app, until: app.buttons["Quantité et rayon"], times: 10)
   }
 
   @MainActor
@@ -386,7 +386,7 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
   @MainActor
   func testARowWithoutRecipeKeepsTodaysMenu() {
     let app = enterShoppingWithRecipes(recipes: "served")
-    let quantity = app.buttons["Quantité"]
+    let quantity = app.buttons["Quantité et rayon"]
     longPress("Lait entier, 2", app, until: quantity)
     XCTAssertFalse(menuButton(app, "Recette").exists)
     XCTAssertFalse(menuButton(app, "Recettes").exists)

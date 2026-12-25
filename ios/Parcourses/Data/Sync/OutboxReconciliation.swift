@@ -44,8 +44,10 @@ enum OutboxReconciliation {
           predicate: #Predicate { $0.syncStateRaw == pending }, sortBy: [SortDescriptor(\.position)]))
       for item in items where missing(item.id, .upsertItem) {
         guard try isActive(list: item.listId, in: context) else { continue }
-        // On ignore ce qui a changé : toute la ligne part.
-        try context.enqueueUpsert(of: item, at: now, changedFields: ListItemFields.all)
+        // On ignore ce qui a changé : toute la ligne part. Sans rayon choisi ici (#186), on n'en dit rien : juste après la
+        // mise à jour de l'app, celui d'un autre membre n'est pas encore descendu et serait effacé.
+        let fields = item.chosenCategoryId == nil ? ListItemFields.legacy : ListItemFields.all
+        try context.enqueueUpsert(of: item, at: now, changedFields: fields)
         count += 1
       }
       count += try revokeWrongfulFailures(in: context, now: now)

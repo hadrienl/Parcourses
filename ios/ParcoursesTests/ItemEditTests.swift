@@ -50,6 +50,11 @@ private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     }
   }
 
+  /// Libellé d'une autre forme : le produit et le rayon choisi (#186) de l'ancien mot partent avec lui, même nuls.
+  private static let newWordFields = [
+    ListItemFields.chosenCategoryAt, ListItemFields.chosenCategorySlug, ListItemFields.label, ListItemFields.productId,
+  ]
+
   // MARK: - Dépôt
 
   @Test func quantityChangeSendsOnlyTheQuantity() throws {
@@ -84,7 +89,7 @@ private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     #expect(item.normalizedName == "tomate")
     #expect(item.categoryId == "produce")
     #expect(item.productId == nil)
-    #expect(try h.queuedFields(milk.id) == [ListItemFields.label, ListItemFields.productId])
+    #expect(try h.queuedFields(milk.id) == Self.newWordFields)
   }
 
   /// Même forme normalisée (casse) : le produit reste celui de l'article.
@@ -188,7 +193,7 @@ private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     try h.markSent(milk.id)
     try h.lists.updateItem(
       itemId: milk.id, label: "beurre", normalizedName: "beurre", categoryId: "dairy", quantity: nil, at: t0 + 5)
-    #expect(try h.queuedFields(milk.id) == [ListItemFields.label, ListItemFields.productId])
+    #expect(try h.queuedFields(milk.id) == Self.newWordFields)
   }
 
   // MARK: - Écran Liste
@@ -259,7 +264,7 @@ private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     model.submit()
     let row = try #require(model.sections.first?.items.first)
     let target = try #require(model.editTarget(for: row))
-    #expect(target == ItemEditTarget(id: row.id, label: "lait", quantity: nil))
+    #expect(target == ItemEditTarget(id: row.id, label: "lait", quantity: nil, categoryId: "dairy"))
 
     model.save(try #require(ItemEdit(target: target, label: "pommes", quantityText: "1,5 kg")), for: target.id)
     #expect(model.sections.map(\.categoryId) == ["produce"])

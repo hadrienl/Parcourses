@@ -1,7 +1,7 @@
 import XCTest
 
 /// Quantité d'un article (#110) : invite de saisie, astuce unique, appui long et panneau de l'article, saisie sur un
-/// article existant, « Quantité » du mode courses.
+/// article existant, « Quantité et rayon » du mode courses.
 nonisolated final class ItemEditUITests: ParcoursesUITestCase {
   private let tip = "Maintiens un article pour changer sa quantité"
 
@@ -116,12 +116,12 @@ nonisolated final class ItemEditUITests: ParcoursesUITestCase {
     XCTAssertTrue(milk.waitForExistence(timeout: 15))
     let checkedBanner = app.staticTexts.matching(identifier: "undoMessage").firstMatch
     milk.press(forDuration: 1.5)
-    XCTAssertTrue(app.buttons["Quantité"].waitForExistence(timeout: 15), "menu contextuel ouvert")
+    XCTAssertTrue(app.buttons["Quantité et rayon"].waitForExistence(timeout: 15), "menu contextuel ouvert")
     XCTAssertTrue(app.buttons["Pas trouvé"].exists)
     capture(app, "appui-long-menu")
     // Fermeture du menu par un toucher hors de la carte.
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
-    XCTAssertTrue(app.buttons["Quantité"].waitForNonExistence(timeout: 15), "menu refermé")
+    XCTAssertTrue(app.buttons["Quantité et rayon"].waitForNonExistence(timeout: 15), "menu refermé")
     // Une coche aurait affiché la bannière, puis envoyé la ligne au panier après 600 ms.
     XCTAssertFalse(checkedBanner.waitForExistence(timeout: 2), "l'appui long a coché l'article")
     XCTAssertTrue(row(app, "lait", "non coché", in: "shoppingList").exists)
@@ -133,9 +133,9 @@ nonisolated final class ItemEditUITests: ParcoursesUITestCase {
     held.press(
       forDuration: 1.2, thenDragTo: held.withOffset(CGVector(dx: 0, dy: -150)), withVelocity: XCUIGestureVelocity(300),
       thenHoldForDuration: 0.1)
-    XCTAssertTrue(app.buttons["Quantité"].waitForExistence(timeout: 5), "menu ouvert pendant l'appui")
+    XCTAssertTrue(app.buttons["Quantité et rayon"].waitForExistence(timeout: 5), "menu ouvert pendant l'appui")
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
-    XCTAssertTrue(app.buttons["Quantité"].waitForNonExistence(timeout: 15), "menu refermé")
+    XCTAssertTrue(app.buttons["Quantité et rayon"].waitForNonExistence(timeout: 15), "menu refermé")
     XCTAssertFalse(checkedBanner.waitForExistence(timeout: 2), "l'appui long tenu a coché l'article")
     // Un toucher bref coche toujours.
     tap(row(app, "lait", "non coché", in: "shoppingList"), until: checkedBanner)
@@ -156,9 +156,9 @@ nonisolated final class ItemEditUITests: ParcoursesUITestCase {
     for _ in 0..<3 {
       print("APPUI courses-article \(Date.now.timeIntervalSince1970)")
       row(app, "lait", "non coché", in: "shoppingList").press(forDuration: 1.5)
-      XCTAssertTrue(app.buttons["Quantité"].waitForExistence(timeout: 3))
+      XCTAssertTrue(app.buttons["Quantité et rayon"].waitForExistence(timeout: 3))
       app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
-      XCTAssertTrue(app.buttons["Quantité"].waitForNonExistence(timeout: 15))
+      XCTAssertTrue(app.buttons["Quantité et rayon"].waitForNonExistence(timeout: 15))
       Thread.sleep(forTimeInterval: 2)
     }
     for shift in [CGFloat(-3), CGFloat(-6), CGFloat(3)] {
@@ -167,7 +167,7 @@ nonisolated final class ItemEditUITests: ParcoursesUITestCase {
       start.press(
         forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: shift, dy: 0)),
         withVelocity: XCUIGestureVelocity(30), thenHoldForDuration: 1.5)
-      let menu = app.buttons["Quantité"].waitForExistence(timeout: 3)
+      let menu = app.buttons["Quantité et rayon"].waitForExistence(timeout: 3)
       capture(app, "appui-tremble-\(Int(shift))")
       if menu { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap() }
       Thread.sleep(forTimeInterval: 2)
@@ -187,7 +187,7 @@ nonisolated final class ItemEditUITests: ParcoursesUITestCase {
     let milk = row(app, "lait", "non coché", in: "shoppingList")
     XCTAssertTrue(milk.waitForExistence(timeout: 15))
     milk.press(forDuration: 1.2)
-    let quantity = app.buttons["Quantité"]
+    let quantity = app.buttons["Quantité et rayon"]
     XCTAssertTrue(quantity.waitForExistence(timeout: 15))
     XCTAssertTrue(app.buttons["Pas trouvé"].exists)
     quantity.tap()

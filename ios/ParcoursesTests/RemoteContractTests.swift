@@ -24,11 +24,6 @@ struct RemoteContractTests {
     "stores", "store_edges", "store_entries", "store_stats", "store_graph_snapshots", "suggestion_hides",
   ]
 
-  /// Colonnes déjà servies que l'app ne lit ni n'envoie encore (#186, lot serveur). À vider avec le lot iOS.
-  private static let pendingColumns: [String: Set<String>] = [
-    "list_items": ["chosen_category_at", "chosen_category_slug"]
-  ]
-
   /// Colonnes accordées à `authenticated` : `verb` vaut `insert` ou `update`, lues dans les migrations.
   private static func granted(_ verb: String, on table: String) throws -> Set<String> {
     let directory = try #require(Bundle(for: BundleToken.self).url(forResource: "migrations", withExtension: nil))
@@ -41,7 +36,7 @@ struct RemoteContractTests {
         columns.formUnion(list.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) })
       }
     }
-    return columns.subtracting(pendingColumns[table, default: []])
+    return columns
   }
 
   private static func encodedKeys(_ value: some Encodable) throws -> Set<String> {
@@ -84,7 +79,6 @@ struct RemoteContractTests {
     for dto in Self.readDTOs {
       let columns = try #require(Self.contract[dto.table], "table \(dto.table) absente du contrat")
       let expected = Set(columns).subtracting(Self.serverOnlyColumns[dto.table, default: []])
-        .subtracting(Self.pendingColumns[dto.table, default: []])
       #expect(Set(dto.columns) == expected, "\(dto) ≠ \(dto.table)")
     }
   }
@@ -136,6 +130,12 @@ struct RemoteContractTests {
       #"{"id":"\#(u)","list_id":"\#(u)","product_id":null,"label":"Lait","quantity":null,"checked_at":"\#(d)","created_at":"\#(d)","updated_at":"\#(d)","updated_by":"\#(u)"}"#
     )
     #expect(item.checkedAt != nil && item.quantity == nil && item.updatedBy == UUID(uuidString: u))
+    #expect(item.chosenCategorySlug == nil && item.chosenCategoryAt == nil)
+    let filed = try decode(
+      ListItemRow.self,
+      #"{"id":"\#(u)","list_id":"\#(u)","product_id":null,"label":"Goupillon","quantity":null,"checked_at":null,"created_at":"\#(d)","updated_at":"\#(d)","updated_by":null,"chosen_category_slug":"baby","chosen_category_at":"\#(d)"}"#
+    )
+    #expect(filed.chosenCategorySlug == "baby" && filed.chosenCategoryAt != nil)
     let tombstone = try decode(TombstoneRow.self, #"{"id":"\#(u)","list_id":"\#(u)","deleted_at":"\#(d)"}"#)
     #expect(tombstone.listId == UUID(uuidString: u))
     let profile = try decode(

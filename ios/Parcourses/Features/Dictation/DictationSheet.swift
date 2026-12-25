@@ -49,7 +49,9 @@ struct DictationSheet: View {
     .presentationBackground(theme.paper)
     .accessibilityIdentifier("dictationSheet")
     .sheet(item: $editing) { target in
-      ItemEditSheet(target: target, largeText: largeText) { edit in model.apply(edit, to: target.id) }
+      ItemEditSheet(target: target, largeText: largeText, reanalyze: model.reanalyze) { edit in
+        model.apply(edit, to: target.id)
+      }
     }
     .sensoryFeedback(.start, trigger: model.phase) { _, phase in phase == .listening }
     .sensoryFeedback(.error, trigger: model.phase) { _, phase in phase == .nothingHeard }
@@ -131,7 +133,9 @@ struct DictationSheet: View {
         .accessibilityIdentifier("dictationHeard")
       ForEach(model.entries) { entry in
         ReviewRow(entry: entry, compact: largeText) {
-          editing = ItemEditTarget(id: entry.id, label: entry.entry.label, quantity: entry.entry.quantity)
+          editing = ItemEditTarget(
+            id: entry.id, label: entry.entry.label, quantity: entry.entry.quantity, categoryId: entry.entry.categoryId,
+            chosenCategoryId: entry.entry.chosenCategoryId)
         } remove: {
           model.remove(entry.id)
         }

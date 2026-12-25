@@ -587,7 +587,7 @@ final class ShoppingSession: Identifiable {
     publishActivity()
   }
 
-  /// Panneau de l'article (#110) : libellé et quantité. Un libellé reclassé change de rayon au tri suivant. La
+  /// Panneau de l'article (#110) : libellé, quantité et rayon (#186). Un article reclassé bouge au tri suivant. La
   /// modification porte sur la liste, pas sur la visite : elle s'écrit même si les courses ont expiré entre-temps.
   func save(_ edit: ItemEdit, for itemId: UUID) {
     let date = now()
@@ -661,7 +661,8 @@ final class ShoppingSession: Identifiable {
         let succeeded = perform {
           try lists.updateItem(
             itemId: target.id, label: target.label, normalizedName: target.normalizedName,
-            categoryId: target.categoryId, quantity: entry.quantity, at: date)
+            categoryId: target.categoryId, chosenCategoryId: entry.chosenCategoryId, quantity: entry.quantity,
+            at: date)
         }
         if succeeded { updated.append(target.id) }
       } else {
@@ -670,7 +671,7 @@ final class ShoppingSession: Identifiable {
           id =
             try lists.addItem(
               listId: listId, label: entry.label, normalizedName: entry.normalizedName, quantity: entry.quantity,
-              productId: nil, categoryId: entry.categoryId, at: date
+              productId: nil, categoryId: entry.categoryId, chosenCategoryId: entry.chosenCategoryId, at: date
             ).id
         }
         if let id { added.append(id) }
@@ -697,6 +698,12 @@ final class ShoppingSession: Identifiable {
 
   /// Analyseur de saisie, pour la dictée (#166).
   var entryAnalyzer: EntryAnalyzer { analyzer }
+
+  /// Saisie avec le rayon qu'elle aura une fois ajoutée (#186).
+  func resolving(_ entry: AnalyzedEntry) -> AnalyzedEntry { lists.resolving(entry) }
+
+  /// Panneau de l'article ; `nil` s'il a disparu entre-temps.
+  func editTarget(for row: ShoppingRow) -> ItemEditTarget? { lists.editTarget(itemId: row.id) }
 
   /// Libellés que la dictée ne coupe jamais sur « et » (#166, §6.1 règle 2) : articles de la liste et historique.
   var knownLabels: [String] {

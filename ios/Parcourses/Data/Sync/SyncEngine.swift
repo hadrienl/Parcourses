@@ -546,7 +546,7 @@ actor SyncEngine {
     guard let changed = work.changedFields else {
       // Entrée écrite avant 87.3 : on ignore ce qui a changé et si l'article est arrivé. Toute la ligne part, puis
       // l'insertion s'il n'existait pas ; le serveur ignore celle d'un article supprimé (pierre tombale).
-      let fields = ListItemFields(values: row, columns: ListItemFields.all)
+      let fields = ListItemFields(values: row, columns: ListItemFields.legacy)
       if try await !gateway.updateItem(id: row.id, fields: fields) { try await gateway.insertItem(row) }
       return .sent
     }

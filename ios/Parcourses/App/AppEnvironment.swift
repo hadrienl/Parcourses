@@ -343,14 +343,19 @@ final class AppEnvironment {
   }
 }
 
-/// Saisie analysée : quantité, libellé, forme normalisée et catégorie.
+/// Saisie analysée : quantité, libellé, forme normalisée et rayon.
 struct AnalyzedEntry: Equatable {
   let quantity: String?
   let label: String
   let normalizedName: String
-  let categoryId: String
+  /// Rayon du classifieur, ou celui de `ListRepository.resolving` pendant la relecture d'une dictée.
+  var categoryId: String
   /// « bio » ou « biologique » dans le libellé : décide du rayon, jamais de la catégorie d'une coche (#28).
   let organic: Bool
+  /// `none` : le classifieur n'a rien reconnu, l'app propose de ranger l'article (#186).
+  let match: MatchKind
+  /// Rayon choisi à la main à la relecture de la dictée (#186).
+  var chosenCategoryId: String?
 }
 
 /// Réunit l'analyseur de saisie et le classifieur de `Domain`.
@@ -378,7 +383,8 @@ struct EntryAnalyzer {
       .map { entry in
         AnalyzedEntry(
           quantity: entry.quantity.flatMap(ItemQuantity.quantityInput), label: entry.label,
-          normalizedName: entry.normalizedName, categoryId: entry.categoryId, organic: entry.organic)
+          normalizedName: entry.normalizedName, categoryId: entry.categoryId, organic: entry.organic,
+          match: entry.match)
       }
   }
 
@@ -387,7 +393,8 @@ struct EntryAnalyzer {
     let classification = classifier.classify(entry.label)
     return AnalyzedEntry(
       quantity: entry.quantity, label: entry.label, normalizedName: classification.normalized,
-      categoryId: classification.categoryId, organic: classification.organic)
+      categoryId: classification.categoryId, organic: classification.organic,
+      match: classification.match)
   }
 
   /// Libellé modifié dans le panneau de l'article (#110) : classé tel quel, sans en extraire de quantité (« 2 lait »
@@ -396,7 +403,8 @@ struct EntryAnalyzer {
     let classification = classifier.classify(label)
     return AnalyzedEntry(
       quantity: nil, label: label, normalizedName: classification.normalized,
-      categoryId: classification.categoryId, organic: classification.organic)
+      categoryId: classification.categoryId, organic: classification.organic,
+      match: classification.match)
   }
 
   /// Résultat du classifieur pour un libellé déjà séparé de sa quantité.

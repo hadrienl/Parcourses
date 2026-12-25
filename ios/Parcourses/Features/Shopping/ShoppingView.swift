@@ -28,7 +28,7 @@ struct ShoppingView: View {
   @Environment(\.colorSchemeContrast) private var contrast
   /// Ligne sous le focus VoiceOver : elle le garde quand la liste se réordonne.
   @AccessibilityFocusState private var focusedRow: UUID?
-  /// Panneau de l'article, ouvert par « Quantité » (#110).
+  /// Panneau de l'article, ouvert par « Quantité et rayon » (#110, #186).
   @State private var editing: ItemEditTarget?
   /// Positions des perles, lues par le trait unique du fil (#115).
   @State private var thread = ThreadTrackModel()
@@ -183,7 +183,10 @@ struct ShoppingView: View {
       recipeSheet(target)
     }
     .sheet(item: $editing.held(dictationIsOnScreen)) { target in
-      ItemEditSheet(target: target, largeText: dynamicTypeSize.isAccessibilitySize) { edit in
+      ItemEditSheet(
+        target: target, largeText: dynamicTypeSize.isAccessibilitySize,
+        reanalyze: { session.resolving(session.entryAnalyzer.analyze(label: $0)) }
+      ) { edit in
         session.save(edit, for: target.id)
       }
     }
@@ -423,7 +426,7 @@ struct ShoppingView: View {
                   Button("Décocher") { session.toggle(row) }
                 } else {
                   Button("Pas trouvé") { session.markNotFound(row) }
-                  Button("Modifier la quantité") { edit(row) }
+                  Button("Modifier la quantité et le rayon") { edit(row) }
                 }
                 recipeActions(row, status: row.isChecked ? .checked : .toBuy)
               }
@@ -443,7 +446,7 @@ struct ShoppingView: View {
         // de sa ligne le temps du menu ; le fil, lui, ne bouge pas sous le voile.
         .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: TicketMetrics.radius, style: .continuous))
         .contextMenu {
-          // « Pas trouvé » et « Quantité » sur les lignes à prendre, puis les recettes (#181), aussi sur les cochées.
+          // « Pas trouvé » et « Quantité et rayon » sur les lignes à prendre, puis les recettes (#181), aussi sur les cochées.
           rowMenuContent(row, status: row.isChecked ? .checked : .toBuy)
         }
       }
@@ -496,7 +499,7 @@ struct ShoppingView: View {
 
   /// Même panneau que l'écran Liste (#110).
   private func edit(_ row: ShoppingRow) {
-    editing = ItemEditTarget(id: row.id, label: row.label, quantity: row.quantity)
+    editing = session.editTarget(for: row)
   }
 
   // MARK: - Recettes (#181)
@@ -509,7 +512,7 @@ struct ShoppingView: View {
       Button("Pas trouvé", systemImage: "questionmark.circle") { session.markNotFound(row) }
     }
     if menu.items.contains(.quantity) {
-      Button("Quantité", systemImage: "number") { edit(row) }
+      Button("Quantité et rayon", systemImage: "number") { edit(row) }
     }
     let recipeItems = menu.items.filter { $0 != .notFound && $0 != .quantity }
     if !recipeItems.isEmpty {
@@ -822,7 +825,8 @@ struct ShoppingView: View {
     // Panneau précédent encore en train de partir : son `onDismiss` libérerait les présentations sous le nouveau.
     guard !dictationIsOnScreen else { return }
     guard canDictate,
-      let next = dictationCenter?.makeModel(analyzer: session.entryAnalyzer, knownLabels: session.knownLabels)
+      let next = dictationCenter?.makeModel(
+        analyzer: session.entryAnalyzer, knownLabels: session.knownLabels, resolving: { session.resolving($0) })
     else { return }
     inputIsFocused = false
     closeLane()

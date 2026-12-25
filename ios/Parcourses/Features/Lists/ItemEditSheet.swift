@@ -6,6 +6,9 @@ struct ItemEditTarget: Identifiable, Equatable {
   let id: UUID
   let label: String
   let quantity: String?
+  /// Rayon affiché de l'article, et rayon choisi à la main s'il y en a un (#186).
+  var categoryId = CategoryClassifier.otherCategoryId
+  var chosenCategoryId: String?
 }
 
 /// Ce que le panneau enregistre, par rapport à l'article tel qu'il était à l'ouverture : seuls les champs changés par
@@ -17,20 +20,24 @@ struct ItemEdit: Equatable {
   /// Vrai si la quantité a changé ; `quantity` est alors la nouvelle (`nil` : effacée).
   let changesQuantity: Bool
   let quantity: String?
+  /// Rayon choisi dans le panneau (#186) ; `nil` si la personne n'en a pas choisi.
+  let chosenCategoryId: String?
 
   /// `nil` si le libellé est vide. Chaque suite de retours à la ligne (collés) devient une espace : le libellé tient sur
   /// une ligne, même règle qu'Android.
-  init?(target: ItemEditTarget, label: String, quantityText: String) {
+  init?(target: ItemEditTarget, label: String, quantityText: String, pickedCategoryId: String? = nil) {
     let trimmed = Self.singleLine(label).trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
     let cut = Self.cut(trimmed)
     self.label = cut == target.label ? nil : cut
     quantity = ItemQuantity.quantityInput(quantityText)
     changesQuantity = quantity != target.quantity
+    // Le même choix qu'avant ne se renvoie pas, sauf avec un autre libellé : il vaut alors pour le nouveau mot.
+    chosenCategoryId = self.label == nil && pickedCategoryId == target.chosenCategoryId ? nil : pickedCategoryId
   }
 
   /// Rien à écrire.
-  var isEmpty: Bool { label == nil && !changesQuantity }
+  var isEmpty: Bool { label == nil && !changesQuantity && chosenCategoryId == nil }
 
   /// `list_items.label` : 200 caractères au plus (`char_length`, en points de code).
   static let maxLabelLength = 200
@@ -89,32 +96,70 @@ extension ListRepository {
     try updateItem(
       itemId: itemId, label: entry?.label ?? current.label,
       normalizedName: entry?.normalizedName ?? current.normalizedName,
-      categoryId: entry?.categoryId ?? current.categoryId,
+      categoryId: entry?.categoryId ?? current.categoryId, chosenCategoryId: edit.chosenCategoryId,
       quantity: edit.changesQuantity ? edit.quantity : current.quantity, at: date)
   }
 }
 
+extension ListRepository {
+  /// Saisie avec le rayon qu'elle aura une fois ajoutée (#186) : choix retenu pour le mot, catalogue, classifieur.
+  func resolving(_ entry: AnalyzedEntry) -> AnalyzedEntry {
+    var entry = entry
+    if let categoryId = try? automaticCategoryId(
+      label: entry.label, normalizedName: entry.normalizedName, productId: nil, classified: entry.categoryId)
+    {
+      entry.categoryId = categoryId
+    }
+    return entry
+  }
+
+  /// Panneau d'un article enregistré ; `nil` s'il n'existe plus.
+  func editTarget(itemId: UUID) -> ItemEditTarget? {
+    guard let item = try? item(id: itemId) else { return nil }
+    return ItemEditTarget(
+      id: item.id, label: item.label, quantity: item.quantity, categoryId: item.categoryId,
+      chosenCategoryId: item.chosenCategoryId)
+  }
+}
+
 /// Panneau de l'article, à mi-hauteur : libellé modifiable, − / + sur le nombre, raccourcis g / kg / l, champ libre de
-/// quantité et « Effacer la quantité ». Rien n'est écrit avant « Enregistrer » ; fermer la feuille annule.
+/// quantité, « Effacer la quantité » et rayon (#186). Rien n'est écrit avant « Enregistrer » ; fermer la feuille annule.
 struct ItemEditSheet: View {
   @Environment(\.listSurfaceTheme) private var theme
 
   let target: ItemEditTarget
+  /// Libellé en cours de modification → saisie avec son rayon (`ListRepository.resolving`).
+  let reanalyze: (String) -> AnalyzedEntry
   let onSave: (ItemEdit) -> Void
   @Environment(\.dismiss) private var dismiss
   @Environment(\.colorSchemeContrast) private var contrast
+  @Environment(\.dynamicTypeSize) private var typeSize
   @State private var label: String
   @State private var quantityText: String
+  /// Rayon choisi dans ce panneau, pas encore enregistré.
+  @State private var pickedCategoryId: String?
+  /// Rayon qu'aura l'article sans choix : il suit le libellé.
+  @State private var categoryId: String
+  @State private var choosesAisle = false
+  @AccessibilityFocusState private var aisleFocused: Bool
   /// Mi-hauteur, sauf aux tailles de texte d'accessibilité : le panneau s'ouvre alors en grand.
   @State private var detent: PresentationDetent
   @FocusState private var labelFocused: Bool
 
-  init(target: ItemEditTarget, largeText: Bool = false, onSave: @escaping (ItemEdit) -> Void) {
+  /// Hauteur d'ouverture : la ligne « Rayon », la dernière, se voit sans défiler (un peu plus que la mi-hauteur).
+  private static let opening = PresentationDetent.height(460)
+
+  init(
+    target: ItemEditTarget, largeText: Bool = false, reanalyze: @escaping (String) -> AnalyzedEntry,
+    onSave: @escaping (ItemEdit) -> Void
+  ) {
     self.target = target
+    self.reanalyze = reanalyze
     self.onSave = onSave
     _label = State(initialValue: target.label)
     _quantityText = State(initialValue: target.quantity ?? "")
-    _detent = State(initialValue: largeText ? .large : .medium)
+    _categoryId = State(initialValue: target.categoryId)
+    _detent = State(initialValue: largeText ? .large : Self.opening)
   }
 
   private var quantity: String? { ItemQuantity.quantityInput(quantityText) }
@@ -125,13 +170,21 @@ struct ItemEditSheet: View {
         VStack(alignment: .leading, spacing: Space.l) {
           labelSection
           quantitySection
+          aisleSection
         }
         .padding(Space.m)
       }
       .ticketBackground()
       .navigationTitle("Article")
+      .navigationDestination(isPresented: $choosesAisle) {
+        AislePicker(label: editedLabel, selected: pickedCategoryId ?? categoryId) { picked in
+          pickedCategoryId = picked
+          choosesAisle = false
+          aisleFocused = true
+        }
+      }
       // Modification pas encore enregistrée : une notification de recette (#235) attend.
-      .holdsSheet(when: label != target.label || quantityText != (target.quantity ?? ""))
+      .holdsSheet(when: label != target.label || quantityText != (target.quantity ?? "") || pickedCategoryId != nil)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         // Pictogrammes, comme les autres feuilles : la barre plafonne la taille de ses textes, l'appui long montre la
@@ -142,12 +195,12 @@ struct ItemEditSheet: View {
         }
         ToolbarItem(placement: .confirmationAction) {
           Button("Enregistrer", systemImage: "checkmark", action: save)
-            .disabled(ItemEdit(target: target, label: label, quantityText: quantityText) == nil)
+            .disabled(edit == nil)
             .accessibilityIdentifier("saveItem")
         }
       }
     }
-    .presentationDetents([.medium, .large], selection: $detent)
+    .presentationDetents([Self.opening, .large], selection: $detent)
     // Fond opaque : le verre de la feuille laisse transparaître la liste et dégrade le contraste.
     .presentationBackground(theme.paper)
     .accessibilityIdentifier("itemSheet")
@@ -166,8 +219,63 @@ struct ItemEditSheet: View {
           let input = ItemEdit.labelInput(old: old, new: value)
           if input.submit { labelFocused = false }
           if input.text != value { label = input.text }
+          updateCategory()
         }
         .accessibilityIdentifier("itemLabelField")
+    }
+  }
+
+  /// Libellé tel qu'il sera enregistré.
+  private var editedLabel: String { edit?.label ?? target.label }
+
+  private var edit: ItemEdit? {
+    ItemEdit(target: target, label: label, quantityText: quantityText, pickedCategoryId: pickedCategoryId)
+  }
+
+  /// Le rayon suit le mot : même forme normalisée, celui de l'article ; autre forme, celui qu'aura le nouveau mot.
+  private func updateCategory() {
+    guard let label = edit?.label else {
+      categoryId = target.categoryId
+      return
+    }
+    let entry = reanalyze(label)
+    let sameForm = entry.normalizedName == reanalyze(target.label).normalizedName
+    categoryId = sameForm ? target.categoryId : entry.categoryId
+  }
+
+  /// Rayon de l'article, reconnu ou non : ouvre « Choisir un rayon », dont le choix revient ici.
+  private var aisleSection: some View {
+    let current = pickedCategoryId ?? categoryId
+    let name = AisleOption.label(current)
+    return VStack(alignment: .leading, spacing: Space.xs) {
+      sectionTitle("Rayon")
+      Button {
+        labelFocused = false
+        choosesAisle = true
+      } label: {
+        HStack(spacing: Space.s) {
+          if !typeSize.isAccessibilitySize {
+            AisleNode(aisleId: current).accessibilityHidden(true)
+          }
+          Text(name)
+            .fixedSize(horizontal: false, vertical: true)
+            .multilineTextAlignment(.leading)
+          Spacer(minLength: Space.s)
+          Image(systemName: "chevron.forward")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(theme.inkMuted)
+            .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sheetField(theme: theme)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Rayon")
+      .accessibilityValue(name)
+      .accessibilityHint("Choisit un autre rayon")
+      .accessibilityFocused($aisleFocused)
+      .accessibilityIdentifier("itemAisle")
     }
   }
 
@@ -281,7 +389,7 @@ struct ItemEditSheet: View {
   }
 
   private func save() {
-    guard let edit = ItemEdit(target: target, label: label, quantityText: quantityText) else { return }
+    guard let edit else { return }
     if !edit.isEmpty { onSave(edit) }
     dismiss()
   }

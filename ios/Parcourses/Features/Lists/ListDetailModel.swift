@@ -59,7 +59,12 @@ final class ListDetailModel {
   private(set) var didLeave = false
   /// Dernière modification d'un autre membre : « Modifiée par Léa · il y a 2 min ».
   private(set) var lastChange: (name: String, date: Date)?
-  var input = ""
+  var input = "" {
+    // La pastille « Ranger… » part dès qu'on tape la suite.
+    didSet { if !input.isEmpty { aisleOffer = nil } }
+  }
+  /// Dernier article ajouté dont personne ne connaît le rayon (#186) : la pastille propose de le ranger.
+  private(set) var aisleOffer: AisleTarget?
   var errorMessage: String?
 
   private(set) var listId: UUID
@@ -149,6 +154,15 @@ final class ListDetailModel {
       isEmpty = rows.isEmpty
       sections = Self.group(rows, categories: categories)
       pendingNames = Set(rows.filter { !$0.isChecked }.map(\.normalizedName))
+      // Article de la pastille coché, renommé, rangé ou supprimé, ici ou ailleurs, ou liste passée en lecture seule.
+      if let offer = aisleOffer,
+        !access.capabilities.canEditItems
+          || !rows.contains(where: {
+            $0.id == offer.id && !$0.isChecked && $0.label == offer.label && $0.categoryId == offer.categoryId
+          })
+      {
+        aisleOffer = nil
+      }
     }
   }
 
@@ -177,6 +191,7 @@ final class ListDetailModel {
       reloadItems()
       guard succeeded else { return nil }
       input = ""
+      aisleOffer = nil
       return .updated(target.id)
     }
     return add(
@@ -196,20 +211,23 @@ final class ListDetailModel {
       entries: entries.map { ($0.label, $0.quantity) }, items: items.map(\.mergeCandidate),
       normalizer: analyzer.normalizer)
     var outcomes: [EntryOutcome] = []
+    // La relecture montre déjà le rayon de chaque article : pas de pastille après une dictée.
+    aisleOffer = nil
     let date = now()
     for (entry, targetId) in zip(entries, targets) {
       if let targetId, let target = items.first(where: { $0.id == targetId }) {
         let written: Void? = attempt {
           try lists.updateItem(
             itemId: target.id, label: target.label, normalizedName: target.normalizedName,
-            categoryId: target.categoryId, quantity: entry.quantity, at: date)
+            categoryId: target.categoryId, chosenCategoryId: entry.chosenCategoryId, quantity: entry.quantity,
+            at: date)
         }
         if written != nil { outcomes.append(.updated(target.id)) }
       } else {
         let added = attempt {
           try lists.addItem(
             listId: listId, label: entry.label, normalizedName: entry.normalizedName, quantity: entry.quantity,
-            productId: nil, categoryId: entry.categoryId, at: date
+            productId: nil, categoryId: entry.categoryId, chosenCategoryId: entry.chosenCategoryId, at: date
           ).id
         }
         if let added { outcomes.append(.added(added)) }
@@ -222,6 +240,9 @@ final class ListDetailModel {
 
   /// Analyseur de saisie, pour la dictée (#166).
   var entryAnalyzer: EntryAnalyzer { analyzer }
+
+  /// Saisie avec le rayon qu'elle aura une fois ajoutée (#186).
+  func resolving(_ entry: AnalyzedEntry) -> AnalyzedEntry { lists.resolving(entry) }
 
   /// Libellés que la dictée ne coupe jamais sur « et » (#166, §6.1 règle 2) : articles de la liste et historique des
   /// listes, qui nourrit les suggestions.
@@ -252,7 +273,7 @@ final class ListDetailModel {
   /// Panneau de l'article (#110) : ouvert par un appui long, sauf pour un lecteur.
   func editTarget(for row: ItemRow) -> ItemEditTarget? {
     guard access.capabilities.canEditItems else { return nil }
-    return ItemEditTarget(id: row.id, label: row.label, quantity: row.quantity)
+    return lists.editTarget(itemId: row.id)
   }
 
   /// Enregistre le panneau : libellé et quantité, reclassement compris (le rayon peut changer).
@@ -264,16 +285,40 @@ final class ListDetailModel {
     rebuildIndex()
   }
 
+  /// Article à ranger depuis sa ligne (action VoiceOver, #186), sauf pour un lecteur.
+  func aisleTarget(for row: ItemRow) -> AisleTarget? {
+    guard access.capabilities.canEditItems else { return nil }
+    return AisleTarget(id: row.id, label: row.label, categoryId: row.categoryId)
+  }
+
+  /// Range un article (#186) : le rayon choisi est écrit aussitôt et suit l'article. Faux si rien n'a été écrit.
+  @discardableResult func chooseAisle(_ categoryId: String, for itemId: UUID) -> Bool {
+    guard access.capabilities.canEditItems else { return false }
+    let date = now()
+    let succeeded = perform {
+      guard let item = try lists.item(id: itemId) else { throw RepositoryError.notFound(itemId) }
+      try lists.updateItem(
+        itemId: itemId, label: item.label, normalizedName: item.normalizedName, categoryId: item.categoryId,
+        chosenCategoryId: categoryId, quantity: item.quantity, at: date)
+    }
+    if succeeded { aisleOffer = nil }
+    reloadItems()
+    rebuildIndex()
+    return succeeded
+  }
+
   func toggle(_ row: ItemRow) {
     // Lecteur : la liste ne se modifie pas ici (Q5).
     guard access.capabilities.canEditItems else { return }
     let date = now()
+    aisleOffer = nil
     perform { try lists.setChecked(itemId: row.id, checkedAt: row.isChecked ? nil : date, at: date) }
     reloadItems()
   }
 
   func delete(_ row: ItemRow) {
     guard access.capabilities.canEditItems else { return }
+    aisleOffer = nil
     perform { try lists.deleteItem(id: row.id) }
     reloadItems()
     rebuildIndex()
@@ -296,14 +341,24 @@ final class ListDetailModel {
   ) -> EntryOutcome? {
     guard access.capabilities.canEditItems else { return nil }
     var added: UUID?
+    var offer: AisleTarget?
     let succeeded = perform {
-      added =
-        try lists.addItem(
-          listId: listId, label: label, normalizedName: normalizedName, quantity: quantity, productId: productId,
-          categoryId: categoryId, at: now()
-        ).id
+      let item = try lists.addItem(
+        listId: listId, label: label, normalizedName: normalizedName, quantity: quantity, productId: productId,
+        categoryId: categoryId, at: now())
+      added = item.id
+      // Le rayon enregistré tient déjà compte du catalogue : « Autres » dit qu'il n'a rien donné.
+      if ChosenCategory.offersCategoryChoice(
+        match: analyzer.analyze(label: label).match, remembered: item.chosenCategoryId, product: item.categoryId,
+        known: Set(AisleOption.all.map(\.id)))
+      {
+        offer = AisleTarget(id: item.id, label: item.label, categoryId: item.categoryId)
+      }
     }
-    if succeeded { input = "" }
+    if succeeded {
+      input = ""
+      aisleOffer = offer
+    }
     reloadItems()
     rebuildIndex()
     return added.map(EntryOutcome.added)

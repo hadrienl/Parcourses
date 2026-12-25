@@ -295,13 +295,15 @@ actor SyncStore {
     return merge
   }
 
-  /// `categoryId`, `notFoundAt` et `position` sont locaux : ils ne sont calculés qu'à la création ou si le
-  /// libellé change.
+  /// `categoryId`, `notFoundAt` et `position` sont locaux. Le rayon n'est calculé qu'à la création, ou si le libellé ou
+  /// le rayon choisi (#186) change, et après l'écriture de tout le lot : le choix d'un mot peut arriver sur une ligne
+  /// suivante. Un choix retenu range l'article ici sans rien renvoyer.
   func merge(
     items rows: [ListItemRow], classify: @Sendable (String) -> PulledItemClassification
   ) throws -> PullMerge {
     let pending = try pendingEntityIds()
     var merge = PullMerge()
+    var toResolve: [(item: ListItem, classified: String)] = []
     for row in rows {
       let id = row.id
       let listId = row.listId
@@ -319,13 +321,15 @@ actor SyncStore {
       }
       guard list.deletedAt == nil else { continue }
       if let local = try modelContext.fetch(FetchDescriptor<ListItem>(predicate: #Predicate { $0.id == id })).first {
-        if local.label != row.label {
+        if local.label != row.label || local.chosenCategoryId != row.chosenCategorySlug {
           let classification = classify(row.label)
           local.label = row.label
           local.normalizedName = classification.normalizedName
-          local.categoryId = try categoryId(productId: row.productId) ?? classification.categoryId
+          local.chosenCategoryId = row.chosenCategorySlug
+          toResolve.append((local, classification.categoryId))
           merge.changed = true
         }
+        local.chosenCategoryAt = row.chosenCategoryAt
         merge.changed =
           merge.changed || local.quantity != row.quantity || local.checkedAt != row.checkedAt
           || local.productId != row.productId
@@ -343,15 +347,22 @@ actor SyncStore {
           predicate: #Predicate { $0.listId == listId }, sortBy: [SortDescriptor(\.position, order: .reverse)])
         descriptor.fetchLimit = 1
         let position = (try modelContext.fetch(descriptor).first?.position ?? -1) + 1
-        modelContext.insert(
-          ListItem(
-            id: row.id, listId: row.listId, label: row.label, normalizedName: classification.normalizedName,
-            quantity: row.quantity, productId: row.productId,
-            categoryId: try categoryId(productId: row.productId) ?? classification.categoryId,
-            checkedAt: row.checkedAt, position: position, updatedAt: row.updatedAt, syncState: .synced,
-            isOnServer: true, updatedBy: row.updatedBy))
+        let item = ListItem(
+          id: row.id, listId: row.listId, label: row.label, normalizedName: classification.normalizedName,
+          quantity: row.quantity, productId: row.productId, categoryId: classification.categoryId,
+          checkedAt: row.checkedAt, position: position, updatedAt: row.updatedAt, syncState: .synced,
+          isOnServer: true, updatedBy: row.updatedBy, chosenCategoryId: row.chosenCategorySlug,
+          chosenCategoryAt: row.chosenCategoryAt)
+        modelContext.insert(item)
+        toResolve.append((item, classification.categoryId))
         merge.changed = true
       }
+    }
+    for (item, classified) in toResolve {
+      item.categoryId = try modelContext.resolvedCategoryId(
+        chosen: item.chosenCategoryId,
+        remembered: try modelContext.rememberedChoice(normalizedName: item.normalizedName)?.categoryId,
+        productId: item.productId, label: item.label, normalizedName: item.normalizedName, classified: classified)
     }
     try modelContext.save()
     merge.finish(rows.map(\.updatedAt))
@@ -556,12 +567,6 @@ actor SyncStore {
 
   private func entry(id: UUID) throws -> OutboxEntry? {
     try modelContext.fetch(FetchDescriptor<OutboxEntry>(predicate: #Predicate { $0.id == id })).first
-  }
-
-  private func categoryId(productId: UUID?) throws -> String? {
-    guard let productId else { return nil }
-    return try modelContext.fetch(FetchDescriptor<Product>(predicate: #Predicate { $0.id == productId })).first?
-      .categoryId
   }
 
   private func work(of entries: [OutboxEntry], kind: OutboxKind) throws -> OutboxWork {

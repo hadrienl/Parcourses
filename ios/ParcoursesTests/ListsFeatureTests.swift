@@ -52,21 +52,31 @@ private final class SpyHistory: ListRepository {
   func deleteList(id: UUID, at date: Date) throws { try base.deleteList(id: id, at: date) }
   func addItem(
     listId: UUID, label: String, normalizedName: String, quantity: String?, productId: UUID?, categoryId: String,
-    at date: Date
+    chosenCategoryId: String?, at date: Date
   ) throws -> ListItem {
     try base.addItem(
       listId: listId, label: label, normalizedName: normalizedName, quantity: quantity, productId: productId,
-      categoryId: categoryId, at: date)
+      categoryId: categoryId, chosenCategoryId: chosenCategoryId, at: date)
+  }
+  func rememberedChoice(normalizedName: String) throws -> CategoryChoice? {
+    try base.rememberedChoice(normalizedName: normalizedName)
+  }
+  func automaticCategoryId(
+    label: String, normalizedName: String, productId: UUID?, classified: String
+  ) throws -> String {
+    try base.automaticCategoryId(
+      label: label, normalizedName: normalizedName, productId: productId, classified: classified)
   }
   func setChecked(itemId: UUID, checkedAt: Date?, at date: Date) throws {
     try base.setChecked(itemId: itemId, checkedAt: checkedAt, at: date)
   }
   func updateItem(
-    itemId: UUID, label: String, normalizedName: String, categoryId: String, quantity: String?, at date: Date
+    itemId: UUID, label: String, normalizedName: String, categoryId: String, chosenCategoryId: String?,
+    quantity: String?, at date: Date
   ) throws {
     try base.updateItem(
-      itemId: itemId, label: label, normalizedName: normalizedName, categoryId: categoryId, quantity: quantity,
-      at: date)
+      itemId: itemId, label: label, normalizedName: normalizedName, categoryId: categoryId,
+      chosenCategoryId: chosenCategoryId, quantity: quantity, at: date)
   }
   func setNotFound(itemId: UUID, notFoundAt: Date?, at date: Date) throws {
     try base.setNotFound(itemId: itemId, notFoundAt: notFoundAt, at: date)

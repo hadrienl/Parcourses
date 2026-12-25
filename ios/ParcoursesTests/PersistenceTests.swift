@@ -21,7 +21,8 @@ private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
       ],
       "ListItem": [
         "id", "listId", "label", "normalizedName", "quantity", "productId", "categoryId", "checkedAt", "notFoundAt",
-        "position", "updatedAt", "syncStateRaw", "isOnServer", "updatedBy",
+        "position", "updatedAt", "syncStateRaw", "isOnServer", "updatedBy", "chosenCategoryId",
+        "chosenCategoryAt",
       ],
       "Visit": ["id", "storeId", "listId", "listWasSorted", "startedAt", "endedAt", "syncStateRaw", "endSyncStateRaw"],
       "Check": ["id", "visitId", "itemId", "productId", "categoryId", "checkedAt", "syncStateRaw"],
@@ -35,7 +36,7 @@ private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
         "syncStateRaw", "serverFailingSince", "changedFields",
       ],
     ]
-    let schema = Schema(versionedSchema: SchemaV5.self)
+    let schema = Schema(versionedSchema: SchemaV6.self)
     let actual = Dictionary(
       uniqueKeysWithValues: schema.entities.map { ($0.name, Set($0.storedProperties.map(\.name))) })
     #expect(actual == expected)
@@ -47,8 +48,41 @@ private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     #expect(SchemaV3.versionIdentifier == Schema.Version(3, 0, 0))
     #expect(SchemaV4.versionIdentifier == Schema.Version(4, 0, 0))
     #expect(SchemaV5.versionIdentifier == Schema.Version(5, 0, 0))
-    #expect(ParcoursesMigrationPlan.schemas.count == 5)
-    #expect(ParcoursesMigrationPlan.stages.count == 4)
+    #expect(SchemaV6.versionIdentifier == Schema.Version(6, 0, 0))
+    #expect(ParcoursesMigrationPlan.schemas.count == 6)
+    #expect(ParcoursesMigrationPlan.stages.count == 5)
+  }
+
+  /// Store écrit en V5 : le rayon choisi (#186) arrive vide, l'article et l'entrée en attente sont intacts.
+  @Test func aV5StoreMigratesToV6() throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let url = directory.appending(path: "v5.store")
+    let (listId, itemId) = (UUID(), UUID())
+    do {
+      let schema = Schema(versionedSchema: SchemaV5.self)
+      let container = try ModelContainer(
+        for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
+      let context = ModelContext(container)
+      context.insert(SchemaV5.ShoppingList(id: listId, name: "Semaine", role: .editor))
+      context.insert(
+        SchemaV4.ListItem(
+          id: itemId, listId: listId, label: "Goupillon", normalizedName: "goupillon", categoryId: "other",
+          position: 0, isOnServer: true))
+      context.insert(
+        SchemaV4.OutboxEntry(
+          sequence: 1, kind: .upsertItem, entityId: itemId, payload: Data("{}".utf8), createdAt: t0,
+          nextAttemptAt: t0))
+      try context.save()
+    }
+
+    let context = ModelContext(try PersistenceStack.makeContainer(storage: .file(url)))
+    #expect(try context.fetch(FetchDescriptor<ShoppingList>()).first?.role == .editor)
+    let item = try #require(try context.fetch(FetchDescriptor<ListItem>()).first)
+    #expect(item.id == itemId && item.categoryId == "other" && item.isOnServer)
+    #expect(item.chosenCategoryId == nil && item.chosenCategoryAt == nil)
+    #expect(try context.fetch(FetchDescriptor<OutboxEntry>()).map(\.entityId) == [itemId])
   }
 
   /// Store écrit en V4 (87.3) : le rôle arrive à `owner` et les participants vides ; listes et articles sont intacts

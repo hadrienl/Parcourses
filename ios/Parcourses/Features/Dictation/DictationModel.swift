@@ -66,7 +66,8 @@ final class DictationModel: Identifiable {
 
   private let engine: any SpeechTranscription
   private let analyze: (String) -> [AnalyzedEntry]
-  private let reanalyze: (String) -> AnalyzedEntry
+  /// Libellé corrigé dans le panneau de l'article → saisie avec son rayon.
+  let reanalyze: (String) -> AnalyzedEntry
   private let contextualStrings: [String]
   private let timing: DictationTiming
   private let isVoiceOverRunning: () -> Bool
@@ -166,14 +167,22 @@ final class DictationModel: Identifiable {
     var entry = entries[index].entry
     if let label = edit.label {
       let analyzed = reanalyze(label)
+      // Même mot : le rayon choisi reste (#186).
+      let chosen = analyzed.normalizedName == entry.normalizedName ? entry.chosenCategoryId : nil
       entry = AnalyzedEntry(
         quantity: entry.quantity, label: analyzed.label, normalizedName: analyzed.normalizedName,
-        categoryId: analyzed.categoryId, organic: analyzed.organic)
+        categoryId: chosen ?? analyzed.categoryId, organic: analyzed.organic, match: analyzed.match,
+        chosenCategoryId: chosen)
+    }
+    if let chosen = edit.chosenCategoryId {
+      entry.chosenCategoryId = chosen
+      entry.categoryId = chosen
     }
     if edit.changesQuantity {
       entry = AnalyzedEntry(
         quantity: edit.quantity, label: entry.label, normalizedName: entry.normalizedName,
-        categoryId: entry.categoryId, organic: entry.organic)
+        categoryId: entry.categoryId, organic: entry.organic, match: entry.match,
+        chosenCategoryId: entry.chosenCategoryId)
     }
     entries[index].entry = entry
   }

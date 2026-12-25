@@ -22,7 +22,7 @@ WORKFLOW = ".github/workflows/ios.yml"
 JOBS = ("packages", "lint", "app")
 
 # Vecteurs de test partagés lus par les tests des paquets Swift (Domain, SortEngine).
-PACKAGE_VECTORS = ("sort", "categorize", "quantity", "effective-category", "photos", "spoken-entry")
+PACKAGE_VECTORS = ("sort", "categorize", "quantity", "effective-category", "photos", "spoken-entry", "chosen-category")
 # Vecteurs et contrat copiés dans le bundle de ParcoursesTests (ios/project.yml).
 APP_VECTORS = (
     "sync", "sharing", "attestation", "agent-connection", "recipe-progress", "recipe-times", "list-recipes")

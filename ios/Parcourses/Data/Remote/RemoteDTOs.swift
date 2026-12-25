@@ -52,10 +52,13 @@ nonisolated struct ListItemRow: TableDTO, Equatable {
   let updatedAt: Date
   /// Dernier compte à avoir écrit la ligne, `nil` si ce compte a été supprimé.
   let updatedBy: UUID?
+  /// Rayon choisi à la main (#186), slug de `categories`, et heure du choix.
+  let chosenCategorySlug: String?
+  let chosenCategoryAt: Date?
 
   init(
     id: UUID, listId: UUID, productId: UUID?, label: String, quantity: String?, checkedAt: Date?, createdAt: Date,
-    updatedAt: Date, updatedBy: UUID? = nil
+    updatedAt: Date, updatedBy: UUID? = nil, chosenCategorySlug: String? = nil, chosenCategoryAt: Date? = nil
   ) {
     self.id = id
     self.listId = listId
@@ -66,6 +69,8 @@ nonisolated struct ListItemRow: TableDTO, Equatable {
     self.createdAt = createdAt
     self.updatedAt = updatedAt
     self.updatedBy = updatedBy
+    self.chosenCategorySlug = chosenCategorySlug
+    self.chosenCategoryAt = chosenCategoryAt
   }
 
   enum CodingKeys: String, CodingKey, CaseIterable {
@@ -76,6 +81,8 @@ nonisolated struct ListItemRow: TableDTO, Equatable {
     case createdAt = "created_at"
     case updatedAt = "updated_at"
     case updatedBy = "updated_by"
+    case chosenCategorySlug = "chosen_category_slug"
+    case chosenCategoryAt = "chosen_category_at"
   }
 }
 
@@ -359,12 +366,17 @@ nonisolated struct ListItemUpsert: TableDTO, Equatable {
   let label: String
   let quantity: String?
   let checkedAt: Date?
+  /// Rayon choisi (#186), slug de `categories`. `nil` aussi pour une entrée de file écrite avant #186.
+  var chosenCategorySlug: String?
+  var chosenCategoryAt: Date?
 
   enum CodingKeys: String, CodingKey, CaseIterable {
     case id, label, quantity
     case listId = "list_id"
     case productId = "product_id"
     case checkedAt = "checked_at"
+    case chosenCategorySlug = "chosen_category_slug"
+    case chosenCategoryAt = "chosen_category_at"
   }
 
   // Les `null` sont explicites : une mise à jour doit pouvoir vider une colonne.
@@ -376,6 +388,8 @@ nonisolated struct ListItemUpsert: TableDTO, Equatable {
     try container.encode(label, forKey: .label)
     try container.encode(quantity, forKey: .quantity)
     try container.encode(checkedAt, forKey: .checkedAt)
+    try container.encode(chosenCategorySlug, forKey: .chosenCategorySlug)
+    try container.encode(chosenCategoryAt, forKey: .chosenCategoryAt)
   }
 }
 
@@ -483,8 +497,13 @@ nonisolated struct ListItemFields: Encodable, Sendable, Equatable {
   static let label = "label"
   static let quantity = "quantity"
   static let checkedAt = "checked_at"
-  /// Toutes les colonnes modifiables, triées : entrée écrite avant 87.3 ou article dont on ignore ce qui a changé.
-  static let all = [checkedAt, label, listId, productId, quantity]
+  static let chosenCategorySlug = "chosen_category_slug"
+  static let chosenCategoryAt = "chosen_category_at"
+  /// Toutes les colonnes modifiables, triées : article dont on ignore ce qui a changé.
+  static let all = [checkedAt, chosenCategoryAt, chosenCategorySlug, label, listId, productId, quantity]
+  /// Colonnes connues d'une entrée de file sans `changedFields` (écrite avant 87.3) : sa charge utile ne dit rien du
+  /// rayon choisi (#186), l'envoyer à `null` effacerait celui d'un autre membre.
+  static let legacy = [checkedAt, label, listId, productId, quantity]
 
   let values: ListItemUpsert
   /// Noms de colonnes serveur ; un nom inconnu est ignoré.
@@ -495,6 +514,8 @@ nonisolated struct ListItemFields: Encodable, Sendable, Equatable {
     case listId = "list_id"
     case productId = "product_id"
     case checkedAt = "checked_at"
+    case chosenCategorySlug = "chosen_category_slug"
+    case chosenCategoryAt = "chosen_category_at"
   }
 
   func encode(to encoder: any Encoder) throws {
@@ -506,6 +527,8 @@ nonisolated struct ListItemFields: Encodable, Sendable, Equatable {
       case .label: try container.encode(values.label, forKey: .label)
       case .quantity: try container.encode(values.quantity, forKey: .quantity)
       case .checkedAt: try container.encode(values.checkedAt, forKey: .checkedAt)
+      case .chosenCategorySlug: try container.encode(values.chosenCategorySlug, forKey: .chosenCategorySlug)
+      case .chosenCategoryAt: try container.encode(values.chosenCategoryAt, forKey: .chosenCategoryAt)
       case nil: continue
       }
     }

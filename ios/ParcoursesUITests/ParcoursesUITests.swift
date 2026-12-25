@@ -185,7 +185,7 @@ nonisolated final class ParcoursesUITests: ParcoursesUITestCase {
     let bread = row(app, "pain", "non coché", in: "shoppingList")
     reveal(bread, in: app, betweenBars: true)
     bread.press(forDuration: 1.2)
-    let quantity = app.buttons["Quantité"]
+    let quantity = app.buttons["Quantité et rayon"]
     XCTAssertTrue(quantity.waitForExistence(timeout: 15))
     quantity.tap()
     let save = app.buttons["saveItem"]

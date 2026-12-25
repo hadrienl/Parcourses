@@ -54,19 +54,23 @@ extension ModelContext {
   }
 
   /// `changedFields` : colonnes serveur modifiées (`ListItemFields`). L'entrée remplacée lègue les siennes (vecteur
-  /// `002`) ; une entrée écrite avant 87.3 (`nil`) le reste, et toute la ligne partira.
+  /// `002`) ; une entrée écrite avant 87.3 (`nil`) le reste, et toute la ligne partira, sauf si le rayon choisi (#186)
+  /// change : les colonnes d'alors sont nommées, le rayon s'y ajoute.
   nonisolated func enqueueUpsert(of item: ListItem, at date: Date, changedFields: [String]) throws {
     let since = try serverFailureStart(entityId: item.id)
     let fields = try pendingChangedFields(entityId: item.id)
     let kept = try cancelPendingOutboxEntries(entityId: item.id, kinds: [.upsertItem])
     let row = ListItemUpsert(
       id: item.id, listId: item.listId, productId: item.productId, label: item.label, quantity: item.quantity,
-      checkedAt: item.checkedAt)
+      checkedAt: item.checkedAt, chosenCategorySlug: item.chosenCategoryId, chosenCategoryAt: item.chosenCategoryAt)
     let entry = try enqueueOutboxEntry(
       kind: .upsertItem, entityId: item.id, payload: OutboxCoding.encode(row), at: date, keepingSequence: kept)
     entry.serverFailingSince = since
     switch fields {
-    case .some(.none): entry.changedFields = nil
+    case .some(.none):
+      entry.changedFields =
+        changedFields.contains(ListItemFields.chosenCategorySlug)
+        ? SyncDecisions.mergeChangedFields(pending: ListItemFields.legacy, new: changedFields) : nil
     case .some(.some(let pending)):
       entry.changedFields = SyncDecisions.mergeChangedFields(pending: pending, new: changedFields)
     case .none: entry.changedFields = SyncDecisions.mergeChangedFields(pending: nil, new: changedFields)

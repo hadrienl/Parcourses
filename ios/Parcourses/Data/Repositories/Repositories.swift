@@ -1,3 +1,4 @@
+import Domain
 import Foundation
 
 /// Erreurs d'écriture des repositories.
@@ -45,17 +46,26 @@ protocol ListRepository {
   func item(id: UUID) throws -> ListItem?
   /// Articles d'une liste, triés par `position`. Vide si la liste est supprimée.
   func items(listId: UUID) throws -> [ListItem]
+  /// `categoryId` : rayon du classifieur, retenu faute de mieux (`ChosenCategory.resolvedCategory`, #186).
+  /// `chosenCategoryId` : rayon choisi à la main à l'instant ; `nil`, l'article porte le choix retenu pour ce mot.
   @discardableResult
   func addItem(
     listId: UUID, label: String, normalizedName: String, quantity: String?, productId: UUID?, categoryId: String,
-    at date: Date
+    chosenCategoryId: String?, at date: Date
   ) throws -> ListItem
   /// Libellé et quantité modifiés dans le panneau de l'article (#110). Seuls les champs changés partent ; un libellé
   /// de forme normalisée différente perd son produit, qui correspondait à l'ancien libellé (la résolution repassera).
-  /// Sans effet si rien ne change.
+  /// Sans effet si rien ne change. `chosenCategoryId` : rayon choisi à la main à l'instant (#186) ; `nil`, le choix de
+  /// l'article reste si la forme normalisée reste, sinon il devient celui retenu pour le nouveau mot, ou aucun.
   func updateItem(
-    itemId: UUID, label: String, normalizedName: String, categoryId: String, quantity: String?, at date: Date
+    itemId: UUID, label: String, normalizedName: String, categoryId: String, chosenCategoryId: String?,
+    quantity: String?, at date: Date
   ) throws
+  /// Choix retenu pour un mot (#186), le plus récent de toutes les listes non supprimées.
+  func rememberedChoice(normalizedName: String) throws -> CategoryChoice?
+  /// Rayon qu'aurait un article sans choix à lui : choix retenu pour le mot, produit du catalogue, classifieur.
+  func automaticCategoryId(label: String, normalizedName: String, productId: UUID?, classified: String) throws
+    -> String
   func setChecked(itemId: UUID, checkedAt: Date?, at date: Date) throws
   func setNotFound(itemId: UUID, notFoundAt: Date?, at date: Date) throws
   func deleteItem(id: UUID) throws
@@ -63,6 +73,26 @@ protocol ListRepository {
   func itemHistory() throws -> [ListItem]
   /// Retire une liste de l'appareil, articles et file compris, sans rien envoyer : liste quittée (#87, lot 87.4).
   func forgetList(id: UUID) throws
+}
+
+extension ListRepository {
+  @discardableResult
+  func addItem(
+    listId: UUID, label: String, normalizedName: String, quantity: String?, productId: UUID?, categoryId: String,
+    at date: Date
+  ) throws -> ListItem {
+    try addItem(
+      listId: listId, label: label, normalizedName: normalizedName, quantity: quantity, productId: productId,
+      categoryId: categoryId, chosenCategoryId: nil, at: date)
+  }
+
+  func updateItem(
+    itemId: UUID, label: String, normalizedName: String, categoryId: String, quantity: String?, at date: Date
+  ) throws {
+    try updateItem(
+      itemId: itemId, label: label, normalizedName: normalizedName, categoryId: categoryId, chosenCategoryId: nil,
+      quantity: quantity, at: date)
+  }
 }
 
 /// Cache local du catalogue de produits, vide tant que la descente (9.7) ne l'a pas rempli.

@@ -31,8 +31,12 @@ nonisolated struct UserDefaultsSyncCursors: SyncCursors, @unchecked Sendable {
   static let keys = [
     "sync.cursor.account", "sync.cursor.lists", "sync.cursor.items", "sync.cursor.catalog", "sync.cursor.tombstones",
     "sync.cursor.accountKind", "sync.cursor.catalogPublished", "sync.cursor.catalogUnpublished",
-    "sync.cursor.catalogFull", "sync.resolutionAttempts",
+    "sync.cursor.catalogFull", "sync.resolutionAttempts", itemsKey,
   ]
+
+  /// Clé changée avec #186 : l'ancien curseur est ignoré, et tous les articles sont relus une fois après la mise à jour.
+  /// Sinon, un rayon choisi par un autre membre avant elle n'arriverait qu'à la modification suivante de l'article.
+  private static let itemsKey = "sync.cursor.items.chosenCategory"
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
@@ -52,8 +56,8 @@ nonisolated struct UserDefaultsSyncCursors: SyncCursors, @unchecked Sendable {
     nonmutating set { defaults.set(newValue, forKey: "sync.cursor.lists") }
   }
   var items: Date? {
-    get { defaults.object(forKey: "sync.cursor.items") as? Date }
-    nonmutating set { defaults.set(newValue, forKey: "sync.cursor.items") }
+    get { defaults.object(forKey: Self.itemsKey) as? Date }
+    nonmutating set { defaults.set(newValue, forKey: Self.itemsKey) }
   }
   var catalog: Date? {
     get { defaults.object(forKey: "sync.cursor.catalog") as? Date }
