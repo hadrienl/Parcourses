@@ -1,0 +1,145 @@
+{
+  "id": "004-choice-after-edit",
+  "function": "choiceAfterEdit",
+  "description": "Choix porté par l'article après « Enregistrer » (#186) : le rayon choisi dans le panneau, sinon le choix actuel si le libellé garde sa forme normalisée, sinon celui retenu pour le nouveau mot, ou aucun.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "rien de choisi, même forme : gardé",
+      "input": {
+        "current": {
+          "category_id": "household",
+          "chosen_at": "2026-12-20T10:00:00Z"
+        },
+        "picked": null,
+        "same_form": true,
+        "remembered": null
+      },
+      "expected": {
+        "category_id": "household",
+        "chosen_at": "2026-12-20T10:00:00Z"
+      }
+    },
+    {
+      "name": "rien de choisi, même forme : le choix retenu ne remplace pas l'actuel",
+      "input": {
+        "current": {
+          "category_id": "household",
+          "chosen_at": "2026-12-20T10:00:00Z"
+        },
+        "picked": null,
+        "same_form": true,
+        "remembered": {
+          "category_id": "baby",
+          "chosen_at": "2026-12-24T18:30:00Z"
+        }
+      },
+      "expected": {
+        "category_id": "household",
+        "chosen_at": "2026-12-20T10:00:00Z"
+      }
+    },
+    {
+      "name": "aucun choix, même forme : toujours aucun",
+      "input": {
+        "current": null,
+        "picked": null,
+        "same_form": true,
+        "remembered": {
+          "category_id": "baby",
+          "chosen_at": "2026-12-24T18:30:00Z"
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "autre forme : le choix de l'ancien mot part",
+      "input": {
+        "current": {
+          "category_id": "household",
+          "chosen_at": "2026-12-20T10:00:00Z"
+        },
+        "picked": null,
+        "same_form": false,
+        "remembered": null
+      },
+      "expected": null
+    },
+    {
+      "name": "autre forme : choix retenu du nouveau mot",
+      "input": {
+        "current": {
+          "category_id": "household",
+          "chosen_at": "2026-12-20T10:00:00Z"
+        },
+        "picked": null,
+        "same_form": false,
+        "remembered": {
+          "category_id": "produce",
+          "chosen_at": "2026-12-20T10:00:00Z"
+        }
+      },
+      "expected": {
+        "category_id": "produce",
+        "chosen_at": "2026-12-20T10:00:00Z"
+      }
+    },
+    {
+      "name": "rayon choisi, même forme",
+      "input": {
+        "current": {
+          "category_id": "household",
+          "chosen_at": "2026-12-20T10:00:00Z"
+        },
+        "picked": {
+          "category_id": "baby",
+          "chosen_at": "2026-12-24T18:30:00Z"
+        },
+        "same_form": true,
+        "remembered": null
+      },
+      "expected": {
+        "category_id": "baby",
+        "chosen_at": "2026-12-24T18:30:00Z"
+      }
+    },
+    {
+      "name": "rayon choisi et autre forme",
+      "input": {
+        "current": {
+          "category_id": "household",
+          "chosen_at": "2026-12-20T10:00:00Z"
+        },
+        "picked": {
+          "category_id": "baby",
+          "chosen_at": "2026-12-24T18:30:00Z"
+        },
+        "same_form": false,
+        "remembered": {
+          "category_id": "produce",
+          "chosen_at": "2026-12-20T10:00:00Z"
+        }
+      },
+      "expected": {
+        "category_id": "baby",
+        "chosen_at": "2026-12-24T18:30:00Z"
+      }
+    },
+    {
+      "name": "premier choix",
+      "input": {
+        "current": null,
+        "picked": {
+          "category_id": "baby",
+          "chosen_at": "2026-12-24T18:30:00Z"
+        },
+        "same_form": true,
+        "remembered": null
+      },
+      "expected": {
+        "category_id": "baby",
+        "chosen_at": "2026-12-24T18:30:00Z"
+      }
+    }
+  ]
+}

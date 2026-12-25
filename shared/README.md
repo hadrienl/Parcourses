@@ -2,19 +2,20 @@
 
 Ce dossier contient tout ce que les trois implémentations doivent partager **à l'identique** :
 
-| Chemin                                                    | Contenu                                                               | Conception |
-| --------------------------------------------------------- | --------------------------------------------------------------------- | ---------- |
-| `reference/sort.ts`                                       | Implémentation de référence du tri d'une liste sur l'appareil         | #5 §2      |
-| `reference/normalize.ts`, `reference/classify.ts`         | Normalisation des libellés et classification par mots-clés            | #7 §2      |
-| `reference/effective_category.ts`                         | Rayon effectif d'un article selon le magasin (bio)                    | #28        |
-| `categories/`                                             | Catégories et rangs, règles de normalisation, dictionnaire français   | #7 §1, §3  |
-| `test-vectors/sort/`                                      | Vecteurs de tri, exécutés par iOS et Android                          | #5 §4      |
-| `test-vectors/categorize/`                                | Vecteurs de normalisation et de classification                        | #7 §6      |
-| `test-vectors/effective-category/`                        | Vecteurs de résolution du rayon effectif                              | #28        |
-| `reference/quantity.ts`, `test-vectors/quantity/`         | Quantité d'un article : − / +, unités, saisie sur un article existant | #110       |
-| `reference/spoken_entry.ts`, `test-vectors/spoken-entry/` | Découpage d'une phrase dictée en saisies                              | #166       |
-| `reference/learn.ts`, `test-vectors/learn/`               | Apprentissage d'une visite, rejoué par le serveur (pgTAP)             | #11 §11.2  |
-| `generator/`                                              | Cas de test et générateur des vecteurs                                |            |
+| Chemin                                                          | Contenu                                                               | Conception |
+| --------------------------------------------------------------- | --------------------------------------------------------------------- | ---------- |
+| `reference/sort.ts`                                             | Implémentation de référence du tri d'une liste sur l'appareil         | #5 §2      |
+| `reference/normalize.ts`, `reference/classify.ts`               | Normalisation des libellés et classification par mots-clés            | #7 §2      |
+| `reference/effective_category.ts`                               | Rayon effectif d'un article selon le magasin (bio)                    | #28        |
+| `categories/`                                                   | Catégories et rangs, règles de normalisation, dictionnaire français   | #7 §1, §3  |
+| `test-vectors/sort/`                                            | Vecteurs de tri, exécutés par iOS et Android                          | #5 §4      |
+| `test-vectors/categorize/`                                      | Vecteurs de normalisation et de classification                        | #7 §6      |
+| `test-vectors/effective-category/`                              | Vecteurs de résolution du rayon effectif                              | #28        |
+| `reference/quantity.ts`, `test-vectors/quantity/`               | Quantité d'un article : − / +, unités, saisie sur un article existant | #110       |
+| `reference/chosen_category.ts`, `test-vectors/chosen-category/` | Rayon choisi à la main : mémoire, priorité, renommage                 | #186       |
+| `reference/spoken_entry.ts`, `test-vectors/spoken-entry/`       | Découpage d'une phrase dictée en saisies                              | #166       |
+| `reference/learn.ts`, `test-vectors/learn/`                     | Apprentissage d'une visite, rejoué par le serveur (pgTAP)             | #11 §11.2  |
+| `generator/`                                                    | Cas de test et générateur des vecteurs                                |            |
 
 La référence est écrite en TypeScript pour Deno, comme les Edge Functions. Elle n'est pas embarquée
 dans les apps : Swift et Kotlin réimplémentent l'algorithme et doivent passer **tous** les vecteurs
@@ -227,10 +228,11 @@ effectiveCategory(categoryId, organic, storeOrganicAisle) =
 Un surgelé bio reste donc en `frozen`. Tout autre article bio, non alimentaire compris, va au rayon
 bio. `storeOrganicAisle` vient de `stores.organic_aisle`. Sans magasin choisi (mode liste), l'app
 passe `false` : les articles bio restent dans leur rayon habituel. Le `category_id` passé au tri est
-ce rayon effectif ; le `category_id` stocké avec l'article reste celui du classifieur.
+ce rayon effectif ; le `category_id` stocké avec l'article reste son rayon habituel : rayon choisi à
+la main (#186), catalogue ou classifieur.
 
-**Coches** : `Check.categoryId` porte toujours la catégorie du classifieur, jamais `bio` ni un autre
-rayon effectif.
+**Coches** : `Check.categoryId` porte toujours ce rayon habituel, jamais `bio` ni un autre rayon
+effectif.
 
 ## Format d'un vecteur de classification (`test-vectors/categorize/*.json`)
 

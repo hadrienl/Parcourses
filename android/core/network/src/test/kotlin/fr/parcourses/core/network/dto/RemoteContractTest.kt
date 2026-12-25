@@ -83,6 +83,10 @@ class RemoteContractTest {
                 ),
         )
 
+    /** Colonnes déjà servies que l'app ne lit ni n'envoie encore (#186, lot serveur). À vider avec le lot Android. */
+    private val pendingColumns =
+        mapOf("list_items" to setOf("chosen_category_at", "chosen_category_slug"))
+
     /** Colonnes accordées à `authenticated` : [verb] vaut `insert` ou `update`, lues dans les migrations. */
     private fun granted(
         verb: String,
@@ -91,7 +95,7 @@ class RemoteContractTest {
         Regex("""grant\s+$verb\s*\(([^)]*)\)\s+on\s+public\.$table\b""", RegexOption.IGNORE_CASE)
             .findAll(migrations)
             .flatMap { it.groupValues[1].split(",").map(String::trim) }
-            .toSet()
+            .toSet() - pendingColumns[table].orEmpty()
 
     private fun keys(json: JsonObject) = json.keys
 
@@ -102,7 +106,8 @@ class RemoteContractTest {
     fun readDtosCoverExactlyTheColumnsOfTheirTable() {
         for (spec in readSpecs) {
             val columns = contract[spec.table] ?: error("table ${spec.table} absente du contrat")
-            val expected = columns - serverOnlyColumns[spec.table].orEmpty()
+            val expected =
+                columns - serverOnlyColumns[spec.table].orEmpty() - pendingColumns[spec.table].orEmpty()
             assertEquals(spec.table, expected, spec.columns.toSet())
         }
     }

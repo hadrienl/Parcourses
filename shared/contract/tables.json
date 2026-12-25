@@ -20,6 +20,8 @@
   ],
   "list_items": [
     "checked_at",
+    "chosen_category_at",
+    "chosen_category_slug",
     "created_at",
     "id",
     "label",

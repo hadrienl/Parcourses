@@ -114,8 +114,8 @@ select tests.authenticate_as(:'dave');
 select * from public.resolve_products('[{"name": "patisson", "category_slug": "other"}]');
 select tests.clear_authentication();
 select results_eq($$ select p.name, p.category_id from public.products as p where p.normalized_name = 'patisson' $$,
-                  $$ select 'patisson', min(id) from public.categories where slug in ('produce', 'frozen', 'other') $$,
-                  'égalité : forme normalisée, plus petit id de catégorie, l''ancienneté ne compte pas');
+                  $$ select 'patisson', min(id) from public.categories where slug in ('produce', 'frozen') $$,
+                  'égalité : forme normalisée, plus petit id de catégorie (« other » s''abstient, #186), l''ancienneté ne compte pas');
 
 -- 5. Filtre : téléphone, adresse web, e-mail ne sont jamais publiés, même à 3 comptes. Depuis #47, ils ne sont même plus
 -- créés ni revendiqués (filtre appliqué à la revendication).
