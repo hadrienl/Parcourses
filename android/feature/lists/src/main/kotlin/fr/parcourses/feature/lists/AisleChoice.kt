@@ -83,7 +83,10 @@ internal fun DetailSheets(
     AisleAnnouncement(state.filedAisle, aisleChoice.onAnnounced)
 }
 
-/** Article rangé (#186), une fois l'écriture faite : « X, rayon Y ». Lu une seule fois : ni au retour sur l'écran, ni après une rotation. */
+/**
+ * Article rangé (#186), une fois l'écriture faite : « X, rayon Y ». Lu une seule fois : ni au retour sur l'écran, ni
+ * après une rotation.
+ */
 @Composable
 private fun AisleAnnouncement(
     filed: AisleTarget?,
