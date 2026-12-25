@@ -58,6 +58,23 @@ arrière complet.
 
 Déjà confirmé par la coordination : `report-content`, `moderation-digest` et `menu-images` sont actives.
 
+### Tickets encore ouverts dans la milestone
+
+| Ticket | Code | Ce qui permet de le fermer |
+| --- | --- | --- |
+| #173 Signaler et bloquer | iOS : #374 ; Android : branche sans PR | Les deux fusions, puis l'essai avec un second compte |
+| #362 Audits iOS 18 | #374 | Audits iOS 18 verts |
+| #368 Partage lié à son calendrier | iOS : #374 ; Android : sur `main` (#369) | Fusion de #374 |
+| #346, #356 Tests iOS 18 | Sur `main` (#370) | Le run complet de l'étape 6 : une PR ne les joue pas sur iOS 18 |
+| #335 Connecter Claude depuis l'iPhone | Sur `main` | Essai réel sur iPhone (partie « Assistants ») |
+| #237 Choix des calendriers à la reconnexion | Sur `main` (#365) | Essai réel : reconnecter ChatGPT |
+| #235 Favoris, #308 Minuteurs | Sur `main` | Essais sur les deux téléphones |
+| #307 Page d'accueil | #309, brouillon | Étape 14 |
+| #285 Couleurs du mois | iOS : #373 ; Android : à venir | **À décider** : dans la 1.0.0 ou après |
+| #179 Flag des menus | Aucun flag ajouté | Étape 15 |
+
+Les suites de la relecture de #374 sont dans #375, hors de la 1.0.0.
+
 ## Ce que l'utilisateur fait
 
 ### 1. iPhone (iOS 26 ou plus), build TestFlight
@@ -85,7 +102,13 @@ Déjà confirmé par la coordination : `report-content`, `moderation-digest` et 
 ### 3. Assistants
 
 Pour Claude, puis ChatGPT (Business, Enterprise ou Edu), puis Grok : Compte, « Connexion agents », connecter, faire ajouter
-un plat, le voir dans Parcourses, révoquer. Un assistant qui échoue est retiré des textes : fiches pour Claude et
+un plat, le voir dans Parcourses, révoquer.
+
+- [ ] **Claude depuis l'iPhone** (#335) : « Ajouter à Claude », approuver, et vérifier que l'on revient à Claude, connecté.
+      Refaire en refusant : « Connexion refusée. » s'affiche.
+- [ ] **ChatGPT, « Reconnecter »** (#237) : le choix des calendriers s'affiche de nouveau.
+
+Un assistant qui échoue est retiré des textes : fiches pour Claude et
 ChatGPT, page d'accueil pour les trois.
 
 ### 4. Play Console
@@ -147,7 +170,9 @@ Les captures en place datent des 4 et 5 décembre : elles montrent l'ancienne pr
 
 ## Hors de la 1.0.0, sauf décision contraire
 
-- Thèmes par mois (#285) : absents des textes, à ajouter seulement s'ils sont fusionnés.
+- Couleurs du mois (#285, PR #373 pour iOS) : absentes des textes. Le ticket est pourtant dans la milestone : à
+  trancher **avant les captures**. Si elles entrent, il faut aussi Android, les nouveautés des deux stores, et des
+  captures sans décor de Noël (réglage « Couleurs du mois » éteint, dans À propos).
 - Rayon choisi à la main (#186) : migration et trois PR, proposé pour la version suivante.
 - Photos de recettes : le service `menu-images` est actif, mais les fiches n'en parlent pas.
 - iOS 18 : pris en charge et testé en CI, mais aucun essai sur un vrai téléphone n'est prévu.
