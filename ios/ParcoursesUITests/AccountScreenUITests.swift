@@ -212,16 +212,16 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     app.buttons["shareList"].tap()
     XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15), "clavier ouvert depuis un partage")
     requestCode("dominique@exemple.fr", in: app).typeText("123456")
-    // Le partage s'ouvre dès la connexion faite, par-dessus « Adresse liée » (iOS 27.2). Un iOS qui n'empile pas deux
-    // feuilles du même écran ne l'ouvrirait qu'après « Continuer » : les deux ordres conviennent.
+    // La confirmation, une fois ; puis le partage, qui ne la laisse pas derrière lui (#358).
     let share = app.navigationBars["Partager la liste"]
     let finish = app.buttons["finishSignIn"]
-    let opensOnTop = share.waitForExistence(timeout: 30)
-    if opensOnTop { swipeSheetDown(share, in: app) }
-    XCTAssertTrue(finish.waitForExistence(timeout: 15))
+    XCTAssertTrue(finish.waitForExistence(timeout: 30))
+    XCTAssertFalse(share.waitForExistence(timeout: 3), "partage ouvert par-dessus la confirmation")
     finish.tap()
-    XCTAssertTrue(finish.waitForNonExistence(timeout: 15))
-    if !opensOnTop { swipeSheetDown(share, in: app) }
+    XCTAssertTrue(share.waitForExistence(timeout: 15))
+    swipeSheetDown(share, in: app)
+    XCTAssertTrue(share.waitForNonExistence(timeout: 15))
+    XCTAssertFalse(finish.waitForExistence(timeout: 3), "confirmation affichée une seconde fois")
 
     openTab("Compte", in: app)
     let email = app.descendants(matching: .any)["accountEmail"]
