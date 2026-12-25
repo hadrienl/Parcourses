@@ -144,6 +144,21 @@ struct MenusActionTests {
     #expect(await gateway.menusTargets == ["sharing \(Self.home)"])
   }
 
+  /// Même cas, lecture en échec : son message ne s'affiche pas au-dessus de l'autre calendrier.
+  @Test func aLateSharingFailureSaysNothingOnAnotherCalendar() async throws {
+    let (gate, open) = AsyncStream.makeStream(of: Void.self)
+    let (model, _) = try await Self.twoCalendarsModel { _ in
+      for await _ in gate {}
+      throw RemoteError.network
+    }
+    let asked = Task { await model.loadSharing() == nil }
+    while !model.busy { await Task.yield() }
+    model.selected = UUID(uuidString: Self.holidays)
+    open.finish()
+    #expect(await asked.value)
+    #expect(model.error == nil)
+  }
+
   /// Feuille ouverte, puis sélection changée : « Inviter » et « Retirer l'accès » visent toujours le calendrier de la
   /// feuille, et l'écran garde le sien (#368).
   @Test func anOpenSharingSheetKeepsItsCalendar() async throws {
