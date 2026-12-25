@@ -73,6 +73,8 @@ struct MenusView: View {
             Button("Nouveau calendrier", systemImage: "plus") { creating = true }
             Button("Partager", systemImage: "person.badge.plus") {
               Task {
+                // Lecture en échec : jamais les membres d'un autre calendrier, le message s'affiche dans la feuille (#312).
+                members = []
                 if let result = await model.perform("sharing"), let rows = result["members"] as? [[String: Any]] {
                   members = rows.map {
                     [
@@ -101,7 +103,9 @@ struct MenusView: View {
         Button("Créer") { Task { _ = await model.perform("calendar_create", ["name": name]) } }
         Button("Annuler", role: .cancel) {}
       }
-      .sheet(isPresented: $sharing) { sharingSheet }
+      .sheet(isPresented: $sharing) {
+        MenusSharingSheet(model: model, isPresented: $sharing, email: $email, role: $role, members: $members)
+      }
       .sheet(
         isPresented: $period,
         onDismiss: {
@@ -406,33 +410,6 @@ struct MenusView: View {
     cooked = model.progressStore?.cookedEntryIds(model.snapshot.entries) ?? []
   }
 
-  private var sharingSheet: some View {
-    NavigationStack {
-      Form {
-        TextField("Adresse e-mail", text: $email).textInputAutocapitalization(.never).keyboardType(.emailAddress)
-        Picker("Rôle", selection: $role) {
-          Text("Éditeur").tag("editor")
-          Text("Lecteur").tag("viewer")
-        }
-        Text("L’invitation apparaîtra dans les menus de cette personne après connexion avec son compte e-mail.")
-        Button("Inviter") {
-          Task { if await model.perform("invite", ["email": email, "role": role]) != nil { sharing = false } }
-        }.disabled(model.busy || !email.contains("@"))
-        ForEach(Array(members.enumerated()), id: \.offset) { _, member in
-          if let id = member["id"] {
-            LabeledContent(member["name"] ?? "Membre", value: member["role"] == "editor" ? "Éditeur" : "Lecteur")
-            Button("Retirer l’accès", role: .destructive) {
-              Task {
-                if await model.perform("member_remove", ["user_id": id]) != nil { members.removeAll { $0["id"] == id } }
-              }
-            }
-            .disabled(model.busy)
-          }
-        }
-      }.navigationTitle("Partager les menus").toolbar { Button("Fermer") { sharing = false } }
-        .holdsSheet(when: !email.isEmpty)
-    }
-  }
   private var periodSheet: some View {
     NavigationStack {
       Form {
@@ -464,6 +441,65 @@ struct MenusView: View {
       .interactiveDismissDisabled(generating)
       .onChange(of: model.error) { _, error in
         if let error { AccessibilityNotification.Announcement(error).post() }
+      }
+    }
+  }
+}
+
+/// « Partager les menus » : inviter, retirer l'accès. Vue à part, liée à l'état de l'écran : lue par la seule fermeture de
+/// la feuille, la liste des membres pouvait s'afficher vide (#312).
+private struct MenusSharingSheet: View {
+  let model: MenusModel
+  @Binding var isPresented: Bool
+  @Binding var email: String
+  @Binding var role: String
+  @Binding var members: [[String: String]]
+  private static let errorId = "sharingError"
+
+  var body: some View {
+    NavigationStack {
+      ScrollViewReader { proxy in
+        form
+          // En tête : visible au-dessus du clavier, même après « Retirer l'accès » en bas d'une longue liste (#312).
+          .onChange(of: model.errorCount) {
+            if model.error != nil { proxy.scrollTo(Self.errorId, anchor: .top) }
+          }
+      }
+      .navigationTitle("Partager les menus")
+      .toolbar { Button("Fermer") { isPresented = false } }
+      .holdsSheet(when: !email.isEmpty)
+    }
+  }
+
+  /// L'erreur est annoncée par l'écran Menus, dessous.
+  private var form: some View {
+    Form {
+      if let error = model.error {
+        Text(error)
+          .font(Kitchen.Font.meta)
+          .foregroundStyle(Kitchen.inkMuted)
+          .id(Self.errorId)
+          .accessibilityIdentifier("sharingError")
+      }
+      TextField("Adresse e-mail", text: $email).textInputAutocapitalization(.never).keyboardType(.emailAddress)
+      Picker("Rôle", selection: $role) {
+        Text("Éditeur").tag("editor")
+        Text("Lecteur").tag("viewer")
+      }
+      Text("L’invitation apparaîtra dans les menus de cette personne après connexion avec son compte e-mail.")
+      Button("Inviter") {
+        Task { if await model.perform("invite", ["email": email, "role": role]) != nil { isPresented = false } }
+      }.disabled(model.busy || !email.contains("@"))
+      ForEach(Array(members.enumerated()), id: \.offset) { _, member in
+        if let id = member["id"] {
+          LabeledContent(member["name"] ?? "Membre", value: member["role"] == "editor" ? "Éditeur" : "Lecteur")
+          Button("Retirer l’accès", role: .destructive) {
+            Task {
+              if await model.perform("member_remove", ["user_id": id]) != nil { members.removeAll { $0["id"] == id } }
+            }
+          }
+          .disabled(model.busy)
+        }
       }
     }
   }

@@ -15,9 +15,12 @@ enum AuthBootstrap {
     resetAfterReinstall(keychain: keychain)
     #if DEBUG
       // Tests UI : une remise à zéro efface aussi la suppression laissée en plan par un test précédent, sinon l'app
-      // la reprendrait au lancement (#248).
+      // la reprendrait au lancement (#248). De même pour une déconnexion ou un changement de compte : la purge rejouée
+      // effacerait les données de départ du test suivant (#359).
       if ProcessInfo.processInfo.environment["PARCOURSES_TEST_STORE_RESET"] != nil {
         UserDefaultsAccountDeletionFlagStore().clear()
+        UserDefaultsAccountSignOutFlagStore().clear()
+        UserDefaultsAccountSwitchFlagStore().clear()
       }
       // Tests UI : build sans passerelle, quel que soit `Local.xcconfig`.
       if ProcessInfo.processInfo.arguments.contains(localOnlyArgument) { return nil }
