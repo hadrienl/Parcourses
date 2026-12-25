@@ -192,7 +192,7 @@ class PlayListingImagesTest {
                         StoreCandidate(
                             "s1",
                             "Supermarché des Halles",
-                            address = "Avenue des Pyrénées, Auch",
+                            address = "Avenue des Halles",
                             distanceM = 40.0,
                         ),
                     others =
@@ -200,13 +200,13 @@ class PlayListingImagesTest {
                             StoreCandidate(
                                 "s2",
                                 "Supérette du Centre",
-                                address = "Rue Dessoles, Auch",
+                                address = "Rue du Centre",
                                 distanceM = 650.0,
                             ),
                             StoreCandidate(
                                 "s3",
-                                "Épicerie du Garros",
-                                address = "Quartier du Garros, Auch",
+                                "Épicerie du Marché",
+                                address = "Place du Marché",
                                 distanceM = 1800.0,
                             ),
                         ),

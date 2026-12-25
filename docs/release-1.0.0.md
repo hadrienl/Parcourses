@@ -1,19 +1,20 @@
 # Release 1.0.0 « Menus et recettes » : feuille de route
 
-Visée le 26 décembre 2026. Ticket #371. État au 25 décembre au soir : **rien n'est envoyé aux stores ni en production**.
+Visée le 26 décembre 2026. Ticket #371. État au 26 décembre, dans la nuit : **rien n'est envoyé aux stores ni en production**.
 
 ## Avant tout : quatre points bloquants
 
-1. **« Signaler et bloquer » (#173)** manque dans les apps de `main`. Apple a refusé l'app sur ce motif (règle 1.2). Le
-   report de la 0.1 (#177, #178) est en cours sur `feat/173-ios-main` et `feat/173-android-main`. Les calendriers
-   partagés sont du code nouveau, présent sur aucune branche avant celles-ci.
+1. **« Signaler et bloquer » (#173)** manque dans les apps de `main`. Apple a refusé l'app sur ce motif (règle 1.2).
+   **iOS** : PR #374 ouverte, avec #368 et #362 ; unitaires et tests d'interface de #173 verts en local, CI et audits
+   iOS 18 en attente. **Android** : `feat/173-android-main`, sans PR ; depuis #369, elle est en conflit avec `main`
+   dans `MenusDialogs.kt` et `MenusState.kt`, et le sera avec #374 dans `SYNC.md`.
 2. **Politique de confidentialité.** La version en ligne ne décrit ni la dictée Android, ni les photos de recettes, et
    dit encore qu'un agent se reconnecte « sans rien redemander », faux depuis #365. Les relecteurs des stores la lisent :
    elle doit être à jour **avant la soumission**. #309 ne peut pas partir si tôt, sa page d'accueil annonce la 1.0.0.
    La branche `fix/371-confidentialite` ne contient que la politique et la page « Supprimer mes données ». Elle est prête,
    sans PR.
-3. **CI iOS de `main`** : les derniers runs complets échouent. #370 corrige #356 et #346 ; il reste les douze audits de
-   #362.
+3. **CI iOS de `main`** : pas encore de run complet vert. #370 est fusionnée ; les douze audits de #362 sont corrigés
+   dans #374. Après sa fusion, lancer un run complet (étape 6).
 4. **La fiche Play est commune à toute l'app** : l'envoyer montre les menus à des personnes qui téléchargent encore la
    0.1.1. Elle part donc avec la mise en production, **publication gérée** activée.
 
@@ -22,7 +23,7 @@ Visée le 26 décembre 2026. Ticket #371. État au 25 décembre au soir : **rien
 | # | Étape | Accord de l'utilisateur |
 | --- | --- | --- |
 | 1 | Finir « Signaler et bloquer » sur iOS et Android, relecture indépendante, CI | Oui, pour chaque fusion |
-| 2 | Fusionner #370, la correction de #362, les PR retenues, puis `release/0.2.0` (version 1.0.0, textes ; la branche garde son ancien nom) | Oui |
+| 2 | Fusionner #374 (iOS : #173, #368, #362), la PR Android de #173, les PR retenues, puis `release/0.2.0` (version 1.0.0, textes ; la branche garde son ancien nom) | Oui |
 | 3 | Vérifier la production, en lecture seule (liste plus bas). S'il manque quelque chose : migrations d'abord, fonctions ensuite | Oui |
 | 4 | Ajouter « Photos » au manifeste iOS et à son test, si la déclaration ci-dessous est confirmée | Non |
 | 5 | Refaire les captures (plus bas) | Validation des images |
@@ -141,8 +142,8 @@ Les captures en place datent des 4 et 5 décembre : elles montrent l'ancienne pr
 - **Android** : ajouter les trois écrans à `PlayListingImagesTest.kt` (8 captures au plus, il y en aura 9 : retirer
   « Partage »), puis `bundle exec fastlane android screenshots`, sans émulateur.
 - Les deux compilent : sous `PARCOURSES_BUILD_MIN_FREE_KB=7864320 scripts/build-lock.sh`, 7,5 Go libres au départ, arrêt sous 5,5 Go, simulateur éteint ensuite.
-- Magasins fictifs, aucune marque, aucun nom réel. Les données de démonstration citent encore Auch et Garros : les
-  remplacer dans `UITestDemoData.swift` et `PlayListingImagesTest.kt` **avant** de refaire les captures.
+- Magasins fictifs, aucune marque, aucun nom réel : les données de démonstration (`UITestDemoData.swift`,
+  `PlayListingImagesTest.kt`) ne citent plus de lieu réel. À compiler avec les captures.
 
 ## Hors de la 1.0.0, sauf décision contraire
 
