@@ -894,6 +894,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       self.audit(app, "choix-magasin\(suffix)", modal: true)
     }
     XCTAssertTrue(app.staticTexts["Vous tracez le premier trajet ici"].waitForExistence(timeout: 15))
+    if settings == Self.reduceTransparency { checkOpaqueDock(app) }
     audit(app, "mode-courses\(suffix)", modal: true)
 
     let tomatoes = row(app, "tomates", "non coché", in: "shoppingList")
@@ -911,6 +912,19 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     app.buttons["keepRemaining"].tap()
     XCTAssertTrue(app.buttons["closeSummary"].waitForExistence(timeout: 15))
     audit(app, "resume\(suffix)", modal: true)
+  }
+
+  /// Transparence réduite : le dock est l'aplat `paperEdge`, pas le verre ni le matériau. Sans cette mesure, un réglage
+  /// simulé perdu en route laisserait passer un audit qui ne vérifie rien (#346).
+  @MainActor
+  private func checkOpaqueDock(_ app: XCUIApplication) {
+    let finish = app.buttons["finish"].frame
+    guard let pixels = Pixels(app.screenshot().image, points: app.windows.firstMatch.frame.size) else {
+      return XCTFail("capture illisible")
+    }
+    // Marge du dock, sous « Terminer ». Matériau d'iOS 18 au même endroit : F7F4F1 ; aplat : F8E6CF (run 51667705348).
+    let color = pixels[CGPoint(x: finish.midX, y: finish.maxY + 3)]
+    XCTAssertLessThan(color.distance(to: Pixels.Color(hex: 0xF8E6CF)), 6, "dock translucide : \(color)")
   }
 
   @MainActor
