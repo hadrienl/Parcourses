@@ -557,7 +557,8 @@ actor SyncEngine {
       // migration) ou elle est enterrée. Les champs de l'entrée partent en mise à jour, sinon une coche faite entre-temps
       // n'arriverait jamais ; 0 ligne se tranche ensuite par la pierre tombale.
       // Un rayon jamais choisi ici (#186) n'est pas envoyé : un autre membre a pu en choisir un depuis. Si le mot a
-      // changé, le serveur efface lui-même l'ancien choix.
+      // changé, le serveur efface lui-même l'ancien choix. Limite connue : un choix recopié à l'ajout (mot déjà rangé)
+      // part, lui, et l'emporte sur celui fait ailleurs entre-temps.
       let choice = [ListItemFields.chosenCategoryAt, ListItemFields.chosenCategorySlug]
       let silent = row.chosenCategorySlug == nil ? choice : []
       let columns = SyncDecisions.mergeChangedFields(pending: nil, new: changed).filter { !silent.contains($0) }
