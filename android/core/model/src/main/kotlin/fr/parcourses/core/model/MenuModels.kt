@@ -98,6 +98,8 @@ data class MenuCalendar(
     val role: String,
     /** Premier jour proposé pour les prochaines courses (`yyyy-MM-dd`). */
     val suggestedStart: String? = null,
+    /** Compte du propriétaire (#173) ; `null` dans un cache antérieur. */
+    val ownerId: String? = null,
 ) {
     val isOwner get() = role == "owner"
     val canWrite get() = isOwner || role == "editor"
@@ -118,6 +120,9 @@ data class MenuBatch(
 data class MenuInvitation(
     val id: String,
     val name: String,
+    /** Propriétaire du calendrier, qui invite (#173) : « Bloquer {prénom} ». */
+    val ownerId: String? = null,
+    val ownerName: String? = null,
 )
 
 /** Menus reçus du serveur, ou relus dans le cache de l'appareil. */

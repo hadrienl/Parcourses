@@ -285,9 +285,14 @@ dependencies {
 // Vecteur 001 du partage (#87, lot 87.7) rejoué avec l'hôte du build : lu directement dans shared/, sans copie.
 val sharingVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/sharing")
 
+// Vecteurs du signalement et du blocage (#173), partagés avec iOS : erreurs et textes affichés.
+val moderationVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/moderation")
+
 tasks.withType<Test>().configureEach {
     inputs.dir(sharingVectors).withPropertyName("sharingVectors")
     systemProperty("parcourses.sharingVectors", sharingVectors.asFile.absolutePath)
+    inputs.dir(moderationVectors).withPropertyName("moderationVectors")
+    systemProperty("parcourses.moderationVectors", moderationVectors.asFile.absolutePath)
 }
 
 // Vecteurs des coches de recette (#184), même règle.

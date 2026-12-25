@@ -117,6 +117,8 @@ internal fun ListsTab(
                 onOpenAll = { ifShown { navigation.openInvitations() } },
                 removed = notices.firstNotNullOfOrNull { it as? AccessChange.Removed },
                 onRemovedShown = container.sharingNotices::acknowledge,
+                moderation = invitations.moderationActions,
+                onNoticeShown = invitations::noticeShown,
             ),
     )
 }

@@ -79,6 +79,7 @@ fun ParcoursesNavHost(
             emailAccount = accountKind == AccountKind.Email,
             switches,
             container.menuImages,
+            container.moderation,
         ) { id -> container.prepareMenuList(id) }
     val deletion by container.accountDeletion.state.collectAsState()
     val signOutFlow = remember(container) { container.accountSignOut?.state ?: NoSignOut }
@@ -296,6 +297,7 @@ fun ParcoursesNavHost(
                                                 acknowledge = container.sharingNotices::acknowledge,
                                             ),
                                         quantityTip = container.quantityTip,
+                                        moderation = container.moderation,
                                     )
                                 }
                             },
@@ -342,6 +344,8 @@ fun ParcoursesNavHost(
                                                     realtime?.sharingSheetClosed(key.listId)
                                                 }
                                             },
+                                            moderation = container.moderation,
+                                            onLeftByBlock = container.sharingNotices::post,
                                         )
                                     }
                                 },
@@ -361,6 +365,8 @@ fun ParcoursesNavHost(
                     invitationsModel::accept,
                     invitationsModel::decline,
                     onRefresh = invitationsModel::refresh,
+                    moderation = invitationsModel.moderationActions,
+                    onNoticeShown = invitationsModel::noticeShown,
                     accountEmail = container.accountSession.current.email,
                     onBack = { if (lists.lastOrNull() == Route.Invitations) lists.removeLastOrNull() },
                 )
@@ -506,6 +512,7 @@ private fun invitationsViewModel(container: AppContainer): InvitationsViewModel 
                         isEmailAccount = container.accountKind.kind.map { it == AccountKind.Email },
                         reloads = container.realtime?.invitationReloads ?: emptyFlow(),
                         accountIds = container.emailAccountId,
+                        moderation = container.moderation,
                     )
                 }
             },
