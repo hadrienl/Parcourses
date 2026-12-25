@@ -439,6 +439,9 @@ isOneToOne: false
 "oauth_pairing_status":
 { Args: { "p": Json }; Returns: Json
                            },
+"oauth_request_review":
+{ Args: { "p_authorization_id": string }; Returns: Json
+                           },
 "preview_invitation":
 { Args: { "p_token": string }; Returns: {
               "email_matches": boolean,"expires_at": string,"invitation_id": string,"invited_email_masked": string,"inviter_name": string,"list_id": string,"list_name": string,"role": string,"status": string
