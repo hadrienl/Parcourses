@@ -1,6 +1,6 @@
 # Vecteurs de la connexion d'un agent IA (#158, lots 1 et 3)
 
-« Agents autorisés → Connecter un agent » construit, à partir de l'adresse du serveur MCP (`menusEndpoint`), le lien
+« Connexion agents → Connecter un agent » construit, à partir de l'adresse du serveur MCP (`menusEndpoint`), le lien
 pré-rempli de Claude. Même nom sur les deux plateformes : `AgentConnection.claudeURL`. Référence TypeScript :
 `shared/reference/agent_connection.ts`. Les vecteurs `002` à `004` (commandes Codex) ont été retirés avec #313.
 

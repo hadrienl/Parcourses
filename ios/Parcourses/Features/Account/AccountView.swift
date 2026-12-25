@@ -1,157 +1,152 @@
 import SwiftUI
 
-/// Écran Compte d'un compte e-mail (#108 ; maquette `sharing-v1.html`, écran 4 « Compte »), racine de
-/// l'onglet Compte : adresse, prénom modifiable, déconnexion et suppression. `AccountTab` présente les alertes et le
-/// voile de la déconnexion et de la suppression.
-/// Un compte anonyme trouve la connexion dans cet onglet. Android : `AccountScreen`.
+/// Vue Compte (#336) : quatre lignes, une page chacune, dans le même ordre que sur Android. Au-dessus, seulement en cas
+/// de problème, des bandeaux : changement de compte inachevé (#129), compte suspendu ou session perdue.
+/// Android : `AccountScreen`.
 struct AccountView: View {
-  private let theme = ListSurfaceTheme.market
-  let account: AccountSession
-  var onBlockingChange: (Bool) -> Void = { _ in }
-  /// Absent dans les aperçus et les tests sans app : la section « Vos données » est alors masquée.
-  @Environment(AccountDeletion.self) private var deletion: AccountDeletion?
-  @State private var prompts = AccountPrompts()
-  @State private var confirmsDeletion = false
-  /// Lu à l'ouverture de la confirmation : une visite ouverte ajoute une phrase.
-  @State private var interruptsShopping = false
-  /// « Se déconnecter » touché, synchro en cours de suspension : l'onglet ne se quitte pas avant la confirmation, dont
-  /// l'« Annuler » reprend la synchro (sinon elle resterait suspendue jusqu'au lancement suivant).
-  @State private var preparesSignOut = false
+  let prompts: AccountPrompts
+  /// Absent dans les aperçus et les tests ; sans serveur, `isAvailable` est faux.
+  @Environment(AccountSession.self) private var account: AccountSession?
 
   var body: some View {
-    surface.marketListSurface()
-  }
-
-  private var surface: some View {
-    NavigationStack {
-      List {
-        // Changement de compte bloqué par une purge qui échoue toujours (#129) : en tête, avant tout le reste.
-        if account.isSwitchBlocked {
-          SwitchBlockedSection(account: account).kitchenRow()
-        }
-        if account.needsSignIn, !account.isSignOutPending {
-          Section {
-            HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-              Image(systemName: "key").accessibilityHidden(true)
-              Text("Reconnectez-vous pour synchroniser.")
-            }.foregroundStyle(theme.ink)
-            Button {
-              prompts.signIn = account.makeLink()
-            } label: {
-              Text("Se reconnecter").frame(maxWidth: .infinity, alignment: .leading).touchTarget()
-            }
-            .disabled(isBlocking)
-            .accessibilityIdentifier("accountReconnect")
-          }.kitchenRow()
-        }
-        Section {
-          emailRow
-          nameRow
-          // Icône et texte côte à côte plutôt qu'un `Label` : dans une ligne de `List`, l'audit d'accessibilité
-          // signale le titre d'un `Label` comme rogné aux grandes tailles de texte.
-          HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-            Image(systemName: "lock").accessibilityHidden(true)
-            Text("Votre adresse ne sert qu'à vous connecter. Les membres de vos listes voient votre prénom.")
-              .fixedSize(horizontal: false, vertical: true)
-          }
-          .font(.footnote)
-          .foregroundStyle(theme.inkMuted)
-          .padding(.vertical, Space.xs)
-        }.kitchenRow()
-        if !account.needsSignIn {
-          Section {
-            signOutButton
-          }.kitchenRow()
-        }
-        if let deletion {
-          YourDataSection(deletion: deletion, isEmailAccount: true, isBlocked: isBlocking) {
-            interruptsShopping = deletion.interruptsShopping
-            confirmsDeletion = true
-          }.kitchenRow()
-        }
-        RecipeFavoriteReminderSetting().kitchenRow()
-        Section { RecipeAlarmSettingsLink() }.kitchenRow()
-        Section { AccountAboutLink() }.kitchenRow()
+    List {
+      if let account, account.isAvailable, account.kind == .email {
+        // La synchronisation est arrêtée : le plus important d'abord.
+        if account.isSwitchBlocked { SwitchBlockedSection(account: account).kitchenRow() }
+        SessionLostSection(account: account, prompts: prompts)
       }
-      .accessibilityIdentifier("accountContent")
-      .font(.body)
-      .ticketBackground()
-      .navigationTitle("Compte")
-      .navigationBarTitleDisplayMode(.inline)
-      .accountDeletionConfirmation(
-        $confirmsDeletion, deletion: deletion,
-        message: AccountDeletionTexts.confirmation(
-          deletesServerData: deletion?.deletesServerData ?? false, isEmailAccount: true,
-          interruptsShopping: interruptsShopping))
-    }
-    .accountPrompts($prompts, account: account)
-    // Une fois la requête partie, et tant qu'un doute attend « Réessayer » ou « Annuler », on ne change pas d'onglet.
-    .onChange(of: isBlocking, initial: true) { _, blocked in onBlockingChange(blocked) }
-    .onDisappear { onBlockingChange(false) }
-    // Prénom relu sur le serveur à l'ouverture, comme le faisait À propos.
-    .task { await account.refresh() }
-  }
-
-  /// Adresse en lecture, coupée n'importe où aux grandes tailles de texte (maquette, écran 4).
-  private var emailRow: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text("Adresse e-mail").font(.footnote).foregroundStyle(theme.inkMuted)
-      Text(account.email ?? "—")
-        .foregroundStyle(theme.ink)
-        .fixedSize(horizontal: false, vertical: true)
-        .textSelection(.enabled)
-    }
-    .frame(minHeight: TicketMetrics.rowMin, alignment: .leading)
-    .accessibilityElement(children: .combine)
-    .accessibilityIdentifier("accountEmail")
-  }
-
-  private var nameRow: some View {
-    Button {
-      prompts.nameInput = account.displayName ?? ""
-      prompts.editsName = true
-    } label: {
-      HStack {
-        VStack(alignment: .leading, spacing: 2) {
-          Text("Prénom").font(.footnote).foregroundStyle(theme.inkMuted)
-          Text(account.displayName ?? "Ajouter un prénom").foregroundStyle(theme.ink)
+      Section {
+        AccountRow(
+          title: "Connexion utilisateur", systemImage: "person.crop.circle", route: .userConnection, value: userValue
+        )
+        .accessibilityIdentifier("userConnection")
+        // Sans serveur, rien n'y fonctionnerait.
+        if account?.isAvailable == true {
+          AccountRow(title: "Connexion agents", systemImage: "key", route: .agents)
+            .accessibilityIdentifier("agentConnections")
         }
-        Spacer()
-        Image(systemName: "pencil").foregroundStyle(theme.accent).accessibilityHidden(true)
-      }
-      .frame(minHeight: TicketMetrics.rowMin)
-      .contentShape(Rectangle())
+        AccountRow(title: "Minuteries", systemImage: "timer", route: .recipeTimers)
+          .accessibilityIdentifier("recipeAlarmSettings")
+        AccountRow(title: "À propos", systemImage: "info.circle", route: .about)
+          .accessibilityIdentifier("about")
+      }.kitchenRow()
     }
-    .disabled(isBlocking || account.needsSignIn)
-    .accessibilityHint("Modifie le prénom affiché aux membres de vos listes")
-    .accessibilityIdentifier("accountName")
+    .accessibilityIdentifier("accountContent")
+    .font(.body)
+    .ticketBackground()
+    .navigationTitle("Compte")
+    .navigationBarTitleDisplayMode(.inline)
+    .task { await account?.refresh() }
   }
 
-  private var signOutButton: some View {
-    Button(role: .destructive) {
-      // Synchro suspendue avant de compter ce qui reste dans la file.
-      preparesSignOut = true
-      Task {
-        prompts.losesChanges = await account.prepareToLeave()
-        prompts.confirmsSignOut = true
-        preparesSignOut = false
-      }
-    } label: {
+  private var userValue: String? {
+    guard let account, account.isAvailable else { return nil }
+    return account.kind == .email ? account.email : "Non connecté"
+  }
+}
+
+/// Ligne qui ouvre une page. L'icône, décorative, s'efface aux tailles d'accessibilité.
+private struct AccountRow: View {
+  let title: String
+  let systemImage: String
+  let route: AccountRoute
+  var value: String?
+  @Environment(\.dynamicTypeSize) private var typeSize
+
+  var body: some View {
+    NavigationLink(value: route) {
       HStack(spacing: Space.s) {
-        Image(systemName: "rectangle.portrait.and.arrow.right").accessibilityHidden(true)
-        Text("Se déconnecter")
+        if !typeSize.isAccessibilitySize {
+          Image(systemName: systemImage)
+            .foregroundStyle(Kitchen.accent)
+            .frame(minWidth: 28)
+            .accessibilityHidden(true)
+        }
+        VStack(alignment: .leading, spacing: 2) {
+          Text(title).foregroundStyle(Kitchen.ink)
+          if let value { Text(value).font(.subheadline).foregroundStyle(Kitchen.inkMuted) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .touchTarget()
+      .padding(.vertical, Space.xs)
+      .touchTarget(minHeight: TicketMetrics.rowMin)
     }
-    .disabled(isBlocking)
-    .accessibilityHint("Demande une confirmation avant de retirer vos listes de cet appareil")
-    .accessibilityIdentifier("signOut")
+  }
+}
+
+/// Session perdue d'un compte e-mail, dans Compte, Connexion utilisateur et Connexion agents. Compte suspendu (#336) :
+/// jamais « Se reconnecter », qui ne peut pas aboutir.
+struct SessionLostSection: View {
+  let account: AccountSession
+  let prompts: AccountPrompts
+  @Environment(RootChrome.self) private var chrome
+  @Environment(\.openURL) private var openURL
+  @Environment(\.dynamicTypeSize) private var typeSize
+  /// Aucune app de messagerie : l'adresse s'affiche dans le bandeau.
+  @State private var showsAddress = false
+
+  var body: some View {
+    if account.isSignOutPending {
+      EmptyView()
+    } else if account.isSuspended {
+      suspended.kitchenRow()
+    } else if account.needsSignIn {
+      lost.kitchenRow()
+    }
   }
 
-  /// Suppression ou déconnexion en cours, ou doute sans réponse : rien ne quitte l'écran sans un choix explicite.
-  private var isBlocking: Bool {
-    deletion?.status == .deleting || deletion?.status == .failed(.unknown) || account.isSigningOut
-      || preparesSignOut || prompts.confirmsSignOut
+  private var lost: some View {
+    Section {
+      heading("Reconnectez-vous pour synchroniser.", systemImage: "key").padding(.vertical, Space.xs)
+      action("Se reconnecter") { chrome.signIn = account.makeLink() }
+        .accessibilityIdentifier("accountReconnect")
+    }
   }
+
+  private var suspended: some View {
+    Section {
+      VStack(alignment: .leading, spacing: Space.xs) {
+        heading(AccountSuspendedTexts.title, systemImage: "lock").font(.headline)
+        Text(AccountSuspendedTexts.message)
+      }
+      .fixedSize(horizontal: false, vertical: true)
+      .foregroundStyle(Kitchen.ink)
+      .padding(.vertical, Space.xs)
+      .accessibilityElement(children: .combine)
+      .accessibilityIdentifier("accountSuspended")
+      action(PurgeHelpTexts.contact) {
+        guard let url = PrivacyLinks.suspension else { return }
+        openURL(url) { accepted in
+          if !accepted { showsAddress = true }
+        }
+      }
+      .accessibilityIdentifier("accountSuspendedContact")
+      if showsAddress { PurgeSupportAddress() }
+      action("Continuer sans compte") { prompts.leaveWithoutAccount(account) }
+        .accessibilityIdentifier("accountSuspendedAnonymous")
+    }
+  }
+
+  /// Icône et texte côte à côte plutôt qu'un `Label` : titre rogné selon l'audit dans une ligne de `List`.
+  private func heading(_ text: String, systemImage: String) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+      if !typeSize.isAccessibilitySize { Image(systemName: systemImage).accessibilityHidden(true) }
+      Text(text).fixedSize(horizontal: false, vertical: true)
+    }
+    .foregroundStyle(Kitchen.ink)
+  }
+
+  private func action(_ title: String, perform: @escaping () -> Void) -> some View {
+    Button(action: perform) {
+      Text(title).frame(maxWidth: .infinity, alignment: .leading).touchTarget()
+    }
+    .foregroundStyle(Kitchen.accent)
+    .disabled(prompts.isLeaving || account.isSigningOut)
+  }
+}
+
+/// Textes d'un compte suspendu (#336), les mêmes que sur Android et sur la page de connexion des agents.
+nonisolated enum AccountSuspendedTexts {
+  static let title = "Compte suspendu"
+  static let message = "Ce compte est suspendu : il ne peut pas se connecter pour le moment."
 }

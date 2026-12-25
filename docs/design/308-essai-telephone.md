@@ -55,7 +55,7 @@ Environ 15 minutes par téléphone. À faire avec une recette dont deux étapes 
 
 ## Sonnerie, widget et plein écran (les deux systèmes)
 
-1. Compte, « Minuteries » sur Android (#336), « Minuteurs de recette » sur iOS : écouter les six sons, quitter l'écran pendant une écoute (elle s'arrête). Choisir Verres pendant qu'un minuteur court : c'est Verres qui sonne.
+1. Compte, « Minuteries » (#336) : écouter les six sons, quitter l'écran pendant une écoute (elle s'arrête). Choisir Verres pendant qu'un minuteur court : c'est Verres qui sonne.
 2. Poser le widget en petite, moyenne et grande taille. Lancer deux minuteurs : le plus proche de sa fin d'abord. « Suivant » passe à l'autre ; sur Android, ils défilent aussi seuls toutes les six secondes.
 3. Toucher un minuteur du widget : la recette s'ouvre à son étape. À la fin, « Terminé », puis plus rien après « Arrêter ».
 4. Sans minuteur, toucher le widget : l'onglet Menus.

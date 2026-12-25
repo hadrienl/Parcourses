@@ -28,8 +28,8 @@ import UIKit
   }
 }
 
-/// « Minuteurs de recette » (#308) : la sonnerie, et ce que le téléphone autorise. Ouvert depuis Compte ou depuis un
-/// minuteur en cours. Android : `RecipeAlarmSettingsScreen`.
+/// « Minuteries » (#308, #336) : la sonnerie, ce que le téléphone autorise, et le rappel après une recette. Ouvert depuis
+/// Compte ou depuis un minuteur en cours. Android : `RecipeAlarmSettingsScreen`.
 struct RecipeAlarmSettingsView: View {
   @State private var sound = RecipeAlarmSettings.sound()
   @State private var alerts = RecipeAlertState.alarm
@@ -66,9 +66,10 @@ struct RecipeAlarmSettingsView: View {
         Text("Vaut aussi pour les minuteurs en cours. Sur cet appareil.").fixedSize(horizontal: false, vertical: true)
       }
       .kitchenRow()
+      RecipeFavoriteReminderSetting().kitchenRow()
     }
     .ticketBackground()
-    .navigationTitle("Minuteurs de recette")
+    .navigationTitle("Minuteries")
     .navigationBarTitleDisplayMode(.inline)
     .marketListSurface()
     .task(id: scenePhase) {
@@ -131,19 +132,5 @@ struct RecipeAlarmSettingsView: View {
         UIApplication.openNotificationSettingsURLString
       )
     }
-  }
-}
-
-struct RecipeAlarmSettingsLink: View {
-  var body: some View {
-    NavigationLink {
-      RecipeAlarmSettingsView()
-    } label: {
-      HStack {
-        Image(systemName: "timer").foregroundStyle(Kitchen.accent).accessibilityHidden(true)
-        Text("Minuteurs de recette").foregroundStyle(Kitchen.ink)
-      }.touchTarget()
-    }
-    .accessibilityIdentifier("recipeAlarmSettings")
   }
 }

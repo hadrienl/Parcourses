@@ -21,6 +21,19 @@ struct MenuDayRoute: Hashable {
   let day: String
 }
 
+/// Pages de la vue Compte (#336), poussées dans la pile de son onglet. Mêmes destinations sur Android.
+enum AccountRoute: Hashable {
+  case userConnection
+  case agents
+  /// Marche à suivre pour connecter un agent, puis création d'un jeton pour lui.
+  case agentSteps(AgentClient)
+  case agentToken(AgentClient)
+  /// Saisie du code court d'une connexion à approuver.
+  case agentCode
+  case recipeTimers
+  case about
+}
+
 /// Navigation de la racine (#212) : onglet choisi et pile de chaque onglet, gardés pendant la vie du processus et les
 /// allers-retours entre onglets. Les piles portent des identifiants, résolus sur les données courantes : une recette
 /// supprimée entre-temps ne laisse aucune copie figée.
@@ -35,6 +48,8 @@ struct MenuDayRoute: Hashable {
   var generatedListConfirmation: UUID?
   /// Pile de l'onglet Menus : vues jour poussées sur la semaine.
   var menus: [MenuDayRoute] = []
+  /// Pile de l'onglet Compte (#336).
+  var account: [AccountRoute] = []
   /// Lundi de la semaine affichée par l'onglet Menus.
   var menusWeek = MenuWeek.start(of: .now)
   /// Recette ouverte en cuisine dans l'onglet Menus, par-dessus la semaine ou le jour.
@@ -82,6 +97,13 @@ struct MenuDayRoute: Hashable {
   func openInvitations() {
     guard select(.lists) else { return }
     if lists != [.invitations] { lists = [.invitations] }
+  }
+
+  /// Page de la vue Compte ouverte d'ailleurs : « Connecter mon agent » de Menus, « Changer de compte » d'une connexion
+  /// d'agent. Retour ramène à Compte. Sans effet pendant une opération de compte.
+  func openAccount(_ route: AccountRoute) {
+    guard !blocksTabChanges, select(.account) else { return }
+    if account != [route] { account = [route] }
   }
 
   /// « Menus » depuis l'accueil : l'onglet Menus, sur la semaine en cours.

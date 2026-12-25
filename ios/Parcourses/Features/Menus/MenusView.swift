@@ -15,7 +15,6 @@ struct MenusView: View {
   @State var model: MenusModel
   @Bindable var navigation: AppNavigation
   @Environment(\.scenePhase) private var scenePhase
-  @Environment(PairingCenter.self) private var pairing: PairingCenter?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var typeSize
   /// Jours passés de la semaine en cours, repliés par défaut.
@@ -32,7 +31,6 @@ struct MenusView: View {
   @State private var generatedList: UUID?
   @State private var start = Date.now
   @State private var end = Date.now
-  @State private var agents = false
   @State private var members: [[String: String]] = []
   private static let topId = "menusTop"
 
@@ -86,7 +84,6 @@ struct MenusView: View {
                 sharing = true
               }
             }.disabled(model.busy || model.calendar?.role != "owner")
-            Button("Agents autorisés", systemImage: "key") { agents = true }
           } label: {
             Image(systemName: "ellipsis.circle").accessibilityLabel("Actions du calendrier")
           }
@@ -114,13 +111,6 @@ struct MenusView: View {
           }
         }
       ) { periodSheet }
-      .sheet(isPresented: $agents) {
-        AgentsSheet(model: model, close: { agents = false }) { secret in
-          pairing?.keep(secret)
-          agents = false
-          navigation.select(.account)
-        }
-      }
     }
     .tint(Kitchen.accent)
     // Sur la pile entière, et non sur la semaine : ouverte d'emblée sur une vue jour (depuis l'accueil), la semaine
@@ -142,7 +132,7 @@ struct MenusView: View {
     .recipeSheet(model, $navigation.menusRecipe, onDismiss: refreshCooked) {
       RecipeDetail(
         entry: $0, mode: .cooking, store: model.progressStore,
-        upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(.now)),
+        upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(model.today)),
         favorite: model.favoriteControl(for: $0), stepTarget: $navigation.stepTarget
       ) { navigation.menusRecipe = $0.id }
     }
@@ -159,7 +149,7 @@ struct MenusView: View {
       header
       weekNavigation
       let days = MenuWeek.days(
-        from: navigation.menusWeek, snapshot: model.snapshot, calendarId: model.selected, today: .now)
+        from: navigation.menusWeek, snapshot: model.snapshot, calendarId: model.selected, today: model.today)
       let isCurrentWeek = days.contains(where: \.isToday)
       let past = isCurrentWeek ? days.filter(\.isPast) : []
       if !past.isEmpty {
@@ -168,7 +158,7 @@ struct MenusView: View {
       }
       ForEach(days.filter { !past.contains($0) }) { daySection($0) }
     } else if !model.busy {
-      MenusEmptyState(onCreate: { creating = true }, onAgents: { agents = true })
+      MenusEmptyState(onCreate: { creating = true }, onAgents: { navigation.openAccount(.agents) })
     }
   }
 
@@ -190,7 +180,8 @@ struct MenusView: View {
         }
       } label: {
         HStack(spacing: 4) {
-          Text(model.calendar?.name ?? "Calendrier")
+          // Sur plusieurs lignes, le libellé d'un `Menu` se centre de lui-même (#349).
+          Text(model.calendar?.name ?? "Calendrier").multilineTextAlignment(.leading)
           Image(systemName: "chevron.down")
             .font(.caption.weight(.bold))
             .accessibilityHidden(true)
@@ -203,7 +194,7 @@ struct MenusView: View {
       .accessibilityLabel("Calendrier, \(model.calendar?.name ?? "aucun")")
       .accessibilityHint("Change de calendrier")
       .accessibilityIdentifier("menusCalendarPicker")
-      Text(MenuWeek.title(start: navigation.menusWeek, today: .now))
+      Text(MenuWeek.title(start: navigation.menusWeek, today: model.today))
         .font(Kitchen.Font.screenTitle)
         .foregroundStyle(Kitchen.ink)
         .accessibilityAddTraits(.isHeader)
@@ -214,7 +205,7 @@ struct MenusView: View {
 
   /// ‹ 8 – 14 décembre › ; hors de la semaine en cours, « Revenir à cette semaine ».
   private var weekNavigation: some View {
-    let current = MenuWeek.start(of: .now)
+    let current = MenuWeek.start(of: model.today)
     return HStack(alignment: .center, spacing: Space.xs) {
       roundButton("chevron.left", label: "Semaine précédente", id: "menusPreviousWeek") { moveWeek(by: -1) }
       VStack(spacing: 0) {
@@ -407,7 +398,7 @@ struct MenusView: View {
     navigation.menusWeek = start
     showsPast = false
     AccessibilityNotification.Announcement(
-      "\(MenuWeek.title(start: start, today: .now)), \(MenuWeek.spokenRange(start: start))"
+      "\(MenuWeek.title(start: start, today: model.today)), \(MenuWeek.spokenRange(start: start))"
     ).post()
   }
 

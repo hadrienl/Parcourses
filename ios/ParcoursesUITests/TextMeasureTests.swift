@@ -32,6 +32,29 @@ nonisolated final class TextMeasureTests: XCTestCase {
   private static let night: UInt32 = 0x1C1917
   private static let ink: UInt32 = 0x2A1F17
 
+  /// Bouton sans pictogramme en AX5 : son texte, exposé sous l'identifiant du bouton, est apparié ; resté petit dans une
+  /// ligne de 56 pt, il est signalé.
+  @MainActor
+  func testAButtonLosingItsIconIsStillMeasured() {
+    func measures(_ key: String, _ label: String, _ size: CGSize) -> TextMeasures {
+      var result = TextMeasures()
+      result.isComplete = true
+      result.texts[key] = .init(label: label, size: size)
+      return result
+    }
+    let failures = { (label: String, height: CGFloat) in
+      TextGrowth(
+        .userConnection, standard: measures("|\(label)", label, CGSize(width: 60, height: 21)),
+        largest: measures("id|\(label)", label, CGSize(width: 338, height: height))
+      ).failures.filter { $0.contains(label) }
+    }
+    XCTAssertEqual(failures("Se déconnecter", 142), [])
+    XCTAssertEqual(failures("Se déconnecter", 56).count, 1)
+    // Une seule ligne en AX5 : la hauteur minimale de la ligne ne suffit pas.
+    XCTAssertEqual(failures("À propos", 79), [])
+    XCTAssertEqual(failures("À propos", 56).count, 1)
+  }
+
   func testHealthyTextInLightAndDark() throws {
     XCTAssertEqual(try measure([("Les articles que vous cochez restent privés.", Self.ink)]).ratio, 15.8, accuracy: 0.2)
     XCTAssertGreaterThan(try measure([("Les articles que vous cochez.", 0xF3EDE4)], on: Self.night).ratio, 10)

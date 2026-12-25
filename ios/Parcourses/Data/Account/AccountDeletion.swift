@@ -8,6 +8,9 @@ nonisolated enum AccountDeletionError: Error, Equatable, Sendable {
   case offline
   /// Refus définitif du serveur : rien n'a été effacé, la synchronisation a repris.
   case refused
+  /// Compte e-mail suspendu (#336), découvert après une confirmation qui annonçait aussi le serveur : rien n'a été
+  /// effacé. L'appareil seul peut encore l'être, après une confirmation qui le dit.
+  case suspended
   /// Issue inconnue (réponse perdue, serveur indisponible) et compte toujours présent, ou impossible à vérifier.
   /// Le drapeau reste : « Réessayer » ou « Annuler ».
   case unknown
@@ -51,6 +54,9 @@ protocol AccountDeletionHost: AnyObject {
 /// drapeau sans que le serveur ait confirmé que le compte existe toujours : sinon la synchronisation reprise
 /// renverrait toutes les données vers un nouveau compte.
 ///
+/// Compte e-mail suspendu ou sans session (#336) : la confirmation annonce l'appareil seul (`delete(deviceOnly:)`), et le
+/// serveur n'est jamais appelé. Une suspension découverte en route n'efface rien.
+///
 /// Un Keychain bloqué (`isSessionStorageStuck`, #133) compte comme une session absente : l'appareil seulement. Même
 /// règle qu'Android (#51).
 @Observable
@@ -66,7 +72,8 @@ final class AccountDeletion {
     /// compte serveur est hors d'atteinte. L'appareil est purgé. Un compte anonyme sera supprimé du serveur après 365
     /// jours sans utilisation ; un compte e-mail après 3 ans, prévenu par e-mail au moins 30 jours avant (#118), ou plus
     /// tôt sur demande écrite. `isEmailAccount` vient du drapeau (#122) : la purge a déjà effacé `account.kind`.
-    case deletedFromDevice(isEmailAccount: Bool)
+    /// `deviceOnly` : demandé ainsi (`delete(deviceOnly:)`), le compte reste sur le serveur jusqu'à une demande écrite.
+    case deletedFromDevice(isEmailAccount: Bool, deviceOnly: Bool = false)
   }
 
   /// Points de passage, dans l'ordre. Les tests y simulent un arrêt du processus.
@@ -148,10 +155,19 @@ final class AccountDeletion {
   /// Une suppression a commencé et n'est pas finie (drapeau présent).
   var isPending: Bool { flags.isDeletionPending }
 
-  /// Suppression demandée par la personne. Réseau exigé avant de toucher à quoi que ce soit.
-  func delete() async {
-    guard status == .idle || status == .failed(.offline) || status == .failed(.refused) else { return }
-    if gateway != nil, !isOnline() {
+  /// La suppression en cours ne vise que l'appareil, comme annoncé : un doute ne porte pas sur le serveur.
+  var isDeviceOnly: Bool { flags.load()?.deviceOnly == true }
+
+  /// Suppression demandée par la personne. Réseau exigé avant de toucher à quoi que ce soit, sauf si la confirmation
+  /// annonçait l'appareil seul (`deviceOnly`).
+  func delete(deviceOnly: Bool = false) async {
+    let isFree: Bool =
+      switch status {
+      case .idle, .failed(.offline), .failed(.refused), .failed(.suspended): true
+      case .deleting, .deleted, .deletedFromDevice, .failed(.unknown): false
+      }
+    guard isFree else { return }
+    if gateway != nil, !deviceOnly, !isOnline() {
       publish(.failed(.offline))
       return
     }
@@ -159,7 +175,9 @@ final class AccountDeletion {
     await run {
       // Le drapeau d'abord : le compte de la session y est ajouté avant le premier envoi (`finish`). Le type de compte
       // y est noté tout de suite : la purge efface `account.kind`, une reprise le lira ici (#122).
-      self.flags.save(AccountDeletionFlag(accountId: nil, phase: .requested, accountKind: self.accountKind()))
+      self.flags.save(
+        AccountDeletionFlag(
+          accountId: nil, phase: .requested, accountKind: self.accountKind(), deviceOnly: deviceOnly))
       try self.halt(.flagged)
       try await self.prepare()
       try await self.finish()
@@ -191,8 +209,8 @@ final class AccountDeletion {
   /// « Réessayez dans un instant ».
   func cancel() async {
     guard status == .failed(.unknown) else { return }
-    guard let gateway else {
-      // Sans serveur, l'issue inconnue vient d'une écriture locale : « Annuler » garde ce qui reste.
+    guard let gateway, !isDeviceOnly else {
+      // Sans serveur en jeu, l'issue inconnue vient d'une écriture locale : « Annuler » garde ce qui reste.
       keepData()
       return
     }
@@ -218,11 +236,11 @@ final class AccountDeletion {
         return
       }
       switch await self.verifyDeletion(gateway) {
-      case .some(false):
+      case .exists, .suspended:
         self.keepData()
-      case .some(true):
+      case .gone:
         try await self.purgeAndSignIn(outcome: .deleted)
-      case .none:
+      case .unknown:
         self.publish(.failed(.unknown), cancelDeferred: true)
       }
     }
@@ -234,7 +252,7 @@ final class AccountDeletion {
     case .deleted, .deletedFromDevice:
       publish(.idle)
       host?.restart()
-    case .failed(.offline), .failed(.refused):
+    case .failed(.offline), .failed(.refused), .failed(.suspended):
       publish(.idle)
     case .idle, .deleting, .failed(.unknown):
       break
@@ -292,6 +310,12 @@ final class AccountDeletion {
       try await purgeAndSignIn(outcome: .deleted)
       return
     }
+    // Annoncé avant la confirmation : le serveur n'est jamais appelé, reprise comprise.
+    if flag.deviceOnly {
+      try await purgeAndSignIn(
+        outcome: .deletedFromDevice(isEmailAccount: flag.accountKind == .email, deviceOnly: true))
+      return
+    }
     // Keychain illisible : doute, jamais refus. Bloqué (#133) : la session ne se relira pas, elle compte comme absente
     // et seul l'appareil est purgé.
     let local: UUID?
@@ -315,12 +339,7 @@ final class AccountDeletion {
     // donne encore s'il n'a pas été purgé. Il est alors noté avant la purge, qui efface `account.kind`, pour une
     // nouvelle interruption.
     guard let local, local == flag.accountId else {
-      let kind = flag.accountKind ?? accountKind()
-      if flag.accountKind == nil {
-        flag.accountKind = kind
-        flags.save(flag)
-      }
-      try await purgeAndSignIn(outcome: .deletedFromDevice(isEmailAccount: kind == .email))
+      try await finishWithoutSession(&flag)
       return
     }
 
@@ -331,22 +350,34 @@ final class AccountDeletion {
     switch await deleteOnServer(gateway) {
     case .deleted:
       break
+    case .suspended:
+      try await stopForSuspension(&flag)
+      return
     case .failed(let failure) where isFirstAttempt:
       abandon(failure)
       return
     case .failed(let failure):
       switch await verifyDeletion(gateway) {
-      case .some(true):
+      case .gone:
         break
-      case .some(false):
+      case .exists:
         abandon(failure)
         return
-      case .none:
+      case .suspended:
+        try await stopForSuspension(&flag)
+        return
+      case .unknown:
         publish(.failed(.unknown))
         return
       }
     case .doubtful:
-      guard await verifyDeletion(gateway) == true else {
+      switch await verifyDeletion(gateway) {
+      case .gone:
+        break
+      case .suspended:
+        try await stopForSuspension(&flag)
+        return
+      case .exists, .unknown:
         publish(.failed(.unknown))
         return
       }
@@ -355,6 +386,26 @@ final class AccountDeletion {
     flags.save(flag)
     try halt(.serverDeleted)
     try await purgeAndSignIn(outcome: .deleted)
+  }
+
+  /// Compte serveur hors d'atteinte : l'appareil seulement.
+  private func finishWithoutSession(_ flag: inout AccountDeletionFlag) async throws {
+    let kind = flag.accountKind ?? accountKind()
+    if flag.accountKind == nil {
+      flag.accountKind = kind
+      flags.save(flag)
+    }
+    try await purgeAndSignIn(outcome: .deletedFromDevice(isEmailAccount: kind == .email))
+  }
+
+  /// Le serveur connaît le compte et refuse sa session : il existe toujours, rien n'a été supprimé. Un compte anonyme
+  /// n'a pas d'autre choix à proposer : il suit la règle d'une session absente.
+  private func stopForSuspension(_ flag: inout AccountDeletionFlag) async throws {
+    if (flag.accountKind ?? accountKind()) == .email {
+      abandon(.suspended)
+    } else {
+      try await finishWithoutSession(&flag)
+    }
   }
 
   /// Annulation : la personne garde ses données, la synchronisation reprend.
@@ -374,7 +425,16 @@ final class AccountDeletion {
   private enum ServerOutcome {
     case deleted
     case failed(AccountDeletionError)
+    case suspended
     case doubtful
+  }
+
+  /// `gone` : GoTrue prouve que le compte n'existe plus. `unknown` : impossible de le savoir.
+  private enum Verification {
+    case gone
+    case exists
+    case suspended
+    case unknown
   }
 
   private func deleteOnServer(_ gateway: any RemoteGateway) async -> ServerOutcome {
@@ -386,15 +446,19 @@ final class AccountDeletion {
       Self.logger.notice("Suppression du compte sans réponse nette : \(String(describing: remote), privacy: .public)")
       switch remote {
       case .accountGone: return .deleted
+      case .accountSuspended: return .suspended
       case .notSent: return .failed(.offline)
       default: return remote.isDefinitiveDeletionRefusal ? .failed(.refused) : .doubtful
       }
     }
   }
 
-  /// `true` : GoTrue prouve que le compte n'existe plus. `false` : le compte existe. `nil` : impossible de le savoir.
-  private func verifyDeletion(_ gateway: any RemoteGateway) async -> Bool? {
-    try? await withTimeout(timeout) { try await gateway.confirmAccountDeleted() }
+  private func verifyDeletion(_ gateway: any RemoteGateway) async -> Verification {
+    do {
+      return try await withTimeout(timeout) { try await gateway.confirmAccountDeleted() } ? .gone : .exists
+    } catch {
+      return error as? RemoteError == .accountSuspended ? .suspended : .unknown
+    }
   }
 
   /// Étapes 4 et 5. Le drapeau part en dernier : tant qu'il existe, aucun compte ne peut être créé.

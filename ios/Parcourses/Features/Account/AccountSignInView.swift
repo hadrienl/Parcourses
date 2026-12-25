@@ -12,25 +12,15 @@ enum SignInContext {
   case invitation
 }
 
-/// Feuille « Se connecter » (#87, maquette `design/sharing-v1.html`, écran 4) : adresse (et prénom pour un compte
-/// anonyme), puis code à 6 chiffres, puis « Rapprochement de vos listes… » et « Bon retour » pour un compte existant.
+/// Feuille « Se connecter » (#87, maquette `design/sharing-v1.html`, écran 4), ouverte par un partage, une invitation,
+/// un bandeau ou l'approbation d'un agent. Depuis Compte, le même formulaire est dans la page Connexion utilisateur
+/// (#336).
 struct AccountSignInView: View {
   @Environment(\.dismiss) private var dismiss
   @State private var link: AccountLink
   /// Liaison ou connexion terminée : le compte est relu.
   let onFinish: () -> Void
   private let context: SignInContext
-
-  @State private var code = ""
-  @State private var canResend = false
-  @FocusState private var focus: Field?
-  @AccessibilityFocusState private var titleFocused: Bool
-
-  private enum Field: Hashable {
-    case email
-    case name
-    case code
-  }
 
   init(link: AccountLink, context: SignInContext = .signIn, onFinish: @escaping () -> Void) {
     _link = State(initialValue: link)
@@ -41,16 +31,8 @@ struct AccountSignInView: View {
   var body: some View {
     NavigationStack {
       ScrollView {
-        VStack(alignment: .leading, spacing: Space.m) {
-          switch link.phase {
-          case .enterEmail: emailStep
-          case .enterCode: codeStep
-          case .merging: mergingStep
-          case .done: doneStep
-          }
-        }
-        .padding(Space.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        AccountSignInForm(link: link, context: context, opensKeyboard: true, onFinish: onFinish) { _ in dismiss() }
+          .padding(Space.m)
       }
       .scrollDismissesKeyboard(.interactively)
       .ticketBackground()
@@ -66,8 +48,51 @@ struct AccountSignInView: View {
       }
     }
     // Rapprochement en cours : rien ne ferme la feuille avant son issue.
-    .interactiveDismissDisabled(link.phase == .merging || link.isWorking)
-    .holdsSheet(when: link.phase == .enterCode || (link.phase == .enterEmail && !link.email.isEmpty))
+    .interactiveDismissDisabled(link.isBusy)
+    .holdsSheet(when: link.holdsInput)
+  }
+}
+
+extension AccountLink {
+  /// Requête partie, code en vérification ou listes en rapprochement : l'écran ne se quitte pas.
+  var isBusy: Bool { isWorking || phase == .merging }
+  /// Adresse saisie ou code attendu : une notification n'interrompt pas la connexion.
+  var holdsInput: Bool { phase == .enterCode || (phase == .enterEmail && !email.isEmpty) }
+}
+
+/// Étapes de la connexion : adresse (et prénom pour un compte anonyme), puis code à 6 chiffres, puis « Rapprochement de
+/// vos listes… » et « Bon retour » pour un compte existant.
+struct AccountSignInForm: View {
+  @Environment(\.listSurfaceTheme) private var theme
+  @Bindable var link: AccountLink
+  let context: SignInContext
+  /// Faux dans la page Connexion utilisateur : le clavier cacherait « Vos données ».
+  let opensKeyboard: Bool
+  /// Liaison ou connexion terminée : le compte est relu.
+  let onFinish: () -> Void
+  /// Dernier bouton touché ; `true` : « Voir mes listes ».
+  let onClose: (Bool) -> Void
+
+  @State private var code = ""
+  @FocusState private var focus: Field?
+  @AccessibilityFocusState private var titleFocused: Bool
+
+  private enum Field: Hashable {
+    case email
+    case name
+    case code
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: Space.m) {
+      switch link.phase {
+      case .enterEmail: emailStep
+      case .enterCode: codeStep
+      case .merging: mergingStep
+      case .done: doneStep
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .onChange(of: link.errorRevision) {
       guard let message = errorMessage else { return }
       if link.phase == .enterCode {
@@ -95,22 +120,25 @@ struct AccountSignInView: View {
   // MARK: - Adresse
 
   @ViewBuilder private var emailStep: some View {
-    Text(context == .share ? "Pour partager, liez une adresse e-mail" : "Se connecter")
-      .font(TicketFont.title)
-      .foregroundStyle(Palette.ink)
-      .accessibilityAddTraits(.isHeader)
+    // Dans la page, « Connexion utilisateur » est déjà le titre.
+    if opensKeyboard {
+      Text(context == .share ? "Pour partager, liez une adresse e-mail" : "Se connecter")
+        .font(TicketFont.title)
+        .foregroundStyle(theme.ink)
+        .accessibilityAddTraits(.isHeader)
+    }
     Text(
       context == .share
         ? "Vos listes restent les vôtres. Les membres verront votre prénom, jamais votre adresse."
         : "Retrouvez vos listes et celles qu'on partage avec vous."
     )
-    .foregroundStyle(Palette.ink)
+    .foregroundStyle(theme.ink)
     if context == .invitation {
       Label(
         "Vous avez ouvert une invitation. Connectez-vous avec l'adresse qui l'a reçue.", systemImage: "envelope.open"
       )
       .font(.callout)
-      .foregroundStyle(Palette.ink)
+      .foregroundStyle(theme.ink)
       .accessibilityIdentifier("signInInvitationContext")
     }
     if link.losesPendingChangesOnSwitch {
@@ -120,7 +148,7 @@ struct AccountSignInView: View {
         systemImage: "exclamationmark.triangle"
       )
       .font(.callout)
-      .foregroundStyle(Palette.ink)
+      .foregroundStyle(theme.ink)
       .accessibilityIdentifier("switchWarning")
     }
     field(label: "Adresse e-mail") {
@@ -155,12 +183,12 @@ struct AccountSignInView: View {
           : "Entre 1 et 40 caractères, sans adresse ni lien."
       )
       .font(.footnote)
-      .foregroundStyle(link.isNameAcceptable ? Palette.inkMuted : Palette.ink)
+      .foregroundStyle(link.isNameAcceptable ? theme.inkMuted : theme.ink)
     }
     errorLine
     Button(action: request) {
       HStack(spacing: Space.xs) {
-        if link.isWorking { ProgressView().tint(Palette.onAccent) }
+        if link.isWorking { ProgressView().tint(theme.onAccent) }
         Text(link.isWorking ? "Envoi…" : "Recevoir un code")
       }
       .frame(maxWidth: .infinity)
@@ -168,7 +196,7 @@ struct AccountSignInView: View {
     .prominentButton()
     .disabled(!link.canRequestCode)
     .accessibilityIdentifier("requestCode")
-    .onAppear { focus = .email }
+    .onAppear { if opensKeyboard { focus = .email } }
   }
 
   private func request() {
@@ -181,7 +209,7 @@ struct AccountSignInView: View {
   @ViewBuilder private var codeStep: some View {
     Text("Entrez le code")
       .font(TicketFont.title)
-      .foregroundStyle(Palette.ink)
+      .foregroundStyle(theme.ink)
       .accessibilityAddTraits(.isHeader)
     VStack(alignment: .leading, spacing: 2) {
       Text("Envoyé à")
@@ -189,7 +217,7 @@ struct AccountSignInView: View {
       Text(link.sentTo ?? "").bold().textSelection(.enabled)
       Text("Il expire dans 15 minutes.")
     }
-    .foregroundStyle(Palette.ink)
+    .foregroundStyle(theme.ink)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("Envoyé à \(link.sentTo ?? ""). Il expire dans 15 minutes.")
     CodeEntryField(code: $code, length: AccountLink.codeLength, hasError: link.error != nil)
@@ -208,7 +236,7 @@ struct AccountSignInView: View {
         Text("Vérification…")
       }
       .frame(maxWidth: .infinity)
-      .foregroundStyle(Palette.ink)
+      .foregroundStyle(theme.ink)
       .accessibilityElement(children: .combine)
       .onAppear { AccessibilityNotification.Announcement("Vérification…").post() }
     }
@@ -255,7 +283,7 @@ struct AccountSignInView: View {
       ProgressView()
       Text("Rapprochement de vos listes…")
         .font(.title3.weight(.semibold))
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(theme.ink)
         .multilineTextAlignment(.center)
     }
     .frame(maxWidth: .infinity)
@@ -267,21 +295,21 @@ struct AccountSignInView: View {
     VStack(spacing: Space.m) {
       Image(systemName: "checkmark.circle")
         .font(.system(size: 44))
-        .foregroundStyle(Palette.accent)
+        .foregroundStyle(theme.accent)
         .accessibilityHidden(true)
       Text(doneTitle)
         .font(TicketFont.title)
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(theme.ink)
         .multilineTextAlignment(.center)
         .accessibilityAddTraits(.isHeader)
         .accessibilityFocused($titleFocused)
       if let doneMessage {
         Text(doneMessage)
-          .foregroundStyle(Palette.inkMuted)
+          .foregroundStyle(theme.inkMuted)
           .multilineTextAlignment(.center)
       }
       Button {
-        dismiss()
+        onClose(isWelcomeBack)
       } label: {
         Text(isWelcomeBack ? "Voir mes listes" : "Continuer").frame(maxWidth: .infinity)
       }
@@ -327,7 +355,7 @@ struct AccountSignInView: View {
     if let errorMessage {
       Label(errorMessage, systemImage: "exclamationmark.circle")
         .font(.callout)
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(theme.ink)
         .accessibilityIdentifier("signInError")
     }
   }
@@ -351,21 +379,22 @@ struct AccountSignInView: View {
         ? "Trop d'essais. Patientez une minute avant de réessayer."
         : "Trop de codes demandés. Réessayez dans 1 min."
     case .offline: "Il faut du réseau pour recevoir un code."
+    case .suspended: "Le compte de cette adresse est suspendu : il ne peut pas se connecter pour le moment."
     case .unknown: "Une erreur est survenue. Réessayez dans un instant."
     }
   }
 
   private func field(label: String, @ViewBuilder content: () -> some View) -> some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text(label).font(.footnote.weight(.semibold)).foregroundStyle(Palette.inkMuted).accessibilityHidden(true)
+      Text(label).font(.footnote.weight(.semibold)).foregroundStyle(theme.inkMuted).accessibilityHidden(true)
       content()
         .font(.body)
         .padding(.horizontal, Space.s)
         .frame(minHeight: 48)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: TicketMetrics.radius, style: .continuous))
+        .background(theme.paper, in: RoundedRectangle(cornerRadius: TicketMetrics.radius, style: .continuous))
         .overlay {
           RoundedRectangle(cornerRadius: TicketMetrics.radius, style: .continuous)
-            .strokeBorder(Palette.paperEdge, lineWidth: 1)
+            .strokeBorder(theme.paperEdge, lineWidth: 1)
         }
         .accessibilityLabel(label)
     }
@@ -378,6 +407,7 @@ struct CodeEntryField: View {
   @Binding var code: String
   let length: Int
   let hasError: Bool
+  @Environment(\.listSurfaceTheme) private var theme
   @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.colorSchemeContrast) private var contrast
 
@@ -410,13 +440,13 @@ struct CodeEntryField: View {
     let shape = RoundedRectangle(cornerRadius: TicketMetrics.radius, style: .continuous)
     return Text(index < digits.count ? String(digits[index]) : " ")
       .font(.system(.title2, design: .monospaced).weight(.bold))
-      .foregroundStyle(Palette.ink)
+      .foregroundStyle(theme.ink)
       .frame(maxWidth: typeSize.isAccessibilitySize ? 44 : 38)
       .frame(minHeight: typeSize.isAccessibilitySize ? 60 : 52)
-      .background(Palette.paper, in: shape)
+      .background(theme.paper, in: shape)
       .overlay {
         shape.strokeBorder(
-          isCurrent ? Palette.accent : Palette.paperEdge,
+          isCurrent ? theme.accent : theme.paperEdge,
           lineWidth: isCurrent || contrast == .increased ? 2 : 1)
       }
   }

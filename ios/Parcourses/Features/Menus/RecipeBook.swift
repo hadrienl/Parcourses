@@ -18,8 +18,8 @@ struct RecipeBook: View {
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
-    let today = HomeSummary.dayString(.now)
-    let weekStart = MenuWeek.start(of: .now)
+    let today = HomeSummary.dayString(model.today)
+    let weekStart = MenuWeek.start(of: model.today)
     let weekEnd = MenuWeek.calendar().date(byAdding: .day, value: 6, to: weekStart) ?? weekStart
     let range = (HomeSummary.dayString(weekStart), HomeSummary.dayString(weekEnd))
     let entries = model.snapshot.entries.filter { $0.calendarId == model.calendar?.id }

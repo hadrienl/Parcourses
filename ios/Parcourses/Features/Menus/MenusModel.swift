@@ -202,12 +202,16 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
   var accountId: UUID? { account }
   private let prepareList: @MainActor (UUID) async -> Bool
   @ObservationIgnored private let defaults: UserDefaults
+  @ObservationIgnored private let day: CurrentDay
+  /// Un instant du jour en cours : l'écran qui le lit est redessiné à minuit (#348).
+  var today: Date { day.date }
   init(
-    gateway: (any RemoteGateway)?, defaults: UserDefaults = .standard,
+    gateway: (any RemoteGateway)?, defaults: UserDefaults = .standard, day: CurrentDay = .shared,
     prepareList: @escaping @MainActor (UUID) async -> Bool = { _ in true }
   ) {
     self.gateway = gateway
     self.defaults = defaults
+    self.day = day
     self.prepareList = prepareList
   }
   var calendar: MenuCalendar? { snapshot.calendars.first { $0.id == selected } }
@@ -283,6 +287,12 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
     loading = task
     await task.value
     loading = nil
+  }
+
+  /// Adresse MCP seule, pour « Connecter un agent » : sans compte, rien d'autre ne la lit avant une visite de Menus.
+  func loadEndpoint() async {
+    guard endpoint == nil, let gateway else { return }
+    endpoint = await gateway.menusEndpoint()
   }
 
   private func fetch() async {

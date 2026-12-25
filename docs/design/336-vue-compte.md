@@ -102,7 +102,7 @@ Retenus avec la maquette. Aucune fonction n'est retirée.
 | Reconnexion nécessaire | Bandeau en tête de Compte, repris dans Connexion utilisateur et Connexion agents. Prénom lisible mais non modifiable, « Se déconnecter » absent, comme aujourd'hui. La suppression reste |
 | Changement de compte bloqué | Bandeau en tête de Compte, en premier. Sans messagerie, l'adresse s'affiche dedans |
 | Compte suspendu | Bandeau « Compte suspendu », « Nous écrire », « Continuer sans compte », repris dans Connexion utilisateur et Connexion agents, à la place de « Se reconnecter ». Prénom non modifiable, « Se déconnecter » absent, la suppression reste |
-| Suppression ou déconnexion en cours | Voile bloquant, non annulable, sur Connexion utilisateur. Ni retour ni changement d'onglet, de la confirmation au message de fin, puis Compte |
+| Suppression ou déconnexion en cours | Voile bloquant, non annulable, sur Connexion utilisateur. Ni retour ni changement d'onglet, de la confirmation au message de fin, puis Compte (iOS : l'app repart sur Aujourd'hui, comme avant) |
 | Suppression non confirmée | « Réessayer » ou « Annuler », rien d'autre |
 | Suppression hors connexion ou refusée | « Rien n'a été effacé. », textes actuels |
 | Suppression limitée à l'appareil | Message actuel, avec « Écrire un e-mail » pour un compte e-mail |

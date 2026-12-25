@@ -95,11 +95,7 @@ nonisolated final class AgentBrowserUITests: ParcoursesUITestCase {
         "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token",
         "PARCOURSES_TEST_AGENT_PAGE": page.address,
       ].merging(settings) { _, new in new })
-    openTab("Menus", in: app)
-    let actions = app.buttons["Actions du calendrier"]
-    XCTAssertTrue(actions.waitForExistence(timeout: 15))
-    actions.tap()
-    app.buttons["Agents autorisés"].tap()
+    openAgents(app)
     let claude = app.buttons["agentsConnectClaude"]
     XCTAssertTrue(claude.waitForExistence(timeout: 15))
     claude.tap()

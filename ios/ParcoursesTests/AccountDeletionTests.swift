@@ -895,6 +895,101 @@ struct AccountDeletionTests {
     #expect(app.flags.load() == nil)
   }
 
+  /// Compte suspendu ou sans session (#336) : l'appareil seul, comme annoncé, même hors connexion. Le serveur n'est
+  /// jamais appelé, et le compte y reste.
+  @Test func aDeviceOnlyDeletionNeverCallsTheServer() async throws {
+    let app = try DeletionHarness()
+    try app.seedEverything()
+    let old = try await app.signInAndSync()
+    UserDefaultsAccountKindStore(defaults: app.defaults).save(.email)
+    await app.gateway.clearCalls()
+    app.online = false
+    let deletion = app.makeDeletion()
+    await deletion.delete(deviceOnly: true)
+
+    #expect(deletion.status == .deletedFromDevice(isEmailAccount: true, deviceOnly: true))
+    #expect(await app.gateway.calls.contains("deleteAccount") == false)
+    #expect(await app.gateway.calls.contains("confirmAccountDeleted") == false)
+    #expect(await app.gateway.accounts.contains(old))
+    #expect(app.flags.load() == nil)
+    try app.expectPurged()
+  }
+
+  /// La portée est dans le drapeau : une reprise au lancement n'appelle pas non plus le serveur.
+  @Test func anInterruptedDeviceOnlyDeletionStaysDeviceOnly() async throws {
+    let app = try DeletionHarness()
+    try app.seedEverything()
+    let old = try await app.signInAndSync()
+    UserDefaultsAccountKindStore(defaults: app.defaults).save(.email)
+    let interrupted = app.makeDeletion { if $0 == .purge(.preferencesPurged) { throw CancellationError() } }
+    await interrupted.delete(deviceOnly: true)
+    #expect(app.flags.load()?.deviceOnly == true)
+    #expect(interrupted.isDeviceOnly)
+    await app.gateway.clearCalls()
+
+    app.relaunch()
+    let relaunched = app.makeDeletion()
+    await relaunched.resumeIfNeeded()
+
+    #expect(relaunched.status == .deletedFromDevice(isEmailAccount: true, deviceOnly: true))
+    #expect(await app.gateway.calls.contains("deleteAccount") == false)
+    #expect(await app.gateway.accounts.contains(old))
+    try app.expectPurged()
+  }
+
+  /// Purge en échec : « Annuler » garde ce qui reste sans interroger le serveur.
+  @Test func cancellingADeviceOnlyDeletionDoesNotAskTheServer() async throws {
+    let app = try DeletionHarness()
+    try await app.signInAndSync()
+    UserDefaultsAccountKindStore(defaults: app.defaults).save(.email)
+    app.secure.failsRemoveAll = true
+    let deletion = app.makeDeletion()
+    await deletion.delete(deviceOnly: true)
+    #expect(deletion.status == .failed(.unknown))
+    await app.gateway.clearCalls()
+    await deletion.cancel()
+    #expect(deletion.status == .idle)
+    #expect(app.flags.load() == nil)
+    #expect(await app.gateway.calls.isEmpty)
+  }
+
+  /// Suspension découverte après la confirmation ordinaire : rien n'est effacé, l'appareil seul reste possible.
+  @Test(arguments: [true, false])
+  func aSuspensionFoundOnTheWayErasesNothing(isEmailAccount: Bool) async throws {
+    let app = try DeletionHarness()
+    try app.seedEverything()
+    let old = try await app.signInAndSync()
+    if isEmailAccount { UserDefaultsAccountKindStore(defaults: app.defaults).save(.email) }
+    await app.gateway.setDeletion(.failBefore(.accountSuspended))
+    let deletion = app.makeDeletion()
+    await deletion.delete()
+    #expect(await app.gateway.accounts.contains(old))
+    #expect(app.flags.load() == nil)
+    guard isEmailAccount else {
+      // Compte anonyme : pas d'autre choix à proposer, la règle d'une session absente vaut.
+      #expect(deletion.status == .deletedFromDevice(isEmailAccount: false))
+      return
+    }
+    #expect(deletion.status == .failed(.suspended))
+    #expect(app.hostCalls.last == "resumeSync")
+    #expect(try ModelContext(app.container).fetchCount(FetchDescriptor<ShoppingList>()) > 0)
+    await deletion.delete(deviceOnly: true)
+    #expect(deletion.status == .deletedFromDevice(isEmailAccount: true, deviceOnly: true))
+  }
+
+  /// Réponse perdue, puis suspension à la vérification : le compte existe, rien n'est effacé.
+  @Test func aSuspensionFoundWhileCheckingErasesNothing() async throws {
+    let app = try DeletionHarness()
+    try await app.signInAndSync()
+    UserDefaultsAccountKindStore(defaults: app.defaults).save(.email)
+    await app.gateway.setDeletion(.failBefore(.network))
+    await app.gateway.setVerifyFailure(.accountSuspended)
+    let deletion = app.makeDeletion()
+    await deletion.delete()
+    #expect(deletion.status == .failed(.suspended))
+    #expect(app.flags.load() == nil)
+  }
+
   /// Relance avec la session d'un autre compte que celui du drapeau : comme sans session.
   @Test func relaunchWithAnotherAccountsSessionPurgesOnlyTheDevice() async throws {
     let app = try DeletionHarness()
@@ -1086,6 +1181,10 @@ struct AccountDeletionTests {
     let future = #"{"phase":"requested","rpcAttempted":false,"accountKind":"guest"}"#
     defaults.set(Data(future.utf8), forKey: AccountDeletionFlag.key)
     #expect(flags.load() == AccountDeletionFlag(accountId: nil, phase: .requested, accountKind: .email))
+    // Portée limitée à l'appareil (#336) : absente d'un drapeau plus ancien, elle est fausse.
+    #expect(flags.load()?.deviceOnly == false)
+    flags.save(AccountDeletionFlag(accountId: nil, phase: .requested, accountKind: .email, deviceOnly: true))
+    #expect(UserDefaultsAccountDeletionFlagStore(defaults: defaults).load()?.deviceOnly == true)
     flags.clear()
     #expect(!flags.isDeletionPending)
   }
@@ -1107,7 +1206,7 @@ struct AccountDeletionClassificationTests {
     (.server(code: "404"), true), (.server(code: "55P03"), false), (.server(code: "57014"), false),
     (.server(code: "500"), false), (.server(code: "429"), false), (.server(code: "403"), false), (.forbidden, false),
     (.unauthorized, false), (.network, false), (.unexpected, false), (.keychainLocked, false), (.notSent, false),
-    (.accountGone(code: "user_not_found"), false),
+    (.accountGone(code: "user_not_found"), false), (.accountSuspended, false),
   ])
   func onlyADefinitiveRefusalStopsTheDeletion(error: RemoteError, refused: Bool) {
     #expect(error.isDefinitiveDeletionRefusal == refused)
@@ -1133,6 +1232,17 @@ struct AccountDeletionClassificationTests {
     #expect(SupabaseGateway.classifyForDeletion(KeychainError(status: errSecInteractionNotAllowed)) == .keychainLocked)
     // Le moteur de synchronisation garde son classement : une session perdue reste `unauthorized`.
     #expect(SupabaseGateway.classify(authError(.userNotFound, status: 403) as any Error) == .unauthorized)
+  }
+
+  /// Compte suspendu (#336) : 400 au rafraîchissement, 403 sur `/user`. Une session refusée, jamais une panne du
+  /// serveur ; pendant une suppression, un cas à part.
+  @Test(arguments: [400, 403])
+  func aBannedUserIsARefusedSession(status: Int) {
+    let banned = authError(.userBanned, status: status)
+    #expect(SupabaseGateway.isSuspension(banned))
+    #expect(!SupabaseGateway.isSuspension(authError(.userNotFound, status: status)))
+    #expect(SupabaseGateway.classify(banned as any Error) == .unauthorized)
+    #expect(SupabaseGateway.classifyForDeletion(banned) == .accountSuspended)
   }
 
   /// Requête jamais partie : `notSent`. Délai dépassé ou connexion perdue : la requête a pu arriver, doute.

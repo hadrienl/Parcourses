@@ -57,7 +57,7 @@ struct RootView: View {
             secret: secret, menus: menus,
             switchAccount: {
               pairing.keep(secret)
-              navigation.select(.account)
+              navigation.openAccount(.userConnection)
             }, close: { pairing.clear() })
         }
       }
@@ -68,6 +68,10 @@ struct RootView: View {
         Task { await sharing?.foreground() }
       }
       .onChange(of: account?.needsSignIn) { Task { await sharing?.foreground() } }
+      // Compte suspendu (#336) : la session vient d'être refusée, le compte est relu sans attendre un retour dans l'app.
+      .onReceive(NotificationCenter.default.publisher(for: .accountDidGetSuspended).receive(on: DispatchQueue.main)) {
+        _ in Task { await account?.refresh() }
+      }
       .onChange(of: account?.isSigningOut) { _, active in
         if active == true { navigation.closeAccountRoutes() }
       }
@@ -322,16 +326,20 @@ struct RootView: View {
   private var tabs: some View {
     TabView(selection: tabSelection) {
       Tab("Aujourd'hui", systemImage: "house", value: AppTab.today) { todayTab }
+        .locked(navigation.blocksTabChanges)
       Tab("Menus", systemImage: "calendar", value: AppTab.menus) {
         MenusView(model: menus, navigation: navigation)
       }
+      .locked(navigation.blocksTabChanges)
       Tab("Recettes", systemImage: "book", value: AppTab.recipes) {
         RecipesTab(model: menus, navigation: navigation)
       }
+      .locked(navigation.blocksTabChanges)
       Tab("Listes", systemImage: "list.bullet", value: AppTab.lists) { listsTab }
         .badge(sharing?.invitations.count ?? 0)
+        .locked(navigation.blocksTabChanges)
       Tab("Compte", systemImage: "person.crop.circle", value: AppTab.account) {
-        AccountTab(isActive: navigation.tab == .account)
+        AccountTab(menus: menus, isActive: navigation.tab == .account)
       }
     }
     .stoppedTimersBanner(menus)
@@ -449,7 +457,7 @@ private struct RecipesTab: View {
     .recipeSheet(model, $navigation.bookRecipe, onDismiss: refreshCooked) {
       RecipeDetail(
         entry: $0, mode: .cooking, store: model.progressStore,
-        upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(.now)),
+        upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(model.today)),
         backTitle: "Retour au carnet", favorite: model.favoriteControl(for: $0),
         stepTarget: $navigation.stepTarget
       ) { navigation.bookRecipe = $0.id }
@@ -477,4 +485,26 @@ private struct PickerRequest: Identifiable {
 private struct PendingStart {
   var listId: UUID
   let outcome: StorePickerOutcome
+}
+
+extension TabContent {
+  /// Onglet inactif pendant une opération de compte. Le refus de `AppNavigation.select(_:)` ne suffit pas : la barre
+  /// affiche quand même l'onglet touché (iOS 27.2). Avant iOS 18.4, `AccountTab` masque la barre.
+  @TabContentBuilder<TabValue> fileprivate func locked(_ isLocked: Bool) -> some TabContent<TabValue> {
+    if #available(iOS 18.4, *) { disabled(isLocked && !TabLock.hidesTabBar) } else { self }
+  }
+}
+
+/// Façon d'empêcher un changement d'onglet pendant une opération de compte.
+enum TabLock {
+  /// Avant iOS 18.4, un onglet ne se désactive pas : la barre est masquée. Un article ajouté ailleurs pendant une
+  /// déconnexion serait effacé avec le reste, sans avertissement.
+  static let hidesTabBar: Bool = {
+    #if DEBUG
+      // Tests UI : même comportement sur un iOS plus récent.
+      if ProcessInfo.processInfo.environment["PARCOURSES_TEST_TABS_BEFORE_18_4"] != nil { return true }
+    #endif
+    if #available(iOS 18.4, *) { return false }
+    return true
+  }()
 }
