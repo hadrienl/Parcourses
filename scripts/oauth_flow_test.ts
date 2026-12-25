@@ -228,6 +228,9 @@ async function runPage(
     calendarsBody?: unknown;
     consentStatus?: number;
     consentBody?: unknown;
+    // Lecture préalable (#237) : null, agent jamais autorisé. Un nombre : statut en erreur.
+    review?: unknown[];
+    rpcPlan?: Record<string, (number | "offline")[]>;
     calendars?: { id: string; name: string; role?: string }[];
   },
   check: (page: {
@@ -254,6 +257,8 @@ async function runPage(
         "suspended",
         "deadline",
         "send-error",
+        "keep",
+        "doubt",
       ]
         .includes(id),
       textContent: "",
@@ -298,6 +303,8 @@ async function runPage(
   const calls: string[] = [];
   let authorizationCalls = 0;
   let refreshCalls = 0;
+  let reviewCalls = 0;
+  const rpcCalls: Record<string, number> = {};
   const rpcs: { p_action: string; p_args: Record<string, unknown> }[] = [];
   const assigned: string[] = [];
   const intervals: (() => void)[] = [];
@@ -325,7 +332,7 @@ async function runPage(
     body: el("body"),
     getElementById: el,
     querySelectorAll: () =>
-      ["send", "check", "approve", "deny", "logout", "retry-button", "other-email"]
+      ["send", "check", "approve", "deny", "keep", "logout", "retry-button", "other-email"]
         .map(el),
     createElement: node,
     createTextNode: (t: string) => t,
@@ -394,10 +401,28 @@ async function runPage(
           user: { email: "cuisine@example.invalid" },
         }
         : options.verifyErrorBody ?? { msg: "Token has expired or is invalid" };
+    } else if (path === "/rest/v1/rpc/oauth_request_review") {
+      assertEquals(JSON.parse(String(init.body)), {
+        p_authorization_id: "auth1",
+      });
+      const plan = options.review ?? [null];
+      const planned = plan[Math.min(reviewCalls++, plan.length - 1)];
+      if (planned === "offline") {
+        return Promise.reject(new TypeError("Failed to fetch"));
+      }
+      status = typeof planned === "number" ? planned : 200;
+      body = status === 200 ? planned : { code: "PGRST202", message: "x" };
     } else if (path === "/rest/v1/rpc/menus_execute") {
       const call = JSON.parse(String(init.body));
       rpcs.push(call);
-      status = options.rpcStatus?.[call.p_action] ?? 200;
+      const rpcPlan = options.rpcPlan?.[call.p_action];
+      const no = rpcCalls[call.p_action] ?? 0;
+      rpcCalls[call.p_action] = no + 1;
+      const planned = rpcPlan?.[Math.min(no, rpcPlan.length - 1)];
+      if (planned === "offline") {
+        return Promise.reject(new TypeError("Failed to fetch"));
+      }
+      status = planned ?? options.rpcStatus?.[call.p_action] ?? 200;
       body = status !== 200
         ? { message: "JWT expired" }
         : call.p_action === "calendars_list"
@@ -1355,43 +1380,25 @@ Deno.test("Réessayer la reprise : nouvel échec, l’écran reste ; refus, reto
   });
 });
 
-Deno.test("Redirection directe : écran « Réessayer » et formulaire masqués avant le départ", async () => {
-  const redirect = {
+// #237 : Auth peut approuver la demande dès sa lecture. Sans geste de la personne, ce retour n'est jamais suivi.
+Deno.test("Demande approuvée d’office par Auth : aucun départ sans choix affiché", async () => {
+  const detailsBody = {
     redirect_url: "https://claude.ai/api/mcp/auth_callback?code=y",
   };
-  // Reprise : l'autorisation est déjà traitée, retour immédiat.
-  await runPage({ detailsBody: redirect }, ({ els, assigned }) => {
-    assertEquals(assigned, [redirect.redirect_url]);
-    assertEquals(els.status.textContent, "Retour vers votre agent…");
-    assertEquals(els.progress.hidden, true, "étapes affichées");
-    assertEquals(els.login.hidden, true);
-    assertEquals(els.retry.hidden, true);
+  await runPage({ detailsBody }, ({ els, assigned, rpcs }) => {
+    assertEquals(assigned, []);
+    assertEquals(rpcs, []);
+    assertEquals(els.refused.hidden, false);
+    assertEquals(els["refused-text"].textContent, UNCHANGED);
   });
-  // Après « Réessayer » : l'écran d'erreur ne reste pas affiché pendant la redirection.
   await runPage(
-    { authorizationPlan: [503, 200], detailsBodyAt: { 1: redirect } },
+    { authorizationPlan: [503, 200], detailsBodyAt: { 1: detailsBody } },
     async ({ els, assigned }) => {
-      assertEquals(els.retry.hidden, false);
       els["retry-button"].listeners.click();
       await settle();
-      assertEquals(assigned, [redirect.redirect_url]);
-      assertEquals(els.status.textContent, "Retour vers votre agent…");
-      assertEquals(els.progress.hidden, true);
-      assertEquals(els.retry.hidden, true);
-      assertEquals(els.login.hidden, true);
-    },
-  );
-});
-
-Deno.test("Redirection refusée (adresse non prise en charge) : pas d’annonce de retour", async () => {
-  await runPage(
-    { detailsBody: { redirect_url: "http://example.com/cb" } },
-    ({ els, assigned }) => {
       assertEquals(assigned, []);
-      assertEquals(
-        els.status.textContent,
-        "Adresse de retour non prise en charge.",
-      );
+      assertEquals(els.retry.hidden, true);
+      assertEquals(els["refused-text"].textContent, UNCHANGED);
     },
   );
 });
@@ -1571,4 +1578,341 @@ Deno.test("HTML : écran « compte suspendu » avec contact et « Utiliser une a
   assert(section.includes('id="suspended-text"'));
   assert(section.includes('id="other-email"'));
   assert(section.includes("Utiliser une autre adresse"));
+});
+
+// #237 : agent déjà autorisé qui se reconnecte (docs/design/237-calendriers-autorises.md).
+const UNCHANGED = "Vos accès n’ont pas changé. Relancez la connexion depuis votre agent.";
+const RETURN = "https://chatgpt.com/connector_platform_oauth_redirect?code=z";
+const BACK = { redirect_url: RETURN };
+const known = (
+  grants: unknown[] = [{ calendar_id: "cal-famille", writable: true }],
+  redirect_uri = "https://chatgpt.com/connector_platform_oauth_redirect",
+) => ({
+  client_id: "c1",
+  client_name: "ChatGPT",
+  redirect_uri,
+  scope: "email",
+  grants,
+});
+const checkedIds = (els: Record<string, El>) =>
+  rows(els).map((row) => row.querySelector("input") as Node).filter((c) =>
+    c.checked
+  ).map((c) => (c.dataset as { calendar: string }).calendar);
+const box = (els: Record<string, El>, index: number) =>
+  rows(els)[index].querySelector("input") as Node;
+const grantsSent = (rpcs: { p_action: string }[]) =>
+  rpcs.filter((r) => r.p_action === "agent_grant");
+const readsOfAuth = (calls: string[]) =>
+  calls.filter((c) => c === "GET /auth/v1/oauth/authorizations/auth1").length;
+
+Deno.test("Droits actuels : niveau repris, écriture perdue avec le rôle, calendrier inaccessible ignoré", () => {
+  assertEquals(
+    flow.currentRights([
+      { calendar_id: "cal-famille", writable: true },
+      { calendar_id: "cal-coloc", writable: false },
+      { calendar_id: "cal-parents", writable: true },
+      { calendar_id: "parti", writable: true },
+    ], CALENDARS),
+    { "cal-famille": "write", "cal-coloc": "read", "cal-parents": "read" },
+  );
+  assertEquals(flow.currentRights([], CALENDARS), {});
+});
+
+Deno.test("Reconnexion : choix affiché avec les droits actuels, rien d’envoyé à Auth ni écrit", async () => {
+  await runPage(
+    { calendars: CALENDARS, review: [known()], detailsBody: BACK },
+    ({ els, calls, rpcs, assigned, focused }) => {
+      assertEquals(els.consent.hidden, false);
+      assertEquals(els.client.textContent, "ChatGPT est déjà autorisé");
+      assertEquals(els.target.textContent, "Retour vers chatgpt.com.");
+      assertEquals(
+        els.status.textContent,
+        "Vos choix actuels sont cochés. Modifiez-les, ou gardez-les tels quels.",
+      );
+      assertEquals(checkedIds(els), ["cal-famille"]);
+      const select = rows(els)[0].querySelector("select") as Node;
+      assertEquals(select.value, "write");
+      assertEquals(
+        (rows(els)[0].querySelector(".right") as Node).textContent,
+        "L’assistant pourra consulter, ajouter, modifier et supprimer des menus.",
+      );
+      assertEquals(
+        (rows(els)[1].querySelector("select") as Node).value,
+        "read",
+        "calendrier à ajouter : lecture seule",
+      );
+      assertEquals(els.approve.textContent, "Enregistrer ces accès");
+      assertEquals([els.keep.hidden, els.deny.hidden, els.doubt.hidden], [
+        false,
+        true,
+        false,
+      ]);
+      assertEquals(focused.at(-1), "client");
+      assertEquals(readsOfAuth(calls), 0, "demande approuvée sans geste");
+      assertEquals(grantsSent(rpcs).length, 0);
+      assertEquals(assigned, []);
+    },
+  );
+});
+
+Deno.test("Reconnexion : ajout de B, retrait de A, droits écrits une fois puis départ", async () => {
+  await runPage(
+    { calendars: CALENDARS, review: [known()], detailsBody: BACK },
+    async ({ els, calls, rpcs, assigned }) => {
+      box(els, 0).checked = false;
+      box(els, 1).checked = true;
+      els.approve.listeners.click();
+      els.approve.listeners.click();
+      await settle();
+      const sent = grantsSent(rpcs) as unknown as {
+        p_args: Record<string, unknown>;
+      }[];
+      assertEquals(sent.length, 1);
+      assertEquals(sent[0].p_args.client_id, "c1");
+      assertEquals(sent[0].p_args.calendars, [{
+        id: "cal-coloc",
+        writable: false,
+      }]);
+      assertEquals(readsOfAuth(calls), 1);
+      assertEquals(consentCalls(calls).length, 0);
+      assertEquals(assigned, [RETURN]);
+      assertEquals(els.consent.hidden, true);
+      assertEquals(
+        els.status.textContent,
+        "Accès enregistrés. Retour vers votre agent…",
+      );
+    },
+  );
+});
+
+Deno.test("Reconnexion : « Garder » n’écrit rien, même après avoir changé les cases", async () => {
+  await runPage(
+    { calendars: CALENDARS, review: [known()], detailsBody: BACK },
+    async ({ els, rpcs, assigned }) => {
+      box(els, 0).checked = false;
+      box(els, 2).checked = true;
+      els.keep.listeners.click();
+      await settle();
+      assertEquals(grantsSent(rpcs).length, 0);
+      assertEquals(assigned, [RETURN]);
+      assertEquals(
+        els.status.textContent,
+        "Accès inchangés. Retour vers votre agent…",
+      );
+    },
+  );
+});
+
+Deno.test("Reconnexion : au moins un calendrier, sans appel à Auth", async () => {
+  await runPage(
+    { calendars: CALENDARS, review: [known()], detailsBody: BACK },
+    async ({ els, calls, rpcs, assigned }) => {
+      box(els, 0).checked = false;
+      els.approve.listeners.click();
+      await settle();
+      assertEquals(
+        els["consent-error"].textContent,
+        "Sélectionnez au moins un calendrier.",
+      );
+      assertEquals(readsOfAuth(calls), 0);
+      assertEquals(grantsSent(rpcs).length, 0);
+      assertEquals(assigned, []);
+    },
+  );
+});
+
+Deno.test("Reconnexion : plus aucun droit utilisable, « Garder » masqué ; aucun calendrier, message habituel", async () => {
+  const lost = known([{ calendar_id: "parti", writable: true }]);
+  await runPage({ calendars: CALENDARS, review: [lost] }, ({ els }) => {
+    assertEquals(els.keep.hidden, true);
+    assertEquals(checkedIds(els), []);
+    assert(els.status.textContent.startsWith("Cet agent n’a plus accès"));
+  });
+  await runPage(
+    { calendars: CALENDARS.slice(0, 1), review: [lost] },
+    ({ els }) => {
+      assertEquals(checkedIds(els), ["cal-famille"]);
+      assertEquals(
+        (rows(els)[0].querySelector("select") as Node).value,
+        "read",
+      );
+    },
+  );
+  await runPage({ calendars: [], review: [lost] }, ({ els }) => {
+    assert(els.status.textContent.startsWith("Créez d’abord un calendrier"));
+  });
+});
+
+for (const button of ["approve", "keep"]) {
+  Deno.test(`Reconnexion : demande expirée ou réponse d’Auth perdue avant « ${button} » : rien d’écrit`, async () => {
+    await runPage(
+      { calendars: CALENDARS, review: [known()], authorizationStatus: 404 },
+      async ({ els, rpcs, assigned }) => {
+        els[button].listeners.click();
+        await settle();
+        assertEquals(els.refused.hidden, false);
+        assertEquals(els["refused-text"].textContent, UNCHANGED);
+        assertEquals(grantsSent(rpcs).length, 0);
+        assertEquals(assigned, []);
+      },
+    );
+    // Réponse perdue : Auth a pu approuver. Le second essai est refusé, et rien n'a été écrit.
+    await runPage(
+      {
+        calendars: CALENDARS,
+        review: [known()],
+        authorizationPlan: ["offline", 400],
+      },
+      async ({ els, rpcs, assigned }) => {
+        els[button].listeners.click();
+        await settle();
+        assertEquals(els.consent.hidden, false);
+        assert(els["consent-error"].textContent.includes("injoignable"));
+        els[button].listeners.click();
+        await settle();
+        assertEquals(els["refused-text"].textContent, UNCHANGED);
+        assertEquals(grantsSent(rpcs).length, 0);
+        assertEquals(assigned, []);
+      },
+    );
+  });
+
+  Deno.test(`Reconnexion : accord révoqué pendant l’affichage, « ${button} » ne recrée rien`, async () => {
+    await runPage(
+      { calendars: CALENDARS, review: [known()] },
+      async ({ els, calls, rpcs, assigned }) => {
+        els[button].listeners.click();
+        await settle();
+        assertEquals(els.client.textContent, "codex demande un accès");
+        assertEquals([els.keep.hidden, els.deny.hidden, els.doubt.hidden], [
+          true,
+          false,
+          true,
+        ]);
+        assertEquals(checkedIds(els), [], "anciens droits encore cochés");
+        assertEquals(grantsSent(rpcs).length, 0);
+        assertEquals(consentCalls(calls).length, 0);
+        assertEquals(assigned, []);
+      },
+    );
+    // Calendriers illisibles à cet instant : l'ancien écran et ses boutons ne restent pas.
+    await runPage(
+      {
+        calendars: CALENDARS,
+        review: [known(), null],
+        rpcPlan: { calendars_list: [200, 503, 200] },
+      },
+      async ({ els, rpcs }) => {
+        els[button].listeners.click();
+        await settle();
+        assertEquals([els.consent.hidden, els.retry.hidden], [true, false]);
+        els["retry-button"].listeners.click();
+        await settle();
+        assertEquals(els.client.textContent, "codex demande un accès");
+        assertEquals(grantsSent(rpcs).length, 0);
+      },
+    );
+  });
+
+  Deno.test(`Reconnexion : délai 127.0.0.1 dépassé, « ${button} » désactivé et sans effet`, async () => {
+    await runPage(
+      { calendars: CALENDARS, review: [known(undefined, codex)] },
+      async ({ els, calls, rpcs, tick }) => {
+        assertEquals(els.deadline.hidden, false);
+        tick(300000);
+        assertEquals(els[button].disabled, true);
+        els[button].listeners.click();
+        await settle();
+        assertEquals(readsOfAuth(calls), 0);
+        assertEquals(grantsSent(rpcs).length, 0);
+      },
+    );
+  });
+}
+
+Deno.test("Reconnexion : écriture refusée ou perdue, sélection gardée, puis reprise sans relire Auth", async () => {
+  for (const failure of [403, 503, "offline"] as const) {
+    await runPage(
+      {
+        calendars: CALENDARS,
+        review: [known()],
+        detailsBody: BACK,
+        rpcPlan: { agent_grant: [failure, 200] },
+      },
+      async ({ els, calls, rpcs, assigned }) => {
+        box(els, 1).checked = true;
+        els.approve.listeners.click();
+        await settle();
+        assertEquals(assigned, [], "départ sans droits écrits");
+        assertEquals(els.consent.hidden, false);
+        assertEquals(els["consent-error"].hidden, false);
+        assertEquals(checkedIds(els), ["cal-famille", "cal-coloc"]);
+        els.approve.listeners.click();
+        await settle();
+        assertEquals(grantsSent(rpcs).length, 2);
+        assertEquals(readsOfAuth(calls), 1);
+        assertEquals(assigned, [RETURN]);
+      },
+    );
+  }
+});
+
+Deno.test("Reconnexion : retour non pris en charge, aucun droit écrit", async () => {
+  await runPage(
+    {
+      calendars: CALENDARS,
+      review: [known()],
+      detailsBody: { redirect_url: "http://example.com/cb" },
+    },
+    async ({ els, rpcs, assigned }) => {
+      els.approve.listeners.click();
+      await settle();
+      assertEquals(
+        els["consent-error"].textContent,
+        "Adresse de retour non prise en charge.",
+      );
+      assertEquals(grantsSent(rpcs).length, 0);
+      assertEquals(assigned, []);
+    },
+  );
+});
+
+Deno.test("Lecture préalable en échec : « Réessayer », jamais de repli sur Auth", async () => {
+  for (const failure of [404, 400, 503, "offline", {}]) {
+    await runPage(
+      { calendars: CALENDARS, review: [failure, known()], detailsBody: BACK },
+      async ({ els, calls, assigned }) => {
+        assertEquals(els.retry.hidden, false);
+        assertEquals(readsOfAuth(calls), 0);
+        assertEquals(assigned, []);
+        els["retry-button"].listeners.click();
+        await settle();
+        assertEquals(els.client.textContent, "ChatGPT est déjà autorisé");
+      },
+    );
+  }
+  await runPage({ review: [401] }, ({ els }) => {
+    assertEquals(els.login.hidden, false);
+    assert(els["send-error"].textContent.includes("session"));
+  });
+});
+
+Deno.test("Reconnexion : changement de compte, la demande n’est pas encore liée", async () => {
+  await runPage(
+    { calendars: CALENDARS, review: [known(), null] },
+    async ({ els, el, calls }) => {
+      els.logout.listeners.click();
+      await settle();
+      assertEquals(readsOfAuth(calls), 0);
+      el("email").value = "autre@example.invalid";
+      els.send.listeners.click();
+      await settle();
+      el("code").value = "123456";
+      els.check.listeners.click();
+      await settle();
+      assertEquals(els.client.textContent, "codex demande un accès");
+      assertEquals(checkedIds(els), []);
+      assertEquals([els.keep.hidden, els.deny.hidden], [true, false]);
+    },
+  );
 });

@@ -193,7 +193,21 @@
   function preselectedCalendar(calendars) {
     return Array.isArray(calendars) && calendars.length === 1 ? calendars[0].id : null;
   }
+  // Droits actuels d'un agent déjà autorisé (#237), par calendrier encore accessible ; mêmes règles que l'app
+  // (PairingModel.initialRights) : l'écriture n'est reprise que si le rôle de l'utilisateur la permet toujours.
+  function currentRights(grants, calendars) {
+    const current = {};
+    for (const { id, role } of calendars) {
+      const grant = grants.find((g) => g?.calendar_id === id);
+      if (grant) {
+        const editable = calendarRights(role).some((right) => right.value === "write");
+        current[id] = grant.writable === true && editable ? "write" : "read";
+      }
+    }
+    return current;
+  }
   globalThis.ParcoursesOAuthFlow = {
+    currentRights,
     calendarRights,
     preselectedCalendar,
     errorMessage,

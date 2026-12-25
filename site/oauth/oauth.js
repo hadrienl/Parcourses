@@ -25,7 +25,7 @@
   const now=document.activeElement;
   if(from&&from!==document.body&&(!now||now===document.body)&&!from.closest('[hidden]'))from.focus();
  }
- const buttons=enabled=>document.querySelectorAll('button').forEach(b=>{b.disabled=!enabled||(expired&&b.id==='approve');});
+ const buttons=enabled=>document.querySelectorAll('button').forEach(b=>{b.disabled=!enabled||(expired&&(b.id==='approve'||b.id==='keep'));});
  // Erreur en français (le texte du serveur n'est jamais repris) ; le type dit quel écran afficher.
  function failure(path,status,data,action) {const {kind,message}=flow.describeError(path,status,data,action),error=new Error(message);error.kind=kind;return error;}
  // Réponse 200 sans les champs attendus : message français, et on peut réessayer.
@@ -127,23 +127,56 @@
   warned=false;
   clearInterval(timer);tick();timer=setInterval(tick,1000);
  }
+ const authorizationPath='/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId);
+ // Demande terminée côté Auth sans que la page puisse finir : aucun droit n'a été écrit.
+ function unchanged() {const error=new Error('Vos accès n’ont pas changé. Relancez la connexion depuis votre agent.');error.kind='authorization';return error;}
+ // Agent déjà autorisé (#237) : lire la demande auprès d'Auth l'approuverait aussitôt. Cette lecture-ci n'approuve rien ;
+ // null : agent jamais autorisé, ou demande qu'Auth traitera lui-même (expirée, nouvel accord).
+ async function review() {
+  let request;
+  try{request=await api('/rest/v1/rpc/oauth_request_review',{p_authorization_id:authorizationId});}
+  catch(e){
+   // Aucun repli sur Auth : il renverrait vers l'agent sans montrer le choix.
+   if(e.kind==='other'){const error=new Error('Le service Parcourses est indisponible. Réessayez dans un instant.');error.kind='unavailable';throw error;}
+   throw e;
+  }
+  if(request===null)return null;
+  if(typeof request?.client_id!=='string'||typeof request.redirect_uri!=='string'||!Array.isArray(request.grants))throw malformed();
+  return {known:true,client:{id:request.client_id,name:request.client_name},redirect_uri:request.redirect_uri,scope:request.scope,grants:request.grants};
+ }
  async function consent(moveFocus=false) {
-  details=await api('/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId));
-  if(!details||typeof details!=='object')throw malformed();
-  // Autorisation déjà traitée : départ immédiat vers l'agent, sans étapes ni consigne qui renverrait à un champ masqué.
-  if(details.redirect_url){redirect(details.redirect_url);step(0);say('Retour vers votre agent…');return;}
-  if(!details.client||typeof details.client!=='object'||typeof details.redirect_uri!=='string')throw malformed();
+  details=await review();
+  if(!details){
+   details=await api(authorizationPath);
+   // Approuvée par Auth sans geste de la personne (accord donné ailleurs au même instant) : ce retour n'est pas suivi.
+   if(details?.redirect_url){details=null;throw unchanged();}
+  }
+  await showConsent(moveFocus);
+ }
+ // Textes de la première connexion, lus dans la page : ils reviennent si l'accord a été révoqué entre-temps.
+ const FIRST={approve:q('approve').textContent,hint:q('calendars-hint')?.textContent};
+ async function showConsent(moveFocus) {
+  if(!details?.client||typeof details.client!=='object'||typeof details.redirect_uri!=='string')throw malformed();
   const calendars=(await rpc('calendars_list'))?.calendars;
   if(!Array.isArray(calendars)||calendars.some(cal=>!cal||typeof cal.id!=='string'||typeof cal.name!=='string'))throw malformed();
+  const known=details.known===true;
+  // Droits actuels de l'agent. Ils servent à cocher les cases, jamais à écrire : seul « Enregistrer » écrit.
+  const current=known?flow.currentRights?.(details.grants,calendars)??{}:{},kept=Object.keys(current).length>0;
   q('login').hidden=true;q('retry').hidden=true;q('consent').hidden=false;step(3);consentError('');
-  q('client').textContent=(details.client.client_name||details.client.name||'Cet agent')+' demande un accès';
+  q('client').textContent=(details.client.client_name||details.client.name||'Cet agent')+(known?' est déjà autorisé':' demande un accès');
+  q('approve').textContent=known?'Enregistrer ces accès':FIRST.approve;
+  q('deny').hidden=known;
+  // « ?. » : une ancienne page en cache n'a pas ces éléments ; la fermer garde les accès.
+  if(q('keep'))q('keep').hidden=!known||!kept;
+  if(q('doubt'))q('doubt').hidden=!known;
+  if(q('calendars-hint'))q('calendars-hint').textContent=known?'Cochez pour ajouter un calendrier, en lecture seule par défaut. Décochez pour le retirer : l’assistant n’y aura plus accès. Vos listes de courses et le reste de votre compte restent hors de cet accès.':FIRST.hint;
   q('target').textContent='Retour vers '+flow.redirectHost(details.redirect_uri)+'.';
   q('scopes').textContent='Informations d’identité transmises à l’agent : '+(details.scope||'aucune')+'.';
   q('calendars').replaceChildren();
   const preselected=flow.preselectedCalendar?.(calendars) ?? (calendars.length===1?calendars[0].id:null);
   for(const cal of calendars){
    const row=document.createElement('div');row.className='calendar';
-   const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.dataset.calendar=cal.id;check.checked=cal.id===preselected;
+   const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.dataset.calendar=cal.id;check.checked=kept?cal.id in current:cal.id===preselected;
    label.append(check,document.createTextNode(cal.name));row.append(label);
    // Lecture seule par défaut, écriture au choix ; un calendrier que l'utilisateur n'a qu'en lecture ne propose pas de choix.
    // La phrase sous le menu dit ce que l'assistant pourra faire avec le droit choisi.
@@ -154,7 +187,7 @@
     select.setAttribute('aria-describedby',effect.id);
     for(const right of rights)select.add(new Option(right.label,right.value));
     // Un ancien flow.js en cache plaçait l’écriture en tête de liste.
-    select.value='read';effect.textContent=rights.find(right=>right.value==='read').effect;
+    select.value=current[cal.id]??'read';effect.textContent=rights.find(right=>right.value===select.value).effect;
     select.addEventListener('change',()=>{effect.textContent=rights.find(right=>right.value===select.value).effect;});
     row.append(select);
    }else{
@@ -163,7 +196,9 @@
    row.append(effect);
    q('calendars').append(row);
   }
-  say(calendars.length?'Seuls les calendriers cochés seront accessibles.':'Créez d’abord un calendrier dans l’app, puis recommencez la connexion.');
+  if(!calendars.length)say('Créez d’abord un calendrier dans l’app, puis recommencez la connexion.');
+  else if(!known)say('Seuls les calendriers cochés seront accessibles.');
+  else say(kept?'Vos choix actuels sont cochés. Modifiez-les, ou gardez-les tels quels.':'Cet agent n’a plus accès à aucun calendrier. Choisissez ceux à partager.');
   watchDeadline();
   if(moveFocus)q('client').focus();
  }
@@ -195,6 +230,25 @@
   }
   await loadConsent(true);
  }
+ // Retour vers un agent déjà autorisé, demandé à Auth au clic seulement et gardé en mémoire : les droits s'écrivent
+ // ensuite, le départ vient en dernier. Une panne avant l'écriture laisse donc les accès tels quels.
+ // Faux : l'accord a été révoqué entre-temps. L'écran d'une première connexion s'affiche, rien n'est approuvé.
+ async function obtainReturn() {
+  if(details.back)return true;
+  let answer;
+  try{answer=await api(authorizationPath);}catch(e){throw e.kind==='authorization'?unchanged():e;}
+  if(answer?.redirect_url){
+   if(!flow.isAllowedRedirect(answer.redirect_url))throw new Error('Adresse de retour non prise en charge.');
+   details.back=answer.redirect_url;return true;
+  }
+  if(!answer?.client)throw malformed();
+  details=answer;
+  // Écran suivant illisible : « Réessayer », et non l'ancien écran, dont les boutons ne vaudraient plus.
+  try{await showConsent(true);}
+  catch(e){if(e.kind==='network'||e.kind==='unavailable'){unavailable(e.message,()=>loadConsent(true));return false;}throw e;}
+  return false;
+ }
+ function leave(message) {redirect(details.back);q('consent').hidden=true;step(0);say(message);}
  for(const id of ['email-form','verify'])q(id).addEventListener('submit',e=>e.preventDefault());
  q('send').addEventListener('click',()=>guarded(async()=>{sendError('');q('verify').hidden=true;q('code').value='';codeError('');step(1);say('Identifiez-vous avec l’adresse de votre compte Parcourses.');email=q('email').value.trim();if(!q('email').checkValidity()||!email)throw new Error('Saisissez une adresse e-mail valide.');await api('/auth/v1/otp',{email,create_user:false});q('verify').hidden=false;step(2);say('Si ce compte peut se connecter, un code a été envoyé.');q('code').focus();},sendError));
  // Seul l'échec de la vérification du code s'affiche sous le champ du code (sauf compte suspendu : écran dédié). Une
@@ -212,12 +266,20 @@
   consentError('');
   if(isExpired())throw new Error('Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent.');
   const calendars=Array.from(q('calendars').querySelectorAll('input:checked')).map(check=>({id:check.dataset.calendar,writable:check.closest('.calendar').querySelector('select')?.value==='write'}));
-  if(!calendars.length)throw new Error('Sélectionnez au moins un calendrier, ou refusez la demande.');
+  if(!calendars.length)throw new Error(details.known?'Sélectionnez au moins un calendrier.':'Sélectionnez au moins un calendrier, ou refusez la demande.');
+  if(details.known&&!await obtainReturn())return;
   await rpc('agent_grant',{client_id:details.client.client_id||details.client.id,calendars});
-  const result=await api('/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId)+'/consent',{action:'approve'});redirect(result.redirect_url);
+  if(details.known){leave('Accès enregistrés. Retour vers votre agent…');return;}
+  const result=await api(authorizationPath+'/consent',{action:'approve'});redirect(result.redirect_url);
   say('Accès autorisé. Retour vers votre agent…');
  },consentError));
- q('deny').addEventListener('click',()=>guarded(async()=>{consentError('');const result=await api('/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId)+'/consent',{action:'deny'});if(isExpired()){say('Demande refusée.');return;}redirect(result.redirect_url);},consentError));
+ // Garder : revient à l'agent sans rien écrire, même si des cases ont changé.
+ q('keep')?.addEventListener('click',()=>guarded(async()=>{
+  consentError('');
+  if(isExpired())throw new Error('Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent.');
+  if(await obtainReturn())leave('Accès inchangés. Retour vers votre agent…');
+ },consentError));
+ q('deny').addEventListener('click',()=>guarded(async()=>{consentError('');const result=await api(authorizationPath+'/consent',{action:'deny'});if(isExpired()){say('Demande refusée.');return;}redirect(result.redirect_url);},consentError));
  q('logout').addEventListener('click',()=>guarded(async()=>{
   flow.clearSession(store);clearInterval(timer);
   await api('/auth/v1/logout?scope=local',{}).catch(()=>{});

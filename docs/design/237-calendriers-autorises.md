@@ -1,6 +1,6 @@
 # #237 : modifier les calendriers autorisés en reconnectant l'agent
 
-> Proposition à valider (25 décembre 2026). Aucun code écrit, rien de changé en production.
+> Validée par l'utilisateur le 25 décembre 2026 (décisions au §9). Les §5 à §8 décrivent la réalisation, corrigée après une troisième relecture.
 > Maquette : `237-calendriers-autorises.html` (à ouvrir dans un navigateur). Contexte : #158, `158-lot2-approbation-app.md`.
 
 ## 1. Cause
@@ -74,17 +74,21 @@ Les apps ne changent pas.
 
 **Dans la page**, `consent()` commence par cette RPC :
 
-1. `null`, ou fonction absente (404, `PGRST202`) : le code actuel s'exécute. La première connexion gagne seulement cet appel de lecture.
+1. `null` : la page lit la demande dans Auth, comme avant. C'est la première connexion, avec un appel de lecture en plus.
 2. Agent déjà autorisé : écran avec présélection. Auth n'est pas encore appelé.
-3. **Enregistrer** : la page rappelle la RPC. Si elle rend `null`, rien n'est écrit et le code actuel prend la suite (première connexion, ou « Cette demande n'est plus valable »). Sinon, `agent_grant` (existant, remplace la sélection dans une transaction), puis lecture de la demande dans Auth, qui rend `redirect_url`.
-4. **Garder** : lecture dans Auth seulement, puis départ.
-5. Si Auth rend un accord à donner au lieu de `redirect_url` (révocation à cet instant précis), la page affiche l'écran de première connexion. Elle n'approuve jamais à la place de la personne.
+3. **Enregistrer** : la page lit la demande dans Auth et garde `redirect_url` en mémoire, écrit les droits (`agent_grant` existant, qui remplace la sélection dans une transaction), puis part vers l'agent.
+4. **Garder** : même lecture, puis départ, sans écriture.
+5. Si Auth rend un accord à donner au lieu de `redirect_url` (accord révoqué entre-temps), la page affiche l'écran de première connexion. Rien n'est écrit ni approuvé.
+
+Les droits s'écrivent après la réponse d'Auth, et non avant : une demande expirée ou un agent révoqué n'en reçoit donc aucun.
+
+**Aucun retour sans choix.** Un `redirect_url` rendu sans clic n'est jamais suivi. La page dit : « Vos accès n'ont pas changé. Relancez la connexion depuis votre agent. »
 
 **Pannes :**
 
-- Avant le clic, réseau, 5xx ou autre erreur de la RPC : écran « Réessayer » existant.
-- Après le clic, « Réessayer » reprend à la lecture dans Auth, sans réécrire les droits.
-- Auth peut avoir approuvé la demande sans que la réponse arrive ; une seconde lecture est alors refusée. Le message dit ce qui est fait : « Vos accès sont enregistrés, mais le retour vers l'agent n'a pas abouti. Relancez la connexion depuis votre agent. » Après « Garder » : « Vos accès n'ont pas changé. Relancez la connexion depuis votre agent. »
+- RPC en échec ou absente : écran « Réessayer ». Pas de repli sur Auth, qui renverrait l'agent sans montrer le choix.
+- Auth ou écriture des droits en échec après le clic : message sous le bouton, cases conservées. Un nouveau clic reprend sans redemander le retour déjà obtenu.
+- Demande expirée, ou approuvée sans que la réponse arrive : même message que ci-dessus. Il est exact, car rien n'a été écrit.
 
 **Délai `127.0.0.1` :** compte à rebours actuel, avec le `redirect_uri` de la RPC. À l'expiration, les deux boutons sont désactivés.
 
@@ -106,11 +110,12 @@ Les apps ne changent pas.
 | Partage retiré pendant l'affichage | Enregistrer est refusé en bloc : message existant sous le bouton, droits intacts. Recharger la page met la liste à jour |
 | Aucun calendrier coché | « Sélectionnez au moins un calendrier. » Tout retirer reste une révocation, dans l'app |
 | Fermeture de la page, ou demande expirée avant le clic | Aucun droit écrit. L'accès existant et ses jetons restent valables |
-| Droits enregistrés, puis panne d'Auth | La nouvelle sélection s'applique, l'agent garde sa connexion. « Réessayer », ou message du §5 |
+| Panne avant l'écriture des droits | Accès inchangés, sélection gardée à l'écran, nouveau clic possible |
+| Droits enregistrés, réponse perdue | Nouveau clic : la même sélection est réécrite, puis départ |
 | Agent révoqué dans l'app pendant l'affichage | Aucun des deux boutons ne recrée l'accès : écran de première connexion |
 | Agent qui demande de nouvelles informations d'identité | Écran de première connexion, sans présélection : c'est un nouvel accord |
 | Rechargement avant le clic | Même écran, relu |
-| Rechargement pendant le retour | La demande est déjà traitée : écran « Cette demande n'est plus valable ». Les droits enregistrés restent |
+| Rechargement après le clic | La demande est déjà traitée : écran « Cette demande n'est plus valable ». Les droits enregistrés restent |
 | Changement de compte | Possible pour un agent déjà autorisé : la demande n'est liée à un compte qu'au clic. À la première connexion, comme aujourd'hui, il faut relancer depuis l'agent |
 | Deux onglets | Même demande : le premier clic la termine, le second n'écrit rien. Demandes différentes : le dernier enregistrement l'emporte |
 | Plusieurs agents | Droits par compte **et** par client OAuth : modifier ChatGPT ne touche pas Claude |
@@ -132,16 +137,22 @@ L'effet est immédiat : `menus.access` relit les droits à chaque appel. `calend
 
 ## 8. Compatibilité, découpage et tests
 
-**Compatibilité.** Les connexions en service continuent sans action : ni jeton, ni accord, ni droit n'est migré. Page et base se mettent en ligne dans n'importe quel ordre ; tant que l'une manque, le comportement reste celui d'aujourd'hui. Retour en arrière : republier l'ancienne page et retirer la phrase MCP. La RPC dépend des tables internes d'Auth, comme `oauth_pairing_service` : un test SQL signale un changement de colonnes dans la version locale d'Auth.
+**Compatibilité.** Les connexions en service continuent sans action : ni jeton, ni accord, ni droit n'est migré. **La migration passe avant la page** : sans la RPC, la nouvelle page affiche « Réessayer » à toute connexion web. L'ancienne page fonctionne avec la nouvelle base. Retour en arrière : republier l'ancienne page et retirer la phrase MCP ; la RPC peut rester, elle ne fait que lire. La RPC dépend des tables internes d'Auth, comme `oauth_pairing_service` : un test SQL signale un changement de colonnes dans la version locale d'Auth.
 
-**Une seule PR**, en trois commits : migration et tests SQL ; page et tests ; consigne MCP et `docs/weekly-menus.md`. Mise en ligne : migration, site, puis `menus-mcp` (la phrase n'est vraie qu'une fois la page en ligne), chacun avec accord explicite.
+**Une seule PR. La fusionner publie le site** (`pages.yml`). Ordre, chaque étape avec accord explicite :
+
+1. appliquer la migration `20261225100001_oauth_request_review.sql` depuis la branche ;
+2. vérifier que la RPC répond ;
+3. fusionner, ce qui publie la page ;
+4. déployer `menus-mcp`, dont la phrase n'est vraie qu'une fois la page en ligne.
 
 **Tests automatiques**
 
 - SQL : privilèges, agent autorisé, non autorisé, révoqué, portées non couvertes, demande expirée, déjà traitée ou déjà liée, jeton d'agent refusé. La lecture laisse la demande en attente et sans compte.
 - Bout en bout local : A autorisé, reconnexion, ajout de B, retrait de A ; `calendars_list` de l'agent suit, avec le jeton **déjà émis**. Reconnexion abandonnée : droits identiques, renouvellement par `refresh_token` accepté.
-- Page (`oauth_flow_test.ts`) : présélection lecture et écriture, rôle réduit, « Garder » après modification des cases (aucun `agent_grant`), « Garder » après révocation, aucun calendrier, droit retiré, clic après expiration ou révocation (aucun `agent_grant`), réponse d'Auth perdue après chaque bouton, délai `127.0.0.1` dépassé, RPC absente, en 400 et en 5xx, double clic, changement de compte. Les tests actuels de première connexion passent sans modification de leurs attentes.
-- Accessibilité : focus, annonces, 320 px, clair et sombre.
+- Page (`oauth_flow_test.ts`) : présélection, rôle réduit, « Garder » après modification des cases, révocation pendant l'affichage, aucun calendrier, demande expirée, réponse perdue, écriture refusée, délai `127.0.0.1`, RPC en échec, double clic, changement de compte.
+- Vrai navigateur (`oauth_reconnect_browser_test.ts`) : page publiée et sa règle CSP ; abandon sans effet, « Garder », puis ajout et retrait avec l'ordre Auth, droits, agent ; aucun débordement à 320, 390 et 1024 px, clair et sombre.
+- Accessibilité : focus sur le titre, annonces existantes.
 
 **Recette avec ChatGPT** (après mise en ligne)
 
@@ -154,13 +165,13 @@ L'effet est immédiat : `menus.access` relit les droits à chaque appel. `calend
 
 Même essai avec Claude. Si l'étape 1 n'ouvre pas la page, passer à l'option E.
 
-## 9. Décisions produit
+## 9. Décisions produit, validées
 
-- **D1. Montrer le sélecteur à chaque connexion.** Recommandé : oui. En contrepartie, un appui de plus quand un agent a perdu sa session.
-- **D2. Tout retirer depuis le web.** Recommandé : non. Il faut garder au moins un calendrier ; la révocation reste dans l'app.
-- **D3. Page web de gestion des accès (option E).** Recommandé : pas maintenant, seulement si la recette montre que ChatGPT n'ouvre pas la page.
+- **D1. Montrer le sélecteur à chaque connexion.** Oui. En contrepartie, un appui de plus quand un agent a perdu sa session.
+- **D2. Tout retirer depuis le web.** Non. Il faut garder au moins un calendrier ; la révocation reste dans l'app.
+- **D3. Page web de gestion des accès (option E).** Pas maintenant, seulement si la recette montre que ChatGPT n'ouvre pas la page.
 
-La réalisation modifie `site/oauth/` : elle attend un accord explicite.
+La fusion (elle publie `site/`) et la mise en production attendent un accord explicite.
 
 [auth]: https://github.com/supabase/auth/blob/513f51435e080d9c41b2844ff1ed007a2b198192/internal/api/oauthserver/authorize.go
 [issue]: https://github.com/supabase/auth/issues/2931
