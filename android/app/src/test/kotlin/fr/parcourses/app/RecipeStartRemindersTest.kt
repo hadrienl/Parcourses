@@ -98,7 +98,11 @@ class RecipeStartRemindersTest {
     ) = runBlocking { RecipeStartReminders.update(context, account, entries.toList(), now, zone) }
 
     private fun waiting(tag: String = RecipeStartReminders.TAG) =
-        WorkManager.getInstance(context).getWorkInfosByTag(tag).get().filter { it.state == WorkInfo.State.ENQUEUED }
+        WorkManager
+            .getInstance(context)
+            .getWorkInfosByTag(tag)
+            .get()
+            .filter { it.state == WorkInfo.State.ENQUEUED }
 
     private fun reminder(id: String) = waiting("recipe-start-$id").singleOrNull()
 
@@ -182,6 +186,7 @@ class RecipeStartRemindersTest {
     @Test
     fun theScreenKnowsWhichRemindersAreInPlace() {
         update(dish(beef))
+
         fun inPlace(owner: String = account) =
             RecipeStartReminders.areScheduled(owner, listOf(dish(beef)), morning, ZoneOffset.UTC)
         assertTrue(inPlace())
@@ -189,6 +194,28 @@ class RecipeStartRemindersTest {
         update(dish(dough))
         assertFalse(inPlace())
     }
+
+    /** Rappels remplacés par la relecture en arrière-plan (#230) : reposés, même si le calendrier n'a pas changé ici. */
+    @Test
+    fun remindersReplacedInTheBackgroundAreScheduledAgain() =
+        runBlocking {
+            var inPlace = true
+            val scheduled = mutableListOf<List<RecipeStart.Entry>>()
+            val state =
+                MenusState(
+                    gateway,
+                    preferences,
+                    {},
+                    scheduleReminders = { scheduled += it },
+                    remindersInPlace = { inPlace },
+                )
+            state.reload()
+            state.reload()
+            assertEquals(1, scheduled.size)
+            inPlace = false
+            state.reload()
+            assertEquals(2, scheduled.size)
+        }
 
     @Test
     fun signingOutRemovesThemAll() {

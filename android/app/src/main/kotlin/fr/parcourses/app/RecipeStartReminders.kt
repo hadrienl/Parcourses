@@ -39,6 +39,7 @@ import kotlin.time.Duration.Companion.seconds
  * devenus inutiles sont annulés, puis ceux de [RecipeStart.startReminders] posés. Sans autorisation, le rappel est
  * programmé mais rien ne s'affiche.
  */
+@Suppress("TooManyFunctions")
 internal object RecipeStartReminders {
     const val TAG = "recipe-start"
     const val CHANNEL_ID = "recipe_start"
@@ -87,7 +88,7 @@ internal object RecipeStartReminders {
         queue.launch { replace(context, accountId, entries, LocalDateTime.now(), ZoneId.systemDefault()) }
     }
 
-    /** Met les rappels à jour et attend la fin. [isCurrent] est vérifié juste avant : faux, rien ne change (rend faux). */
+    /** Met les rappels à jour et attend la fin. [isCurrent] est vérifié juste avant ; faux : rien ne change. */
     suspend fun update(
         context: Context,
         accountId: String,
@@ -267,7 +268,7 @@ internal object RecipeStartReminders {
         id: String,
         title: String,
         body: String,
-        destination: RecipeDestination?,
+        destination: RecipeDestination? = null,
     ) {
         if (!permitted(context)) return
         val manager = context.getSystemService(NotificationManager::class.java)

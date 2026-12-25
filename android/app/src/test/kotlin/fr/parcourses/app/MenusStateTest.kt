@@ -186,28 +186,6 @@ class MenusStateTest {
             assertEquals(1, scheduled.size)
         }
 
-    /** Rappels remplacés par la relecture en arrière-plan (#230) : reposés, même si le calendrier n'a pas changé ici. */
-    @Test
-    fun remindersReplacedInTheBackgroundAreScheduledAgain() =
-        runBlocking {
-            var inPlace = true
-            val scheduled = mutableListOf<List<RecipeStart.Entry>>()
-            val state =
-                MenusState(
-                    gateway,
-                    preferences(),
-                    {},
-                    scheduleReminders = { scheduled += it },
-                    remindersInPlace = { inPlace },
-                )
-            state.reload()
-            state.reload()
-            assertEquals(1, scheduled.size)
-            inPlace = false
-            state.reload()
-            assertEquals(2, scheduled.size)
-        }
-
     /**
      * Démarrage à froid hors ligne : la première lecture est annulée pendant la préparation des photos (l'adresse du
      * compte arrive), la suivante échoue faute de réseau. Les plats du cache restent affichés, avec leurs photos.

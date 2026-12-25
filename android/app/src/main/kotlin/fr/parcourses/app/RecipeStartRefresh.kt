@@ -18,7 +18,7 @@ import java.time.ZonedDateTime
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Rappels « à lancer la veille » tenus à jour sans écran (#230) : au premier plan et à la connexion, toutes les 3 h, et à
+ * Rappels « à lancer la veille » tenus à jour sans écran (#230) : au premier plan, à la connexion, toutes les 3 h, et à
  * [EVENING], juste avant l'heure des rappels. WorkManager garde ces travaux après un redémarrage du téléphone.
  */
 internal object RecipeStartRefresh {
@@ -81,7 +81,16 @@ internal object RecipeStartRefresh {
         now: ZonedDateTime = ZonedDateTime.now(),
     ) {
         val today = now.with(EVENING)
-        val next = if (today.isAfter(now)) today else now.toLocalDate().plusDays(1).atTime(EVENING).atZone(now.zone)
+        val next =
+            if (today.isAfter(now)) {
+                today
+            } else {
+                now
+                    .toLocalDate()
+                    .plusDays(1)
+                    .atTime(EVENING)
+                    .atZone(now.zone)
+            }
         WorkManager.getInstance(context).enqueueUniqueWork(
             eveningName(next),
             ExistingWorkPolicy.KEEP,
@@ -116,9 +125,13 @@ internal object RecipeStartRefresh {
                 if (updated) Outcome.Updated else Outcome.Closed
             }
 
-            is RecipeStartReading.NoAnswer -> Outcome.NoAnswer
+            is RecipeStartReading.NoAnswer -> {
+                Outcome.NoAnswer
+            }
 
-            RecipeStartReading.Closed -> Outcome.Closed
+            RecipeStartReading.Closed -> {
+                Outcome.Closed
+            }
         }
     }
 
@@ -143,9 +156,11 @@ class RecipeStartRefreshWorker(
     override suspend fun doWork(): Result {
         val menus = (applicationContext as? ParcoursesApp)?.container?.startMenus ?: return Result.success()
         val outcome = RecipeStartRefresh.run(applicationContext, menus)
-        if (RecipeStartRefresh.shouldRetry(outcome, runAttemptCount)) return Result.retry()
+        val retries = RecipeStartRefresh.shouldRetry(outcome, runAttemptCount)
         // Compte quitté : la chaîne du soir s'arrête, la connexion suivante la relance.
-        if (outcome != RecipeStartRefresh.Outcome.Closed) RecipeStartRefresh.scheduleEvening(applicationContext)
-        return Result.success()
+        if (!retries && outcome != RecipeStartRefresh.Outcome.Closed) {
+            RecipeStartRefresh.scheduleEvening(applicationContext)
+        }
+        return if (retries) Result.retry() else Result.success()
     }
 }
