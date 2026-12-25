@@ -544,9 +544,9 @@ private let tom = UITestSharingGateway.tom
 
   /// Invitation à un calendrier : signalée, elle reste ; son expéditeur bloqué, elle part.
   @Test func reportingThenBlockingFromACalendarInvitation() async throws {
-    let gateway = UITestSharingGateway(scenario: .owner, reportError: nil, menusSharing: "invitation")
+    let gateway = UITestSharingGateway(scenario: .viewer, reportError: nil, menusSharing: "invitation")
     let model = try await menus(gateway)
-    let center = center(gateway, me: hadrien)
+    let center = center(gateway, me: tom)
     let invitation = try #require(model.snapshot.invitations.first)
     #expect(invitation.ownerId == hadrien && invitation.ownerName == "Hadrien")
     let person = ModerationRequest.Person(userId: nil, name: "Hadrien")
@@ -576,11 +576,11 @@ private let tom = UITestSharingGateway.tom
 
   /// Refus : rien ne change. Contenu disparu : il quitte l'écran et le cache aussitôt, même si la relecture échoue.
   @Test func refusalsKeepTheInvitation() async throws {
-    let gateway = UITestSharingGateway(scenario: .owner, reportError: "report_limit", menusSharing: "invitation")
+    let gateway = UITestSharingGateway(scenario: .viewer, reportError: "report_limit", menusSharing: "invitation")
     let model = try await menus(gateway)
     let invitation = try #require(model.snapshot.invitations.first)
     let request = ModerationRequest.report(.invitation, targetId: invitation.id, subject: nil)
-    let reply = await model.moderate(request, .report, center: center(gateway, me: hadrien))
+    let reply = await model.moderate(request, .report, center: center(gateway, me: tom))
     #expect(reply == MenusModel.ModerationReply(message: ModerationTexts.reportLimitError))
     #expect(model.snapshot.invitations.count == 1)
   }
