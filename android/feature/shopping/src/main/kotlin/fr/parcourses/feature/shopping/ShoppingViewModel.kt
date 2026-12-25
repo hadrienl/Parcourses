@@ -639,7 +639,10 @@ class ShoppingViewModel(
     suspend fun categoryOf(
         target: ItemEditTarget,
         label: String,
-    ): String = categoryOfLabel(label, target.label, target.categoryId, analyzer::analyzeLabel) { resolving(it) }
+    ): String =
+        withContext(computation) {
+            categoryOfLabel(label, target.label, target.categoryId, analyzer::analyzeLabel) { resolving(it) }
+        }
 
     /** Libellés que la dictée ne coupe jamais sur « et » (#166, §6.1) : ceux de la liste, puis l'historique. */
     suspend fun knownLabels(): List<String> =
@@ -785,8 +788,8 @@ class ShoppingViewModel(
 
     /**
      * « Enregistrer » du panneau : libellé, quantité et rayon (#186), reclassement compris. La liste se met à
-     * jour et se retrie
-     * (le rayon peut changer) comme après une modification venue de la synchro. Le panneau se range de lui-même.
+     * jour et se retrie (le rayon peut changer) comme après une modification venue de la synchro. Le panneau se range
+     * de lui-même.
      */
     fun saveItem(
         label: String,

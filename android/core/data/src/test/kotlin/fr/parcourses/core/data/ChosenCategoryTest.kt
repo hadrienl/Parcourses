@@ -267,6 +267,17 @@ class ChosenCategoryTest : DataTest() {
             assertTrue(db.outbox().all().isEmpty())
         }
 
+    /** Entrée d'avant la version 2 : seules les colonnes d'alors partent, le rayon choisi ailleurs n'est pas effacé. */
+    @Test
+    fun anOldEntryNeverSendsTheChoice() =
+        runBlocking {
+            val item = add(list(), "goupillon")
+            val pending = queued(item.id)
+            db.outbox().replacePending(id(), OutboxKind.UpsertItem, item.id, pending.payload, now)
+            SyncEngine(gateway, db, cursors, classify, dependencies).drain()
+            assertEquals(ListItemFields.LEGACY, gateway.patches.single().columns)
+        }
+
     /** Choix changé par un autre membre, libellé inchangé : l'article change de rayon. */
     @Test
     fun aChoiceChangedElsewhereMovesTheItem() =

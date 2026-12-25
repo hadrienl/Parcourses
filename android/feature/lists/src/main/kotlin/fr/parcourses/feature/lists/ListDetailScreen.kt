@@ -1,5 +1,6 @@
 package fr.parcourses.feature.lists
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -146,7 +147,11 @@ fun ListDetailRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Écran quitté (courses, partage, retour) : la pastille « Ranger… » ne l'attend pas.
-    DisposableEffect(viewModel) { onDispose { viewModel.dismissAisleOffer() } }
+    // Une rotation, elle, la garde.
+    val activity = LocalActivity.current
+    DisposableEffect(viewModel, activity) {
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.dismissAisleOffer() }
+    }
     ListDetailScreen(
         state = state,
         input = viewModel.input,
@@ -185,6 +190,7 @@ fun ListDetailRoute(
                     onRow = viewModel::openAislePicker,
                     onPick = viewModel::chooseAisle,
                     onClose = viewModel::closeAislePicker,
+                    onAnnounced = viewModel::aisleAnnounced,
                 )
             },
     )

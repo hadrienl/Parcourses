@@ -1,6 +1,8 @@
 package fr.parcourses.core.designsystem
 
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,6 +55,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,7 +77,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * Panneau de l'article (#110), à mi-hauteur : libellé modifiable, − / + sur le nombre, champ libre de quantité,
+ * Panneau de l'article (#110) : libellé modifiable, − / + sur le nombre, champ libre de quantité,
  * raccourcis g / kg / l, « Effacer la quantité » et rayon (#186). Partagé par l'écran Liste, le mode courses et la
  * dictée.
  *
@@ -107,6 +114,9 @@ private fun ItemEditSheetContent(
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var automatic by rememberSaveable { mutableStateOf(target.categoryId) }
     var choosesAisle by rememberSaveable { mutableStateOf(false) }
+    // Au retour des rayons : même défilement, et TalkBack sur la ligne « Rayon ».
+    val scroll = rememberScrollState()
+    var returnsFromAisles by remember { mutableStateOf(false) }
     val currentCategoryOf by rememberUpdatedState(categoryOf)
     LaunchedEffect(label) {
         snapshotFlow { label.text.toString() }.collectLatest { automatic = currentCategoryOf(it) }
@@ -130,15 +140,21 @@ private fun ItemEditSheetContent(
                     selected = picked ?: automatic,
                     onPick = {
                         picked = it
+                        returnsFromAisles = true
                         choosesAisle = false
                     },
-                    onBack = { choosesAisle = false },
+                    onBack = {
+                        returnsFromAisles = true
+                        choosesAisle = false
+                    },
                 )
             } else {
                 ItemStep(
                     label = label,
                     quantity = quantity,
                     categoryId = picked ?: automatic,
+                    scroll = scroll,
+                    focusesAisle = returnsFromAisles,
                     onChooseAisle = { choosesAisle = true },
                     onCancel = { close() },
                     onSave = {
@@ -158,13 +174,15 @@ private fun ItemStep(
     label: TextFieldState,
     quantity: TextFieldState,
     categoryId: String,
+    scroll: ScrollState,
+    focusesAisle: Boolean,
     onChooseAisle: () -> Unit,
     onCancel: () -> Unit,
     onSave: () -> Unit,
 ) {
     Column(
         Modifier
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(horizontal = TicketDimens.spaceM)
             .padding(bottom = TicketDimens.spaceL),
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
@@ -183,7 +201,7 @@ private fun ItemStep(
             enabled = quantity.text.isNotEmpty(),
             modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_ITEM_EDIT_CLEAR),
         ) { Text(stringResource(R.string.item_edit_clear), fontFamily = FontFamily.Default) }
-        AisleField(categoryId, onChooseAisle)
+        AisleField(categoryId, focusesAisle, onChooseAisle)
         SheetButtons(canSave = label.text.isNotBlank(), onCancel = onCancel, onSave = onSave)
     }
 }
@@ -225,8 +243,18 @@ private fun AisleStep(
 @Composable
 private fun AisleField(
     categoryId: String,
+    takesFocus: Boolean,
     onClick: () -> Unit,
 ) {
+    // Avec TalkBack seulement : au doigt, la ligne resterait surlignée pour rien.
+    val context = LocalContext.current
+    val exploring =
+        remember(context) {
+            context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled ==
+                true
+        }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (takesFocus && exploring) runCatching { focus.requestFocus() } }
     val colors = Ticket.colors
     val shape = MaterialTheme.shapes.extraSmall
     Row(
@@ -234,6 +262,9 @@ private fun AisleField(
             .fillMaxWidth()
             .clip(shape)
             .border(1.dp, colors.inkMuted, shape)
+            .focusRequester(focus)
+            // Un bouton refuse le focus au toucher ; TalkBack en a besoin.
+            .focusProperties { if (exploring) canFocus = true }
             .clickable(
                 onClickLabel = stringResource(R.string.item_edit_aisle_action),
                 role = Role.Button,

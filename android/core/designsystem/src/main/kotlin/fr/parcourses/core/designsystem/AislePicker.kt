@@ -18,7 +18,11 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -98,6 +102,7 @@ fun AisleSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = isLargeText())
     val scope = rememberCoroutineScope()
+    var isPicked by remember(target.id) { mutableStateOf(false) }
     MarketModal {
         ModalBottomSheet(
             onDismissRequest = onDismiss,
@@ -119,8 +124,12 @@ fun AisleSheet(
                 label = target.label,
                 selected = target.categoryId,
                 onPick = { categoryId ->
-                    // La feuille se range avant que le choix ne la retire : l'animation n'est pas coupée.
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { onPick(categoryId) }
+                    // La feuille se range avant que le choix ne la retire : l'animation n'est pas coupée. Un second
+                    // rayon touché pendant ce temps ne compte pas.
+                    if (!isPicked) {
+                        isPicked = true
+                        scope.launch { sheetState.hide() }.invokeOnCompletion { onPick(categoryId) }
+                    }
                 },
             )
         }

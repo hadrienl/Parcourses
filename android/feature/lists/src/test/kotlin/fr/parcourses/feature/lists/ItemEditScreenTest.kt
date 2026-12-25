@@ -1,5 +1,7 @@
 package fr.parcourses.feature.lists
 
+import android.content.Context
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -7,7 +9,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -23,8 +28,10 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.designsystem.AisleOption
+import fr.parcourses.core.designsystem.AisleTarget
 import fr.parcourses.core.designsystem.ItemEditSheet
 import fr.parcourses.core.designsystem.ItemEditTarget
 import fr.parcourses.core.designsystem.ParcoursesTheme
@@ -44,6 +51,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 
 // Écran Liste (#110) : appui long, panneau de l'article, astuce.
@@ -349,6 +357,57 @@ class ItemEditScreenTest : ListsTest() {
         rule.waitForIdle()
         assertEquals(listOf("pommes" to ""), saved)
         assertEquals(listOf<String?>("frozen"), aisles)
+    }
+
+    /** Retour des rayons : le panneau garde son brouillon, et TalkBack revient sur la ligne « Rayon ». */
+    @Test
+    fun backFromTheAislesReturnsToTheAisleRow() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        shadowOf(context.getSystemService(AccessibilityManager::class.java)).setTouchExplorationEnabled(true)
+        showSheet(ItemEditTarget("1", "lait", "1", "dairy"))
+        val aisle = rule.onNodeWithTag(TAG_ITEM_EDIT_AISLE)
+        aisle.performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Revenir à l'article").performClick()
+        aisle.assertIsDisplayed().assertIsFocused().assertTextContains(AisleOption.label("dairy"))
+        assertEquals(0, closed)
+    }
+
+    /** Pastille « Ranger… » : elle ouvre les rayons, et un second rayon touché pendant la fermeture ne compte pas. */
+    @Test
+    fun theOfferOpensTheAislesAndTakesOneChoice() {
+        val offer = AisleTarget("1", "lait", "other")
+        val picks = mutableListOf<String>()
+        var choosing by mutableStateOf(false)
+        rule.setContent {
+            ParcoursesTheme {
+                ListDetailScreen(
+                    ListDetailUiState(
+                        sections = sections,
+                        isLoaded = true,
+                        aisleOffer = offer,
+                        choosingAisle = offer.takeIf { choosing },
+                    ),
+                    TextFieldState(),
+                    {},
+                    {},
+                    {},
+                    {},
+                    {},
+                    {},
+                    aisleChoice = AisleChoice(onOffer = { choosing = true }, onPick = { picks += it }),
+                )
+            }
+        }
+        rule.onNodeWithTag(TAG_AISLE_OFFER).assertContentDescriptionEquals("Choisir le rayon : lait").performClick()
+        // Feuille ouverte en entier, puis horloge figée : les deux appuis tombent pendant sa fermeture.
+        rule.waitForIdle()
+        rule.onNodeWithTag("$TAG_AISLE_OPTION-produce").assertIsDisplayed()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("$TAG_AISLE_OPTION-produce").performClick()
+        rule.onNodeWithTag("$TAG_AISLE_OPTION-bakery").performClick()
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertEquals(listOf("produce"), picks)
     }
 
     @Test

@@ -45,13 +45,15 @@ import kotlinx.coroutines.delay
 
 /**
  * Choix du rayon d'un article (#186) : [onOffer] ouvre la feuille depuis la pastille, [onRow] depuis l'action TalkBack
- * d'une ligne ; [onPick] range l'article, [onClose] referme sans rien écrire.
+ * d'une ligne ; [onPick] range l'article, [onClose] referme sans rien écrire ; [onAnnounced], rangement
+ * annoncé à TalkBack.
  */
 class AisleChoice(
     val onOffer: () -> Unit = {},
     val onRow: (ItemRow) -> Unit = {},
     val onPick: (categoryId: String) -> Unit = {},
     val onClose: () -> Unit = {},
+    val onAnnounced: () -> Unit = {},
 )
 
 /** Feuilles de l'écran Liste : dictée, panneau de l'article et choix du rayon. */
@@ -77,29 +79,19 @@ internal fun DetailSheets(
             categoryOf = { itemEditing.categoryOf(target, it) },
         )
     }
-    AisleChoiceSheet(state.choosingAisle, aisleChoice)
+    state.choosingAisle?.let { AisleSheet(it, onPick = aisleChoice.onPick, onDismiss = aisleChoice.onClose) }
+    AisleAnnouncement(state.filedAisle, aisleChoice.onAnnounced)
 }
 
-/** Feuille « Choisir un rayon » (#186) ; le choix est annoncé une fois la feuille partie : « X, rayon Y ». */
+/** Article rangé (#186), une fois l'écriture faite : « X, rayon Y ». */
 @Composable
-private fun AisleChoiceSheet(
-    target: AisleTarget?,
-    actions: AisleChoice,
+private fun AisleAnnouncement(
+    filed: AisleTarget?,
+    onAnnounced: () -> Unit,
 ) {
-    var filed by remember { mutableStateOf<AisleTarget?>(null) }
     val announcer = rememberAnnouncer()
     val announcement =
         filed?.let { stringResource(R.string.detail_aisle_filed, it.label, AisleOption.label(it.categoryId)) }
-    target?.let {
-        AisleSheet(
-            it,
-            onPick = { categoryId ->
-                actions.onPick(categoryId)
-                filed = it.copy(categoryId = categoryId)
-            },
-            onDismiss = actions.onClose,
-        )
-    }
     // Région polie, seule voie d'annonce à partir de l'API 36 ; vide, TalkBack ne s'y arrête pas.
     if (announcer == null) {
         Box(
@@ -113,7 +105,7 @@ private fun AisleChoiceSheet(
         if (announcement == null) return@LaunchedEffect
         announcer?.invoke(announcement)
         delay(ANNOUNCEMENT_MS)
-        filed = null
+        onAnnounced()
     }
 }
 

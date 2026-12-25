@@ -141,7 +141,7 @@ class MigrationTest {
             }
         }
 
-    /** #186 : la version 4 ajoute le rayon choisi d'un article, vide ; l'article et la file restent intacts. */
+    /** #186 : la version 4 ajoute le rayon choisi d'un article, vide ; l'article reste intact. */
     @Test
     fun version3MigratesToVersion4WithoutAnyChoice() =
         runBlocking {

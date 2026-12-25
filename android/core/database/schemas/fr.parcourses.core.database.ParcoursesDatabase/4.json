@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "2255d6de8eb66eda59fc309125cf3f40",
+    "identityHash": "193fe9886214f7f1016c8e36919d4d86",
     "entities": [
       {
         "tableName": "lists",
@@ -191,6 +191,15 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_list_items_categoryId` ON `${TABLE_NAME}` (`categoryId`)"
+          },
+          {
+            "name": "index_list_items_normalizedName",
+            "unique": false,
+            "columnNames": [
+              "normalizedName"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_list_items_normalizedName` ON `${TABLE_NAME}` (`normalizedName`)"
           }
         ]
       },
@@ -482,6 +491,15 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_products_categoryId` ON `${TABLE_NAME}` (`categoryId`)"
+          },
+          {
+            "name": "index_products_normalizedName",
+            "unique": false,
+            "columnNames": [
+              "normalizedName"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_products_normalizedName` ON `${TABLE_NAME}` (`normalizedName`)"
           }
         ]
       },
@@ -721,7 +739,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2255d6de8eb66eda59fc309125cf3f40')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '193fe9886214f7f1016c8e36919d4d86')"
     ]
   }
 }

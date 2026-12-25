@@ -27,9 +27,10 @@ import fr.parcourses.feature.shopping.recipes.RowMenuItem
 // Menu d'appui long d'une ligne du mode courses et actions TalkBack de ses recettes (#110, #181).
 
 /**
- * Menu de l'appui long d'une ligne, en tête de la ligne : « Pas trouvé », « Quantité » sur une ligne à prendre, puis,
- * après un séparateur, les recettes de l'article (#181) : une entrée par recette (quantité et jour en sous-titre),
- * une entrée « Recettes (n) » au-delà de trois, ou l'entrée inactive « Recettes indisponibles » hors connexion.
+ * Menu de l'appui long d'une ligne, en tête de la ligne : « Pas trouvé », « Quantité et rayon » sur une ligne à
+ * prendre, puis, après un séparateur, les recettes de l'article (#181) : une entrée par recette (quantité et jour en
+ * sous-titre), une entrée « Recettes (n) » au-delà de trois, ou l'entrée inactive « Recettes indisponibles » hors
+ * connexion.
  */
 @Composable
 internal fun RowMenuPopup(

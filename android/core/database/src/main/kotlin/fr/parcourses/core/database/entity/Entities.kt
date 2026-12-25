@@ -55,7 +55,7 @@ data class ListParticipantEntity(
 /** Article d'une liste (`list_items`). `categoryId`, `notFoundAt` et `position` restent locaux. */
 @Entity(
     tableName = "list_items",
-    indices = [Index("listId"), Index("updatedAt"), Index("categoryId")],
+    indices = [Index("listId"), Index("updatedAt"), Index("categoryId"), Index("normalizedName")],
 )
 data class ListItemEntity(
     @PrimaryKey val id: String,
@@ -163,7 +163,7 @@ class GraphSnapshotEntity(
 }
 
 /** Produit du catalogue en cache (`products`). */
-@Entity(tableName = "products", indices = [Index("categoryId")])
+@Entity(tableName = "products", indices = [Index("categoryId"), Index("normalizedName")])
 data class ProductEntity(
     @PrimaryKey val id: String,
     val name: String,

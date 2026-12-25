@@ -39,6 +39,16 @@ class ChosenCategoryViewModelTest : ListsTest() {
         val filed = model.uiState.await { state -> state.sections.any { it.categoryId == "baby" } }
         assertNull(filed.aisleOffer)
         assertNull(filed.choosingAisle)
+        // Annoncé une fois écrit, et une seule fois.
+        assertEquals(
+            "baby",
+            model.uiState
+                .await { it.filedAisle != null }
+                .filedAisle
+                ?.categoryId,
+        )
+        model.aisleAnnounced()
+        model.uiState.await { it.filedAisle == null }
 
         // Le mot est connu : plus de pastille.
         model.enter("goupillon")
@@ -77,6 +87,18 @@ class ChosenCategoryViewModelTest : ListsTest() {
                 .last(),
         )
         model.uiState.await { it.aisleOffer == null }
+    }
+
+    /** Pastille du dernier ajout seulement : ni celle d'un ajout dépassé, ni après avoir quitté l'écran. */
+    @Test
+    fun aLateWriteDoesNotBringTheOfferBack() {
+        val model = openModel()
+        model.enter("goupillon")
+        model.enter("lait")
+        assertNull(model.uiState.await { it.rows().size == 2 }.aisleOffer)
+        model.enter("terreau")
+        model.dismissAisleOffer()
+        assertNull(model.uiState.await { it.rows().size == 3 }.aisleOffer)
     }
 
     /** « Autres » choisi exprès est un choix : on ne le redemande pas. */
