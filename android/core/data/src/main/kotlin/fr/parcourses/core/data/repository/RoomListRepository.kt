@@ -185,6 +185,7 @@ class RoomListRepository(
         onEnqueue()
     }
 
+    @Suppress("CyclomaticComplexMethod") // Un cas par champ : libellé, produit, quantité, rayon choisi.
     override suspend fun updateItem(
         itemId: String,
         label: String,

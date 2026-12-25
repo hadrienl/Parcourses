@@ -98,7 +98,8 @@ private fun ItemEditSheetContent(
     onDismiss: () -> Unit,
     categoryOf: suspend (label: String) -> String,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = isLargeText())
+    // Ouvert en entier : à mi-hauteur, la ligne « Rayon » (#186) repousserait « Enregistrer » hors de l'écran.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val label = rememberTextFieldState(target.label)
     val quantity = rememberTextFieldState(target.quantity.orEmpty())

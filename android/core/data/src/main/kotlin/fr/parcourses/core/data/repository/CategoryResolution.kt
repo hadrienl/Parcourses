@@ -66,9 +66,9 @@ private suspend fun ParcoursesDatabase.productCategoryId(
     label: String,
     normalizedName: String,
 ): String? {
-    productId?.let { products().get(it) }?.let { return it.categoryId }
+    val own = productId?.let { products().get(it) }
     val text = normalizer.normalizeText(label)
-    if (text.isEmpty()) return null
+    if (own != null || text.isEmpty()) return own?.categoryId
     // Le libellé tel quel avant sa forme au singulier, puis l'id : même réponse quel que soit l'ordre de la base.
     return products()
         .named(listOf(text, normalizedName).distinct())

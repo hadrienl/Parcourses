@@ -279,7 +279,11 @@ class ItemEditScreenTest : ListsTest() {
         rule.onNodeWithTag(TAG_ITEM_EDIT_SAVE).assertIsNotEnabled()
         rule.onNodeWithTag(TAG_ITEM_EDIT_LABEL).performTextInput("lait d'avoine")
         rule.onNodeWithTag(TAG_ITEM_EDIT_INCREASE).performClick()
-        rule.onNodeWithTag(TAG_ITEM_EDIT_SAVE).assertIsEnabled().performClick()
+        rule
+            .onNodeWithTag(TAG_ITEM_EDIT_SAVE)
+            .assertIsEnabled()
+            .performScrollTo()
+            .performClick()
         rule.waitForIdle()
         assertEquals(listOf("lait d'avoine" to "2"), saved)
         assertEquals(1, closed)
@@ -300,7 +304,7 @@ class ItemEditScreenTest : ListsTest() {
         label.performTextInput("y")
         quantityField().performTextInput("1".repeat(50))
         quantityField().performTextInput("2")
-        rule.onNodeWithTag(TAG_ITEM_EDIT_SAVE).performClick()
+        rule.onNodeWithTag(TAG_ITEM_EDIT_SAVE).performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(milk.repeat(150) + "x" + milk.repeat(49) to "1".repeat(50), saved.single())
     }
@@ -351,7 +355,7 @@ class ItemEditScreenTest : ListsTest() {
     fun cancelWritesNothing() {
         showSheet(ItemEditTarget("1", "lait", "1"))
         rule.onNodeWithTag(TAG_ITEM_EDIT_INCREASE).performClick()
-        rule.onNodeWithText("Annuler").performClick()
+        rule.onNodeWithText("Annuler").performScrollTo().performClick()
         rule.waitForIdle()
         assertTrue(saved.isEmpty())
         assertEquals(1, closed)

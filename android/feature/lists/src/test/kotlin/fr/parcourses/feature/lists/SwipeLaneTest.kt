@@ -298,7 +298,7 @@ class SwipeLaneTest {
     fun deletingWithoutSwipingWorksWithTalkBackAndTheKeyboard() {
         showItems()
         val actions = item("lait").fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        assertEquals(listOf("Supprimer"), actions.map { it.label })
+        assertEquals(listOf("Supprimer", "Choisir le rayon"), actions.map { it.label })
         rule.runOnUiThread { actions.first().action() }
         assertEquals(listOf("1"), deleted)
         keyboard()

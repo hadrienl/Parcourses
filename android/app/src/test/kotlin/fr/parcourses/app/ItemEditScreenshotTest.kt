@@ -13,6 +13,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import fr.parcourses.core.designsystem.AisleTarget
 import fr.parcourses.core.designsystem.ItemEditTarget
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.feature.lists.ItemRow
@@ -156,6 +157,22 @@ class ItemEditScreenshotTest {
 
     @Test
     fun sheetLarge() = captureScreen("item-edit-200", fontScale = 2f) { Detail(editing) }
+
+    /** Rayon d'un article non reconnu (#186) : la pastille du dock, puis la feuille « Choisir un rayon ». */
+    private val offered = detail.copy(aisleOffer = AisleTarget("5", "Attrape-mouches", "other"))
+
+    @Test
+    fun aisleOfferLight() = capture("aisle-offer-light") { Detail(offered) }
+
+    @Test
+    fun aisleOfferDark() = capture("aisle-offer-dark", dark = true) { Detail(offered) }
+
+    @Test
+    fun aisleOfferLarge() = capture("aisle-offer-200", fontScale = 2f) { Detail(offered) }
+
+    @Test
+    fun aisleSheetLight() =
+        captureScreen("aisle-sheet-light") { Detail(offered.copy(choosingAisle = offered.aisleOffer)) }
 
     /** L'anticrénelage peut varier d'une machine à l'autre (macOS en local, Linux en CI) : 1 % de pixels tolérés. */
     private val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f))

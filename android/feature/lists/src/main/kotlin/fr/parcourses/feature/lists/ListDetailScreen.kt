@@ -62,23 +62,18 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
@@ -89,20 +84,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.parcourses.core.data.AnalyzedEntry
 import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.designsystem.AisleLine
-import fr.parcourses.core.designsystem.AisleOption
-import fr.parcourses.core.designsystem.AisleSheet
-import fr.parcourses.core.designsystem.AisleTarget
 import fr.parcourses.core.designsystem.Bead
 import fr.parcourses.core.designsystem.DockPill
 import fr.parcourses.core.designsystem.FloatingBarsScaffold
-import fr.parcourses.core.designsystem.ItemEditSheet
 import fr.parcourses.core.designsystem.ItemEditTarget
 import fr.parcourses.core.designsystem.ItemLine
 import fr.parcourses.core.designsystem.ItemPhoto
@@ -120,7 +110,6 @@ import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.designsystem.TicketCheckBox
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.TicketHeader
-import fr.parcourses.core.designsystem.categoryIcon
 import fr.parcourses.core.designsystem.dockFieldColors
 import fr.parcourses.core.designsystem.dockFieldTextStyle
 import fr.parcourses.core.designsystem.firstLineCenter
@@ -130,7 +119,6 @@ import fr.parcourses.core.designsystem.isLargeText
 import fr.parcourses.core.designsystem.laneIndication
 import fr.parcourses.core.designsystem.onThreadMarker
 import fr.parcourses.core.designsystem.pressScale
-import fr.parcourses.core.designsystem.rememberAnnouncer
 import fr.parcourses.core.designsystem.rememberSwipeLanes
 import fr.parcourses.core.designsystem.rememberThreadTrackState
 import fr.parcourses.core.designsystem.threadMarker
@@ -140,11 +128,9 @@ import fr.parcourses.core.designsystem.type
 import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.dictation.DictateButton
 import fr.parcourses.core.dictation.DictationCenter
-import fr.parcourses.core.dictation.DictationHost
 import fr.parcourses.core.dictation.OpenKeyboardEffect
 import fr.parcourses.core.dictation.ScreenDictation
 import fr.parcourses.core.dictation.rememberScreenDictation
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import fr.parcourses.core.designsystem.R as DesignR
 
@@ -215,17 +201,6 @@ class ItemEditing(
     val onClose: () -> Unit = {},
     val onDismissTip: () -> Unit = {},
     val categoryOf: suspend (target: ItemEditTarget, label: String) -> String = { target, _ -> target.categoryId },
-)
-
-/**
- * Choix du rayon d'un article (#186) : [onOffer] ouvre la feuille depuis la pastille, [onRow] depuis l'action TalkBack
- * d'une ligne ; [onPick] range l'article, [onClose] referme sans rien écrire.
- */
-class AisleChoice(
-    val onOffer: () -> Unit = {},
-    val onRow: (ItemRow) -> Unit = {},
-    val onPick: (categoryId: String) -> Unit = {},
-    val onClose: () -> Unit = {},
 )
 
 /**
@@ -306,59 +281,8 @@ fun ListDetailScreen(
                 DetailContent(state, removed, actions, onAcknowledge, onBack, itemEditing.onDismissTip, scroll, padding)
             }
         }
-        // Panneau de dictée (#166), non modal ; une autre feuille, une erreur ou la lecture seule le ferme.
-        dictation?.let {
-            val sheet = state.editing != null || state.choosingAisle != null
-            val blocked = sheet || state.errorDetail != null || state.isMissing || !capabilities.canEditItems
-            DictationHost(it, blocked, onDictated)
-        }
-        state.editing?.let { target ->
-            ItemEditSheet(
-                target,
-                onSave = itemEditing.onSave,
-                onDismiss = itemEditing.onClose,
-                categoryOf = { itemEditing.categoryOf(target, it) },
-            )
-        }
-        AisleChoiceSheet(state.choosingAisle, aisleChoice)
+        DetailSheets(state, itemEditing, aisleChoice, dictation, onDictated)
         state.errorDetail?.let { ErrorDialog(it, onDismissError) }
-    }
-}
-
-/** Feuille « Choisir un rayon » (#186) ; le choix est annoncé une fois la feuille partie : « X, rayon Y ». */
-@Composable
-private fun AisleChoiceSheet(
-    target: AisleTarget?,
-    actions: AisleChoice,
-) {
-    var filed by remember { mutableStateOf<AisleTarget?>(null) }
-    val announcer = rememberAnnouncer()
-    val announcement =
-        filed?.let { stringResource(R.string.detail_aisle_filed, it.label, AisleOption.label(it.categoryId)) }
-    target?.let {
-        AisleSheet(
-            it,
-            onPick = { categoryId ->
-                actions.onPick(categoryId)
-                filed = it.copy(categoryId = categoryId)
-            },
-            onDismiss = actions.onClose,
-        )
-    }
-    // Région polie, seule voie d'annonce à partir de l'API 36 ; vide, TalkBack ne s'y arrête pas.
-    if (announcer == null) {
-        Box(
-            Modifier.size(1.dp).semantics {
-                liveRegion = LiveRegionMode.Polite
-                announcement?.let { contentDescription = it }
-            },
-        )
-    }
-    LaunchedEffect(announcement) {
-        if (announcement == null) return@LaunchedEffect
-        announcer?.invoke(announcement)
-        delay(ANNOUNCEMENT_MS)
-        filed = null
     }
 }
 
@@ -698,8 +622,8 @@ private fun ItemRowView(
 }
 
 /**
- * Bas de l'écran : propositions ou pastille « Ranger… » au-dessus ([above]), barre flottante de saisie (qui reste ouverte
- * pour enchaîner les articles) et bouton « Faire mes courses ». Empilés quand le texte est très agrandi.
+ * Bas de l'écran : propositions ou pastille « Ranger… » au-dessus ([above]), barre flottante de saisie (qui reste
+ * ouverte pour enchaîner les articles) et bouton « Faire mes courses ». Empilés quand le texte est très agrandi.
  */
 @Composable
 private fun Dock(
@@ -762,68 +686,6 @@ private fun Dock(
             }
         }
     }
-}
-
-/**
- * Article non reconnu (#186), à la place des propositions : « Ranger « attrape-mouches » ». Il est déjà dans la liste,
- * on peut l'ignorer. Trois lignes au plus ; TalkBack lit le nom entier. Le clavier ouvert revient après la feuille.
- */
-@Composable
-private fun AisleOffer(
-    offer: AisleTarget,
-    isChoosing: Boolean,
-    onClick: () -> Unit,
-) {
-    val description = stringResource(R.string.detail_aisle_offer_description, offer.label)
-    val keyboard = LocalSoftwareKeyboardController.current
-    val isKeyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    // La pastille disparaît avec le choix : le clavier est rouvert à ce moment-là, ou à la fermeture de la feuille.
-    var reopensKeyboard by remember { mutableStateOf(false) }
-    DisposableEffect(isChoosing) {
-        onDispose {
-            if (isChoosing && reopensKeyboard) {
-                keyboard?.show()
-                reopensKeyboard = false
-            }
-        }
-    }
-    AssistChip(
-        onClick = {
-            reopensKeyboard = isKeyboardOpen
-            onClick()
-        },
-        label = {
-            Text(
-                stringResource(R.string.detail_aisle_offer, offer.label),
-                maxLines = AISLE_OFFER_MAX_LINES,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(vertical = TicketDimens.spaceXs),
-            )
-        },
-        leadingIcon =
-            if (isLargeText()) {
-                null
-            } else {
-                {
-                    Icon(
-                        painterResource(categoryIcon(offer.categoryId)),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            },
-        colors =
-            AssistChipDefaults.assistChipColors(
-                containerColor = Ticket.colors.paper,
-                labelColor = Ticket.colors.ink,
-                leadingIconContentColor = Ticket.colors.accent,
-            ),
-        modifier =
-            Modifier
-                .sizeIn(minHeight = TicketDimens.touchMin)
-                .semantics { contentDescription = description }
-                .testTag(TAG_AISLE_OFFER),
-    )
 }
 
 /** Propositions d'articles, au-dessus de la barre de saisie. */
@@ -896,12 +758,6 @@ private fun EntryField(
 
 internal const val TAG_ITEMS = "items"
 internal const val TAG_SUGGESTIONS = "suggestions"
-internal const val TAG_AISLE_OFFER = "aisleOffer"
-
-private const val AISLE_OFFER_MAX_LINES = 3
-
-/** Le temps que TalkBack lise l'annonce du rayon. */
-private const val ANNOUNCEMENT_MS = 4_000L
 internal const val TAG_QUICK_ENTRY = "quickEntry"
 internal const val TAG_ITEM_CONTENT = "itemContent"
 

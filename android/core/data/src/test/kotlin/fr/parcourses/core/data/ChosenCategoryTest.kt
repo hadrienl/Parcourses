@@ -12,6 +12,7 @@ import fr.parcourses.core.data.sync.OutboxReconciliation
 import fr.parcourses.core.data.sync.SharedPreferencesSyncCursors
 import fr.parcourses.core.data.sync.SyncEngine
 import fr.parcourses.core.database.entity.ListItemEntity
+import fr.parcourses.core.database.entity.OutboxKind
 import fr.parcourses.core.database.entity.ProductEntity
 import fr.parcourses.core.database.entity.SyncState
 import fr.parcourses.core.network.dto.ListItemFields
@@ -192,7 +193,7 @@ class ChosenCategoryTest : DataTest() {
         runBlocking {
             val item = add(list(), "goupillon")
             val pending = queued(item.id)
-            db.outbox().replacePending(id(), pending.kind(), item.id, pending.payload, now)
+            db.outbox().replacePending(id(), OutboxKind.UpsertItem, item.id, pending.payload, now)
             repository.setChecked(item.id, now, now)
             assertNull(queued(item.id).changedFields)
             OutboxQueue(db.outbox()).enqueueUpsert(

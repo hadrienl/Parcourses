@@ -337,15 +337,17 @@ class ListDetailViewModel(
         items: List<ListItemEntity>,
     ): AisleTarget? {
         if (offer == null) return null
-        val item = items.firstOrNull { it.id == offer.id }
         val isUnchanged =
-            item != null && item.checkedAt == null && item.label == offer.label && item.categoryId == offer.categoryId
+            items.any {
+                it.id == offer.id && it.checkedAt == null &&
+                    it.label == offer.label && it.categoryId == offer.categoryId
+            }
         if (isUnchanged) {
             shownOfferId = offer.id
-            return offer
+        } else if (shownOfferId == offer.id) {
+            aisleOffer.compareAndSet(offer, null)
         }
-        if (shownOfferId == offer.id) aisleOffer.compareAndSet(offer, null)
-        return null
+        return offer.takeIf { isUnchanged }
     }
 
     /**
