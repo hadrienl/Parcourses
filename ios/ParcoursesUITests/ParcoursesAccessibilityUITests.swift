@@ -1676,7 +1676,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let app = launch(
       reset: true, launchArguments: arguments, dark: dark,
       settings: [
-        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh",
+        "PARCOURSES_TEST_SHARING": "viewer", "PARCOURSES_TEST_MENUS": "fresh",
         "PARCOURSES_TEST_MENUS_SHARING": "invitation",
       ])
     openTab("Menus", in: app)

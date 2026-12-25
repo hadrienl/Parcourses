@@ -450,7 +450,7 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
 
   @MainActor
   private func runCalendarInvitation(dark: Bool, largeText: Bool) {
-    let app = launchMenus("owner", sharing: "invitation", dark: dark, largeText: largeText)
+    let app = launchMenus("viewer", sharing: "invitation", dark: dark, largeText: largeText)
     let name = suffix(dark: dark, largeText: largeText)
     let more = app.buttons["menusInvitationMore"]
     XCTAssertTrue(more.waitForExistence(timeout: 15))
