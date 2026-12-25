@@ -107,13 +107,18 @@ internal fun DictationPanel(
         )
     }
     model.entries.firstOrNull { it.id == editingId }?.let { dictated ->
-        val target = ItemEditTarget(dictated.id, dictated.entry.label, dictated.entry.quantity)
+        val entry = dictated.entry
+        val target =
+            ItemEditTarget(dictated.id, entry.label, entry.quantity, entry.categoryId, entry.chosenCategoryId)
         ItemEditSheet(
             target,
-            onSave = { label, quantity ->
-                ItemEdit.of(target.label, target.quantity, label, quantity)?.let { model.apply(it, target.id) }
+            onSave = { label, quantity, picked ->
+                ItemEdit
+                    .of(target.label, target.quantity, label, quantity, target.chosenCategoryId, picked)
+                    ?.let { model.apply(it, target.id) }
             },
             onDismiss = { editingId = null },
+            categoryOf = { model.categoryOf(entry, it) },
         )
     }
 }

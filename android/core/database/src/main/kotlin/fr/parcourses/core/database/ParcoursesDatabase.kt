@@ -72,7 +72,7 @@ abstract class ParcoursesDatabase : RoomDatabase() {
     abstract fun participants(): ListParticipantDao
 
     companion object {
-        const val VERSION = 3
+        const val VERSION = 4
         const val FILE_NAME = "parcourses.db"
     }
 }

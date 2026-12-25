@@ -1,5 +1,6 @@
 package fr.parcourses.feature.lists
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -43,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -92,7 +94,7 @@ import fr.parcourses.core.designsystem.AisleLine
 import fr.parcourses.core.designsystem.Bead
 import fr.parcourses.core.designsystem.DockPill
 import fr.parcourses.core.designsystem.FloatingBarsScaffold
-import fr.parcourses.core.designsystem.ItemEditSheet
+import fr.parcourses.core.designsystem.ItemEditTarget
 import fr.parcourses.core.designsystem.ItemLine
 import fr.parcourses.core.designsystem.ItemPhoto
 import fr.parcourses.core.designsystem.ListSurface
@@ -127,7 +129,6 @@ import fr.parcourses.core.designsystem.type
 import fr.parcourses.core.designsystem.withMargins
 import fr.parcourses.core.dictation.DictateButton
 import fr.parcourses.core.dictation.DictationCenter
-import fr.parcourses.core.dictation.DictationHost
 import fr.parcourses.core.dictation.OpenKeyboardEffect
 import fr.parcourses.core.dictation.ScreenDictation
 import fr.parcourses.core.dictation.rememberScreenDictation
@@ -145,6 +146,12 @@ fun ListDetailRoute(
     dictationCenter: DictationCenter? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Écran quitté (courses, partage, retour) : la pastille « Ranger… » ne l'attend pas.
+    // Une rotation, elle, la garde.
+    val activity = LocalActivity.current
+    DisposableEffect(viewModel, activity) {
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.dismissAisleOffer() }
+    }
     ListDetailScreen(
         state = state,
         input = viewModel.input,
@@ -158,7 +165,13 @@ fun ListDetailRoute(
         onStartShopping = onStartShopping?.let { start -> { start(viewModel.listId.value) } },
         onShare = onShare?.let { share -> { share(viewModel.listId.value) } },
         onAcknowledge = viewModel::acknowledge,
-        dictation = rememberScreenDictation(dictationCenter, viewModel.analyzer, viewModel::knownLabels),
+        dictation =
+            rememberScreenDictation(
+                dictationCenter,
+                viewModel.analyzer,
+                viewModel::knownLabels,
+                viewModel::resolving,
+            ),
         onDictated = { viewModel.submit(it).await() },
         itemEditing =
             remember(viewModel) {
@@ -167,6 +180,17 @@ fun ListDetailRoute(
                     onSave = viewModel::saveItem,
                     onClose = viewModel::closeItemEditor,
                     onDismissTip = viewModel::dismissQuantityTip,
+                    categoryOf = viewModel::categoryOf,
+                )
+            },
+        aisleChoice =
+            remember(viewModel) {
+                AisleChoice(
+                    onOffer = viewModel::openAislePicker,
+                    onRow = viewModel::openAislePicker,
+                    onPick = viewModel::chooseAisle,
+                    onClose = viewModel::closeAislePicker,
+                    onAnnounced = viewModel::aisleAnnounced,
                 )
             },
     )
@@ -174,13 +198,15 @@ fun ListDetailRoute(
 
 /**
  * Panneau de l'article (#110) : [onEdit] l'ouvre (appui long, action TalkBack), [onSave] reçoit le texte des deux
- * champs, [onClose] le referme sans rien écrire. [onDismissTip] ferme l'astuce pour toujours.
+ * champs et le rayon choisi, [categoryOf] donne celui du libellé en cours de saisie (#186), [onClose] le referme sans
+ * rien écrire. [onDismissTip] ferme l'astuce pour toujours.
  */
 class ItemEditing(
     val onEdit: (ItemRow) -> Unit = {},
-    val onSave: (label: String, quantityText: String) -> Unit = { _, _ -> },
+    val onSave: (label: String, quantityText: String, pickedCategoryId: String?) -> Unit = { _, _, _ -> },
     val onClose: () -> Unit = {},
     val onDismissTip: () -> Unit = {},
+    val categoryOf: suspend (target: ItemEditTarget, label: String) -> String = { target, _ -> target.categoryId },
 )
 
 /**
@@ -204,6 +230,7 @@ fun ListDetailScreen(
     onShare: (() -> Unit)? = null,
     onAcknowledge: (AccessChange) -> Unit = {},
     itemEditing: ItemEditing = ItemEditing(),
+    aisleChoice: AisleChoice = AisleChoice(),
     dictation: ScreenDictation? = null,
     onDictated: suspend (List<AnalyzedEntry>) -> Int = { 0 },
 ) {
@@ -242,35 +269,38 @@ fun ListDetailScreen(
             topBar = {
                 DetailTopBar(state, onBack, onShare.takeIf { !state.isMissing })
             },
-            bottomBar = { DetailBottomBar(state, input, onSubmit, onSuggestion, onStartShopping, dictation) },
+            bottomBar = {
+                DetailBottomBar(state, input, onSubmit, onSuggestion, aisleChoice.onOffer, onStartShopping, dictation)
+            },
         ) { padding ->
             // Même papier que le fond : le ticket va de bord à bord, sans coins qui couperaient la liste sous la barre.
             Box(Modifier.fillMaxSize().padding(horizontal = TicketDimens.ticketMargin)) {
                 val actions =
-                    ItemActions(!capabilities.canEditItems, onToggle, onDelete, onReadOnlyTap, itemEditing.onEdit)
+                    ItemActions(
+                        readOnly = !capabilities.canEditItems,
+                        onToggle = onToggle,
+                        onDelete = onDelete,
+                        onReadOnlyTap = onReadOnlyTap,
+                        onEdit = itemEditing.onEdit,
+                        onChooseAisle = aisleChoice.onRow,
+                    )
                 DetailContent(state, removed, actions, onAcknowledge, onBack, itemEditing.onDismissTip, scroll, padding)
             }
         }
-        // Panneau de dictée (#166), non modal ; une autre feuille, une erreur ou la lecture seule le ferme.
-        dictation?.let {
-            val blocked =
-                state.editing != null || state.errorDetail != null || state.isMissing || !capabilities.canEditItems
-            DictationHost(it, blocked, onDictated)
-        }
-        state.editing?.let { target ->
-            ItemEditSheet(target, onSave = itemEditing.onSave, onDismiss = itemEditing.onClose)
-        }
+        DetailSheets(state, itemEditing, aisleChoice, dictation, onDictated)
         state.errorDetail?.let { ErrorDialog(it, onDismissError) }
     }
 }
 
 /** Bas de l'écran : la saisie et « Courses », ou la note d'un lecteur ; rien pour une liste disparue. */
+@Suppress("LongParameterList") // L'état, puis les actions de la barre.
 @Composable
 private fun DetailBottomBar(
     state: ListDetailUiState,
     input: TextFieldState,
     onSubmit: () -> Unit,
     onSuggestion: (ItemSuggestion) -> Unit,
+    onAisleOffer: () -> Unit,
     onStartShopping: (() -> Unit)?,
     dictation: ScreenDictation?,
 ) {
@@ -286,10 +316,12 @@ private fun DetailBottomBar(
 
         else -> {
             Dock(
-                suggestions = state.suggestions,
+                above = {
+                    state.aisleOffer?.let { AisleOffer(it, isChoosing = state.choosingAisle != null, onAisleOffer) }
+                    if (state.suggestions.isNotEmpty()) Suggestions(state.suggestions, onSuggestion)
+                },
                 input = input,
                 onSubmit = onSubmit,
-                onSuggestion = onSuggestion,
                 focusOnStart = state.isLoaded && state.isEmpty,
                 onStartShopping = onStartShopping.takeIf { !state.isEmpty && capabilities.canShop },
                 dictation = dictation,
@@ -345,7 +377,8 @@ private fun DetailContent(
 
 /**
  * Ce qu'une ligne d'article peut faire : en lecture seule, un appui rappelle seulement que rien ne se modifie. [onEdit]
- * ouvre le panneau de l'article (appui long, action TalkBack), jamais pour un lecteur.
+ * ouvre le panneau de l'article (appui long, action TalkBack), jamais pour un lecteur ; [onChooseAisle], action
+ * TalkBack « Choisir le rayon » (#186).
  */
 private class ItemActions(
     val readOnly: Boolean,
@@ -353,6 +386,7 @@ private class ItemActions(
     val onDelete: (ItemRow) -> Unit,
     val onReadOnlyTap: () -> Unit,
     val onEdit: (ItemRow) -> Unit,
+    val onChooseAisle: (ItemRow) -> Unit,
 )
 
 @Composable
@@ -447,6 +481,7 @@ private fun Sections(
                                 },
                                 onDelete = { actions.onDelete(row) },
                                 onEdit = { actions.onEdit(row) },
+                                onChooseAisle = { actions.onChooseAisle(row) },
                             )
                         }
                     }
@@ -483,7 +518,7 @@ private fun SectionHeader(section: ItemSection) {
  * déclenchement ; TalkBack l'offre aussi en action « Modifier la quantité ». La gouttière (perle) ne bouge jamais :
  * l'ondulation et l'enfoncement restent dans le couloir (#115).
  */
-@Suppress("LongMethod") // Une ligne : gestes, sémantique TalkBack et contenu se lisent ensemble.
+@Suppress("LongMethod", "LongParameterList") // Une ligne : gestes, sémantique TalkBack et contenu se lisent ensemble.
 @Composable
 private fun ItemRowView(
     row: ItemRow,
@@ -492,12 +527,14 @@ private fun ItemRowView(
     onToggle: () -> Unit,
     onDelete: () -> Unit,
     onEdit: () -> Unit,
+    onChooseAisle: () -> Unit,
 ) {
     val colors = Ticket.colors
     val checkedText = stringResource(R.string.detail_item_checked)
     val uncheckedText = stringResource(R.string.detail_item_unchecked)
     val deleteLabel = stringResource(R.string.detail_delete_item)
     val editLabel = stringResource(DesignR.string.item_edit_action)
+    val aisleLabel = stringResource(R.string.detail_choose_aisle)
     val label = spokenLabel(row)
     val interaction = remember { MutableInteractionSource() }
     val scale = pressScale(interaction)
@@ -525,7 +562,11 @@ private fun ItemRowView(
                     toggleableState = ToggleableState(row.isChecked)
                     stateDescription = if (row.isChecked) checkedText else uncheckedText
                     // « Modifier la quantité » est l'appui long libellé ci-dessus : pas d'action en double.
-                    customActions = listOf(CustomAccessibilityAction(deleteLabel) { onDelete().let { true } })
+                    customActions =
+                        listOf(
+                            CustomAccessibilityAction(deleteLabel) { onDelete().let { true } },
+                            CustomAccessibilityAction(aisleLabel) { onChooseAisle().let { true } },
+                        )
                 }.padding(start = ThreadLayout.start),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -587,15 +628,14 @@ private fun ItemRowView(
 }
 
 /**
- * Bas de l'écran : propositions au-dessus, barre flottante de saisie (qui reste ouverte pour enchaîner les articles)
- * et bouton « Faire mes courses ». Empilés quand le texte est très agrandi.
+ * Bas de l'écran : propositions ou pastille « Ranger… » au-dessus ([above]), barre flottante de saisie (qui reste
+ * ouverte pour enchaîner les articles) et bouton « Faire mes courses ». Empilés quand le texte est très agrandi.
  */
 @Composable
 private fun Dock(
-    suggestions: List<ItemSuggestion>,
+    above: @Composable () -> Unit,
     input: TextFieldState,
     onSubmit: () -> Unit,
-    onSuggestion: (ItemSuggestion) -> Unit,
     focusOnStart: Boolean,
     onStartShopping: (() -> Unit)?,
     dictation: ScreenDictation?,
@@ -617,7 +657,7 @@ private fun Dock(
             .padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
     ) {
-        if (suggestions.isNotEmpty()) Suggestions(suggestions, onSuggestion)
+        above()
         val field: @Composable (
             Modifier,
         ) -> Unit = { modifier -> EntryField(input, onSubmit, focus, dictation, modifier) }

@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import fr.parcourses.core.data.AnalyzedEntry
 import fr.parcourses.core.data.ItemEdit
+import fr.parcourses.core.data.categoryOfLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -82,6 +83,7 @@ class DictationModel internal constructor(
     private val knownLabels: suspend () -> List<String>,
     private val analyze: suspend (text: String, knownLabels: List<String>) -> List<AnalyzedEntry>,
     private val reanalyze: (label: String) -> AnalyzedEntry,
+    private val resolving: suspend (AnalyzedEntry) -> AnalyzedEntry,
 ) {
     enum class Phase {
         /** Moteur interrogé, micro demandé : écoute pas encore ouverte. */
@@ -223,20 +225,44 @@ class DictationModel internal constructor(
         if (entries.isEmpty() && phase == Phase.Review) isClosed = true
     }
 
-    /** Panneau « Article » : libellé reclassé (le rayon peut changer), quantité telle que saisie. */
+    /** Rayon montré dans le panneau « Article » pour le libellé en cours de saisie (#186). */
+    suspend fun categoryOf(
+        entry: AnalyzedEntry,
+        label: String,
+    ): String = categoryOfLabel(label, entry.label, entry.categoryId, reanalyze, resolving)
+
+    /**
+     * Panneau « Article » : libellé reclassé (le rayon peut changer), quantité telle que saisie, rayon choisi (#186).
+     * Le même mot garde le rayon qu'il avait.
+     */
     fun apply(
         edit: ItemEdit,
         id: String,
     ) {
-        entries =
-            entries.map { dictated ->
-                if (dictated.id != id) return@map dictated
-                val old = dictated.entry
-                val relabeled = edit.label?.let(reanalyze) ?: old
-                dictated.copy(
-                    entry = relabeled.copy(quantity = if (edit.changesQuantity) edit.quantity else old.quantity),
-                )
-            }
+        val old = entries.firstOrNull { it.id == id }?.entry ?: return
+        val relabeled = edit.label?.let(reanalyze) ?: old
+        val sameForm = relabeled.normalizedName == old.normalizedName
+        val chosen = edit.chosenCategoryId ?: old.chosenCategoryId.takeIf { sameForm }
+        val entry =
+            relabeled.copy(
+                quantity = if (edit.changesQuantity) edit.quantity else old.quantity,
+                categoryId = chosen ?: if (sameForm) old.categoryId else relabeled.categoryId,
+                chosenCategoryId = chosen,
+            )
+        replace(id, entry)
+        if (sameForm || chosen != null) return
+        // Autre mot : son rayon retenu ou celui du catalogue, lu en base, s'affiche dès qu'il est connu.
+        scope.launch {
+            val resolved = resolving(entry)
+            if (entries.any { it.id == id && it.entry == entry }) replace(id, resolved)
+        }
+    }
+
+    private fun replace(
+        id: String,
+        entry: AnalyzedEntry,
+    ) {
+        entries = entries.map { if (it.id == id) it.copy(entry = entry) else it }
     }
 
     /** « Ajouter N articles » : les articles relus, une seule fois, et le panneau se ferme. */

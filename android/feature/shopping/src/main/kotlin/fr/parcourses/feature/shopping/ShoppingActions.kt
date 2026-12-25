@@ -1,6 +1,7 @@
 package fr.parcourses.feature.shopping
 
 import fr.parcourses.core.data.AnalyzedEntry
+import fr.parcourses.core.designsystem.ItemEditTarget
 
 /** Ce que l'écran peut demander. Une seule valeur à passer, stable d'une recomposition à l'autre. */
 class ShoppingActions(
@@ -24,10 +25,12 @@ class ShoppingActions(
     val onCheckFeedback: () -> Unit = {},
     /** Retour haptique léger d'une décoche (appelé avant [onToggle]), comme l'impact léger d'iOS. */
     val onUncheckFeedback: () -> Unit = {},
-    /** « Quantité » du menu d'appui long, ou action TalkBack : ouvre le panneau de l'article (#110). */
+    /** « Quantité et rayon » du menu d'appui long, ou action TalkBack : ouvre le panneau de l'article (#110). */
     val onEditItem: (ShoppingRow) -> Unit = {},
-    /** « Enregistrer » du panneau : texte des deux champs. */
-    val onSaveItem: (label: String, quantityText: String) -> Unit = { _, _ -> },
+    /** « Enregistrer » du panneau : texte des deux champs, et rayon choisi (#186). */
+    val onSaveItem: (label: String, quantityText: String, pickedCategoryId: String?) -> Unit = { _, _, _ -> },
+    /** Rayon du libellé en cours de saisie dans le panneau (#186). */
+    val categoryOf: suspend (target: ItemEditTarget, label: String) -> String = { target, _ -> target.categoryId },
     /** Panneau fermé sans enregistrer. */
     val onCloseItemEditor: () -> Unit = {},
     /** Recette d'un article (#181) : menu d'appui long, action TalkBack ou puce « Aussi dans ». */

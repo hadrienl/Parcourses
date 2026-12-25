@@ -115,7 +115,7 @@ class ItemEditViewModelTest : ListsTest() {
 
             model.openItemEditor(milk)
             val target = model.uiState.await { it.editing != null }.editing
-            assertEquals(ItemEditTarget(milk.id, "lait", "1"), target)
+            assertEquals(ItemEditTarget(milk.id, "lait", "1", "dairy"), target)
 
             model.saveItem(" pommes ", "1,5 kg")
             val state = model.uiState.await { s -> s.rows().any { it.label == "pommes" } }

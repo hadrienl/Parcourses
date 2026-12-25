@@ -68,7 +68,13 @@ class CategorySeedTest : DatabaseTest() {
         runBlocking {
             db.categories().seedIfNeeded(seed(1, dairy, bio, other))
             db.lists().upsert(list("l"))
-            db.items().upsertAll(listOf(item("a", "l", 0, "dairy"), item("b", "l", 1, "bio")))
+            db.items().upsertAll(
+                listOf(
+                    item("a", "l", 0, "dairy").copy(chosenCategoryId = "dairy"),
+                    // Rayon d'une version plus récente de l'app : gardé tel quel (#186).
+                    item("b", "l", 1, "bio").copy(chosenCategoryId = "future"),
+                ),
+            )
             db.products().upsertAll(listOf(ProductEntity("p", "Lait", "lait", "dairy")))
             db.checks().upsert(CheckEntity("c", "v", "a", null, "dairy", at(1)))
 
@@ -77,6 +83,8 @@ class CategorySeedTest : DatabaseTest() {
 
             assertEquals("milk", db.items().get("a")?.categoryId)
             assertEquals("other", db.items().get("b")?.categoryId)
+            assertEquals("milk", db.items().get("a")?.chosenCategoryId)
+            assertEquals("future", db.items().get("b")?.chosenCategoryId)
             assertEquals("milk", db.products().get("p")?.categoryId)
             assertEquals("milk", db.checks().get("c")?.categoryId)
         }

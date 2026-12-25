@@ -13,6 +13,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import fr.parcourses.core.designsystem.AisleTarget
 import fr.parcourses.core.designsystem.ItemEditTarget
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.feature.lists.ItemRow
@@ -22,6 +23,7 @@ import fr.parcourses.feature.lists.ListDetailUiState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -70,7 +72,10 @@ class ItemEditScreenshotTest {
         fontScale: Float = 1f,
         content: @Composable () -> Unit,
     ) {
-        compose(dark, fontScale, content)
+        // Échelle du système : la fenêtre de la feuille ne reçoit pas celle d'un `LocalDensity` posé ici.
+        RuntimeEnvironment.setFontScale(fontScale)
+        rule.setContent { ParcoursesTheme(darkTheme = dark) { content() } }
+        rule.mainClock.advanceTimeBy(SETTLE_MS)
         rule.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
     }
@@ -156,6 +161,29 @@ class ItemEditScreenshotTest {
 
     @Test
     fun sheetLarge() = captureScreen("item-edit-200", fontScale = 2f) { Detail(editing) }
+
+    /** Rayon d'un article non reconnu (#186) : la pastille du dock, puis la feuille « Choisir un rayon ». */
+    private val offered = detail.copy(aisleOffer = AisleTarget("5", "Attrape-mouches", "other"))
+
+    @Test
+    fun aisleOfferLight() = capture("aisle-offer-light") { Detail(offered) }
+
+    @Test
+    fun aisleOfferDark() = capture("aisle-offer-dark", dark = true) { Detail(offered) }
+
+    @Test
+    fun aisleOfferLarge() = capture("aisle-offer-200", fontScale = 2f) { Detail(offered) }
+
+    private val choosing = offered.copy(choosingAisle = offered.aisleOffer)
+
+    @Test
+    fun aisleSheetLight() = captureScreen("aisle-sheet-light") { Detail(choosing) }
+
+    @Test
+    fun aisleSheetDark() = captureScreen("aisle-sheet-dark", dark = true) { Detail(choosing) }
+
+    @Test
+    fun aisleSheetLarge() = captureScreen("aisle-sheet-200", fontScale = 2f) { Detail(choosing) }
 
     /** L'anticrénelage peut varier d'une machine à l'autre (macOS en local, Linux en CI) : 1 % de pixels tolérés. */
     private val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f))

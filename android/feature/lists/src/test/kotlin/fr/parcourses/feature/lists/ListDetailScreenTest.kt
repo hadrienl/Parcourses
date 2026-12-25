@@ -152,7 +152,7 @@ class ListDetailScreenTest : ListsTest() {
                     "pain",
                 ).fetchSemanticsNode()
                 .config[SemanticsActions.CustomActions]
-        assertEquals(listOf("Supprimer"), actions.map { it.label })
+        assertEquals(listOf("Supprimer", "Choisir le rayon"), actions.map { it.label })
         rule.runOnUiThread { actions.first().action() }
         assertEquals(listOf("2"), deleted)
     }

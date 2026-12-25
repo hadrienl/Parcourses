@@ -2,16 +2,22 @@ package fr.parcourses.core.data
 
 import fr.parcourses.core.categorizer.CategoryClassifier
 import fr.parcourses.core.categorizer.ItemQuantity
+import fr.parcourses.core.categorizer.MatchKind
 import fr.parcourses.core.categorizer.QuickEntryParser
 import fr.parcourses.core.categorizer.SpokenEntrySplitter
 
-/** Saisie rapide analysée : quantité, libellé, forme normalisée et catégorie. */
+/** Saisie rapide analysée : quantité, libellé, forme normalisée et rayon. */
 data class AnalyzedEntry(
     val quantity: String?,
     val label: String,
     val normalizedName: String,
+    /** Rayon du classifieur, ou celui de [resolving] pendant la relecture d'une dictée. */
     val categoryId: String,
     val organic: Boolean,
+    /** [MatchKind.None] : le classifieur n'a rien reconnu, l'app propose de ranger l'article (#186). */
+    val match: MatchKind,
+    /** Rayon choisi à la main à la relecture de la dictée (#186). */
+    val chosenCategoryId: String? = null,
 )
 
 /** Réunit l'analyseur de saisie et le classifieur (`EntryAnalyzer` d'iOS). Immuable : partagé entre threads. */
@@ -49,6 +55,7 @@ class EntryAnalyzer(
             normalizedName = classification.normalized,
             categoryId = classification.categoryId,
             organic = classification.organic,
+            match = classification.match,
         )
     }
 
@@ -64,6 +71,7 @@ class EntryAnalyzer(
             normalizedName = classification.normalized,
             categoryId = classification.categoryId,
             organic = classification.organic,
+            match = classification.match,
         )
     }
 

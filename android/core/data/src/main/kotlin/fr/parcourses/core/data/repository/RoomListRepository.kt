@@ -1,6 +1,8 @@
 package fr.parcourses.core.data.repository
 
 import androidx.room3.withWriteTransaction
+import fr.parcourses.core.categorizer.CategoryChoice
+import fr.parcourses.core.categorizer.ChosenCategory
 import fr.parcourses.core.data.outbox.ItemFields
 import fr.parcourses.core.data.outbox.OutboxQueue
 import fr.parcourses.core.database.ParcoursesDatabase
@@ -139,11 +141,15 @@ class RoomListRepository(
         productId: String?,
         categoryId: String,
         at: Instant,
+        chosenCategoryId: String?,
     ): ListItemEntity {
         val item =
             db.withWriteTransaction {
                 requireEditableList(listId)
-                val created =
+                // Le choix retenu est recopié avec sa date : il suit l'article vers les autres membres et appareils.
+                val choice =
+                    chosenCategoryId?.let { CategoryChoice(it, at) } ?: db.rememberedChoice(normalizedName)
+                val item =
                     ListItemEntity(
                         id = newId(),
                         listId = listId,
@@ -154,7 +160,10 @@ class RoomListRepository(
                         categoryId = categoryId,
                         position = db.items().nextPosition(listId),
                         updatedAt = at,
+                        chosenCategoryId = choice?.categoryId,
+                        chosenCategoryAt = choice?.chosenAt,
                     )
+                val created = item.copy(categoryId = db.resolvedCategoryId(item, null, categoryId))
                 db.items().upsert(created)
                 queue.enqueueUpsert(created, at)
                 created
@@ -176,6 +185,7 @@ class RoomListRepository(
         onEnqueue()
     }
 
+    @Suppress("CyclomaticComplexMethod") // Un cas par champ : libellé, produit, quantité, rayon choisi.
     override suspend fun updateItem(
         itemId: String,
         label: String,
@@ -183,6 +193,7 @@ class RoomListRepository(
         categoryId: String,
         quantity: String?,
         at: Instant,
+        chosenCategoryId: String?,
     ) {
         val written =
             db.withWriteTransaction {
@@ -192,24 +203,42 @@ class RoomListRepository(
                 // de produit repassera), gardé pour un simple changement de casse. `product_id` part alors même nul
                 // ici : le serveur peut en avoir un pas encore descendu.
                 val forgetsProduct = relabeled && normalizedName != item.normalizedName
+                val remembered = if (relabeled) db.rememberedChoice(normalizedName) else null
+                val picked = chosenCategoryId?.let { CategoryChoice(it, at) }
+                val choice =
+                    ChosenCategory.choiceAfterEdit(
+                        current = item.chosenCategoryId?.let { CategoryChoice(it, item.chosenCategoryAt) },
+                        picked = picked,
+                        sameForm = !forgetsProduct,
+                        remembered = remembered,
+                    )
                 val fields =
                     buildList {
                         if (relabeled) add(ItemFields.LABEL)
                         if (forgetsProduct) add(ItemFields.PRODUCT_ID)
                         if (item.quantity != quantity) add(ItemFields.QUANTITY)
+                        // Comme le produit : le choix de l'ancien mot part même nul, le serveur pouvant en avoir un
+                        // que la descente n'a pas encore apporté.
+                        if (picked != null || forgetsProduct) {
+                            add(ItemFields.CHOSEN_CATEGORY_SLUG)
+                            add(ItemFields.CHOSEN_CATEGORY_AT)
+                        }
                     }.sorted()
                 if (fields.isEmpty()) return@withWriteTransaction false
+                val edited =
+                    item.copy(
+                        label = label,
+                        normalizedName = if (relabeled) normalizedName else item.normalizedName,
+                        productId = item.productId.takeUnless { forgetsProduct },
+                        quantity = quantity,
+                        chosenCategoryId = choice?.categoryId,
+                        chosenCategoryAt = choice?.chosenAt,
+                    )
                 val updated =
-                    if (relabeled) {
-                        item.copy(
-                            label = label,
-                            normalizedName = normalizedName,
-                            categoryId = categoryId,
-                            productId = item.productId.takeUnless { forgetsProduct },
-                            quantity = quantity,
-                        )
+                    if (relabeled || picked != null) {
+                        edited.copy(categoryId = db.resolvedCategoryId(edited, remembered?.categoryId, categoryId))
                     } else {
-                        item.copy(quantity = quantity)
+                        edited
                     }
                 db.items().updateContent(
                     id = itemId,
@@ -218,6 +247,8 @@ class RoomListRepository(
                     categoryId = updated.categoryId,
                     productId = updated.productId,
                     quantity = updated.quantity,
+                    chosenCategoryId = updated.chosenCategoryId,
+                    chosenCategoryAt = updated.chosenCategoryAt,
                     at = at,
                 )
                 queue.enqueueUpsert(requireNotNull(db.items().get(itemId)), at, fields)
@@ -248,6 +279,15 @@ class RoomListRepository(
     }
 
     override suspend fun itemHistory(): List<ListItemEntity> = db.items().itemHistory()
+
+    override suspend fun rememberedChoice(normalizedName: String): CategoryChoice? = db.rememberedChoice(normalizedName)
+
+    override suspend fun automaticCategoryId(
+        label: String,
+        normalizedName: String,
+        productId: String?,
+        classified: String,
+    ): String = db.automaticCategoryId(label, normalizedName, productId, classified)
 
     private suspend fun requireActiveList(id: String): ShoppingListEntity {
         val list = db.lists().get(id) ?: throw RepositoryException.NotFound(id)

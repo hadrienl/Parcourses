@@ -12,15 +12,17 @@ import kotlin.time.Instant
  *
  * [label] : nouveau libellé sans blancs de bord, au plus [MAX_LABEL_LENGTH] points de code ; `null` s'il est
  * identique à celui de l'ouverture. [changesQuantity] : la quantité nettoyée ([ItemQuantity.quantityInput]) diffère
- * de celle de l'ouverture ; [quantity] est alors la nouvelle valeur (`null` : quantité effacée).
+ * de celle de l'ouverture ; [quantity] est alors la nouvelle valeur (`null` : quantité effacée). [chosenCategoryId] :
+ * rayon choisi dans le panneau (#186), `null` si la personne n'en a pas choisi.
  */
 data class ItemEdit(
     val label: String?,
     val changesQuantity: Boolean,
     val quantity: String?,
+    val chosenCategoryId: String? = null,
 ) {
     /** Rien n'a changé : aucune écriture. */
-    val isEmpty: Boolean get() = label == null && !changesQuantity
+    val isEmpty: Boolean get() = label == null && !changesQuantity && chosenCategoryId == null
 
     companion object {
         /** Retours à la ligne au sens de Swift (`Character.isNewline`) : LF, CR, VT, FF, U+0085, U+2028, U+2029. */
@@ -38,14 +40,18 @@ data class ItemEdit(
             }
 
         /**
-         * Valeurs du formulaire comparées à l'instantané d'ouverture ([originalLabel], [originalQuantity]) ; `null` si
-         * le libellé est vide.
+         * Valeurs du formulaire comparées à l'instantané d'ouverture ([originalLabel], [originalQuantity],
+         * [originalChosenCategoryId]) ; `null` si le libellé est vide. [pickedCategoryId] : rayon choisi dans le
+         * panneau.
          */
+        @Suppress("LongParameterList") // L'instantané, puis le formulaire.
         fun of(
             originalLabel: String,
             originalQuantity: String?,
             label: String,
             quantityText: String,
+            originalChosenCategoryId: String? = null,
+            pickedCategoryId: String? = null,
         ): ItemEdit? {
             // Chaque suite de retours à la ligne (collés, ou venus d'iOS) devient une espace : le libellé tient sur une
             // ligne. Même règle qu'iOS (`Character.isNewline`).
@@ -53,10 +59,14 @@ data class ItemEdit(
             if (trimmed.isEmpty()) return null
             val newLabel = cut(trimmed)
             val quantity = ItemQuantity.quantityInput(quantityText)
+            val changedLabel = newLabel.takeIf { it != originalLabel }
+            // Le même choix qu'avant ne se renvoie pas, sauf avec un autre libellé : il vaut alors pour le nouveau mot.
+            val repeated = changedLabel == null && pickedCategoryId == originalChosenCategoryId
             return ItemEdit(
-                label = newLabel.takeIf { it != originalLabel },
+                label = changedLabel,
                 changesQuantity = quantity != originalQuantity,
                 quantity = quantity,
+                chosenCategoryId = pickedCategoryId.takeUnless { repeated },
             )
         }
     }
@@ -85,5 +95,26 @@ suspend fun ListRepository.applyEdit(
         categoryId = relabeled?.categoryId ?: item.categoryId,
         quantity = if (edit.changesQuantity) edit.quantity else item.quantity,
         at = at,
+        chosenCategoryId = edit.chosenCategoryId,
     )
+}
+
+/** Saisie avec le rayon qu'elle aura une fois ajoutée (#186) : choix retenu pour le mot, catalogue, classifieur. */
+suspend fun ListRepository.resolving(entry: AnalyzedEntry): AnalyzedEntry =
+    entry.copy(categoryId = automaticCategoryId(entry.label, entry.normalizedName, null, entry.categoryId))
+
+/**
+ * Rayon montré dans le panneau pour le libellé en cours de saisie (#186) : même forme normalisée que [original] (ou
+ * libellé vide), celui de l'article ; autre forme, celui qu'aura le nouveau mot.
+ */
+suspend fun categoryOfLabel(
+    label: String,
+    original: String,
+    categoryId: String,
+    analyze: (String) -> AnalyzedEntry,
+    resolving: suspend (AnalyzedEntry) -> AnalyzedEntry,
+): String {
+    if (label.isBlank()) return categoryId
+    val entry = analyze(label)
+    return if (entry.normalizedName == analyze(original).normalizedName) categoryId else resolving(entry).categoryId
 }

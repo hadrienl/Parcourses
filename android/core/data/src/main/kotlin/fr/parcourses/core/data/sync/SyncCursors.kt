@@ -184,7 +184,12 @@ class SharedPreferencesSyncCursors(
         const val FILE = "sync_cursors"
         const val ACCOUNT = "sync.cursor.account"
         const val LISTS = "sync.cursor.lists"
-        const val ITEMS = "sync.cursor.items"
+
+        /**
+         * Clé changée avec #186 : l'ancien curseur est ignoré, et tous les articles sont relus une fois après la mise à
+         * jour. Sinon, un rayon choisi par un autre membre avant elle n'arriverait qu'à la modification suivante.
+         */
+        const val ITEMS = "sync.cursor.items.chosenCategory"
         const val CATALOG = "sync.cursor.catalog"
         const val TOMBSTONES = "sync.cursor.tombstones"
         const val CATALOG_PUBLISHED = "sync.cursor.catalogPublished"

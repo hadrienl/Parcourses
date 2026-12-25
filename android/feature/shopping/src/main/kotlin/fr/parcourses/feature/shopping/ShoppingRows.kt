@@ -60,7 +60,6 @@ import fr.parcourses.core.designsystem.type
 import fr.parcourses.feature.shopping.recipes.RecipeMenu
 import fr.parcourses.feature.shopping.recipes.RowStatus
 import fr.parcourses.feature.shopping.recipes.rowMenu
-import fr.parcourses.core.designsystem.R as DesignR
 
 /** Lignes balayables du mode courses : une seule ouverte à la fois, fournies par l'écran. */
 internal val LocalShoppingLanes = staticCompositionLocalOf { SwipeLanes() }
@@ -79,9 +78,10 @@ private fun notFoundAction(onNotFound: () -> Unit) =
 
 /**
  * Une ligne. Action par défaut : « Cocher » (ou « Décocher » si la ligne l'est déjà). Actions personnalisées pour
- * TalkBack : « Décocher » sur une ligne cochée, « Pas trouvé » et « Modifier la quantité » sur une ligne à prendre ; le
- * balayage n'est jamais la seule voie. Le balayage, comme iOS (#226) : vers le début de ligne seulement, il révèle
- * « Pas trouvé » ; au-delà de 60 % de la ligne, l'action part au relâcher. Une ligne cochée ne se balaie pas.
+ * TalkBack : « Décocher » sur une ligne cochée, « Pas trouvé » et « Modifier la quantité et le rayon » sur une ligne à
+ * prendre ; le balayage n'est jamais la seule voie. Le balayage, comme iOS (#226) : vers le début de ligne
+ * seulement, il révèle « Pas trouvé » ; au-delà de 60 % de la ligne, l'action part au relâcher. Une ligne cochée ne se
+ * balaie pas.
  */
 @Composable
 internal fun ItemRow(
@@ -106,9 +106,9 @@ internal data class RowLook(
 
 /**
  * Contenu d'une ligne : la gouttière (perle) reste fixe, seul le couloir glisse (balayage), s'enfonce et ondule (#115).
- * Toute la ligne reste la cible de toucher. Appui long sur une ligne à prendre : menu « Pas trouvé », « Quantité »
- * (#110), avec vibration au déclenchement ; « Quantité » ouvre le panneau de l'article, que TalkBack offre aussi en
- * action « Modifier la quantité ».
+ * Toute la ligne reste la cible de toucher. Appui long sur une ligne à prendre : menu « Pas trouvé », « Quantité
+ * et rayon » (#110, #186), avec vibration au déclenchement ; le second ouvre le panneau de l'article, que TalkBack
+ * offre aussi en action « Modifier la quantité et le rayon ».
  */
 @Suppress("LongMethod") // Une ligne : gestes, menu, sémantique TalkBack et contenu se lisent ensemble.
 @Composable
@@ -236,7 +236,7 @@ private fun rowStateDescription(row: ShoppingRow): String =
 
 /**
  * Actions TalkBack d'une ligne, chacune là où elle a un sens : « Décocher » sur une ligne cochée ; « Pas trouvé » et
- * « Modifier la quantité » (#110) sur une ligne à prendre.
+ * « Modifier la quantité et le rayon » (#110, #186) sur une ligne à prendre.
  */
 @Composable
 private fun rowAccessibilityActions(
@@ -245,7 +245,7 @@ private fun rowAccessibilityActions(
 ): List<CustomAccessibilityAction> {
     val uncheckLabel = stringResource(R.string.shopping_action_uncheck)
     val notFoundLabel = stringResource(R.string.shopping_action_not_found)
-    val editLabel = stringResource(DesignR.string.item_edit_action)
+    val editLabel = stringResource(R.string.shopping_action_quantity_and_aisle)
     return if (row.isChecked) {
         listOf(
             CustomAccessibilityAction(uncheckLabel) {

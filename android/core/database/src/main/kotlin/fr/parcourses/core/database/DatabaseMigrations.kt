@@ -44,5 +44,22 @@ object DatabaseMigrations {
             }
         }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    /**
+     * Version 4 (#186) : rayon choisi à la main d'un article et heure de ce choix, vides pour les articles déjà là ;
+     * index sur le mot, cherché à chaque article classé.
+     */
+    val MIGRATION_3_4: Migration =
+        object : Migration(3, 4) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE `list_items` ADD COLUMN `chosenCategoryId` TEXT")
+                connection.execSQL("ALTER TABLE `list_items` ADD COLUMN `chosenCategoryAt` INTEGER")
+                for (table in listOf("list_items", "products")) {
+                    connection.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_${table}_normalizedName` ON `$table` (`normalizedName`)",
+                    )
+                }
+            }
+        }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }

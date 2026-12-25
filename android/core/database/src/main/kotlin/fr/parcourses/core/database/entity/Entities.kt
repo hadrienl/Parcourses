@@ -55,7 +55,7 @@ data class ListParticipantEntity(
 /** Article d'une liste (`list_items`). `categoryId`, `notFoundAt` et `position` restent locaux. */
 @Entity(
     tableName = "list_items",
-    indices = [Index("listId"), Index("updatedAt"), Index("categoryId")],
+    indices = [Index("listId"), Index("updatedAt"), Index("categoryId"), Index("normalizedName")],
 )
 data class ListItemEntity(
     @PrimaryKey val id: String,
@@ -78,6 +78,13 @@ data class ListItemEntity(
     @ColumnInfo(defaultValue = "0") val isOnServer: Boolean = false,
     /** Dernier compte qui a modifié l'article, appris à la descente (`updated_by`). */
     val updatedBy: String? = null,
+    /**
+     * Rayon choisi à la main (#186), `null` sans choix. [categoryId] reste le rayon affiché et trié. Un rayon inconnu
+     * de cette version de l'app est gardé tel quel.
+     */
+    val chosenCategoryId: String? = null,
+    /** Heure du choix, selon l'appareil qui l'a fait : le plus récent est retenu pour le mot. */
+    val chosenCategoryAt: Instant? = null,
 )
 
 /** Visite d'un magasin (`visits`). Création et clôture partent séparément. */
@@ -156,7 +163,7 @@ class GraphSnapshotEntity(
 }
 
 /** Produit du catalogue en cache (`products`). */
-@Entity(tableName = "products", indices = [Index("categoryId")])
+@Entity(tableName = "products", indices = [Index("categoryId"), Index("normalizedName")])
 data class ProductEntity(
     @PrimaryKey val id: String,
     val name: String,

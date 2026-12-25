@@ -50,6 +50,11 @@
     <string name="detail_quantity_tip_close">Fermer l\'astuce</string>
     <string name="detail_add">Ajouter</string>
     <string name="detail_add_suggestion">Ajouter %1$s</string>
+    <!-- Rayon d'un article (#186) : mêmes textes qu'iOS. -->
+    <string name="detail_aisle_offer">Ranger « %1$s »</string>
+    <string name="detail_aisle_offer_description">Choisir le rayon : %1$s</string>
+    <string name="detail_aisle_filed">%1$s, rayon %2$s</string>
+    <string name="detail_choose_aisle">Choisir le rayon</string>
     <string name="detail_start_shopping">Faire mes courses</string>
     <string name="detail_start_shopping_short">Courses</string>
     <string name="detail_delete_item">Supprimer</string>

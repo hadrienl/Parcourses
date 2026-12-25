@@ -108,7 +108,7 @@ class LabelNormalizer(
 }
 
 /** Comparaison sur les octets UTF-8 non signés, sans dépendre de la locale. */
-private fun compareUtf8(
+internal fun compareUtf8(
     a: String,
     b: String,
 ): Int {

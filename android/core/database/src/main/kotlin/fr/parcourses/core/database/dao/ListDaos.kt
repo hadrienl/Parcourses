@@ -178,13 +178,14 @@ interface ListItemDao {
     ): Int
 
     /**
-     * Libellé, forme, rayon, produit et quantité modifiés sur l'appareil (#110) : la dernière modification devient la
-     * mienne, comme [setChecked].
+     * Libellé, forme, rayon, rayon choisi (#186), produit et quantité modifiés sur l'appareil (#110) : la dernière
+     * modification devient la mienne, comme [setChecked].
      */
     @Suppress("LongParameterList")
     @Query(
         "UPDATE list_items SET label = :label, normalizedName = :normalizedName, categoryId = :categoryId, " +
-            "productId = :productId, quantity = :quantity, updatedAt = :at, syncState = :state, updatedBy = NULL " +
+            "productId = :productId, quantity = :quantity, chosenCategoryId = :chosenCategoryId, " +
+            "chosenCategoryAt = :chosenCategoryAt, updatedAt = :at, syncState = :state, updatedBy = NULL " +
             "WHERE id = :id",
     )
     suspend fun updateContent(
@@ -194,8 +195,24 @@ interface ListItemDao {
         categoryId: String,
         productId: String?,
         quantity: String?,
+        chosenCategoryId: String?,
+        chosenCategoryAt: Instant?,
         at: Instant,
         state: SyncState = SyncState.PENDING,
+    ): Int
+
+    /** Articles de même forme normalisée au rayon choisi (#186), hors listes supprimées. */
+    @Query(
+        "SELECT i.* FROM list_items i JOIN lists l ON l.id = i.listId WHERE l.deletedAt IS NULL " +
+            "AND i.normalizedName = :normalizedName AND i.chosenCategoryId IS NOT NULL",
+    )
+    suspend fun withChoice(normalizedName: String): List<ListItemEntity>
+
+    /** Rayon affiché, calculé à la descente (#186) : local, ni `updatedAt` ni `syncState`. */
+    @Query("UPDATE list_items SET categoryId = :categoryId WHERE id = :id")
+    suspend fun setCategory(
+        id: String,
+        categoryId: String,
     ): Int
 
     /** Ne touche pas `updatedAt` ni `syncState` : « introuvable » reste local (#9.9). */
@@ -255,6 +272,10 @@ interface ProductDao {
 
     @Query("SELECT * FROM products WHERE id = :id")
     suspend fun get(id: String): ProductEntity?
+
+    /** Produits d'une des formes [names] : rayon d'un mot déjà au catalogue (#186). */
+    @Query("SELECT * FROM products WHERE normalizedName IN (:names)")
+    suspend fun named(names: List<String>): List<ProductEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(products: List<ProductEntity>)

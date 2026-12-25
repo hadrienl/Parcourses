@@ -343,7 +343,8 @@ class SyncSharingTest : DataTest() {
             engine.drain()
 
             assertEquals(1, gateway.callsOf("insertItem").size)
-            assertEquals(ListItemFields.ALL, gateway.patches.single().columns)
+            // Sans rayon choisi ici, celui qu'un autre membre a pu choisir n'est pas effacé (#186).
+            assertEquals(ListItemFields.LEGACY, gateway.patches.single().columns)
             assertTrue(checkNotNull(db.items().get(item.id)).isOnServer)
             assertTrue(db.outbox().all().isEmpty())
 

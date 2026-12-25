@@ -14,6 +14,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     // Dictée des articles (#166).
     implementation(project(":core:dictation"))
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

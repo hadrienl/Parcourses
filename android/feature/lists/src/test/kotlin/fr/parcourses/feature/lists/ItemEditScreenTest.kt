@@ -1,5 +1,7 @@
 package fr.parcourses.feature.lists
 
+import android.content.Context
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -7,7 +9,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -18,13 +23,20 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.parcourses.core.designsystem.AisleOption
+import fr.parcourses.core.designsystem.AisleTarget
 import fr.parcourses.core.designsystem.ItemEditSheet
 import fr.parcourses.core.designsystem.ItemEditTarget
 import fr.parcourses.core.designsystem.ParcoursesTheme
+import fr.parcourses.core.designsystem.TAG_AISLE_OPTION
+import fr.parcourses.core.designsystem.TAG_ITEM_EDIT_AISLE
 import fr.parcourses.core.designsystem.TAG_ITEM_EDIT_CLEAR
 import fr.parcourses.core.designsystem.TAG_ITEM_EDIT_DECREASE
 import fr.parcourses.core.designsystem.TAG_ITEM_EDIT_INCREASE
@@ -39,6 +51,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 
 // Écran Liste (#110) : appui long, panneau de l'article, astuce.
@@ -52,6 +65,7 @@ class ItemEditScreenTest : ListsTest() {
     private val edited = mutableListOf<String>()
     private val toggled = mutableListOf<String>()
     private val saved = mutableListOf<Pair<String, String>>()
+    private val aisles = mutableListOf<String?>()
     private var closed = 0
     private var tipDismissed = 0
 
@@ -70,7 +84,10 @@ class ItemEditScreenTest : ListsTest() {
                     itemEditing =
                         ItemEditing(
                             onEdit = { edited += it.id },
-                            onSave = { label, quantity -> saved += label to quantity },
+                            onSave = { label, quantity, aisle ->
+                                saved += label to quantity
+                                aisles += aisle
+                            },
                             onClose = { closed++ },
                             onDismissTip = { tipDismissed++ },
                         ),
@@ -86,11 +103,15 @@ class ItemEditScreenTest : ListsTest() {
                 if (open) {
                     ItemEditSheet(
                         target,
-                        onSave = { label, quantity -> saved += label to quantity },
+                        onSave = { label, quantity, aisle ->
+                            saved += label to quantity
+                            aisles += aisle
+                        },
                         onDismiss = {
                             closed++
                             open = false
                         },
+                        categoryOf = { if (it == "pommes") "produce" else target.categoryId },
                     )
                 }
             }
@@ -266,7 +287,11 @@ class ItemEditScreenTest : ListsTest() {
         rule.onNodeWithTag(TAG_ITEM_EDIT_SAVE).assertIsNotEnabled()
         rule.onNodeWithTag(TAG_ITEM_EDIT_LABEL).performTextInput("lait d'avoine")
         rule.onNodeWithTag(TAG_ITEM_EDIT_INCREASE).performClick()
-        rule.onNodeWithTag(TAG_ITEM_EDIT_SAVE).assertIsEnabled().performClick()
+        rule
+            .onNodeWithTag(TAG_ITEM_EDIT_SAVE)
+            .assertIsEnabled()
+            .performScrollTo()
+            .performClick()
         rule.waitForIdle()
         assertEquals(listOf("lait d'avoine" to "2"), saved)
         assertEquals(1, closed)
@@ -287,7 +312,7 @@ class ItemEditScreenTest : ListsTest() {
         label.performTextInput("y")
         quantityField().performTextInput("1".repeat(50))
         quantityField().performTextInput("2")
-        rule.onNodeWithTag(TAG_ITEM_EDIT_SAVE).performClick()
+        rule.onNodeWithTag(TAG_ITEM_EDIT_SAVE).performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(milk.repeat(150) + "x" + milk.repeat(49) to "1".repeat(50), saved.single())
     }
@@ -313,11 +338,83 @@ class ItemEditScreenTest : ListsTest() {
         assertEquals("lait de soja", saved.single().first.trim())
     }
 
+    /** #186 : le rayon suit le libellé tant qu'il n'est pas choisi ; le choix revient au panneau et attend. */
+    @Test
+    fun theAisleFollowsTheLabelUntilOneIsChosen() {
+        showSheet(ItemEditTarget("1", "lait", null, "dairy"))
+        val aisle = rule.onNodeWithTag(TAG_ITEM_EDIT_AISLE)
+        aisle.assertTextContains(AisleOption.label("dairy"))
+        rule.onNodeWithTag(TAG_ITEM_EDIT_LABEL).performTextReplacement("pommes")
+        aisle.assertTextContains(AisleOption.label("produce"))
+
+        aisle.performScrollTo().performClick()
+        rule.onNodeWithTag("$TAG_AISLE_OPTION-produce").assertIsSelected()
+        rule.onNodeWithTag("$TAG_AISLE_OPTION-bio").assertDoesNotExist()
+        rule.onNodeWithTag("$TAG_AISLE_OPTION-frozen").performScrollTo().performClick()
+        aisle.assertTextContains(AisleOption.label("frozen"))
+        assertTrue(saved.isEmpty())
+        rule.onNodeWithTag(TAG_ITEM_EDIT_SAVE).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("pommes" to ""), saved)
+        assertEquals(listOf<String?>("frozen"), aisles)
+    }
+
+    /** Retour des rayons : le panneau garde son brouillon, et TalkBack revient sur la ligne « Rayon ». */
+    @Test
+    fun backFromTheAislesReturnsToTheAisleRow() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        shadowOf(context.getSystemService(AccessibilityManager::class.java)).setTouchExplorationEnabled(true)
+        showSheet(ItemEditTarget("1", "lait", "1", "dairy"))
+        val aisle = rule.onNodeWithTag(TAG_ITEM_EDIT_AISLE)
+        aisle.performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Revenir à l'article").performClick()
+        aisle.assertIsDisplayed().assertIsFocused().assertTextContains(AisleOption.label("dairy"))
+        assertEquals(0, closed)
+    }
+
+    /** Pastille « Ranger… » : elle ouvre les rayons, et un second rayon touché pendant la fermeture ne compte pas. */
+    @Test
+    fun theOfferOpensTheAislesAndTakesOneChoice() {
+        val offer = AisleTarget("1", "lait", "other")
+        val picks = mutableListOf<String>()
+        var choosing by mutableStateOf(false)
+        rule.setContent {
+            ParcoursesTheme {
+                ListDetailScreen(
+                    ListDetailUiState(
+                        sections = sections,
+                        isLoaded = true,
+                        aisleOffer = offer,
+                        choosingAisle = offer.takeIf { choosing },
+                    ),
+                    TextFieldState(),
+                    {},
+                    {},
+                    {},
+                    {},
+                    {},
+                    {},
+                    aisleChoice = AisleChoice(onOffer = { choosing = true }, onPick = { picks += it }),
+                )
+            }
+        }
+        rule.onNodeWithTag(TAG_AISLE_OFFER).assertContentDescriptionEquals("Choisir le rayon : lait").performClick()
+        // Feuille ouverte en entier, puis horloge figée : les deux appuis tombent pendant sa fermeture.
+        rule.waitForIdle()
+        rule.onNodeWithTag("$TAG_AISLE_OPTION-produce").assertIsDisplayed()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("$TAG_AISLE_OPTION-produce").performClick()
+        rule.onNodeWithTag("$TAG_AISLE_OPTION-bakery").performClick()
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertEquals(listOf("produce"), picks)
+    }
+
     @Test
     fun cancelWritesNothing() {
         showSheet(ItemEditTarget("1", "lait", "1"))
         rule.onNodeWithTag(TAG_ITEM_EDIT_INCREASE).performClick()
-        rule.onNodeWithText("Annuler").performClick()
+        rule.onNodeWithText("Annuler").performScrollTo().performClick()
         rule.waitForIdle()
         assertTrue(saved.isEmpty())
         assertEquals(1, closed)

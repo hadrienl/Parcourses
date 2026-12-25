@@ -13,11 +13,13 @@ import fr.parcourses.core.data.AnalyzedEntry
 import fr.parcourses.core.data.EntryAnalyzer
 import fr.parcourses.core.data.ItemEdit
 import fr.parcourses.core.data.applyEdit
+import fr.parcourses.core.data.categoryOfLabel
 import fr.parcourses.core.data.repository.CategoryRepository
 import fr.parcourses.core.data.repository.ListRepository
 import fr.parcourses.core.data.repository.RepositoryException
 import fr.parcourses.core.data.repository.StoreRepository
 import fr.parcourses.core.data.repository.VisitRepository
+import fr.parcourses.core.data.resolving
 import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.data.sharing.SharingDecisions
 import fr.parcourses.core.data.sharing.SharingMember
@@ -630,6 +632,18 @@ class ShoppingViewModel(
     /** Analyseur de saisie, pour la dictée (#166). */
     val analyzer: EntryAnalyzer get() = deps.analyzer
 
+    /** Saisie avec le rayon qu'elle aura une fois ajoutée (#186), à la relecture d'une dictée. */
+    suspend fun resolving(entry: AnalyzedEntry): AnalyzedEntry = attempt { deps.lists.resolving(entry) } ?: entry
+
+    /** Rayon montré dans le panneau pour le libellé en cours de saisie (#186). */
+    suspend fun categoryOf(
+        target: ItemEditTarget,
+        label: String,
+    ): String =
+        withContext(computation) {
+            categoryOfLabel(label, target.label, target.categoryId, analyzer::analyzeLabel) { resolving(it) }
+        }
+
     /** Libellés que la dictée ne coupe jamais sur « et » (#166, §6.1) : ceux de la liste, puis l'historique. */
     suspend fun knownLabels(): List<String> =
         attempt { deps.lists.items(listId) + deps.lists.observeItemHistory().first() }
@@ -671,6 +685,7 @@ class ShoppingViewModel(
                         target.categoryId,
                         entry.quantity,
                         now(),
+                        entry.chosenCategoryId,
                     )
                     updated += target.id
                 } else {
@@ -697,6 +712,7 @@ class ShoppingViewModel(
             null,
             entry.categoryId,
             now(),
+            entry.chosenCategoryId,
         )
 
     /**
@@ -756,7 +772,10 @@ class ShoppingViewModel(
     fun openItemEditor(row: ShoppingRow) =
         act {
             if (row.isChecked || shoppingStopped) return@act
-            editing = ItemEditTarget(row.id, row.label, row.quantity)
+            // Relu en base : la ligne montre le rayon du magasin (« Bio »), le panneau celui de l'article (#186).
+            val item = attempt { deps.lists.item(row.id) } ?: return@act
+            editing =
+                ItemEditTarget(item.id, item.label, item.quantity, item.categoryId, item.chosenCategoryId)
             publish()
         }
 
@@ -768,17 +787,21 @@ class ShoppingViewModel(
         }
 
     /**
-     * « Enregistrer » du panneau : libellé et quantité, reclassement compris. La liste se met à jour et se retrie
-     * (le rayon peut changer) comme après une modification venue de la synchro. Le panneau se range de lui-même.
+     * « Enregistrer » du panneau : libellé, quantité et rayon (#186), reclassement compris. La liste se met à
+     * jour et se retrie (le rayon peut changer) comme après une modification venue de la synchro. Le panneau se range
+     * de lui-même.
      */
     fun saveItem(
         label: String,
         quantityText: String,
+        pickedCategoryId: String? = null,
     ) = actDurably {
         val target = editing ?: return@actDurably
         // Seul ce qui a changé depuis l'ouverture est écrit ; rien n'a changé : aucune écriture.
         val edit =
-            ItemEdit.of(target.label, target.quantity, label, quantityText)?.takeUnless { it.isEmpty }
+            ItemEdit
+                .of(target.label, target.quantity, label, quantityText, target.chosenCategoryId, pickedCategoryId)
+                ?.takeUnless { it.isEmpty }
                 ?: return@actDurably
         if (!perform { deps.lists.applyEdit(edit, target.id, deps.analyzer, now()) }) return@actDurably
         reloadRows()

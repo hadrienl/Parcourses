@@ -6,6 +6,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import fr.parcourses.core.data.AnalyzedEntry
 import fr.parcourses.core.data.EntryAnalyzer
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -41,9 +42,13 @@ class DictationCenter(
         isChecked = true
     }
 
-    /** Une écoute, pour une liste : [knownLabels] ne sont jamais coupés et aident la reconnaissance. */
+    /**
+     * Une écoute, pour une liste : [knownLabels] ne sont jamais coupés et aident la reconnaissance. [resolving] : rayon
+     * que l'article aura une fois ajouté (`ListRepository.resolving`, #186), montré à la relecture.
+     */
     fun makeModel(
         analyzer: EntryAnalyzer,
+        resolving: suspend (AnalyzedEntry) -> AnalyzedEntry = { it },
         knownLabels: suspend () -> List<String>,
     ): DictationModel? {
         if (!isAvailable) return null
@@ -55,8 +60,11 @@ class DictationCenter(
                 timing = timing,
                 isTouchExploring = isTouchExploring,
                 knownLabels = knownLabels,
-                analyze = { text, labels -> withContext(computation) { analyzer.analyzeSpoken(text, labels) } },
+                analyze = { text, labels ->
+                    withContext(computation) { analyzer.analyzeSpoken(text, labels) }.map { resolving(it) }
+                },
                 reanalyze = analyzer::analyzeLabel,
+                resolving = resolving,
             )
         last = model
         return model

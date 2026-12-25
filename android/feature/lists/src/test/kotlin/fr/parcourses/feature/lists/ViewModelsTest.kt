@@ -449,9 +449,19 @@ class ViewModelsTest : ListsTest() {
             productId: String?,
             categoryId: String,
             at: Instant,
+            chosenCategoryId: String?,
         ): ListItemEntity {
             gate.await()
-            return inner.addItem(listId, label, normalizedName, quantity, productId, categoryId, at)
+            return inner.addItem(
+                listId,
+                label,
+                normalizedName,
+                quantity,
+                productId,
+                categoryId,
+                at,
+                chosenCategoryId,
+            )
         }
     }
 

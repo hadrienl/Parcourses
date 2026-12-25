@@ -33,7 +33,7 @@ class ShoppingItemEditTest : ShoppingTest() {
 
             model.openItemEditor(milk)
             runCurrent()
-            assertEquals(ItemEditTarget(milk.id, "lait", null), model.uiState.value.editing)
+            assertEquals(ItemEditTarget(milk.id, "lait", null, "dairy"), model.uiState.value.editing)
 
             model.saveItem("lait", "2")
             runCurrent()
@@ -48,6 +48,29 @@ class ShoppingItemEditTest : ShoppingTest() {
             model.closeItemEditor()
             runCurrent()
             assertNull(model.uiState.value.editing)
+        }
+
+    /** Rayon choisi pendant les courses (#186) : l'article change de rayon au tri suivant, et le choix est gardé. */
+    @Test
+    fun aChosenAisleMovesTheRow() =
+        runTest(main) {
+            val (listId, items) = groceries()
+            val model = model(listId)
+            started(model)
+
+            model.openItemEditor(model.uiState.value.row("lait"))
+            runCurrent()
+            model.saveItem("lait", "", "frozen")
+            runCurrent()
+            after(600)
+
+            assertEquals(
+                "frozen",
+                model.uiState.value
+                    .row("lait")
+                    .aisleId,
+            )
+            assertEquals("frozen", lists.items(listId).first { it.id == items[0].id }.chosenCategoryId)
         }
 
     @Test
