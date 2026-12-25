@@ -16,6 +16,8 @@ nonisolated final class TextMeasureTests: XCTestCase {
     for (label, height) in [
       ("DONNÉES CARTOGRAPHIQUES", 187.3), ("VOS DONNÉES", 125.3), ("Données cartographiques", 187.5),
       ("Politique de confidentialité", 141.5),
+      // En-têtes de Connexion agents sur iOS 18.6, en `footnote` (run 51750323674).
+      ("CONNECTER UN AGENT", 104.7), ("AGENTS CONNECTÉS", 104.7),
       ("Parcourses ne vous suit pas et n'utilise aucun outil d'analyse tiers.", 327.5), (privacy, 1691.5),
     ] {
       let needed = TextGrowth.minimumHeight(
@@ -39,6 +41,7 @@ nonisolated final class TextMeasureTests: XCTestCase {
     func measures(_ key: String, _ label: String, _ size: CGSize) -> TextMeasures {
       var result = TextMeasures()
       result.isComplete = true
+      result.row = 374
       result.texts[key] = .init(label: label, size: size)
       return result
     }
@@ -53,6 +56,46 @@ nonisolated final class TextMeasureTests: XCTestCase {
     // Une seule ligne en AX5 : la hauteur minimale de la ligne ne suffit pas.
     XCTAssertEqual(failures("À propos", 79), [])
     XCTAssertEqual(failures("À propos", 56).count, 1)
+  }
+
+  /// Compte sur iOS 18.6 (run 51750323674) : aucun texte n'occupe toute la ligne. La largeur vient des cellules, et
+  /// « Connexion utilisateur » tient sur deux lignes ; avec une ligne perdue, il est signalé.
+  @MainActor
+  func testRowsWithoutAnyWideText() {
+    func failures(_ height: CGFloat, row: CGFloat = 374) -> [String] {
+      func measures(_ size: CGSize) -> TextMeasures {
+        var result = TextMeasures()
+        result.isComplete = true
+        result.row = row
+        result.texts["|Connexion utilisateur"] = .init(label: "Connexion utilisateur", size: size)
+        return result
+      }
+      return TextGrowth(
+        .account, standard: measures(CGSize(width: 163, height: 20.3)),
+        largest: measures(CGSize(width: 260, height: height))
+      ).failures.filter { !$0.contains("absent") }
+    }
+    XCTAssertEqual(failures(125.3), [])
+    XCTAssertEqual(failures(62.7).count, 1)
+    XCTAssertEqual(failures(125.3, row: 0).filter { $0.contains("largeur") }.count, 1, "largeur inconnue : bloquant")
+  }
+
+  /// Barre translucide : fond à ±3 près. Un texte noir y est mesuré, un texte pâle reste trop pâle, et un dégradé plus
+  /// marqué est refusé.
+  func testTextOnAHazyBar() throws {
+    func bar(_ ink: UInt32, spread: UInt32) throws -> TextContrast {
+      try measure([("Fermer", ink)], haze: TextContrast.barHaze) { rect in
+        for x in 0..<Int(rect.width) {
+          Self.fill(0xF7F7F7 - 0x010101 * (UInt32(x / 8) % (spread + 1)), CGRect(x: x, y: 0, width: 1, height: 400))
+        }
+      }
+    }
+    let black = try bar(0x000000, spread: 3)
+    XCTAssertGreaterThan(black.ratio, 18)
+    XCTAssertEqual(black.glyphs, 6)
+    XCTAssertLessThan(try bar(0x9A938B, spread: 3).ratio, TextContrast.minimum)
+    XCTAssertThrowsError(try bar(0x000000, spread: 60))
+    XCTAssertThrowsError(try measure([("Fermer", 0)]) { Self.fill(0xF7F7F7, $0.insetBy(dx: 100, dy: 0)) })
   }
 
   func testHealthyTextInLightAndDark() throws {
@@ -130,7 +173,7 @@ nonisolated final class TextMeasureTests: XCTestCase {
 
   private func measure(
     _ runs: [(String, UInt32)], on background: UInt32 = paper, origin: CGPoint = CGPoint(x: 16, y: 12),
-    scale: CGFloat = 3, behind: (CGRect) -> Void = { _ in }
+    scale: CGFloat = 3, haze: Int = 0, behind: (CGRect) -> Void = { _ in }
   ) throws -> TextContrast {
     let format = UIGraphicsImageRendererFormat()
     format.scale = scale
@@ -147,7 +190,7 @@ nonisolated final class TextMeasureTests: XCTestCase {
       behind(rect)
       text.draw(in: CGRect(origin: origin, size: CGSize(width: 340, height: 100)))
     }
-    return try TextContrast(XCTUnwrap(image.cgImage), em: 17 * scale)
+    return try TextContrast(XCTUnwrap(image.cgImage), em: 17 * scale, haze: haze)
   }
 
   private static func color(_ hex: UInt32) -> UIColor {

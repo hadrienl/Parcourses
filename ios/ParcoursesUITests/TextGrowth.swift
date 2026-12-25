@@ -6,15 +6,15 @@ import XCTest
 nonisolated enum AccountTextScreen: Hashable {
   /// `accountBlocked` : Compte avec le bandeau « Changement de compte inachevé » (#129). `accountSuspended` : avec le
   /// bandeau « Compte suspendu » (#336). `userConnection` et `agents` : leurs pages, avec un compte
-  /// e-mail.
-  case account, accountBlocked, accountSuspended, userConnection, agents, aboutEmail, aboutAnonymous
+  /// e-mail ; `agentsAnonymous` : sans compte.
+  case account, accountBlocked, accountSuspended, userConnection, agents, agentsAnonymous, aboutEmail, aboutAnonymous
 
   /// Liste de l'écran : celles des autres onglets, et Compte sous À propos, restent dans l'arbre d'accessibilité.
   var list: String {
     switch self {
     case .account, .accountBlocked, .accountSuspended: "accountContent"
     case .userConnection: "userConnectionContent"
-    case .agents: "agentsContent"
+    case .agents, .agentsAnonymous: "agentsContent"
     case .aboutEmail, .aboutAnonymous: "aboutContent"
     }
   }
@@ -26,6 +26,7 @@ nonisolated enum AccountTextScreen: Hashable {
     case .account: ["|Connexion utilisateur", "|À propos"]
     case .userConnection: ["|Adresse e-mail", "yourDataDescription|"]
     case .agents: ["Approuver une connexion", "|Aucun agent connecté pour l’instant."]
+    case .agentsAnonymous: ["|Connectez-vous avec votre compte", "agentsApproveNote|"]
     case .accountBlocked: ["Changement de compte inachevé", "|À propos"]
     case .accountSuspended: ["Compte suspendu", "|À propos"]
     case .aboutEmail, .aboutAnonymous: ["aboutPrivacyDetails|", "|Version"]
@@ -46,6 +47,8 @@ nonisolated struct TextMeasures {
   var texts: [String: Text] = [:]
   /// Textes visibles avant tout défilement.
   var firstScreen: Set<String> = []
+  /// Largeur d'une ligne de la liste : la plus large de ses cellules, marges comprises.
+  var row: CGFloat = 0
   /// Fin de la liste atteinte : sans elle, des textes n'ont pas été vus.
   var isComplete = false
 }
@@ -64,6 +67,8 @@ nonisolated struct TextGrowth {
 
   /// Nombre de textes mesurés.
   let count: Int
+  /// Pour le journal : largeur d'une ligne en AX5.
+  let row: CGFloat
   /// Pour le journal : hauteur en AX5 sur hauteur exigée, et agrandissement de chaque texte.
   let heights: [String]
 
@@ -94,7 +99,10 @@ nonisolated struct TextGrowth {
     var heights: [String] = []
     let keys = Set(standard.texts.keys).union(largest.texts.keys).sorted()
     count = keys.count
-    let row = largest.texts.values.map(\.size.width).max() ?? 0
+    // Largeur des cellules, et non du texte le plus large : sur Compte, aucun texte n'occupe toute la ligne sur iOS 18.
+    // La largeur déduite y était trop étroite pour « Connexion », coupé à tort en deux par le calcul (#362).
+    let row = largest.row
+    if row <= 0 { failures.append("largeur des lignes de la liste non relevée") }
     for required in screen.required where !keys.contains(where: { $0.contains(required) }) {
       failures.append("« \(required) » : texte attendu absent de la liste « \(screen.list) »")
     }
@@ -123,15 +131,19 @@ nonisolated struct TextGrowth {
     }
     // Deux textes de même libellé, l'un visible et l'autre non : on ne sait pas lequel l'audit signale.
     let visible = Set(largest.firstScreen.compactMap { largest.texts[$0]?.label })
+    self.row = row
     self.failures = failures
     self.heights = heights
     self.pushedOut = pushedOut.subtracting(visible)
   }
 
   /// Textes plus petits que le corps de texte, par début de libellé : titres d'une valeur et note sous l'adresse. Les
-  /// en-têtes de section sont en `body`, en majuscules sur iOS 18 (2 et 3 lignes de `body` en AX5, run 50065413454).
+  /// en-têtes de section sont en `body`, en majuscules sur iOS 18 (2 et 3 lignes de `body` en AX5, run 50065413454),
+  /// sauf ceux de Connexion agents, dont la liste ne fixe pas de police : iOS 18 les met en `footnote` (2 lignes de
+  /// 52,3 pt, entières sur la capture, run 51750323674). Libellés en majuscules, donc propres à iOS 18.
   private static let footnotes = [
     "Adresse e-mail", "Prénom", "Votre adresse ne sert qu'à vous connecter", "Vous connectez un agent",
+    "CONNECTER UN AGENT", "AGENTS CONNECTÉS",
   ]
 
   /// Ce que propose chaque agent, sous son nom.
@@ -208,6 +220,7 @@ extension ParcoursesUITestCase {
     case .accountSuspended: suspendedAccount
     case .account, .userConnection, .aboutEmail: ["PARCOURSES_TEST_SHARING": "owner"]
     case .agents: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token"]
+    case .agentsAnonymous: ["PARCOURSES_TEST_SHARING": "anonymous"]
     }
   }
 
@@ -234,7 +247,7 @@ extension ParcoursesUITestCase {
       switch screen {
       case .account, .accountBlocked, .accountSuspended: break
       case .userConnection: openUserConnection(app)
-      case .agents: openAgents(app)
+      case .agents, .agentsAnonymous: openAgents(app)
       case .aboutEmail, .aboutAnonymous: openAbout(app)
       }
       // L'écran poussé finit d'arriver : ses cadres bougent sinon.
@@ -262,6 +275,7 @@ extension ParcoursesUITestCase {
     var still = 0
     for step in 0..<60 {
       guard let root = try? list.snapshot() else { return measures }
+      measures.row = max(measures.row, Self.widestCell(root))
       var seen: [String: CGRect] = [:]
       for node in Self.deepestTexts(root) {
         guard node.frame.maxY > top, node.frame.minY < bottom, !node.frame.isEmpty else { continue }
@@ -284,6 +298,10 @@ extension ParcoursesUITestCase {
       point(0.85).press(forDuration: 0, thenDragTo: point(0.2), withVelocity: .fast, thenHoldForDuration: 0.3)
     }
     return measures
+  }
+
+  private static func widestCell(_ node: XCUIElementSnapshot) -> CGFloat {
+    node.children.map(widestCell).reduce(node.elementType == .cell ? node.frame.width : 0, max)
   }
 
   /// Éléments de texte les plus profonds : le texte d'un bouton plutôt que le bouton, dont la hauteur minimale ou le

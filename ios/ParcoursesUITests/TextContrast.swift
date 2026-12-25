@@ -21,8 +21,9 @@ nonisolated struct TextContrast {
     "contraste \(String(format: "%.2f", ratio)):1, encre la plus pâle \(ink) sur \(background), \(glyphs) lettres"
   }
 
-  /// `em` : taille de la police, en pixels de l'image.
-  init(_ image: CGImage, em: Double) throws(Unreliable) {
+  /// `em` : taille de la police, en pixels de l'image. `haze` : écart par composante admis dans le fond, pour une barre
+  /// translucide ; ces pixels comptent comme le fond, jamais comme de l'encre.
+  init(_ image: CGImage, em: Double, haze: Int = 0) throws(Unreliable) {
     let (width, height) = (image.width, image.height)
     var bytes = [UInt8](repeating: 0, count: width * height * 4)
     let drawn = bytes.withUnsafeMutableBytes { buffer in
@@ -46,6 +47,13 @@ nonisolated struct TextContrast {
 
     var counts: [UInt32: Int] = [:]
     for pixel in pixels { counts[pixel, default: 0] += 1 }
+    if haze > 0, let fond = counts.max(by: { $0.value < $1.value })?.key {
+      counts = [:]
+      for index in pixels.indices {
+        if Self.distance(pixels[index], fond) <= haze { pixels[index] = fond }
+        counts[pixels[index], default: 0] += 1
+      }
+    }
     guard let fond = counts.max(by: { $0.value < $1.value }), fond.value * 2 > pixels.count else {
       throw Unreliable(description: "pas de fond uni")
     }
@@ -194,6 +202,61 @@ extension ParcoursesUITestCase {
     throw moved
   }
 
+  /// Écart admis dans le fond d'une barre translucide, par composante : ±3 mesuré autour de « Fermer » sur iOS 18.6.
+  static let barHaze = 4
+
+  /// Mesure le contraste d'un bouton de barre de navigation, désigné par son identifiant. Même exigence que
+  /// `measureContrast` : élément du signalement, seul de cet identifiant, dans la barre, écran immobile. Chaque lettre
+  /// du libellé doit être vue : une lettre presque de la couleur du fond ne passe pas pour du fond.
+  @MainActor
+  func measureBarButtonContrast(
+    _ identifier: String, in app: XCUIApplication, reported: CGRect
+  ) throws -> (label: String, contrast: TextContrast) {
+    for _ in 0..<3 {
+      let before = try Self.barButton(identifier, in: app.snapshot())
+      let shot = XCUIScreen.main.screenshot().image
+      let (after, screen) = try (Self.barButton(identifier, in: app.snapshot()), app.frame)
+      let again = XCUIScreen.main.screenshot().image
+      guard before.frame.insetBy(dx: -1, dy: -1).contains(reported),
+        reported.insetBy(dx: -1, dy: -1).contains(before.frame)
+      else { throw TextContrast.Unreliable(description: "ce n'est plus l'élément signalé") }
+      // 2 pt de plus de chaque côté : la dernière lettre touche le bord du cadre. Rien d'autre ne doit s'y trouver.
+      guard let first = Self.crop(shot, to: before.frame, of: screen, inset: -2),
+        let second = Self.crop(again, to: before.frame, of: screen, inset: -2)
+      else { throw TextContrast.Unreliable(description: "capture illisible") }
+      guard after.frame == before.frame, first.dataProvider?.data == second.dataProvider?.data else {
+        Thread.sleep(forTimeInterval: 1)
+        continue
+      }
+      // Le système plafonne le texte des barres à `extraExtraExtraLarge`.
+      let font = UIFont.preferredFont(
+        forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: .extraExtraExtraLarge))
+      let scale = Double(first.width) / Double(before.frame.width)
+      let contrast = try TextContrast(first, em: font.pointSize * scale, haze: TextContrast.barHaze)
+      let letters = before.label.filter { !$0.isWhitespace }.count
+      guard contrast.glyphs >= letters else {
+        throw TextContrast.Unreliable(description: "\(contrast.glyphs) lettre(s) vue(s) sur \(letters)")
+      }
+      return (before.label, contrast)
+    }
+    throw TextContrast.Unreliable(description: "l'écran bouge pendant la capture")
+  }
+
+  /// Le bouton, seul de cet identifiant, entier dans une barre de navigation.
+  private static func barButton(
+    _ identifier: String, in app: XCUIElementSnapshot
+  ) throws(TextContrast.Unreliable) -> (label: String, frame: CGRect) {
+    let nodes = flattened(app)
+    let matches = nodes.filter { $0.elementType == .button && $0.identifier == identifier }
+    guard matches.count == 1, let button = matches.first, !button.label.isEmpty else {
+      throw TextContrast.Unreliable(description: "\(matches.count) bouton(s) « \(identifier) »")
+    }
+    guard nodes.contains(where: { $0.elementType == .navigationBar && $0.frame.contains(button.frame) }) else {
+      throw TextContrast.Unreliable(description: "bouton hors de la barre de navigation")
+    }
+    return (button.label, button.frame)
+  }
+
   /// Cadre du texte dans l'instantané de l'app : unique dans la liste, entier entre les barres, et rien dessus.
   private static func visibleFrame(
     of text: XCUIElementSnapshot, in app: XCUIElementSnapshot, list identifier: String
@@ -241,10 +304,12 @@ extension ParcoursesUITestCase {
   }
 
   /// Image du cadre, moins 1 pt de chaque côté : le filet entre deux lignes de la liste est sur le bord.
-  private static func crop(_ image: UIImage, to frame: CGRect, of screen: CGRect) -> CGImage? {
+  private static func crop(
+    _ image: UIImage, to frame: CGRect, of screen: CGRect, inset: CGFloat = 1
+  ) -> CGImage? {
     guard let source = image.cgImage, screen.width > 0 else { return nil }
     let scale = CGFloat(source.width) / screen.width
-    let inner = frame.insetBy(dx: 1, dy: 1)
+    let inner = frame.insetBy(dx: inset, dy: inset)
     guard
       let part = source.cropping(
         to: CGRect(

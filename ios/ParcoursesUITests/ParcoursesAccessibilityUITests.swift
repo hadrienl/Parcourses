@@ -623,7 +623,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       // La mesure a relancé l'app : la suite du parcours retrouve la sienne.
       app.launch()
     }
-    log("\(growth.count) texte(s) mesuré(s), \(growth.failures.count) échec(s)")
+    log("\(growth.count) texte(s) mesuré(s), lignes de \(Int(growth.row)) pt, \(growth.failures.count) échec(s)")
     log("hauteur/exigée et agrandissement : \(growth.heights.joined(separator: " ; "))")
     for failure in growth.failures { log("échec : \(failure)") }
     return problems.compactMap { problem in
@@ -777,7 +777,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         }
       }
     }
-    if measuresPairing { found = confirmPairing(found, app, screen) }
+    if measuresPairing { found = confirmPairing(confirmCloseButton(found, app, screen), app, screen) }
     if screen == "menus-ax5" { found = confirmMenusTitle(found, app, screen) }
     let problems = texts.map { confirmByMeasure(found, app, screen, texts: $0) } ?? found.map(\.message)
     // Journal : lisible dans la sortie de xcodebuild même si la consignation de l'échec est lente. Les exceptions
@@ -1086,7 +1086,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     XCTAssertTrue(anonymous.textFields["accountEmailField"].waitForExistence(timeout: 15))
     audit(anonymous, "connexion-utilisateur-sans-compte\(suffix)")
     openAgents(anonymous)
-    audit(anonymous, "connexion-agents-sans-compte\(suffix)")
+    audit(anonymous, "connexion-agents-sans-compte\(suffix)", texts: .agentsAnonymous)
   }
 
   @MainActor
@@ -1570,6 +1570,33 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     "calendriers": (.footnote, false), "menus du foyer": (.body, false), "autoriser l’écriture": (.body, false),
     "j’ai lancé moi-même cette connexion": (.body, false), "autoriser": (.body, true), "refuser": (.body, false),
   ]
+
+  /// Approbation en AX5 sur iOS 18 : « Fermer » signalé en « Contrast failed », alors que la capture de l'audit le montre
+  /// noir sur #F7F8F7, à 19,7:1 (run 51750323674). Sa couleur fixe `.primary` ne change pas avec ce qui défile dessous. Le
+  /// test mesure alors lui-même la lettre la plus pâle ; le signalement n'est levé qu'à 4,5:1 au moins, et reste
+  /// bloquant si la mesure n'est pas fiable.
+  @MainActor
+  private func confirmCloseButton(_ problems: [Problem], _ app: XCUIApplication, _ screen: String) -> [Problem] {
+    let id = "closePairing"
+    return problems.compactMap { problem in
+      guard problem.audit == .contrast, problem.type == .button, problem.identifier == id else { return problem }
+      var problem = problem
+      let verdict: String
+      do {
+        let (label, contrast) = try measureBarButtonContrast(id, in: app, reported: problem.frame)
+        verdict = "« \(label) » : \(contrast.summary)"
+        if contrast.ratio >= TextContrast.minimum {
+          NSLog("%@", "AUDIT-CONTRASTE[\(screen)] levé par la mesure : \(verdict) — \(problem.message)")
+          return nil
+        }
+      } catch {
+        verdict = "non mesuré, \(error)"
+      }
+      NSLog("%@", "AUDIT-CONTRASTE[\(screen)] retenu : \(verdict) — \(problem.message)")
+      problem.message += " — mesure : \(verdict)"
+      return problem
+    }
+  }
 
   /// Approbation en AX5 : l'audit signale par moments un ou deux textes « rognés » sans désigner d'élément, selon la
   /// position du défilement, y compris quand aucun texte n'est rogné ni coupé par un bord (iOS 27.2, 24/12/2026). Le test
