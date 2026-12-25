@@ -112,6 +112,7 @@ Les droits s'écrivent après la réponse d'Auth, et non avant : une demande exp
 | Aucun calendrier coché | « Sélectionnez au moins un calendrier. » Tout retirer reste une révocation, dans l'app |
 | Fermeture de la page, ou demande expirée avant le clic | Aucun droit écrit. L'accès existant et ses jetons restent valables |
 | Panne avant l'écriture des droits | Accès inchangés, sélection gardée à l'écran, nouveau clic possible |
+| Agent autorisé sans plus aucun droit, première écriture en échec | Impossible à distinguer d'une révocation : la page demande de relancer depuis l'agent. Aucun accès ouvert |
 | Droits enregistrés, réponse perdue | « Garder » disparaît. Nouveau clic : la sélection est réécrite, puis départ |
 | Agent révoqué dans l'app pendant l'affichage | Aucun des deux boutons ne recrée l'accès : écran de première connexion |
 | Agent qui demande de nouvelles informations d'identité | Écran de première connexion, sans présélection : c'est un nouvel accord |
