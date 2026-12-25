@@ -156,7 +156,7 @@ Repli sans position : renvoie `id, name, chain, address, organic_aisle` des maga
 
 Apprentissage sans catalogue : donne un produit aux articles saisis librement, pour que leurs coches nourrissent le
 graphe. `p_items` est un tableau d'au plus 100 objets `{ "name", "category_slug" }` (libellé sans quantité,
-catégorie choisie par le classifieur de l'appareil). Renvoie une ligne par entrée, dans l'ordre :
+rayon affiché sur l'appareil : choisi à la main, #186, ou calculé). Renvoie une ligne par entrée, dans l'ordre :
 `normalized_name` (`normalize_label(name)`), `id`, `name`, `category_slug`. Signature et colonnes inchangées
 depuis #46 : les versions installées des apps n'y voient aucune différence.
 
@@ -210,6 +210,12 @@ Le trigger `list_items_vote_chosen_category` (`security definer`) reporte ce cho
 l'appelant** sur le produit de l'article, s'il en a une : c'est son vote pour le rayon du produit. Il ne crée rien, ne
 consomme aucun quota, ne renvoie rien et ne publie pas : la publication attend une revendication suivante ou le job
 nocturne. Un choix effacé laisse le dernier vote. Un produit déjà publié garde son rayon.
+
+Le trigger `list_items_clamp_chosen_category_at` ramène à l'heure du serveur une heure de choix située dans le futur
+(horloge d'appareil en avance), sans erreur.
+
+Fusionner deux catégories (`on delete set null` viderait les choix) : déplacer d'abord
+`list_items.chosen_category_slug` et `catalog.product_claims.category_id` vers la catégorie gardée.
 
 ## Catalogue : produit privé, publication à 3 comptes (#69)
 

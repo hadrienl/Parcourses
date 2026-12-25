@@ -2,26 +2,50 @@
 -- 1. list_items.chosen_category_slug et chosen_category_at : le choix voyage avec l'article, donc vers les autres
 --    appareils et les autres membres de la liste. Nul : rayon automatique, calculé par l'appareil comme avant. Les
 --    versions installées des apps n'écrivent ni ne lisent ces colonnes : rien ne change pour elles.
--- 2. Le choix d'un compte devient son vote pour le rayon du mot dans le catalogue commun.
+-- 2. Le rayon choisi devient le vote du compte qui écrit l'article, pour ce mot, dans le catalogue commun.
 -- 3. « Autres » est une abstention : un mot que personne n'a rangé reste privé, au lieu d'être publié dans « Autres ».
 -- Aucune ligne existante n'est modifiée.
 
 -- « bio » est refusé : ce rayon dépend du magasin (#28). chosen_category_at est l'heure de l'appareil au moment du
--- choix : elle ne sert qu'aux apps, pour retenir le choix le plus récent d'un même mot.
+-- choix : elle ne sert qu'aux apps, pour retenir le choix le plus récent d'un même mot. L'index suit la clé étrangère.
 alter table public.list_items
   add column if not exists chosen_category_slug text
     constraint list_items_chosen_category_slug_fkey
     references public.categories (slug) on update cascade on delete set null
     constraint list_items_chosen_category_not_bio check (chosen_category_slug <> 'bio'),
   add column if not exists chosen_category_at timestamptz;
+create index if not exists list_items_chosen_category_slug_idx
+  on public.list_items (chosen_category_slug) where chosen_category_slug is not null;
+
+-- Une horloge en avance ferait gagner son choix pour toujours, puis de copie en copie : une heure future est ramenée à
+-- celle du serveur. Sans erreur : un refus bloquerait la file d'envoi de l'appareil.
+create or replace function catalog.clamp_chosen_category_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.chosen_category_at := now();
+  return new;
+end;
+$$;
+revoke all on function catalog.clamp_chosen_category_at() from public, anon, authenticated;
+
+drop trigger if exists list_items_clamp_chosen_category_at on public.list_items;
+create trigger list_items_clamp_chosen_category_at
+  before insert or update of chosen_category_at on public.list_items
+  for each row
+  when (new.chosen_category_at > now())
+  execute function catalog.clamp_chosen_category_at();
 
 -- Mêmes colonnes ouvertes que label ou quantity ; la RLS de list_items limite l'écriture au propriétaire et aux
 -- éditeurs de la liste. Le select, accordé sur la table, couvre déjà les nouvelles colonnes.
 grant insert (chosen_category_slug, chosen_category_at) on public.list_items to authenticated;
 grant update (chosen_category_slug, chosen_category_at) on public.list_items to authenticated;
 
--- Le choix devient le vote de son auteur : la revendication de l'appelant sur le produit de l'article, et elle seule,
--- prend le rayon choisi. La première catégorie envoyée à resolve_products, souvent « other », n'est donc plus
+-- Le choix devient le vote de l'appelant, qu'il l'ait fait ou qu'il pose le produit d'un article déjà rangé : sa
+-- revendication sur le produit de l'article, et elle seule, prend le rayon choisi. La première catégorie envoyée à
+-- resolve_products, souvent « other », n'est donc plus
 -- définitive. Sans effet sans session, sans produit ou sans choix, si le compte n'a pas revendiqué le produit, ou si
 -- le produit est publié (ses revendications sont supprimées). Rien n'est renvoyé au client ni compté dans les
 -- quotas : aucun oracle sur le catalogue. La publication qu'un vote rend possible attend le job nocturne

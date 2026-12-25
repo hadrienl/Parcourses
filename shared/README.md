@@ -228,10 +228,11 @@ effectiveCategory(categoryId, organic, storeOrganicAisle) =
 Un surgelé bio reste donc en `frozen`. Tout autre article bio, non alimentaire compris, va au rayon
 bio. `storeOrganicAisle` vient de `stores.organic_aisle`. Sans magasin choisi (mode liste), l'app
 passe `false` : les articles bio restent dans leur rayon habituel. Le `category_id` passé au tri est
-ce rayon effectif ; le `category_id` stocké avec l'article reste celui du classifieur.
+ce rayon effectif ; le `category_id` stocké avec l'article reste son rayon habituel : rayon choisi à
+la main (#186), catalogue ou classifieur.
 
-**Coches** : `Check.categoryId` porte toujours la catégorie du classifieur, jamais `bio` ni un autre
-rayon effectif.
+**Coches** : `Check.categoryId` porte toujours ce rayon habituel, jamais `bio` ni un autre rayon
+effectif.
 
 ## Format d'un vecteur de classification (`test-vectors/categorize/*.json`)
 

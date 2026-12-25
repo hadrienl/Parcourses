@@ -398,6 +398,68 @@
         ]
       },
       "expected": null
+    },
+    {
+      "name": "décalage horaire : l'instant compte, pas l'ordre du texte",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "household",
+            "chosen_category_at": "2026-12-20T11:30:00+02:00"
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "baby",
+            "chosen_category_at": "2026-12-20T10:00:00+00:00"
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": {
+        "category_id": "baby",
+        "chosen_at": "2026-12-20T10:00:00+00:00"
+      }
+    },
+    {
+      "name": "fractions de seconde",
+      "input": {
+        "normalized_name": "attrape mouche",
+        "history": [
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "household",
+            "chosen_category_at": "2026-12-20T10:00:00.250+00:00"
+          },
+          {
+            "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "normalized_name": "attrape mouche",
+            "chosen_category_id": "baby",
+            "chosen_category_at": "2026-12-20T10:00:00.750+00:00"
+          }
+        ],
+        "known": [
+          "produce",
+          "household",
+          "baby",
+          "bio",
+          "other"
+        ]
+      },
+      "expected": {
+        "category_id": "baby",
+        "chosen_at": "2026-12-20T10:00:00.750+00:00"
+      }
     }
   ]
 }

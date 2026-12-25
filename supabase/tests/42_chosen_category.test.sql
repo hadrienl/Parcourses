@@ -1,7 +1,7 @@
 -- Rayon choisi à la main (#186) : colonnes et droits, vote de l'appelant, « Autres » en abstention à la publication.
 begin;
 \ir 00_helpers.psql
-select plan(35);
+select plan(45);
 
 select tests.create_user('alice186@test.local') as alice \gset
 select tests.create_user('bob186@test.local') as bob \gset
@@ -51,7 +51,7 @@ select results_eq($$ select chosen_category_slug, chosen_category_at from public
 
 -- 3. Droits : ceux de l'article.
 select tests.authenticate_as(:'bob');
-update public.list_items set chosen_category_slug = 'household', chosen_category_at = '2026-12-25T10:00:00Z'
+update public.list_items set chosen_category_slug = 'household', chosen_category_at = '2026-12-20T10:00:00Z'
 where id = '00000000-0000-0000-0000-0000000186a1';
 select tests.authenticate_as(:'alice');
 select is((select chosen_category_slug from public.list_items where id = '00000000-0000-0000-0000-0000000186a1'), 'household',
@@ -168,6 +168,43 @@ select * from public.resolve_products('[{"name": "Terreau", "category_slug": "ho
 select tests.clear_authentication();
 select catalog.publish_matured();
 select ok(not tests.c186_published('terreau'), 'seul vote utile d''un compte récent : privé');
+
+-- Produit posé par un autre membre que l'auteur du choix : c'est le membre qui vote.
+select tests.authenticate_as(:'bob');
+select id as rince from public.resolve_products('[{"name": "Rince-biberons", "category_slug": "other"}]') \gset
+insert into public.list_items (id, list_id, label) values
+  ('00000000-0000-0000-0000-0000000186b2', '00000000-0000-0000-0000-0000000186a0', 'Rince-biberons');
+select tests.authenticate_as(:'alice');
+update public.list_items set chosen_category_slug = 'baby', chosen_category_at = '2026-12-20T10:00:00Z' where id = '00000000-0000-0000-0000-0000000186b2';
+select tests.authenticate_as(:'bob');
+update public.list_items set product_id = :'rince' where id = '00000000-0000-0000-0000-0000000186b2';
+select is(tests.c186_vote('rince-biberons', :'bob'), 'baby', 'produit posé par un autre membre : son vote suit le choix');
+select is(tests.c186_vote('rince-biberons', :'alice'), null, 'l''auteur du choix, sans revendication, ne vote pas');
+
+-- « Autres » choisi exprès après un vote utile : retour à l'abstention.
+update public.list_items set chosen_category_slug = 'other' where id = '00000000-0000-0000-0000-0000000186b2';
+select is(tests.c186_vote('rince-biberons', :'bob'), 'other', '« Autres » choisi exprès : abstention');
+
+-- Heure d'une horloge en avance ramenée à celle du serveur ; heure passée ou nulle gardée.
+update public.list_items set chosen_category_slug = 'baby', chosen_category_at = '2999-01-01T00:00:00Z' where id = '00000000-0000-0000-0000-0000000186b2';
+select is((select chosen_category_at from public.list_items where id = '00000000-0000-0000-0000-0000000186b2'), now(), 'heure future ramenée à maintenant');
+insert into public.list_items (id, list_id, label, chosen_category_slug, chosen_category_at) values
+  ('00000000-0000-0000-0000-0000000186b3', '00000000-0000-0000-0000-0000000186a0', 'Nigelle', 'baby', '2999-01-01T00:00:00Z');
+select is((select chosen_category_at from public.list_items where id = '00000000-0000-0000-0000-0000000186b3'), now(), 'à l''insertion aussi');
+update public.list_items set chosen_category_at = '2026-12-20T10:00:00Z' where id = '00000000-0000-0000-0000-0000000186b3';
+select is((select chosen_category_at from public.list_items where id = '00000000-0000-0000-0000-0000000186b3'), '2026-12-20T10:00:00Z'::timestamptz, 'heure passée gardée');
+update public.list_items set chosen_category_slug = null, chosen_category_at = null where id = '00000000-0000-0000-0000-0000000186b3';
+select is((select chosen_category_at from public.list_items where id = '00000000-0000-0000-0000-0000000186b3'), null, 'choix retiré : aucune heure');
+
+-- Catégorie renommée : les articles suivent.
+select tests.clear_authentication();
+update public.categories set slug = 'bebe' where slug = 'baby';
+select is((select chosen_category_slug from public.list_items where id = '00000000-0000-0000-0000-0000000186b2'), 'bebe', 'slug renommé : le choix suit');
+
+-- Compte supprimé : le choix fait dans la liste d'un autre reste, ses votes partent.
+delete from auth.users where id = :'bob';
+select is((select chosen_category_slug from public.list_items where id = '00000000-0000-0000-0000-0000000186b2'), 'bebe', 'compte supprimé : le choix reste dans la liste partagée');
+select is(tests.c186_vote('rince-biberons', :'bob'), null, 'compte supprimé : son vote part');
 
 select * from finish();
 rollback;
