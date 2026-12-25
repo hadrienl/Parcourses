@@ -47,7 +47,7 @@ val invitationHost: String =
 
 // Version de l'envoi (#12) : chaque AAB envoyé sur Play doit avoir un versionCode plus grand que le précédent.
 //   -Pparcourses.versionCode=<entier>   (défaut : 1)
-//   -Pparcourses.versionName=<texte>    (défaut : 0.2.0)
+//   -Pparcourses.versionName=<texte>    (défaut : 1.0.0)
 val appVersionCode: Int =
     providers.gradleProperty("parcourses.versionCode").orNull?.trim().let { raw ->
         if (raw.isNullOrEmpty()) {
@@ -63,7 +63,7 @@ val appVersionName: String =
         .gradleProperty("parcourses.versionName")
         .orNull
         ?.trim()
-        ?.takeIf { it.isNotEmpty() } ?: "0.2.0"
+        ?.takeIf { it.isNotEmpty() } ?: "1.0.0"
 
 // Signature de la release par la clé d'envoi Play (#12). La clé et ses mots de passe restent hors du dépôt, dans un
 // fichier de propriétés (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`, et `storeType` en option) :

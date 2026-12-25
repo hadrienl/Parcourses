@@ -122,7 +122,7 @@ bundle exec fastlane beta
 4. Archive en Release, signé automatiquement pour l'équipe `QMJKZ67Z3H`, et exporte l'IPA dans `ios/build/`.
 5. Envoie l'IPA et ses symboles sur TestFlight, sans attendre le traitement d'Apple, puis supprime `ios/build/`.
 
-La version affichée vient de `MARKETING_VERSION` dans `ios/Config/Base.xcconfig` (`0.2.0`). Pour une
+La version affichée vient de `MARKETING_VERSION` dans `ios/Config/Base.xcconfig` (`1.0.0`). Pour une
 nouvelle version, la changer dans une PR. La question du chiffrement n'est pas posée à chaque build :
 `ITSAppUsesNonExemptEncryption = NO` est dans l'Info.plist, et un test le vérifie (l'app n'utilise que le HTTPS
 standard, exempté).

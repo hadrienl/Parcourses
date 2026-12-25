@@ -1,4 +1,4 @@
-# Release 0.2.0 « Menus et recettes » : feuille de route
+# Release 1.0.0 « Menus et recettes » : feuille de route
 
 Visée le 26 décembre 2026. Ticket #371. État au 25 décembre au soir : **rien n'est envoyé aux stores ni en production**.
 
@@ -9,7 +9,7 @@ Visée le 26 décembre 2026. Ticket #371. État au 25 décembre au soir : **rien
    partagés sont du code nouveau, présent sur aucune branche avant celles-ci.
 2. **Politique de confidentialité.** La version en ligne ne décrit ni la dictée Android, ni les photos de recettes, et
    dit encore qu'un agent se reconnecte « sans rien redemander », faux depuis #365. Les relecteurs des stores la lisent :
-   elle doit être à jour **avant la soumission**. #309 ne peut pas partir si tôt, sa page d'accueil annonce la 0.2.0.
+   elle doit être à jour **avant la soumission**. #309 ne peut pas partir si tôt, sa page d'accueil annonce la 1.0.0.
    Proposition : une petite PR avec seulement la politique et la page « Supprimer mes données ».
 3. **CI iOS de `main`** : les derniers runs complets échouent. #370 corrige #356 et #346 ; il reste les douze audits de
    #362.
@@ -21,13 +21,13 @@ Visée le 26 décembre 2026. Ticket #371. État au 25 décembre au soir : **rien
 | # | Étape | Accord de l'utilisateur |
 | --- | --- | --- |
 | 1 | Finir « Signaler et bloquer » sur iOS et Android, relecture indépendante, CI | Oui, pour chaque fusion |
-| 2 | Fusionner #370, la correction de #362, les PR retenues, puis `release/0.2.0` (version, textes) | Oui |
+| 2 | Fusionner #370, la correction de #362, les PR retenues, puis `release/0.2.0` (version 1.0.0, textes ; la branche garde son ancien nom) | Oui |
 | 3 | Vérifier la production, en lecture seule (liste plus bas). S'il manque quelque chose : migrations d'abord, fonctions ensuite | Oui |
 | 4 | Ajouter « Photos » au manifeste iOS et à son test, si la déclaration ci-dessous est confirmée | Non |
 | 5 | Refaire les captures (plus bas) | Validation des images |
 | 6 | Geler `main`, puis `gh workflow run iOS --ref main` : 1 h 30 environ, vert sur le commit exact ; CI Android verte aussi | Non |
 | 7 | Vérifier que les apps auront un serveur : `parcourses.supabase.prod.url` et `.key` (Gradle ou variables), `ios/Config/Cloud.xcconfig`. Sans eux, l'AAB se construit quand même, mais reste local | Non |
-| 8 | Construire l'AAB (`versionCode=4`, à confirmer dans l'Explorateur d'app bundles ; `versionName=0.2.0`), vérifier sa signature, en garder une copie | Non |
+| 8 | Construire l'AAB (`versionCode=4`, à confirmer dans l'Explorateur d'app bundles ; `versionName=1.0.0`), vérifier sa signature, en garder une copie | Non |
 | 9 | `fastlane beta` (iOS) et `fastlane android internal`, puis essais, synchronisation entre deux appareils comprise | Oui |
 | 10 | Mettre en ligne la politique de confidentialité (point bloquant 2) | Oui, publie le site |
 | 11 | Remettre à zéro le compte de revue, **juste avant chaque soumission et après chaque refus** : `select accounts.reset_review_account(false);` | Oui |
@@ -109,7 +109,7 @@ ChatGPT, page d'accueil pour les trois.
 - [ ] **Compte de démonstration** : adresse et code de revue, à saisir dans leurs champs, jamais dans les notes ni ici.
 - [ ] **Notes pour la validation**, texte à coller (retirer le dernier paragraphe si le report n'est pas dans le build) :
 
-  > La version 0.2.0 ajoute les menus de la semaine, les recettes à suivre étape par étape, les minuteurs et la dictée des articles.
+  > La version 1.0.0 ajoute les menus de la semaine, les recettes à suivre étape par étape, les minuteurs et la dictée des articles.
   >
   > Pour les menus : connectez-vous avec le compte de démonstration, puis ouvrez l'onglet Menus. Des plats y sont déjà. Ouvrez un plat pour voir sa recette, cochez une étape avec une durée pour lancer un minuteur, et touchez « Faire les courses » pour créer une liste.
   >
@@ -141,7 +141,7 @@ Les captures en place datent des 4 et 5 décembre : elles montrent l'ancienne pr
 - Magasins fictifs, aucune marque, aucun nom réel. Les données de démonstration citent encore Auch et Garros : les
   remplacer dans `UITestDemoData.swift` et `PlayListingImagesTest.kt` **avant** de refaire les captures.
 
-## Hors de la 0.2.0, sauf décision contraire
+## Hors de la 1.0.0, sauf décision contraire
 
 - Thèmes par mois (#285) : absents des textes, à ajouter seulement s'ils sont fusionnés.
 - Rayon choisi à la main (#186) : migration et trois PR, proposé pour la version suivante.
