@@ -1670,6 +1670,34 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     auditMenusEmpty(arguments: [], suffix: "-sombre", dark: true)
   }
 
+  /// Signaler et bloquer dans les menus (#173) : menu « … » et règles, sur une invitation puis dans « Partager les menus ».
+  @MainActor
+  private func auditMenusModeration(arguments: [String], suffix: String, dark: Bool = false) {
+    let app = launch(
+      reset: true, launchArguments: arguments, dark: dark,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh",
+        "PARCOURSES_TEST_MENUS_SHARING": "invitation",
+      ])
+    openTab("Menus", in: app)
+    XCTAssertTrue(app.buttons["menusInvitationMore"].waitForExistence(timeout: 15))
+    audit(app, "menus-invitation\(suffix)")
+    app.buttons["Actions du calendrier"].tap()
+    app.buttons["Partager"].firstMatch.tap()
+    XCTAssertTrue(app.navigationBars["Partager les menus"].waitForExistence(timeout: 15))
+    audit(app, "menus-partage\(suffix)", modal: true)
+  }
+
+  @MainActor
+  func testAuditMenusModeration() {
+    auditMenusModeration(arguments: [], suffix: "")
+  }
+
+  @MainActor
+  func testAuditMenusModerationAX5Dark() {
+    auditMenusModeration(arguments: Self.ax5, suffix: "-ax5-sombre", dark: true)
+  }
+
   /// Carnet de recettes (#202, lot 3, PR C), onglet Recettes (#212) : filtres, cartes, recherche.
   @MainActor
   private func auditRecipeBook(

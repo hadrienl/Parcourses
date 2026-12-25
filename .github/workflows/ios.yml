@@ -244,6 +244,7 @@ jobs:
               -only-testing:ParcoursesUITests/SharingUITests/testOwnerSharesTheList
               -only-testing:ParcoursesUITests/SharingUITests/testViewerSeesAReadOnlyList
               -only-testing:ParcoursesUITests/SharingUITests/testAnInvitationIsAcceptedFromMyLists
+              -only-testing:ParcoursesUITests/ModerationUITests/testReportAndBlockFromAnInvitation
               -only-testing:ParcoursesUITests/MenusUITests/testTomorrowOpensItsDayView
               -only-testing:ParcoursesUITests/MenusUITests/testWeekNavigationAndCookedBadge
               -only-testing:ParcoursesUITests/MenusUITests/testRecipeBook

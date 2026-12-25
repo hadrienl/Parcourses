@@ -160,7 +160,7 @@ struct ListDetailView: View {
       }
     }
     .sharingToast(toast, revision: toastRevision) { toast = nil }
-    .moderationAlert($moderation) { request, _ in reportProduct(request) }
+    .moderationAlert($moderation.held(dictationIsOnScreen)) { request, _ in reportProduct(request) }
     .onReceive(NotificationCenter.default.publisher(for: .syncDidChangeData)) { _ in model.load() }
     .task {
       model.load()

@@ -2,6 +2,7 @@ import Domain
 import Foundation
 import Supabase
 import SwiftData
+import Synchronization
 import Testing
 
 @testable import Parcourses
@@ -567,25 +568,112 @@ private let tom = UITestSharingGateway.tom
     let request = ModerationRequest.block(
       ModerationRequest.Person(userId: lea, name: "Léa"), from: .member, targetId: lea)
     let reply = await model.moderate(request, .block, center: center(gateway, me: hadrien))
+    await model.rereading?.value
     #expect(reply == MenusModel.ModerationReply(message: "Vous avez bloqué Léa.", targetLeft: true))
     #expect(model.snapshot.calendars.count == 1)
     #expect((await model.perform("sharing")?["members"] as? [Any])?.isEmpty == true)
   }
 
-  /// Contenu disparu : l'invitation quitte l'écran, sans « Réessayez ». Refus : rien ne change.
-  @Test func goneAndRefusedReports() async throws {
-    for (error, message, count) in [
-      ("not_found", ModerationTexts.goneError, 1), ("report_limit", ModerationTexts.reportLimitError, 1),
-    ] {
-      let gateway = UITestSharingGateway(scenario: .owner, reportError: error, menusSharing: "invitation")
-      let model = try await menus(gateway)
-      let invitation = try #require(model.snapshot.invitations.first)
-      let request = ModerationRequest.report(.invitation, targetId: invitation.id, subject: nil)
-      let reply = await model.moderate(request, .report, center: center(gateway, me: hadrien))
-      #expect(reply == MenusModel.ModerationReply(message: message, targetLeft: error == "not_found"))
-      // Le serveur de test la rend encore : la relecture fait foi.
-      #expect(model.snapshot.invitations.count == count)
+  /// Refus : rien ne change. Contenu disparu : il quitte l'écran et le cache aussitôt, même si la relecture échoue.
+  @Test func refusalsKeepTheInvitation() async throws {
+    let gateway = UITestSharingGateway(scenario: .owner, reportError: "report_limit", menusSharing: "invitation")
+    let model = try await menus(gateway)
+    let invitation = try #require(model.snapshot.invitations.first)
+    let request = ModerationRequest.report(.invitation, targetId: invitation.id, subject: nil)
+    let reply = await model.moderate(request, .report, center: center(gateway, me: hadrien))
+    #expect(reply == MenusModel.ModerationReply(message: ModerationTexts.reportLimitError))
+    #expect(model.snapshot.invitations.count == 1)
+  }
+
+  private static let calendarId = UITestSharingGateway.menusCalendarId
+  nonisolated private static let shared = Data(
+    """
+    {"calendars":[{"id":"\(UITestSharingGateway.menusCalendarId)","name":"Foyer","role":"editor",
+      "owner_id":"\(UITestSharingGateway.hadrien)"}],
+     "entries":[],"batches":[],"invitations":[]}
+    """.utf8)
+
+  /// Menus servis par `answer`, signalements par le serveur en mémoire.
+  private func scripted(
+    _ answer: @escaping @Sendable (String) async throws -> Data
+  ) async throws -> (MenusModel, UserDefaults) {
+    let menus = ScriptedSyncGateway()
+    await menus.setMenus(answer)
+    let defaults = try #require(UserDefaults(suiteName: "MenusModerationTests.\(UUID().uuidString)"))
+    let model = MenusModel(gateway: menus, defaults: defaults)
+    await model.load()
+    return (model, defaults)
+  }
+
+  @Test func aGoneCalendarLeavesTheScreenEvenOffline() async throws {
+    let reads = Mutex(0)
+    let (model, defaults) = try await scripted { _ in
+      let isFirst = reads.withLock { count in
+        count += 1
+        return count == 1
+      }
+      guard isFirst else { throw RemoteError.network }
+      return Self.shared
     }
+    let account = try #require(model.accountId)
+    let gateway = UITestSharingGateway(scenario: .viewer, reportError: "not_found", menusSharing: "shared")
+    let request = ModerationRequest.report(.calendar, targetId: Self.calendarId, subject: "Foyer")
+    let reply = await model.moderate(request, .report, center: center(gateway, me: tom))
+    #expect(reply == MenusModel.ModerationReply(message: ModerationTexts.goneError, targetLeft: true))
+    await model.rereading?.value
+    #expect(model.snapshot.calendars.isEmpty && model.selected == nil)
+    let cached = try #require(defaults.data(forKey: "menus.cache.\(account)"))
+    #expect(try JSONDecoder().decode(MenuSnapshot.self, from: cached).calendars.isEmpty)
+  }
+
+  /// Lecture partie avant le blocage, reçue après : elle ne remet pas le calendrier quitté.
+  @Test func aStaleReadDoesNotBringTheCalendarBack() async throws {
+    let reads = Mutex(0)
+    let (gate, open) = AsyncStream.makeStream(of: Void.self)
+    let (model, _) = try await scripted { _ in
+      let read = reads.withLock { count in
+        count += 1
+        return count
+      }
+      if read == 2 { for await _ in gate {} }
+      if read > 2 { throw RemoteError.network }
+      return Self.shared
+    }
+    let stale = Task { await model.load() }
+    while reads.withLock({ $0 }) < 2 { await Task.yield() }
+    let gateway = UITestSharingGateway(scenario: .viewer, reportError: nil, menusSharing: "shared")
+    let owner = ModerationRequest.Person(userId: hadrien, name: "Hadrien")
+    let request = ModerationRequest.block(owner, from: .calendar, targetId: Self.calendarId)
+    // La réponse n'attend pas la lecture en cours.
+    let reply = await model.moderate(request, .block, center: center(gateway, me: tom))
+    #expect(reply.targetLeft && model.snapshot.calendars.isEmpty)
+    open.finish()
+    await stale.value
+    await model.rereading?.value
+    #expect(model.snapshot.calendars.isEmpty)
+  }
+
+  /// Données effacées (déconnexion) pendant l'appel : le cache de l'ancien compte n'est pas réécrit.
+  @Test func aPurgeDuringTheCallIsNotUndone() async throws {
+    let (model, defaults) = try await scripted { _ in Self.shared }
+    let account = try #require(model.accountId)
+    let gateway = UITestSharingGateway(scenario: .viewer, reportError: nil, menusSharing: "shared")
+    let purging = SharingCenter(
+      gateway: gateway, transport: nil,
+      dependencies: SharingCenter.Dependencies(
+        isEmailAccount: { true }, accountEmail: { "moi@exemple.fr" },
+        requestPull: {
+          for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.") {
+            defaults.removeObject(forKey: key)
+          }
+        }, listExists: { _ in false }, accountId: { tom }),
+      monitorsNetwork: false)
+    let owner = ModerationRequest.Person(userId: hadrien, name: "Hadrien")
+    let request = ModerationRequest.block(owner, from: .calendar, targetId: Self.calendarId)
+    // Vérifié avant la relecture, qui rouvre le compte de test.
+    _ = await model.moderate(request, .block, center: purging)
+    #expect(defaults.data(forKey: "menus.cache.\(account)") == nil)
+    await model.rereading?.value
   }
 
   /// Un instantané gardé avant #173 reste lisible ; les nouveaux champs sont relus du cache.
