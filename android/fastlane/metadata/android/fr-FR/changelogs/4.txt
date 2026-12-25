@@ -1,6 +1,6 @@
 Parcourses s’occupe aussi des repas :
 • Menus de la semaine partagés : « Faire les courses » en tire une liste rangée par rayon
-• Claude ou ChatGPT (Business, Enterprise, Edu) prépare vos menus, si vous l’autorisez
+• Claude ou ChatGPT (Business, Enterprise, Edu) y ajoute les plats, si vous l’autorisez
 • Recettes à cocher étape par étape, favoris, rappel des plats à lancer la veille
 • Minuteurs avec sonnerie au choix et widget
 • Dictée de plusieurs articles
