@@ -316,6 +316,9 @@ final class ListDetailModel {
     reloadItems()
   }
 
+  /// Écran quitté : la pastille ne revient pas.
+  func dismissAisleOffer() { aisleOffer = nil }
+
   func delete(_ row: ItemRow) {
     guard access.capabilities.canEditItems else { return }
     aisleOffer = nil

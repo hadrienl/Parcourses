@@ -179,7 +179,11 @@ struct ListDetailView: View {
       if wants { dictation?.cancel() }
     }
     // Moteur haptique de l'appui long : arrêté hors de l'écran, redémarré au prochain toucher.
-    .onDisappear { editHaptic.stop() }
+    // Pastille « Ranger… » : oubliée en quittant l'écran (courses, retour) ; une feuille ouverte ne compte pas.
+    .onDisappear {
+      editHaptic.stop()
+      model.dismissAisleOffer()
+    }
     // « Quitter la liste » : retour à Mes listes (la feuille se ferme d'elle-même).
     .onChange(of: model.didLeave) { _, left in if left { dismiss() } }
     .onChange(of: accessChange) { _, change in

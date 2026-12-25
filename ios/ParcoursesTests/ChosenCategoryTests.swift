@@ -209,6 +209,11 @@ private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     #expect(offer() != nil)
     model.delete(try #require(model.sections.flatMap(\.items).last))
     #expect(model.aisleOffer == nil)
+
+    // Écran quitté.
+    #expect(offer() != nil)
+    model.dismissAisleOffer()
+    #expect(model.aisleOffer == nil)
   }
 
   /// « Autres » choisi exprès est un choix : on ne le redemande pas.
