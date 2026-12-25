@@ -67,7 +67,7 @@ internal fun MenusRoute(
             onCreate = { state.dialog = "create" },
             onShare = { scope.launch { state.show("share") } },
             onAgents = navigation.onAgents,
-            onShopping = { state.dialog = "period" },
+            onShopping = { scope.launch { state.show("period") } },
             onAccept = { answer("invitation_accept", it.id) },
             onDecline = { answer("invitation_decline", it.id) },
             onRetry = {

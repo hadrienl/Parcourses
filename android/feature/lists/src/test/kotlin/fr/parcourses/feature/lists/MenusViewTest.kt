@@ -202,6 +202,16 @@ class MenusViewTest {
         rule.onNodeWithText("Partager").assertIsNotEnabled()
     }
 
+    /** Refusée pendant une autre action, la lecture des membres ouvrirait une feuille vide (#369). */
+    @Test
+    fun sharingWaitsForTheRunningAction() {
+        show()
+        rule.onNodeWithTag(TAG_MENUS_ACTIONS).performClick()
+        rule.onNodeWithText("Partager").assertIsEnabled()
+        rule.runOnIdle { ui = ui.copy(busy = true) }
+        rule.onNodeWithText("Partager").assertIsNotEnabled()
+    }
+
     @Test
     fun shoppingNeedsTheNetwork() {
         show()
