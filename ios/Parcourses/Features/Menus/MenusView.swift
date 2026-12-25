@@ -88,11 +88,12 @@ struct MenusView: View {
             if canModerate, let calendar = model.calendar, calendar.role != "owner" {
               Section {
                 Button(ModerationTexts.reportCalendarMenu, systemImage: "flag") {
-                  moderateCalendar(calendar.id, .report)
+                  moderation = .report(
+                    .calendar, targetId: calendar.id, subject: calendar.name, person: model.calendarOwner)
                 }
                 if let owner = model.calendarOwner {
                   Button(ModerationTexts.blockMenu(owner.name), systemImage: "hand.raised", role: .destructive) {
-                    moderateCalendar(calendar.id, .block)
+                    moderation = .block(owner, from: .calendar, targetId: calendar.id)
                   }
                 }
               }
@@ -403,7 +404,7 @@ struct MenusView: View {
       ModerationMenuLabel()
     }
     .disabled(moderating)
-    .accessibilityLabel("Autres actions pour l'invitation de \(sender.name)")
+    .accessibilityLabel("Autres actions pour l'invitation de \(sender.name), \(invite.name)")
     .accessibilityIdentifier("menusInvitationMore")
   }
 
@@ -438,20 +439,6 @@ struct MenusView: View {
   // MARK: - Actions
 
   private var canModerate: Bool { sharingCenter?.isAvailable == true }
-
-  /// « Signaler le calendrier » ou « Bloquer {prénom} » : prénom relu d'abord s'il manquait encore.
-  private func moderateCalendar(_ id: UUID, _ action: ModerationRequest.Action) {
-    Task {
-      await model.loadCalendarOwner()
-      guard let calendar = model.calendar, calendar.id == id else { return }
-      switch action {
-      case .report:
-        moderation = .report(.calendar, targetId: id, subject: calendar.name, person: model.calendarOwner)
-      case .block:
-        if let owner = model.calendarOwner { moderation = .block(owner, from: .calendar, targetId: id) }
-      }
-    }
-  }
 
   private func moderate(_ request: ModerationRequest, _ choice: ModerationChoice) {
     guard let sharingCenter else { return }
@@ -546,8 +533,10 @@ private struct MenusSharingSheet: View {
           }
       }
       .navigationTitle("Partager les menus")
-      .toolbar { Button("Fermer") { sharing = nil } }
-      .holdsSheet(when: !invitation.email.isEmpty)
+      // Signalement ou blocage en route : la feuille attend sa réponse, qui s'affiche ici.
+      .toolbar { Button("Fermer") { sharing = nil }.disabled(moderating) }
+      .interactiveDismissDisabled(moderating)
+      .holdsSheet(when: !invitation.email.isEmpty || moderating)
       .sharingToast(toast.message, revision: toast.revision) { toast.dismiss() }
       .environment(\.listSurfaceTheme, .market)
       .moderationAlert($moderation) { request, choice in moderate(request, choice) }

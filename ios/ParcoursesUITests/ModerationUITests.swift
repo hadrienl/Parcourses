@@ -31,13 +31,14 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
   /// Capsule de confirmation : son texte commence par `prefix`.
   @MainActor
   private func expectToast(_ app: XCUIApplication, startingWith prefix: String) {
-    // Une capsule par écran empilé (feuille, liste, Mes listes) : on cherche celle qui porte le message.
-    let toast = app.descendants(matching: .any)
-      .matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "sharingToast", prefix)).firstMatch
-    XCTAssertTrue(toast.waitForExistence(timeout: 10), prefix)
-    // Visible, pas seulement présente : une capsule restée sous une feuille n'est pas touchable (#178, relecture).
-    XCTAssertTrue(toast.isHittable, "capsule cachée : \(prefix)")
-    XCTAssertTrue(app.windows.firstMatch.frame.contains(toast.frame), "capsule hors de l'écran : \(prefix)")
+    // Une capsule par écran empilé ou par onglet gardé (feuille, liste, Mes listes, Aujourd'hui) : l'une d'elles doit
+    // être visible, pas seulement présente. Restée sous une feuille, elle n'est pas touchable (#178, relecture).
+    let toasts = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "sharingToast", prefix))
+    XCTAssertTrue(toasts.firstMatch.waitForExistence(timeout: 10), prefix)
+    let screen = app.windows.firstMatch.frame
+    let shown = toasts.allElementsBoundByIndex.contains { $0.exists && $0.isHittable && screen.contains($0.frame) }
+    XCTAssertTrue(shown, "capsule cachée ou hors de l'écran : \(prefix)")
   }
 
   /// Carte ouverte par le lien de l'e-mail (feuille) : la confirmation et le refus s'affichent dans la feuille.
@@ -254,7 +255,10 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
   @MainActor
   func testBlockingAnOwnerLeavesAllTheirListsSilently() {
     let app = launch("viewer", secondList: true)
-    let apero = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Apéro")).firstMatch
+    openTab("Listes", in: app)
+    let apero = app.descendants(matching: .any)["listsIndex"].buttons.matching(
+      NSPredicate(format: "label BEGINSWITH %@", "Apéro")
+    ).firstMatch
     XCTAssertTrue(apero.waitForExistence(timeout: 15))
     openSharedList(app)
     app.buttons["listMembers"].tap()
@@ -450,7 +454,7 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     let name = suffix(dark: dark, largeText: largeText)
     let more = app.buttons["menusInvitationMore"]
     XCTAssertTrue(more.waitForExistence(timeout: 15))
-    XCTAssertEqual(more.label, "Autres actions pour l'invitation de Hadrien")
+    XCTAssertEqual(more.label, "Autres actions pour l'invitation de Hadrien, Repas de famille")
     XCTAssertTrue(app.descendants(matching: .any)["rulesNotice"].exists)
     capture(app, "moderation-23-invitation-menus\(name)")
     tapMenu(more)

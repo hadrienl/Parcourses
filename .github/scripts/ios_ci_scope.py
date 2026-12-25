@@ -25,7 +25,8 @@ JOBS = ("packages", "lint", "app")
 PACKAGE_VECTORS = ("sort", "categorize", "quantity", "effective-category", "photos", "spoken-entry")
 # Vecteurs et contrat copiés dans le bundle de ParcoursesTests (ios/project.yml).
 APP_VECTORS = (
-    "sync", "sharing", "attestation", "agent-connection", "recipe-progress", "recipe-times", "list-recipes")
+    "sync", "sharing", "attestation", "agent-connection", "recipe-progress", "recipe-times", "list-recipes",
+    "moderation")
 
 # Fichiers d'ios/ que ni la compilation ni les tests de l'app ne lisent.
 APP_IGNORED = (
@@ -179,6 +180,7 @@ CASES = [
     (["shared/catalog/photos/256/apple.webp"], {"packages": False, "lint": False, "app": True}),
     (["shared/catalog/photos/apple.webp"], {"packages": False, "lint": False, "app": False}),
     (["shared/test-vectors/sharing/1.json"], {"packages": False, "lint": False, "app": True}),
+    (["shared/test-vectors/moderation/002-moderation-text.json"], {"packages": False, "lint": False, "app": True}),
     (["shared/test-vectors/agent-connection/001-claude-url.json"], {"packages": False, "lint": False, "app": True}),
     (["design/icons/categories/fruits.svg"], {"packages": True, "lint": False, "app": False}),
     # Catalogue d'icônes de l'app : vérifié par packages, compilé dans l'app.

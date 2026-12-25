@@ -191,11 +191,23 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
 
   /// Personne bloquée (#173) : ses calendriers, leurs plats et ses invitations quittent l'écran.
   mutating func removeOwner(_ userId: UUID) {
-    let gone = Set(calendars.filter { $0.ownerId == userId }.map(\.id))
+    removeCalendars(Set(calendars.filter { $0.ownerId == userId }.map(\.id)))
+    invitations.removeAll { $0.ownerId == userId }
+  }
+
+  /// Calendrier ou invitation signalé puis disparu, ou quitté par un blocage (#173).
+  mutating func removeModerated(_ request: ModerationRequest) {
+    switch request.kind {
+    case .calendar: removeCalendars([request.targetId])
+    case .invitation: invitations.removeAll { $0.id == request.targetId }
+    case .list, .member, .product: break
+    }
+  }
+
+  private mutating func removeCalendars(_ gone: Set<UUID>) {
     calendars.removeAll { gone.contains($0.id) }
     entries.removeAll { gone.contains($0.calendarId) }
     batches.removeAll { gone.contains($0.calendarId) }
-    invitations.removeAll { $0.ownerId == userId }
   }
 
   /// Favori par son identifiant.
@@ -237,6 +249,10 @@ struct MenuInvitationDraft {
   var stoppedTimers: [RecipeStoppedTimer] = []
   private let gateway: (any RemoteGateway)?
   private var account: UUID?
+  /// Relecture qui suit un signalement ou un blocage (#173) : pour les tests.
+  @ObservationIgnored private(set) var rereading: Task<Void, Never>?
+  /// Retraits faits sans attendre le serveur : un instantané demandé avant l'un d'eux est périmé.
+  @ObservationIgnored private var removals = 0
   /// Prénoms des propriétaires (#173), par calendrier : l'instantané ne donne que leur compte.
   private var ownerNames: [UUID: String] = [:]
   /// Compte dont l'instantané est affiché (cache compris).
@@ -353,9 +369,11 @@ struct MenuInvitationDraft {
       }
       loadCachedAccount(id)
       MenuImageCache.shared.activate(account: id, gateway: gateway)
+      let removalsBefore = removals
       let data = try await gateway.menusRequest(action: "snapshot", arguments: Data("{}".utf8))
-      // Compte quitté pendant la lecture : sa réponse n'est ni montrée ni gardée, les menus sont relus.
-      guard !wasPurged(since: marker) else {
+      // Compte quitté, ou personne bloquée (#173), pendant la lecture : sa réponse n'est ni montrée ni gardée, les
+      // menus sont relus.
+      guard !wasPurged(since: marker), removals == removalsBefore else {
         reloadRequested = true
         return
       }
@@ -596,35 +614,35 @@ struct MenuInvitationDraft {
     var targetLeft = false
   }
 
-  /// Signale ou bloque, puis relit les menus.
+  /// Signale ou bloque. Ce qui part quitte l'écran et le cache aussitôt ; la réponse n'attend pas la relecture des
+  /// menus (`rereading`), qui peut être longue ou échouer.
   func moderate(_ request: ModerationRequest, _ choice: ModerationChoice, center: SharingCenter) async
     -> ModerationReply
   {
     let left =
       request.kind == .calendar ? snapshot.calendars.first { $0.id == request.targetId }?.name : nil
     let reader = account
+    let marker = purgeMarker()
     let outcome = await center.perform(request, choice: choice)
-    // Compte quitté entre-temps : l'instantané n'est plus celui de la demande.
-    let isSameAccount = account == reader
+    // Compte quitté entre-temps : l'instantané n'est plus celui de la demande, et rien n'est réécrit.
+    let isSameAccount = account == reader && !wasPurged(since: marker)
     switch outcome {
     case .failed(let message):
       return ModerationReply(message: message)
     case .done(blocked: false):
       return ModerationReply(message: ModerationTexts.reported)
     case .gone:
-      if isSameAccount, request.kind == .invitation {
-        forget { $0.invitations.removeAll { $0.id == request.targetId } }
-      }
-      await load()
+      if isSameAccount { forget { $0.removeModerated(request) } }
+      reread()
       return ModerationReply(message: ModerationTexts.goneError, targetLeft: true)
     case .done(blocked: true):
       if isSameAccount {
         forget {
           if let userId = request.person?.userId { $0.removeOwner(userId) }
-          if request.kind == .invitation { $0.invitations.removeAll { $0.id == request.targetId } }
+          $0.removeModerated(request)
         }
       }
-      await load()
+      reread()
       let name = request.person?.name ?? ""
       let message =
         choice == .block
@@ -633,8 +651,11 @@ struct MenuInvitationDraft {
     }
   }
 
+  private func reread() { rereading = Task { await load() } }
+
   /// Retire de l'écran et du cache, sans attendre la relecture.
   private func forget(_ change: (inout MenuSnapshot) -> Void) {
+    removals += 1
     change(&snapshot)
     if !snapshot.calendars.contains(where: { $0.id == selected }) { selected = snapshot.calendars.first?.id }
     cacheSnapshot()
