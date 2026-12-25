@@ -51,7 +51,7 @@ peuvent encore envoyer `read_favorites` ou `agent_favorites_set` : le serveur l'
 - Retiré à l'ajout aux favoris, quand la préparation reprend (une étape décochée), quand le réglage est coupé, à la
   sortie du compte (purge locale), et à chaque instantané où le plat porte `favorite_id` (recette mise en favori
   depuis un autre plat, un autre appareil ou un agent). Une annulation pendant la programmation l'emporte.
-- Réglage « Rappel après une recette », Compte → Réglages, actif par défaut, propre à l'appareil
+- Réglage « Rappel après une recette », Compte → Minuteries (#336), actif par défaut, propre à l'appareil
   (`recipeFavoriteReminder.enabled`).
 - L'autorisation du système est demandée à ce moment-là si elle n'a jamais été posée. Après un refus, rien n'est
   redemandé.

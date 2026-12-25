@@ -84,8 +84,8 @@ Le retour utilisateur demande une cinquième destination utilisateur et le retra
 (`AppTab.account`, symbole `person.crop.circle`) suit Listes : il reprend la vue Compte pour un compte e-mail et donne
 accès à la connexion pour un compte anonyme. Sans serveur, les informations et la gestion locale restent accessibles.
 
-« À propos » est poussé depuis cet onglet : cartographie/ODbL, confidentialité et politique, version, gestion des
-données anonymes. Son bouton OK de feuille disparaît au profit du retour natif vers Compte. Les raccourcis compte et
+« À propos » est poussé depuis cet onglet : cartographie/ODbL, confidentialité et politique, version. La gestion des
+données est dans « Connexion utilisateur », avec ou sans compte (#336). Son bouton OK de feuille disparaît au profit du retour natif vers Compte. Les raccourcis compte et
 connexion en tête des autres onglets sont conservés. Les alertes et voiles restent présentés par un seul hôte actif ;
 les changements d’onglet sont bloqués pendant les opérations qui interdisaient déjà la fermeture de la feuille.
 

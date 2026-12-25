@@ -120,7 +120,7 @@ figcaption{font-size:14px;font-weight:650;margin:0 0 10px}
 <div id="widgets"></div>
 
 <h2 id="reglages">Choisir la sonnerie</h2>
-<p>Dans Compte, « Minuteurs de recette ». Le même écran s’ouvre depuis un minuteur en cours. L’écoute s’arrête en quittant l’écran.</p>
+<p>Dans Compte, « Minuteries ». Le même écran s’ouvre depuis un minuteur en cours. L’écoute s’arrête en quittant l’écran.</p>
 <div id="settings"></div>
 <p><a href="../docs/design/308-alarme-minuteurs.md">Conception détaillée, sources et lots</a></p>
 </div>
@@ -260,7 +260,7 @@ const picker = () => {
     `<div class="opt"><label><input type="radio" name="${name}" ${index ? '' : 'checked'}>${sound[1]}</label>${playButton(sound)}</div>`).join('')}</div>`;
 };
 const settings = (android, refused) => mode => `<div class="phone t ${mode} ${android ? 'android' : ''}"><div class="bar"><span>‹ Compte</span></div>
-  <h4 class="round">Minuteurs de recette</h4>
+  <h4 class="round">Minuteries</h4>
   ${refused ? `<div class="alert"><b>${android ? 'Alarmes à l’heure non autorisées' : 'Alarmes non autorisées'}</b><br>${android ? 'La fin d’un minuteur s’affiche en notification, parfois en retard.' : 'La fin d’un minuteur s’affiche en notification, sans son en mode silencieux.'}<br><span class="link">Ouvrir les réglages</span></div>` : '<p class="muted">L’alarme sonne jusqu’à ce que vous l’arrêtiez, même en mode silencieux.</p>'}
   <div class="label">Sonnerie</div>${picker()}
   ${android ? '<div class="group"><div class="opt"><div style="flex:1">Plein écran, téléphone verrouillé<div class="muted" style="font-size:14px">Non autorisé</div></div><span class="link">Autoriser</span></div></div>' : ''}</div>`;

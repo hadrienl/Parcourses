@@ -116,7 +116,7 @@ Si un son synthétique déçoit, ces enregistrements sont en CC0, licence lue su
 - [kettle whistles as water boils](https://freesound.org/people/mycompasstv/sounds/456996/), mycompasstv
 - [Timer n° 927](https://bigsoundbank.com/timer-s0927.html), Joseph Sardin
 
-**Réglage :** Compte, « Minuteurs de recette » (« Minuteries » sur Android depuis #336), et un lien depuis un minuteur en cours. Une liste à choix unique, avec un bouton d'écoute par son. Le choix reste sur l'appareil. L'écran montre aussi l'état des autorisations.
+**Réglage :** Compte, « Minuteries » (#336), et un lien depuis un minuteur en cours. Une liste à choix unique, avec un bouton d'écoute par son. Le choix reste sur l'appareil. L'écran montre aussi l'état des autorisations.
 
 ## 4. Lots
 
@@ -145,7 +145,7 @@ L'utilisateur a validé la maquette et les cinq premiers points, puis ajouté le
 
 **Demande d'autorisation des alarmes sans réponse**, iOS 26 et plus : si les notifications sont déjà permises, l'une d'elles couvre le minuteur, puis l'alarme la remplace. Fini avant la réponse, le minuteur ainsi signalé ne sonne pas une seconde fois.
 
-**Limite, iPhone sans alarme du système** (iOS 18, ou alarmes refusées), app ouverte : le bandeau « Arrêter » est visible dans les onglets, la recette, le mode courses, et les feuilles Minuteurs de recette et Connexion. Les autres feuilles (choix du magasin, partage, dictée, navigateur d'agent et son approbation…) le cachent. Toucher la notification, l'écarter ou choisir « Arrêter » dessus coupe aussi le son, sans fermer la feuille : fermer l'approbation d'un agent rendrait sa demande.
+**Limite, iPhone sans alarme du système** (iOS 18, ou alarmes refusées), app ouverte : le bandeau « Arrêter » est visible dans les onglets, la recette, le mode courses, et les feuilles Minuteries et Connexion. Les autres feuilles (choix du magasin, partage, dictée, navigateur d'agent et son approbation…) le cachent. Toucher la notification, l'écarter ou choisir « Arrêter » dessus coupe aussi le son, sans fermer la feuille : fermer l'approbation d'un agent rendrait sa demande.
 
 **Limite, navigateur d'agent ouvert sans demande affichée :** « Ouvrir la recette » sur l'alarme, ou un minuteur touché dans le widget, le ferme. Pendant une approbation ou l'attente de la connexion, la recette attend.
 
