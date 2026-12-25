@@ -183,6 +183,20 @@ struct RecipeDetail: View {
         ToolbarItem(placement: .cancellationAction) {
           Button("Fermer") { dismiss() }.accessibilityIdentifier("closeRecipe")
         }
+        // Texte agrandi (#329) : le titre du système finissait par « … » entre « Fermer » et le cœur. Réduit au
+        // besoin, ou sur deux lignes, il tient.
+        if typeSize > .large {
+          ToolbarItem(placement: .principal) {
+            Text(entry.recipe.name)
+              .font(.headline)
+              .lineLimit(2)
+              .minimumScaleFactor(0.7)
+              .multilineTextAlignment(.center)
+              .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+              .accessibilityAddTraits(.isHeader)
+              .accessibilityIdentifier("recipeBarTitle")
+          }
+        }
         // Le cœur seul à droite (#235, maquette 182) : avec un second bouton, le nom du plat était rogné. « Recommencer »
         // a quitté le menu « … » pour la fin des étapes.
         if cooking, let favorite {

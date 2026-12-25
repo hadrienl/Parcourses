@@ -307,6 +307,15 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       let inSuggestionBar = screen.keyboard?.insetBy(dx: 0, dy: -50).intersects(frame) ?? false
       return inSuggestionBar ? .known("5 suggestions du clavier") : nil
     case .contrast, .textClipped:
+      // 5 bis. Titre système de la recette, à la taille par défaut : signalé « may be clipped at larger sizes » sur
+      //    iPhone 15 (393 pt), dans un cadre de 168,3 pt pour 168,3 pt de texte (#329). Levé seulement si le titre a
+      //    toute sa largeur. Lancé en AX5, il reste audité.
+      if issue.auditType == .textClipped, screen.modal, !screen.launchedAtLargestSize, let bar = screen.navigationBar,
+        bar.contains(frame), element.label == "Spaghetti bolognaise",
+        Self.isWholeBarTitle(element.label, width: frame.width)
+      {
+        return .known("5 bis titre de la barre entier")
+      }
       // 6. Contenu de la liste sous le clavier, sous le dock ou dans le halo de son verre (`glassHalo`) : l'audit
       //    mesure des pixels mélangés au fond, ou un texte que le dock recouvre. Le dock lui-même reste audité, et
       //    rien n'est exclu quand une feuille recouvre le dock.
@@ -1159,6 +1168,25 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     XCTAssertEqual(XCTWaiter().wait(for: [checked], timeout: 5), .completed, "étape non cochée par l'appui", line: line)
   }
 
+  /// Titre d'une barre de navigation, à la taille par défaut (17 pt, demi-gras) : son cadre a la place de tout le texte.
+  private static func isWholeBarTitle(_ label: String, width: CGFloat) -> Bool {
+    let font = UIFont.systemFont(ofSize: 17, weight: .semibold)
+    return !label.isEmpty && width >= (label as NSString).size(withAttributes: [.font: font]).width - 0.5
+  }
+
+  /// Titre de la recette en texte agrandi (#329) : celui de l'app, avec la place de tout le nom. Il est réduit jusqu'à
+  /// 0,7 fois 23 pt avant d'être coupé ; le titre du système, lui, était coupé.
+  @MainActor
+  private func checkBarTitleIsWhole(_ app: XCUIApplication) {
+    let title = app.staticTexts["recipeBarTitle"]
+    XCTAssertTrue(title.waitForExistence(timeout: 15))
+    XCTAssertEqual(title.label, "Spaghetti bolognaise")
+    let frame = title.frame
+    let font = UIFont.systemFont(ofSize: 23 * 0.7, weight: .semibold)
+    let needed = (title.label as NSString).size(withAttributes: [.font: font]).width
+    XCTAssertTrue(frame.height > 30 || frame.width >= needed, "titre rogné : \(frame), \(needed) pt sur une ligne")
+  }
+
   /// Fin de recette « Marché » (#202, lot 3) : illustration, bilan, plat suivant, « Retour au menu », « Recommencer ».
   /// Feuille modale.
   @MainActor
@@ -1174,6 +1202,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     meal.tap()
     let done = app.buttons["recipe.stepDone"]
     XCTAssertTrue(done.waitForExistence(timeout: 15))
+    if arguments == Self.ax5 { checkBarTitleIsWhole(app) }
     for _ in 0..<3 { done.tap() }
     let finished = app.descendants(matching: .any)["recipe.finished"]
     reveal(finished, in: app)
@@ -1224,6 +1253,20 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   func testAuditRecipeDoneIncreasedContrastDark() {
     auditRecipeDone(arguments: [], suffix: "-contraste-sombre", dark: true, settings: Self.increaseContrast)
+  }
+
+  /// Titre entier aussi juste sous les tailles d'accessibilité, où la barre grossit déjà (#329).
+  @MainActor
+  func testRecipeTitleIsWholeInLargeText() {
+    let app = launch(
+      reset: true, launchArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"],
+      settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"])
+    openTab("Menus", in: app)
+    let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
+    reveal(meal, in: app, betweenBars: true)
+    meal.tap()
+    checkBarTitleIsWhole(app)
+    capture(app, "recette-titre-xxxl")
   }
 
   /// « Recommencer » et sa note en entier à la plus grande taille (#328), sur chaque iOS : l'audit à chaud les signale
