@@ -24,7 +24,7 @@ internal data class RecipeDestination(
     val entryId: String? = null,
     val favoriteId: String? = null,
     val revision: Long? = null,
-    /** [FAVORITE_REMINDER] (#235), [STEP_TIMER] (#243), `start_reminder` (#230). */
+    /** [FAVORITE_REMINDER] (#235), [STEP_TIMER] (#243), [START_REMINDER] (#230). */
     val source: String,
     /** Étape à montrer, seulement si la révision n'a pas changé. */
     val stepIndex: Int? = null,
@@ -67,6 +67,7 @@ internal data class RecipeDestination(
         const val KEY = "destination"
         const val STEP_TIMER = "step_timer"
         const val FAVORITE_REMINDER = "favorite_reminder"
+        const val START_REMINDER = "start_reminder"
         private const val KIND = "recipe"
 
         /** `null` si [text] ne désigne pas une recette lisible. */
