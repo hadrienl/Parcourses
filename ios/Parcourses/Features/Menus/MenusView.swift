@@ -34,6 +34,11 @@ struct MenusView: View {
   @State private var generatedList: UUID?
   @State private var start = Date.now
   @State private var end = Date.now
+  /// Feuille « Signaler » ou « Bloquer » (#173), et sa réponse.
+  @Environment(SharingCenter.self) private var sharingCenter: SharingCenter?
+  @State private var moderation: ModerationRequest?
+  @State private var moderating = false
+  @State private var toast = ToastState()
   private static let topId = "menusTop"
 
   init(model: MenusModel, navigation: AppNavigation) {
@@ -80,6 +85,19 @@ struct MenusView: View {
                 sharing = loaded
               }
             }.disabled(model.busy || model.calendar?.role != "owner")
+            if canModerate, let calendar = model.calendar, calendar.role != "owner" {
+              Section {
+                Button(ModerationTexts.reportCalendarMenu, systemImage: "flag") {
+                  moderateCalendar(calendar.id, .report)
+                }
+                if let owner = model.calendarOwner {
+                  Button(ModerationTexts.blockMenu(owner.name), systemImage: "hand.raised", role: .destructive) {
+                    moderateCalendar(calendar.id, .block)
+                  }
+                }
+              }
+              .disabled(moderating)
+            }
           } label: {
             Image(systemName: "ellipsis.circle").accessibilityLabel("Actions du calendrier")
           }
@@ -87,6 +105,13 @@ struct MenusView: View {
       }
       .floatingActionBar {
         if !model.snapshot.calendars.isEmpty { shoppingButton }
+      }
+      .sharingToast(toast.message, revision: toast.revision) { toast.dismiss() }
+      .environment(\.listSurfaceTheme, .market)
+      .moderationAlert($moderation) { request, choice in moderate(request, choice) }
+      // Prénom du propriétaire d'un calendrier partagé avec moi, pour « Bloquer {prénom} » (#173).
+      .task(id: model.calendarOwner?.userId.map { "\($0)#\(model.selected?.uuidString ?? "")" }) {
+        await model.loadCalendarOwner()
       }
       .refreshable {
         model.error = nil
@@ -336,9 +361,13 @@ struct MenusView: View {
       HomeSectionTitle(title: "Invitations")
       ForEach(model.snapshot.invitations) { invite in
         VStack(alignment: .leading, spacing: Space.xs) {
-          Text(invite.name)
-            .font(Kitchen.Font.dishName)
-            .foregroundStyle(Kitchen.ink)
+          HStack(alignment: .top, spacing: Space.xs) {
+            Text(invite.name)
+              .font(Kitchen.Font.dishName)
+              .foregroundStyle(Kitchen.ink)
+              .frame(maxWidth: .infinity, minHeight: TicketMetrics.touchMin, alignment: .leading)
+            if canModerate { invitationMenu(invite) }
+          }
           twoButtons {
             Button("Accepter") {
               Task { _ = await model.perform("invitation_accept", ["id": invite.id.uuidString]) }
@@ -351,12 +380,31 @@ struct MenusView: View {
             .kitchenButton(.tonal)
             .disabled(model.busy)
           }
+          RulesNotice()
         }
         .padding(.vertical, Space.s)
         .kitchenCard()
       }
     }
     .padding(.top, Space.xs)
+  }
+
+  /// Menu « … » d'une invitation (#173) : « Signaler l'invitation », « Bloquer {prénom} ».
+  private func invitationMenu(_ invite: MenuInvitation) -> some View {
+    let sender = ModerationRequest.Person(userId: invite.ownerId, name: SharingFormat.inviterName(invite.ownerName))
+    return Menu {
+      Button(ModerationTexts.reportInvitationMenu, systemImage: "flag") {
+        moderation = .report(.invitation, targetId: invite.id, subject: nil, person: sender)
+      }
+      Button(ModerationTexts.blockMenu(sender.name), systemImage: "hand.raised", role: .destructive) {
+        moderation = .block(sender, from: .invitation, targetId: invite.id)
+      }
+    } label: {
+      ModerationMenuLabel()
+    }
+    .disabled(moderating)
+    .accessibilityLabel("Autres actions pour l'invitation de \(sender.name)")
+    .accessibilityIdentifier("menusInvitationMore")
   }
 
   /// Deux boutons côte à côte, l'un sous l'autre aux tailles d'accessibilité.
@@ -388,6 +436,32 @@ struct MenusView: View {
   }
 
   // MARK: - Actions
+
+  private var canModerate: Bool { sharingCenter?.isAvailable == true }
+
+  /// « Signaler le calendrier » ou « Bloquer {prénom} » : prénom relu d'abord s'il manquait encore.
+  private func moderateCalendar(_ id: UUID, _ action: ModerationRequest.Action) {
+    Task {
+      await model.loadCalendarOwner()
+      guard let calendar = model.calendar, calendar.id == id else { return }
+      switch action {
+      case .report:
+        moderation = .report(.calendar, targetId: id, subject: calendar.name, person: model.calendarOwner)
+      case .block:
+        if let owner = model.calendarOwner { moderation = .block(owner, from: .calendar, targetId: id) }
+      }
+    }
+  }
+
+  private func moderate(_ request: ModerationRequest, _ choice: ModerationChoice) {
+    guard let sharingCenter else { return }
+    moderating = true
+    Task {
+      let reply = await model.moderate(request, choice, center: sharingCenter)
+      moderating = false
+      toast.show(reply.message)
+    }
+  }
 
   private func moveWeek(by weeks: Int) {
     setWeek(Calendar.current.date(byAdding: .day, value: 7 * weeks, to: navigation.menusWeek) ?? navigation.menusWeek)
@@ -451,6 +525,11 @@ private struct MenusSharingSheet: View {
   @Binding var sharing: MenuSharing?
   @Binding var invitation: MenuInvitationDraft
   @Binding var role: String
+  @Environment(SharingCenter.self) private var sharingCenter: SharingCenter?
+  @State private var moderation: ModerationRequest?
+  /// Membre signalé ou bloqué, en attente du serveur (#173).
+  @State private var moderating = false
+  @State private var toast = ToastState()
   private static let errorId = "sharingError"
   /// Membres à jour ; ceux de l'ouverture pendant la fermeture de la feuille.
   private var members: [[String: String]] { (isCurrent ? sharing : nil)?.members ?? opened.members }
@@ -469,7 +548,42 @@ private struct MenusSharingSheet: View {
       .navigationTitle("Partager les menus")
       .toolbar { Button("Fermer") { sharing = nil } }
       .holdsSheet(when: !invitation.email.isEmpty)
+      .sharingToast(toast.message, revision: toast.revision) { toast.dismiss() }
+      .environment(\.listSurfaceTheme, .market)
+      .moderationAlert($moderation) { request, choice in moderate(request, choice) }
     }
+  }
+
+  /// La feuille reste ouverte : un membre bloqué, ou parti entre-temps, quitte la liste.
+  private func moderate(_ request: ModerationRequest, _ choice: ModerationChoice) {
+    guard let sharingCenter else { return }
+    moderating = true
+    Task {
+      let reply = await model.moderate(request, choice, center: sharingCenter)
+      moderating = false
+      if reply.targetLeft, isCurrent {
+        sharing?.members.removeAll { $0["id"].flatMap(UUID.init(uuidString:)) == request.targetId }
+      }
+      toast.show(reply.message)
+    }
+  }
+
+  private func memberMenu(_ id: UUID, name: String) -> some View {
+    let person = ModerationRequest.Person(userId: id, name: name)
+    return Menu {
+      Button(ModerationTexts.reportMemberMenu(name), systemImage: "flag") {
+        moderation = .report(.member, targetId: id, subject: name, person: person)
+      }
+      Button(ModerationTexts.blockMenu(name), systemImage: "hand.raised", role: .destructive) {
+        moderation = .block(person, from: .member, targetId: id)
+      }
+    } label: {
+      ModerationMenuLabel()
+    }
+    .buttonStyle(.borderless)
+    .disabled(moderating)
+    .accessibilityLabel("Autres actions pour \(name)")
+    .accessibilityIdentifier("menusMemberMore-\(name)")
   }
 
   /// L'erreur est annoncée par l'écran Menus, dessous.
@@ -497,9 +611,14 @@ private struct MenusSharingSheet: View {
           if sent != nil, isCurrent { sharing = nil }
         }
       }.disabled(model.busy || !invitation.email.contains("@"))
+      RulesNotice()
       ForEach(Array(members.enumerated()), id: \.offset) { _, member in
         if let id = member["id"] {
-          LabeledContent(member["name"] ?? "Membre", value: member["role"] == "editor" ? "Éditeur" : "Lecteur")
+          let name = member["name"] ?? ModerationRequest.Person.unnamedMember
+          HStack(spacing: Space.xs) {
+            LabeledContent(name, value: member["role"] == "editor" ? "Éditeur" : "Lecteur")
+            if sharingCenter?.isAvailable == true, let userId = UUID(uuidString: id) { memberMenu(userId, name: name) }
+          }
           Button("Retirer l’accès", role: .destructive) {
             Task {
               let removed = await model.perform("member_remove", ["user_id": id], calendar: opened.calendarId)
@@ -510,6 +629,17 @@ private struct MenusSharingSheet: View {
         }
       }
     }
+  }
+}
+
+/// « … » d'une invitation ou d'un membre (#173), à la taille minimale de toucher.
+private struct ModerationMenuLabel: View {
+  var body: some View {
+    Image(systemName: "ellipsis")
+      .font(.body.weight(.bold))
+      .foregroundStyle(Kitchen.ink)
+      .frame(width: TicketMetrics.touchMin, height: TicketMetrics.touchMin)
+      .contentShape(Rectangle())
   }
 }
 

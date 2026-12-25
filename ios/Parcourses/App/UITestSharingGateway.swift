@@ -1,6 +1,13 @@
 #if DEBUG
   import Foundation
 
+  /// Signalement reçu par la passerelle de test (#173).
+  nonisolated struct ContentReportRecord: Sendable, Equatable {
+    let kind: ContentReportKind
+    let targetId: UUID
+    let block: Bool
+  }
+
   /// Tests UI et captures du partage (#87, lot 87.4), Debug seulement : un serveur en mémoire, servi par la vraie
   /// synchro. `PARCOURSES_TEST_SHARING` choisit le scénario de la maquette (personnages : Hadrien propriétaire, Léa et
   /// Tom membres, c.martin@exemple.fr invitée) :
@@ -31,7 +38,17 @@
     static let listId = UUID(uuidString: "44444444-4444-4444-8444-444444444444") ?? UUID()
     static let invitationId = UUID(uuidString: "55555555-5555-4555-8555-555555555555") ?? UUID()
     /// Jeton du lien de test (`https://<hôte>/i/#…`, ou `parcourses://invitation#…` sans hôte).
+    /// Produit du catalogue proposé en suggestion, signalable (#173).
+    static let catalogProductId = UUID(uuidString: "99999999-9999-4999-8999-999999999999") ?? UUID()
+    /// `PARCOURSES_TEST_REPORT_ERROR` : erreur renvoyée par `report-content` et `block_user` (`report_limit`…, ou
+    /// `offline` pour une absence de réponse).
+    static let reportErrorVariable = "PARCOURSES_TEST_REPORT_ERROR"
     static let token = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCde"
+    /// Lien de la même invitation, envoyé à l'adresse du compte : la carte s'ouvre signalable (#173).
+    static let matchingToken = "MaTcHiNgToKeNmAtChInGtOkEn0123456789-_AbCde"
+    /// `PARCOURSES_TEST_SECOND_LIST=1` (scénario `viewer`) : Hadrien partage aussi « Apéro » avec Tom (#173 §6.3).
+    static let secondListVariable = "PARCOURSES_TEST_SECOND_LIST"
+    static let secondListId = UUID(uuidString: "77777777-7777-4777-8777-777777777777") ?? UUID()
 
     private let scenario: Scenario
     private let me: UUID
@@ -64,6 +81,13 @@
     private var editedName: String?
     /// Adresse liée pendant le test.
     private var linkedEmail: String?
+    /// Signalements reçus (#173), et comptes bloqués par moi.
+    private(set) var reports: [ContentReportRecord] = []
+    private var blocked: Set<UUID> = []
+    /// Erreur imposée à `report-content` et `block_user` (`PARCOURSES_TEST_REPORT_ERROR`, ou tests unitaires).
+    private let reportError: String?
+    /// `menusSharingVariable`.
+    private let menusSharingMode: String?
 
     /// `nil` hors scénario de partage.
     static func fromEnvironment() -> UITestSharingGateway? {
@@ -72,6 +96,7 @@
       }
       // Rien d'un lancement précédent : curseurs et nature du compte repartent de zéro.
       UserDefaultsSyncCursors().removeAll()
+      ReportedProducts().removeAll()
       UserDefaultsAccountKindStore().clear()
       if scenario != .anonymous { UserDefaultsAccountKindStore().save(.email) }
       // Ni déconnexion ni changement de compte laissés en plan par un test interrompu (#129).
@@ -109,8 +134,14 @@
       return gateway
     }
 
-    init(scenario: Scenario) {
+    init(
+      scenario: Scenario, reportError: String? = ProcessInfo.processInfo.environment[reportErrorVariable],
+      secondList: Bool = ProcessInfo.processInfo.environment[secondListVariable] == "1",
+      menusSharing: String? = ProcessInfo.processInfo.environment[menusSharingVariable]
+    ) {
       self.scenario = scenario
+      self.reportError = reportError
+      menusSharingMode = menusSharing
       switch scenario {
       case .owner, .anonymous, .demo: me = Self.hadrien
       case .viewer: me = Self.tom
@@ -159,6 +190,14 @@
             expiresAt: .now.addingTimeInterval(7 * 86_400 - 60), sentCount: 1, expired: false)
         ]
       }
+      if scenario == .viewer && secondList {
+        lists.append(
+          ListRow(id: Self.secondListId, ownerId: Self.hadrien, name: "Apéro", createdAt: created, updatedAt: created))
+        members.append(
+          ListMemberRow(
+            listId: Self.secondListId, userId: Self.tom, role: "viewer", addedBy: Self.hadrien,
+            createdAt: created.addingTimeInterval(120), updatedAt: created))
+      }
     }
 
     /// Scénario `demo` : la liste à soi des captures, saisie dans le désordre il y a une heure.
@@ -204,14 +243,22 @@
     static let menusTomorrowEntryId = UUID(uuidString: "77777777-7777-4777-8777-777777777778") ?? UUID()
 
     /// `PARCOURSES_TEST_MENUS_SHARING` (#312) : les membres se lisent une fois (Léa), puis plus ; inviter et retirer
-    /// l'accès échouent toujours.
+    /// l'accès échouent toujours. Signalement et blocage (#173) : `members`, mon calendrier partagé avec Léa ; `shared`,
+    /// celui d'Hadrien, partagé avec moi ; `invitation`, une invitation d'Hadrien en attente dans les menus.
     static let menusSharingVariable = "PARCOURSES_TEST_MENUS_SHARING"
+    static let menusInvitationId = UUID(uuidString: "55555555-5555-4555-8555-555555555556") ?? UUID()
     private var menusSharingReads = 0
 
     private func menusSharing(_ action: String) throws -> Data? {
-      guard ProcessInfo.processInfo.environment[Self.menusSharingVariable] != nil,
-        ["sharing", "invite", "member_remove"].contains(action)
-      else { return nil }
+      guard let menusSharingMode, ["sharing", "invite", "member_remove"].contains(action) else { return nil }
+      if menusSharingMode != "1" {
+        guard action == "sharing" else { throw RemoteError.network }
+        let isMember = !blocked.contains(Self.lea)
+        return try JSONSerialization.data(withJSONObject: [
+          "members": isMember ? [["user_id": Self.lea.uuidString, "name": "Léa", "role": "editor"]] : [],
+          "owner_id": Self.hadrien.uuidString, "owner_name": "Hadrien",
+        ])
+      }
       if action == "sharing" { menusSharingReads += 1 }
       guard action == "sharing", menusSharingReads == 1 else { throw RemoteError.network }
       return try JSONSerialization.data(withJSONObject: [
@@ -277,7 +324,9 @@
     func menusRequest(action: String, arguments: Data) async throws -> Data {
       // Démonstration mémorisée (#182) : lancée depuis l'icône, sans variable d'environnement.
       let variant =
-        IllustratedDemoSwitch.isActive ? "illustrated" : ProcessInfo.processInfo.environment[Self.menusVariable]
+        IllustratedDemoSwitch.isActive
+        ? "illustrated"
+        : ProcessInfo.processInfo.environment[Self.menusVariable] ?? (menusSharingMode == nil ? nil : "fresh")
       if rereadFails, action == "snapshot" || action == "agent_grants" { throw RemoteError.network }
       // Aucun agent connecté : la page « Connexion agents » l'affiche.
       if variant != nil, action == "agent_grants" {
@@ -455,7 +504,39 @@
         ]
         snapshot["entries"] = entries
       }
+      moderateMenus(&snapshot)
       return try JSONSerialization.data(withJSONObject: snapshot)
+    }
+
+    /// Calendrier ou invitation d'Hadrien (#173), jusqu'à son blocage.
+    private func moderateMenus(_ snapshot: inout [String: Any]) {
+      let isBlocked = blocked.contains(Self.hadrien)
+      switch menusSharingMode {
+      case "shared" where isBlocked:
+        for key in ["calendars", "entries", "batches"] { snapshot[key] = [] as [Any] }
+      case "shared":
+        snapshot["calendars"] = [
+          [
+            "id": Self.menusCalendarId.uuidString, "name": "Menus du foyer", "role": "editor",
+            "owner_id": Self.hadrien.uuidString,
+          ]
+        ]
+      case "invitation" where !isBlocked:
+        snapshot["invitations"] = [
+          [
+            "id": Self.menusInvitationId.uuidString, "name": "Repas de famille", "role": "editor",
+            "owner_id": Self.hadrien.uuidString, "owner_name": "Hadrien",
+          ]
+        ]
+      default: break
+      }
+    }
+
+    private func isPending(_ invitation: UUID) -> Bool {
+      if invitation == Self.menusInvitationId {
+        return menusSharingMode == "invitation" && !blocked.contains(Self.hadrien)
+      }
+      return invitationPending && invitation == Self.invitationId
     }
 
     /// « Spaghetti bolognaise » : 3 ingrédients, 3 étapes, 35 min ; minutées avec `timers`, changées avec
@@ -661,7 +742,14 @@
     func fetchTombstones(ids: [UUID]) async throws -> [TombstoneRow] { [] }
     func fetchCategories() async throws -> [CategoryRow] { [] }
     func fetchProducts() async throws -> [RemoteProduct] {
-      guard scenario == .demo else { return [] }
+      // Hors captures : un seul produit du catalogue commun, « Yakitori », à signaler depuis ses suggestions (#173).
+      guard scenario == .demo else {
+        return [
+          RemoteProduct(
+            id: Self.catalogProductId, name: "Yakitori", normalizedName: "yakitori", categorySlug: "deli",
+            offCode: nil, createdAt: start)
+        ]
+      }
       return UITestDemoData.articles.map {
         RemoteProduct(
           id: $0.productId, name: $0.label, normalizedName: $0.normalizedName, categorySlug: $0.categorySlug,
@@ -786,11 +874,18 @@
       return [
         ReceivedInvitation(
           id: Self.invitationId, listId: Self.listId, listName: "Courses de la semaine", inviterName: "Hadrien",
+          // Pas d'`inviter_id` : `my_invitations` ne le renvoie pas ; « Bloquer » passe par `invitation_sender` (#176).
           role: .editor, expiresAt: .now.addingTimeInterval(6 * 86_400))
       ]
     }
 
     func previewInvitation(token: String) async throws -> InvitationPreview {
+      if token == Self.matchingToken {
+        return InvitationPreview(
+          status: invitationPending ? "pending" : "member", invitationId: Self.invitationId, listId: nil,
+          listName: "Courses de la semaine", inviterName: "Hadrien", role: .editor, emailMatches: true,
+          invitedEmailMasked: nil, expiresAt: .now.addingTimeInterval(6 * 86_400))
+      }
       guard token == Self.token else {
         return InvitationPreview(
           status: "invalid", invitationId: nil, listId: nil, listName: nil, inviterName: nil, role: nil,
@@ -841,6 +936,56 @@
 
     func removeMember(listId: UUID, userId: UUID) async throws {
       members.removeAll { $0.listId == listId && $0.userId == userId }
+    }
+
+    // MARK: - Signalement et blocage (#173 §6)
+
+    func reportContent(kind: ContentReportKind, targetId: UUID, block: Bool) async throws -> ContentReportResult {
+      try failIfAsked()
+      let reported: UUID? =
+        switch kind {
+        case .list: lists.first { $0.id == targetId }?.ownerId
+        case .invitation: Self.hadrien
+        case .member: targetId
+        case .calendar: menusSharingMode == "shared" ? Self.hadrien : nil
+        case .product: nil
+        }
+      guard !block || kind != .product else { throw SharingRequestError(error: "invalid_block") }
+      // Invitation refusée, acceptée ou bloquée entre-temps : le serveur ne la voit plus.
+      if kind == .invitation && !isPending(targetId) { throw SharingRequestError(error: "not_found") }
+      reports.append(ContentReportRecord(kind: kind, targetId: targetId, block: block))
+      if block, let reported { applyBlock(reported) }
+      return ContentReportResult(reportId: UUID(), notified: true)
+    }
+
+    var blockedUsers: Set<UUID> { blocked }
+
+    func invitationSender(invitationId: UUID) async throws -> UUID {
+      try failIfAsked()
+      guard isPending(invitationId) else { throw SharingRequestError(error: "not_found") }
+      return Self.hadrien
+    }
+
+    func blockUser(userId: UUID) async throws {
+      try failIfAsked()
+      guard userId != me else { throw SharingRequestError(error: "invalid_block") }
+      applyBlock(userId)
+    }
+
+    /// §6 : invitation en attente refusée, je quitte ses listes, il quitte les miennes.
+    private func applyBlock(_ userId: UUID) {
+      blocked.insert(userId)
+      if userId == Self.hadrien { invitationPending = false }
+      let theirs = Set(lists.filter { $0.ownerId == userId }.map(\.id))
+      let mine = Set(lists.filter { $0.ownerId == me }.map(\.id))
+      members.removeAll { row in
+        (theirs.contains(row.listId) && row.userId == me) || (mine.contains(row.listId) && row.userId == userId)
+      }
+    }
+
+    private func failIfAsked() throws {
+      guard let error = reportError else { return }
+      throw SharingRequestError(error: error == "offline" ? nil : error)
     }
 
     func fetchListMembers() async throws -> [ListMemberRow] {
