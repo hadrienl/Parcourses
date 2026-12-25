@@ -32,7 +32,13 @@ import UserNotifications
       await operation()
     }
     updates[key] = next
-    await next.value
+    // Attente rendue dès l'annulation (fin du temps accordé en arrière-plan) : la mise à jour, elle, va au bout.
+    let (finished, finish) = AsyncStream.makeStream(of: Void.self)
+    Task {
+      await next.value
+      finish.finish()
+    }
+    for await _ in finished {}
   }
   /// Explication déjà montrée sur cet appareil : la question n'est posée qu'une fois par installation.
   static let askedKey = "recipeStart.permissionAsked"
@@ -47,8 +53,7 @@ import UserNotifications
   ) async {
     let stamp = RecipeStart.localStamp(now)
     let dishes = entries.map(RecipeStart.Entry.init)
-    let reminders = RecipeStart.startReminders(now: stamp, entries: dishes)
-    let plan = Plan(accountId: accountId, timeZone: timeZone.identifier, reminders: reminders)
+    let plan = makePlan(entries, accountId: accountId, now: now, timeZone: timeZone)
     let key = ObjectIdentifier(center as AnyObject)
     await enqueue(on: center) {
       guard [.authorized, .provisional, .ephemeral].contains(await center.authorizationStatus()) else {
@@ -56,16 +61,18 @@ import UserNotifications
         return
       }
       guard isCurrent(), !isOutdated(readAt, defaults: defaults) else { return }
-      defaults.set(readAt, forKey: readAtKey)
-      guard plan != scheduled[key] else { return }
+      guard plan != scheduled[key] else {
+        defaults.set(readAt, forKey: readAtKey)
+        return
+      }
       let pending = await center.pendingIDs()
-      let wanted = Set(reminders.map(\.id)).union(dueToday(stamp, dishes))
+      let wanted = Set(plan.reminders.map(\.id)).union(dueToday(stamp, dishes))
       ReminderRemovals.remove(
         pending: pending.filter { $0.hasPrefix(RecipeStart.idPrefix) && !wanted.contains($0) }, center: center)
       // Les identifiants resservent (`recipe-start-<repas>`) : un retrait en retard emporterait le nouveau rappel.
       await ReminderRemovals.done()
       var complete = true
-      for reminder in reminders {
+      for reminder in plan.reminders {
         guard let request = request(reminder, accountId: accountId) else { continue }
         do {
           try await center.add(request)
@@ -74,7 +81,31 @@ import UserNotifications
         }
       }
       scheduled[key] = complete ? plan : nil
+      // Seulement une fois tout posé : interrompue, la mise à jour doit pouvoir être refaite depuis les menus gardés.
+      if complete { defaults.set(readAt, forKey: readAtKey) }
     }
+  }
+
+  private static func makePlan(_ entries: [MenuEntry], accountId: UUID, now: Date, timeZone: TimeZone) -> Plan {
+    Plan(
+      accountId: accountId, timeZone: timeZone.identifier,
+      reminders: RecipeStart.startReminders(
+        now: RecipeStart.localStamp(now), entries: entries.map(RecipeStart.Entry.init)))
+  }
+
+  /// Menus relus par un écran, identiques à ceux qu'il montrait : rien ne le redessine. Les rappels sont reposés si une
+  /// relecture sans écran les avait remplacés entre-temps (comme `remindersInPlace` sur Android).
+  static func restore(
+    entries: [MenuEntry], accountId: UUID, readAt: Date, now: Date = .now, timeZone: TimeZone = .current,
+    defaults: UserDefaults = .standard, center: any RecipeReminderCenter = UNUserNotificationCenter.current(),
+    isCurrent: @escaping @MainActor () -> Bool = { true }
+  ) async {
+    guard let current = scheduled[ObjectIdentifier(center as AnyObject)],
+      current != makePlan(entries, accountId: accountId, now: now, timeZone: timeZone)
+    else { return }
+    await schedule(
+      entries: entries, accountId: accountId, readAt: readAt, now: now, timeZone: timeZone, defaults: defaults,
+      center: center, isCurrent: isCurrent)
   }
 
   /// Contenu et déclencheur d'un rappel ; l'appui ouvre la recette (#364). `nil` si sa date est illisible.

@@ -145,6 +145,8 @@ struct RecipeStartRemindersTests {
     let trigger = try #require(request.trigger as? UNCalendarNotificationTrigger)
     #expect(trigger.dateComponents.day == 17)
     #expect(trigger.dateComponents.hour == 18)
+    let evening = try Self.startDay(hour: 18)
+    #expect(RecipeStartReminders.components(reminder.fireAt)?.date == evening, "18 h à l'heure de l'appareil")
     let destination = try #require(RecipeDestination(userInfo: request.content.userInfo))
     #expect(destination == RecipeDestination(accountId: Self.account, entryId: dish.id, source: "start_reminder"))
     #expect(RecipeStepTarget(destination, recipeId: dish.id) == nil, "aucune étape visée")
@@ -170,7 +172,8 @@ struct RecipeStartRemindersTests {
     let center = FakeFavoriteCenter(status: .authorized, pending: [], delivered: [])
     let defaults = Self.defaults()
     let dish = Self.dish()
-    let added = "+\(try Self.key(dish))"
+    let key = try Self.key(dish)
+    let added = "+\(key)"
     let paris = try #require(TimeZone(identifier: "Europe/Paris"))
     let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
     await Self.schedule([dish], timeZone: paris, defaults: defaults, center: center)
@@ -209,7 +212,8 @@ struct RecipeStartRemindersTests {
     // Compte quitté : la date part avec ses rappels, et ne retient pas ceux du suivant.
     await RecipeStartReminders.cancelAll(defaults: defaults, center: center)
     await Self.schedule([old], readAt: .distantPast, defaults: defaults, center: center)
-    #expect(center.events.last == "+\(try Self.key(old))")
+    let key = try Self.key(old)
+    #expect(center.events.last == "+\(key)")
   }
 
   /// Horloge reculée depuis la dernière lecture : les menus suivants ne sont pas ignorés jusqu'à cette date.
@@ -219,7 +223,41 @@ struct RecipeStartRemindersTests {
     defaults.set(Date.now.addingTimeInterval(86_400), forKey: RecipeStartReminders.readAtKey)
     let center = FakeFavoriteCenter(status: .authorized, pending: [], delivered: [])
     await Self.schedule([dish], defaults: defaults, center: center)
-    #expect(center.events == ["+\(try Self.key(dish))"])
+    let key = try Self.key(dish)
+    #expect(center.events == ["+\(key)"])
+  }
+
+  /// Rappels posés en partie : les menus gardés sur l'appareil peuvent encore les compléter.
+  @Test func anIncompleteUpdateIsNotRemembered() async throws {
+    let dish = Self.dish()
+    let defaults = Self.defaults()
+    let center = FakeFavoriteCenter(status: .authorized, pending: [], delivered: [])
+    center.failsToAdd = true
+    await Self.schedule([dish], defaults: defaults, center: center)
+    #expect(defaults.object(forKey: RecipeStartReminders.readAtKey) == nil)
+    center.failsToAdd = false
+    await Self.schedule([dish], readAt: .distantPast, defaults: defaults, center: center)
+    let key = try Self.key(dish)
+    #expect(center.events == ["+\(key)"])
+  }
+
+  /// Plat déplacé par un proche, relu sans écran, puis remis à sa place : l'écran relit les menus qu'il montrait déjà.
+  @Test func remindersReplacedWithoutAScreenAreScheduledAgain() async throws {
+    let dish = Self.dish()
+    let defaults = Self.defaults()
+    let center = FakeFavoriteCenter(status: .authorized, pending: [], delivered: [])
+    func restore() async {
+      await RecipeStartReminders.restore(
+        entries: [dish], accountId: Self.account, readAt: .now, now: Self.now, defaults: defaults, center: center)
+    }
+    await restore()
+    #expect(center.events.isEmpty, "aucun rappel posé dans ce lancement : l'écran s'en charge")
+    await Self.schedule([dish], defaults: defaults, center: center)
+    await restore()
+    #expect(center.events.count == 1, "rappels en place")
+    await Self.schedule([Self.dish(id: dish.id, date: "2026-12-20")], defaults: defaults, center: center)
+    await restore()
+    #expect(center.events.count == 3)
   }
 
   // MARK: - Relecture sans écran (#364)
@@ -237,7 +275,8 @@ struct RecipeStartRemindersTests {
     let center = FakeFavoriteCenter(status: .authorized, pending: ["recipe-start-old", "timer"], delivered: [])
     let menus = RecipeStartMenus(gateway: gateway, defaults: defaults)
     #expect(await RecipeStartRefresh.run(menus, now: Self.now, center: center) == .updated)
-    #expect(center.events == ["-recipe-start-old", "+\(try Self.key(dish))"])
+    let key = try Self.key(dish)
+    #expect(center.events == ["-recipe-start-old", "+\(key)"])
     let cached = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("menus.cache") }
     #expect(cached.isEmpty, "le cache des menus reste à MenusModel")
   }
@@ -308,6 +347,52 @@ struct RecipeStartRemindersTests {
     #expect(center.events.isEmpty)
   }
 
+  /// Déconnexion entre la réponse du serveur et la mise à jour des rappels.
+  @Test func aPurgeJustBeforeTheUpdateStopsIt() async throws {
+    let data = try Self.answer([Self.dish()])
+    let name = "RecipeStartRemindersTests.\(UUID().uuidString)"
+    let defaults = Self.defaults(name)
+    let gateway = ScriptedSyncGateway()
+    await gateway.setMenus { _ in data }
+    let center = FakeFavoriteCenter(status: .authorized, pending: ["recipe-start-old"], delivered: [])
+    center.onStatus = { UserDefaults(suiteName: name)?.removeObject(forKey: "menus.purge-marker") }
+    let menus = RecipeStartMenus(gateway: gateway, defaults: defaults)
+    #expect(await RecipeStartRefresh.run(menus, now: Self.now, center: center) == .closed)
+    #expect(center.events.isEmpty)
+    #expect(defaults.object(forKey: RecipeStartReminders.readAtKey) == nil)
+  }
+
+  /// Fin du temps accordé en arrière-plan, pendant la lecture : la main est rendue tout de suite.
+  @Test(.timeLimit(.minutes(1))) func cancellingEndsTheReading() async {
+    let gateway = ScriptedSyncGateway()
+    let (asked, asking) = AsyncStream.makeStream(of: Void.self)
+    await gateway.setMenus { _ in
+      asking.finish()
+      try await Task.sleep(for: .seconds(600))
+      return Data()
+    }
+    let center = FakeFavoriteCenter(status: .authorized, pending: ["recipe-start-old"], delivered: [])
+    let menus = RecipeStartMenus(gateway: gateway, defaults: Self.defaults())
+    let run = Task { await RecipeStartRefresh.run(menus, within: .seconds(600), center: center) }
+    for await _ in asked {}
+    run.cancel()
+    #expect(await run.value == .noAnswer)
+    #expect(center.events.isEmpty)
+  }
+
+  /// Ce que montre l'app ouverte : bannière, ou rien.
+  @Test func anOpenAppShowsOrHidesTheReminder() async throws {
+    let gateway = ScriptedSyncGateway()
+    let destination = RecipeDestination(
+      accountId: await gateway.account, entryId: UUID(), source: RecipeDestination.startReminder)
+    let defaults = Self.defaults()
+    let menus = RecipeStartMenus(gateway: gateway, defaults: defaults)
+    let notifications = RecipeStepNotifications.shared
+    #expect(await notifications.presentStartReminder(destination, menus: nil) == [.banner, .list, .sound])
+    UserDefaultsAccountSignOutFlagStore(defaults: defaults).save()
+    #expect(await notifications.presentStartReminder(destination, menus: menus) == [])
+  }
+
   /// App ouverte à 18 h : plat retiré ou déplacé, le rappel ne s'affiche pas ; sans réponse, il vaut tel quel.
   @Test func anOpenAppChecksTheReminderBeforeShowingIt() async throws {
     let gateway = ScriptedSyncGateway()
@@ -318,7 +403,7 @@ struct RecipeStartRemindersTests {
     let evening = try Self.startDay(hour: 18)
     let destination = RecipeDestination(accountId: account, entryId: dish.id, source: RecipeDestination.startReminder)
     func isDue(_ destination: RecipeDestination?) async -> Bool {
-      await RecipeStartReminders.isStillDue(destination, menus: menus, now: evening)
+      await RecipeStartReminders.isStillDue(destination, menus: menus, now: evening, within: .seconds(20))
     }
     let kept = try Self.answer([Self.dish(), dish])
     await gateway.setMenus { _ in kept }

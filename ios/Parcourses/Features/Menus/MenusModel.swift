@@ -337,7 +337,16 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
       defaults.set(readAt, forKey: Self.snapshotReadAtKey)
       // Relu toutes les 3 s : réécrire un instantané identique reconstruisait le menu ouvert, et l'appui en cours sur
       // une de ses lignes était perdu (#338).
-      if received != snapshot { snapshot = received }
+      if received != snapshot {
+        snapshot = received
+      } else {
+        let defaults = defaults
+        Task {
+          await RecipeStartReminders.restore(
+            entries: received.entries, accountId: id, readAt: readAt, defaults: defaults
+          ) { !defaults.wereMenusPurged(since: marker) }
+        }
+      }
       hasSnapshot = true
       snapshotsRead += 1
       sessionRefused = false

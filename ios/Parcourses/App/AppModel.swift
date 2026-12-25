@@ -58,7 +58,7 @@ final class AppModel {
   /// reprise. Sinon la synchro reste arrêtée, et `foreground()` réessaie.
   func resumePendingSwitch() async {
     guard let account, account.hasPendingSwitch else { return }
-    if await account.resumePendingSwitch() { sync?.resume() }
+    if await account.resumePendingSwitch() { resumeAfterSwitch() }
   }
 
   /// Retour au premier plan : un changement de compte encore dû (rejeu en échec, ou purge restée en attente après un
@@ -68,8 +68,14 @@ final class AppModel {
   func foreground() async {
     let isReturning = hasEnteredBackground
     hasEnteredBackground = false
-    if isReturning, await account?.replayPendingSwitch() == true { sync?.resume() }
+    if isReturning, await account?.replayPendingSwitch() == true { resumeAfterSwitch() }
     await account?.refresh()
+  }
+
+  /// Changement de compte achevé : la synchro reprend, et les rappels de la veille du nouveau compte sont posés (#364).
+  private func resumeAfterSwitch() {
+    sync?.resume()
+    RecipeStartRefresh.start()
   }
 
   /// Après l'ouverture de session : une tentative d'attestation par lancement, en tâche de fond (#137). Elle ne bloque

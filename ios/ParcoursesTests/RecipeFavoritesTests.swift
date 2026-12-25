@@ -588,7 +588,11 @@ nonisolated final class FakeFavoriteCenter: RecipeReminderCenter {
     }
   }
 
+  /// Le système refuse les ajouts (#364).
+  nonisolated(unsafe) var failsToAdd = false
+
   func add(_ request: UNNotificationRequest) async throws {
+    if failsToAdd { throw RemoteError.unexpected }
     let identifier = request.identifier
     state.withLock {
       $0.added.append(identifier)

@@ -197,14 +197,17 @@ extension UNUserNotificationCenter: RecipeStepCenter {
       return await present(timer, isFollowUp: request.identifier != Self.key(id))
     }
     if request.identifier.hasPrefix(RecipeStart.idPrefix) {
-      return await presentStartReminder(RecipeDestination(userInfo: request.content.userInfo))
+      return await presentStartReminder(
+        RecipeDestination(userInfo: request.content.userInfo), menus: RecipeStartRefresh.menus)
     }
     return request.identifier.hasPrefix(RecipeFavoriteReminders.idPrefix) ? [.banner, .list, .sound] : []
   }
 
   /// App ouverte à 18 h (#364) : le rappel de la veille s'affiche comme sur Android, si le plat est toujours à lancer.
-  private func presentStartReminder(_ destination: RecipeDestination?) async -> UNNotificationPresentationOptions {
-    await RecipeStartReminders.isStillDue(destination, menus: RecipeStartRefresh.menus) ? [.banner, .list, .sound] : []
+  func presentStartReminder(
+    _ destination: RecipeDestination?, menus: RecipeStartMenus?
+  ) async -> UNNotificationPresentationOptions {
+    await RecipeStartReminders.isStillDue(destination, menus: menus) ? [.banner, .list, .sound] : []
   }
 
   /// App ouverte : la sonnerie joue en boucle dans l'app. Un rappel ne remontre rien ; il la relance si la dictée ou un

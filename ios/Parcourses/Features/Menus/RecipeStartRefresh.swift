@@ -105,9 +105,9 @@ enum RecipeStartRefresh {
     _ = await run(menus)
   }
 
-  /// Relit les menus et met les rappels à jour.
+  /// Relit les menus et met les rappels à jour. `now` : l'heure après la lecture, sauf dans les tests.
   static func run(
-    _ menus: RecipeStartMenus, within limit: Duration = readLimit, now: Date = .now,
+    _ menus: RecipeStartMenus, within limit: Duration = readLimit, now: Date? = nil,
     center: any RecipeReminderCenter = UNUserNotificationCenter.current()
   ) async -> Outcome {
     let marker = menus.marker()
@@ -115,7 +115,8 @@ enum RecipeStartRefresh {
     case .fresh(let accountId, let entries, let readAt):
       // Compte quitté avant que la mise à jour ne passe : elle nommerait ses plats.
       await RecipeStartReminders.schedule(
-        entries: entries, accountId: accountId, readAt: readAt, now: now, defaults: menus.defaults, center: center
+        entries: entries, accountId: accountId, readAt: readAt, now: now ?? .now, defaults: menus.defaults,
+        center: center
       ) { menus.isCurrent(marker) }
       return menus.isCurrent(marker) ? .updated : .closed
     case .noAnswer: return .noAnswer

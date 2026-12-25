@@ -54,10 +54,10 @@ struct ParcoursesApp: App {
         app.sharing?.scenePhaseChanged(isActive: true)
         // Minuteurs en cours (#308) : alertes reprises après une mise à jour ou un passage par Réglages.
         RecipeAlarmSettings.rearmRunningTimers()
+        // Rappels « à lancer la veille » à jour quel que soit l'écran ouvert (#364), sans attendre la suite.
+        RecipeStartRefresh.start()
         Task {
           await app.foreground()
-          // Rappels « à lancer la veille » à jour quel que soit l'écran ouvert (#364).
-          RecipeStartRefresh.start()
           // Canal temps réel et invitations, une fois le compte relu (#87, lot 87.4).
           await app.sharing?.foreground()
         }

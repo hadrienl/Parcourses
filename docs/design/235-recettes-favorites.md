@@ -107,6 +107,8 @@ notification portent, sous `destination` :
   lecture plus récente (`readAt`).
 - App ouverte à 18 h : le rappel s'affiche après une relecture de 3 s au plus ; plat retiré ou déplacé, rien. App fermée
   ou en arrière-plan, iOS l'affiche sans lancer de code : il vaut selon la dernière relecture.
+- Nom ou durée changés : le texte affiché à 18 h, app ouverte comprise, est celui de la dernière relecture ; Android le
+  met à jour au moment du rappel. Un changement de compte retire les rappels : aucun contrôle du compte hors ligne.
 
 ## Volet Android
 
