@@ -2,6 +2,8 @@ package fr.parcourses.app
 
 import android.content.Context
 import android.util.Log
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import fr.parcourses.core.categorizer.CategoryClassifier
 import fr.parcourses.core.data.EntryAnalyzer
 import fr.parcourses.core.data.account.AccountDeletion
@@ -478,7 +480,14 @@ class AppContainer(
 
     /** Compte e-mail : rappels de veille tenus à jour quel que soit l'écran ouvert, puis en arrière-plan (#230). */
     private fun refreshStartReminders() {
-        if (gateway != null && accountKind.kind.value == AccountKind.Email) RecipeStartRefresh.start(context)
+        if (gateway == null || accountKind.kind.value != AccountKind.Email) return
+        // Processus réveillé par un travail de fond : ce travail fait déjà sa propre relecture.
+        val isForeground =
+            ProcessLifecycleOwner
+                .get()
+                .lifecycle.currentState
+                .isAtLeast(Lifecycle.State.STARTED)
+        RecipeStartRefresh.start(context, readNow = isForeground)
     }
 
     /** Astuce « Maintiens un article pour changer sa quantité » (#110) : vue une fois par appareil. */

@@ -18,7 +18,7 @@ import java.time.ZonedDateTime
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Rappels « à lancer la veille » tenus à jour sans écran (#230) : à l'ouverture de l'app, toutes les 3 h, et à
+ * Rappels « à lancer la veille » tenus à jour sans écran (#230) : au premier plan et à la connexion, toutes les 3 h, et à
  * [EVENING], juste avant l'heure des rappels. WorkManager garde ces travaux après un redémarrage du téléphone.
  */
 internal object RecipeStartRefresh {
@@ -36,23 +36,28 @@ internal object RecipeStartRefresh {
 
     enum class Outcome { Updated, NoAnswer, Closed }
 
-    /** Compte e-mail ouvert : relecture maintenant, puis régulièrement. Répéter l'appel ne décale rien. */
+    /**
+     * Compte e-mail ouvert : relectures régulières, et une tout de suite si [readNow]. Répéter l'appel ne décale rien.
+     */
     fun start(
         context: Context,
+        readNow: Boolean,
         now: ZonedDateTime = ZonedDateTime.now(),
     ) {
         // Un rappel ne gêne jamais l'ouverture de l'app : WorkManager absent (tests) ou en échec, c'est journalisé.
         runCatching {
             val work = WorkManager.getInstance(context)
-            work.enqueueUniqueWork(
-                NOW,
-                ExistingWorkPolicy.KEEP,
-                OneTimeWorkRequestBuilder<RecipeStartRefreshWorker>()
-                    .addTag(TAG)
-                    .setConstraints(connected())
-                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF)
-                    .build(),
-            )
+            if (readNow) {
+                work.enqueueUniqueWork(
+                    NOW,
+                    ExistingWorkPolicy.KEEP,
+                    OneTimeWorkRequestBuilder<RecipeStartRefreshWorker>()
+                        .addTag(TAG)
+                        .setConstraints(connected())
+                        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF)
+                        .build(),
+                )
+            }
             work.enqueueUniquePeriodicWork(
                 PERIODIC,
                 ExistingPeriodicWorkPolicy.KEEP,
@@ -103,11 +108,12 @@ internal object RecipeStartRefresh {
         menus: RecipeStartMenus,
     ): Outcome {
         val marker = menus.marker()
-        return when (val reading = menus.read(READ_LIMIT)) {
+        return when (val reading = menus.read(READ_LIMIT, marker)) {
             is RecipeStartReading.Fresh -> {
                 // Compte quitté avant que la mise à jour ne passe : elle nommerait ses plats.
-                RecipeStartReminders.update(context, reading.accountId, reading.entries) { menus.isCurrent(marker) }
-                Outcome.Updated
+                val updated =
+                    RecipeStartReminders.update(context, reading.accountId, reading.entries) { menus.isCurrent(marker) }
+                if (updated) Outcome.Updated else Outcome.Closed
             }
 
             is RecipeStartReading.NoAnswer -> Outcome.NoAnswer

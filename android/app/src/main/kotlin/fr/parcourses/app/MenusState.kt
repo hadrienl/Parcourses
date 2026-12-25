@@ -123,14 +123,18 @@ private fun JsonObject.nearEntries(): List<MenuEntry> {
 
 /** Témoin des menus sur l'appareil, effacé avec eux par la purge du compte (`RecipeStepNotifications.clearMenus`). */
 private const val PURGE_MARKER = "purge-marker"
+private val markerLock = Any()
 
 /**
  * Témoin en cours, posé au besoin : une réponse partie avant une purge ne le retrouve plus, comme sur iOS. Commun à
  * [MenusState] et à la relecture en arrière-plan ([RecipeStartMenus]).
  */
 internal fun SharedPreferences.purgeMarker(): String =
-    getString(PURGE_MARKER, null)
-        ?: UUID.randomUUID().toString().also { edit().putString(PURGE_MARKER, it).apply() }
+    // Posé par l'écran ou par un travail de fond : jamais deux témoins différents à la fois.
+    synchronized(markerLock) {
+        getString(PURGE_MARKER, null)
+            ?: UUID.randomUUID().toString().also { edit().putString(PURGE_MARKER, it).apply() }
+    }
 
 internal fun SharedPreferences.wasPurged(marker: String) = getString(PURGE_MARKER, null) != marker
 
@@ -154,7 +158,7 @@ internal class MenusState(
     notifications: RecipeStepNotifying? = null,
     private val scheduleReminders: (List<RecipeStart.Entry>) -> Unit = {},
     /** Rappels toujours en place : la relecture en arrière-plan (#230) a pu les remplacer depuis. */
-    private val remindersInPlace: (List<RecipeStart.Reminder>) -> Boolean = { true },
+    private val remindersInPlace: (List<RecipeStart.Entry>) -> Boolean = { true },
     private val preparePhotos: suspend (List<MenuEntry>) -> Unit = {},
     /** Lecture et écriture du cache des menus, JSON compris : jamais sur le fil principal. */
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -502,7 +506,7 @@ internal class MenusState(
     private fun scheduleIfChanged() {
         val entries = startEntries
         val reminders = RecipeStart.startReminders(java.time.LocalDateTime.now(), entries)
-        if (reminders == scheduledReminders && remindersInPlace(reminders)) return
+        if (reminders == scheduledReminders && remindersInPlace(entries)) return
         // Un rappel ne doit jamais faire passer le calendrier reçu pour hors connexion.
         runCatching { scheduleReminders(entries) }
             .onSuccess { scheduledReminders = reminders }

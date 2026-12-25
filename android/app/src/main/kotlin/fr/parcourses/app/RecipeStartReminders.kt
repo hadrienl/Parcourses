@@ -57,7 +57,18 @@ internal object RecipeStartReminders {
         val accountId: String,
         val zone: ZoneId,
         val reminders: List<RecipeStart.Reminder>,
-    )
+        /** Voir [dueToday]. */
+        val due: Set<String>,
+    ) {
+        val ids get() = reminders.map { it.id }.toSet() + due
+    }
+
+    private fun planOf(
+        accountId: String,
+        entries: List<RecipeStart.Entry>,
+        now: LocalDateTime,
+        zone: ZoneId,
+    ) = Plan(accountId, zone, RecipeStart.startReminders(now, entries), dueToday(now, entries))
 
     /** Derniers rappels posés dans ce processus ; `null` s'ils sont inconnus : tout est alors reposé. */
     @Volatile
@@ -76,7 +87,7 @@ internal object RecipeStartReminders {
         queue.launch { replace(context, accountId, entries, LocalDateTime.now(), ZoneId.systemDefault()) }
     }
 
-    /** Met les rappels à jour et attend la fin. [isCurrent] est vérifié juste avant : faux, rien ne change. */
+    /** Met les rappels à jour et attend la fin. [isCurrent] est vérifié juste avant : faux, rien ne change (rend faux). */
     suspend fun update(
         context: Context,
         accountId: String,
@@ -84,13 +95,18 @@ internal object RecipeStartReminders {
         now: LocalDateTime = LocalDateTime.now(),
         zone: ZoneId = ZoneId.systemDefault(),
         isCurrent: () -> Boolean = { true },
-    ) = withContext(oneAtATime) { if (isCurrent()) replace(context, accountId, entries, now, zone) }
+    ): Boolean =
+        withContext(oneAtATime) {
+            isCurrent().also { if (it) replace(context, accountId, entries, now, zone) }
+        }
 
-    /** [reminders] sont bien les derniers posés, pour ce compte et à l'heure locale actuelle. */
+    /** Les rappels de [entries] sont bien les derniers posés, pour ce compte et à l'heure locale. */
     fun areScheduled(
         accountId: String,
-        reminders: List<RecipeStart.Reminder>,
-    ): Boolean = plan == Plan(accountId, ZoneId.systemDefault(), reminders)
+        entries: List<RecipeStart.Entry>,
+        now: LocalDateTime = LocalDateTime.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Boolean = plan == planOf(accountId, entries, now, zone)
 
     /** Un échec est journalisé : le plan reste inconnu, la mise à jour suivante recommence. */
     private fun replace(
@@ -100,12 +116,12 @@ internal object RecipeStartReminders {
         now: LocalDateTime,
         zone: ZoneId,
     ) {
-        val wanted = Plan(accountId, zone, RecipeStart.startReminders(now, entries))
+        val wanted = planOf(accountId, entries, now, zone)
         if (wanted == plan) return
         plan = null
         runCatching {
             val work = WorkManager.getInstance(context)
-            val kept = wanted.reminders.map { it.id }.toSet() + dueToday(now, entries)
+            val kept = wanted.ids
             work
                 .getWorkInfosByTag(TAG)
                 .get()
@@ -216,30 +232,33 @@ internal object RecipeStartReminders {
         val body = data.getString(KEY_BODY).orEmpty()
         val destination = RecipeDestination.fromJson(data.getString(RecipeDestination.KEY))
         // Rappel d'une version antérieure, ou build sans Supabase : rien à vérifier.
-        val reading = if (destination == null) null else menus?.read(DELIVERY_READ_LIMIT)
-        when (reading) {
-            null -> {
-                post(context, id, title, body, destination)
-            }
-
-            is RecipeStartReading.Fresh -> {
-                val entry = reading.entries.find { it.entryId == destination?.entryId }
-                val notice = entry?.let { RecipeStart.startsToday(today, listOf(it)).firstOrNull() }
-                if (notice != null && reading.accountId == destination?.accountId) {
-                    post(context, id, entry.name, notice.body, destination)
-                }
-            }
-
-            is RecipeStartReading.NoAnswer -> {
-                val isOtherAccount = reading.accountId != null && reading.accountId != destination?.accountId
-                if (!isOtherAccount) post(context, id, title, body, destination)
-            }
-
-            RecipeStartReading.Closed -> {
-                Unit
-            }
+        if (destination == null || menus == null) {
+            post(context, id, title, body, destination)
+            return
         }
+        val marker = menus.marker()
+        val text =
+            when (val reading = menus.read(DELIVERY_READ_LIMIT, marker)) {
+                is RecipeStartReading.Fresh -> reading.reminderText(destination, today)
+                is RecipeStartReading.NoAnswer -> (title to body).takeUnless { reading.isOtherThan(destination) }
+                RecipeStartReading.Closed -> null
+            }
+        // Revérifié au dernier moment : après une déconnexion, le rappel nommerait un plat du compte quitté.
+        if (text != null && menus.isCurrent(marker)) post(context, id, text.first, text.second, destination)
     }
+
+    /** Titre et texte d'après les menus relus ; `null` si le plat n'est plus à lancer [today]. */
+    private fun RecipeStartReading.Fresh.reminderText(
+        destination: RecipeDestination,
+        today: LocalDate,
+    ): Pair<String, String>? {
+        val entry = entries.find { it.entryId == destination.entryId && accountId == destination.accountId }
+        val notice = entry?.let { RecipeStart.startsToday(today, listOf(it)).firstOrNull() }
+        return notice?.let { entry.name to it.body }
+    }
+
+    private fun RecipeStartReading.NoAnswer.isOtherThan(destination: RecipeDestination) =
+        accountId != null && accountId != destination.accountId
 
     // Autorisation vérifiée par `permitted` juste avant ; un retrait entre-temps lève une SecurityException, absorbée.
     @SuppressLint("MissingPermission")

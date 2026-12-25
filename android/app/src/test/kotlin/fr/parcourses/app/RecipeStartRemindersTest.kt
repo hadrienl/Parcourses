@@ -12,11 +12,13 @@ import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.model.RecipeTimes
+import fr.parcourses.core.network.RemoteGateway
 import fr.parcourses.core.network.StoredSessionAccount
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -31,7 +33,9 @@ import org.robolectric.annotation.Config
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.util.UUID
 import kotlin.uuid.Uuid
@@ -89,7 +93,8 @@ class RecipeStartRemindersTest {
     private fun update(
         vararg entries: RecipeStart.Entry,
         now: LocalDateTime = morning,
-        zone: ZoneId = ZoneId.systemDefault(),
+        // Sans changement d'heure : les délais attendus valent toute l'année.
+        zone: ZoneId = ZoneOffset.UTC,
     ) = runBlocking { RecipeStartReminders.update(context, account, entries.toList(), now, zone) }
 
     private fun waiting(tag: String = RecipeStartReminders.TAG) =
@@ -151,7 +156,15 @@ class RecipeStartRemindersTest {
         val late = reminder(beef)?.id
         update(dish(beef), dish(dough, eve.plusDays(3)), now = eve.atTime(18, 5))
         assertEquals(late, reminder(beef)?.id)
-        // Plat retiré entre-temps : plus rien à rappeler.
+        // Plat retiré entre-temps : l'écran voit que les rappels ont changé, et celui de ce soir part.
+        assertFalse(
+            RecipeStartReminders.areScheduled(
+                account,
+                listOf(dish(dough, eve.plusDays(3))),
+                eve.atTime(18, 6),
+                ZoneOffset.UTC,
+            ),
+        )
         update(dish(dough, eve.plusDays(3)), now = eve.atTime(18, 6))
         assertEquals(null, reminder(beef))
     }
@@ -169,11 +182,12 @@ class RecipeStartRemindersTest {
     @Test
     fun theScreenKnowsWhichRemindersAreInPlace() {
         update(dish(beef))
-        val reminders = RecipeStart.startReminders(morning, listOf(dish(beef)))
-        assertTrue(RecipeStartReminders.areScheduled(account, reminders))
-        assertFalse(RecipeStartReminders.areScheduled(UUID.randomUUID().toString(), reminders))
+        fun inPlace(owner: String = account) =
+            RecipeStartReminders.areScheduled(owner, listOf(dish(beef)), morning, ZoneOffset.UTC)
+        assertTrue(inPlace())
+        assertFalse(inPlace(UUID.randomUUID().toString()))
         update(dish(dough))
-        assertFalse(RecipeStartReminders.areScheduled(account, reminders))
+        assertFalse(inPlace())
     }
 
     @Test
@@ -262,14 +276,20 @@ class RecipeStartRemindersTest {
         runBlocking {
             val gate = CompletableDeferred<Unit>()
             val asked = CompletableDeferred<Unit>()
-            gateway.gates["snapshot"] = gate
-            val reading =
-                async {
-                    asked.complete(Unit)
-                    RecipeStartRefresh.run(context, menus)
+            val slow =
+                object : RemoteGateway by gateway {
+                    override suspend fun menusRequest(
+                        action: String,
+                        arguments: JsonObject,
+                    ): JsonObject {
+                        asked.complete(Unit)
+                        gate.await()
+                        return gateway.menusRequest(action, arguments)
+                    }
                 }
+            val reading =
+                async { RecipeStartRefresh.run(context, RecipeStartMenus(slow, preferences) { isAccountOpen }) }
             asked.await()
-            while (!preferences.contains("purge-marker")) kotlinx.coroutines.delay(5)
             preferences.edit().clear().commit()
             gate.complete(Unit)
             assertEquals(RecipeStartRefresh.Outcome.Closed, reading.await())
@@ -278,9 +298,12 @@ class RecipeStartRemindersTest {
 
     @Test
     fun startingTwiceKeepsOneWorkOfEachKind() {
-        val now = ZonedDateTime.now().with(java.time.LocalTime.of(9, 0))
-        RecipeStartRefresh.start(context, now)
-        RecipeStartRefresh.start(context, now)
+        val now = ZonedDateTime.now(ZoneOffset.UTC).with(LocalTime.of(9, 0))
+        // Processus réveillé en arrière-plan : pas de relecture en plus.
+        RecipeStartRefresh.start(context, readNow = false, now)
+        assertEquals(2, waiting(RecipeStartRefresh.TAG).size)
+        RecipeStartRefresh.start(context, readNow = true, now)
+        RecipeStartRefresh.start(context, readNow = true, now)
         assertEquals(3, waiting(RecipeStartRefresh.TAG).size)
         val evening = evening(now)
         assertEquals(Duration.ofMinutes(510).toMillis(), evening.single().initialDelayMillis)
@@ -291,7 +314,7 @@ class RecipeStartRemindersTest {
     /** À 17 h 30, le travail en cours programme celui du lendemain, sous un autre nom. */
     @Test
     fun eachEveningPreparesTheNextOne() {
-        val now = ZonedDateTime.now().with(RecipeStartRefresh.EVENING)
+        val now = ZonedDateTime.now(ZoneOffset.UTC).with(RecipeStartRefresh.EVENING)
         RecipeStartRefresh.scheduleEvening(context, now)
         assertEquals(0, evening(now).size)
         assertEquals(1, evening(now.plusDays(1)).size)

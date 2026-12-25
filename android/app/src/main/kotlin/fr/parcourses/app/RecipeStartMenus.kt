@@ -39,11 +39,16 @@ internal class RecipeStartMenus(
     /** Compte e-mail, sans suppression, déconnexion ni changement en cours. Lit le disque. */
     private val isAccountOpen: () -> Boolean,
 ) {
-    /** Relit les menus en attendant [limit] au plus. [RecipeStartReading.Closed] si le compte est quitté entre-temps. */
-    suspend fun read(limit: Duration): RecipeStartReading =
+    /**
+     * Relit les menus en attendant [limit] au plus. [RecipeStartReading.Closed] si le compte a été quitté depuis que
+     * [marker] a été pris.
+     */
+    suspend fun read(
+        limit: Duration,
+        marker: String,
+    ): RecipeStartReading =
         withContext(Dispatchers.IO) {
-            val marker = cache.purgeMarker()
-            if (!isAccountOpen()) return@withContext RecipeStartReading.Closed
+            if (!isCurrent(marker)) return@withContext RecipeStartReading.Closed
             val fresh = withTimeoutOrNull(limit) { fetch() }
             val reading = fresh ?: RecipeStartReading.NoAnswer(storedAccount())
             if (isCurrent(marker)) reading else RecipeStartReading.Closed
