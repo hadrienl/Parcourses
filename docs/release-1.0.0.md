@@ -10,7 +10,8 @@ Visée le 26 décembre 2026. Ticket #371. État au 25 décembre au soir : **rien
 2. **Politique de confidentialité.** La version en ligne ne décrit ni la dictée Android, ni les photos de recettes, et
    dit encore qu'un agent se reconnecte « sans rien redemander », faux depuis #365. Les relecteurs des stores la lisent :
    elle doit être à jour **avant la soumission**. #309 ne peut pas partir si tôt, sa page d'accueil annonce la 1.0.0.
-   Proposition : une petite PR avec seulement la politique et la page « Supprimer mes données ».
+   La branche `fix/371-confidentialite` ne contient que la politique et la page « Supprimer mes données ». Elle est prête,
+   sans PR.
 3. **CI iOS de `main`** : les derniers runs complets échouent. #370 corrige #356 et #346 ; il reste les douze audits de
    #362.
 4. **La fiche Play est commune à toute l'app** : l'envoyer montre les menus à des personnes qui téléchargent encore la
@@ -29,7 +30,7 @@ Visée le 26 décembre 2026. Ticket #371. État au 25 décembre au soir : **rien
 | 7 | Vérifier que les apps auront un serveur : `parcourses.supabase.prod.url` et `.key` (Gradle ou variables), `ios/Config/Cloud.xcconfig`. Sans eux, l'AAB se construit quand même, mais reste local | Non |
 | 8 | Construire l'AAB (`versionCode=4`, à confirmer dans l'Explorateur d'app bundles ; `versionName=1.0.0`), vérifier sa signature, en garder une copie | Non |
 | 9 | `fastlane beta` (iOS) et `fastlane android internal`, puis essais, synchronisation entre deux appareils comprise | Oui |
-| 10 | Mettre en ligne la politique de confidentialité (point bloquant 2) | Oui, publie le site |
+| 10 | Dater la politique, puis fusionner `fix/371-confidentialite` (point bloquant 2) | Oui, publie le site |
 | 11 | Remettre à zéro le compte de revue, **juste avant chaque soumission et après chaque refus** : `select accounts.reset_review_account(false);` | Oui |
 | 12 | iOS : regarder la version en préparation (une 0.1.2 serait renommée), `fastlane metadata`, choisir le build, « Publier manuellement », soumettre | Oui |
 | 13 | Android : `fastlane android metadata validate_only:true images:true` pour vérifier. Puis activer la publication gérée, promouvoir la version 4 en production, envoyer la fiche et soumettre | Oui |
@@ -38,7 +39,9 @@ Visée le 26 décembre 2026. Ticket #371. État au 25 décembre au soir : **rien
 
 Un build ne part que si tout tient : aucune étape 9 avant la fin des étapes 1 à 8.
 
-**Étape 14, si #309 est fusionnée en squash** :
+**Étape 14** : #309 et `fix/371-chemins-connexion-agents` portent les mêmes pages légales que `fix/371-confidentialite`.
+Après sa fusion, reprendre `main` dans #309, en gardant les pages légales de `main` (la date y aura changé). Si #309 est
+fusionnée en squash :
 `git rebase --onto origin/main <dernier commit de feat/landing-marche> fix/371-chemins-connexion-agents`.
 
 **Si #186 est retenu** : migration `20261225120001` (#366) avant les apps. Une fois l'app distribuée, plus de retour
