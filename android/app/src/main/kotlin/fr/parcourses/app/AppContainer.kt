@@ -478,17 +478,22 @@ class AppContainer(
         }
     }
 
-    /** Compte e-mail : rappels de veille tenus à jour quel que soit l'écran ouvert, puis en arrière-plan (#230). */
-    private fun refreshStartReminders() {
+    /**
+     * Compte e-mail : rappels de veille tenus à jour quel que soit l'écran ouvert, puis en arrière-plan (#230).
+     * [readNow] : relecture tout de suite. Inutile dans un processus réveillé par un travail de fond, qui fait la
+     * sienne.
+     */
+    private fun refreshStartReminders(readNow: Boolean) {
         if (gateway == null || accountKind.kind.value != AccountKind.Email) return
-        // Processus réveillé par un travail de fond : ce travail fait déjà sa propre relecture.
-        val isForeground =
+        RecipeStartRefresh.start(context, readNow)
+    }
+
+    private val isProcessStarted: Boolean
+        get() =
             ProcessLifecycleOwner
                 .get()
                 .lifecycle.currentState
                 .isAtLeast(Lifecycle.State.STARTED)
-        RecipeStartRefresh.start(context, readNow = isForeground)
-    }
 
     /** Astuce « Maintiens un article pour changer sa quantité » (#110) : vue une fois par appareil. */
     val quantityTip: QuantityTipMemory by lazy { SharedPreferencesQuantityTipMemory(context) }
@@ -842,7 +847,7 @@ class AppContainer(
         sessionChanges.update { it + 1 }
         coordinator?.sessionDidChange()
         realtime?.sessionChanged()
-        refreshStartReminders()
+        refreshStartReminders(readNow = isProcessStarted)
     }
 
     // region Partage (#87, lot 87.6)
@@ -993,7 +998,8 @@ class AppContainer(
         // Base pas encore ouverte : le lancement demandera lui-même une descente.
         if (!storage.isReady) return
         coordinator?.requestSync(pull = true)
-        refreshStartReminders()
+        // Appelé par `onStart` de l'activité, avant que le processus ne soit compté au premier plan.
+        refreshStartReminders(readNow = true)
     }
 
     /** Vrai après un premier passage du processus en arrière-plan, comme `AppModel.hasEnteredBackground` sur iOS. */

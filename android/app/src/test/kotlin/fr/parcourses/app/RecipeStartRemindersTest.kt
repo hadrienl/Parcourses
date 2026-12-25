@@ -3,6 +3,7 @@ package fr.parcourses.app
 import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.Configuration
@@ -10,11 +11,14 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
+import fr.parcourses.core.data.sync.AccountKind
+import fr.parcourses.core.database.ParcoursesDatabaseFactory
 import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.model.RecipeTimes
 import fr.parcourses.core.network.RemoteGateway
 import fr.parcourses.core.network.StoredSessionAccount
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -337,6 +341,28 @@ class RecipeStartRemindersTest {
         RecipeStartRefresh.cancelAll(context)
         assertEquals(0, waiting(RecipeStartRefresh.TAG).size)
     }
+
+    /** L'activité arrive au premier plan avant le processus : les menus sont relus quand même, même sur une liste. */
+    @Test
+    fun comingBackToTheAppReadsTheMenus() =
+        runBlocking {
+            val container =
+                AppContainer(context, config = null, remote = gateway) { app ->
+                    ParcoursesDatabaseFactory.createInMemory(app, Dispatchers.IO, AndroidSQLiteDriver())
+                }
+            try {
+                container.storage.open()
+                container.onForeground()
+                assertEquals("sans compte e-mail", 0, waiting(RecipeStartRefresh.TAG).size)
+                container.accountKind.write(AccountKind.Email)
+                container.onForeground()
+                val now = WorkManager.getInstance(context).getWorkInfosForUniqueWork(RecipeStartRefresh.NOW).get()
+                assertEquals(1, now.size)
+            } finally {
+                container.accountKind.clear()
+                container.database.close()
+            }
+        }
 
     /** À 17 h 30, le travail en cours programme celui du lendemain, sous un autre nom. */
     @Test
