@@ -232,7 +232,7 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
         swipes += 1
         continue
       }
-      let position = betweenBars ? Self.position(of: element, in: app) : (element.isHittable ? 0 : 1)
+      let position = betweenBars ? Self.position(of: element, in: app) : (Self.isTappable(element, in: app) ? 0 : 1)
       // La cible est déjà vérifiée. Ne relire les barres après la boucle qu'après le dernier glissé.
       if position == 0 { return }
       if betweenBars {
@@ -248,8 +248,22 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
       }
       swipes += 1
     }
-    let reached = element.exists && (betweenBars ? Self.position(of: element, in: app) == 0 : element.isHittable)
+    let reached =
+      element.exists && (betweenBars ? Self.position(of: element, in: app) == 0 : Self.isTappable(element, in: app))
     XCTAssertTrue(reached, "élément introuvable après défilement", file: file, line: line)
+  }
+
+  /// Atteignable par un appui de XCUI. « Hittable » ne suffit pas : un bouton qui dépasse du bas de l'écran l'est encore
+  /// quand l'appui tombe sur la barre d'accueil du système, qui le garde. Sur iOS 18.6, « Refuser » (865,7 à 909,7 sur
+  /// 896 pt) était touché à 887,7 et le refus ne partait pas (run 51667705348, #356).
+  @MainActor
+  private static func isTappable(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+    guard element.isHittable else { return false }
+    let frame = element.frame
+    let screen = app.frame
+    // XCUI vise le centre, ou celui de la partie visible quand le centre est hors de l'écran.
+    let tap = frame.midY <= screen.maxY ? frame.midY : (max(frame.minY, screen.minY) + screen.maxY) / 2
+    return tap < screen.maxY - 34
   }
 
   /// 0 : la cible est dégagée entre la navigation et les contrôles flottants (saisie, création, courses, onglets).
