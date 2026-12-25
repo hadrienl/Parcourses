@@ -102,10 +102,10 @@ nonisolated final class TextMeasureTests: XCTestCase {
       text("Basilic, 1 pièce(s)", 334, 177.3, ink: [35.7, 139.3, 209]),
       text("Poivron, 200 g", 334, 125.3, ink: [160.3, 130]),
     ]
-    func bar(_ close: CGFloat = 63.3, _ title: CGFloat = 99.7) -> [Text] {
+    func bar(_ close: CGFloat = 63.3, _ title: CGFloat = 108.3) -> [Text] {
       [
         Text(label: "Fermer", frame: CGRect(x: 20, y: 72, width: 73, height: 34), ink: [close]),
-        Text(label: "Ratatouille", frame: CGRect(x: 156, y: 70, width: 101, height: 22), ink: [title]),
+        Text(label: "Ratatouille", frame: CGRect(x: 146, y: 70, width: 111, height: 28), ink: [title]),
       ]
     }
     func failures(_ list: [Text], bar titles: [Text]? = nil, row: CGFloat = 374) -> [String] {
@@ -135,8 +135,8 @@ nonisolated final class TextMeasureTests: XCTestCase {
     XCTAssertEqual(failures(cut).count, 1)
     XCTAssertFalse(failures(common + split, row: 0).isEmpty, "largeur inconnue : bloquant")
     XCTAssertFalse(failures(common + split, bar: []).isEmpty, "barre non lue : bloquant")
-    XCTAssertEqual(failures(common + split, bar: bar(63.3, 90)).count, 1, "titre coupé, loin de ses voisins")
-    XCTAssertEqual(failures(common + split, bar: bar(55, 99.7)).count, 1, "« Fermer » coupé")
+    XCTAssertEqual(failures(common + split, bar: bar(63.3, 84)).count, 1, "titre réduit puis coupé")
+    XCTAssertEqual(failures(common + split, bar: bar(55, 108.3)).count, 1, "« Fermer » coupé")
   }
 
   /// Encre lue sur une image : deux lignes et un filet, en clair et en sombre.

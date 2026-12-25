@@ -33,8 +33,9 @@ nonisolated struct RecipeSheetTexts {
     "tomates, 4 pièce(s), ingrédient consulté", "basilic", "1 pièce(s)", "poivron", "200 g", "préparation",
     "1. couper les tomates",
   ]
-  /// Textes de la barre et largeur d'encre exigée. Entiers sur la capture d'iOS 18.6 (run 51800145095), ils font 63,3 et
-  /// 99,7 pt. L'encre, et non le cadre : celui d'un bouton comprend ses marges.
+  /// Textes de la barre et largeur d'encre exigée. L'encre, et non le cadre : celui d'un bouton comprend ses marges.
+  /// « Fermer », entier sur la capture d'iOS 18.6 (run 51800145095), fait 63,3 pt. Le titre est écrit par l'app (#329) :
+  /// 108 pt à 23 pt. Il n'est coupé qu'une fois réduit à 0,7, et « Ratatouill… » ne fait alors que 84 pt.
   private static let bar: [String: CGFloat] = ["Fermer": 62, "Ratatouille": 98]
 
   /// Fin du libellé de l'ingrédient consulté, dont le cadre réunit le nom et la quantité, en gras.
