@@ -735,6 +735,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     Thread.sleep(forTimeInterval: 1)
     capture(app, "audit-\(screen)")
     let state = Screen(app, name: screen, modal: modal)
+    // Avant les passes : l'audit change la taille du texte à chaud.
+    let recipeTexts = screen == "recette-liste-ingredient-ax5" ? measureRecipeSheet(app) : nil
     var found: [Problem] = []
     var exceptions: [String] = []
     // Quota de l'écran, commun au contraste et au texte rogné, qui sont audités dans deux passes différentes.
@@ -778,6 +780,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       }
     }
     if measuresPairing { found = confirmPairing(confirmCloseButton(found, app, screen), app, screen) }
+    if let recipeTexts { found = confirmRecipeSheet(found, screen, texts: recipeTexts) }
     if screen == "menus-ax5" { found = confirmMenusTitle(found, app, screen) }
     let problems = texts.map { confirmByMeasure(found, app, screen, texts: $0) } ?? found.map(\.message)
     // Journal : lisible dans la sortie de xcodebuild même si la consignation de l'échec est lente. Les exceptions
@@ -1393,6 +1396,30 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   func testAuditRecipeFromListDark() {
     auditRecipeFromList(arguments: [], suffix: "-sombre", dark: true)
+  }
+
+  /// Recette du mode courses en AX5, à l'ingrédient consulté : iOS 18.6 signale des textes rognés sans les situer, et leur
+  /// nombre varie sur un même écran : un, deux, puis trois (runs 51687565416, 51750323674 et 51800145095, captures
+  /// identiques pour les deux derniers), quand la règle 2 septies en admet un par bord. Le quota reste le même. Au-delà,
+  /// un signalement n'est levé que sur iOS 18, s'il ne désigne aucun élément, et si tous les textes visibles, barre
+  /// comprise, ont la place d'être entiers. La mesure est journalisée à chaque audit, même sans signalement à lever.
+  @MainActor
+  private func confirmRecipeSheet(_ problems: [Problem], _ screen: String, texts: RecipeSheetTexts) -> [Problem] {
+    let log = { (message: String) in NSLog("%@", "AUDIT-TEXTES[\(screen)] \(message)") }
+    log("\(texts.heights.count) texte(s) mesuré(s), \(texts.failures.count) échec(s)")
+    log("hauteur/exigée : \(texts.heights.joined(separator: " ; "))")
+    for failure in texts.failures { log("échec : \(failure)") }
+    guard ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 18 else { return problems }
+    return problems.compactMap { problem in
+      guard problem.audit == .textClipped, problem.type == nil else { return problem }
+      guard !texts.failures.isEmpty else {
+        log("levé par la mesure : \(problem.message)")
+        return nil
+      }
+      var problem = problem
+      problem.message += " — mesure : \(texts.failures.joined(separator: " ; "))"
+      return problem
+    }
   }
 
   /// Menus en AX5 : le nom du calendrier, « Menus du foyer », a été signalé « rogné » sur iOS 18 (run 51453375666), alors

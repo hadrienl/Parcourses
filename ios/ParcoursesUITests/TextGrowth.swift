@@ -300,14 +300,14 @@ extension ParcoursesUITestCase {
     return measures
   }
 
-  private static func widestCell(_ node: XCUIElementSnapshot) -> CGFloat {
+  static func widestCell(_ node: XCUIElementSnapshot) -> CGFloat {
     node.children.map(widestCell).reduce(node.elementType == .cell ? node.frame.width : 0, max)
   }
 
   /// Éléments de texte les plus profonds : le texte d'un bouton plutôt que le bouton, dont la hauteur minimale ou le
   /// pictogramme cacheraient un texte à taille fixe. Tout élément qui a un libellé compte, quel que soit son type, sauf
   /// les images et la barre de défilement, étroite.
-  private static func deepestTexts(_ node: XCUIElementSnapshot) -> [XCUIElementSnapshot] {
+  static func deepestTexts(_ node: XCUIElementSnapshot) -> [XCUIElementSnapshot] {
     let inner = node.children.flatMap(deepestTexts)
     if !inner.isEmpty { return inner }
     let isText = node.elementType == .other ? node.frame.width > 44 : node.elementType != .image

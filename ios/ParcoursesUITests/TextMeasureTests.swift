@@ -80,6 +80,52 @@ nonisolated final class TextMeasureTests: XCTestCase {
     XCTAssertEqual(failures(125.3, row: 0).filter { $0.contains("largeur") }.count, 1, "largeur inconnue : bloquant")
   }
 
+  /// Feuille de recette en AX5, cadres d'après la capture d'iOS 18.6 (run 51800145095), ingrédients exposés en un ou deux
+  /// textes. Un texte qui perd une ligne, un texte absent ou un titre à l'étroit sont signalés.
+  @MainActor
+  func testRecipeSheetTexts() {
+    typealias Text = RecipeSheetTexts.Text
+    func text(_ label: String, _ width: CGFloat, _ height: CGFloat) -> Text {
+      Text(label: label, frame: CGRect(x: 40, y: 200, width: width, height: height))
+    }
+    let step = "1. Couper les tomates en dés de 2 cm, garder le jus."
+    let tomatoes = text("Tomates, 4 pièce(s), ingrédient consulté", 334, 125.3)
+    let common = [tomatoes, text("PRÉPARATION", 334, 52.3), text(step, 334, 250.7)]
+    let split = [
+      text("Basilic", 155, 62.7), text("1 pièce(s)", 224, 62.7), text("Poivron", 176, 62.7), text("200 g", 146, 62.7),
+    ]
+    let joined = [text("Basilic, 1 pièce(s)", 334, 177.3), text("Poivron, 200 g", 334, 177.3)]
+    let bar = [
+      Text(label: "Fermer", frame: CGRect(x: 20, y: 72, width: 65, height: 24)),
+      Text(label: "Ratatouille", frame: CGRect(x: 156, y: 70, width: 101, height: 22)),
+    ]
+    func failures(_ list: [Text], bar titles: [Text]? = nil, row: CGFloat = 374) -> [String] {
+      RecipeSheetTexts(
+        list: list, row: row, bar: titles ?? bar, screen: CGRect(x: 0, y: 0, width: 414, height: 896)
+      ).failures
+    }
+    XCTAssertEqual(failures(common + split), [])
+    XCTAssertEqual(failures(common + joined), [])
+    for list in [common + split, common + joined] {
+      for index in list.indices {
+        var shorter = list
+        let lost: CGFloat = list[index].label == "PRÉPARATION" ? 26 : 62.7
+        shorter[index] = text(
+          list[index].label, list[index].frame.width, list[index].frame.height - lost)
+        XCTAssertEqual(failures(shorter).count, 1, "une ligne perdue passe : \(list[index].label)")
+        XCTAssertFalse(failures(list.filter { $0.label != list[index].label }).isEmpty, "absent : \(list[index].label)")
+      }
+    }
+    // « Poivr… » : une seule ligne, trop étroite pour le mot.
+    XCTAssertEqual(failures(common + split.dropLast(2) + [text("Poivron", 110, 62.7), split[3]]).count, 1)
+    XCTAssertFalse(failures(common + split, row: 0).isEmpty, "largeur inconnue : bloquant")
+    XCTAssertFalse(failures(common + split, bar: []).isEmpty, "barre non lue : bloquant")
+    let cramped = Text(label: "Ratatouille", frame: CGRect(x: 90, y: 70, width: 101, height: 22))
+    XCTAssertFalse(failures(common + split, bar: [bar[0], cramped]).isEmpty, "titre contre « Fermer »")
+    let cut = Text(label: "Ratatouille", frame: CGRect(x: 170, y: 70, width: 60, height: 22))
+    XCTAssertFalse(failures(common + split, bar: [bar[0], cut]).isEmpty, "titre raccourci")
+  }
+
   /// Barre translucide : fond à ±3 près. Un texte noir y est mesuré, un texte pâle reste trop pâle, et un dégradé plus
   /// marqué est refusé.
   func testTextOnAHazyBar() throws {
