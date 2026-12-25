@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,10 +48,14 @@ internal fun MenuDialogs(
 ) {
     // Portée de l'écran, pas celle du dialogue : confirmer ferme le dialogue, ce qui annulerait l'envoi.
     val scope = rememberCoroutineScope()
-    when (state.dialog) {
-        "create" -> MenuCreate(state)
-        "share" -> MenuShare(state)
-        "period" -> MenuPeriod(state, maxOf(week, today), openList)
+    // Saisie gardée par calendrier : restaurée après un arrêt de l'app, une adresse ou une période ne passe pas à un
+    // autre calendrier (#369).
+    key(state.dialogCalendar) {
+        when (state.dialog) {
+            "create" -> MenuCreate(state)
+            "share" -> MenuShare(state)
+            "period" -> MenuPeriod(state, maxOf(week, today), openList)
+        }
     }
     state.completing?.let { MenuCompletion(state, it, scope) }
 }

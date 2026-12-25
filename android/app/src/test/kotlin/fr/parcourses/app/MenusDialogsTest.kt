@@ -2,10 +2,12 @@ package fr.parcourses.app
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -228,17 +230,23 @@ class MenusDialogsTest {
         assertEquals("holidays", state.selectedId)
     }
 
-    /** L'adresse saisie pour un calendrier n'est jamais proposée pour un autre (#369). */
+    /**
+     * Adresse saisie, puis app arrêtée par le système : au retour, l'état est neuf et le dialogue fermé. « Partager »
+     * ouvert pour un autre calendrier ne reprend pas l'adresse gardée (#369).
+     */
     @Test
     fun theTypedAddressNeverMovesToAnotherCalendar() {
-        val state = twoCalendars()
-        runBlocking { state.show("share") }
-        rule.setContent { MenuDialogs(state, week) {} }
+        val restoration = StateRestorationTester(rule)
+        val restarted = twoCalendars()
+        val states = ArrayDeque(listOf(twoCalendars().also { runBlocking { it.show("share") } }, restarted))
+        // Comme `retain` après un arrêt : un état neuf, seule la saisie enregistrée revient.
+        restoration.setContent { MenuDialogs(remember { states.removeFirst() }, week) {} }
         rule.onNodeWithTag(TAG_SHARE_EMAIL).performTextInput("lea@exemple.test")
         rule.onNodeWithText("lea@exemple.test").assertExists()
-        rule.onNodeWithText("Annuler").performClick()
-        rule.runOnIdle { state.choose("holidays") }
-        runBlocking { state.show("share") }
+        restoration.emulateSavedInstanceStateRestore()
+        rule.onNodeWithTag(TAG_SHARE_EMAIL).assertDoesNotExist()
+        restarted.choose("holidays")
+        runBlocking { restarted.show("share") }
         rule.onNodeWithTag(TAG_SHARE_EMAIL).assertExists()
         rule.onNodeWithText("lea@exemple.test").assertDoesNotExist()
     }

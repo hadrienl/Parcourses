@@ -250,7 +250,8 @@ private fun MenusTopBar(
                         DropdownMenuItem(
                             { Text("Partager") },
                             onClick = choose(actions.onShare),
-                            enabled = menus.calendar?.isOwner == true,
+                            // Comme iOS : refusée pendant une autre action, la lecture ouvrirait une feuille sans membres.
+                            enabled = menus.calendar?.isOwner == true && !menus.busy,
                         )
                     }
                 }
