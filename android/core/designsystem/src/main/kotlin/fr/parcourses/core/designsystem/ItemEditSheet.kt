@@ -1,5 +1,8 @@
 package fr.parcourses.core.designsystem
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,12 +21,17 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.then
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -32,12 +40,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -46,39 +63,53 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import fr.parcourses.core.categorizer.ItemQuantity
 import fr.parcourses.core.categorizer.QuantityUnit
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
  * Panneau de l'article (#110), à mi-hauteur : libellé modifiable, − / + sur le nombre, champ libre de quantité,
- * raccourcis g / kg / l et « Effacer la quantité ». Partagé par l'écran Liste et le mode courses.
+ * raccourcis g / kg / l, « Effacer la quantité » et rayon (#186). Partagé par l'écran Liste, le mode courses et la
+ * dictée.
  *
- * Rien n'est écrit avant « Enregistrer », qui rend le texte des deux champs à [onSave] (l'appelant le nettoie et
- * reclasse le libellé) ; fermer la feuille autrement (glisser, toucher à côté, Retour, « Annuler ») appelle seulement
+ * Rien n'est écrit avant « Enregistrer », qui rend le texte des deux champs et le rayon choisi (`null` : aucun) à
+ * [onSave] (l'appelant nettoie le texte et reclasse le libellé) ; [categoryOf] donne le rayon qu'aura le libellé en
+ * cours de saisie ; fermer la feuille autrement (glisser, toucher à côté, Retour, « Annuler ») appelle seulement
  * [onDismiss]. Le brouillon survit à la rotation.
  */
 @Composable
 fun ItemEditSheet(
     target: ItemEditTarget,
-    onSave: (label: String, quantityText: String) -> Unit,
+    onSave: (label: String, quantityText: String, pickedCategoryId: String?) -> Unit,
     onDismiss: () -> Unit,
+    categoryOf: suspend (label: String) -> String = { target.categoryId },
 ) {
     // Un autre article ouvert à la place repart de ses propres valeurs.
-    key(target.id) { ItemEditSheetContent(target, onSave, onDismiss) }
+    key(target.id) { ItemEditSheetContent(target, onSave, onDismiss, categoryOf) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ItemEditSheetContent(
     target: ItemEditTarget,
-    onSave: (label: String, quantityText: String) -> Unit,
+    onSave: (label: String, quantityText: String, pickedCategoryId: String?) -> Unit,
     onDismiss: () -> Unit,
+    categoryOf: suspend (label: String) -> String,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = isLargeText())
     val scope = rememberCoroutineScope()
     val label = rememberTextFieldState(target.label)
     val quantity = rememberTextFieldState(target.quantity.orEmpty())
+    // Rayon choisi ici, pas encore enregistré, et rayon qu'aura l'article sans choix : il suit le libellé.
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    var automatic by rememberSaveable { mutableStateOf(target.categoryId) }
+    var choosesAisle by rememberSaveable { mutableStateOf(false) }
+    val currentCategoryOf by rememberUpdatedState(categoryOf)
+    LaunchedEffect(label) {
+        snapshotFlow { label.text.toString() }.collectLatest { automatic = currentCategoryOf(it) }
+    }
     // La feuille se range avant de disparaître : l'animation de sortie n'est pas coupée.
     val close = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }
     MarketModal {
@@ -88,37 +119,140 @@ private fun ItemEditSheetContent(
             containerColor = Ticket.colors.paper,
             modifier = Modifier.testTag(TAG_ITEM_EDIT_SHEET),
         ) {
-            Column(
-                Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = TicketDimens.spaceM)
-                    .padding(bottom = TicketDimens.spaceL),
-                verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
-            ) {
-                Text(
-                    stringResource(R.string.item_edit_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Ticket.colors.ink,
-                    modifier = Modifier.semantics { heading() },
+            if (choosesAisle) {
+                AisleStep(
+                    label =
+                        label.text
+                            .trim()
+                            .toString()
+                            .ifEmpty { target.label },
+                    selected = picked ?: automatic,
+                    onPick = {
+                        picked = it
+                        choosesAisle = false
+                    },
+                    onBack = { choosesAisle = false },
                 )
-                LabelField(label)
-                QuantityRow(quantity)
-                UnitShortcuts(quantity)
-                TextButton(
-                    onClick = { quantity.clearText() },
-                    enabled = quantity.text.isNotEmpty(),
-                    modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_ITEM_EDIT_CLEAR),
-                ) { Text(stringResource(R.string.item_edit_clear), fontFamily = FontFamily.Default) }
-                SheetButtons(
-                    canSave = label.text.isNotBlank(),
+            } else {
+                ItemStep(
+                    label = label,
+                    quantity = quantity,
+                    categoryId = picked ?: automatic,
+                    onChooseAisle = { choosesAisle = true },
                     onCancel = { close() },
                     onSave = {
-                        onSave(label.text.toString(), quantity.text.toString())
+                        onSave(label.text.toString(), quantity.text.toString(), picked)
                         close()
                     },
                 )
             }
         }
+    }
+}
+
+/** Les champs de l'article, puis « Annuler » et « Enregistrer ». */
+@Suppress("LongParameterList") // Les champs, puis les actions.
+@Composable
+private fun ItemStep(
+    label: TextFieldState,
+    quantity: TextFieldState,
+    categoryId: String,
+    onChooseAisle: () -> Unit,
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
+) {
+    Column(
+        Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = TicketDimens.spaceM)
+            .padding(bottom = TicketDimens.spaceL),
+        verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
+    ) {
+        Text(
+            stringResource(R.string.item_edit_title),
+            style = MaterialTheme.typography.titleLarge,
+            color = Ticket.colors.ink,
+            modifier = Modifier.semantics { heading() },
+        )
+        LabelField(label)
+        QuantityRow(quantity)
+        UnitShortcuts(quantity)
+        TextButton(
+            onClick = { quantity.clearText() },
+            enabled = quantity.text.isNotEmpty(),
+            modifier = Modifier.heightIn(min = TicketDimens.touchMin).testTag(TAG_ITEM_EDIT_CLEAR),
+        ) { Text(stringResource(R.string.item_edit_clear), fontFamily = FontFamily.Default) }
+        AisleField(categoryId, onChooseAisle)
+        SheetButtons(canSave = label.text.isNotBlank(), onCancel = onCancel, onSave = onSave)
+    }
+}
+
+/** « Choisir un rayon », dans la feuille : le choix, comme Retour, ramène à l'article. */
+@Composable
+private fun AisleStep(
+    label: String,
+    selected: String,
+    onPick: (categoryId: String) -> Unit,
+    onBack: () -> Unit,
+) {
+    BackHandler(onBack = onBack)
+    Row(
+        Modifier.padding(end = TicketDimens.spaceM, bottom = TicketDimens.spaceXs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier.sizeIn(minWidth = TicketDimens.touchMin, minHeight = TicketDimens.touchMin),
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.aisle_picker_back),
+                tint = Ticket.colors.ink,
+            )
+        }
+        Text(
+            stringResource(R.string.aisle_picker_title),
+            style = MaterialTheme.typography.titleLarge,
+            color = Ticket.colors.ink,
+            modifier = Modifier.semantics { heading() },
+        )
+    }
+    AislePicker(label, selected, onPick)
+}
+
+/** Rayon de l'article, reconnu ou non : ouvre « Choisir un rayon ». */
+@Composable
+private fun AisleField(
+    categoryId: String,
+    onClick: () -> Unit,
+) {
+    val colors = Ticket.colors
+    val shape = MaterialTheme.shapes.extraSmall
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(1.dp, colors.inkMuted, shape)
+            .clickable(
+                onClickLabel = stringResource(R.string.item_edit_aisle_action),
+                role = Role.Button,
+                onClick = onClick,
+            ).heightIn(min = TicketDimens.touchMin)
+            .padding(horizontal = TicketDimens.spaceS, vertical = TicketDimens.spaceXs)
+            .testTag(TAG_ITEM_EDIT_AISLE),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
+    ) {
+        if (!isLargeText()) AisleNode(categoryId)
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.item_edit_aisle),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkMuted,
+            )
+            Text(AisleOption.label(categoryId), style = Ticket.type.item, color = colors.ink)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.inkMuted)
     }
 }
 
@@ -339,4 +473,5 @@ const val TAG_ITEM_EDIT_DECREASE = "item-edit-decrease"
 const val TAG_ITEM_EDIT_INCREASE = "item-edit-increase"
 const val TAG_ITEM_EDIT_UNIT = "item-edit-unit"
 const val TAG_ITEM_EDIT_CLEAR = "item-edit-clear"
+const val TAG_ITEM_EDIT_AISLE = "item-edit-aisle"
 const val TAG_ITEM_EDIT_SAVE = "item-edit-save"

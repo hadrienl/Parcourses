@@ -20,4 +20,10 @@
     <string name="item_edit_save">Enregistrer</string>
     <!-- Appui long et action TalkBack d'une ligne d'article. -->
     <string name="item_edit_action">Modifier la quantité</string>
+    <!-- Rayon d'un article (#186) : mêmes textes qu'iOS. -->
+    <string name="item_edit_aisle">Rayon</string>
+    <string name="item_edit_aisle_action">Choisir un autre rayon</string>
+    <string name="aisle_picker_title">Choisir un rayon</string>
+    <string name="aisle_picker_note">Pour « %1$s ». Parcourses s\'en souviendra la prochaine fois.</string>
+    <string name="aisle_picker_back">Revenir à l\'article</string>
 </resources>

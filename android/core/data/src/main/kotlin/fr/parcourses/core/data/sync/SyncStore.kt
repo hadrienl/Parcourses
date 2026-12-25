@@ -7,6 +7,8 @@ import fr.parcourses.core.data.outbox.OutboxCoding
 import fr.parcourses.core.data.outbox.OutboxDependencies
 import fr.parcourses.core.data.outbox.ServerClock
 import fr.parcourses.core.data.outbox.VisitClosePayload
+import fr.parcourses.core.data.repository.rememberedChoice
+import fr.parcourses.core.data.repository.resolvedCategoryId
 import fr.parcourses.core.database.ParcoursesDatabase
 import fr.parcourses.core.database.entity.ListItemEntity
 import fr.parcourses.core.database.entity.ListParticipantEntity
@@ -415,8 +417,9 @@ class SyncStore(
         }
 
     /**
-     * `categoryId`, `notFoundAt` et `position` sont locaux : ils ne sont calculés qu'à la création ou si le
-     * libellé change.
+     * `categoryId`, `notFoundAt` et `position` sont locaux. Le rayon n'est calculé qu'à la création, ou si le libellé
+     * ou le rayon choisi (#186) change, et après l'écriture de tout le lot : le choix d'un mot peut arriver sur une
+     * ligne suivante. Un choix retenu range l'article ici sans rien renvoyer.
      */
     suspend fun mergeItems(
         rows: List<ListItemRow>,
@@ -425,6 +428,7 @@ class SyncStore(
         db.withWriteTransaction {
             val pending = pendingEntityIds()
             val merge = PullMerge()
+            val toResolve = mutableMapOf<String, String>()
             for (row in rows) {
                 val id = row.id.toString()
                 val listId = row.listId.toString()
@@ -437,20 +441,26 @@ class SyncStore(
 
                     list.deletedAt != null -> Unit
 
-                    else -> mergeItem(row, id, listId, classify, merge)
+                    else -> mergeItem(row, id, listId, classify, merge)?.let { toResolve[id] = it }
                 }
+            }
+            for ((id, classified) in toResolve) {
+                val item = db.items().get(id) ?: continue
+                val remembered = db.rememberedChoice(item.normalizedName)?.categoryId
+                db.items().setCategory(id, db.resolvedCategoryId(item, remembered, classified))
             }
             merge.finish(rows.map { it.updatedAt })
             merge
         }
 
+    /** Écrit la ligne ; rend le rayon du classifieur si celui de l'article reste à calculer. */
     private suspend fun mergeItem(
         row: ListItemRow,
         id: String,
         listId: String,
         classify: (String) -> PulledItemClassification,
         merge: PullMerge,
-    ) {
+    ): String? {
         val items = db.items()
         val productId = row.productId?.toString()
         val local = items.get(id)
@@ -464,27 +474,30 @@ class SyncStore(
                     normalizedName = classification.normalizedName,
                     quantity = row.quantity,
                     productId = productId,
-                    categoryId = productCategory(productId) ?: classification.categoryId,
+                    categoryId = classification.categoryId,
                     checkedAt = row.checkedAt,
                     position = items.nextPosition(listId),
                     updatedAt = row.updatedAt,
                     syncState = SyncState.SYNCED,
                     isOnServer = true,
                     updatedBy = row.updatedBy?.toString(),
+                    chosenCategoryId = row.chosenCategorySlug,
+                    chosenCategoryAt = row.chosenCategoryAt,
                 ),
             )
             merge.changed = true
-            return
+            return classification.categoryId
         }
         var updated = local
-        if (local.label != row.label) {
+        var classified: String? = null
+        if (local.label != row.label || local.chosenCategoryId != row.chosenCategorySlug) {
             val classification = classify(row.label)
             updated =
                 local.copy(
                     label = row.label,
                     normalizedName = classification.normalizedName,
-                    categoryId = productCategory(productId) ?: classification.categoryId,
                 )
+            classified = classification.categoryId
             merge.changed = true
         }
         merge.changed = merge.changed || local.quantity != row.quantity || local.checkedAt != row.checkedAt ||
@@ -499,8 +512,11 @@ class SyncStore(
                 syncState = SyncState.SYNCED,
                 isOnServer = true,
                 updatedBy = row.updatedBy?.toString(),
+                chosenCategoryId = row.chosenCategorySlug,
+                chosenCategoryAt = row.chosenCategoryAt,
             ),
         )
+        return classified
     }
 
     /** `shared/categories/` fait foi : aucun id local n'est jamais supprimé ni ajouté ici. */
@@ -812,9 +828,6 @@ class SyncStore(
     // region Outils
 
     private suspend fun pendingEntityIds(): Set<String> = outbox.pending().map { it.entityId }.toSet()
-
-    private suspend fun productCategory(productId: String?): String? =
-        productId?.let { db.products().get(it)?.categoryId }
 
     private fun work(
         entries: List<OutboxEntryEntity>,

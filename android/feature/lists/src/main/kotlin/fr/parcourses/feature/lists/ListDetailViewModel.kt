@@ -8,6 +8,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fr.parcourses.core.categorizer.CategoryClassifier
+import fr.parcourses.core.categorizer.ChosenCategory
 import fr.parcourses.core.categorizer.ItemQuantity
 import fr.parcourses.core.categorizer.QuantityEntry
 import fr.parcourses.core.categorizer.QuantityItem
@@ -15,9 +16,11 @@ import fr.parcourses.core.data.AnalyzedEntry
 import fr.parcourses.core.data.EntryAnalyzer
 import fr.parcourses.core.data.ItemEdit
 import fr.parcourses.core.data.applyEdit
+import fr.parcourses.core.data.categoryOfLabel
 import fr.parcourses.core.data.repository.CategoryRepository
 import fr.parcourses.core.data.repository.ListRepository
 import fr.parcourses.core.data.repository.ProductRepository
+import fr.parcourses.core.data.resolving
 import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.data.sharing.RoleCapabilities
 import fr.parcourses.core.data.sharing.SharingDecisions
@@ -27,6 +30,8 @@ import fr.parcourses.core.database.entity.CategoryEntity
 import fr.parcourses.core.database.entity.ListItemEntity
 import fr.parcourses.core.database.entity.ListParticipantEntity
 import fr.parcourses.core.database.entity.ShoppingListEntity
+import fr.parcourses.core.designsystem.AisleOption
+import fr.parcourses.core.designsystem.AisleTarget
 import fr.parcourses.core.designsystem.ItemEditTarget
 import fr.parcourses.core.model.ListRole
 import kotlinx.coroutines.CancellationException
@@ -73,6 +78,8 @@ data class ItemRow(
     val isChecked: Boolean,
     val authorMark: String? = null,
     val authorName: String? = null,
+    /** Rayon choisi à la main (#186), `null` sans choix. */
+    val chosenCategoryId: String? = null,
 ) {
     /** « Tomates, 2 », suivi par TalkBack de l'état coché ou non. */
     val accessibilityLabel: String get() = listOfNotNull(label, quantity).joinToString(", ")
@@ -171,15 +178,21 @@ data class ListDetailUiState(
     val editing: ItemEditTarget? = null,
     /** Astuce « Maintiens un article pour changer sa quantité » (#110), au-dessus des articles. */
     val showsQuantityTip: Boolean = false,
+    /** Dernier article ajouté dont personne ne connaît le rayon (#186) : pastille « Ranger « X » ». */
+    val aisleOffer: AisleTarget? = null,
+    /** Article dont on choisit le rayon, `null` : feuille « Choisir un rayon » fermée. */
+    val choosingAisle: AisleTarget? = null,
 ) {
     val isEmpty: Boolean get() = sections.isEmpty()
 }
 
-/** Ce que l'écran montre en plus des articles : erreur, panneau de l'article, astuce. */
+/** Ce que l'écran montre en plus des articles : erreur, panneau de l'article, astuce, rayon à choisir. */
 private data class Overlays(
     val error: String?,
     val editing: ItemEditTarget?,
     val tipEligible: Boolean,
+    val aisleOffer: AisleTarget?,
+    val choosingAisle: AisleTarget?,
 )
 
 /**
@@ -204,7 +217,14 @@ class ListDetailViewModel(
     private val errorDetail = MutableStateFlow<String?>(null)
     private val editing = MutableStateFlow<ItemEditTarget?>(null)
 
-    private val overlays: Flow<Overlays> = combine(errorDetail, editing, quantityTip.isEligible, ::Overlays)
+    private val aisleOffer = MutableStateFlow<AisleTarget?>(null)
+    private val choosingAisle = MutableStateFlow<AisleTarget?>(null)
+
+    /** Pastille déjà montrée : son article, lu une fois dans la liste, la retire dès qu'il change ou disparaît. */
+    private var shownOfferId: String? = null
+
+    private val overlays: Flow<Overlays> =
+        combine(errorDetail, editing, quantityTip.isEligible, aisleOffer, choosingAisle, ::Overlays)
 
     /** Champ de saisie rapide, hissé ici pour survivre à la recomposition et à la rotation. */
     val input = TextFieldState()
@@ -280,6 +300,10 @@ class ListDetailViewModel(
             // Article disparu (supprimé ailleurs) ou liste passée en lecture seule : le panneau est oublié, il ne se
             // rouvrirait pas seul plus tard avec un instantané périmé.
             if (overlays.editing != null && editingTarget == null) editing.compareAndSet(overlays.editing, null)
+            val choosing = overlays.choosingAisle?.takeIf { target -> canEdit && items.any { it.id == target.id } }
+            if (overlays.choosingAisle != null && choosing == null) {
+                choosingAisle.compareAndSet(overlays.choosingAisle, null)
+            }
             ListDetailUiState(
                 name = content?.first.orEmpty(),
                 sections = group(items.map { row(it, authors) }, cats),
@@ -290,6 +314,8 @@ class ListDetailViewModel(
                 sharing = sharingUi,
                 editing = editingTarget,
                 showsQuantityTip = overlays.tipEligible && canEdit && items.isNotEmpty(),
+                aisleOffer = visibleOffer(overlays.aisleOffer.takeIf { canEdit }, items),
+                choosingAisle = choosing,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ListDetailUiState())
 
@@ -298,6 +324,28 @@ class ListDetailViewModel(
 
     init {
         viewModelScope.launch { remaps.collect { remap -> currentListId.update { remap[it] } } }
+        // La pastille « Ranger… » part dès qu'on tape la suite.
+        viewModelScope.launch { typed.collect { if (it.isNotEmpty()) aisleOffer.value = null } }
+    }
+
+    /**
+     * Pastille à montrer : l'article est dans la liste, tel qu'ajouté. Pas encore lu en base, elle attend ; coché,
+     * renommé, rangé ou supprimé depuis, ici ou ailleurs, elle est oubliée.
+     */
+    private fun visibleOffer(
+        offer: AisleTarget?,
+        items: List<ListItemEntity>,
+    ): AisleTarget? {
+        if (offer == null) return null
+        val item = items.firstOrNull { it.id == offer.id }
+        val isUnchanged =
+            item != null && item.checkedAt == null && item.label == offer.label && item.categoryId == offer.categoryId
+        if (isUnchanged) {
+            shownOfferId = offer.id
+            return offer
+        }
+        if (shownOfferId == offer.id) aisleOffer.compareAndSet(offer, null)
+        return null
     }
 
     /**
@@ -339,6 +387,8 @@ class ListDetailViewModel(
         }
 
     private suspend fun writeAll(entries: List<AnalyzedEntry>): Int {
+        // La relecture montre déjà le rayon de chaque article : pas de pastille après une dictée.
+        aisleOffer.value = null
         val listId = currentListId.value
         val items =
             perform {
@@ -366,6 +416,7 @@ class ListDetailViewModel(
                         target.categoryId,
                         entry.quantity,
                         at,
+                        entry.chosenCategoryId,
                     )
                 }?.let { updated++ }
             } else {
@@ -378,6 +429,7 @@ class ListDetailViewModel(
                         null,
                         entry.categoryId,
                         at,
+                        entry.chosenCategoryId,
                     )
                 }?.let { added++ }
             }
@@ -402,11 +454,13 @@ class ListDetailViewModel(
     }
 
     fun toggle(row: ItemRow) {
+        aisleOffer.value = null
         val at = now()
         viewModelScope.launch { perform { lists.setChecked(row.id, if (row.isChecked) null else at, at) } }
     }
 
     fun delete(row: ItemRow) {
+        aisleOffer.value = null
         viewModelScope.launch { perform { lists.deleteItem(row.id, now()) } }
     }
 
@@ -420,24 +474,78 @@ class ListDetailViewModel(
         val state = uiState.value
         if (state.isMissing || !state.sharing.capabilities.canEditItems) return
         quantityTip.invalidate()
-        editing.value = ItemEditTarget(row.id, row.label, row.quantity)
+        editing.value = ItemEditTarget(row.id, row.label, row.quantity, row.categoryId, row.chosenCategoryId)
     }
+
+    /** Pastille « Ranger « X » » touchée (#186) : ouvre « Choisir un rayon ». */
+    fun openAislePicker() {
+        choosingAisle.value = uiState.value.aisleOffer ?: return
+    }
+
+    /** Action TalkBack « Choisir le rayon » d'une ligne (#186). Rien pour un lecteur. */
+    fun openAislePicker(row: ItemRow) {
+        val state = uiState.value
+        if (state.isMissing || !state.sharing.capabilities.canEditItems) return
+        choosingAisle.value = AisleTarget(row.id, row.label, row.categoryId)
+    }
+
+    /** Feuille fermée sans choisir : la pastille reste, rien n'est écrit. */
+    fun closeAislePicker() = choosingAisle.update { null }
+
+    /** L'écran est quitté : la pastille ne revient pas. */
+    fun dismissAisleOffer() = aisleOffer.update { null }
+
+    /**
+     * Rayon touché (#186) : écrit aussitôt, il suit l'article. L'écriture va au bout même si l'écran se ferme
+     * entre-temps ; un second appui n'écrit rien de plus.
+     */
+    fun chooseAisle(categoryId: String) {
+        val target = choosingAisle.value ?: return
+        choosingAisle.value = null
+        aisleOffer.value = null
+        val at = now()
+        viewModelScope.launch(start = CoroutineStart.ATOMIC) {
+            withContext(NonCancellable) {
+                writes.withLock {
+                    perform {
+                        val edit = ItemEdit(null, changesQuantity = false, quantity = null, categoryId)
+                        lists.applyEdit(edit, target.id, analyzer, at)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Saisie avec le rayon qu'elle aura une fois ajoutée (#186), à la relecture d'une dictée. */
+    suspend fun resolving(entry: AnalyzedEntry): AnalyzedEntry = perform { lists.resolving(entry) } ?: entry
+
+    /** Rayon montré dans le panneau pour le libellé en cours de saisie (#186). */
+    suspend fun categoryOf(
+        target: ItemEditTarget,
+        label: String,
+    ): String = categoryOfLabel(label, target.label, target.categoryId, analyzer::analyzeLabel) { resolving(it) }
 
     /** Panneau fermé sans enregistrer : rien n'est écrit. */
     fun closeItemEditor() = editing.update { null }
 
     /**
-     * « Enregistrer » du panneau : libellé et quantité, reclassement compris (le rayon peut changer). Rien n'est écrit
+     * « Enregistrer » du panneau : libellé, quantité et rayon (#186), reclassement compris (le rayon peut changer).
+     * Rien n'est écrit
      * si le libellé est vide ou si rien ne change. L'écriture va au bout même si l'écran se ferme entre-temps. Le
      * panneau se range ensuite de lui-même ([closeItemEditor]) : un second appui n'écrit rien de plus.
      */
     fun saveItem(
         label: String,
         quantityText: String,
+        pickedCategoryId: String? = null,
     ) {
         val target = editing.value ?: return
         // Seul ce qui a changé depuis l'ouverture est écrit ; rien n'a changé : aucune écriture.
-        val edit = ItemEdit.of(target.label, target.quantity, label, quantityText)?.takeUnless { it.isEmpty } ?: return
+        val edit =
+            ItemEdit
+                .of(target.label, target.quantity, label, quantityText, target.chosenCategoryId, pickedCategoryId)
+                ?.takeUnless { it.isEmpty }
+                ?: return
         val at = now()
         viewModelScope.launch(start = CoroutineStart.ATOMIC) {
             withContext(NonCancellable) {
@@ -465,6 +573,7 @@ class ListDetailViewModel(
         mergesQuantity: Boolean = false,
     ) {
         input.clearText()
+        aisleOffer.value = null
         val entry = Entry(label, normalizedName, quantity, productId, categoryId, mergesQuantity)
         // Ni annulable ni sautée : le texte a déjà quitté le champ, un Retour juste après ne doit pas perdre l'article.
         viewModelScope.launch(start = CoroutineStart.ATOMIC) {
@@ -523,18 +632,36 @@ class ListDetailViewModel(
         if (target != null) {
             lists.updateItem(target.id, target.label, target.normalizedName, target.categoryId, entry.quantity, now())
         } else {
-            lists.addItem(
-                listId,
-                entry.label,
-                entry.normalizedName,
-                entry.quantity,
-                entry.productId,
-                entry.categoryId,
-                now(),
-            )
+            val item =
+                lists.addItem(
+                    listId,
+                    entry.label,
+                    entry.normalizedName,
+                    entry.quantity,
+                    entry.productId,
+                    entry.categoryId,
+                    now(),
+                )
+            offerAisle(item)
             quantityTip.itemAdded()
         }
         return true
+    }
+
+    /**
+     * Propose de ranger l'article ajouté si rien ne connaît son rayon (#186), sauf si la suite est déjà tapée. Le rayon
+     * enregistré tient déjà compte du catalogue : « Autres » dit qu'il n'a rien donné.
+     */
+    private fun offerAisle(item: ListItemEntity) {
+        if (input.text.isNotEmpty()) return
+        val offers =
+            ChosenCategory.offersCategoryChoice(
+                match = analyzer.analyzeLabel(item.label).match,
+                remembered = item.chosenCategoryId,
+                product = item.categoryId,
+                known = AisleOption.all.map { it.id }.toSet(),
+            )
+        if (offers) aisleOffer.value = AisleTarget(item.id, item.label, item.categoryId)
     }
 
     // Toute erreur d'écriture est montrée à l'utilisateur ; l'annulation est relancée.
@@ -566,6 +693,7 @@ class ListDetailViewModel(
                 item.checkedAt != null,
                 authorMark = mark,
                 authorName = mark?.let { authors.name(item.updatedBy) },
+                chosenCategoryId = item.chosenCategoryId,
             )
         }
 

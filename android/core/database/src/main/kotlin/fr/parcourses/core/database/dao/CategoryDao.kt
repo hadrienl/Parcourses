@@ -63,6 +63,12 @@ abstract class CategoryDao {
         to: String,
     ): Int
 
+    @Query("UPDATE list_items SET chosenCategoryId = :to WHERE chosenCategoryId = :from")
+    abstract suspend fun remapChoices(
+        from: String,
+        to: String,
+    ): Int
+
     @Query("SELECT DISTINCT categoryId FROM list_items")
     abstract suspend fun itemCategoryIds(): List<String>
 
@@ -106,6 +112,8 @@ abstract class CategoryDao {
                 remapChecks(id, to)
             }
         }
+        // Un choix fait sur une version plus récente de l'app reste tel quel ; seul un renommage le suit (#186).
+        for ((from, to) in seed.renamedIds) remapChoices(from, to)
         upsertSeedState(CategorySeedStateEntity(version = seed.version))
         return true
     }

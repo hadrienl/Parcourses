@@ -1,5 +1,6 @@
 package fr.parcourses.core.data.repository
 
+import fr.parcourses.core.categorizer.CategoryChoice
 import fr.parcourses.core.database.entity.ListItemEntity
 import fr.parcourses.core.database.entity.ShoppingListEntity
 import fr.parcourses.core.model.ListRole
@@ -109,6 +110,10 @@ interface ListRepository {
         at: Instant,
     )
 
+    /**
+     * Le rayon enregistré est [chosenCategoryId], sinon le choix déjà fait pour ce mot (#186, recopié avec sa date),
+     * sinon celui du catalogue, sinon [categoryId] (classifieur).
+     */
     @Suppress("LongParameterList")
     suspend fun addItem(
         listId: String,
@@ -118,7 +123,19 @@ interface ListRepository {
         productId: String?,
         categoryId: String,
         at: Instant,
+        chosenCategoryId: String? = null,
     ): ListItemEntity
+
+    /** Rayon choisi à la main pour ce mot (#186) : le plus récent des listes non supprimées. */
+    suspend fun rememberedChoice(normalizedName: String): CategoryChoice?
+
+    /** Rayon d'un libellé sans choix propre (#186) : choix retenu, catalogue, puis [classified]. */
+    suspend fun automaticCategoryId(
+        label: String,
+        normalizedName: String,
+        productId: String?,
+        classified: String,
+    ): String
 
     suspend fun setChecked(
         itemId: String,
@@ -133,6 +150,10 @@ interface ListRepository {
      * forme normalisée change, le produit est oublié (`productId` nul, envoyé même s'il l'était déjà ici : le serveur
      * peut en avoir un pas encore descendu) ; la résolution de produit repassera.
      * [normalizedName] et [categoryId] sont ignorés si le libellé ne change pas. Rien ne change : aucune écriture.
+     *
+     * [chosenCategoryId] (#186) : rayon choisi à la main, à l'instant [at]. Sinon l'article garde son choix tant que la
+     * forme normalisée reste la même, et prend celui retenu pour le nouveau mot, ou aucun, quand elle change : les
+     * colonnes du choix partent alors même nulles, comme `product_id`.
      * Refusé en lecture seule.
      */
     @Suppress("LongParameterList")
@@ -143,6 +164,7 @@ interface ListRepository {
         categoryId: String,
         quantity: String?,
         at: Instant,
+        chosenCategoryId: String? = null,
     )
 
     /** Champ purement local : ni envoi, ni `updatedAt`, qui suit l'état partagé. */

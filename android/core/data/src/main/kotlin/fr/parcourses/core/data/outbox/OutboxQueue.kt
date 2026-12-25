@@ -40,7 +40,8 @@ class OutboxQueue(
     /**
      * Remplace l'entrée en attente de l'article. [changedFields] (noms de colonnes serveur, [ItemFields]) s'unit à
      * ceux de l'entrée remplacée (vecteur `002`) : seuls ces champs partiront si l'article est déjà sur le serveur.
-     * Une entrée remplacée d'avant la version 2 de la base (`changedFields` nul) le reste : tous les champs partent.
+     * Une entrée remplacée d'avant la version 2 de la base (`changedFields` nul) le reste : tous les champs d'alors
+     * partent ; si le rayon choisi (#186) change, ils sont nommés et le rayon s'y ajoute.
      */
     suspend fun enqueueUpsert(
         item: ListItemEntity,
@@ -50,7 +51,9 @@ class OutboxQueue(
         val replaced = dao.pendingFor(item.id).filter { it.kind() == OutboxKind.UpsertItem }
         val fields =
             if (replaced.any { it.changedFields == null }) {
-                null
+                changedFields
+                    .takeIf { ItemFields.CHOSEN_CATEGORY_SLUG in it }
+                    ?.let { SyncDecisions.mergeChangedFields(ListItemFields.LEGACY, it) }
             } else {
                 SyncDecisions.mergeChangedFields(
                     replaced.flatMap { ItemFields.decode(it.changedFields) },
@@ -65,6 +68,8 @@ class OutboxQueue(
                 label = item.label,
                 quantity = item.quantity,
                 checkedAt = item.checkedAt,
+                chosenCategorySlug = item.chosenCategoryId,
+                chosenCategoryAt = item.chosenCategoryAt,
             )
         dao.replacePending(
             id = newId(),
@@ -178,6 +183,8 @@ class OutboxQueue(
 /** Champs d'un article qu'un changement local peut modifier, en noms de colonnes serveur (#87 §6.4). */
 object ItemFields {
     const val CHECKED_AT = ListItemFields.CHECKED_AT
+    const val CHOSEN_CATEGORY_AT = ListItemFields.CHOSEN_CATEGORY_AT
+    const val CHOSEN_CATEGORY_SLUG = ListItemFields.CHOSEN_CATEGORY_SLUG
     const val LABEL = ListItemFields.LABEL
     const val PRODUCT_ID = ListItemFields.PRODUCT_ID
     const val QUANTITY = ListItemFields.QUANTITY

@@ -197,7 +197,7 @@ class ShoppingRecipesScreenTest {
     fun offlineWithoutCacheShowsADisabledEntry() {
         show(state(listRecipes = null, fromBatch = true))
         val row = rule.onNodeWithContentDescription("Tomates, 800 g")
-        assertEquals(listOf("Pas trouvé", "Modifier la quantité"), row.customActionLabels())
+        assertEquals(listOf("Pas trouvé", "Modifier la quantité et le rayon"), row.customActionLabels())
         row.performTouchInput { longClick() }
         rule.onNodeWithTag(TAG_ROW_MENU_UNAVAILABLE).assertIsNotEnabled()
         rule.onNodeWithText("Hors connexion, jamais chargées ici", useUnmergedTree = true).assertExists()
@@ -215,7 +215,12 @@ class ShoppingRecipesScreenTest {
         show(state())
         val row = rule.onNodeWithContentDescription("Tomates, 800 g")
         assertEquals(
-            listOf("Pas trouvé", "Modifier la quantité", "Recette Ratatouille", "Recette Salade niçoise"),
+            listOf(
+                "Pas trouvé",
+                "Modifier la quantité et le rayon",
+                "Recette Ratatouille",
+                "Recette Salade niçoise",
+            ),
             row.customActionLabels(),
         )
         row.invokeCustomAction("Recette Salade niçoise")

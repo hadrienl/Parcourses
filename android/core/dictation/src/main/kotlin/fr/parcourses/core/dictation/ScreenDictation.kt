@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import fr.parcourses.core.data.AnalyzedEntry
 import fr.parcourses.core.data.EntryAnalyzer
 
 /** Dictée d'un écran (liste ou courses) : l'écoute ou la relecture en cours, gardée pendant une rotation. */
@@ -17,6 +18,7 @@ import fr.parcourses.core.data.EntryAnalyzer
 class ScreenDictation(
     private val center: DictationCenter,
     private val analyzer: EntryAnalyzer,
+    private val resolving: suspend (AnalyzedEntry) -> AnalyzedEntry = { it },
     private val knownLabels: suspend () -> List<String>,
 ) : ViewModel() {
     var model by mutableStateOf<DictationModel?>(null)
@@ -36,7 +38,7 @@ class ScreenDictation(
             if (current.isPresented) current.finishListening()
             return
         }
-        model = center.makeModel(analyzer, knownLabels)?.also { it.start() }
+        model = center.makeModel(analyzer, resolving, knownLabels)?.also { it.start() }
     }
 
     fun cancel() {
@@ -61,10 +63,11 @@ fun rememberScreenDictation(
     center: DictationCenter?,
     analyzer: EntryAnalyzer,
     knownLabels: suspend () -> List<String>,
+    resolving: suspend (AnalyzedEntry) -> AnalyzedEntry = { it },
 ): ScreenDictation? {
     if (center == null) return null
     LaunchedEffect(center) { center.refresh() }
     return viewModel(
-        factory = viewModelFactory { initializer { ScreenDictation(center, analyzer, knownLabels) } },
+        factory = viewModelFactory { initializer { ScreenDictation(center, analyzer, resolving, knownLabels) } },
     )
 }

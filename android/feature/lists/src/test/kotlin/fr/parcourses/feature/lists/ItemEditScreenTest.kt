@@ -18,13 +18,18 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.parcourses.core.designsystem.AisleOption
 import fr.parcourses.core.designsystem.ItemEditSheet
 import fr.parcourses.core.designsystem.ItemEditTarget
 import fr.parcourses.core.designsystem.ParcoursesTheme
+import fr.parcourses.core.designsystem.TAG_AISLE_OPTION
+import fr.parcourses.core.designsystem.TAG_ITEM_EDIT_AISLE
 import fr.parcourses.core.designsystem.TAG_ITEM_EDIT_CLEAR
 import fr.parcourses.core.designsystem.TAG_ITEM_EDIT_DECREASE
 import fr.parcourses.core.designsystem.TAG_ITEM_EDIT_INCREASE
@@ -52,6 +57,7 @@ class ItemEditScreenTest : ListsTest() {
     private val edited = mutableListOf<String>()
     private val toggled = mutableListOf<String>()
     private val saved = mutableListOf<Pair<String, String>>()
+    private val aisles = mutableListOf<String?>()
     private var closed = 0
     private var tipDismissed = 0
 
@@ -70,7 +76,10 @@ class ItemEditScreenTest : ListsTest() {
                     itemEditing =
                         ItemEditing(
                             onEdit = { edited += it.id },
-                            onSave = { label, quantity -> saved += label to quantity },
+                            onSave = { label, quantity, aisle ->
+                                saved += label to quantity
+                                aisles += aisle
+                            },
                             onClose = { closed++ },
                             onDismissTip = { tipDismissed++ },
                         ),
@@ -86,11 +95,15 @@ class ItemEditScreenTest : ListsTest() {
                 if (open) {
                     ItemEditSheet(
                         target,
-                        onSave = { label, quantity -> saved += label to quantity },
+                        onSave = { label, quantity, aisle ->
+                            saved += label to quantity
+                            aisles += aisle
+                        },
                         onDismiss = {
                             closed++
                             open = false
                         },
+                        categoryOf = { if (it == "pommes") "produce" else target.categoryId },
                     )
                 }
             }
@@ -311,6 +324,27 @@ class ItemEditScreenTest : ListsTest() {
         rule.onNodeWithTag(TAG_ITEM_EDIT_SAVE).performClick()
         rule.waitForIdle()
         assertEquals("lait de soja", saved.single().first.trim())
+    }
+
+    /** #186 : le rayon suit le libellé tant qu'il n'est pas choisi ; le choix revient au panneau et attend. */
+    @Test
+    fun theAisleFollowsTheLabelUntilOneIsChosen() {
+        showSheet(ItemEditTarget("1", "lait", null, "dairy"))
+        val aisle = rule.onNodeWithTag(TAG_ITEM_EDIT_AISLE)
+        aisle.assertTextContains(AisleOption.label("dairy"))
+        rule.onNodeWithTag(TAG_ITEM_EDIT_LABEL).performTextReplacement("pommes")
+        aisle.assertTextContains(AisleOption.label("produce"))
+
+        aisle.performScrollTo().performClick()
+        rule.onNodeWithTag("$TAG_AISLE_OPTION-produce").assertIsSelected()
+        rule.onNodeWithTag("$TAG_AISLE_OPTION-bio").assertDoesNotExist()
+        rule.onNodeWithTag("$TAG_AISLE_OPTION-frozen").performScrollTo().performClick()
+        aisle.assertTextContains(AisleOption.label("frozen"))
+        assertTrue(saved.isEmpty())
+        rule.onNodeWithTag(TAG_ITEM_EDIT_SAVE).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("pommes" to ""), saved)
+        assertEquals(listOf<String?>("frozen"), aisles)
     }
 
     @Test

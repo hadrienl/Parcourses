@@ -76,13 +76,20 @@ fun ShoppingRoute(
                 onUncheckFeedback = { haptics.performHapticFeedback(HapticFeedbackType.ToggleOff) },
                 onEditItem = viewModel::openItemEditor,
                 onSaveItem = viewModel::saveItem,
+                categoryOf = viewModel::categoryOf,
                 onCloseItemEditor = viewModel::closeItemEditor,
                 onOpenRecipe = viewModel::openRecipe,
                 onCloseRecipe = viewModel::closeRecipe,
                 onDismissRecipeTip = viewModel::dismissRecipeTip,
             )
         }
-    val dictation = rememberScreenDictation(dictationCenter, viewModel.analyzer, viewModel::knownLabels)
+    val dictation =
+        rememberScreenDictation(
+            dictationCenter,
+            viewModel.analyzer,
+            viewModel::knownLabels,
+            viewModel::resolving,
+        )
     ShoppingScreen(state, viewModel.input, actions, modifier, dictation = dictation)
 }
 

@@ -56,6 +56,9 @@ data class ListItemRow(
     @SerialName("updated_at") val updatedAt: Instant,
     /** Dernier compte qui a modifié l'article (#87), posé par le serveur. */
     @SerialName("updated_by") val updatedBy: Uuid? = null,
+    /** Rayon choisi à la main (#186), et son heure selon l'appareil qui l'a choisi. */
+    @SerialName("chosen_category_slug") val chosenCategorySlug: String? = null,
+    @SerialName("chosen_category_at") val chosenCategoryAt: Instant? = null,
 ) {
     companion object {
         internal val spec = TableSpec("list_items", serializer())
@@ -180,6 +183,9 @@ data class ListItemUpsert(
     val label: String,
     val quantity: String?,
     @SerialName("checked_at") val checkedAt: Instant?,
+    /** Absents d'une entrée de file d'avant #186. */
+    @SerialName("chosen_category_slug") val chosenCategorySlug: String? = null,
+    @SerialName("chosen_category_at") val chosenCategoryAt: Instant? = null,
 ) {
     companion object {
         internal val spec = TableSpec("list_items", serializer())
@@ -283,6 +289,8 @@ class ListItemFields(
 
     companion object {
         const val CHECKED_AT = "checked_at"
+        const val CHOSEN_CATEGORY_AT = "chosen_category_at"
+        const val CHOSEN_CATEGORY_SLUG = "chosen_category_slug"
         const val LABEL = "label"
         const val LIST_ID = "list_id"
         const val PRODUCT_ID = "product_id"
@@ -290,9 +298,16 @@ class ListItemFields(
 
         /**
          * Colonnes accordées en mise à jour à `authenticated` (contrôlé par le test de contrat), triées : celles d'un
-         * article créé et d'une entrée d'avant la version 2 de la base.
+         * article créé.
          */
-        val ALL: List<String> = listOf(CHECKED_AT, LABEL, LIST_ID, PRODUCT_ID, QUANTITY)
+        val ALL: List<String> =
+            listOf(CHECKED_AT, CHOSEN_CATEGORY_AT, CHOSEN_CATEGORY_SLUG, LABEL, LIST_ID, PRODUCT_ID, QUANTITY)
+
+        /**
+         * Colonnes d'une entrée d'avant la version 2 de la base, qui ne nomme pas ses champs. Sans le rayon choisi
+         * (#186) : elle n'en sait rien, l'envoyer nul effacerait celui d'un autre membre.
+         */
+        val LEGACY: List<String> = listOf(CHECKED_AT, LABEL, LIST_ID, PRODUCT_ID, QUANTITY)
     }
 }
 

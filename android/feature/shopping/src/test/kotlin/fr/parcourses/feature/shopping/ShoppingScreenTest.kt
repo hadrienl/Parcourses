@@ -151,7 +151,7 @@ class ShoppingScreenTest {
         val unchecked = rule.onNodeWithContentDescription("pain")
         val onClick = unchecked.fetchSemanticsNode().config[SemanticsActions.OnClick]
         assertEquals("Cocher", onClick.label)
-        assertEquals(listOf("Pas trouvé", "Modifier la quantité"), unchecked.customActionLabels())
+        assertEquals(listOf("Pas trouvé", "Modifier la quantité et le rayon"), unchecked.customActionLabels())
 
         val checked = rule.onNodeWithContentDescription("pommes, 2")
         checked.assert(hasStateDescription("coché"))
@@ -190,7 +190,7 @@ class ShoppingScreenTest {
         show()
         rule.onNodeWithContentDescription("pain").performTouchInput { longClick() }
         rule.onNodeWithTag(TAG_ROW_MENU).assertExists()
-        rule.onNodeWithTag(TAG_ROW_MENU_QUANTITY).assert(hasText("Quantité")).performClick()
+        rule.onNodeWithTag(TAG_ROW_MENU_QUANTITY).assert(hasText("Quantité et rayon")).performClick()
         assertEquals(listOf("2"), edited)
         rule.onNodeWithTag(TAG_ROW_MENU).assertDoesNotExist()
 
@@ -210,7 +210,7 @@ class ShoppingScreenTest {
     @Test
     fun theTalkBackQuantityActionOpensTheSheet() {
         show()
-        rule.onNodeWithContentDescription("pain").invokeCustomAction("Modifier la quantité")
+        rule.onNodeWithContentDescription("pain").invokeCustomAction("Modifier la quantité et le rayon")
         assertEquals(listOf("2"), edited)
     }
 

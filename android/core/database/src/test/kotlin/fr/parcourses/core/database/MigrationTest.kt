@@ -140,4 +140,29 @@ class MigrationTest {
                 }
             }
         }
+
+    /** #186 : la version 4 ajoute le rayon choisi d'un article, vide ; l'article et la file restent intacts. */
+    @Test
+    fun version3MigratesToVersion4WithoutAnyChoice() =
+        runBlocking {
+            helper.createDatabase(3).use { v3 ->
+                v3.execSQL(
+                    "INSERT INTO list_items (id, listId, label, normalizedName, quantity, productId, categoryId, " +
+                        "checkedAt, notFoundAt, position, updatedAt, syncState, isOnServer, updatedBy) VALUES " +
+                        "('i1', 'l1', 'goupillon', 'goupillon', '2', NULL, 'other', NULL, NULL, 0, 0, 'SYNCED', 1, " +
+                        "'u1')",
+                )
+            }
+
+            helper.runMigrationsAndValidate(4, DatabaseMigrations.ALL.toList()).use { v4 ->
+                v4
+                    .prepare("SELECT label, quantity, categoryId, chosenCategoryId, chosenCategoryAt FROM list_items")
+                    .use {
+                        assertTrue(it.step())
+                        assertEquals(listOf("goupillon", "2", "other"), (0..2).map(it::getText))
+                        assertTrue(it.isNull(3))
+                        assertTrue(it.isNull(4))
+                    }
+            }
+        }
 }

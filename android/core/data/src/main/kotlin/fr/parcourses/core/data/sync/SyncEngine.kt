@@ -574,7 +574,7 @@ class SyncEngine(
         val fields = work.changedFields
         if (fields == null) {
             // Entrée d'avant la version 2 : tout, puis insertion si aucune ligne (seul repli sur l'insertion).
-            val all = ListItemFields(row, ListItemFields.ALL)
+            val all = ListItemFields(row, ListItemFields.LEGACY)
             if (!gateway.updateItem(row.id, all) &&
                 !gateway.insertItem(row)
             ) {

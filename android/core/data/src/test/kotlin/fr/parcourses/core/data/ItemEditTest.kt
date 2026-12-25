@@ -94,7 +94,7 @@ class ItemEditTest : DataTest() {
             val item = sentItem()
             repository.applyEdit(ItemEdit("pommes", changesQuantity = false, quantity = null), item.id, analyzer, now)
 
-            assertEquals(listOf(ItemFields.LABEL, ItemFields.PRODUCT_ID), sentFields())
+            assertEquals(NEW_WORD_FIELDS, sentFields())
             val stored = requireNotNull(db.items().get(item.id))
             assertEquals("pommes", stored.label)
             assertEquals(classifier.classify("pommes").normalized, stored.normalizedName)
@@ -130,7 +130,7 @@ class ItemEditTest : DataTest() {
             db.items().upsert(item)
             // Le serveur peut avoir un produit pas encore descendu : `product_id` nul part quand même.
             repository.applyEdit(ItemEdit("pommes", changesQuantity = false, quantity = null), item.id, analyzer, now)
-            assertEquals(listOf(ItemFields.LABEL, ItemFields.PRODUCT_ID), sentFields())
+            assertEquals(NEW_WORD_FIELDS, sentFields())
         }
 
     @Test
@@ -242,6 +242,15 @@ class ItemEditTest : DataTest() {
     }
 
     private companion object {
+        /** Autre forme : le produit et le rayon choisi (#186) de l'ancien mot partent avec le libellé, même nuls. */
+        val NEW_WORD_FIELDS =
+            listOf(
+                ItemFields.CHOSEN_CATEGORY_AT,
+                ItemFields.CHOSEN_CATEGORY_SLUG,
+                ItemFields.LABEL,
+                ItemFields.PRODUCT_ID,
+            )
+
         const val PRODUCT = "11111111-1111-4111-8111-111111111111"
         const val OTHER = "22222222-2222-4222-8222-222222222222"
     }

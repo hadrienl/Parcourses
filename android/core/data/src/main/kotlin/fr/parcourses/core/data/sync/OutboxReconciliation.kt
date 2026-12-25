@@ -6,6 +6,7 @@ import fr.parcourses.core.data.outbox.OutboxQueue
 import fr.parcourses.core.database.ParcoursesDatabase
 import fr.parcourses.core.database.entity.OutboxKind
 import fr.parcourses.core.database.entity.SyncState
+import fr.parcourses.core.network.dto.ListItemFields
 import kotlin.time.Instant
 
 /**
@@ -57,7 +58,13 @@ class OutboxReconciliation(
         for (item in db.items().pending()) {
             if (queued[item.id]?.contains(OutboxKind.UpsertItem) == true) continue
             if (!isActive(item.listId)) continue
-            queue.enqueueUpsert(item, now)
+            // On ignore ce qui a changé : toute la ligne part. Sans rayon choisi ici (#186), on n'en dit rien : juste
+            // après la mise à jour de l'app, celui d'un autre membre n'est pas encore descendu et serait effacé.
+            queue.enqueueUpsert(
+                item,
+                now,
+                if (item.chosenCategoryId == null) ListItemFields.LEGACY else ListItemFields.ALL,
+            )
             count++
         }
         return count

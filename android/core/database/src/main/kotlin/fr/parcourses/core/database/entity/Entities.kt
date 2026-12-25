@@ -78,6 +78,13 @@ data class ListItemEntity(
     @ColumnInfo(defaultValue = "0") val isOnServer: Boolean = false,
     /** Dernier compte qui a modifié l'article, appris à la descente (`updated_by`). */
     val updatedBy: String? = null,
+    /**
+     * Rayon choisi à la main (#186), `null` sans choix. [categoryId] reste le rayon affiché et trié. Un rayon inconnu
+     * de cette version de l'app est gardé tel quel.
+     */
+    val chosenCategoryId: String? = null,
+    /** Heure du choix, selon l'appareil qui l'a fait : le plus récent est retenu pour le mot. */
+    val chosenCategoryAt: Instant? = null,
 )
 
 /** Visite d'un magasin (`visits`). Création et clôture partent séparément. */
