@@ -82,12 +82,13 @@ Les apps ne changent pas.
 
 Les droits s'écrivent après la réponse d'Auth, et non avant : une demande expirée ou un agent révoqué n'en reçoit donc aucun.
 
-**Aucun retour sans choix.** Un `redirect_url` rendu sans clic n'est jamais suivi. La page dit : « Vos accès n'ont pas changé. Relancez la connexion depuis votre agent. »
+**Aucun retour sans choix.** Un `redirect_url` rendu sans clic n'est jamais suivi. La page dit : « Cette page n'a rien modifié. Relancez la connexion depuis votre agent. »
 
 **Pannes :**
 
 - RPC en échec ou absente : écran « Réessayer ». Pas de repli sur Auth, qui renverrait l'agent sans montrer le choix.
-- Auth ou écriture des droits en échec après le clic : message sous le bouton, cases conservées. Un nouveau clic reprend sans redemander le retour déjà obtenu.
+- Auth ou écriture des droits en échec après le clic : message sous le bouton, cases conservées. Un nouveau clic reprend sans redemander le retour déjà obtenu, après avoir vérifié que l'agent n'a pas été révoqué depuis.
+- Réponse perdue pendant l'écriture : les droits sont peut-être enregistrés. La page le dit et masque « Garder », qui ne serait plus vrai.
 - Demande expirée, ou approuvée sans que la réponse arrive : même message que ci-dessus. Il est exact, car rien n'a été écrit.
 
 **Délai `127.0.0.1` :** compte à rebours actuel, avec le `redirect_uri` de la RPC. À l'expiration, les deux boutons sont désactivés.
@@ -111,7 +112,7 @@ Les droits s'écrivent après la réponse d'Auth, et non avant : une demande exp
 | Aucun calendrier coché | « Sélectionnez au moins un calendrier. » Tout retirer reste une révocation, dans l'app |
 | Fermeture de la page, ou demande expirée avant le clic | Aucun droit écrit. L'accès existant et ses jetons restent valables |
 | Panne avant l'écriture des droits | Accès inchangés, sélection gardée à l'écran, nouveau clic possible |
-| Droits enregistrés, réponse perdue | Nouveau clic : la même sélection est réécrite, puis départ |
+| Droits enregistrés, réponse perdue | « Garder » disparaît. Nouveau clic : la sélection est réécrite, puis départ |
 | Agent révoqué dans l'app pendant l'affichage | Aucun des deux boutons ne recrée l'accès : écran de première connexion |
 | Agent qui demande de nouvelles informations d'identité | Écran de première connexion, sans présélection : c'est un nouvel accord |
 | Rechargement avant le clic | Même écran, relu |

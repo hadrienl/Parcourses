@@ -128,8 +128,9 @@
   clearInterval(timer);tick();timer=setInterval(tick,1000);
  }
  const authorizationPath='/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId);
- // Demande terminée côté Auth sans que la page puisse finir : aucun droit n'a été écrit.
- function unchanged() {const error=new Error('Vos accès n’ont pas changé. Relancez la connexion depuis votre agent.');error.kind='authorization';return error;}
+ // Demande que la page ne peut plus finir : écran « Cette demande n'est plus valable ».
+ function ended(reason) {const error=new Error(reason+' Relancez la connexion depuis votre agent.');error.kind='authorization';return error;}
+ const unchanged=()=>ended('Cette page n’a rien modifié.');
  // Agent déjà autorisé (#237) : lire la demande auprès d'Auth l'approuverait aussitôt. Cette lecture-ci n'approuve rien ;
  // null : agent jamais autorisé, ou demande qu'Auth traitera lui-même (expirée, nouvel accord).
  async function review() {
@@ -234,7 +235,13 @@
  // ensuite, le départ vient en dernier. Une panne avant l'écriture laisse donc les accès tels quels.
  // Faux : l'accord a été révoqué entre-temps. L'écran d'une première connexion s'affiche, rien n'est approuvé.
  async function obtainReturn() {
-  if(details.back)return true;
+  if(details.back){
+   // Nouvel essai après une écriture en échec : l'agent a pu être révoqué dans l'app depuis, ne pas lui rendre l'accès.
+   const grants=(await rpc('agent_grants'))?.grants;
+   if(!Array.isArray(grants))throw malformed();
+   if(!grants.some(grant=>grant?.client_id===details.client.id))throw ended('Cet agent n’a plus accès à vos calendriers.');
+   return true;
+  }
   let answer;
   try{answer=await api(authorizationPath);}catch(e){throw e.kind==='authorization'?unchanged():e;}
   if(answer?.redirect_url){
@@ -245,8 +252,20 @@
   details=answer;
   // Écran suivant illisible : « Réessayer », et non l'ancien écran, dont les boutons ne vaudraient plus.
   try{await showConsent(true);}
-  catch(e){if(e.kind==='network'||e.kind==='unavailable'){unavailable(e.message,()=>loadConsent(true));return false;}throw e;}
+  catch(e){
+   if(['session','suspended','authorization'].includes(e.kind))throw e;
+   unavailable(e.kind?e.message:flow.GENERIC,()=>loadConsent(true));
+  }
   return false;
+ }
+ // Réponse perdue : les droits sont peut-être écrits. « Garder » et « rien ne sera modifié » ne seraient plus vrais.
+ async function saveRights(calendars) {
+  try{await rpc('agent_grant',{client_id:details.client.id,calendars});}
+  catch(e){
+   if(e.kind!=='network'&&e.kind!=='unavailable')throw e;
+   for(const id of ['keep','doubt'])if(q(id))q(id).hidden=true;
+   throw new Error('Vos accès sont peut-être déjà enregistrés. Choisissez de nouveau « Enregistrer ces accès » pour terminer.');
+  }
  }
  function leave(message) {redirect(details.back);q('consent').hidden=true;step(0);say(message);}
  for(const id of ['email-form','verify'])q(id).addEventListener('submit',e=>e.preventDefault());
@@ -267,9 +286,11 @@
   if(isExpired())throw new Error('Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent.');
   const calendars=Array.from(q('calendars').querySelectorAll('input:checked')).map(check=>({id:check.dataset.calendar,writable:check.closest('.calendar').querySelector('select')?.value==='write'}));
   if(!calendars.length)throw new Error(details.known?'Sélectionnez au moins un calendrier.':'Sélectionnez au moins un calendrier, ou refusez la demande.');
-  if(details.known&&!await obtainReturn())return;
+  if(details.known){
+   if(!await obtainReturn())return;
+   await saveRights(calendars);leave('Accès enregistrés. Retour vers votre agent…');return;
+  }
   await rpc('agent_grant',{client_id:details.client.client_id||details.client.id,calendars});
-  if(details.known){leave('Accès enregistrés. Retour vers votre agent…');return;}
   const result=await api(authorizationPath+'/consent',{action:'approve'});redirect(result.redirect_url);
   say('Accès autorisé. Retour vers votre agent…');
  },consentError));

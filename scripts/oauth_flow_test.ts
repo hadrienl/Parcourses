@@ -230,6 +230,7 @@ async function runPage(
     consentBody?: unknown;
     // Lecture préalable (#237) : null, agent jamais autorisé. Un nombre : statut en erreur.
     review?: unknown[];
+    grants?: { client_id: string }[];
     rpcPlan?: Record<string, (number | "offline")[]>;
     calendars?: { id: string; name: string; role?: string }[];
   },
@@ -332,7 +333,16 @@ async function runPage(
     body: el("body"),
     getElementById: el,
     querySelectorAll: () =>
-      ["send", "check", "approve", "deny", "keep", "logout", "retry-button", "other-email"]
+      [
+        "send",
+        "check",
+        "approve",
+        "deny",
+        "keep",
+        "logout",
+        "retry-button",
+        "other-email",
+      ]
         .map(el),
     createElement: node,
     createTextNode: (t: string) => t,
@@ -427,6 +437,8 @@ async function runPage(
         ? { message: "JWT expired" }
         : call.p_action === "calendars_list"
         ? options.calendarsBody ?? { calendars: options.calendars ?? [] }
+        : call.p_action === "agent_grants"
+        ? { grants: options.grants ?? [{ client_id: "c1" }] }
         : {};
     }
     return Promise.resolve(new Response(JSON.stringify(body), { status }));
@@ -1506,7 +1518,10 @@ Deno.test("Compte suspendu : « Utiliser une autre adresse » repart de zéro, s
         assertEquals(els[id].textContent, "", id);
       }
       assertEquals(els.progress.hidden, false);
-      assertEquals(els["step-label"].textContent, "Étape 1 sur 3 : adresse e-mail");
+      assertEquals(
+        els["step-label"].textContent,
+        "Étape 1 sur 3 : adresse e-mail",
+      );
       assert(els.status.textContent.startsWith("Identifiez-vous"));
       assertEquals(focused.at(-1), "email");
       assertEquals(store.getItem(flow.SESSION_KEY), null);
@@ -1581,7 +1596,8 @@ Deno.test("HTML : écran « compte suspendu » avec contact et « Utiliser une a
 });
 
 // #237 : agent déjà autorisé qui se reconnecte (docs/design/237-calendriers-autorises.md).
-const UNCHANGED = "Vos accès n’ont pas changé. Relancez la connexion depuis votre agent.";
+const UNCHANGED =
+  "Cette page n’a rien modifié. Relancez la connexion depuis votre agent.";
 const RETURN = "https://chatgpt.com/connector_platform_oauth_redirect?code=z";
 const BACK = { redirect_url: RETURN };
 const known = (
@@ -1796,22 +1812,24 @@ for (const button of ["approve", "keep"]) {
       },
     );
     // Calendriers illisibles à cet instant : l'ancien écran et ses boutons ne restent pas.
-    await runPage(
-      {
-        calendars: CALENDARS,
-        review: [known(), null],
-        rpcPlan: { calendars_list: [200, 503, 200] },
-      },
-      async ({ els, rpcs }) => {
-        els[button].listeners.click();
-        await settle();
-        assertEquals([els.consent.hidden, els.retry.hidden], [true, false]);
-        els["retry-button"].listeners.click();
-        await settle();
-        assertEquals(els.client.textContent, "codex demande un accès");
-        assertEquals(grantsSent(rpcs).length, 0);
-      },
-    );
+    for (const failure of [503, 400]) {
+      await runPage(
+        {
+          calendars: CALENDARS,
+          review: [known(), null],
+          rpcPlan: { calendars_list: [200, failure, 200] },
+        },
+        async ({ els, rpcs }) => {
+          els[button].listeners.click();
+          await settle();
+          assertEquals([els.consent.hidden, els.retry.hidden], [true, false]);
+          els["retry-button"].listeners.click();
+          await settle();
+          assertEquals(els.client.textContent, "codex demande un accès");
+          assertEquals(grantsSent(rpcs).length, 0);
+        },
+      );
+    }
   });
 
   Deno.test(`Reconnexion : délai 127.0.0.1 dépassé, « ${button} » désactivé et sans effet`, async () => {
@@ -1847,6 +1865,17 @@ Deno.test("Reconnexion : écriture refusée ou perdue, sélection gardée, puis 
         assertEquals(els.consent.hidden, false);
         assertEquals(els["consent-error"].hidden, false);
         assertEquals(checkedIds(els), ["cal-famille", "cal-coloc"]);
+        // Refus : annulé en bloc. Réponse perdue : droits peut-être écrits, « Garder » ne serait plus vrai.
+        assertEquals([els.keep.hidden, els.doubt.hidden], [
+          failure !== 403,
+          failure !== 403,
+        ]);
+        assertEquals(
+          els["consent-error"].textContent.startsWith(
+            "Vos accès sont peut-être",
+          ),
+          failure !== 403,
+        );
         els.approve.listeners.click();
         await settle();
         assertEquals(grantsSent(rpcs).length, 2);
@@ -1855,6 +1884,30 @@ Deno.test("Reconnexion : écriture refusée ou perdue, sélection gardée, puis 
       },
     );
   }
+});
+
+Deno.test("Reconnexion : agent révoqué entre deux essais, l’accès n’est pas recréé", async () => {
+  await runPage(
+    {
+      calendars: CALENDARS,
+      review: [known()],
+      detailsBody: BACK,
+      rpcPlan: { agent_grant: [403, 200] },
+      grants: [{ client_id: "autre" }],
+    },
+    async ({ els, rpcs, assigned }) => {
+      els.approve.listeners.click();
+      await settle();
+      els.approve.listeners.click();
+      await settle();
+      assertEquals(grantsSent(rpcs).length, 1);
+      assertEquals(assigned, []);
+      assertEquals(
+        els["refused-text"].textContent,
+        "Cet agent n’a plus accès à vos calendriers. Relancez la connexion depuis votre agent.",
+      );
+    },
+  );
 });
 
 Deno.test("Reconnexion : retour non pris en charge, aucun droit écrit", async () => {
