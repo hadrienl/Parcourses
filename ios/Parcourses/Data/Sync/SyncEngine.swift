@@ -556,7 +556,11 @@ actor SyncEngine {
       // Rien d'inséré : la ligne existait déjà (réponse d'une insertion précédente perdue, article d'avant la
       // migration) ou elle est enterrée. Les champs de l'entrée partent en mise à jour, sinon une coche faite entre-temps
       // n'arriverait jamais ; 0 ligne se tranche ensuite par la pierre tombale.
-      let columns = SyncDecisions.mergeChangedFields(pending: nil, new: changed)
+      // Un rayon jamais choisi ici (#186) n'est pas envoyé : un autre membre a pu en choisir un depuis. Si le mot a
+      // changé, le serveur efface lui-même l'ancien choix.
+      let choice = [ListItemFields.chosenCategoryAt, ListItemFields.chosenCategorySlug]
+      let silent = row.chosenCategorySlug == nil ? choice : []
+      let columns = SyncDecisions.mergeChangedFields(pending: nil, new: changed).filter { !silent.contains($0) }
       guard !columns.isEmpty else { return .sent }
       let touched = try await gateway.updateItem(id: row.id, fields: ListItemFields(values: row, columns: columns))
       if !touched { return .untouched(listId: row.listId) }

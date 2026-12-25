@@ -69,7 +69,8 @@ private func serverItem(_ id: UUID, listId: UUID, label: String, checkedAt: Date
     let insert = try #require(calls.firstIndex(of: "insertItem"))
     let update = try #require(calls.firstIndex(of: "updateItem"))
     #expect(insert < update)
-    #expect(await harness.gateway.patches.last?.columns.contains(ListItemFields.checkedAt) == true)
+    // Sans rayon choisi ici, celui qu'un autre membre a pu choisir n'est pas effacé (#186).
+    #expect(await harness.gateway.patches.last?.columns == ListItemFields.legacy)
     #expect(await harness.gateway.savedItems.last?.checkedAt == checkedAt)
     #expect(try harness.entries().isEmpty)
     #expect(try freshItem(harness, item.id)?.isOnServer == true)
