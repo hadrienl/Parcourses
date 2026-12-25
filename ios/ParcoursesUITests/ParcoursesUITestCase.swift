@@ -266,6 +266,45 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     return tap < screen.maxY - 34
   }
 
+  /// Remonte une feuille plein écran jusqu'en haut de sa liste. Donné depuis le haut, un glissé vers le bas déplace la
+  /// feuille et la ferme, même court (100 pt, iPhone 11, iOS 27.2) ; `swipeDown` le faisait quand une position était mal
+  /// lue (#332). Chaque glissé part donc d'une liste qu'on vient de descendre un peu, et le haut est atteint quand elle
+  /// avance moins que le doigt.
+  @MainActor
+  func returnToTop(
+    of sheet: XCUIElement, showing element: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let distance: CGFloat = 300
+    for _ in 0..<15 where sheet.exists {
+      // Élément absent : la liste ne l'a pas encore créé, il est bien plus haut.
+      var start = element.exists ? element.frame.minY : nil
+      if let before = start {
+        heldDrag(sheet, by: -80)
+        guard element.exists else { continue }
+        let lowered = element.frame.minY
+        // Liste immobile : déjà tout en bas si l'élément est passé au-dessus de la feuille. Sinon le glissé est perdu, et
+        // la liste est peut-être tout en haut : rien n'est tiré vers le bas.
+        guard lowered < before - 20 || lowered < sheet.frame.minY else { continue }
+        start = lowered
+      }
+      heldDrag(sheet, by: distance)
+      guard let start, sheet.exists, element.exists else { continue }
+      let moved = element.frame.minY - start
+      NSLog("%@", "HAUT-DE-FEUILLE de \(start), avancée de \(moved), feuille \(sheet.frame)")
+      if moved > 0, moved < distance - 30 { return }
+    }
+    XCTFail(sheet.exists ? "haut de la feuille non atteint" : "feuille fermée en remontant", file: file, line: line)
+  }
+
+  /// Glissé vertical, vers le bas si `distance` est positive ; doigt tenu à l'arrivée, sans élan.
+  @MainActor
+  func heldDrag(_ sheet: XCUIElement, by distance: CGFloat) {
+    let from = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+    from.press(
+      forDuration: 0, thenDragTo: from.withOffset(CGVector(dx: 0, dy: distance)), withVelocity: .slow,
+      thenHoldForDuration: 0.3)
+  }
+
   /// 0 : la cible est dégagée entre la navigation et les contrôles flottants (saisie, création, courses, onglets).
   /// Les cartes de plat et les cibles trop hautes sont visées au centre. Les autres doivent tenir en entier.
   /// 1 : à faire monter ; -1 : à faire descendre.

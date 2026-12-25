@@ -503,7 +503,7 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
       waitForExpectations(timeout: 15)
       capture(app, "minuteur-ouvre-son-etape")
       // La même recette, laissée sur une autre étape.
-      for _ in 0..<6 where !(header.exists && header.isHittable) { sheet.swipeDown(velocity: .slow) }
+      returnToTop(of: sheet, showing: header)
       XCTAssertFalse(step.exists && step.isHittable)
       touchAlert()
       expectation(for: NSPredicate(format: "exists == true AND isHittable == true"), evaluatedWith: step)

@@ -1107,24 +1107,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // Puce « 2 parts » (un seul élément) : son cadre, pas `isHittable`, que XCUI ne sait pas calculer pour elle en AX5
     // (« Failed to determine hittability »).
     let top = sheet.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "2 parts")).firstMatch
-    // Le titre aussi, à la taille par défaut : resté sous la barre, son contraste était mesuré sur des pixels mélangés
-    // (iOS 27.2, en local). En AX5, titre et puces ne tiennent pas toujours ensemble.
-    let title = sheet.staticTexts["Spaghetti bolognaise"].firstMatch
-    let bar = app.navigationBars["Spaghetti bolognaise"]
-    let shown = {
-      top.exists && top.frame.minY >= bar.frame.maxY && top.frame.maxY <= app.windows.firstMatch.frame.maxY
-        && (arguments == Self.ax5 || (title.exists && title.frame.minY >= bar.frame.maxY))
-    }
-    for _ in 0..<6 where sheet.exists && !shown() { sheet.swipeDown(velocity: .slow) }
-    // En AX5, l'arrêt dépend de l'élan : une puce restée à cheval sur la barre est mesurée sur sa moitié visible
-    // (« À table en 35 min », iOS 27.2, en local). Un glissé de la hauteur cachée la dégage.
-    let cut = sheet.staticTexts.allElementsBoundByIndex.map(\.frame)
-      .filter { $0.minY < bar.frame.maxY && $0.maxY > bar.frame.maxY }.map(\.minY).min()
-    if let cut {
-      let from = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
-      let to = from.withOffset(CGVector(dx: 0, dy: bar.frame.maxY - cut + 24))
-      from.press(forDuration: 0, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
-    }
+    // Tout en haut : à mi-chemin, un texte à cheval sur la barre est mesuré sur des pixels mélangés.
+    returnToTop(of: sheet, showing: top)
     // Un geste de trop vers le bas ferme la feuille : l'audit passerait alors sur l'écran Menus.
     XCTAssertTrue(sheet.exists, "feuille de recette fermée avant l'audit")
     audit(app, "recette\(suffix)", modal: true)
