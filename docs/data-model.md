@@ -214,6 +214,10 @@ nocturne. Un choix effacé laisse le dernier vote. Un produit déjà publié gar
 Le trigger `list_items_clamp_chosen_category_at` ramène à l'heure du serveur une heure de choix située dans le futur
 (horloge d'appareil en avance), sans erreur.
 
+Le trigger `list_items_clear_renamed_choice` efface le choix quand le mot change (libellé et `product_id` envoyés
+ensemble) sans que le choix change : c'est une ancienne app, et l'ancien rayon ne vaut pas pour le nouveau mot. Le même mot
+écrit autrement garde son choix. Une nouvelle app envoie toujours le choix du nouveau mot, même vide.
+
 Fusionner deux catégories (`on delete set null` viderait les choix) : déplacer d'abord
 `list_items.chosen_category_slug` et `catalog.product_claims.category_id` vers la catégorie gardée.
 

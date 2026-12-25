@@ -1,7 +1,7 @@
 -- Rayon choisi à la main (#186) : colonnes et droits, vote de l'appelant, « Autres » en abstention à la publication.
 begin;
 \ir 00_helpers.psql
-select plan(45);
+select plan(53);
 
 select tests.create_user('alice186@test.local') as alice \gset
 select tests.create_user('bob186@test.local') as bob \gset
@@ -168,6 +168,43 @@ select * from public.resolve_products('[{"name": "Terreau", "category_slug": "ho
 select tests.clear_authentication();
 select catalog.publish_matured();
 select ok(not tests.c186_published('terreau'), 'seul vote utile d''un compte récent : privé');
+
+-- Ancienne app qui renomme un article rangé : elle n'envoie pas le choix. Même mot : il reste. Autre mot : il est effacé,
+-- et le vote pour le nouveau mot est le rayon affiché chez elle.
+select tests.authenticate_as(:'alice');
+insert into public.list_items (id, list_id, label, chosen_category_slug, chosen_category_at) values
+  ('00000000-0000-0000-0000-0000000186b1', '00000000-0000-0000-0000-0000000186a0', 'Rince-bouteille', 'household', '2026-12-20T10:00:00Z');
+update public.list_items set label = 'Rince-bouteilles' where id = '00000000-0000-0000-0000-0000000186b1';
+select results_eq($$ select chosen_category_slug, chosen_category_at from public.list_items where id = '00000000-0000-0000-0000-0000000186b1' $$,
+                  $$ values ('household', '2026-12-20T10:00:00Z'::timestamptz) $$, 'ancienne app, même mot : choix gardé');
+update public.list_items set label = 'Tomme basque', product_id = null where id = '00000000-0000-0000-0000-0000000186b1';
+select results_eq($$ select chosen_category_slug, chosen_category_at from public.list_items where id = '00000000-0000-0000-0000-0000000186b1' $$,
+                  $$ values (null::text, null::timestamptz) $$, 'ancienne app, autre mot : choix effacé');
+select id as tomme from public.resolve_products('[{"name": "Tomme basque", "category_slug": "cheese"}]') \gset
+update public.list_items set product_id = :'tomme' where id = '00000000-0000-0000-0000-0000000186b1';
+select is(tests.c186_vote('tomme basque', :'alice'), 'cheese', 'ancienne app : le vote est le rayon affiché, pas l''ancien choix');
+
+-- Ancienne app en ligne : le produit du nouveau mot, résolu avant l'envoi, part avec le libellé.
+update public.list_items set chosen_category_slug = 'baby', chosen_category_at = '2026-12-20T10:00:00Z' where id = '00000000-0000-0000-0000-0000000186b1';
+select id as raclette from public.resolve_products('[{"name": "Raclette fumée", "category_slug": "cheese"}]') \gset
+update public.list_items set label = 'Raclette fumée', product_id = :'raclette' where id = '00000000-0000-0000-0000-0000000186b1';
+select is((select chosen_category_slug from public.list_items where id = '00000000-0000-0000-0000-0000000186b1'), null, 'ancienne app, autre mot déjà résolu : choix effacé');
+select is(tests.c186_vote('raclette fumee', :'alice'), 'cheese', 'et son vote ne prend pas l''ancien choix');
+
+-- Même mot au pluriel et produit résolu, envoyés ensemble par une nouvelle app : le choix reste.
+update public.list_items set chosen_category_slug = 'baby', chosen_category_at = '2026-12-20T10:00:00Z', product_id = null where id = '00000000-0000-0000-0000-0000000186b1';
+update public.list_items set label = 'Raclettes fumées', product_id = :'raclette' where id = '00000000-0000-0000-0000-0000000186b1';
+select is((select chosen_category_slug from public.list_items where id = '00000000-0000-0000-0000-0000000186b1'), 'baby', 'même mot et produit ensemble : choix gardé');
+
+-- Nouvelle app : le choix envoyé avec le libellé vaut pour le nouveau mot, même rayon compris ; vidé, il part.
+update public.list_items set chosen_category_slug = 'baby', chosen_category_at = '2026-12-20T10:00:00Z' where id = '00000000-0000-0000-0000-0000000186b1';
+update public.list_items set label = 'Nigelle', product_id = null, chosen_category_slug = 'baby', chosen_category_at = '2026-12-21T10:00:00Z'
+where id = '00000000-0000-0000-0000-0000000186b1';
+select results_eq($$ select chosen_category_slug, chosen_category_at from public.list_items where id = '00000000-0000-0000-0000-0000000186b1' $$,
+                  $$ values ('baby', '2026-12-21T10:00:00Z'::timestamptz) $$, 'nouvelle app, autre mot et même rayon choisi : gardé');
+update public.list_items set label = 'Terreau', chosen_category_slug = null, chosen_category_at = null where id = '00000000-0000-0000-0000-0000000186b1';
+select results_eq($$ select chosen_category_slug, chosen_category_at from public.list_items where id = '00000000-0000-0000-0000-0000000186b1' $$,
+                  $$ values (null::text, null::timestamptz) $$, 'nouvelle app, autre mot sans choix : vidé');
 
 -- Produit posé par un autre membre que l'auteur du choix : c'est le membre qui vote.
 select tests.authenticate_as(:'bob');

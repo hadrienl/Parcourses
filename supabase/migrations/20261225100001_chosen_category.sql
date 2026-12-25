@@ -38,6 +38,42 @@ create trigger list_items_clamp_chosen_category_at
   when (new.chosen_category_at > now())
   execute function catalog.clamp_chosen_category_at();
 
+-- Une ancienne app qui renomme un article déjà rangé ignore le choix : il vaudrait pour le nouveau mot, sur les
+-- nouvelles apps et dans le vote. Il est donc effacé quand le mot change et que le choix ne change pas dans la même
+-- écriture. Toutes les apps envoient product_id (nul, ou déjà résolu) avec le libellé quand le mot change, et le libellé
+-- seul pour le même mot : « update of product_id » ne regarde que les colonnes envoyées, quelle que soit leur valeur.
+-- Une nouvelle app envoie toujours le choix du nouveau mot, même vide.
+-- La comparaison des mots protège un cas rare : même mot renommé et produit résolu, envoyés ensemble. Elle ignore s et x
+-- de fin de mot, que public.normalize_label garde.
+create or replace function catalog.clear_renamed_choice()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if regexp_replace(public.normalize_label(new.label), '[sx]\M', '', 'g')
+    is distinct from regexp_replace(public.normalize_label(old.label), '[sx]\M', '', 'g')
+  then
+    new.chosen_category_slug := null;
+    new.chosen_category_at := null;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function catalog.clear_renamed_choice() from public, anon, authenticated;
+
+drop trigger if exists list_items_clear_renamed_choice on public.list_items;
+create trigger list_items_clear_renamed_choice
+  before update of product_id on public.list_items
+  for each row
+  when (
+    old.chosen_category_slug is not null
+    and new.label is distinct from old.label
+    and new.chosen_category_slug is not distinct from old.chosen_category_slug
+    and new.chosen_category_at is not distinct from old.chosen_category_at
+  )
+  execute function catalog.clear_renamed_choice();
+
 -- Mêmes colonnes ouvertes que label ou quantity ; la RLS de list_items limite l'écriture au propriétaire et aux
 -- éditeurs de la liste. Le select, accordé sur la table, couvre déjà les nouvelles colonnes.
 grant insert (chosen_category_slug, chosen_category_at) on public.list_items to authenticated;
@@ -45,8 +81,7 @@ grant update (chosen_category_slug, chosen_category_at) on public.list_items to 
 
 -- Le choix devient le vote de l'appelant, qu'il l'ait fait ou qu'il pose le produit d'un article déjà rangé : sa
 -- revendication sur le produit de l'article, et elle seule, prend le rayon choisi. La première catégorie envoyée à
--- resolve_products, souvent « other », n'est donc plus
--- définitive. Sans effet sans session, sans produit ou sans choix, si le compte n'a pas revendiqué le produit, ou si
+-- resolve_products, souvent « other », n'est donc plus définitive. Sans effet sans session, sans produit ou sans choix, si le compte n'a pas revendiqué le produit, ou si
 -- le produit est publié (ses revendications sont supprimées). Rien n'est renvoyé au client ni compté dans les
 -- quotas : aucun oracle sur le catalogue. La publication qu'un vote rend possible attend le job nocturne
 -- (catalog.publish_matured) : écrire un article ne verrouille aucun produit.
