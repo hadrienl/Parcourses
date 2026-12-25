@@ -15,10 +15,10 @@
   <link rel="stylesheet" href="/landing.css">
   <link rel="stylesheet" href="/oauth/oauth.css?v=320-1">
   <script src="/oauth/config.js" defer></script>
-  <script src="/oauth/flow.js?v=158-1" defer></script>
+  <script src="/oauth/flow.js?v=237-1" defer></script>
   <script src="/oauth/qrcode.js?v=2.0.4" defer></script>
   <script src="/oauth/pairing.js?v=335-1" defer></script>
-  <script src="/oauth/oauth.js?v=320-1" defer></script>
+  <script src="/oauth/oauth.js?v=237-1" defer></script>
 </head>
 <body class="oauth">
   <a class="skip" href="#contenu">Aller au contenu</a>
@@ -52,7 +52,7 @@
           <p id="pairing-hint"></p>
           <div id="pairing-qr" class="qr" hidden></div>
           <p><a id="pairing-open" class="btn primary" href="parcourses://oauth-pairing" hidden>Ouvrir dans Parcourses</a></p>
-          <p class="hint">Ou, dans l’app : Menus, « Agents autorisés », « Approuver une connexion », puis saisissez ce code.</p>
+          <p class="hint">Ou, dans l’app : Compte, « Connexion agents », « Approuver une connexion », puis saisissez ce code.</p>
           <p id="pairing-code" class="pairing-code"></p>
           <p><button id="pairing-copy" class="btn secondary" type="button">Copier le code</button></p>
           <p><button id="pairing-email" class="btn link" type="button">Utiliser un code e-mail</button></p>
@@ -100,14 +100,17 @@
           <div class="actions">
             <button id="approve" class="btn primary" type="button" aria-describedby="favorites-note">Autoriser les calendriers sélectionnés</button>
             <button id="deny" class="btn secondary" type="button">Refuser</button>
+            <!-- #237 : agent déjà autorisé, à la place de « Refuser ». -->
+            <button id="keep" class="btn secondary" type="button" hidden>Garder les accès actuels</button>
           </div>
+          <p id="doubt" class="hint" hidden>Vous n’avez pas lancé cette connexion ? Fermez cette page : rien ne sera modifié.</p>
           <p id="scopes" class="hint"></p>
 
           <div class="account">
             <p id="account"></p>
             <button id="logout" class="btn link" type="button">Changer de compte</button>
           </div>
-          <p class="hint">Vous pourrez révoquer cet accès depuis « Agents autorisés » dans les menus de l’app.</p>
+          <p class="hint">Vous pourrez révoquer cet accès dans l’app : Compte, « Connexion agents ».</p>
         </section>
 
         <!-- Le texte vient de flow.js (une seule source) ; le focus va au titre. -->
