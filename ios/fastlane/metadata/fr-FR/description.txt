@@ -3,6 +3,18 @@ Parcourses range votre liste de courses dans l'ordre où vous croisez les rayons
 Vous écrivez, Parcourses range
 Tapez vos articles comme ils vous viennent, dans n'importe quel ordre. Le rayon de chacun est deviné dès l'ajout, fautes de frappe comprises : « yahourt » rejoint la crèmerie, « mozarella » les fromages.
 
+Vos menus de la semaine remplissent la liste
+Tenez un calendrier de menus, partagé avec votre foyer si vous le voulez. Touchez « Faire les courses » : les ingrédients de vos plats s'additionnent selon le nombre de parts, et la liste arrive rangée par rayon.
+
+Votre assistant prépare les menus
+Parcourses n'embarque aucune intelligence artificielle. C'est l'assistant que vous utilisez déjà, Claude ou ChatGPT (offres Business, Enterprise ou Edu), qui trouve les recettes et les pose au calendrier. Vous approuvez la connexion dans l'app, vous choisissez les calendriers qu'il peut lire ou modifier, et vous lui retirez l'accès quand vous voulez.
+
+En cuisine, une étape après l'autre
+Chaque recette donne ses temps et ses quantités pour le bon nombre de parts. Cochez les ingrédients, puis les étapes. Les minuteurs démarrent avec l'étape et vous préviennent à la fin, avec la sonnerie de votre choix ; un widget les affiche sur l'écran d'accueil. Un plat à lancer la veille vous est rappelé. C'était bon ? Gardez la recette dans vos favoris.
+
+Dictez votre liste
+Touchez le micro et énumérez : « du lait, trois yaourts et du pain ». Parcourses sépare les articles et reconnaît les quantités ; vous relisez avant d'ajouter. La reconnaissance se fait sur l'iPhone. À partir d'iOS 26.
+
 Au magasin, cochez au fil des rayons
 Parcourses propose le magasin où vous êtes. La liste prend l'ordre de ses rayons, et chaque article coché vous mène au suivant. Sur l'écran verrouillé, une activité en direct affiche le prochain article et ce qu'il reste à prendre, et vous laisse cocher sans déverrouiller l'iPhone.
 
@@ -16,7 +28,7 @@ Même sans réseau
 Entre les surgelés et les packs d'eau, le réseau disparaît souvent. La liste et l'ordre des rayons sont déjà sur votre iPhone, et vos coches partent dès que le réseau revient.
 
 Sans compte, sans publicité
-Parcourses s'utilise tout de suite, sans créer de compte. Une adresse e-mail n'est demandée que pour partager une liste ou la retrouver sur un autre appareil. L'app n'affiche aucune publicité, n'embarque aucun outil d'analyse. Votre position sert une seule fois, à trouver le magasin où vous êtes, puis elle est oubliée. Vous pouvez supprimer votre compte, avec vos listes et vos visites, depuis l'app, à tout moment.
+Parcourses s'utilise tout de suite, sans créer de compte. Une adresse e-mail n'est demandée que pour partager une liste, tenir des menus ou retrouver vos données sur un autre appareil. L'app n'affiche aucune publicité, n'embarque aucun outil d'analyse. Votre position sert une seule fois, à trouver le magasin où vous êtes, puis elle est oubliée. Vous pouvez supprimer votre compte, avec vos listes, vos menus et vos visites, depuis l'app, à tout moment.
 
 Partout en France
 Les supermarchés de toute la France, outre-mer compris, sont référencés grâce aux données d'OpenStreetMap. Si la localisation ne trouve pas le vôtre, cherchez-le par son nom ou son adresse. Dans un magasin où personne n'a encore fait ses courses, la liste suit un ordre courant, et votre passage aide à l'apprendre.

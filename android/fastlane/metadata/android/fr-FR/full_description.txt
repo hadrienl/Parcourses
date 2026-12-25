@@ -3,6 +3,18 @@ Parcourses range votre liste de courses dans l’ordre où vous croisez les rayo
 VOUS ÉCRIVEZ, PARCOURSES RANGE
 Tapez vos articles comme ils vous viennent. Le rayon de chaque article est deviné dès l’ajout, faute de frappe comprise : « nesqick » rejoint le petit-déjeuner.
 
+VOS MENUS DE LA SEMAINE REMPLISSENT LA LISTE
+Tenez un calendrier de menus, partagé avec votre foyer si vous le voulez. Touchez « Faire les courses » : les ingrédients de vos plats s’additionnent selon le nombre de parts, et la liste arrive rangée par rayon.
+
+VOTRE ASSISTANT PRÉPARE LES MENUS
+Parcourses n’embarque aucune intelligence artificielle. C’est l’assistant que vous utilisez déjà, Claude ou ChatGPT (offres Business, Enterprise ou Edu), qui trouve les recettes et les pose au calendrier. Vous approuvez la connexion dans l’app, vous choisissez les calendriers qu’il peut lire ou modifier, et vous lui retirez l’accès quand vous voulez.
+
+EN CUISINE, UNE ÉTAPE APRÈS L’AUTRE
+Chaque recette donne ses temps et ses quantités pour le bon nombre de parts. Cochez les ingrédients, puis les étapes. Les minuteurs démarrent avec l’étape et sonnent à la fin, avec la sonnerie de votre choix ; un widget les affiche sur l’écran d’accueil. Un plat à lancer la veille vous est rappelé. C’était bon ? Gardez la recette dans vos favoris.
+
+DICTEZ VOTRE LISTE
+Touchez le micro et énumérez : « du lait, trois yaourts et du pain ». Parcourses sépare les articles et reconnaît les quantités ; vous relisez avant d’ajouter. Le micro ne sert qu’à cela, et Parcourses n’enregistre aucun son.
+
 AU MAGASIN, COCHEZ AU FIL DES RAYONS
 Parcourses propose le magasin où vous êtes. Votre liste prend l’ordre de ses rayons, et chaque coche vous mène au prochain article.
 
@@ -22,7 +34,7 @@ PARTOUT EN FRANCE
 Les supermarchés de toute la France, outre-mer compris, sont référencés grâce aux données d’OpenStreetMap. Si la localisation ne trouve pas le vôtre, cherchez-le par son nom ou son adresse.
 
 VOS DONNÉES
-• Aucun compte à créer pour commencer. Votre adresse e-mail n’est demandée que si vous voulez partager une liste ou la retrouver sur un autre appareil.
+• Aucun compte à créer pour commencer. Votre adresse e-mail n’est demandée que si vous voulez partager une liste, tenir des menus ou retrouver vos données sur un autre appareil.
 • Ni publicité, ni outil d’analyse dans l’app.
 • Votre position sert uniquement à trouver le magasin où vous êtes : elle n’est jamais enregistrée.
 • Vous pouvez supprimer votre compte et toutes vos données depuis l’app, à tout moment.

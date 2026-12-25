@@ -76,7 +76,7 @@ pistes confondues. Un `versionCode` déjà envoyé, même jamais publié, ne se 
 | Propriété | Défaut |
 | --- | --- |
 | `-Pparcourses.versionCode=<entier>` | `1` |
-| `-Pparcourses.versionName=<texte>` | `0.1.0` |
+| `-Pparcourses.versionName=<texte>` | `0.2.0` |
 
 Le `versionCode` du dernier envoi se lit dans la Play Console, dans l'*Explorateur d'app bundles*.
 
@@ -96,7 +96,7 @@ Depuis `android/`, sous le jeton de build partagé (`scripts/build-lock.sh`) :
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 export ANDROID_HOME="$HOME/Library/Android/sdk"
 ../scripts/build-lock.sh release-android ./gradlew :app:bundleRelease \
-  -Pparcourses.versionCode=2 -Pparcourses.versionName=0.1.1
+  -Pparcourses.versionCode=4 -Pparcourses.versionName=0.2.0
 ```
 
 L'AAB est écrit dans `android/app/build/outputs/bundle/release/app-release.aab`.

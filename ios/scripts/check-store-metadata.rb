@@ -16,7 +16,8 @@ LIMITS = {
   "subtitle.txt" => 30,
   "keywords.txt" => 100,
   "promotional_text.txt" => 170,
-  "description.txt" => 4000
+  "description.txt" => 4000,
+  "release_notes.txt" => 4000
 }.freeze
 URLS = %w[support_url.txt marketing_url.txt privacy_url.txt].freeze
 PRIVACY_URL = "https://parcourses.hadrien.eu/confidentialite/"
