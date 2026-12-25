@@ -252,6 +252,21 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     for (sound, height) in heights { XCTAssertEqual(height, line, accuracy: 4, "\(sound) : \(heights)") }
   }
 
+  /// Une déconnexion restée en attente ne vide pas les données de départ du lancement suivant remis à zéro (#359).
+  @MainActor
+  func testAResetDropsAPendingSignOut() {
+    let app = launch("owner", settings: ["PARCOURSES_TEST_PURGE_FAILURES": "99"])
+    openUserConnection(app)
+    let confirm = app.alerts.buttons.matching(identifier: "confirmSignOut").firstMatch
+    reveal(app.buttons["signOut"], in: app, betweenBars: true)
+    tap(app.buttons["signOut"], until: confirm)
+    tap(confirm, until: app.alerts.buttons.matching(identifier: "retrySignOut").firstMatch)
+    app.terminate()
+    // Sans partage simulé : c'est la remise à zéro commune qui doit effacer l'attente. Le magasin semé doit rester.
+    let next = enterShopping(confidenceQ: nil, items: ["tomates"])
+    XCTAssertTrue(row(next, "tomates", "non coché", in: "shoppingList").waitForExistence(timeout: 15))
+  }
+
   // MARK: - Onglets pendant une opération de compte
 
   /// Un article ajouté pendant une déconnexion serait effacé sans avertissement : aucun onglet ne s'ouvre, puis tous
