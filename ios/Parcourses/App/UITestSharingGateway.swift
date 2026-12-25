@@ -233,6 +233,10 @@
           "redirect_host": "claude.ai", "scope": "email", "already_consented": false, "grants": [],
         ])
       case "decide":
+        // Décision enregistrée, réponse perdue (#340).
+        if ProcessInfo.processInfo.environment["PARCOURSES_TEST_PAIRING_ANSWER_LOST"] != nil {
+          throw RemoteError.network
+        }
         let state = request?["decision"] as? String == "deny" ? "denied" : "approved"
         return try JSONSerialization.data(withJSONObject: ["state": state, "client_id": "test-agent"])
       case "status":
