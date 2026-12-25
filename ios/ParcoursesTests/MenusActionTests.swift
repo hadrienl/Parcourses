@@ -105,6 +105,85 @@ struct MenusActionTests {
     #expect(!model.busy)
   }
 
+  nonisolated private static let home = "11111111-1111-4111-8111-111111111111"
+  nonisolated private static let holidays = "22222222-2222-4222-8222-222222222222"
+  nonisolated private static let twoCalendars = Data(
+    """
+    {"calendars":[{"id":"\(home)","name":"Foyer","role":"owner"},{"id":"\(holidays)","name":"Vacances","role":"owner"}],
+     "entries":[],"batches":[],"invitations":[]}
+    """.utf8)
+  nonisolated private static let members = Data(
+    #"{"members":[{"user_id":"alice","name":"Alice","role":"editor"}]}"#.utf8)
+
+  /// Deux calendriers, « Foyer » choisi ; `gateway` note le calendrier visé par chaque action.
+  private static func twoCalendarsModel(
+    _ handler: @escaping @Sendable (String) async throws -> Data
+  ) async throws -> (model: MenusModel, gateway: ScriptedSyncGateway) {
+    let gateway = ScriptedSyncGateway()
+    await gateway.setMenus { $0 == "snapshot" ? Self.twoCalendars : try await handler($0) }
+    let defaults = try #require(UserDefaults(suiteName: "MenusActionTests.\(UUID().uuidString)"))
+    let model = MenusModel(gateway: gateway, defaults: defaults)
+    await model.load()
+    #expect(model.selected == UUID(uuidString: home))
+    return (model, gateway)
+  }
+
+  /// Chargement lent du partage, autre calendrier choisi entre-temps : la réponse tardive est ignorée (#368).
+  @Test func aLateSharingAnswerForAnotherCalendarIsIgnored() async throws {
+    let (gate, open) = AsyncStream.makeStream(of: Void.self)
+    let (model, gateway) = try await Self.twoCalendarsModel { _ in
+      for await _ in gate {}
+      return Self.members
+    }
+    let asked = Task { await model.loadSharing() == nil }
+    while !model.busy { await Task.yield() }
+    model.selected = UUID(uuidString: Self.holidays)
+    open.finish()
+    #expect(await asked.value)
+    #expect(model.selected == UUID(uuidString: Self.holidays))
+    #expect(await gateway.menusTargets == ["sharing \(Self.home)"])
+  }
+
+  /// Feuille ouverte, puis sélection changée : « Inviter » et « Retirer l'accès » visent toujours le calendrier de la
+  /// feuille, et l'écran garde le sien (#368).
+  @Test func anOpenSharingSheetKeepsItsCalendar() async throws {
+    let (model, gateway) = try await Self.twoCalendarsModel { action in
+      action == "sharing" ? Self.members : Data(#"{"calendar_id":"\#(Self.home)","ok":true,"sent":true}"#.utf8)
+    }
+    let shared = try #require(await model.loadSharing())
+    #expect(shared.calendarId == UUID(uuidString: Self.home))
+    #expect(shared.members.map { $0["id"] } == ["alice"])
+    model.selected = UUID(uuidString: Self.holidays)
+    #expect(await model.perform("invite", ["email": "a@b.fr"], calendar: shared.calendarId) != nil)
+    #expect(await model.perform("member_remove", ["user_id": "alice"], calendar: shared.calendarId) != nil)
+    #expect(model.selected == UUID(uuidString: Self.holidays))
+    #expect(
+      await gateway.menusTargets == ["sharing \(Self.home)", "invite \(Self.home)", "member_remove \(Self.home)"])
+  }
+
+  /// Adresse saisie : gardée pour le même calendrier, vidée pour un autre, sans revenir ensuite (#368).
+  @Test func theTypedAddressStaysWithItsCalendar() throws {
+    let home = try #require(UUID(uuidString: Self.home))
+    let holidays = try #require(UUID(uuidString: Self.holidays))
+    var draft = MenuInvitationDraft()
+    draft.open(for: home)
+    draft.email = "a@b.fr"
+    draft.open(for: home)
+    #expect(draft.email == "a@b.fr")
+    draft.open(for: holidays)
+    #expect(draft.email.isEmpty)
+    draft.open(for: home)
+    #expect(draft.email.isEmpty)
+  }
+
+  /// Membres illisibles : la feuille s'ouvre sans ceux d'un calendrier vu avant (#368).
+  @Test func aFailedSharingReadShowsNoMembers() async throws {
+    let (model, _) = try await Self.twoCalendarsModel { _ in throw RemoteError.network }
+    let shared = try #require(await model.loadSharing())
+    #expect(shared.members.isEmpty)
+    #expect(model.error != nil)
+  }
+
   /// Relus toutes les 3 s : des menus inchangés ne signalent rien aux vues. Sinon le menu « … » ouvert est reconstruit
   /// et l'appui en cours sur une de ses lignes est perdu (#338).
   @Test func onlyAChangedSnapshotIsSignalled() async throws {

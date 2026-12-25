@@ -182,6 +182,25 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
   func favorite(_ id: UUID) -> MenuFavorite? { favorites.first { $0.id == id } }
 }
 
+/// Partage d'un calendrier : la feuille garde celui pour lequel elle a été demandée, même si la sélection change (#368).
+struct MenuSharing: Identifiable {
+  let calendarId: UUID
+  var members: [[String: String]]
+  var id: UUID { calendarId }
+}
+
+/// Adresse saisie dans « Partager » : gardée d'une ouverture à l'autre pour le même calendrier, vidée pour un autre,
+/// qu'elle ferait inviter au mauvais endroit (#368).
+struct MenuInvitationDraft {
+  var email = ""
+  private var calendarId: UUID?
+
+  mutating func open(for calendar: UUID) {
+    if calendarId != calendar { email = "" }
+    calendarId = calendar
+  }
+}
+
 @MainActor @Observable final class MenusModel {
   private(set) var hasSnapshot = false
   var snapshot = MenuSnapshot()
@@ -398,8 +417,28 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
     } catch { return nil }
   }
 
-  /// Une action demandée pendant une autre n'est pas envoyée, et le dit (#251).
-  @discardableResult func perform(_ action: String, _ arguments: [String: Any] = [:]) async -> [String: Any]? {
+  /// Partage du calendrier choisi, pour ouvrir sa feuille. `nil` si un autre calendrier a été choisi avant la réponse :
+  /// la feuille montrerait les membres d'un calendrier que l'écran n'affiche plus (#368).
+  func loadSharing() async -> MenuSharing? {
+    guard let asked = selected else { return nil }
+    let result = await perform("sharing", calendar: asked)
+    guard selected == asked else { return nil }
+    let rows = result?["members"] as? [[String: Any]] ?? []
+    return MenuSharing(
+      calendarId: asked,
+      members: rows.map {
+        [
+          "id": $0["user_id"] as? String ?? "", "name": $0["name"] as? String ?? "Membre",
+          "role": $0["role"] as? String ?? "",
+        ]
+      })
+  }
+
+  /// Une action demandée pendant une autre n'est pas envoyée, et le dit (#251). `calendar` : calendrier visé par une
+  /// feuille déjà ouverte ; sinon, celui qui est choisi à l'écran.
+  @discardableResult func perform(
+    _ action: String, _ arguments: [String: Any] = [:], calendar: UUID? = nil
+  ) async -> [String: Any]? {
     guard !busy else {
       error = Self.busyMessage
       return nil
@@ -407,7 +446,7 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
     guard gateway != nil else { return nil }
     error = nil
     do {
-      return try await request(action, arguments)
+      return try await request(action, arguments, calendar: calendar)
     } catch {
       self.error =
         error is ListNotReady
@@ -425,7 +464,8 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
   /// Envoie l'action, puis relit les menus. `confirmed` reçoit la réponse du serveur, avant cette relecture et après
   /// elle si elle échoue : l'écran ne garde pas un état que le serveur vient de changer.
   private func request(
-    _ action: String, _ arguments: [String: Any], confirmed: ([String: Any]?) -> Void = { _ in }
+    _ action: String, _ arguments: [String: Any], calendar: UUID? = nil,
+    confirmed: ([String: Any]?) -> Void = { _ in }
   ) async throws -> [String: Any]? {
     guard !busy, let gateway else { throw RemoteError.unexpected }
     busy = true
@@ -437,7 +477,7 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
       if error == Self.busyMessage { error = nil }
     }
     var args = arguments
-    if let selected { args["calendar_id"] = selected.uuidString }
+    if let target = calendar ?? selected { args["calendar_id"] = target.uuidString }
     let marker = purgeMarker()
     let user = try await gateway.currentAccountId()
     guard !wasPurged(since: marker) else { throw RemoteError.accountChanged }
@@ -453,7 +493,8 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
     // Compte quitté pendant l'opération : sa réponse ne touche plus à l'appareil.
     guard !wasPurged(since: marker) else { throw RemoteError.accountChanged }
     let result = try JSONSerialization.jsonObject(with: response) as? [String: Any]
-    if let id = result?["calendar_id"] as? String { selected = UUID(uuidString: id) }
+    // Le serveur renvoie le calendrier visé : pour une feuille liée au sien, l'écran garde son choix (#368).
+    if calendar == nil, let id = result?["calendar_id"] as? String { selected = UUID(uuidString: id) }
     if action == "shopping_generate" {
       // L'intention est gardée tant que la liste n'est pas sur l'appareil : un nouvel essai rend la même liste.
       guard let value = result?["list_id"] as? String, let id = UUID(uuidString: value), await prepareList(id) else {

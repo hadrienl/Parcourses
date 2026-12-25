@@ -52,6 +52,8 @@
     /// `reread` après la première.
     static let slowMenusVariable = "PARCOURSES_TEST_SLOW_MENUS"
     private var snapshotsServed = 0
+    /// Premier partage lent de `two-calendars` déjà demandé (#368).
+    private var slowSharingServed = false
     /// Spaghetti bolognaise en favori (#235) : la copie, tant que le cœur reste plein. `PARCOURSES_TEST_FAVORITES`
     /// la pose d'emblée (audit de la grille des favoris).
     private var favoriteRecipe: [String: Any]? =
@@ -87,7 +89,8 @@
           defaults.removeObject(forKey: key)
         }
       }
-      if ["fresh", "empty", "timers", "timers-short"].contains(ProcessInfo.processInfo.environment[menusVariable]) {
+      let cleared = ["fresh", "empty", "timers", "timers-short", "two-calendars"]
+      if cleared.contains(ProcessInfo.processInfo.environment[menusVariable] ?? "") {
         let defaults = UserDefaults.standard
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.") {
           defaults.removeObject(forKey: key)
@@ -194,6 +197,9 @@
     /// menus et les coches gardés sur l'appareil ; `keep` les garde (relance) ; `empty` : aucun calendrier.
     static let menusVariable = "PARCOURSES_TEST_MENUS"
     static let menusCalendarId = UUID(uuidString: "66666666-6666-4666-8666-666666666666") ?? UUID()
+    /// `two-calendars` (#368) : second calendrier, dont le partage répond aussitôt ; celui du premier prend 30 s
+    /// la première fois, le temps de changer de calendrier sur une CI lente.
+    static let secondCalendarId = UUID(uuidString: "66666666-6666-4666-8666-666666666667") ?? UUID()
     static let menusEntryId = UUID(uuidString: "77777777-7777-4777-8777-777777777777") ?? UUID()
     static let menusTomorrowEntryId = UUID(uuidString: "77777777-7777-4777-8777-777777777778") ?? UUID()
 
@@ -321,6 +327,23 @@
       }
       if variant != nil, let answer = try menusSharing(action) { return answer }
       if variant == "generate-error", action == "shopping_generate" { throw RemoteError.network }
+      if variant == "two-calendars", action == "sharing" || action == "member_remove" {
+        let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
+        let isSecond = args?["calendar_id"] as? String == Self.secondCalendarId.uuidString
+        if action == "member_remove" {
+          guard isSecond, args?["user_id"] as? String == "bob" else { throw RemoteError.unexpected }
+          return try JSONSerialization.data(withJSONObject: ["calendar_id": Self.secondCalendarId.uuidString])
+        }
+        if !isSecond, !slowSharingServed {
+          slowSharingServed = true
+          try await Task.sleep(for: .seconds(30))
+        }
+        let member =
+          isSecond
+          ? ["user_id": "bob", "name": "Bob", "role": "viewer"]
+          : ["user_id": "alice", "name": "Alice", "role": "editor"]
+        return try JSONSerialization.data(withJSONObject: ["members": [member]])
+      }
       guard variant != nil, action == "snapshot" else {
         throw RemoteError.unexpected
       }
@@ -386,6 +409,12 @@
           ]
         } ?? [],
       ]
+      if variant == "two-calendars" {
+        snapshot["calendars"] = [
+          ["id": Self.menusCalendarId.uuidString, "name": "Menus du foyer", "role": "owner"],
+          ["id": Self.secondCalendarId.uuidString, "name": "Vacances", "role": "owner"],
+        ]
+      }
       if variant == "illustrated", var entries = snapshot["entries"] as? [[String: Any]] {
         entries[0]["recipe"] = [
           "name": "Spaghetti aux tomates cerises et au basilic", "prepTime": "PT5M", "cookTime": "PT20M",
