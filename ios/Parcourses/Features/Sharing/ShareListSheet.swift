@@ -13,6 +13,8 @@ struct ShareListSheet: View {
   @State private var removing: ListParticipant?
   @State private var revoking: PendingInvitation?
   @State private var confirmsLeave = false
+  /// Feuille « Signaler » ou « Bloquer » (#173).
+  @State private var moderation: ModerationRequest?
 
   init(model: ShareListModel, center: SharingCenter) {
     _model = State(initialValue: model)
@@ -91,6 +93,7 @@ struct ShareListSheet: View {
     } message: {
       Text(leaveMessage)
     }
+    .moderationAlert($moderation) { request, choice in Task { await model.moderate(request, choice) } }
   }
 
   private var leaveMessage: String {
@@ -186,6 +189,7 @@ struct ShareListSheet: View {
     .prominentButton()
     .disabled(!model.canSend)
     .accessibilityIdentifier("sendInvitation")
+    RulesNotice()
     Label("La personne invitée verra votre prénom. Les adresses e-mail restent privées.", systemImage: "lock")
       .font(.footnote)
       .foregroundStyle(theme.inkMuted)
@@ -222,13 +226,14 @@ struct ShareListSheet: View {
     VStack(alignment: .leading, spacing: 0) {
       sectionTitle("Membres (\(model.members.count))")
       ForEach(model.members) { member in
-        memberRow(member, manageable: manageable && !member.isMe && member.role != .owner)
+        memberRow(
+          member, manageable: manageable && !member.isMe && member.role != .owner, moderatable: !member.isMe)
         DottedRule()
       }
     }
   }
 
-  @ViewBuilder private func memberRow(_ member: ListParticipant, manageable: Bool) -> some View {
+  @ViewBuilder private func memberRow(_ member: ListParticipant, manageable: Bool, moderatable: Bool) -> some View {
     let name = member.isMe ? "\(member.name) (vous)" : member.name
     let row = HStack(spacing: Space.s) {
       MemberAvatar(label: member.initial, size: 36, ring: false)
@@ -239,7 +244,7 @@ struct ShareListSheet: View {
       Spacer(minLength: Space.xs)
       if model.busy.contains(member.userId) {
         ProgressView()
-      } else if manageable {
+      } else if manageable || moderatable {
         Image(systemName: "ellipsis").foregroundStyle(theme.inkMuted).frame(width: 44, height: 44)
           .accessibilityHidden(true)
       }
@@ -261,16 +266,38 @@ struct ShareListSheet: View {
         Button("Retirer de la liste", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
           removing = member
         }
+        Section { moderationButtons(member) }
       } label: {
         row
       }
       .buttonStyle(.plain)
       .accessibilityLabel("\(member.name), \(SharingFormat.roleLabel(member.role).lowercased()). Gérer")
       .accessibilityIdentifier("member-\(member.name)")
+    } else if moderatable {
+      // Membre ou propriétaire vu par un membre (maquette #175) : « Signaler », « Bloquer ».
+      Menu {
+        moderationButtons(member)
+      } label: {
+        row
+      }
+      .buttonStyle(.plain)
+      .disabled(model.busy.contains(member.userId))
+      .accessibilityLabel("\(name), \(SharingFormat.roleLabel(member.role).lowercased())")
+      .accessibilityHint("Signaler ou bloquer")
+      .accessibilityIdentifier("member-\(member.name)")
     } else {
       row
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name), \(SharingFormat.roleLabel(member.role).lowercased())")
+    }
+  }
+
+  @ViewBuilder private func moderationButtons(_ member: ListParticipant) -> some View {
+    Button(ModerationTexts.reportMemberMenu(member.name), systemImage: "flag") {
+      moderation = model.reportRequest(for: member)
+    }
+    Button(ModerationTexts.blockMenu(member.name), systemImage: "hand.raised", role: .destructive) {
+      moderation = model.blockRequest(for: member)
     }
   }
 
@@ -294,6 +321,19 @@ struct ShareListSheet: View {
     .padding(.top, Space.l)
     .disabled(model.busy.contains { id in model.members.contains { $0.isMe && $0.userId == id } })
     .accessibilityIdentifier("leaveList")
+    // « Signaler la liste », à côté de « Quitter » (#173 §2).
+    if let request = model.listReportRequest {
+      Button {
+        moderation = request
+      } label: {
+        Label(ModerationTexts.reportListMenu, systemImage: "flag")
+          .foregroundStyle(theme.destructive)
+          .frame(maxWidth: .infinity)
+          .touchTarget()
+      }
+      .disabled(model.busy.contains(request.person?.userId ?? model.listId))
+      .accessibilityIdentifier("reportList")
+    }
   }
 
   // MARK: - Invitations en attente

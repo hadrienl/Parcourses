@@ -54,6 +54,8 @@ nonisolated struct ReceivedInvitation: Sendable, Equatable, Identifiable {
   let inviterName: String?
   let role: ListRole
   let expiresAt: Date
+  /// Expéditeur, pour « Bloquer » (#173) : colonne `inviter_id`, absente d'un serveur antérieur.
+  var inviterId: UUID?
 }
 
 /// Ce que montre la carte d'une invitation ouverte par son lien (`preview_invitation`).

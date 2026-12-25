@@ -7,9 +7,12 @@ nonisolated struct MenuCalendar: Codable, Identifiable, Equatable {
   let name: String
   let role: String
   let suggestedStart: String?
+  /// Propriétaire (#173). Absent d'un cache antérieur.
+  var ownerId: UUID? = nil
   enum CodingKeys: String, CodingKey {
     case id, name, role
     case suggestedStart = "suggested_start"
+    case ownerId = "owner_id"
   }
 }
 nonisolated struct MenuIngredient: Codable, Equatable {
@@ -134,6 +137,14 @@ nonisolated struct MenuInvitation: Codable, Identifiable, Equatable {
   let id: UUID
   let name: String
   let role: String
+  /// Expéditeur : le propriétaire du calendrier (#173). Absents d'un cache antérieur.
+  var ownerId: UUID? = nil
+  var ownerName: String? = nil
+  enum CodingKeys: String, CodingKey {
+    case id, name, role
+    case ownerId = "owner_id"
+    case ownerName = "owner_name"
+  }
 }
 nonisolated struct MenuSnapshot: Codable, Equatable {
   var calendars: [MenuCalendar] = []
@@ -178,6 +189,15 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
     favorites.removeAll { $0.id == id }
   }
 
+  /// Personne bloquée (#173) : ses calendriers, leurs plats et ses invitations quittent l'écran.
+  mutating func removeOwner(_ userId: UUID) {
+    let gone = Set(calendars.filter { $0.ownerId == userId }.map(\.id))
+    calendars.removeAll { gone.contains($0.id) }
+    entries.removeAll { gone.contains($0.calendarId) }
+    batches.removeAll { gone.contains($0.calendarId) }
+    invitations.removeAll { $0.ownerId == userId }
+  }
+
   /// Favori par son identifiant.
   func favorite(_ id: UUID) -> MenuFavorite? { favorites.first { $0.id == id } }
 }
@@ -217,6 +237,8 @@ struct MenuInvitationDraft {
   var stoppedTimers: [RecipeStoppedTimer] = []
   private let gateway: (any RemoteGateway)?
   private var account: UUID?
+  /// Prénoms des propriétaires (#173), par calendrier : l'instantané ne donne que leur compte.
+  private var ownerNames: [UUID: String] = [:]
   /// Compte dont l'instantané est affiché (cache compris).
   var accountId: UUID? { account }
   private let prepareList: @MainActor (UUID) async -> Bool
@@ -392,6 +414,7 @@ struct MenuInvitationDraft {
   private func loadCachedAccount(_ id: UUID) {
     guard account != id else { return }
     account = id
+    ownerNames = [:]
     stoppedTimers = []
     let cached = defaults.data(forKey: "menus.cache.\(id)")
       .flatMap { try? JSONDecoder().decode(MenuSnapshot.self, from: $0) }
@@ -428,7 +451,7 @@ struct MenuInvitationDraft {
       calendarId: asked,
       members: rows.map {
         [
-          "id": $0["user_id"] as? String ?? "", "name": $0["name"] as? String ?? "Membre",
+          "id": $0["user_id"] as? String ?? "", "name": $0["name"] as? String ?? ModerationRequest.Person.unnamedMember,
           "role": $0["role"] as? String ?? "",
         ]
       })
@@ -544,6 +567,77 @@ struct MenuInvitationDraft {
     if removed == nil { RecipeFavoriteReminders.cancel(entryId: entry.id) }
     AccessibilityNotification.Announcement(removed == nil ? "Ajoutée aux favoris" : "Retirée des favoris").post()
     return .done
+  }
+
+  // MARK: - Signaler et bloquer (#173)
+
+  /// Propriétaire du calendrier choisi, à bloquer ; `nil` si c'est moi, ou s'il n'est pas connu (cache antérieur).
+  var calendarOwner: ModerationRequest.Person? {
+    guard let calendar, calendar.role != "owner", let ownerId = calendar.ownerId, ownerId != account else { return nil }
+    return ModerationRequest.Person(
+      userId: ownerId, name: ownerNames[calendar.id] ?? ModerationRequest.Person.unnamedMember)
+  }
+
+  /// Lit le prénom du propriétaire du calendrier choisi. Sans réponse, le menu dit « Un autre membre ».
+  func loadCalendarOwner() async {
+    guard let gateway, calendarOwner != nil, let id = selected, ownerNames[id] == nil else { return }
+    let reader = account
+    guard let arguments = try? JSONSerialization.data(withJSONObject: ["calendar_id": id.uuidString]),
+      let data = try? await gateway.menusRequest(action: "sharing", arguments: arguments),
+      let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+      account == reader, let name = result["owner_name"] as? String
+    else { return }
+    ownerNames[id] = name
+  }
+
+  /// Réponse à afficher ; `targetLeft` : invitation, calendrier ou membre à retirer de l'écran.
+  struct ModerationReply: Equatable {
+    let message: String
+    var targetLeft = false
+  }
+
+  /// Signale ou bloque, puis relit les menus.
+  func moderate(_ request: ModerationRequest, _ choice: ModerationChoice, center: SharingCenter) async
+    -> ModerationReply
+  {
+    let left =
+      request.kind == .calendar ? snapshot.calendars.first { $0.id == request.targetId }?.name : nil
+    let reader = account
+    let outcome = await center.perform(request, choice: choice)
+    // Compte quitté entre-temps : l'instantané n'est plus celui de la demande.
+    let isSameAccount = account == reader
+    switch outcome {
+    case .failed(let message):
+      return ModerationReply(message: message)
+    case .done(blocked: false):
+      return ModerationReply(message: ModerationTexts.reported)
+    case .gone:
+      if isSameAccount, request.kind == .invitation {
+        forget { $0.invitations.removeAll { $0.id == request.targetId } }
+      }
+      await load()
+      return ModerationReply(message: ModerationTexts.goneError, targetLeft: true)
+    case .done(blocked: true):
+      if isSameAccount {
+        forget {
+          if let userId = request.person?.userId { $0.removeOwner(userId) }
+          if request.kind == .invitation { $0.invitations.removeAll { $0.id == request.targetId } }
+        }
+      }
+      await load()
+      let name = request.person?.name ?? ""
+      let message =
+        choice == .block
+        ? ModerationTexts.blocked(name, leftList: left) : ModerationTexts.reportedAndBlocked(name, leftList: left)
+      return ModerationReply(message: message, targetLeft: true)
+    }
+  }
+
+  /// Retire de l'écran et du cache, sans attendre la relecture.
+  private func forget(_ change: (inout MenuSnapshot) -> Void) {
+    change(&snapshot)
+    if !snapshot.calendars.contains(where: { $0.id == selected }) { selected = snapshot.calendars.first?.id }
+    cacheSnapshot()
   }
 
   /// Garde pour une relance hors connexion l'instantané corrigé sur l'appareil.

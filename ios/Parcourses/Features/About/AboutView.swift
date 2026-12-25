@@ -56,6 +56,28 @@ struct AboutView: View {
       } header: {
         Text("Confidentialité").foregroundStyle(Kitchen.inkMuted)
       }.kitchenRow()
+      // Contact publié et règles (#173, App Review 1.2), pour tous les comptes, même sans serveur.
+      Section {
+        paragraph(ModerationTexts.contactBody)
+          .accessibilityIdentifier("aboutContactBody")
+        if let url = ModerationLinks.contact {
+          Link(destination: url) {
+            Label(ModerationLinks.contactAddress, systemImage: "envelope").padding(.vertical, Space.xs).touchTarget()
+          }
+          .accessibilityLabel("Écrire à \(ModerationLinks.contactAddress)")
+          .accessibilityHint("Ouvre un nouvel e-mail")
+          .accessibilityIdentifier("aboutContactLink")
+        }
+        if let url = ModerationLinks.rules {
+          Link(destination: url) {
+            Text(ModerationTexts.rulesLink).padding(.vertical, Space.xs).touchTarget()
+          }
+          .accessibilityHint("Ouvre les règles d'utilisation dans le navigateur")
+          .accessibilityIdentifier("aboutRulesLink")
+        }
+      } header: {
+        Text(ModerationTexts.contactTitle).foregroundStyle(Kitchen.inkMuted)
+      }.kitchenRow()
       Section {
         LabeledContent("Version", value: Self.version).foregroundStyle(Kitchen.ink).padding(.vertical, Space.xs)
       }.kitchenRow()

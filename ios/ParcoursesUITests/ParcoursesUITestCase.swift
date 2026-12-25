@@ -253,6 +253,25 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     XCTAssertTrue(reached, "élément introuvable après défilement", file: file, line: line)
   }
 
+  /// Comme `reveal`, puis glissés courts tant qu'un bouton flottant (« Nouvelle liste ») recouvre le bas de
+  /// `element` : aux tailles d'accessibilité, le centre d'« Accepter » peut tomber sous ce bouton.
+  @MainActor
+  func reveal(
+    _ element: XCUIElement, above floating: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    reveal(element, in: app, file: file, line: line)
+    var drags = 0
+    while drags < 6, floating.exists, element.frame.maxY > floating.frame.minY - 8 {
+      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+      let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+      from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+      drags += 1
+    }
+    XCTAssertLessThanOrEqual(
+      element.frame.maxY, floating.frame.minY, "élément sous le bouton flottant", file: file, line: line)
+  }
+
   /// Atteignable par un appui de XCUI. « Hittable » ne suffit pas : un bouton qui dépasse du bas de l'écran l'est encore
   /// quand l'appui tombe sur la barre d'accueil du système, qui le garde. Sur iOS 18.6, « Refuser » (865,7 à 909,7 sur
   /// 896 pt) était touché à 887,7 et le refus ne partait pas (run 51667705348, #356).
