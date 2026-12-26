@@ -117,7 +117,7 @@ Ces écrans n'apparaissent en principe qu'une fois l'AAB reçu par Google.
 
   > La version 1.0.0 ajoute les menus de la semaine, les recettes à suivre étape par étape, les minuteurs et la dictée des articles.
   >
-  > Connexion : onglet Compte, « Connexion utilisateur », adresse puis code de démonstration ; aucun e-mail n'est envoyé. L'onglet Menus contient déjà des plats. Ouvrez un plat pour voir sa recette. Touchez « Cuisiner », puis cochez une étape avec une durée pour lancer un minuteur. Depuis les menus, et touchez « Faire les courses » pour créer une liste.
+  > Connexion : onglet Compte, « Connexion utilisateur », adresse puis code de démonstration ; aucun e-mail n'est envoyé. L'onglet Menus contient déjà des plats. Ouvrez un plat pour voir sa recette. Touchez « Cuisiner », puis cochez une étape avec une durée pour lancer un minuteur. Dans l'onglet Menus, touchez « Faire les courses » pour créer une liste.
   >
   > Contenu des utilisateurs (règle 1.2) : une invitation, un membre ou un calendrier partagé par une autre personne se signalent depuis leur menu « … », où l'on peut aussi bloquer la personne. Une liste partagée par une autre personne se signale par « Signaler la liste », en bas de sa feuille de partage. Pour essayer : l'invitation « Pique-nique » ou la liste « Apéro de samedi », toutes deux de Camille. Un mot proposé par le catalogue commun, anonyme, peut être signalé par un appui long. Les signalements sont examinés sous 24 heures. L'adresse de contact et les règles d'utilisation sont dans Compte, « À propos ».
   >
