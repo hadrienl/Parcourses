@@ -617,7 +617,8 @@ private struct MenusSharingSheet: View {
         Text("Lecteur").tag("viewer")
       }
       Text("L’invitation apparaîtra dans les menus de cette personne après connexion avec son compte e-mail.")
-      Button("Inviter") {
+      let canInvite = !model.busy && !moderating && invitation.email.contains("@")
+      Button {
         let address = invitation.email
         Task {
           let sent = await model.perform("invite", ["email": address, "role": role], calendar: opened.calendarId)
@@ -625,8 +626,11 @@ private struct MenusSharingSheet: View {
           invitation.sent(address, for: opened.calendarId)
           if isCurrent { invited() }
         }
+      } label: {
+        // Inactif, le gris du système était à 1,8:1 sur la ligne (audit de #374) : encre atténuée, lisible.
+        Text("Inviter").foregroundStyle(canInvite ? Kitchen.accent : Kitchen.inkMuted)
       }
-      .disabled(model.busy || moderating || !invitation.email.contains("@"))
+      .disabled(!canInvite)
       .accessibilityIdentifier("menusInvite")
       RulesNotice()
       ForEach(Array(members.enumerated()), id: \.offset) { _, member in

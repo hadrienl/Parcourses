@@ -51,8 +51,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     /// Lignes de la liste au premier plan que le haut du dock coupe.
     let linesCutByDock: Int
     let sheetIsShown: Bool
-    /// « Inviter » de « Partager les menus » inactif, faute d'adresse saisie (audits « menus-partage… »).
-    let menusInviteIsInactive: Bool
     /// Audit du panneau de l'article (#110, écrans « article » et « article-… ») avec sa feuille modale à l'écran.
     let itemSheetIsShown: Bool
     /// Alerte de la déconnexion au-delà du seuil à l'écran (#129, audits « deconnexion-aide… ») : l'écran Compte reste
@@ -100,9 +98,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       alertIsShown = modal && name.hasPrefix("deconnexion-aide") && app.alerts.firstMatch.exists
       itemSheetIsShown =
         modal && (name == "article" || name.hasPrefix("article-")) && app.buttons["saveItem"].exists
-      menusInviteIsInactive =
-        modal && name.hasPrefix("menus-partage") && app.buttons["menusInvite"].exists
-        && !app.buttons["menusInvite"].isEnabled
       launchedAtLargestSize = app.launchArguments.contains(ParcoursesAccessibilityUITests.ax5[1])
       let mediumSheetIsShown =
         (name.hasPrefix("articles-restants") && app.buttons["keepRemaining"].exists)
@@ -208,11 +203,6 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
     {
       return .known("1 bis bouton OK de feuille, iOS 27")
-    }
-    // 1 quater. « Inviter » inactif, grisé par le système (1,8:1, run 51867042323) : WCAG 1.4.3 exempte les commandes
-    //    inactives. Actif, il reste audité.
-    if issue.auditType == .contrast, screen.menusInviteIsInactive, issue.element?.identifier == "menusInvite" {
-      return .known("1 quater « Inviter » inactif")
     }
     // 1 ter. « Précédente » et « Étape faite » en verre (#318) : « Contrast failed » en clair comme en sombre, au gré de
     //    ce qui passe dessous (anneau de progression, coins autour de la capsule), alors que le libellé est à 12,5:1 en
@@ -1764,6 +1754,16 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   func testAuditMenusModeration() {
     auditMenusModeration(arguments: [], suffix: "")
+  }
+
+  @MainActor
+  func testAuditMenusModerationDark() {
+    auditMenusModeration(arguments: [], suffix: "-sombre", dark: true)
+  }
+
+  @MainActor
+  func testAuditMenusModerationAX5() {
+    auditMenusModeration(arguments: Self.ax5, suffix: "-ax5")
   }
 
   @MainActor
