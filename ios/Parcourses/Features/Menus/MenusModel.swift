@@ -231,6 +231,11 @@ struct MenuInvitationDraft {
     if calendarId != calendar { email = "" }
     calendarId = calendar
   }
+
+  /// Invitation envoyée : adresse vidée, sauf si une autre a été saisie ou un autre calendrier ouvert entre-temps (#375).
+  mutating func sent(_ address: String, for calendar: UUID) {
+    if calendarId == calendar, email == address { email = "" }
+  }
 }
 
 @MainActor @Observable final class MenusModel {

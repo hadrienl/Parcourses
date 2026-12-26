@@ -25,9 +25,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
 
   /// Boutons « OK » des feuilles, en `.confirmationAction`, et « Fermer » de la recette (#184), en
   /// `.cancellationAction`, même capsule de verre (exception 1 bis). « Fermer » de l'approbation d'un agent : son texte est
-  /// à 19,9:1 en clair et 8,6:1 en sombre sur les captures de l'audit (iOS 27.2, 25/12/2026).
+  /// à 19,9:1 en clair et 8,6:1 en sombre sur les captures de l'audit (iOS 27.2, 25/12/2026). « Fermer » de « Partager
+  /// les menus » : 5,4:1 en clair et 5,2:1 en sombre (run 51867042323, 26/12/2026).
   private static let sheetConfirmButtons: Set<String> = [
-    "closeSupportAddress", "closeRecipe", "closePairing",
+    "closeSupportAddress", "closeRecipe", "closePairing", "closeMenusSharing",
   ]
 
   /// Titre et salutation de la fin de recette (#202, règle 10).
@@ -50,6 +51,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     /// Lignes de la liste au premier plan que le haut du dock coupe.
     let linesCutByDock: Int
     let sheetIsShown: Bool
+    /// « Inviter » de « Partager les menus » inactif, faute d'adresse saisie (audits « menus-partage… »).
+    let menusInviteIsInactive: Bool
     /// Audit du panneau de l'article (#110, écrans « article » et « article-… ») avec sa feuille modale à l'écran.
     let itemSheetIsShown: Bool
     /// Alerte de la déconnexion au-delà du seuil à l'écran (#129, audits « deconnexion-aide… ») : l'écran Compte reste
@@ -97,6 +100,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       alertIsShown = modal && name.hasPrefix("deconnexion-aide") && app.alerts.firstMatch.exists
       itemSheetIsShown =
         modal && (name == "article" || name.hasPrefix("article-")) && app.buttons["saveItem"].exists
+      menusInviteIsInactive =
+        modal && name.hasPrefix("menus-partage") && app.buttons["menusInvite"].exists
+        && !app.buttons["menusInvite"].isEnabled
       launchedAtLargestSize = app.launchArguments.contains(ParcoursesAccessibilityUITests.ax5[1])
       let mediumSheetIsShown =
         (name.hasPrefix("articles-restants") && app.buttons["keepRemaining"].exists)
@@ -202,6 +208,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
     {
       return .known("1 bis bouton OK de feuille, iOS 27")
+    }
+    // 1 quater. « Inviter » inactif, grisé par le système (1,8:1, run 51867042323) : WCAG 1.4.3 exempte les commandes
+    //    inactives. Actif, il reste audité.
+    if issue.auditType == .contrast, screen.menusInviteIsInactive, issue.element?.identifier == "menusInvite" {
+      return .known("1 quater « Inviter » inactif")
     }
     // 1 ter. « Précédente » et « Étape faite » en verre (#318) : « Contrast failed » en clair comme en sombre, au gré de
     //    ce qui passe dessous (anneau de progression, coins autour de la capsule), alors que le libellé est à 12,5:1 en

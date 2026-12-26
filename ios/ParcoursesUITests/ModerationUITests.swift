@@ -493,6 +493,48 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.navigationBars["Partager les menus"].exists)
   }
 
+  /// Invitation réussie : la feuille se ferme, et son adresse n'y est plus à la réouverture. Réussie pendant l'alerte
+  /// « Bloquer » : la feuille reste ouverte et le dit (#375).
+  @MainActor
+  func testAnInvitationNeverClosesTheSheetDuringABlock() {
+    let app = launchMenus("owner", sharing: "members")
+    let sheet = app.navigationBars["Partager les menus"]
+    let email = app.textFields["menusShareEmail"]
+    let invite = app.buttons["menusInvite"]
+    func openSharing() {
+      let actions = app.buttons["Actions du calendrier"]
+      XCTAssertTrue(actions.waitForExistence(timeout: 15))
+      actions.tap()
+      app.buttons["Partager"].firstMatch.tap()
+      XCTAssertTrue(email.waitForExistence(timeout: 15))
+    }
+    openSharing()
+    email.tap()
+    type("camille@exemple.fr", into: email, app)
+    invite.tap()
+    XCTAssertTrue(sheet.waitForNonExistence(timeout: 15))
+
+    openSharing()
+    XCTAssertFalse(invite.isEnabled, "adresse déjà invitée encore là")
+    email.tap()
+    type("lent@exemple.fr", into: email, app)
+    invite.tap()
+    let more = app.buttons["menusMemberMore-Léa"]
+    XCTAssertTrue(more.waitForExistence(timeout: 5))
+    more.tap()
+    XCTAssertTrue(app.buttons["Bloquer Léa"].waitForExistence(timeout: 5))
+    app.buttons["Bloquer Léa"].tap()
+    let alert = app.alerts["Bloquer Léa\u{00A0}?"]
+    XCTAssertTrue(alert.waitForExistence(timeout: 5))
+    // La réponse de l'invitation arrive ici, sous l'alerte.
+    Thread.sleep(forTimeInterval: 22)
+    XCTAssertTrue(alert.exists, "alerte fermée avec la feuille")
+    alert.buttons["Annuler"].firstMatch.tap()
+    XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(sheet.exists)
+    XCTAssertFalse(invite.isEnabled, "adresse envoyée encore là")
+  }
+
   /// Sous iOS 18, un `Menu` dans une carte plus haute que l'écran (texte agrandi) est signalé « not hittable »
   /// alors qu'il est visible : on touche son centre.
   @MainActor

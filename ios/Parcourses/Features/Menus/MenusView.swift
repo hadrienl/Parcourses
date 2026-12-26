@@ -534,7 +534,9 @@ private struct MenusSharingSheet: View {
       }
       .navigationTitle("Partager les menus")
       // Signalement ou blocage en route : la feuille attend sa réponse, qui s'affiche ici.
-      .toolbar { Button("Fermer") { sharing = nil }.disabled(moderating) }
+      .toolbar {
+        Button("Fermer") { sharing = nil }.disabled(moderating).accessibilityIdentifier("closeMenusSharing")
+      }
       .interactiveDismissDisabled(moderating)
       .holdsSheet(when: !invitation.email.isEmpty || moderating)
       .sharingToast(toast.message, revision: toast.revision) { toast.dismiss() }
@@ -543,12 +545,20 @@ private struct MenusSharingSheet: View {
     }
   }
 
+  /// Invitation envoyée : la feuille se ferme. Un signalement ou un blocage ouvert, en route ou dont l'issue s'affiche
+  /// encore la garde, comme une autre adresse déjà saisie : elle le dit alors elle-même (#375).
+  private func invited() {
+    if !moderating, moderation == nil, toast.message == nil, invitation.email.isEmpty {
+      sharing = nil
+    } else if model.error == nil {
+      toast.show([toast.message, "Invitation envoyée."].compactMap(\.self).joined(separator: " "))
+    }
+  }
+
   /// La feuille reste ouverte : un membre bloqué, ou parti entre-temps, quitte la liste.
   private func moderate(_ request: ModerationRequest, _ choice: ModerationChoice) {
     guard let sharingCenter else { return }
     moderating = true
-    // L'échec d'une action précédente ne reste pas en tête, à côté de l'issue de celle-ci.
-    model.error = nil
     Task {
       let reply = await model.moderate(request, choice, center: sharingCenter)
       moderating = false
@@ -559,14 +569,21 @@ private struct MenusSharingSheet: View {
     }
   }
 
+  /// L'échec d'une action précédente ne reste pas en tête, à côté de l'issue de celle-ci. Effacé avant l'alerte : celui
+  /// qui arrive pendant qu'elle est ouverte reste à lire (#375).
+  private func ask(_ request: ModerationRequest) {
+    model.error = nil
+    moderation = request
+  }
+
   private func memberMenu(_ id: UUID, name: String) -> some View {
     let person = ModerationRequest.Person(userId: id, name: name)
     return Menu {
       Button(ModerationTexts.reportMemberMenu(name), systemImage: "flag") {
-        moderation = .report(.member, targetId: id, subject: name, person: person)
+        ask(.report(.member, targetId: id, subject: name, person: person))
       }
       Button(ModerationTexts.blockMenu(name), systemImage: "hand.raised", role: .destructive) {
-        moderation = .block(person, from: .member, targetId: id)
+        ask(.block(person, from: .member, targetId: id))
       }
     } label: {
       ModerationMenuLabel()
@@ -596,15 +613,16 @@ private struct MenusSharingSheet: View {
       }
       Text("L’invitation apparaîtra dans les menus de cette personne après connexion avec son compte e-mail.")
       Button("Inviter") {
+        let address = invitation.email
         Task {
-          let sent = await model.perform(
-            "invite", ["email": invitation.email, "role": role], calendar: opened.calendarId)
-          guard sent != nil, isCurrent else { return }
-          invitation.email = ""
-          // Un signalement ou un blocage ouvert entre-temps garde la feuille : son issue s'y affiche (#173).
-          if !moderating, moderation == nil { sharing = nil }
+          let sent = await model.perform("invite", ["email": address, "role": role], calendar: opened.calendarId)
+          guard sent != nil else { return }
+          invitation.sent(address, for: opened.calendarId)
+          if isCurrent { invited() }
         }
-      }.disabled(model.busy || moderating || !invitation.email.contains("@"))
+      }
+      .disabled(model.busy || moderating || !invitation.email.contains("@"))
+      .accessibilityIdentifier("menusInvite")
       RulesNotice()
       ForEach(Array(members.enumerated()), id: \.offset) { _, member in
         if let id = member["id"] {

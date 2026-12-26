@@ -191,6 +191,24 @@ struct MenusActionTests {
     #expect(draft.email.isEmpty)
   }
 
+  /// Invitation envoyée : seule son adresse est vidée, jamais celle saisie depuis ou pour un autre calendrier (#375).
+  @Test func aSentInvitationClearsOnlyItsAddress() throws {
+    let home = try #require(UUID(uuidString: Self.home))
+    let holidays = try #require(UUID(uuidString: Self.holidays))
+    var draft = MenuInvitationDraft()
+    draft.open(for: home)
+    draft.email = "a@b.fr"
+    draft.sent("a@b.fr", for: home)
+    #expect(draft.email.isEmpty)
+    draft.email = "c@d.fr"
+    draft.sent("a@b.fr", for: home)
+    #expect(draft.email == "c@d.fr")
+    draft.open(for: holidays)
+    draft.email = "a@b.fr"
+    draft.sent("a@b.fr", for: home)
+    #expect(draft.email == "a@b.fr")
+  }
+
   /// Membres illisibles : la feuille s'ouvre sans ceux d'un calendrier vu avant (#368).
   @Test func aFailedSharingReadShowsNoMembers() async throws {
     let (model, _) = try await Self.twoCalendarsModel { _ in throw RemoteError.network }
