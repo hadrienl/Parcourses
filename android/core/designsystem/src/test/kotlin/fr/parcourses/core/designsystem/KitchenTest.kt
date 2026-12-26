@@ -28,45 +28,53 @@ class KitchenTest {
         assertTrue("$name : ${"%.2f".format(value)}:1 < $minimum:1", value >= minimum)
     }
 
-    @Test
-    fun textChipsAndButtonsReachAaInEveryAppearance() {
-        for (dark in listOf(false, true)) {
-            for (high in listOf(false, true)) {
-                val c = kitchenColors(dark, high)
-                val text = if (high) 7.0 else AA_TEXT
-                val where = "${if (dark) "sombre" else "clair"}${if (high) ", contraste augmenté" else ""}"
-                for (background in listOf(c.canvas, c.card)) {
-                    readable("$where, encre", c.ink, background, text)
-                    readable("$where, encre atténuée", c.inkMuted, background, if (high) 7.0 else AA_TEXT)
+    /** Thème de base et douze mois (#285), dans les quatre apparences. */
+    private fun everyAppearance(check: (where: String, palette: KitchenPalette, dark: Boolean, high: Boolean) -> Unit) {
+        for (palette in KitchenPalette.entries) {
+            for (dark in listOf(false, true)) {
+                for (high in listOf(false, true)) {
+                    val mode = "${if (dark) "sombre" else "clair"}${if (high) ", contraste augmenté" else ""}"
+                    check("$palette, $mode", palette, dark, high)
                 }
-                // Accent : 5,2:1 sur `canvas` en clair (le contraste augmenté le fonce à 7,6:1).
-                readable("$where, accent", c.accent, c.card, AA_TEXT)
-                readable("$where, bouton principal", c.onAccent, c.accent, AA_TEXT)
-                readable("$where, bouton tonal", c.onAccentContainer, c.accentContainer, AA_TEXT)
-                readable("$where, prêt à cuisiner", c.onHerbContainer, c.herbContainer, AA_TEXT)
-                readable("$where, safran", c.onSaffronContainer, c.saffronContainer, AA_TEXT)
-                readable("$where, contour", c.outline, c.card, 3.0)
-                readable("$where, herbe", c.herb, c.card, 3.0)
-                if (high) readable("$where, filet", c.divider, c.card, 3.0)
             }
         }
     }
 
     @Test
-    fun kitchenAndMarketListsShareTheirColors() {
-        for (dark in listOf(false, true)) {
-            for (high in listOf(false, true)) {
-                val kitchen = kitchenColors(dark, high)
-                val lists = marketListColors(dark, high)
-                assertEquals(kitchen.canvas, lists.paper)
-                assertEquals(kitchen.ink, lists.ink)
-                assertEquals(kitchen.inkMuted, lists.inkMuted)
-                assertEquals(kitchen.accent, lists.accent)
-                assertEquals(kitchen.herb, lists.thread)
-                assertEquals(kitchen.band, lists.paperEdge)
+    fun textChipsAndButtonsReachAaInEveryAppearance() =
+        everyAppearance { where, palette, dark, high ->
+            val c = kitchenColors(dark, high, palette)
+            val text = if (high) 7.0 else AA_TEXT
+            for (background in listOf(c.canvas, c.card, c.band)) {
+                readable("$where, encre", c.ink, background, text)
+                readable("$where, encre atténuée", c.inkMuted, background, text)
+                readable("$where, accent", c.accent, background, AA_TEXT)
             }
+            if (!dark) readable("$where, légende de la photo", c.inkMuted, c.photoBackdrop, text)
+            readable("$where, bouton principal", c.onAccent, c.accent, AA_TEXT)
+            readable("$where, bouton tonal", c.onAccentContainer, c.accentContainer, AA_TEXT)
+            readable("$where, prêt à cuisiner", c.onHerbContainer, c.herbContainer, AA_TEXT)
+            readable("$where, safran", c.onSaffronContainer, c.saffronContainer, AA_TEXT)
+            for (background in listOf(c.canvas, c.card)) {
+                readable("$where, contour", c.outline, background, 3.0)
+                readable("$where, herbe", c.herb, background, 3.0)
+            }
+            if (high) readable("$where, filet", c.divider, c.card, 3.0)
         }
-    }
+
+    @Test
+    fun kitchenAndMarketListsShareTheirColors() =
+        everyAppearance { where, palette, dark, high ->
+            val kitchen = kitchenColors(dark, high, palette)
+            val lists = marketListColors(dark, high, palette)
+            assertEquals(where, kitchen.canvas, lists.paper)
+            assertEquals(where, kitchen.ink, lists.ink)
+            assertEquals(where, kitchen.inkMuted, lists.inkMuted)
+            assertEquals(where, kitchen.accent, lists.accent)
+            assertEquals(where, kitchen.herb, lists.thread)
+            assertEquals(where, kitchen.band, lists.paperEdge)
+            assertEquals(where, kitchenColors(!dark, palette = palette).accent, lists.inverseAccent)
+        }
 
     @Test
     fun dishPhotosKeepRecipeOrderWithoutDuplicatesAndAtMostThree() {

@@ -43,12 +43,11 @@ import fr.parcourses.core.designsystem.DishPhotos
 import fr.parcourses.core.designsystem.DishThumbnail
 import fr.parcourses.core.designsystem.DishThumbnailShape
 import fr.parcourses.core.designsystem.Kitchen
+import fr.parcourses.core.designsystem.KitchenBasket
 import fr.parcourses.core.designsystem.KitchenButton
 import fr.parcourses.core.designsystem.KitchenButtonKind
 import fr.parcourses.core.designsystem.KitchenButtonRow
 import fr.parcourses.core.designsystem.KitchenIcons
-import fr.parcourses.core.designsystem.KitchenIllustration
-import fr.parcourses.core.designsystem.KitchenIllustrations
 import fr.parcourses.core.designsystem.KitchenKicker
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.isLargeText
@@ -81,7 +80,7 @@ fun HomeHeader(
                 )
             }
             if (illustrated) {
-                KitchenIllustration(KitchenIllustrations.Home, Modifier.width(Kitchen.Metrics.homeIllustration))
+                KitchenBasket(Modifier.width(Kitchen.Metrics.homeIllustration))
             }
         },
         modifier = modifier.fillMaxWidth(),

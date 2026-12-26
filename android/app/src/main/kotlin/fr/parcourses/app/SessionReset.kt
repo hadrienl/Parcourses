@@ -147,6 +147,8 @@ private fun SessionResetConfirmDialog(
     MarketModal {
         AlertDialog(
             onDismissRequest = actions.onDismiss,
+            // Le rouge y reste lisible (4,5:1), pas sur le fond par défaut des dialogues (#285).
+            containerColor = Ticket.colors.paper,
             title = { Text(stringResource(R.string.about_session_confirm_title)) },
             text = {
                 val body =

@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.MarketModal
+import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.model.MenuFavorite
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -102,6 +103,8 @@ private fun RecipeFavoriteRemovalDialog(
     MarketModal {
         AlertDialog(
             onDismissRequest = onCancel,
+            // Le rouge y reste lisible (4,5:1), pas sur le fond par défaut des dialogues (#285).
+            containerColor = Ticket.colors.paper,
             title = { Text(stringResource(R.string.recipe_favorite_remove_title)) },
             text = { Text(stringResource(R.string.recipe_favorite_remove_text)) },
             confirmButton = {

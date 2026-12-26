@@ -93,39 +93,31 @@ val Ticket.onCheck: Color
             colors.paper
         }
 
-/** Valeurs Kitchen/Marché d'iOS, y compris les variantes de contraste augmenté. Aucun jeton global n'est changé. */
+/** Couleurs de [kitchenColors] au format des listes, variantes de contraste augmenté comprises. */
 internal fun marketListColors(
     dark: Boolean,
     highContrast: Boolean,
+    palette: KitchenPalette = KitchenPalette.Base,
 ): TicketColors {
     val base = if (dark) DarkTicketColors else LightTicketColors
-
-    fun color(
-        light: Long,
-        night: Long,
-        lightHigh: Long = light,
-        nightHigh: Long = night,
-    ): Color {
-        val normal = if (dark) night else light
-        val increased = if (dark) nightHigh else lightHigh
-        return Color(if (highContrast) increased else normal)
-    }
+    val kitchen = kitchenColors(dark, highContrast, palette)
     return base.copy(
-        desk = color(light = 0xFFFBF3E6, night = 0xFF1B1512),
-        paper = color(light = 0xFFFBF3E6, night = 0xFF1B1512),
-        paperEdge = color(light = 0xFFF8E6CF, night = 0xFF2A211B),
-        ink = color(light = 0xFF2A1F17, night = 0xFFF7EDE2, lightHigh = 0xFF1A120C, nightHigh = 0xFFFFF8F0),
-        inkMuted = color(light = 0xFF6B5849, night = 0xFFC9B7A6, lightHigh = 0xFF4F3F33, nightHigh = 0xFFDCCDBF),
-        accent = color(light = 0xFFB93A12, night = 0xFFFF9468, lightHigh = 0xFF8F2A0A),
-        onAccent = color(light = 0xFFFFFFFF, night = 0xFF3A1203),
-        thread = color(light = 0xFF2F6B3A, night = 0xFF93D3A0, lightHigh = 0xFF245530),
-        threadIdle = color(light = 0xFFEADFCF, night = 0xFF3A2F28, lightHigh = 0xFF8F7B69, nightHigh = 0xFF9C8A7A),
-        threadIdleHighContrast = color(light = 0xFF8F7B69, night = 0xFF9C8A7A),
-        checked = color(light = 0xFF6B5849, night = 0xFFC9B7A6, lightHigh = 0xFF4F3F33, nightHigh = 0xFFDCCDBF),
-        inverseAccent = color(light = 0xFFFF9468, night = 0xFFB93A12),
-        caution = color(light = 0xFF6A4300, night = 0xFFFCE2A8),
-        cautionFill = color(light = 0xFFFCE6B4, night = 0xFF4A3612),
-        accentFill = color(light = 0xFFFBDCCB, night = 0xFF5A2814),
+        desk = kitchen.canvas,
+        paper = kitchen.canvas,
+        paperEdge = kitchen.band,
+        ink = kitchen.ink,
+        inkMuted = kitchen.inkMuted,
+        accent = kitchen.accent,
+        onAccent = kitchen.onAccent,
+        thread = kitchen.herb,
+        threadIdle = kitchen.divider,
+        threadIdleHighContrast = kitchenColors(dark, highContrast = true, palette).divider,
+        checked = kitchen.inkMuted,
+        // « Annuler » sur fond inversé : l'accent du même mois dans l'autre mode.
+        inverseAccent = kitchenColors(!dark, palette = palette).accent,
+        caution = kitchen.onSaffronContainer,
+        cautionFill = kitchen.saffronContainer,
+        accentFill = kitchen.accentContainer,
     )
 }
 
@@ -138,10 +130,11 @@ fun ListSurface(
 ) {
     val accessibility = Ticket.accessibility
     val market = theme == ListSurfaceTheme.Market
+    val palette = LocalMonthlyLook.current.palette
     val colors =
-        remember(market, darkTheme, accessibility.highContrast) {
+        remember(market, darkTheme, accessibility.highContrast, palette) {
             if (market) {
-                marketListColors(darkTheme, accessibility.highContrast)
+                marketListColors(darkTheme, accessibility.highContrast, palette)
             } else if (darkTheme) {
                 DarkTicketColors
             } else {

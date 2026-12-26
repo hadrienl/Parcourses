@@ -99,22 +99,31 @@ class TokensTest {
 class MarketListContrastTest {
     @Test
     fun textAndControlsStayReadableInEveryAppearance() {
-        for (dark in listOf(false, true)) {
-            for (high in listOf(false, true)) {
-                val colors = marketListColors(dark, high)
-                val textMinimum = if (high) 7.0 else 4.5
-                for (background in listOf(colors.paper, colors.paperEdge)) {
-                    readable(colors.ink, background, textMinimum)
-                    readable(colors.inkMuted, background, textMinimum)
-                }
-                readable(colors.accent, colors.paper, textMinimum)
-                readable(colors.onAccent, colors.accent, 4.5)
-                readable(if (dark) Color(0xFF10301A) else Color.White, colors.thread, 4.5)
-                readable(colors.thread, colors.paper, 3.0)
-                readable(colors.caution, colors.cautionFill, 4.5)
-                if (high) readable(colors.threadIdleHighContrast, colors.paper, 3.0)
+        for (palette in KitchenPalette.entries) {
+            for (dark in listOf(false, true)) {
+                for (high in listOf(false, true)) check(marketListColors(dark, high, palette), dark, high)
             }
         }
+    }
+
+    private fun check(
+        colors: TicketColors,
+        dark: Boolean,
+        high: Boolean,
+    ) {
+        val textMinimum = if (high) 7.0 else 4.5
+        for (background in listOf(colors.paper, colors.paperEdge)) {
+            readable(colors.ink, background, textMinimum)
+            readable(colors.inkMuted, background, textMinimum)
+        }
+        readable(colors.accent, colors.paper, textMinimum)
+        // Rouge « supprimer » des dialogues et des menus : sur `paper`, pas sur `paperEdge` (4,41:1, #285).
+        readable(colors.destructive, colors.paper, 4.5)
+        readable(colors.onAccent, colors.accent, 4.5)
+        readable(if (dark) Color(0xFF10301A) else Color.White, colors.thread, 4.5)
+        readable(colors.thread, colors.paper, 3.0)
+        readable(colors.caution, colors.cautionFill, 4.5)
+        if (high) readable(colors.threadIdleHighContrast, colors.paper, 3.0)
     }
 
     private fun readable(

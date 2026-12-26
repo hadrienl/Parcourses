@@ -138,6 +138,8 @@ fun ContinueWithoutAccountDialog(
     MarketModal {
         AlertDialog(
             onDismissRequest = onDismiss,
+            // Le rouge y reste lisible (4,5:1), pas sur le fond par défaut des dialogues (#285).
+            containerColor = Ticket.colors.paper,
             title = { Text(stringResource(R.string.lists_anonymous_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS)) {

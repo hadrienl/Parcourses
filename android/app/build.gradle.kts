@@ -311,6 +311,14 @@ tasks.withType<Test>().configureEach {
     systemProperty("parcourses.recipeTimesVectors", recipeTimesVectors.asFile.absolutePath)
 }
 
+// Vecteurs des couleurs du mois (#285), même règle.
+val monthlyThemeVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/monthly-theme")
+
+tasks.withType<Test>().configureEach {
+    inputs.dir(monthlyThemeVectors).withPropertyName("monthlyThemeVectors")
+    systemProperty("parcourses.monthlyThemeVectors", monthlyThemeVectors.asFile.absolutePath)
+}
+
 // Vecteurs de la connexion d'un agent (#158, lot 1), même règle.
 val agentConnectionVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/agent-connection")
 
