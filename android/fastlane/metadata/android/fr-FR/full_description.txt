@@ -36,7 +36,7 @@ Les supermarchés de toute la France, outre-mer compris, sont référencés grâ
 VOS DONNÉES
 • Aucun compte à créer pour commencer. Votre adresse e-mail n’est demandée que si vous voulez partager une liste, tenir des menus ou retrouver vos données sur un autre appareil.
 • Ni publicité, ni outil d’analyse dans l’app.
-• Votre position sert uniquement à trouver le magasin où vous êtes : elle n’est jamais enregistrée.
+• Votre position GPS sert uniquement à trouver le magasin où vous êtes : elle n’est jamais enregistrée. Vos visites (magasin et heure) le sont, avec votre compte, pour apprendre l’ordre des rayons.
 • Vous pouvez supprimer votre compte et toutes vos données depuis l’app, à tout moment. Une liste ou un calendrier partagés passent à un autre membre.
 Politique de confidentialité : https://parcourses.hadrien.eu/confidentialite/
 

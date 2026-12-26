@@ -29,10 +29,10 @@ personnalisation, ni marketing.
 | --- | --- | --- | --- |
 | Coordonnées | Adresse e-mail | `NSPrivacyCollectedDataTypeEmailAddress` | L'adresse du compte, facultative (connexion par code, #87), et celle d'une personne invitée à une liste ou à un calendrier de menus |
 | Coordonnées | Nom | `NSPrivacyCollectedDataTypeName` | Le prénom, facultatif, montré aux membres des listes partagées |
-| Contenu utilisateur | Autre contenu utilisateur | `NSPrivacyCollectedDataTypeOtherUserContent` | Listes, libellés et quantités ; suggestions masquées (#191) ; calendriers de menus et leurs recettes (#158) ; partagés avec les membres invités |
-| Identifiants | Identifiant utilisateur | `NSPrivacyCollectedDataTypeUserID` | UUID du compte Supabase (anonyme ou e-mail) |
+| Contenu utilisateur | Autre contenu utilisateur | `NSPrivacyCollectedDataTypeOtherUserContent` | Listes, libellés et quantités, calendriers de menus et leurs recettes (#158), partagés avec les membres invités ; suggestions masquées (#191) et recettes favorites (#235), privées |
 | Contenu utilisateur | Photos ou vidéos | `NSPrivacyCollectedDataTypePhotosorVideos` | Les photos des recettes, gardées sur le serveur et rattachées au compte qui les a ajoutées par son assistant (#182) |
 | Localisation | Localisation précise | `NSPrivacyCollectedDataTypePreciseLocation` | Les visites : magasin, début et fin, avec le compte. Pas les coordonnées GPS, jamais gardées |
+| Identifiants | Identifiant utilisateur | `NSPrivacyCollectedDataTypeUserID` | UUID du compte Supabase (anonyme ou e-mail) |
 | Achats | Historique d'achats | `NSPrivacyCollectedDataTypePurchaseHistory` | Les articles cochés en magasin, pendant une visite |
 | Données d'utilisation | Interaction avec le produit | `NSPrivacyCollectedDataTypeProductInteraction` | Visites (magasin, début et fin) et ordre des coches |
 
@@ -85,15 +85,16 @@ d'Apple : c'est l'utilisateur qui choisit l'assistant, et les données ne lui pa
 5.1.2(i) de l'App Review demande en revanche un consentement explicite avant de partager des données personnelles avec
 une IA tierce. Ce que fait le code :
 
-- **Consentement** : page `https://parcourses.hadrien.eu/oauth/` (serveur OAuth de Supabase Auth, code d'autorisation et PKCE). Connexion par code
-  e-mail à un compte existant, nom déclaré par l'assistant (enregistrement dynamique, non vérifié) et hôte de retour affichés, aucun calendrier coché d'avance, « Refuser » possible
+- **Consentement** : page `https://parcourses.hadrien.eu/oauth/` (serveur OAuth de Supabase Auth, code d'autorisation et PKCE). Accord donné dans
+  l'app (QR code, lien ou code court, `oauth-pairing`), ou sur la page après un code e-mail pour un compte existant ; nom déclaré par l'assistant (enregistrement dynamique, non vérifié) et hôte de retour affichés, un calendrier unique coché d'avance en lecture seule, aucun s'il y en a plusieurs, « Refuser » possible. À chaque reconnexion, dans l'app comme sur la page, les accès actuels sont cochés, à garder ou à modifier (#237)
   (`site/oauth/oauth.js`).
-- **Droits** : par calendrier, « Lecture seule » ou « Lecture et modification des plats » (`menus.agent_grants`). Le
-  jeton OAuth prend le rôle isolé `menu_agent` (`menus_access_token_hook`), qui n'a que `menus_execute`, limité à six
-  actions sur les plats (`calendars_list`, `entries_list`, `entry_get`, `entry_create`, `entry_update`, `entry_delete`).
+- **Droits** : par calendrier, lecture seule, ou lecture et écriture si la personne le choisit (`menus.agent_grants`) ; lecture des recettes favorites du compte pour tout assistant connecté, sans autorisation à part (#320). Le
+  jeton OAuth prend le rôle isolé `menu_agent` (`menus_access_token_hook`), qui n'a que `menus_execute`, limité à huit
+  actions (`calendars_list`, `entries_list`, `entry_get`, `entry_create`, `entry_update`, `entry_delete`,
+  `favorites_list` et `favorite_get`), et `menu_image_access`, pour ajouter des photos.
   Ni listes, ni partage, ni courses, ni suppression de compte. Le jeton est un JWT Supabase : il porte l'adresse
-  e-mail du compte (claim `email`, que le hook ne retire pas), ce que dit la politique. Les droits sont l'intersection du
-  consentement et du rôle actuel dans le calendrier, revérifiés à chaque appel (`menus.access`).
+  e-mail du compte (claim `email`, que le hook ne retire pas), ce que dit la politique. Les droits sur un calendrier sont l'intersection
+  du consentement et du rôle actuel, revérifiés à chaque appel (`menus.access`).
 - **Révocation** : « Compte » › « Connexion agents » › « Révoquer » (#336, `AgentsView.swift`, `AgentsScreen.kt`) :
   action `agent_revoke`, qui retire le consentement OAuth et toutes les autorisations de cet assistant. La suppression
   du compte les retire aussi (cascade).
@@ -128,4 +129,6 @@ que le texte, qui devient des articles. Seuls ces articles partent au serveur, c
 
 ## Photos privées de recettes (#182)
 
-À déclarer avant activation du service. Photos fournies par l’utilisateur ou son agent, liées au compte pour les fonctionnalités de l’app et partagées avec les proches autorisés. Aucun suivi publicitaire. Le serveur récupère les photos distantes, retire les métadonnées et stocke les variantes en privé. Les fichiers envoyés sont supprimés après traitement, les envois abandonnés après une heure et les variantes sept jours après la disparition du dernier rattachement.
+Déclarées sous « Photos ou vidéos », liées à l'utilisateur, sans suivi, pour le fonctionnement de l'app : le serveur les garde avec le compte qui les a ajoutées. L'app elle-même n'envoie aucune photo.
+
+Photos ajoutées par un assistant IA autorisé, jamais par l’app, liées au compte pour les fonctionnalités de l’app et partagées avec les proches autorisés. Aucun suivi publicitaire. Le serveur récupère les photos distantes, retire les métadonnées et stocke les variantes en privé. Les fichiers envoyés sont supprimés après traitement, les envois abandonnés après une heure et les variantes sept jours après la disparition du dernier rattachement.
