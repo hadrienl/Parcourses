@@ -518,6 +518,7 @@ private struct MenusSharingSheet: View {
   @State private var moderating = false
   @State private var toast = ToastState()
   private static let errorId = "sharingError"
+  private static let sentMessage = "Invitation envoyée."
   /// Membres à jour ; ceux de l'ouverture pendant la fermeture de la feuille.
   private var members: [[String: String]] { (isCurrent ? sharing : nil)?.members ?? opened.members }
   /// Faux si la feuille a été fermée, ou rouverte pour un autre calendrier, pendant une action.
@@ -548,10 +549,12 @@ private struct MenusSharingSheet: View {
   /// Invitation envoyée : la feuille se ferme. Un signalement ou un blocage ouvert, en route ou dont l'issue s'affiche
   /// encore la garde, comme une autre adresse déjà saisie : elle le dit alors elle-même (#375).
   private func invited() {
-    if !moderating, moderation == nil, toast.message == nil, invitation.email.isEmpty {
+    // La confirmation d'une invitation précédente ne garde pas la feuille.
+    let outcome = toast.message == Self.sentMessage ? nil : toast.message
+    if !moderating, moderation == nil, outcome == nil, invitation.email.isEmpty {
       sharing = nil
     } else if model.error == nil {
-      toast.show([toast.message, "Invitation envoyée."].compactMap(\.self).joined(separator: " "))
+      toast.show([outcome, Self.sentMessage].compactMap(\.self).joined(separator: " "))
     }
   }
 
@@ -565,7 +568,9 @@ private struct MenusSharingSheet: View {
       if reply.targetLeft, isCurrent {
         sharing?.members.removeAll { $0["id"].flatMap(UUID.init(uuidString:)) == request.targetId }
       }
-      toast.show(reply.message)
+      // Une invitation confirmée à l'instant reste dite, après l'issue demandée.
+      let sent = toast.message == Self.sentMessage ? toast.message : nil
+      toast.show([reply.message, sent].compactMap(\.self).joined(separator: " "))
     }
   }
 

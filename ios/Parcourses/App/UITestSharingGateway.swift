@@ -244,7 +244,7 @@
 
     /// `PARCOURSES_TEST_MENUS_SHARING` (#312) : les membres se lisent une fois (Léa), puis plus ; inviter et retirer
     /// l'accès échouent toujours. Signalement et blocage (#173) : `members`, mon calendrier partagé avec Léa, où inviter
-    /// réussit, en 20 s pour `slowInvitee`, le temps d'ouvrir une alerte sur une CI lente (#375) ; `shared`,
+    /// réussit, en 12 s pour `slowInvitee`, le temps d'ouvrir une alerte sur une CI lente (#375) ; `shared`,
     /// celui d'Hadrien, partagé avec moi ; `invitation`, une invitation d'Hadrien en attente dans les menus.
     static let menusSharingVariable = "PARCOURSES_TEST_MENUS_SHARING"
     static let menusInvitationId = UUID(uuidString: "55555555-5555-4555-8555-555555555556") ?? UUID()
@@ -378,7 +378,7 @@
       }
       if variant != nil, menusSharingMode == "members", action == "invite" {
         let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
-        if args?["email"] as? String == Self.slowInvitee { try await Task.sleep(for: .seconds(20)) }
+        if args?["email"] as? String == Self.slowInvitee { try await Task.sleep(for: .seconds(12)) }
         return try JSONSerialization.data(withJSONObject: [
           "calendar_id": Self.menusCalendarId.uuidString, "sent": true,
         ])

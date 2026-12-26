@@ -202,8 +202,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     //    #2340C8 sur le verre du bouton, #F7F7FC, `testAuditAbout`) et à 4,9:1 en sombre (#8FA6FF sur #3A3A3C,
     //    `testAuditAccountDark`), mesuré le 20/11/2026 sur le simulateur iOS 27.0. L'audit mesure apparemment la
     //    capsule de verre que le système dessine autour du bouton, et non son texte. Borné à ces boutons, à ce type et à
-    //    iOS 27 et plus : sur iOS 18 et 26, les mêmes boutons passent l'audit. S'y ajoutent « Fermer » de la recette et
-    //    de l'approbation d'un agent, même capsule : mesures et liste à `sheetConfirmButtons`.
+    //    iOS 27 et plus : sur iOS 18 et 26, les mêmes boutons passent l'audit. S'y ajoutent « Fermer » de la recette,
+    //    de l'approbation d'un agent et de « Partager les menus », même capsule : mesures et liste à `sheetConfirmButtons`.
     if issue.auditType == .contrast, let id = issue.element?.identifier, sheetConfirmButtons.contains(id),
       ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
     {
