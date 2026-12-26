@@ -517,10 +517,14 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     XCTAssertTrue(email.waitForExistence(timeout: 15))
     email.tap()
     type("lent@exemple.fr", into: email, app)
-    invite.tap()
     let more = app.buttons["menusMemberMore-Léa"]
-    reveal(more, in: app)
-    more.tap()
+    XCTAssertTrue(more.waitForExistence(timeout: 5))
+    expect(email, "value == 'lent@exemple.fr'", "adresse incomplète")
+    expect(invite, "isEnabled == true", "« Inviter » inactif")
+    invite.tap()
+    expect(invite, "isEnabled == false", "invitation pas partie")
+    // « … » est visible au-dessus du clavier : pas de `reveal`, qui défilait en vain sur iOS 18 (run 51897830759).
+    tapMenu(more)
     XCTAssertTrue(app.buttons["Bloquer Léa"].waitForExistence(timeout: 5))
     app.buttons["Bloquer Léa"].tap()
     let alert = app.alerts["Bloquer Léa\u{00A0}?"]
@@ -536,7 +540,8 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     // Le champ peut reprendre le focus seul à la fermeture de l'alerte.
     focus(email)
     type("lent@exemple.fr", into: email, app)
-    XCTAssertEqual(email.value as? String, "lent@exemple.fr")
+    expect(email, "value == 'lent@exemple.fr'", "adresse incomplète")
+    expect(invite, "isEnabled == true", "« Inviter » inactif")
     invite.tap()
     email.typeText("a")
     let confirmation = NSPredicate(format: "identifier == 'sharingToast' AND label BEGINSWITH 'Invitation envoyée.'")
@@ -549,8 +554,19 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     XCTAssertTrue(sheet.waitForNonExistence(timeout: 15))
   }
 
-  /// Sous iOS 18, un `Menu` dans une carte plus haute que l'écran (texte agrandi) est signalé « not hittable »
-  /// alors qu'il est visible : on touche son centre.
+  /// Attend que `element` vérifie `condition`. Sur une machine chargée, la saisie s'affiche plusieurs secondes après
+  /// `typeText` : « Inviter », touché aussitôt, était encore inactif (vidéo du run 51897830759, iOS 18.6).
+  @MainActor
+  private func expect(
+    _ element: XCUIElement, _ condition: String, _ message: String, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: condition), object: element)
+    let result = XCTWaiter().wait(for: [expectation], timeout: 30)
+    XCTAssertEqual(result, .completed, message, file: file, line: line)
+  }
+
+  /// Sous iOS 18, un `Menu` dans une carte plus haute que l'écran (texte agrandi), ou dans une ligne de `Form`, est
+  /// signalé « not hittable » alors qu'il est visible : on touche son centre.
   @MainActor
   private func tapMenu(_ menu: XCUIElement) {
     menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
