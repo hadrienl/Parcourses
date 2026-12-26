@@ -59,6 +59,40 @@ extension EnvironmentValues {
     }
   }
 
+  /// Couleurs du mois (#285) en test : le thème de base, pour qu'aucun test ni capture ne dépende de la date.
+  /// `PARCOURSES_TEST_THEME_DATE=2027-10-31` : celui de ce jour, avec le réglage de l'app. Seul le thème voit cette
+  /// date ; les menus et l'accueil gardent la vraie. `2027-01-31,2027-02-01` : le second jour vaut dès que l'app passe à
+  /// l'arrière-plan, pour voir le mois changer au retour.
+  enum UITestThemeDate {
+    static let isTesting = ProcessInfo.processInfo.environment.keys.contains {
+      $0.hasPrefix("PARCOURSES_TEST_") || $0 == "XCTestConfigurationFilePath" || $0 == "XCTestBundlePath"
+    }
+
+    private static var hasLeft = false
+
+    static var day: CurrentDay? {
+      let days = ProcessInfo.processInfo.environment["PARCOURSES_TEST_THEME_DATE"]?.split(separator: ",") ?? []
+      let dates = days.compactMap { try? Date("\($0)T12:00:00Z", strategy: .iso8601) }
+      guard let first = dates.first, let last = dates.last else { return nil }
+      if first != last {
+        NotificationCenter.default.addObserver(
+          forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+        ) { _ in MainActor.assumeIsolated { hasLeft = true } }
+      }
+      return CurrentDay(now: { hasLeft ? last : first })
+    }
+
+    /// Réglage à part de celui de l'app, remis à neuf avec le store de test.
+    static var defaults: UserDefaults {
+      let suite = "uitests.theme"
+      guard let defaults = UserDefaults(suiteName: suite) else { return .standard }
+      if ProcessInfo.processInfo.environment["PARCOURSES_TEST_STORE_RESET"] != nil {
+        defaults.removePersistentDomain(forName: suite)
+      }
+      return defaults
+    }
+  }
+
   private enum UITestTransparency {
     static let isReduced = ProcessInfo.processInfo.environment["PARCOURSES_TEST_REDUCE_TRANSPARENCY"] != nil
   }

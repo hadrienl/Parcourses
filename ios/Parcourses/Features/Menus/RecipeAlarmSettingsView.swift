@@ -69,6 +69,7 @@ struct RecipeAlarmSettingsView: View {
       .kitchenRow()
       RecipeFavoriteReminderSetting().kitchenRow()
     }
+    .redrawnWithMonth()
     .ticketBackground()
     .navigationTitle("Minuteries")
     .navigationBarTitleDisplayMode(.inline)

@@ -24,6 +24,8 @@ on:
       - "shared/test-vectors/recipe-progress/**"
       - "shared/test-vectors/recipe-times/**"
       - "shared/test-vectors/list-recipes/**"
+      - "shared/test-vectors/moderation/**"
+      - "shared/test-vectors/monthly-theme/**"
       - "shared/test-vectors/photos/**"
       - "shared/test-vectors/spoken-entry/**"
       - "shared/catalog/photos.fr.json"
@@ -194,8 +196,9 @@ jobs:
     # iOS 27 et bundle iPhone Release compilés avec Xcode 27 (job lint).
     # « latest » est réparti en trois jobs parallèles : en un ou deux, les tests UI atteignaient la limite (130 min sur
     # 49592091896, 126 sur 49505269716). Répartition du 22/12/2026 (#188), en médiane sur 7 à 10 runs verts : environ
-    # 65 min de tests par job. « recettes » prend à « parcours » les recettes ouvertes depuis la liste et les menus, et à
-    # « audits » tous les audits de recettes. Pas quatre jobs : le dépôt n'a que 5 jobs macOS à la fois.
+    # 65 min de tests par job. « recettes » prend à « parcours » les recettes ouvertes depuis la liste et les menus, leurs
+    # étapes à cocher (`RecipeChecklistUITests`, depuis le 26/12/2026), et à « audits » tous les audits de recettes.
+    # Pas quatre jobs : le dépôt n'a que 5 jobs macOS à la fois.
     # « parcours » et « audits » prennent tout ce que « recettes » ne cite pas : une nouvelle classe de tests entre dans
     # « parcours », un nouvel audit dans « audits ». Le job « changes » vérifie que chaque test tourne dans une partie et
     # une seule (check_partition dans ios_ci_scope.py).
@@ -238,12 +241,14 @@ jobs:
               -only-testing:ParcoursesUITests/ParcoursesUITests
               -only-testing:ParcoursesUITests/AccountScreenUITests
               -only-testing:ParcoursesUITests/RootTabsUITests
+              -only-testing:ParcoursesUITests/MonthlyThemeUITests
               -only-testing:ParcoursesUITests/ItemEditUITests/testLongPressEditsTheItemAndTheTipShowsOnce
               -only-testing:ParcoursesUITests/ItemEditUITests/testLongPressOpensTheMenuWithoutChecking
               -only-testing:ParcoursesUITests/ItemEditUITests/testShoppingMenuOpensTheQuantitySheet
               -only-testing:ParcoursesUITests/SharingUITests/testOwnerSharesTheList
               -only-testing:ParcoursesUITests/SharingUITests/testViewerSeesAReadOnlyList
               -only-testing:ParcoursesUITests/SharingUITests/testAnInvitationIsAcceptedFromMyLists
+              -only-testing:ParcoursesUITests/ModerationUITests/testReportAndBlockFromAnInvitation
               -only-testing:ParcoursesUITests/MenusUITests/testTomorrowOpensItsDayView
               -only-testing:ParcoursesUITests/MenusUITests/testWeekNavigationAndCookedBadge
               -only-testing:ParcoursesUITests/MenusUITests/testRecipeBook
@@ -253,6 +258,7 @@ jobs:
             part: recettes
             tests: >-
               -only-testing:ParcoursesUITests/RecipeFromListUITests
+              -only-testing:ParcoursesUITests/RecipeChecklistUITests
               -only-testing:ParcoursesUITests/MenusUITests
               -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDone
               -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeDoneAX5
@@ -311,6 +317,7 @@ jobs:
             tests: >-
               -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests
               -skip-testing:ParcoursesUITests/RecipeFromListUITests
+              -skip-testing:ParcoursesUITests/RecipeChecklistUITests
               -skip-testing:ParcoursesUITests/MenusUITests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -339,9 +346,11 @@ jobs:
       - name: Build et tests
         # ~75 min sur macos-26 (iOS 18.6, iOS 26.5). Sur xcode-27, la suite UI est 1,27 fois plus lente sur iOS 27 :
         # 75 min de tests UI plus 23 min de compilation sans cache le 20/11/2026, au-delà des 100 min d'avant. Le
-        # 10/12/2026, 101 min de tests UI : d'où la répartition de « latest » en deux jobs (#188).
+        # 10/12/2026, 101 min de tests UI : d'où la répartition de « latest » en deux jobs (#188). Le 26/12/2026,
+        # « parcours » coupé à 130 min avant ses derniers tests (run 51897770255) : `RecipeChecklistUITests`, 15 min,
+        # passe à « recettes », et la limite à 150 min.
         # Borne un démarrage de simulateur bloqué (bootstatus attend sans limite).
-        timeout-minutes: 130
+        timeout-minutes: 150
         run: |
           udid=$(scripts/simulator.sh "$IOS_VERSION")
           # Le diagnostic doit retrouver le simulateur et le début du relevé même si les tests échouent.

@@ -57,6 +57,12 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
   Logique dans `HomeSummary`, tests `HomeSummaryTests` et `HomeUITests`.
 - Illustration `kitchen.home` : `design/illustrations/kitchen-home-{light,dark}.svg`, copiées dans
   `Parcourses/Assets.xcassets/kitchen.home.imageset`.
+- Couleurs du mois (#285, `docs/design/285-themes-mensuels.md`) : `KitchenPalette` (base et douze mois), `MonthlyLook`
+  (mois, fêtes, Pâques) et `MonthlyTheme` dans `Shared/DesignSystem/`. Les jetons de `Kitchen` qui suivent le mois sont
+  calculés : les lire dans un `body`, jamais dans un `static let`. `MonthlyThemeSettings` les tient à jour dans l'app et
+  porte le réglage d'À propos ; l'extension garde le thème de base. Panier : `KitchenBasket`, images `kitchen.basket.*`
+  copiées de `design/illustrations/kitchen-basket-*.svg`. En test, le thème reste celui de base, sauf avec
+  `PARCOURSES_TEST_THEME_DATE=2027-10-31`. Tests `MonthlyThemeTests` et `MonthlyThemeUITests`.
 - Écran Menus et vue jour (lot 3, `Features/Menus/`) : semaine du lundi au dimanche, cartes de plat (`DishCard`,
   vignette composée `DishThumbnail`), « Soirée libre », vue jour `MenuDayView`, état vide illustré. Logique pure dans
   `MenuPresentation.swift` (`RecipeDuration`, `DishMeta`, `DishPhotos`, `MenuWeek`), tests `MenuPresentationTests`,
@@ -105,7 +111,7 @@ TestFlight, fiche App Store et captures passent par fastlane, depuis `ios/` : `b
 | `packages` | `xcode-27` | 27.x / iOS 27 | aucun |
 | `lint` | `xcode-27` | 27.x / iOS 27 | aucun ; quand l'app change, il vérifie aussi l'hôte des invitations et compile le bundle iPhone Release signé ad hoc |
 | `app (iOS latest, audits)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : les audits d'accessibilité hors recettes, animations coupées (#188) |
-| `app (iOS latest, recettes)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : `RecipeFromListUITests`, `MenusUITests` et les audits `testAuditRecipe…`, cités un par un dans `ios.yml` (pas une règle par préfixe : un nouvel audit va dans `audits`), animations coupées (#188) |
+| `app (iOS latest, recettes)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : `RecipeFromListUITests`, `RecipeChecklistUITests`, `MenusUITests` et les audits `testAuditRecipe…`, cités un par un dans `ios.yml` (pas une règle par préfixe : un nouvel audit va dans `audits`), animations coupées (#188) |
 | `app (iOS latest, parcours)` | `xcode-27` | 27.x / iOS 27 | dernier iOS 27 de l'image : tous les autres tests, animations coupées (#188) |
 | `app (iOS 18, essentiel)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6, téléchargé par le job ; PR seulement : tests unitaires, lancement, connexion, courses, partage, un parcours menus et recettes, approbation d’un agent (liste `tests_pr` dans `ios.yml`) |
 | `app (iOS 18, parcours)` | `macos-26` | 26.6 / iOS 26 | iOS 18.6 ; hors PR : tous les tests sauf les audits d'accessibilité |

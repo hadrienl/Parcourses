@@ -25,11 +25,7 @@ struct HomeHeader: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       // `kitchen.illustration.largeText` : masquée dès AX1.
       if !typeSize.isAccessibilitySize {
-        Image("kitchen.home")
-          .resizable()
-          .scaledToFit()
-          .frame(width: Kitchen.Metrics.homeIllustration)
-          .accessibilityHidden(true)
+        KitchenBasket(width: Kitchen.Metrics.homeIllustration)
       }
     }
     .fixedSize(horizontal: false, vertical: true)
@@ -431,4 +427,8 @@ extension View {
       .listRowBackground(Kitchen.card)
       .listRowSeparatorTint(Kitchen.divider)
   }
+
+  /// À poser sur une `List` : elle garde la teinte des filets déjà affichés quand le mois ou le réglage change (#285).
+  /// Elle est alors refaite, et l'état tenu par ses lignes repart à neuf : le garder dans la page qui la contient.
+  func redrawnWithMonth() -> some View { id(MonthlyTheme.shared.look.palette) }
 }

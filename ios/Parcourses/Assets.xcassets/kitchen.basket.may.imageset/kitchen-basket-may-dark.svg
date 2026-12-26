@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+<!-- kitchen.basket.may, panier du mois, dark (#285) -->
+<path fill="none" stroke="#E8C9A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M32 50C32 16 88 16 88 50"/>
+<path fill="#5AA06C" d="M34 50Q20 28 31 12Q43 28 41 50z"/>
+<path fill="#5AA06C" d="M42 50Q42 28 57 17Q60 36 50 50z"/>
+<path fill="none" stroke="#7FC08A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M43 50V22M43 26l-9-4M43 32l8-5M43 38l-7-3"/>
+<circle fill="#FFF6EA" cx="33" cy="24" r="3.6"/>
+<circle fill="#FFF6EA" cx="51" cy="29" r="3.6"/>
+<circle fill="#FFF6EA" cx="35" cy="36" r="3.6"/>
+<circle fill="#FFF6EA" cx="48" cy="38" r="3.6"/>
+<path fill="#5AA06C" d="M62 34Q62 26.9 67 21Q72 26.9 72 34z"/>
+<path fill="#7FC08A" d="M55 40Q55 32.3 61 26Q67 32.3 67 40z"/>
+<path fill="#7FC08A" d="M67 40Q67 32.3 73 26Q79 32.3 79 40z"/>
+<path fill="#5AA06C" d="M61 43Q61 35.3 67 29Q73 35.3 73 43z"/>
+<path fill="#5AA06C" d="M50.5 49Q50.5 41.3 57 35Q63.5 41.3 63.5 49z"/>
+<path fill="#5AA06C" d="M70.5 49Q70.5 41.3 77 35Q83.5 41.3 83.5 49z"/>
+<path fill="#7FC08A" d="M60 52Q60 44.3 67 38Q74 44.3 74 52z"/>
+<path fill="#E0607A" d="M78 37q9-6 18 0q1 9-9 18q-10-9-9-18z"/>
+<path fill="#5AA06C" d="M79 36l5-4l3 2l3-2l5 4l-5 3l-3-1l-3 1z"/>
+<circle fill="#E9AE45" cx="83" cy="43" r="1.1"/>
+<circle fill="#E9AE45" cx="90" cy="42" r="1.1"/>
+<circle fill="#E9AE45" cx="87" cy="47" r="1.1"/>
+<path fill="#B07A45" d="M18 48H102L94 84H26Z"/>
+<path fill="none" stroke="#E8C9A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M24 60H96M27 72H93"/>
+<path fill="#7FC08A" d="M100 70q10-10 16-4q-6 8-16 4z"/>
+</svg>

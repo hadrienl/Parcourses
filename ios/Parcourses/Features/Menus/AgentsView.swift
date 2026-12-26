@@ -57,6 +57,7 @@ struct AgentsView: View {
       }.kitchenRow()
       if isConnected { connectedAgents }
     }
+    .redrawnWithMonth()
     .accessibilityIdentifier("agentsContent")
     .ticketBackground()
     .navigationTitle("Connexion agents")
