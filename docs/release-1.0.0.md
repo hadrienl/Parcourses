@@ -55,7 +55,17 @@ arrière complet.
 - secrets Vault de `menu-images` et de `moderation-digest` (`…_url` et `…_secret`). Sans ceux de `menu-images`, les
   photos ne sont jamais effacées et la politique devient fausse.
 
-Déjà confirmé par la coordination : `report-content`, `moderation-digest` et `menu-images` sont actives.
+**Vérifié le 26 décembre 2026, en lecture seule** (métadonnées seulement, version commune `26a4ddba`) :
+
+- migrations : 58 sur 58, aucune en trop ;
+- fonctions : les dix sont actives. Huit ont exactement le code du dépôt. `attest-device` et `notify-inactive-accounts` ont
+  une version antérieure de `_shared/keys.ts`, au comportement identique : rien à redéployer pour la 1.0.0 ;
+- secrets et coffre : `menu-images`, `moderation-digest`, e-mails, associations et compte de revue sont en place ;
+- tâches planifiées : 20 actives, aucun échec sur 48 h ; réglages de connexion conformes (22 sur 22) ;
+- compte de revue : activé, non bloqué, mais ses quatre plats datent du 9 au 14 décembre. **Sans remise à zéro, le relecteur
+  voit des menus vides**. À refaire juste avant chaque soumission, puis tous les cinq jours tant que la revue dure ;
+- `attest-device` n'a pas ses secrets (`APP_ATTEST_APP_IDS`, `PLAY_INTEGRITY_…`) : aucun appareil n'est attesté. L'exigence
+  est coupée, donc rien n'est bloqué. Hors de la 1.0.0.
 
 ### Tickets encore ouverts dans la milestone
 

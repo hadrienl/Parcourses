@@ -38,7 +38,8 @@ Pour chaque type : **partagé, non**.
 | Activité dans les applications › Autres contenus générés par l'utilisateur | Non | Oui | Fonctionnement de l'application |
 
 - Ne rien cocher pour l'audio, les contacts, les journaux de plantage, ni les identifiants d'appareil.
-- Trois réponses sont des choix proposés, que l'utilisateur peut changer : photos, position, historique des achats.
+- Les photos sont un fait : le serveur les garde, avec le compte qui les a ajoutées.
+- Deux réponses sont des choix proposés, que l'utilisateur peut changer : position et historique des achats.
   Raisons dans `docs/play-data-safety.md`, §5.
 - Si une explication est demandée :
 
@@ -119,8 +120,7 @@ Ces écrans n'apparaissent en principe qu'une fois l'AAB reçu par Google.
 
 ## Ce que nous faisons avant
 
-- Ajouter `NSPrivacyCollectedDataTypePhotosorVideos` au manifeste iOS et à son test, si l'utilisateur garde la déclaration
-  des photos.
+- Fait : `NSPrivacyCollectedDataTypePhotosorVideos` est dans le manifeste iOS et dans son test (test à rejouer).
 - Mettre en ligne la politique de confidentialité à jour (`fix/371-confidentialite`) **avant** la soumission : les réponses
   ci-dessus doivent correspondre à ce qu'elle dit.
 - Remettre à zéro le compte de revue juste avant chaque soumission.

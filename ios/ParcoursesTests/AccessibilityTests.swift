@@ -65,6 +65,7 @@ struct PrivacyManifestTests {
     #expect(
       types == [
         "NSPrivacyCollectedDataTypeUserID", "NSPrivacyCollectedDataTypeOtherUserContent",
+        "NSPrivacyCollectedDataTypePhotosorVideos",
         "NSPrivacyCollectedDataTypeProductInteraction", "NSPrivacyCollectedDataTypePurchaseHistory",
         // Comptes e-mail (#87) : l'adresse sert à se connecter, le prénom s'affiche aux membres des listes.
         "NSPrivacyCollectedDataTypeEmailAddress", "NSPrivacyCollectedDataTypeName",

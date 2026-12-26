@@ -30,6 +30,7 @@ personnalisation, ni marketing.
 | Coordonnées | Nom | `NSPrivacyCollectedDataTypeName` | Le prénom, facultatif, montré aux membres des listes partagées |
 | Contenu utilisateur | Autre contenu utilisateur | `NSPrivacyCollectedDataTypeOtherUserContent` | Listes, libellés et quantités ; suggestions masquées (#191) ; calendriers de menus et leurs recettes (#158) ; partagés avec les membres invités |
 | Identifiants | Identifiant utilisateur | `NSPrivacyCollectedDataTypeUserID` | UUID du compte Supabase (anonyme ou e-mail) |
+| Contenu utilisateur | Photos ou vidéos | `NSPrivacyCollectedDataTypePhotosorVideos` | Les photos des recettes, gardées sur le serveur et rattachées au compte qui les a ajoutées par son assistant (#182) |
 | Achats | Historique d'achats | `NSPrivacyCollectedDataTypePurchaseHistory` | Les articles cochés en magasin, pendant une visite |
 | Données d'utilisation | Interaction avec le produit | `NSPrivacyCollectedDataTypeProductInteraction` | Visites (magasin, début et fin) et ordre des coches |
 
@@ -51,7 +52,7 @@ personnalisation, ni marketing.
 
 ## Manifeste de confidentialité
 
-- **App** (`ios/Parcourses/PrivacyInfo.xcprivacy`) : les six types ci-dessus, sans suivi et sans domaine de suivi.
+- **App** (`ios/Parcourses/PrivacyInfo.xcprivacy`) : les sept types ci-dessus, sans suivi et sans domaine de suivi.
   `UserDefaults` est déclaré avec la raison `CA92.1` (préférences et curseurs de synchro de l'app). Les dates des
   fichiers sont déclarées avec la raison `C617.1` : le cache des photos de recettes (#182) lit et met à jour la date de
   modification de ses fichiers, dans le conteneur de l'app, pour retirer les moins récemment vues. Aucun changement
