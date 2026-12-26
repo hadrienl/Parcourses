@@ -67,6 +67,26 @@ nonisolated final class AgentBrowserUITests: ParcoursesUITestCase {
     finish(in: app)
   }
 
+  /// Accord enregistré, réponse perdue : « Changer de compte » le relit et le montre, au lieu de changer (#340).
+  @MainActor
+  func testChangingAccountShowsAnApprovalWhoseAnswerWasLost() throws {
+    let page = try AgentPage()
+    defer { page.stop() }
+    let app = openApproval(page, settings: ["PARCOURSES_TEST_PAIRING_ANSWER_LOST": "1"])
+    decide("pairingApprove", in: app, page: page)
+    let lost = NSPredicate(format: "label BEGINSWITH %@", "Le service Parcourses est indisponible")
+    reveal(app.staticTexts.matching(lost).firstMatch, in: app)
+    let change = app.buttons["pairingSwitchAccount"]
+    reveal(change, in: app)
+    change.tap()
+    let result = app.staticTexts["pairingResult"]
+    XCTAssertTrue(result.waitForExistence(timeout: 15))
+    expectation(for: NSPredicate(format: "label == %@", "Claude est connecté."), evaluatedWith: result)
+    waitForExpectations(timeout: 15)
+    XCTAssertFalse(app.buttons["closeSignIn"].exists)
+    finish(in: app)
+  }
+
   /// Sans session ou demande expirée : le message s'affiche par-dessus le navigateur, qui reste ouvert.
   @MainActor
   func testARefusedRequestKeepsTheBrowserOpen() throws {

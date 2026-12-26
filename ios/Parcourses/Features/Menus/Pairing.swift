@@ -113,6 +113,13 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   private(set) var info: PairingRequestInfo?
   private(set) var busy = false
   private(set) var message: String?
+  /// Pourquoi le compte n'a pas changé, sous « Changer de compte » (#340).
+  private(set) var switchMessage: String?
+  /// Décision partie sans réponse claire (#340) ; vrai si un accord a pu être enregistré, `nil` sans doute.
+  private var unanswered: Bool?
+  /// Changement de compte en cours, et écran fermé pendant ce temps.
+  private var isLeaving = false
+  private var isClosed = false
   /// Calendrier → écriture permise. Absent : non partagé.
   var rights: [UUID: Bool] = [:]
   var confirmed = false
@@ -121,7 +128,10 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   /// Échéance de la demande, 285 s au plus (serveur).
   private var deadline = ContinuousClock.now
 
-  static let gone = "Cette demande n’est plus valable. Relancez la connexion depuis votre agent."
+  nonisolated static let gone = "Cette demande n’est plus valable. Relancez la connexion depuis votre agent."
+  static let notCompleted = "La connexion n’a pas abouti. Relancez-la depuis votre agent."
+  static let unknownDecision =
+    "Votre réponse a peut-être déjà été enregistrée avec ce compte. Vérifiez la connexion, puis réessayez."
 
   init(secret: PairingSecret, send: @escaping (Data) async throws -> Data) {
     self.secret = secret
@@ -144,6 +154,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
       let data = try await call(body)
       let info = try JSONDecoder().decode(PairingRequestInfo.self, from: data)
       self.info = info
+      unanswered = nil
       deadline = .now + .seconds(info.expiresIn ?? 285)
       rights = Self.initialRights(grants: info.grants, calendars: calendars)
       phase = .ready
@@ -175,7 +186,10 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     guard !busy, let info, phase == .ready else { return }
     busy = true
     message = nil
+    switchMessage = nil
     defer { busy = false }
+    let before = unanswered
+    unanswered = approve || before == true
     var body: [String: Any] = [
       "action": "decide", "attempt_id": info.attemptId, "decision": approve ? "approve" : "deny",
     ]
@@ -190,8 +204,11 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
       }
     } catch let refusal as Refusal {
       switch refusal.code {
-      case "calendar_access_denied", "in_progress", "rate_limited": message = Self.text(refusal.code)
-      default: phase = .failed("La connexion n’a pas abouti. Relancez-la depuis votre agent.")
+      case "calendar_access_denied", "in_progress", "rate_limited":
+        // Décision jamais prise en compte : seul un envoi précédent peut encore laisser un doute.
+        if refusal.code != "in_progress" { unanswered = before }
+        message = Self.text(refusal.code)
+      default: phase = .failed(Self.notCompleted)
       }
     } catch {
       // Réponse perdue : la même décision peut être renvoyée, le serveur ne la rejoue pas auprès d'Auth.
@@ -237,24 +254,80 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     case .waiting: "Accord enregistré. Revenez à l’agent sur l’écran qui a lancé la connexion : il la termine."
     case .delivered: "\(info?.clientName ?? "Cet agent") est connecté."
     case .unconfirmed:
-      "Accord enregistré, mais Parcourses n’a pas pu confirmer la connexion. Vérifiez dans \(info?.clientName ?? "votre agent") que Parcourses est connecté ; sinon, recommencez."
+      "Accord enregistré, mais Parcourses n’a pas pu confirmer la connexion. Vérifiez dans \(agentName) que Parcourses est connecté ; sinon, recommencez."
     }
   }
 
-  /// Avant un changement de compte sur place : la demande redevient disponible, puis se relit. L'écran quitte la décision
-  /// avant l'appel : ni second changement ni accord pendant qu'il attend. Faux si une décision est en cours.
-  func reset() async -> Bool {
+  /// Nom du client dans une phrase.
+  private var agentName: String { info?.clientName ?? "votre agent" }
+
+  /// « Changer de compte » (#340) : rend la demande, boutons désactivés, et dit si le compte peut changer. Une décision
+  /// partie sans réponse est d'abord relue : enregistrée, elle s'affiche et le compte reste. Le compte change : les
+  /// boutons restent désactivés jusqu'à la disparition de l'écran, ou jusqu'à `reset()`.
+  func leaveAccount() async -> Bool {
     guard let info, phase == .ready, !busy else { return false }
-    phase = .loading
-    self.info = nil
-    confirmed = false
-    _ = try? await call(["action": "release", "attempt_id": info.attemptId])
-    return true
+    busy = true
+    isLeaving = true
+    isClosed = false
+    switchMessage = nil
+    var leaves = true
+    if unanswered != nil { leaves = await isStillUndecided(info) }
+    // Écran fermé pendant la relecture : la demande est quand même rendue.
+    if leaves || isClosed { await sendRelease(info) }
+    leaves = leaves && !isClosed
+    isLeaving = false
+    busy = leaves
+    return leaves
   }
 
-  /// Feuille fermée sans décision : la demande redevient disponible.
+  /// Relit la décision enregistrée par le serveur ; vrai s'il n'en a aucune. Sinon, montre ce qu'il en est.
+  private func isStillUndecided(_ info: PairingRequestInfo) async -> Bool {
+    var state: String?
+    do {
+      let data = try await call(["action": "status", "attempt_id": info.attemptId])
+      state = try JSONDecoder().decode(Decision.self, from: data).state
+    } catch let refusal as Refusal {
+      state = refusal.code
+    } catch {
+      // Pas de réponse : le doute reste.
+    }
+    switch state {
+    case "claimed":
+      unanswered = nil
+      return true
+    case "approved", "delivered": phase = .approved
+    case "denied": phase = .denied
+    case "deciding": switchMessage = Self.text("in_progress")
+    case "failed": phase = .failed(Self.notCompleted)
+    // Annulée depuis la page de l'agent : seulement possible avant toute décision.
+    case "cancelled": phase = .failed(Self.gone)
+    case "not_found": phase = .failed(unanswered == true ? approvalMayBeRecorded : Self.gone)
+    default: switchMessage = Self.unknownDecision
+    }
+    return false
+  }
+
+  private var approvalMayBeRecorded: String {
+    "Cette demande n’est plus valable, mais votre accord a peut-être été enregistré avec ce compte. Vérifiez dans \(agentName) que Parcourses est connecté ; sinon, recommencez."
+  }
+
+  /// Changement de compte sur place, une fois la demande rendue : elle se relira avec le nouveau compte.
+  func reset() {
+    phase = .loading
+    info = nil
+    confirmed = false
+    busy = false
+  }
+
+  /// Feuille fermée sans décision : la demande redevient disponible. Pendant un changement de compte, `leaveAccount()`
+  /// la rend lui-même, et le compte ne change plus.
   func release() async {
+    if isLeaving { isClosed = true }
     guard let info, phase == .ready, !busy else { return }
+    await sendRelease(info)
+  }
+
+  private func sendRelease(_ info: PairingRequestInfo) async {
     _ = try? await call(["action": "release", "attempt_id": info.attemptId])
   }
 
@@ -332,6 +405,9 @@ struct PairingView: View {
     .task { await load() }
     .task(id: model.phase) { await model.followDelivery() }
     .onChange(of: model.delivery) { AccessibilityNotification.Announcement(model.approvedText).post() }
+    .onChange(of: model.switchMessage) { _, message in
+      if let message { AccessibilityNotification.Announcement(message).post() }
+    }
     .onDisappear { Task { await model.release() } }
     .sheet(item: $signIn, onDismiss: resumeAfterSwitch) { link in
       AccountSignInView(link: link) {
@@ -351,12 +427,12 @@ struct PairingView: View {
   }
 
   private func changeAccount() async {
+    guard await model.leaveAccount() else { return }
     if let switchAccount {
-      await model.release()
       switchAccount()
       return
     }
-    guard await model.reset() else { return }
+    model.reset()
     isSwitching = true
     signIn = account?.makeLink()
     if signIn == nil { resumeAfterSwitch() }
@@ -393,6 +469,9 @@ struct PairingView: View {
         Button("Changer de compte") { Task { await changeAccount() } }
           .disabled(model.busy)
           .accessibilityIdentifier("pairingSwitchAccount")
+        if let message = model.switchMessage {
+          Text(message).foregroundStyle(.secondary).accessibilityIdentifier("pairingSwitchMessage")
+        }
       }
       Section {
         if menus.snapshot.calendars.isEmpty { Text("Créez d’abord un calendrier.") }

@@ -284,7 +284,8 @@ nonisolated final class RecipeFromListUITests: ParcoursesUITestCase {
     XCTAssertEqual(highlighted.label, "Tomates, 4 pièce(s), ingrédient consulté")
     capture(app, "recette-liste-2b-feuille-agrandie")
     let other = sheet.buttons["recipeOther.0"]
-    for _ in 0..<4 where !other.isHittable { sheet.swipeDown(velocity: .slow) }
+    // Feuille à mi-hauteur ou grande : arrêt dès que la ligne est atteinte, un glissé de trop la fermerait.
+    for _ in 0..<5 where !(other.exists && other.isHittable) { heldDrag(sheet, by: 300) }
 
     // « Aussi dans » : la salade remplace la ratatouille, sans refermer la feuille.
     XCTAssertTrue(other.waitForExistence(timeout: 5))

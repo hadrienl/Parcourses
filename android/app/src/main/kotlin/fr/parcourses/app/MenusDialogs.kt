@@ -1,6 +1,7 @@
 package fr.parcourses.app
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -18,10 +19,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -31,9 +34,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import fr.parcourses.core.designsystem.MarketModal
+import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.model.MenuBatch
+import fr.parcourses.feature.lists.MenuModeration
+import fr.parcourses.feature.lists.MenuModerationButton
+import fr.parcourses.feature.lists.MenuModerationTarget
+import fr.parcourses.feature.lists.ModerationOutcomeNotice
+import fr.parcourses.feature.lists.RulesNote
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.LocalDate
@@ -47,10 +57,14 @@ internal fun MenuDialogs(
 ) {
     // Portée de l'écran, pas celle du dialogue : confirmer ferme le dialogue, ce qui annulerait l'envoi.
     val scope = rememberCoroutineScope()
-    when (state.dialog) {
-        "create" -> MenuCreate(state)
-        "share" -> MenuShare(state)
-        "period" -> MenuPeriod(state, maxOf(week, today), openList)
+    // Saisie gardée par calendrier : restaurée après un arrêt de l'app, une adresse ou une période ne passe pas à un
+    // autre calendrier (#369).
+    key(state.dialogCalendar) {
+        when (state.dialog) {
+            "create" -> MenuCreate(state)
+            "share" -> MenuShare(state, scope)
+            "period" -> MenuPeriod(state, maxOf(week, today), openList)
+        }
     }
     state.completing?.let { MenuCompletion(state, it, scope) }
 }
@@ -91,7 +105,11 @@ private fun MenuCreate(state: MenusState) {
 }
 
 @Composable
-private fun MenuShare(state: MenusState) {
+private fun MenuShare(
+    state: MenusState,
+    /** Portée de l'écran : un blocage va à son terme même si la feuille se ferme. */
+    moderationScope: CoroutineScope,
+) {
     var email by rememberSaveable { mutableStateOf("") }
     var viewer by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -100,25 +118,14 @@ private fun MenuShare(state: MenusState) {
             onDismissRequest = { state.dialog = null },
             title = { Text("Partager les menus") },
             text = {
-                LazyColumn {
-                    item { MenuSharingFields(email, { email = it }, viewer, { viewer = it }) }
-                    items(state.members, key = { it.text("user_id") }) { member ->
-                        Text(
-                            member.text("name").ifBlank { "Membre" } + " · " +
-                                if (member.text("role") == "editor") "Éditeur" else "Lecteur",
-                        )
-                        TextButton(
-                            onClick = {
-                                scope.launch {
-                                    val id = member.text("user_id")
-                                    // Comme iOS : retiré de la liste seulement si le serveur l'a fait.
-                                    if (state.action("member_remove", buildJsonObject { put("user_id", id) }) != null) {
-                                        state.members = state.members.filter { it.text("user_id") != id }
-                                    }
-                                }
-                            },
-                        ) {
-                            Text("Retirer l’accès")
+                val moderation = menuModeration(state, moderationScope)
+                Column {
+                    // Hors de la liste : visible même si elle a défilé jusqu'au membre.
+                    state.memberOutcome?.let { ModerationOutcomeNotice(it) }
+                    LazyColumn(Modifier.weight(1f, fill = false)) {
+                        item { MenuSharingFields(email, { email = it }, viewer, { viewer = it }) }
+                        items(state.members, key = { it.text("user_id") }) { member ->
+                            MenuMemberRow(state, member, moderation, scope)
                         }
                     }
                 }
@@ -126,27 +133,50 @@ private fun MenuShare(state: MenusState) {
             confirmButton = {
                 TextButton(
                     enabled = !state.busy && email.contains("@"),
-                    onClick = {
-                        scope.launch {
-                            if (
-                                state.action(
-                                    "invite",
-                                    buildJsonObject {
-                                        put("email", email)
-                                        put("role", if (viewer) "viewer" else "editor")
-                                    },
-                                ) != null
-                            ) {
-                                state.dialog = null
-                            }
-                        }
-                    },
+                    onClick = { scope.launch { state.invite(email, viewer) } },
                 ) {
                     Text("Inviter")
                 }
             },
             dismissButton = { MenuCancel(state) },
         )
+    }
+}
+
+/** Membre du calendrier : rôle, menu « ⋮ » (#173), retrait de son accès. */
+@Composable
+private fun MenuMemberRow(
+    state: MenusState,
+    member: JsonObject,
+    moderation: MenuModeration?,
+    scope: CoroutineScope,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            member.text("name").ifBlank { "Membre" } + " · " +
+                if (member.text("role") == "editor") "Éditeur" else "Lecteur",
+            Modifier.weight(1f),
+        )
+        moderation?.let {
+            val target =
+                MenuModerationTarget.member(
+                    member.text("user_id"),
+                    member.text("name").ifBlank { null },
+                )
+            MenuModerationButton(
+                target,
+                it,
+                enabled = !state.busy,
+                busy = state.moderating == target.id,
+            )
+        }
+    }
+    TextButton(
+        // Refusé pendant un autre envoi, un blocage par exemple : le message irait derrière la feuille.
+        enabled = !state.busy,
+        onClick = { scope.launch { state.removeMember(member.text("user_id")) } },
+    ) {
+        Text("Retirer l’accès")
     }
 }
 
@@ -172,6 +202,8 @@ private fun MenuPeriod(
     MarketModal {
         AlertDialog(
             onDismissRequest = { if (!state.busy) state.dialog = null },
+            // Le rouge y reste lisible (4,5:1), pas sur le fond par défaut des dialogues (#285).
+            containerColor = Ticket.colors.paper,
             title = { Text("Faire les courses") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -298,6 +330,7 @@ private fun MenuSharingFields(
         "L’invitation apparaîtra dans les menus de cette personne " +
             "après connexion avec son compte e-mail.",
     )
+    RulesNote()
 }
 
 internal const val TAG_PERIOD_CREATE = "menusPeriodCreate"

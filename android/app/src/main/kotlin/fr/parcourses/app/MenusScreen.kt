@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import fr.parcourses.core.data.moderation.ModerationService
 import fr.parcourses.core.designsystem.DishPhotos
 import fr.parcourses.core.network.RemoteGateway
 import fr.parcourses.feature.lists.MenuDayView
@@ -57,6 +58,10 @@ internal fun MenusRoute(
         scope.launch { state.action(kind, buildJsonObject { put("id", id) }) }
         Unit
     }
+    // « Bloquer {prénom} » sur un calendrier partagé (#173).
+    LaunchedEffect(state, state.selectedId, state.hasSnapshot, state.offline, signedOut) {
+        if (!signedOut && !state.offline) state.loadOwnerName()
+    }
     MenusView(
         state.ui(start, today).copy(signedOut = signedOut),
         MenusActions(
@@ -67,13 +72,17 @@ internal fun MenusRoute(
             onCreate = { state.dialog = "create" },
             onShare = { scope.launch { state.show("share") } },
             onAgents = navigation.onAgents,
-            onShopping = { state.dialog = "period" },
+            onShopping = { scope.launch { state.show("period") } },
             onAccept = { answer("invitation_accept", it.id) },
             onDecline = { answer("invitation_decline", it.id) },
             onRetry = {
                 state.error = null
                 scope.launch { state.reload() }
             },
+            moderation = menuModeration(state, scope),
+            // Prénom du propriétaire pas lu à l'ouverture de l'écran : nouvel essai avant « Bloquer {prénom} ».
+            onOpenActions = { if (!signedOut) scope.launch { state.loadOwnerName() } },
+            onOutcomeShown = { state.moderationOutcome = null },
         ),
         chrome,
     )
@@ -121,6 +130,9 @@ private fun MenusState.ui(
     busy = busy,
     error = error,
     errorCount = errorCount,
+    ownerName = ownerName,
+    outcome = moderationOutcome,
+    moderating = moderating,
 )
 
 /**
@@ -157,6 +169,7 @@ internal fun rememberMenusState(
     emailAccount: Boolean,
     switches: Int = 0,
     images: MenuImageAccess? = null,
+    moderation: ModerationService? = null,
     prepareList: suspend (String) -> Unit,
 ): MenusState {
     val context = LocalContext.current
@@ -181,6 +194,7 @@ internal fun rememberMenusState(
                 },
                 images = images,
                 favoriteReminders = RecipeFavoriteReminders(app),
+                moderation = moderation,
             )
         state
     }

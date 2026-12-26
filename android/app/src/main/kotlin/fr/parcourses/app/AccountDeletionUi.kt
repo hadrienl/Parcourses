@@ -323,6 +323,8 @@ private fun DeletionConfirmDialog(
     MarketModal {
         AlertDialog(
             onDismissRequest = actions.onDismiss,
+            // Le rouge y reste lisible (4,5:1), pas sur le fond par défaut des dialogues (#285).
+            containerColor = Ticket.colors.paper,
             title = {
                 Text(
                     stringResource(

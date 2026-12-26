@@ -197,6 +197,22 @@
     static let menusEntryId = UUID(uuidString: "77777777-7777-4777-8777-777777777777") ?? UUID()
     static let menusTomorrowEntryId = UUID(uuidString: "77777777-7777-4777-8777-777777777778") ?? UUID()
 
+    /// `PARCOURSES_TEST_MENUS_SHARING` (#312) : les membres se lisent une fois (Léa), puis plus ; inviter et retirer
+    /// l'accès échouent toujours.
+    static let menusSharingVariable = "PARCOURSES_TEST_MENUS_SHARING"
+    private var menusSharingReads = 0
+
+    private func menusSharing(_ action: String) throws -> Data? {
+      guard ProcessInfo.processInfo.environment[Self.menusSharingVariable] != nil,
+        ["sharing", "invite", "member_remove"].contains(action)
+      else { return nil }
+      if action == "sharing" { menusSharingReads += 1 }
+      guard action == "sharing", menusSharingReads == 1 else { throw RemoteError.network }
+      return try JSONSerialization.data(withJSONObject: [
+        "members": [["user_id": Self.lea.uuidString, "name": "Léa", "role": "editor"]]
+      ])
+    }
+
     /// Adresse factice : « Connecter un agent » (#158, lot 1) n'apparaît qu'avec une adresse MCP.
     func menusEndpoint() async -> URL? {
       ProcessInfo.processInfo.environment[Self.menusVariable] == nil
@@ -217,6 +233,10 @@
           "redirect_host": "claude.ai", "scope": "email", "already_consented": false, "grants": [],
         ])
       case "decide":
+        // Décision enregistrée, réponse perdue (#340).
+        if ProcessInfo.processInfo.environment["PARCOURSES_TEST_PAIRING_ANSWER_LOST"] != nil {
+          throw RemoteError.network
+        }
         let state = request?["decision"] as? String == "deny" ? "denied" : "approved"
         return try JSONSerialization.data(withJSONObject: ["state": state, "client_id": "test-agent"])
       case "status":
@@ -299,6 +319,7 @@
         lists.append(ListRow(id: id, ownerId: me, name: "Courses générées", createdAt: .now, updatedAt: .now))
         return try JSONSerialization.data(withJSONObject: ["list_id": id.uuidString])
       }
+      if variant != nil, let answer = try menusSharing(action) { return answer }
       if variant == "generate-error", action == "shopping_generate" { throw RemoteError.network }
       guard variant != nil, action == "snapshot" else {
         throw RemoteError.unexpected

@@ -5,10 +5,16 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fr.parcourses.core.data.moderation.ContentReportErrorKind
+import fr.parcourses.core.data.moderation.ModerationFailure
+import fr.parcourses.core.data.moderation.ModerationOutcome
+import fr.parcourses.core.data.moderation.ModerationService
+import fr.parcourses.core.data.sharing.AccessChange
 import fr.parcourses.core.data.sharing.InviteErrorKind
 import fr.parcourses.core.data.sharing.SharingFailure
 import fr.parcourses.core.data.sharing.SharingService
 import fr.parcourses.core.model.ListRole
+import fr.parcourses.core.network.dto.ContentReportKind
 import fr.parcourses.core.network.dto.ListParticipant
 import fr.parcourses.core.network.dto.ListSharing
 import fr.parcourses.core.network.dto.PendingInvitation
@@ -46,6 +52,11 @@ sealed interface ShareMessage {
     /** Une action sur un membre ou une invitation a échoué pour une autre raison. */
     data class Failed(
         val kind: InviteErrorKind,
+    ) : ShareMessage
+
+    /** Signalement ou blocage (#173). */
+    data class Moderation(
+        val notice: ModerationOutcome,
     ) : ShareMessage
 }
 
@@ -101,6 +112,13 @@ class ShareListViewModel(
     reloads: Flow<Set<String>> = emptyFlow(),
     /** La feuille est ouverte (pour `RealtimeSignals.sharingSheetOpened`) ; appelé avec `false` à la fermeture. */
     private val onOpenChanged: (Boolean) -> Unit = {},
+    /** Signaler et bloquer (#173) ; `null` : ni « ⋮ » sur les membres, ni « Signaler la liste ». */
+    private val moderation: ModerationService? = null,
+    /**
+     * Liste quittée par un blocage de son propriétaire : le message « Vous avez bloqué… Vous avez quitté… » est
+     * confié à « Mes listes » (`SharingNotices`), la feuille se ferme.
+     */
+    private val onLeftByBlock: (AccessChange.Removed) -> Unit = {},
 ) : ViewModel() {
     private val state = MutableStateFlow(ShareListUiState())
     val uiState: StateFlow<ShareListUiState> = state.asStateFlow()
@@ -220,6 +238,40 @@ class ShareListViewModel(
             state.update { it.copy(left = true) }
         }
 
+    /** Signaler et bloquer proposés : la passerelle existe. */
+    val canModerate: Boolean get() = moderation != null
+
+    /** « Signaler {prénom} » ; [block] : « Signaler et bloquer ». */
+    fun reportMember(
+        member: ListParticipant,
+        block: Boolean,
+    ) = moderate(member.userId.toString(), blocked = member.takeIf { block }, failedBlock = false) { remote, leaving ->
+        remote.reportContent(ContentReportKind.Member, member.userId.toString(), block, leaving = leaving)
+    }
+
+    /** « Bloquer {prénom} » (§6) : le serveur retire le membre de mes listes, ou me fait quitter les siennes. */
+    fun blockMember(member: ListParticipant) =
+        moderate(member.userId.toString(), blocked = member, failedBlock = true, reported = false) { remote, leaving ->
+            remote.blockUser(member.userId.toString(), leaving)
+        }
+
+    /**
+     * « Signaler la liste » (membre non propriétaire) ; [block] : bloque aussi son propriétaire. Le bouton n'existe
+     * qu'une fois la feuille chargée : [ShareListUiState.sharing], et donc son propriétaire, sont connus.
+     */
+    fun reportList(block: Boolean) {
+        val owner = state.value.sharing?.owner ?: return
+        moderate(REPORTING_LIST, blocked = owner.takeIf { block }, failedBlock = false) { remote, leaving ->
+            remote.reportContent(
+                ContentReportKind.List,
+                listId,
+                block,
+                owner.userId.toString().takeIf { block },
+                leaving,
+            )
+        }
+    }
+
     fun messageShown() = state.update { it.copy(message = null) }
 
     fun clipConsumed() = state.update { it.copy(clip = null) }
@@ -246,6 +298,49 @@ class ShareListViewModel(
         }
     }
 
+    /**
+     * Signalement ou blocage (#173) : indicateur sur la ligne, puis message. [blocked] : le compte bloqué. S'il est
+     * le propriétaire de la liste, je la quitte (le serveur l'a fait) : la feuille se ferme.
+     */
+    private fun moderate(
+        id: String,
+        blocked: ListParticipant?,
+        failedBlock: Boolean,
+        reported: Boolean = true,
+        action: suspend (ModerationService, leaving: String?) -> Unit,
+    ) {
+        val remote = moderation ?: return
+        if (state.value.busyId != null) return
+        state.update { it.copy(busyId = id) }
+        val leaves = blocked != null && blocked.role == ListRole.Owner && !blocked.isMe
+        viewModelScope.launch {
+            try {
+                action(remote, listId.takeIf { leaves })
+                val leftList = state.value.listName.takeIf { leaves }
+                val notice =
+                    when {
+                        blocked == null -> ModerationOutcome.Reported
+                        reported -> ModerationOutcome.ReportedAndBlocked(blocked.displayName, leftList)
+                        else -> ModerationOutcome.Blocked(blocked.displayName, leftList)
+                    }
+                if (leaves) {
+                    onLeftByBlock(AccessChange.Removed(listId, state.value.listName, notice = notice))
+                    state.update { it.copy(busyId = null, left = true) }
+                } else {
+                    state.update { it.copy(busyId = null, message = ShareMessage.Moderation(notice)) }
+                    if (blocked != null) reload(quiet = true)
+                }
+            } catch (e: ModerationFailure) {
+                // Membre déjà parti, liste déjà quittée : réessayer échouerait toujours ; le dépôt a lancé la
+                // descente, la relecture montre l'état réel.
+                val gone = e.kind == ContentReportErrorKind.NotFound
+                val notice = if (gone) ModerationOutcome.Gone else ModerationOutcome.Failed(e.kind, failedBlock)
+                state.update { it.copy(busyId = null, message = ShareMessage.Moderation(notice)) }
+                if (gone) reload(quiet = true)
+            }
+        }
+    }
+
     /** [quiet] : relecture sur un signal ou après une action, sans repasser par l'état de chargement. */
     private fun reload(quiet: Boolean = false) {
         if (!quiet) state.update { it.copy(load = if (it.sharing == null) ShareLoad.Loading else it.load) }
@@ -267,6 +362,7 @@ class ShareListViewModel(
 
     companion object {
         private const val LEAVING = "leave"
+        internal const val REPORTING_LIST = "report-list"
         private val EMAIL = Regex("^[a-z0-9._%+-]+@[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z]{2,}$")
         private const val MAX_EMAIL = 254
 

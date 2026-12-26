@@ -232,7 +232,7 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
         swipes += 1
         continue
       }
-      let position = betweenBars ? Self.position(of: element, in: app) : (element.isHittable ? 0 : 1)
+      let position = betweenBars ? Self.position(of: element, in: app) : (Self.isTappable(element, in: app) ? 0 : 1)
       // La cible est déjà vérifiée. Ne relire les barres après la boucle qu'après le dernier glissé.
       if position == 0 { return }
       if betweenBars {
@@ -248,8 +248,61 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
       }
       swipes += 1
     }
-    let reached = element.exists && (betweenBars ? Self.position(of: element, in: app) == 0 : element.isHittable)
+    let reached =
+      element.exists && (betweenBars ? Self.position(of: element, in: app) == 0 : Self.isTappable(element, in: app))
     XCTAssertTrue(reached, "élément introuvable après défilement", file: file, line: line)
+  }
+
+  /// Atteignable par un appui de XCUI. « Hittable » ne suffit pas : un bouton qui dépasse du bas de l'écran l'est encore
+  /// quand l'appui tombe sur la barre d'accueil du système, qui le garde. Sur iOS 18.6, « Refuser » (865,7 à 909,7 sur
+  /// 896 pt) était touché à 887,7 et le refus ne partait pas (run 51667705348, #356).
+  @MainActor
+  private static func isTappable(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+    guard element.isHittable else { return false }
+    let frame = element.frame
+    let screen = app.frame
+    // XCUI vise le centre, ou celui de la partie visible quand le centre est hors de l'écran.
+    let tap = frame.midY <= screen.maxY ? frame.midY : (max(frame.minY, screen.minY) + screen.maxY) / 2
+    return tap < screen.maxY - 34
+  }
+
+  /// Remonte une feuille plein écran jusqu'en haut de sa liste. Donné depuis le haut, un glissé vers le bas déplace la
+  /// feuille et la ferme, même court (100 pt, iPhone 11, iOS 27.2) ; `swipeDown` le faisait quand une position était mal
+  /// lue (#332). Chaque glissé part donc d'une liste qu'on vient de descendre un peu, et le haut est atteint quand elle
+  /// avance moins que le doigt.
+  @MainActor
+  func returnToTop(
+    of sheet: XCUIElement, showing element: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let distance: CGFloat = 300
+    for _ in 0..<15 where sheet.exists {
+      // Élément absent : la liste ne l'a pas encore créé, il est bien plus haut.
+      var start = element.exists ? element.frame.minY : nil
+      if let before = start {
+        heldDrag(sheet, by: -80)
+        guard element.exists else { continue }
+        let lowered = element.frame.minY
+        // Liste immobile : déjà tout en bas si l'élément est passé au-dessus de la feuille. Sinon le glissé est perdu, et
+        // la liste est peut-être tout en haut : rien n'est tiré vers le bas.
+        guard lowered < before - 20 || lowered < sheet.frame.minY else { continue }
+        start = lowered
+      }
+      heldDrag(sheet, by: distance)
+      guard let start, sheet.exists, element.exists else { continue }
+      let moved = element.frame.minY - start
+      NSLog("%@", "HAUT-DE-FEUILLE de \(start), avancée de \(moved), feuille \(sheet.frame)")
+      if moved > 0, moved < distance - 30 { return }
+    }
+    XCTFail(sheet.exists ? "haut de la feuille non atteint" : "feuille fermée en remontant", file: file, line: line)
+  }
+
+  /// Glissé vertical, vers le bas si `distance` est positive ; doigt tenu à l'arrivée, sans élan.
+  @MainActor
+  func heldDrag(_ sheet: XCUIElement, by distance: CGFloat) {
+    let from = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+    from.press(
+      forDuration: 0, thenDragTo: from.withOffset(CGVector(dx: 0, dy: distance)), withVelocity: .slow,
+      thenHoldForDuration: 0.3)
   }
 
   /// 0 : la cible est dégagée entre la navigation et les contrôles flottants (saisie, création, courses, onglets).

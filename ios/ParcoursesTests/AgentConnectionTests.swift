@@ -180,10 +180,140 @@ struct AgentConnectionTests {
   @Test func changingAccountReturnsTheRequest() async {
     let model = await ready([.success(#"{"ok":true}"#)])
     model.confirmed = true
-    #expect(await model.reset())
+    #expect(await model.leaveAccount())
+    // Boutons désactivés jusqu'au changement ; l'écran qui disparaît ne rend pas la demande une seconde fois.
+    #expect(model.busy)
+    await model.release()
+    model.reset()
     #expect(model.phase == .loading)
     #expect(!model.confirmed)
-    #expect(await !model.reset())
+    #expect(!model.busy)
+    #expect(await !model.leaveAccount())
+  }
+
+  // MARK: - « Changer de compte » (#340), mêmes cas que `PairingAccountSwitchTest` sur Android
+
+  /// Serveur qui note les actions reçues ; `hold` retient la réponse à une action jusqu'à `open`.
+  @MainActor private final class Server {
+    var actions: [String] = []
+    var answers: [Result<String, RemoteError>]
+    var held: String?
+    private var waiting: CheckedContinuation<Void, Never>?
+
+    init(_ answers: [Result<String, RemoteError>]) { self.answers = answers }
+
+    var isHolding: Bool { waiting != nil }
+
+    func open() {
+      waiting?.resume()
+      waiting = nil
+    }
+
+    func answer(_ body: Data) async throws -> Data {
+      let request = try JSONSerialization.jsonObject(with: body) as? [String: Any]
+      let action = request?["action"] as? String ?? ""
+      actions.append(action)
+      if action == held { await withCheckedContinuation { waiting = $0 } }
+      if action == "claim" { return PairingModelTests.claimed }
+      if action == "release" { return Data(#"{"ok":true}"#.utf8) }
+      return Data(try answers.removeFirst().get().utf8)
+    }
+  }
+
+  private func claimed(_ server: Server) async -> PairingModel {
+    let model = PairingModel(secret: PairingSecret(claimSecret: nil, code: "7K3M9QXZ")) { try await server.answer($0) }
+    await model.claim(calendars: [])
+    return model
+  }
+
+  nonisolated private static let approvalMayBeRecorded =
+    "Cette demande n’est plus valable, mais votre accord a peut-être été enregistré avec ce compte. Vérifiez dans Claude que Parcourses est connecté ; sinon, recommencez."
+
+  /// Décision partie, réponse perdue : l'état relu s'affiche, le compte reste et rien n'est rendu.
+  @Test(arguments: [
+    (true, #"{"state":"approved"}"#, PairingModel.Phase.approved),
+    (true, #"{"state":"delivered"}"#, .approved),
+    (false, #"{"state":"denied"}"#, .denied),
+    (true, #"{"state":"failed"}"#, .failed("La connexion n’a pas abouti. Relancez-la depuis votre agent.")),
+    (true, #"{"state":"cancelled"}"#, .failed(PairingModel.gone)),
+    (true, #"{"error":"not_found"}"#, .failed(approvalMayBeRecorded)),
+    (false, #"{"error":"not_found"}"#, .failed(PairingModel.gone)),
+  ])
+  func aRecordedDecisionIsShownInsteadOfSwitching(approve: Bool, status: String, phase: PairingModel.Phase) async {
+    let server = Server([.failure(.network), .success(status)])
+    let model = await claimed(server)
+    await model.decide(approve: approve)
+    #expect(await !model.leaveAccount())
+    #expect(model.phase == phase)
+    #expect(!model.busy)
+    #expect(server.actions == ["claim", "decide", "status"])
+  }
+
+  /// Le doute ne se lève pas : l'app le dit et reste ; la décision jamais arrivée, le compte change enfin.
+  @Test func anUnknownDecisionKeepsTheAccountAndSaysSo() async {
+    let server = Server([
+      .failure(.network), .failure(.network), .success(#"{"state":"deciding"}"#), .success(#"{"state":"claimed"}"#),
+    ])
+    let model = await claimed(server)
+    await model.decide(approve: true)
+    #expect(await !model.leaveAccount())
+    #expect(
+      model.switchMessage
+        == "Votre réponse a peut-être déjà été enregistrée avec ce compte. Vérifiez la connexion, puis réessayez.")
+    #expect(model.phase == .ready && !model.busy)
+    #expect(await !model.leaveAccount())
+    #expect(model.switchMessage == PairingModel.text("in_progress"))
+    #expect(await model.leaveAccount())
+    #expect(model.switchMessage == nil)
+    #expect(server.actions.suffix(2) == ["status", "release"])
+  }
+
+  /// Une réponse claire du serveur ne laisse aucun doute : pas de relecture.
+  @Test func aRefusedDecisionLeavesNoDoubt() async {
+    let server = Server([.success(#"{"error":"rate_limited"}"#)])
+    let model = await claimed(server)
+    await model.decide(approve: true)
+    #expect(await model.leaveAccount())
+    #expect(server.actions == ["claim", "decide", "release"])
+  }
+
+  /// Pendant que la demande est rendue, aucune décision ne part ; pendant l'envoi d'une décision, le compte ne change pas.
+  @Test func decidingAndSwitchingExcludeEachOther() async {
+    let server = Server([.success(#"{"state":"approved"}"#)])
+    let model = await claimed(server)
+    server.held = "release"
+    let leaving = Task { await model.leaveAccount() }
+    while !server.isHolding { await Task.yield() }
+    #expect(model.busy)
+    await model.decide(approve: true)
+    #expect(server.actions == ["claim", "release"])
+    server.open()
+    #expect(await leaving.value)
+
+    let other = Server([.success(#"{"state":"approved"}"#)])
+    let second = await claimed(other)
+    other.held = "decide"
+    let deciding = Task { await second.decide(approve: true) }
+    while !other.isHolding { await Task.yield() }
+    #expect(await !second.leaveAccount())
+    other.open()
+    await deciding.value
+    #expect(second.phase == .approved)
+    #expect(other.actions == ["claim", "decide"])
+  }
+
+  /// Fermé pendant la relecture : la demande est quand même rendue, une fois, et le compte ne change pas.
+  @Test func closingWhileSwitchingStillReleasesTheRequest() async {
+    let server = Server([.failure(.network), .success(#"{"state":"claimed"}"#)])
+    let model = await claimed(server)
+    await model.decide(approve: true)
+    server.held = "status"
+    let leaving = Task { await model.leaveAccount() }
+    while !server.isHolding { await Task.yield() }
+    await model.release()
+    server.open()
+    #expect(await !leaving.value)
+    #expect(server.actions == ["claim", "decide", "status", "release"])
   }
 
   @Test func aDeniedRequestHasNothingToFollow() async {
