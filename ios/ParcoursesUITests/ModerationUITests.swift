@@ -35,9 +35,11 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     // être visible, pas seulement présente. Restée sous une feuille, elle n'est pas touchable (#178, relecture).
     let toasts = app.descendants(matching: .any)
       .matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "sharingToast", prefix))
-    XCTAssertTrue(toasts.firstMatch.waitForExistence(timeout: 10), prefix)
+    // Elle ne reste que 4 s : l'écran est mesuré avant, et chaque capsule lue sans détour. Sur un runner lent, une seconde
+    // par lecture, elle était partie avant la dernière (run 51897770255).
     let screen = app.windows.firstMatch.frame
-    let shown = toasts.allElementsBoundByIndex.contains { $0.exists && $0.isHittable && screen.contains($0.frame) }
+    XCTAssertTrue(toasts.firstMatch.waitForExistence(timeout: 10), prefix)
+    let shown = toasts.allElementsBoundByIndex.contains { $0.isHittable && screen.contains($0.frame) }
     XCTAssertTrue(shown, "capsule cachée ou hors de l'écran : \(prefix)")
   }
 
