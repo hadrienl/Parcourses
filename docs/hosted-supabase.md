@@ -587,5 +587,6 @@ attente qui en garderait une copie ; les plus récents de ce lot repartent dans 
 `select jobname, schedule from cron.job where jobname = 'moderation-reports-purge';`.
 
 **Les récapitulatifs déjà reçus ne sont pas couverts** : ils gardent la photo du contenu et les ids des comptes. Les
-effacer à la main au même terme, un an après les signalements qu'ils contiennent, dans la boîte `MODERATION_EMAIL_TO`.
+effacer à la main au même terme, un an après les signalements qu'ils contiennent, dans la boîte `MODERATION_EMAIL_TO`. Même geste pour les messages reçus à
+l'adresse de contact du site : au plus tard un an après la fin de l'échange (politique de confidentialité). Vider ensuite la corbeille.
 Resend, qui les envoie, peut aussi en garder l'historique : vérifier sa durée de conservation dans son tableau de bord.
