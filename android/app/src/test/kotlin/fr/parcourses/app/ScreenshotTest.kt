@@ -412,6 +412,14 @@ class ScreenshotTest {
     fun pickerLarge() =
         capture("store-picker-200", fontScale = 2f) { StorePickerScreen(picker, TextFieldState(), pickerActions) }
 
+    /** Demande de position (#371) : l'explication reste entière à la plus grande taille. */
+    @Test
+    fun pickerPermissionLarge() =
+        capture("store-picker-permission-200", fontScale = 2f) {
+            val asking = StorePickerUiState(phase = StorePickerPhase.PermissionNeeded)
+            StorePickerScreen(asking, TextFieldState(), pickerActions)
+        }
+
     // endregion
 
     // region Mode courses
