@@ -132,7 +132,7 @@ class RecipeAlarmSettingsUiTest {
         rule.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
         rule.onNodeWithText(silent, substring = true, useUnmergedTree = true).assertDoesNotExist()
         rule
-            .onNodeWithText("n’envoie qu’une notification", substring = true, useUnmergedTree = true)
+            .onNodeWithText("le minuteur ne sonnera pas", substring = true, useUnmergedTree = true)
             .assertExists()
     }
 

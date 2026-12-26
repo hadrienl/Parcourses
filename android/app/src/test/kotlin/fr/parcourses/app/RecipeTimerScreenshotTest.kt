@@ -88,7 +88,7 @@ class RecipeTimerScreenshotTest {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         // Réglage du système : une fenêtre ne suit pas la densité posée autour d'elle.
         RuntimeEnvironment.setFontScale(fontScale)
-        rule.setContent { ParcoursesTheme { Surface { RecipeAlarmPermissionPrompt(alertsEnabled = true) } } }
+        rule.setContent { ParcoursesTheme { Surface { RecipeAlarmPermissionPrompt() } } }
         rule.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
     }

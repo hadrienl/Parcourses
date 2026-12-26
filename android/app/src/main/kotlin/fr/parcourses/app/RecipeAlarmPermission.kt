@@ -34,16 +34,23 @@ internal const val TAG_ALARM_PERMISSION = "recipeAlarmPermission"
 /** Question d'autorisation affichée, ou dont la réponse est attendue du système : une seule à la fois. */
 private var askingPrompt by mutableStateOf<Any?>(null)
 
+/** La fenêtre de l'alarme doit suivre aussitôt la question des minuteurs sur les notifications. */
+private var alarmPromptWaits by mutableStateOf(false)
+
 /**
  * `true` quand c'est à cette question d'occuper l'écran. Elle garde son tour tant que [wanted] vaut `true`, fenêtre du
- * système comprise, et le rend en quittant l'écran.
+ * système comprise, et le rend en quittant l'écran. [yields] : elle laisse passer la fenêtre de l'alarme.
  */
 @Composable
-internal fun hasPromptTurn(wanted: Boolean): Boolean {
+internal fun hasPromptTurn(
+    wanted: Boolean,
+    yields: Boolean = false,
+): Boolean {
     val prompt = remember { Any() }
     val holder = askingPrompt
-    DisposableEffect(wanted, holder == null) {
-        if (wanted && askingPrompt == null) askingPrompt = prompt
+    val blocked = yields && alarmPromptWaits
+    DisposableEffect(wanted, holder == null, blocked) {
+        if (wanted && !blocked && askingPrompt == null) askingPrompt = prompt
         onDispose {}
     }
     DisposableEffect(wanted) {
@@ -60,16 +67,22 @@ internal fun hasPromptTurn(wanted: Boolean): Boolean {
  */
 @RequiresApi(Build.VERSION_CODES.S)
 @Composable
-internal fun RecipeAlarmPermissionPrompt(alertsEnabled: Boolean) {
+internal fun RecipeAlarmPermissionPrompt() {
     val context = LocalContext.current
     val prefs = context.startPreferences()
     var asked by remember(prefs) { mutableStateOf(prefs.getBoolean(ALARM_ASKED, false)) }
+    DisposableEffect(asked) {
+        alarmPromptWaits = !asked
+        onDispose { alarmPromptWaits = false }
+    }
     if (!hasPromptTurn(wanted = !asked && context.timerNotificationsSettled())) return
 
     fun answered() {
         prefs.edit { putBoolean(ALARM_ASKED, true) }
         asked = true
     }
+    // Lu quand la fenêtre s'ouvre : la réponse aux notifications vient peut-être d'arriver.
+    val alertsEnabled = remember(context) { RecipeStepNotifications(context).alertsEnabled }
     val consequence =
         if (alertsEnabled) R.string.recipe_alarm_permission_late else R.string.recipe_alarm_permission_silent
     MarketModal {

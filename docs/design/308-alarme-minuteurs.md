@@ -155,9 +155,9 @@ L'utilisateur a validé la maquette et les cinq premiers points, puis ajouté le
 
 Constaté sur un Samsung sous Android 17 : sans accès aux alarmes exactes, l'alerte d'un minuteur n'est arrivée qu'à la réouverture de l'app. Android l'avait décalée de 3 minutes, puis Samsung l'a retenue, app gelée. L'utilisateur a validé une fenêtre au premier minuteur, plutôt que `USE_EXACT_ALARM` (§1, Autorisation).
 
-- **Une fois**, après la question sur les notifications, et jamais deux questions à la fois. Le minuteur est déjà lancé et le reste.
-- **Refus, ou retour sans rien activer :** la fenêtre ne revient pas. Le réglage reste ouvert depuis la recette et « Minuteries ».
+- **Un seul parcours, une fois :** les notifications, puis aussitôt l'alarme, jamais deux questions des recettes à la fois. Les textes disent que la seconde autorisation est celle qui fait sonner : à l'essai, accepter les notifications avait laissé croire que tout était prêt. Le minuteur est déjà lancé et le reste.
+- **Refus, ou retour sans rien activer :** la fenêtre ne revient pas. La recette et « Minuteries » disent que le minuteur ne sonnera pas, avec le réglage.
 - **Accès accordé :** les minuteurs en cours deviennent de vraies alarmes, au signal d'Android ou au retour dans l'app.
-- **Alerte retenue plus de 5 minutes :** « Terminé à … » sans sonner, même si l'accès vient d'être accordé.
+- **Alerte retenue plus de 5 minutes, accès accordé entre-temps :** « Terminé à … » sans sonner. Sans accès : la notification ordinaire, même en retard.
 - **Accès retiré :** Android ferme l'app et efface ses alarmes ; elles sont reposées à la réouverture.
 - **À vérifier sur téléphone :** `setAlarmClock` réveille bien une app gelée par Samsung [S].

@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.model.RecipeTimes
@@ -99,8 +100,13 @@ internal fun RecipeStartPermissionPrompt(
     val launcher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { requesting = false }
     val alreadySettled = RecipeStartReminders.permitted(context) || prefs.getBoolean(askedKey, false)
+    // Réponse perdue : au retour dans l'app, plus aucune demande du système n'est à l'écran.
+    LifecycleResumeEffect(Unit) {
+        requesting = false
+        onPauseOrDispose {}
+    }
     val asking = visible && pending && !alreadySettled
-    if (!hasPromptTurn(wanted = asking || requesting) || !asking) return
+    if (!hasPromptTurn(wanted = asking || requesting, yields = askedKey == ASKED) || !asking) return
 
     fun answered() {
         prefs.edit { putBoolean(askedKey, true) }

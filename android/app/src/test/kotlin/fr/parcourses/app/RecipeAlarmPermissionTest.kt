@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -99,13 +100,15 @@ class RecipeAlarmPermissionTest {
     @After
     fun tearDown() = ShadowAlarmManager.setCanScheduleExactAlarms(false)
 
+    private val restoration = StateRestorationTester(rule)
+
     private fun show() {
         rule.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
         val results =
             object : ActivityResultRegistryOwner {
                 override val activityResultRegistry = registry
             }
-        rule.setContent {
+        restoration.setContent {
             CompositionLocalProvider(
                 LocalLifecycleOwner provides owner,
                 LocalActivityResultRegistryOwner provides results,
@@ -133,10 +136,15 @@ class RecipeAlarmPermissionTest {
         rule.waitForIdle()
     }
 
+    /** La demande du système met l'activité en pause ; sa réponse arrive juste avant la reprise. */
     private fun answerSystem(granted: Boolean) {
         val request = checkNotNull(systemRequest)
+        rule.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.STARTED }
         if (granted) shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        rule.runOnUiThread { registry.dispatchResult(request, granted) }
+        rule.runOnUiThread {
+            registry.dispatchResult(request, granted)
+            owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        }
         rule.waitForIdle()
     }
 
@@ -153,7 +161,7 @@ class RecipeAlarmPermissionTest {
         assertWindow(true)
         assertEquals(setOf(0), timers().keys)
         assertEquals(1, alarms.scheduledAlarms.size)
-        rule.onNodeWithText("Sinon, vous pourriez n’être prévenu", substring = true).assertExists()
+        rule.onNodeWithText("Les notifications ne suffisent pas", substring = true).assertExists()
 
         rule.onNodeWithText("Autoriser l’alarme").performClick()
         val settings = shadowOf(context).nextStartedActivity
@@ -234,6 +242,7 @@ class RecipeAlarmPermissionTest {
         show()
         step(0)
         rule.onNodeWithText("Être prévenu à la fin ?").assertIsDisplayed()
+        rule.onNodeWithText("Ensuite l’alarme : c’est elle qui fait sonner", substring = true).assertExists()
         assertWindow(false)
         rule.onNodeWithText("Autoriser").performClick()
         rule.onNodeWithText("Être prévenu à la fin ?").assertDoesNotExist()
@@ -241,6 +250,29 @@ class RecipeAlarmPermissionTest {
         assertWindow(false)
         answerSystem(granted = true)
         assertWindow(true)
+        rule.onNodeWithText("Les notifications ne suffisent pas", substring = true).assertExists()
+        // Seconde autorisation refusée : la recette dit que rien n'est prêt pour sonner.
+        rule.onNodeWithText("Pas maintenant").performClick()
+        rule
+            .onNodeWithText(
+                "Alarme non autorisée : le minuteur ne sonnera pas.",
+                substring = true,
+                useUnmergedTree = true,
+            ).assertExists()
+    }
+
+    /** Accès aux alarmes déjà accordé : une seule autorisation à donner, et le texte n'en annonce pas deux. */
+    @Test
+    fun onlyNotificationsAreExplainedWithTheAccess() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        show()
+        step(0)
+        rule.onNodeWithText("Être prévenu à la fin ?").assertIsDisplayed()
+        rule.onNodeWithText("Il faut deux autorisations", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Autoriser").performClick()
+        answerSystem(granted = true)
+        assertWindow(false)
     }
 
     /** Notifications refusées aussi : la fenêtre dit que rien ne signalera la fin. */
@@ -251,7 +283,51 @@ class RecipeAlarmPermissionTest {
         step(0)
         rule.onNodeWithText("Pas maintenant").performClick()
         assertWindow(true)
-        rule.onNodeWithText("Sinon, rien ne signalera la fin du minuteur.", substring = true).assertExists()
+        rule.onNodeWithText("Sans elle ni les notifications, rien ne signalera", substring = true).assertExists()
+    }
+
+    /** Activité recréée sous la demande du système : la fenêtre attend toujours la réponse, puis s'ouvre. */
+    @Test
+    fun aRecreationDuringTheSystemRequestKeepsTheOrder() {
+        shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        show()
+        step(0)
+        rule.onNodeWithText("Autoriser").performClick()
+        rule.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.STARTED }
+        restoration.emulateSavedInstanceStateRestore()
+        assertWindow(false)
+        answerSystem(granted = false)
+        assertWindow(true)
+    }
+
+    /** Activité recréée pendant le passage par le réglage : l'accord est quand même confirmé. */
+    @Test
+    fun aRecreationInTheSettingsStillConfirms() {
+        show()
+        step(0)
+        rule.onNodeWithText("Autoriser l’alarme").performClick()
+        leaveAndReturn {
+            restoration.emulateSavedInstanceStateRestore()
+            ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        }
+        rule.onNodeWithText("Alarme autorisée", substring = true).assertExists()
+    }
+
+    /** Question de la veille prête pendant celle des minuteurs, refusée : l'alarme suit quand même aussitôt. */
+    @Test
+    fun theEveQuestionDoesNotSlipBetweenTheTwoSteps() {
+        shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        show()
+        step(0)
+        rule.onNodeWithText("Être prévenu à la fin ?").assertIsDisplayed()
+        eve = true
+        rule.waitForIdle()
+        rule.onNodeWithText("Autoriser").performClick()
+        answerSystem(granted = false)
+        assertWindow(true)
+        rule.onNodeWithText("Être prévenu la veille ?").assertDoesNotExist()
+        rule.onNodeWithText("Pas maintenant").performClick()
+        rule.onNodeWithText("Être prévenu la veille ?").assertIsDisplayed()
     }
 
     /** Question de la veille arrivée pendant la fenêtre de l'alarme : elle attend son tour. */

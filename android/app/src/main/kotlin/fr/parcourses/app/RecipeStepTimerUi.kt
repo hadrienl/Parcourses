@@ -256,10 +256,19 @@ internal fun RecipeTimerNotificationControls(
     val lastDeadline = timers.maxOfOrNull { it.endsAt } ?: return
     val now by timerClock(lastDeadline)
     if (now >= lastDeadline) return
+    val context = LocalContext.current
+    // Fenêtre de l'alarme encore à venir, aussitôt après celle-ci.
+    val alarmFollows =
+        remember(context) {
+            !RecipeStepNotifications(context).exactAllowed &&
+                !context.startPreferences().getBoolean(ALARM_ASKED, false)
+        }
     RecipeStartPermissionPrompt(
         pending = true,
         title = R.string.recipe_timer_permission_title,
-        explanation = R.string.recipe_timer_permission_text,
+        // L'alarme manque aussi : accepter les notifications ne doit pas laisser croire que le téléphone sonnera.
+        explanation =
+            if (alarmFollows) R.string.recipe_timer_permission_both else R.string.recipe_timer_permission_text,
         askedKey = TIMER_ASKED,
     )
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ExactRecipeAlarmControl(onAlarmAllowed)
@@ -283,7 +292,7 @@ private fun ExactRecipeAlarmControl(onAllowed: () -> Unit) {
         onPauseOrDispose {}
     }
     if (!exact) {
-        RecipeAlarmPermissionPrompt(alertsEnabled)
+        RecipeAlarmPermissionPrompt()
         val late =
             if (alertsEnabled) {
                 R.string.recipe_timer_exact_late
