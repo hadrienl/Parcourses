@@ -34,7 +34,7 @@ personnalisation, ni marketing.
 | Localisation | Localisation précise | `NSPrivacyCollectedDataTypePreciseLocation` | Les visites : magasin, début et fin, avec le compte. Pas les coordonnées GPS, jamais gardées |
 | Identifiants | Identifiant utilisateur | `NSPrivacyCollectedDataTypeUserID` | UUID du compte Supabase (anonyme ou e-mail) |
 | Achats | Historique d'achats | `NSPrivacyCollectedDataTypePurchaseHistory` | Les articles cochés en magasin, pendant une visite |
-| Données d'utilisation | Interaction avec le produit | `NSPrivacyCollectedDataTypeProductInteraction` | Visites (magasin, début et fin) et ordre des coches |
+| Données d'utilisation | Interaction avec le produit | `NSPrivacyCollectedDataTypeProductInteraction` | Visites (magasin, début et fin), ordre des coches, et heure de coche des articles d'une liste, même sans magasin |
 
 **Non déclarés :**
 - les contacts : jamais lus ;
@@ -56,8 +56,8 @@ personnalisation, ni marketing.
 - **App** (`ios/Parcourses/PrivacyInfo.xcprivacy`) : les huit types ci-dessus, sans suivi et sans domaine de suivi.
   `UserDefaults` est déclaré avec la raison `CA92.1` (préférences et curseurs de synchro de l'app). Les dates des
   fichiers sont déclarées avec la raison `C617.1` : le cache des photos de recettes (#182) lit et met à jour la date de
-  modification de ses fichiers, dans le conteneur de l'app, pour retirer les moins récemment vues. Aucun changement
-  depuis 87.3 : 87.4 (partage) et 87.7 (liens universels) ne collectent pas de nouveau type. L'adresse d'une personne
+  modification de ses fichiers, dans le conteneur de l'app, pour retirer les moins récemment vues. L'heure de
+  démarrage du système est déclarée avec la raison `35F9.1`. Le partage et les liens universels ne collectent pas de nouveau type. L'adresse d'une personne
   invitée relève d'`EmailAddress`, et les listes partagées d'`OtherUserContent`.
 - **Widgets** (`ios/ParcoursesWidgets/PrivacyInfo.xcprivacy`) : ils ne collectent rien et n'appellent aucune API à
   raison obligatoire. `PrivacyManifestTests` balaie leur code à chaque test pour le vérifier.

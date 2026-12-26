@@ -106,19 +106,20 @@ L'app ne déduit aucune position de l'adresse IP. Play n'a pas de type de donné
 
 | Catégorie Play | Type | Collecté | Éphémère | Obligatoire ou facultatif | Finalité |
 | --- | --- | --- | --- | --- | --- |
-| Position | Position exacte (coordonnées, et magasin et heure des visites) | Oui (§5.1, §5.2) | **Non** : les visites sont gardées | Facultatif : sans autorisation, recherche par nom ou « Continuer sans magasin » | Fonctionnement de l'application |
+| Position | Position exacte (magasin et heure des visites, gardés ; coordonnées, non gardées) | Oui (§5.1, §5.2) | **Non** : les visites sont gardées | Facultatif : sans autorisation, recherche par nom ou « Continuer sans magasin » | Fonctionnement de l'application |
+| Position | Position approximative (coordonnées, si seule cette autorisation est accordée) | Oui | Oui | Facultatif | Fonctionnement de l'application |
 | Informations personnelles | ID utilisateur | Oui | Non | Obligatoire (créé au premier lancement si le service est joignable) | Fonctionnement de l'application, Gestion du compte, **Prévention des fraudes, sécurité et conformité** (#137, à valider §5.7) |
 | Informations personnelles | Adresse e-mail (#87) : celle du compte, et celle d'une personne invitée | Oui | Non | Facultatif : seulement pour se connecter, partager une liste ou tenir des menus | Fonctionnement de l'application, Gestion du compte |
-| Informations personnelles | Nom (#87) : le prénom | Oui | Non | Facultatif | Fonctionnement de l'application |
+| Informations personnelles | Nom (#87) : le prénom | Oui | Non | Facultatif | Fonctionnement de l'application, Gestion du compte, Prévention des fraudes, sécurité et conformité |
 | Activité dans les applications | Interactions avec l'application (coches horodatées, visites) | Oui | Non | Obligatoire pour la synchro (rien n'est désactivable aujourd'hui) | Fonctionnement de l'application |
 | Activité dans les applications | Historique des recherches dans l'application | Oui | Oui | Facultatif | Fonctionnement de l'application |
-| Activité dans les applications | Autres contenus générés par l'utilisateur (listes, libellés, quantités, menus, recettes favorites) | Oui | Non | Obligatoire pour la synchro | Fonctionnement de l'application |
+| Activité dans les applications | Autres contenus générés par l'utilisateur (listes, libellés, quantités, menus, recettes favorites) | Oui | Non | Obligatoire pour la synchro | Fonctionnement de l'application, Prévention des fraudes, sécurité et conformité |
 | Photos et vidéos | Photos (#182) : celles des recettes | Oui, **par prudence** (§5.9) | Non | Facultatif : seulement avec un assistant IA autorisé | Fonctionnement de l'application |
 | Informations financières | Historique des achats (articles cochés en magasin) | Oui, **à valider** (§5.2) | Non | Obligatoire pour la synchro | Fonctionnement de l'application |
 
 Rien n'est déclaré pour « Analyse », « Publicité ou marketing », « Personnalisation » ni « Communications du développeur ».
 
-**Cohérence avec iOS.** `ios/Parcourses/PrivacyInfo.xcprivacy` déclare `UserID`, `OtherUserContent`, `ProductInteraction`, `PurchaseHistory` et, depuis #87, `EmailAddress` et `Name`. Toutes sont rattachées, sans suivi, pour le fonctionnement de l'app. Il ne déclare aucune position. Le tableau ci-dessus reprend ces six types, plus les photos (#182), à ajouter au manifeste iOS avant la release. Les étiquettes App Store sont consignées dans `docs/app-store-privacy.md`. Il y a deux autres écarts. La position (§5.1) est à reporter sur iOS (App Store Connect) si la décision change. L'« Historique des recherches » (recherche de magasin) est déclaré ici et pas sur iOS, ce qui peut se justifier : Apple ne compte pas comme collecte une donnée traitée seulement en temps réel. Il faut alors l'écrire dans la déclaration iOS plutôt que de l'aligner sans réfléchir.
+**Cohérence avec iOS.** Le manifeste iOS déclare huit types, dont `PhotosorVideos` et `PreciseLocation` (#371) ; voir `docs/app-store-privacy.md`. Seuls écarts : la position approximative et l'historique des recherches, éphémères, sont déclarés chez Google et pas chez Apple, qui ne les compte pas comme collecte.
 
 ## 5. Décisions à prendre par l'utilisateur
 
@@ -132,7 +133,7 @@ Les coordonnées partent vers le serveur, donc c'est de la **collecte**. Elles n
 | B. Ne rien déclarer | Rien sous « Position » | Formulaire plus court | **Non conforme** : Google demande d'inclure dans le formulaire les données traitées de façon éphémère (citation du §1). Le manifeste demande `ACCESS_FINE_LOCATION` : l'incohérence est visible à l'examen |
 | C. Position approximative seulement | Position approximative, mêmes réponses | Plus rassurant sur la fiche | **Inexact en l'état** : avec l'autorisation exacte, les coordonnées envoyées le sont aussi. Il faudrait arrondir les coordonnées avant l'envoi (une maille d'au moins 3 km²), ce qui dégraderait la proposition du magasin le plus proche, ou ne demander que `ACCESS_COARSE_LOCATION` |
 
-**Proposition, à valider par l'utilisateur : option A.**
+**Remplacé par la décision du 26 décembre 2026 (§5.2) : position exacte non éphémère, position approximative éphémère.**
 
 Complément possible à A : quand la personne n'accorde que la position approximative, ce sont des coordonnées approximatives qui partent. Cocher aussi « Position approximative », avec les mêmes réponses, décrit exactement les deux cas sans rien changer à l'affichage sur Play, puisque le traitement est éphémère.
 
