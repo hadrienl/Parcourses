@@ -1,6 +1,7 @@
 package fr.parcourses.app
 
 import android.app.Application
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,24 +28,47 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import fr.parcourses.core.data.repository.ListSummary
-import fr.parcourses.core.designsystem.LightTicketColors
-import fr.parcourses.core.designsystem.MonoFamily
+import fr.parcourses.core.data.EntryAnalyzer
+import fr.parcourses.core.designsystem.DishPhotos
+import fr.parcourses.core.designsystem.Kitchen
+import fr.parcourses.core.designsystem.LocalMenuImages
 import fr.parcourses.core.designsystem.ParcoursesTheme
+import fr.parcourses.core.designsystem.PhotoMetrics
+import fr.parcourses.core.designsystem.StandardPhotoLoader
+import fr.parcourses.core.designsystem.StandardPhotos
+import fr.parcourses.core.dictation.DictationCenter
+import fr.parcourses.core.dictation.ScreenDictation
+import fr.parcourses.core.dictation.ScriptedTranscription
+import fr.parcourses.core.dictation.ScriptedTranscription.Script
+import fr.parcourses.core.dictation.TAG_ADD
+import fr.parcourses.core.dictation.TAG_DICTATE
+import fr.parcourses.core.dictation.TAG_DONE
+import fr.parcourses.core.dictation.TAG_TRANSCRIPT
 import fr.parcourses.core.model.ListRole
-import fr.parcourses.core.network.dto.ListParticipant
-import fr.parcourses.core.network.dto.ListSharing
-import fr.parcourses.core.network.dto.PendingInvitation
+import fr.parcourses.core.model.MenuCalendar
+import fr.parcourses.core.model.MenuEntry
+import fr.parcourses.core.model.MenuRecipe
+import fr.parcourses.core.model.MenuSnapshot
+import fr.parcourses.core.model.RecipeTimes
 import fr.parcourses.feature.lists.ItemRow
 import fr.parcourses.feature.lists.ItemSection
 import fr.parcourses.feature.lists.ItemSuggestion
@@ -54,10 +78,9 @@ import fr.parcourses.feature.lists.ListDetailUiState
 import fr.parcourses.feature.lists.ListSharingUi
 import fr.parcourses.feature.lists.LocalSharingClock
 import fr.parcourses.feature.lists.MemberChip
-import fr.parcourses.feature.lists.ShareListActions
-import fr.parcourses.feature.lists.ShareListScreen
-import fr.parcourses.feature.lists.ShareListUiState
-import fr.parcourses.feature.lists.ShareLoad
+import fr.parcourses.feature.lists.MenusActions
+import fr.parcourses.feature.lists.MenusUi
+import fr.parcourses.feature.lists.MenusView
 import fr.parcourses.feature.shopping.RouteKnowledge
 import fr.parcourses.feature.shopping.ShoppingActions
 import fr.parcourses.feature.shopping.ShoppingRow
@@ -69,6 +92,10 @@ import fr.parcourses.feature.storepicker.StorePickerActions
 import fr.parcourses.feature.storepicker.StorePickerPhase
 import fr.parcourses.feature.storepicker.StorePickerScreen
 import fr.parcourses.feature.storepicker.StorePickerUiState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -77,8 +104,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.awt.image.BufferedImage
 import java.io.File
+import java.time.LocalDate
 import javax.imageio.ImageIO
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -109,6 +136,7 @@ class PlayListingImagesTest {
         path: String,
         width: Int,
         height: Int,
+        act: () -> Unit = {},
         content: @Composable () -> Unit,
     ) {
         rule.setContent {
@@ -116,6 +144,7 @@ class PlayListingImagesTest {
                 ParcoursesTheme(darkTheme = false) { content() }
             }
         }
+        act()
         rule.mainClock.advanceTimeBy(SETTLE_MS)
         val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
         assertEquals("largeur de $path", width, bitmap.width)
@@ -125,8 +154,9 @@ class PlayListingImagesTest {
 
     private fun phone(
         name: String,
+        act: () -> Unit = {},
         content: @Composable () -> Unit,
-    ) = render("phoneScreenshots/$name.png", PHONE_WIDTH, PHONE_HEIGHT, content)
+    ) = render("phoneScreenshots/$name.png", PHONE_WIDTH, PHONE_HEIGHT, act, content)
 
     // region Données (UITestDemoData)
 
@@ -217,7 +247,6 @@ class PlayListingImagesTest {
 
     private val lea = Uuid.parse("22222222-2222-4222-8222-222222222222")
     private val tom = Uuid.parse("44444444-4444-4444-8444-444444444444")
-    private val me = Uuid.parse("11111111-1111-4111-8111-111111111111")
 
     private fun item(
         id: String,
@@ -299,31 +328,46 @@ class PlayListingImagesTest {
             isLoaded = true,
         )
 
-    private val share =
-        ShareListUiState(
-            listName = "Courses de la semaine",
-            load = ShareLoad.Loaded,
-            sharing =
-                ListSharing(
-                    listId = Uuid.parse("88888888-8888-4888-8888-000000000001"),
-                    role = ListRole.Owner,
-                    owner = ListParticipant(me, "Camille", isMe = true),
-                    members =
+    /** Semaine du lundi 14 décembre ; le plat illustré est celui du jour. */
+    private fun dish(
+        id: Int,
+        date: String,
+        name: String,
+        vararg ingredients: String,
+    ) = MenuEntry(
+        "d$id",
+        "cal",
+        date,
+        id,
+        4.0,
+        MenuRecipe(name, ingredients.toList(), RecipeTimes.of("PT15M", "PT20M", null), null),
+    )
+
+    /** Dans l'app, c'est la durée écrite dans l'étape qui lance le minuteur. */
+    private val illustratedEntry =
+        IllustratedRecipeFixture.recipe.replace("laissez cuire.", "laissez cuire 15 min.").let {
+            IllustratedRecipeFixture.json(
+                """{"id":"e1","calendar_id":"cal","revision":1,"date":"$MENU_DAY","servings":2,"recipe":$it}""",
+            )
+        }
+
+    private val menus =
+        MenusUi(
+            snapshot =
+                MenuSnapshot(
+                    calendars = listOf(MenuCalendar("cal", "Menus du foyer", "owner")),
+                    entries =
                         listOf(
-                            ListParticipant(lea, "Léa", ListRole.Editor, joinedAt = now - 2.days),
-                            ListParticipant(tom, "Tom", ListRole.Viewer, joinedAt = now - 1.days),
-                        ),
-                    invitations =
-                        listOf(
-                            PendingInvitation(
-                                Uuid.parse("77777777-7777-4777-8777-000000000001"),
-                                "sacha@exemple.fr",
-                                ListRole.Editor,
-                                now,
-                                now + 7.days,
-                            ),
-                        ),
+                            checkNotNull(illustratedEntry.toMenuEntry()),
+                            dish(1, "2026-12-15", "Gratin de courgettes", "Courgettes", "Œufs", "Riz"),
+                            dish(2, "2026-12-16", "Soupe de potiron", "Potiron", "Oignons", "Crème fraîche"),
+                            dish(3, "2026-12-17", "Curry de pois chiches", "Lait de coco", "Riz"),
+                            dish(4, "2026-12-18", "Salade de tomates", "Tomates", "Basilic"),
+                        ).sortedBy { it.date },
                 ),
+            calendarId = "cal",
+            week = LocalDate.of(2026, 12, 14),
+            today = MENU_DAY,
         )
 
     // endregion
@@ -335,26 +379,107 @@ class PlayListingImagesTest {
         phone("1-liste-triee") { ShoppingScreen(sorted, TextFieldState(), ShoppingActions(), announce = {}) }
 
     @Test
-    fun storeChoice() = phone("2-magasin") { StorePickerScreen(picker, TextFieldState(), pickerActions) }
+    fun weekMenus() = illustrated("2-menus") { MenusView(menus, MenusActions()) }
+
+    /** Première étape faite : son minuteur tourne, la suivante est en cours. */
+    @Test
+    fun recipeTimer() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val store = RecipeProgressStore(context.getSharedPreferences("menus", Context.MODE_PRIVATE), { "a" })
+        store.toggleStep("e1", 1, 0, RECIPE_TIMER)
+        val kitchen =
+            RecipeKitchen(today = MENU_DAY, photosReady = true, favorite = RecipeFavoriteControl(true))
+        decodeThumbnails("Spaghetti", "Ail", "Huile d’olive", "Basilic")
+        illustrated("3-recette", act = { scrollTo(recipeStepTag(0)) }) {
+            RecipeDetail(illustratedEntry, RecipeDetailMode.Cooking, store, {}, kitchen = kitchen)
+        }
+    }
 
     @Test
     fun shoppingMode() =
-        phone("3-mode-courses") { ShoppingScreen(shopping, TextFieldState(), ShoppingActions(), announce = {}) }
+        phone("4-mode-courses") { ShoppingScreen(shopping, TextFieldState(), ShoppingActions(), announce = {}) }
+
+    @Test
+    fun dictation() {
+        val scope = CoroutineScope(Dispatchers.Main + Job())
+        val center = DictationCenter(ScriptedTranscription(Script.Says(PHRASE), scope), scope = scope)
+        runBlocking { center.refresh() }
+        val dictation = ScreenDictation(center, EntryAnalyzer()) { emptyList() }
+        decodeThumbnails("lait", "yaourts nature", "pain de campagne")
+        phone(
+            "5-dictee",
+            act = {
+                tapWhenShown(TAG_DICTATE)
+                waitFor(TAG_TRANSCRIPT)
+                tapWhenShown(TAG_DONE)
+                waitFor(TAG_ADD)
+            },
+        ) {
+            ListDetailScreen(
+                sharedList,
+                TextFieldState(),
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                onStartShopping = {},
+                onShare = {},
+                dictation = dictation,
+            )
+        }
+    }
 
     @Test
     fun sharedList() =
-        phone("4-liste-partagee") {
+        phone("6-liste-partagee") {
             ListDetailScreen(sharedList, TextFieldState(), {}, {}, {}, {}, {}, {}, onStartShopping = {}, onShare = {})
         }
 
     @Test
+    fun storeChoice() = phone("7-magasin") { StorePickerScreen(picker, TextFieldState(), pickerActions) }
+
+    @Test
     fun quickEntry() =
-        phone("5-saisie") {
+        phone("8-saisie") {
             ListDetailScreen(entry, TextFieldState("Chi"), {}, {}, {}, {}, {}, {}, onStartShopping = {}, onShare = {})
         }
 
-    @Test
-    fun shareList() = phone("6-partage") { ShareListScreen(share, TextFieldState(), ShareListActions()) }
+    /** Écran avec les photos de recettes et d'ingrédients, prêtes avant la composition. */
+    private fun illustrated(
+        name: String,
+        act: () -> Unit = {},
+        content: @Composable () -> Unit,
+    ) {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val dishes = menus.snapshot.entries.map { it.recipe.ingredients }
+        DishPhotos.prepare(context, Density(context), dishes)
+        val images = IllustratedRecipeFixture.cache()
+        phone(name, act) { CompositionLocalProvider(LocalMenuImages provides images) { content() } }
+    }
+
+    /** Vignettes des lignes, décodées d'avance : l'app les décode hors du fil principal, la capture n'attend pas. */
+    private fun decodeThumbnails(vararg labels: String) {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val pixels = with(Density(context)) { PhotoMetrics.thumbnail.roundToPx() }
+        labels.mapNotNull(StandardPhotos::key).forEach { StandardPhotoLoader.image(context, it, pixels) }
+    }
+
+    private fun scrollTo(tag: String) {
+        rule
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performScrollToNode(hasTestTag(tag))
+    }
+
+    private fun waitFor(tag: String) {
+        rule.waitUntil(WAIT_MS) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun tapWhenShown(tag: String) {
+        waitFor(tag)
+        rule.onNodeWithTag(tag).performClick()
+    }
 
     // endregion
 
@@ -376,13 +501,13 @@ class PlayListingImagesTest {
         }
 
     /**
-     * Le bureau de l'app, l'icône et le nom à gauche avec la promesse de la fiche, et à droite le vrai ticket du mode
+     * Le fond de l'app, l'icône et le nom à gauche avec la promesse de la fiche, et à droite le vrai ticket du mode
      * courses au début du trajet, comme sur l'image de partage du site (`site/og.png`).
      */
     @Composable
     private fun FeatureGraphic() {
-        val colors = LightTicketColors
-        Box(Modifier.fillMaxSize().background(colors.desk)) {
+        val colors = Kitchen.colors
+        Box(Modifier.fillMaxSize().background(colors.canvas)) {
             Column(Modifier.padding(start = 28.dp, top = 30.dp).width(250.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(ICON_BACKGROUND)) {
@@ -403,8 +528,8 @@ class PlayListingImagesTest {
                 )
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    "L'ordre des rayons, appris avec les courses de tous",
-                    style = TextStyle(fontFamily = MonoFamily, fontSize = 10.sp, lineHeight = 14.sp),
+                    "Et vos menus de la semaine la remplissent.",
+                    style = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 12.sp, lineHeight = 16.sp),
                     color = colors.inkMuted,
                 )
             }
@@ -429,7 +554,7 @@ class PlayListingImagesTest {
 
     private val headline =
         TextStyle(
-            fontFamily = MonoFamily,
+            fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 23.sp,
             lineHeight = 28.sp,
@@ -441,7 +566,10 @@ class PlayListingImagesTest {
     private companion object {
         /** Dossier `images/` de la fiche fr-FR, passé par Gradle avec `-Pparcourses.playListing`. */
         const val OUTPUT_PROPERTY = "parcourses.playListingDir"
-        const val SETTLE_MS = 1_000L
+        const val SETTLE_MS = 2_000L
+        const val WAIT_MS = 10_000L
+        const val PHRASE = "du lait, trois yaourts nature et du pain de campagne"
+        const val RECIPE_TIMER = 15 * 60
         const val PHONE_WIDTH = 1080
         const val PHONE_HEIGHT = 1920
         const val FEATURE_WIDTH = 1024
@@ -450,6 +578,7 @@ class PlayListingImagesTest {
         const val TICKET_SCALE = 0.56f
         val PHONE_WIDTH_DP = 360.dp
         val PHONE_HEIGHT_DP = 640.dp
+        val MENU_DAY: LocalDate = LocalDate.of(2026, 12, 14)
         val ICON_BACKGROUND = Color(0xFFDDB454)
 
         /** PNG 24 bits : Play refuse la transparence dans les captures et l'image de présentation. */
