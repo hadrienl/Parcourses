@@ -67,6 +67,19 @@ arrière complet.
 - `attest-device` n'a pas ses secrets (`APP_ATTEST_APP_IDS`, `PLAY_INTEGRITY_…`) : aucun appareil n'est attesté. L'exigence
   est coupée, donc rien n'est bloqué. Hors de la 1.0.0.
 
+### À rejouer pour les textes sur la position et l'adresse e-mail
+
+Sur la version qui réunit `release/0.2.0` et #373. Conflit attendu dans `TextGrowth.swift` : garder « Votre adresse sert à vous
+connecter » **et** la ligne « CONNECTER UN AGENT », « AGENTS CONNECTÉS ». Régénérer le projet Xcode avant de compiler.
+
+- iOS : `PrivacyManifestTests`, `TextMeasureTests`, `testAuditAbout`, `testAuditAccountTab` et ses variantes, `AboutUITests`,
+  `AccountScreenUITests`, `RootTabsUITests.testAccountTextsGrowAtLargestSize`.
+- Android : `StorePickerScreenTest`, `AboutScreenTest`, `AccountScreenTest`, `AccountPagesAuditTest`.
+- Images Android à réenregistrer sans attendre un échec, la comparaison tolérant 1 % d'écart : `about-light`, `about-dark`,
+  `about-email-light`, `user-connection-light`, `-dark`, `-200`, `moderation-about-contact-light`,
+  `purge-alert-third-failure-light`, `-dark`, `-200`.
+- À l'œil, en très grande police : demande de position sur iPhone, choix du magasin sur Android.
+
 ### Tickets encore ouverts dans la milestone
 
 | Ticket | Code | Ce qui permet de le fermer |

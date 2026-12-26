@@ -22,7 +22,7 @@
 
     <!-- Autorisation -->
     <string name="picker_permission_title">Trouver votre magasin</string>
-    <string name="picker_permission_body">Parcourses utilise votre position pour trouver les magasins autour de vous, à chaque choix du magasin. Vos coordonnées ne sont pas conservées ; le magasin et l\'heure de vos visites le sont. Vous pouvez aussi chercher votre magasin par son nom.</string>
+    <string name="picker_permission_body">Parcourses envoie votre position à son serveur pour trouver les magasins autour de vous, à chaque choix du magasin. Vos coordonnées ne sont pas conservées ; le magasin et l\'heure de vos visites le sont. Vous pouvez aussi chercher votre magasin par son nom.</string>
     <string name="picker_permission_allow">Utiliser ma position</string>
     <string name="picker_denied_title">Localisation désactivée</string>
     <string name="picker_denied_body">Cherchez votre magasin par nom ou par adresse, ou autorisez la position pour voir les magasins proches.</string>
