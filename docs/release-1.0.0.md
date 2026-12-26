@@ -24,8 +24,8 @@ Visée le 26 décembre 2026. Ticket #371. État au 26 décembre, dans la nuit : 
 | 1 | Finir « Signaler et bloquer » sur iOS et Android, relecture indépendante, CI | Oui, pour chaque fusion |
 | 2 | Fusionner #373 (tout iOS ; #374 est fermée comme incluse), puis `release/0.2.0` (version 1.0.0, textes ; la branche garde son ancien nom) | Oui |
 | 3 | Vérifier la production, en lecture seule (liste plus bas). S'il manque quelque chose : migrations d'abord, fonctions ensuite | Oui |
-| 4 | Ajouter « Photos » au manifeste iOS et à son test, si la déclaration ci-dessous est confirmée | Non |
-| 5 | Refaire les captures (plus bas) | Validation des images |
+| 4 | Fait : « Photos » et « Position exacte » sont dans le manifeste iOS (huit types) et son test | Non |
+| 5 | Fait : captures refaites (plus bas), à regarder | Validation des images |
 | 6 | Geler `main`, puis `gh workflow run iOS --ref main` : 1 h 30 environ, vert sur le commit exact ; CI Android verte aussi | Non |
 | 7 | Vérifier que les apps auront un serveur : `parcourses.supabase.prod.url` et `.key` (Gradle ou variables), `ios/Config/Cloud.xcconfig`. Sans eux, l'AAB se construit quand même, mais reste local | Non |
 | 8 | Construire l'AAB (`versionCode=4`, à confirmer dans l'Explorateur d'app bundles ; `versionName=1.0.0`), vérifier sa signature, en garder une copie | Non |
@@ -69,16 +69,16 @@ arrière complet.
 
 ### À rejouer pour les textes sur la position et l'adresse e-mail
 
-Sur la version qui réunit `release/0.2.0` et #373. Conflit attendu dans `TextGrowth.swift` : garder « Votre adresse sert à vous
-connecter » **et** la ligne « CONNECTER UN AGENT », « AGENTS CONNECTÉS ». Régénérer le projet Xcode avant de compiler.
+Rejoué le 26 décembre sur la version réunie (`release/0.2.0` et #373 à `26a4ddba`), simulateur iOS 27.2 :
 
-- iOS : `PrivacyManifestTests`, `TextMeasureTests`, `testAuditAbout`, `testAuditAccountTab` et ses variantes, `AboutUITests`,
-  `AccountScreenUITests`, `RootTabsUITests.testAccountTextsGrowAtLargestSize`.
-- Android : `StorePickerScreenTest`, `AboutScreenTest`, `AccountScreenTest`, `AccountPagesAuditTest`.
-- Images Android à réenregistrer sans attendre un échec, la comparaison tolérant 1 % d'écart : `about-light`, `about-dark`,
-  `about-email-light`, `user-connection-light`, `-dark`, `-200`, `moderation-about-contact-light`,
-  `purge-alert-third-failure-light`, `-dark`, `-200`.
-- À l'œil, en très grande police : demande de position sur iPhone, choix du magasin sur Android.
+- iOS : les 976 tests unitaires, `TextMeasureTests`, `AboutUITests`, `AccountScreenUITests`,
+  `RootTabsUITests.testAccountTextsGrowAtLargestSize`, audits À propos et Compte (clair, sombre, AX5) : verts ;
+- Android : `StorePickerScreenTest`, `AboutScreenTest`, `AccountScreenTest`, `AccountPagesAuditTest` : verts ; dix images de
+  référence réenregistrées et regardées, une ajoutée (`store-picker-permission-200`) ;
+- à l'œil, en très grande police : demande de position sur iPhone (le texte défile dans l'alerte du système) et sur Android.
+
+À rejouer si le commit de #373 bouge. Conflit attendu dans `TextGrowth.swift` : garder « Votre adresse sert à vous connecter »
+**et** la ligne « CONNECTER UN AGENT », « AGENTS CONNECTÉS ».
 
 ### Tickets encore ouverts dans la milestone
 
@@ -141,23 +141,16 @@ Réponses et textes à coller, dans l'ordre des écrans : [`release-1.0.0-declar
 
 ## Captures
 
-Les captures en place datent des 4 et 5 décembre : elles montrent l'ancienne présentation et aucun menu.
+Refaites le 26 décembre sur la version réunie (`release/0.2.0` et #373 à `26a4ddba`), huit par store, dans le même ordre :
+liste triée, menus de la semaine, recette avec minuteur, mode courses, dictée, liste partagée, magasin, saisie.
 
-| Écran | iOS (1320 × 2868) | Android (1080 × 1920) |
-| --- | --- | --- |
-| Liste triée, magasin, mode courses, liste partagée, saisie | À refaire | À refaire |
-| Partage | Aucune, facultative | À refaire |
-| Menus de la semaine, recette avec minuteur, dictée | À créer | À créer |
-| Image de présentation 1024 × 500 | Sans objet | À relancer, puis comparer |
-
-- **iOS** : ajouter les trois écrans à `ios/ParcoursesUITests/Screenshots/AppStoreScreenshotTests.swift`, puis `bundle exec fastlane screenshots`. Le
-  simulateur « iPhone 17 Pro Max » est effacé.
-- **Android** : ajouter les trois écrans à `PlayListingImagesTest.kt` (8 captures au plus, il y en aura 9 : retirer
-  « Partage »), puis `bundle exec fastlane android screenshots`, sans émulateur.
+- **iOS** (1320 × 2868) : `AppStoreScreenshotTests.swift`, `bundle exec fastlane screenshots` depuis `ios/`. Le simulateur
+  « iPhone 17 Pro Max » est effacé.
+- **Android** (1080 × 1920) : `PlayListingImagesTest.kt`, `bundle exec fastlane android screenshots`, sans émulateur. Play n'en
+  accepte que huit : l'écran « Partage » n'y est plus. L'image de présentation (1024 × 500) a pris les couleurs et la police de l'app.
 - Les deux compilent : sous `PARCOURSES_BUILD_MIN_FREE_KB=7864320 scripts/build-lock.sh`, 7,5 Go libres au départ, arrêt sous 5,5 Go, simulateur éteint ensuite.
-- Couleurs du mois (#285) : les captures des deux apps gardent les couleurs d'origine, quel que soit le jour où on les prend.
-- Magasins fictifs, aucune marque, aucun nom réel : les données de démonstration (`UITestDemoData.swift`,
-  `PlayListingImagesTest.kt`) ne citent plus de lieu réel. À compiler avec les captures.
+- Couleurs d'origine, quel que soit le jour (#285). Magasins fictifs, aucune marque ; photos de plats générées pour Parcourses.
+- À refaire seulement si #373 change un de ces écrans avant sa fusion.
 
 ## Hors de la 1.0.0, sauf décision contraire
 
