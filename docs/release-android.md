@@ -198,8 +198,9 @@ Ils reprennent le ton et les promesses du site (`site/index.html`) et doivent re
 
 Les images sont dans `fr-FR/images/` : `icon.png`, `featureGraphic.png` et `phoneScreenshots/<n>-<écran>.png`, numérotées
 dans l'ordre d'affichage. Elles sont produites par `PlayListingImagesTest` (Robolectric, sans émulateur) sur les données
-de démonstration des captures App Store : la liste « Courses de samedi » triée au Supermarché des Halles, le choix du
-magasin, le mode courses, une liste partagée, la saisie rapide et le partage. Captures en 1080 × 1920. Pas de marque ni
+de démonstration des captures App Store, dans le même ordre : la liste « Courses de samedi » triée au Supermarché des
+Halles, les menus de la semaine, la recette et son minuteur, le mode courses, la dictée, une liste partagée, le choix du
+magasin et la saisie rapide. Captures en 1080 × 1920. Pas de marque ni
 de texte promotionnel (« n° 1 », « gratuit ») : Google les refuse. Pour les regénérer, depuis `android/`, avec le JDK
 d'Android Studio dans `JAVA_HOME` : `bundle exec fastlane android screenshots`. Sans cette lane, la CI compose chaque
 image et en vérifie la taille, sans rien écrire.

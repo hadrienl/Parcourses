@@ -204,7 +204,8 @@ Ces réglages ne passent pas par fastlane, ou pas encore :
 - *Informations pour la revue* (contact, notes pour le relecteur), au moment de la soumission. Le relecteur se connecte
   avec le compte de revue (#149) : adresse et code fixes, réglés comme le décrit `docs/hosted-supabase.md`, section
   « Compte de revue des stores (#149) ». Les mêmes identifiants vont dans les informations de test de TestFlight.
-- *Confidentialité de l'app* : déjà remplie (voir `docs/app-store-privacy.md`).
+- *Confidentialité de l'app* : à compléter pour la 1.0.0 (photos, position exacte) : réponses dans
+  `docs/release-1.0.0-declarations.md`, raisons dans `docs/app-store-privacy.md`.
 
 ## Mettre fastlane à jour
 

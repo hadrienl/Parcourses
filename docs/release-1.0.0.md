@@ -22,7 +22,7 @@ Visée le 26 décembre 2026. Ticket #371. État au 26 décembre, dans la nuit : 
 | # | Étape | Accord de l'utilisateur |
 | --- | --- | --- |
 | 1 | Finir « Signaler et bloquer » sur iOS et Android, relecture indépendante, CI | Oui, pour chaque fusion |
-| 2 | Fusionner #373 (tout iOS ; #374 est fermée comme incluse), puis `release/0.2.0` (version 1.0.0, textes ; la branche garde son ancien nom) | Oui |
+| 2 | Fusionner #373 (tout iOS ; #374 y est incluse : la fermer sans la fusionner), puis reposer `release/0.2.0` sur `main` et la fusionner (version 1.0.0, textes, captures ; la branche garde son ancien nom et contient déjà la réunion avec #373) | Oui |
 | 3 | Vérifier la production, en lecture seule (liste plus bas). S'il manque quelque chose : migrations d'abord, fonctions ensuite | Oui |
 | 4 | Fait : « Photos » et « Position exacte » sont dans le manifeste iOS (huit types) et son test | Non |
 | 5 | Fait : captures refaites (plus bas), à regarder | Validation des images |
@@ -33,7 +33,7 @@ Visée le 26 décembre 2026. Ticket #371. État au 26 décembre, dans la nuit : 
 | 10 | Dater la politique, puis fusionner `fix/371-confidentialite` (point bloquant 2) | Oui, publie le site |
 | 11 | Remettre à zéro le compte de revue, **juste avant chaque soumission et après chaque refus** : `select accounts.reset_review_account(false);` | Oui |
 | 12 | iOS : regarder la version en préparation (une 0.1.2 serait renommée), `fastlane metadata`, choisir le build, « Publier manuellement », soumettre | Oui |
-| 13 | Android : `fastlane android metadata validate_only:true images:true` pour vérifier. Puis activer la publication gérée, promouvoir la version 4 en production, envoyer la fiche et soumettre | Oui |
+| 13 | Android : `fastlane android metadata validate_only:true images:true` pour vérifier. Puis activer la publication gérée, promouvoir la version 4 en production, envoyer la fiche avec ses images (`fastlane android metadata images:true` : sans `images:true`, seuls les textes partent) et soumettre | Oui |
 | 14 | Une fois les deux apps acceptées, le même jour : passer #309 en « prête » et la fusionner, puis `fix/371-chemins-connexion-agents`, puis sortir les deux apps | Oui, chaque fusion publie le site |
 | 15 | Fermer #179 (aucun flag n'a été ajouté) | Oui |
 
