@@ -24,6 +24,7 @@ on:
       - "shared/test-vectors/recipe-progress/**"
       - "shared/test-vectors/recipe-times/**"
       - "shared/test-vectors/list-recipes/**"
+      - "shared/test-vectors/moderation/**"
       - "shared/test-vectors/monthly-theme/**"
       - "shared/test-vectors/photos/**"
       - "shared/test-vectors/spoken-entry/**"
