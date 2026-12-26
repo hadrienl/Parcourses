@@ -52,11 +52,14 @@ data class KitchenColors(
     val photoBackdrop: Color,
 )
 
-/** Valeurs `kitchen.color.marche`, identiques à `Kitchen` d'iOS. */
+/** Valeurs `kitchen.color.marche`, identiques à `Kitchen` d'iOS. [palette] : fonds, filets et accent du mois (#285). */
 fun kitchenColors(
     dark: Boolean,
     highContrast: Boolean = false,
+    palette: KitchenPalette = KitchenPalette.Base,
 ): KitchenColors {
+    val shades = if (dark) palette.dark else palette.light
+
     fun color(
         light: Long,
         night: Long,
@@ -72,24 +75,30 @@ fun kitchenColors(
             },
         )
     return KitchenColors(
-        canvas = color(light = 0xFFFBF3E6, night = 0xFF1B1512),
-        card = color(light = 0xFFFFFDF8, night = 0xFF271F1A),
+        canvas = Color(shades.canvas),
+        card = Color(shades.card),
         ink = color(light = 0xFF2A1F17, night = 0xFFF7EDE2, lightHigh = 0xFF1A120C, nightHigh = 0xFFFFF8F0),
         inkMuted = color(light = 0xFF6B5849, night = 0xFFC9B7A6, lightHigh = 0xFF4F3F33, nightHigh = 0xFFDCCDBF),
-        accent = color(light = 0xFFB93A12, night = 0xFFFF9468, lightHigh = 0xFF8F2A0A),
-        onAccent = color(light = 0xFFFFFFFF, night = 0xFF3A1203),
+        accent = Color(if (highContrast && !dark) palette.accentHigh else shades.accent),
+        onAccent = Color(shades.onAccent),
         herb = color(light = 0xFF2F6B3A, night = 0xFF93D3A0, lightHigh = 0xFF245530),
         onHerb = color(light = 0xFFFFFFFF, night = 0xFF10301A),
-        accentContainer = color(light = 0xFFFBDCCB, night = 0xFF5A2814),
-        onAccentContainer = color(light = 0xFF6E1F05, night = 0xFFFFDCCB),
+        accentContainer = Color(shades.accentContainer),
+        onAccentContainer = Color(shades.onAccentContainer),
         herbContainer = color(light = 0xFFDCEBD3, night = 0xFF1F3B27),
         onHerbContainer = color(light = 0xFF1E4A27, night = 0xFFC5ECCB),
         saffronContainer = color(light = 0xFFFCE6B4, night = 0xFF4A3612),
         onSaffronContainer = color(light = 0xFF6A4300, night = 0xFFFCE2A8),
         outline = color(light = 0xFF8F7B69, night = 0xFF9C8A7A, lightHigh = 0xFF6B5849, nightHigh = 0xFFB3A190),
-        divider = color(light = 0xFFEADFCF, night = 0xFF3A2F28, lightHigh = 0xFF8F7B69, nightHigh = 0xFF9C8A7A),
-        band = color(light = 0xFFF8E6CF, night = 0xFF2A211B),
-        photoBackdrop = color(light = 0xFFFDF4E6, night = 0xFFE4DBCF),
+        divider =
+            color(
+                light = palette.light.divider,
+                night = palette.dark.divider,
+                lightHigh = 0xFF8F7B69,
+                nightHigh = 0xFF9C8A7A,
+            ),
+        band = Color(shades.band),
+        photoBackdrop = Color(shades.photoBackdrop),
     )
 }
 
@@ -227,7 +236,8 @@ fun KitchenTheme(
 ) {
     val highContrast = Ticket.accessibility.highContrast
     // Mémorisées : une valeur neuve à chaque recomposition invaliderait tout le sous-arbre (local statique).
-    val colors = remember(darkTheme, highContrast) { kitchenColors(darkTheme, highContrast) }
+    val palette = LocalMonthlyLook.current.palette
+    val colors = remember(darkTheme, highContrast, palette) { kitchenColors(darkTheme, highContrast, palette) }
     ListSurface(theme = ListSurfaceTheme.Market, darkTheme = darkTheme) {
         CompositionLocalProvider(LocalKitchenColors provides colors, content = content)
     }

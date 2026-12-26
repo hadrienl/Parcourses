@@ -311,6 +311,8 @@ private fun SignOutConfirmation(
     MarketModal {
         AlertDialog(
             onDismissRequest = actions.onSignOutDismiss,
+            // Le rouge y reste lisible (4,5:1), pas sur le fond par défaut des dialogues (#285).
+            containerColor = Ticket.colors.paper,
             title = { Text(stringResource(R.string.account_sign_out_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS)) {
@@ -344,6 +346,8 @@ private fun NameDialog(
     MarketModal {
         AlertDialog(
             onDismissRequest = actions.onDismissName,
+            // Le rouge y reste lisible (4,5:1), pas sur le fond par défaut des dialogues (#285).
+            containerColor = Ticket.colors.paper,
             title = { Text(stringResource(R.string.link_name_label)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs)) {

@@ -307,6 +307,15 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       let inSuggestionBar = screen.keyboard?.insetBy(dx: 0, dy: -50).intersects(frame) ?? false
       return inSuggestionBar ? .known("5 suggestions du clavier") : nil
     case .contrast, .textClipped:
+      // 5 bis. Titre système de la recette, à la taille par défaut : signalé « may be clipped at larger sizes » sur
+      //    iPhone 15 (393 pt), dans un cadre de 168,3 pt pour 168,3 pt de texte (#329). Levé seulement si le titre a
+      //    toute sa largeur. Lancé en AX5, il reste audité.
+      if issue.auditType == .textClipped, screen.modal, !screen.launchedAtLargestSize, let bar = screen.navigationBar,
+        bar.contains(frame), element.label == "Spaghetti bolognaise",
+        Self.isWholeBarTitle(element.label, width: frame.width)
+      {
+        return .known("5 bis titre de la barre entier")
+      }
       // 6. Contenu de la liste sous le clavier, sous le dock ou dans le halo de son verre (`glassHalo`) : l'audit
       //    mesure des pixels mélangés au fond, ou un texte que le dock recouvre. Le dock lui-même reste audité, et
       //    rien n'est exclu quand une feuille recouvre le dock.
@@ -885,6 +894,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       self.audit(app, "choix-magasin\(suffix)", modal: true)
     }
     XCTAssertTrue(app.staticTexts["Vous tracez le premier trajet ici"].waitForExistence(timeout: 15))
+    if settings == Self.reduceTransparency { checkOpaqueDock(app) }
     audit(app, "mode-courses\(suffix)", modal: true)
 
     let tomatoes = row(app, "tomates", "non coché", in: "shoppingList")
@@ -902,6 +912,19 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     app.buttons["keepRemaining"].tap()
     XCTAssertTrue(app.buttons["closeSummary"].waitForExistence(timeout: 15))
     audit(app, "resume\(suffix)", modal: true)
+  }
+
+  /// Transparence réduite : le dock est l'aplat `paperEdge`, pas le verre ni le matériau. Sans cette mesure, un réglage
+  /// simulé perdu en route laisserait passer un audit qui ne vérifie rien (#346).
+  @MainActor
+  private func checkOpaqueDock(_ app: XCUIApplication) {
+    let finish = app.buttons["finish"].frame
+    guard let pixels = Pixels(app.screenshot().image, points: app.windows.firstMatch.frame.size) else {
+      return XCTFail("capture illisible")
+    }
+    // Marge du dock, sous « Terminer ». Matériau d'iOS 18 au même endroit : F7F4F1 ; aplat : F8E6CF (run 51667705348).
+    let color = pixels[CGPoint(x: finish.midX, y: finish.maxY + 3)]
+    XCTAssertLessThan(color.distance(to: Pixels.Color(hex: 0xF8E6CF)), 6, "dock translucide : \(color)")
   }
 
   @MainActor
@@ -1107,24 +1130,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // Puce « 2 parts » (un seul élément) : son cadre, pas `isHittable`, que XCUI ne sait pas calculer pour elle en AX5
     // (« Failed to determine hittability »).
     let top = sheet.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "2 parts")).firstMatch
-    // Le titre aussi, à la taille par défaut : resté sous la barre, son contraste était mesuré sur des pixels mélangés
-    // (iOS 27.2, en local). En AX5, titre et puces ne tiennent pas toujours ensemble.
-    let title = sheet.staticTexts["Spaghetti bolognaise"].firstMatch
-    let bar = app.navigationBars["Spaghetti bolognaise"]
-    let shown = {
-      top.exists && top.frame.minY >= bar.frame.maxY && top.frame.maxY <= app.windows.firstMatch.frame.maxY
-        && (arguments == Self.ax5 || (title.exists && title.frame.minY >= bar.frame.maxY))
-    }
-    for _ in 0..<6 where sheet.exists && !shown() { sheet.swipeDown(velocity: .slow) }
-    // En AX5, l'arrêt dépend de l'élan : une puce restée à cheval sur la barre est mesurée sur sa moitié visible
-    // (« À table en 35 min », iOS 27.2, en local). Un glissé de la hauteur cachée la dégage.
-    let cut = sheet.staticTexts.allElementsBoundByIndex.map(\.frame)
-      .filter { $0.minY < bar.frame.maxY && $0.maxY > bar.frame.maxY }.map(\.minY).min()
-    if let cut {
-      let from = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
-      let to = from.withOffset(CGVector(dx: 0, dy: bar.frame.maxY - cut + 24))
-      from.press(forDuration: 0, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
-    }
+    // Tout en haut : à mi-chemin, un texte à cheval sur la barre est mesuré sur des pixels mélangés.
+    returnToTop(of: sheet, showing: top)
     // Un geste de trop vers le bas ferme la feuille : l'audit passerait alors sur l'écran Menus.
     XCTAssertTrue(sheet.exists, "feuille de recette fermée avant l'audit")
     audit(app, "recette\(suffix)", modal: true)
@@ -1175,6 +1182,25 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     XCTAssertEqual(XCTWaiter().wait(for: [checked], timeout: 5), .completed, "étape non cochée par l'appui", line: line)
   }
 
+  /// Titre d'une barre de navigation, à la taille par défaut (17 pt, demi-gras) : son cadre a la place de tout le texte.
+  private static func isWholeBarTitle(_ label: String, width: CGFloat) -> Bool {
+    let font = UIFont.systemFont(ofSize: 17, weight: .semibold)
+    return !label.isEmpty && width >= (label as NSString).size(withAttributes: [.font: font]).width - 0.5
+  }
+
+  /// Titre de la recette en texte agrandi (#329) : celui de l'app, avec la place de tout le nom. Il est réduit jusqu'à
+  /// 0,7 fois 23 pt avant d'être coupé ; le titre du système, lui, était coupé.
+  @MainActor
+  private func checkBarTitleIsWhole(_ app: XCUIApplication) {
+    let title = app.staticTexts["recipeBarTitle"]
+    XCTAssertTrue(title.waitForExistence(timeout: 15))
+    XCTAssertEqual(title.label, "Spaghetti bolognaise")
+    let frame = title.frame
+    let font = UIFont.systemFont(ofSize: 23 * 0.7, weight: .semibold)
+    let needed = (title.label as NSString).size(withAttributes: [.font: font]).width
+    XCTAssertTrue(frame.height > 30 || frame.width >= needed, "titre rogné : \(frame), \(needed) pt sur une ligne")
+  }
+
   /// Fin de recette « Marché » (#202, lot 3) : illustration, bilan, plat suivant, « Retour au menu », « Recommencer ».
   /// Feuille modale.
   @MainActor
@@ -1190,6 +1216,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     meal.tap()
     let done = app.buttons["recipe.stepDone"]
     XCTAssertTrue(done.waitForExistence(timeout: 15))
+    if arguments == Self.ax5 { checkBarTitleIsWhole(app) }
     for _ in 0..<3 { done.tap() }
     let finished = app.descendants(matching: .any)["recipe.finished"]
     reveal(finished, in: app)
@@ -1240,6 +1267,20 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   func testAuditRecipeDoneIncreasedContrastDark() {
     auditRecipeDone(arguments: [], suffix: "-contraste-sombre", dark: true, settings: Self.increaseContrast)
+  }
+
+  /// Titre entier aussi juste sous les tailles d'accessibilité, où la barre grossit déjà (#329).
+  @MainActor
+  func testRecipeTitleIsWholeInLargeText() {
+    let app = launch(
+      reset: true, launchArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"],
+      settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"])
+    openTab("Menus", in: app)
+    let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti bolognaise")).firstMatch
+    reveal(meal, in: app, betweenBars: true)
+    meal.tap()
+    checkBarTitleIsWhole(app)
+    capture(app, "recette-titre-xxxl")
   }
 
   /// « Recommencer » et sa note en entier à la plus grande taille (#328), sur chaque iOS : l'audit à chaud les signale

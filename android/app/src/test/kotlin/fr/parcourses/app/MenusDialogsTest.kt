@@ -2,10 +2,12 @@ package fr.parcourses.app
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -19,11 +21,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -178,6 +183,87 @@ class MenusDialogsTest {
         assertEquals("viewer", sent("invite").text("role"))
         assertEquals("lea@exemple.test", sent("invite").text("email"))
     }
+
+    /** « Foyer », choisi, et « Vacances » ; « Partager » rend Alice pour l'un et l'autre. */
+    private fun twoCalendars(): MenusState {
+        server.snapshotCalendars = listOf(Triple("home", "Foyer", ""), Triple("holidays", "Vacances", ""))
+        server.answers["sharing"] =
+            Json.parseToJsonElement("""{"members":[{"user_id":"alice","name":"Alice","role":"editor"}]}""").jsonObject
+        return state().also {
+            runBlocking { it.reload() }
+            assertEquals("home", it.selectedId)
+        }
+    }
+
+    /** Chargement lent du partage, autre calendrier choisi entre-temps : la réponse tardive est ignorée (#369). */
+    @Test
+    fun aLateSharingAnswerForAnotherCalendarIsIgnored() =
+        runBlocking {
+            val state = twoCalendars()
+            val gate = CompletableDeferred<Unit>()
+            server.gates["sharing"] = gate
+            val asked = launch { state.show("share") }
+            withTimeout(5_000) { while (server.requests.none { it.first == "sharing" }) yield() }
+            state.choose("holidays")
+            gate.complete(Unit)
+            asked.join()
+            assertEquals("home", sent("sharing").text("calendar_id"))
+            assertNull(state.dialog)
+            assertTrue(state.members.isEmpty())
+            assertEquals("holidays", state.selectedId)
+        }
+
+    /** Feuille ouverte, puis sélection changée : « Retirer l'accès » et « Inviter » visent toujours son calendrier. */
+    @Test
+    fun anOpenSharingSheetKeepsItsCalendar() {
+        val state = twoCalendars()
+        runBlocking { state.show("share") }
+        rule.setContent { MenuDialogs(state, week) {} }
+        rule.runOnIdle { state.choose("holidays") }
+        rule.onNodeWithText("Retirer l’accès").performClick()
+        rule.waitUntil(5_000) { state.members.isEmpty() && !state.busy }
+        assertEquals("home", sent("member_remove").text("calendar_id"))
+        rule.onNodeWithTag(TAG_SHARE_EMAIL).performTextInput("lea@exemple.test")
+        rule.onNodeWithText("Inviter").performClick()
+        rule.waitUntil(5_000) { state.dialog == null }
+        assertEquals("home", sent("invite").text("calendar_id"))
+        assertEquals("holidays", state.selectedId)
+    }
+
+    /**
+     * Adresse saisie, puis app arrêtée par le système : au retour, l'état est neuf et le dialogue fermé. « Partager »
+     * ouvert pour un autre calendrier ne reprend pas l'adresse gardée (#369).
+     */
+    @Test
+    fun theTypedAddressNeverMovesToAnotherCalendar() {
+        val restoration = StateRestorationTester(rule)
+        val restarted = twoCalendars()
+        val states = ArrayDeque(listOf(twoCalendars().also { runBlocking { it.show("share") } }, restarted))
+        // Comme `retain` après un arrêt : un état neuf, seule la saisie enregistrée revient.
+        restoration.setContent { MenuDialogs(remember { states.removeFirst() }, week) {} }
+        rule.onNodeWithTag(TAG_SHARE_EMAIL).performTextInput("lea@exemple.test")
+        rule.onNodeWithText("lea@exemple.test").assertExists()
+        restoration.emulateSavedInstanceStateRestore()
+        rule.onNodeWithTag(TAG_SHARE_EMAIL).assertDoesNotExist()
+        restarted.choose("holidays")
+        runBlocking { restarted.show("share") }
+        rule.onNodeWithTag(TAG_SHARE_EMAIL).assertExists()
+        rule.onNodeWithText("lea@exemple.test").assertDoesNotExist()
+    }
+
+    /** « Faire les courses » ouvert, puis sélection changée par une relecture : la liste vise son calendrier (#369). */
+    @Test
+    fun theShoppingPeriodKeepsItsCalendar() =
+        runBlocking {
+            server.answers["shopping_generate"] = buildJsonObject { put("list_id", "generated") }
+            val state = twoCalendars()
+            state.show("period")
+            server.snapshotCalendars = listOf(Triple("holidays", "Vacances", ""))
+            state.reload()
+            assertEquals("holidays", state.selectedId)
+            state.generateList(week.toString(), week.plusDays(1).toString()) {}
+            assertEquals("home", sent("shopping_generate").text("calendar_id"))
+        }
 
     /** Début proposé illisible (il vient du serveur) : la période part du jour choisi, sans planter. */
     @Test

@@ -1,0 +1,740 @@
+{
+  "id": "003-look",
+  "function": "look",
+  "description": "Palette et panier du mois (même nom), et accessoire de fête, à un instant, dans le fuseau du téléphone, selon le réglage « Couleurs du mois ».",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "milieu de janvier",
+      "input": {
+        "instant": "2027-01-18T11:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "january",
+        "celebration": null
+      }
+    },
+    {
+      "name": "milieu de février",
+      "input": {
+        "instant": "2027-02-18T11:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "february",
+        "celebration": null
+      }
+    },
+    {
+      "name": "milieu de mars",
+      "input": {
+        "instant": "2027-03-18T11:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "march",
+        "celebration": null
+      }
+    },
+    {
+      "name": "milieu de avril",
+      "input": {
+        "instant": "2027-04-18T10:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "april",
+        "celebration": null
+      }
+    },
+    {
+      "name": "milieu de mai",
+      "input": {
+        "instant": "2027-05-18T10:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "may",
+        "celebration": null
+      }
+    },
+    {
+      "name": "milieu de juin",
+      "input": {
+        "instant": "2027-06-18T10:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "june",
+        "celebration": null
+      }
+    },
+    {
+      "name": "milieu de juillet",
+      "input": {
+        "instant": "2027-07-18T10:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "july",
+        "celebration": null
+      }
+    },
+    {
+      "name": "milieu de août",
+      "input": {
+        "instant": "2027-08-18T10:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "august",
+        "celebration": null
+      }
+    },
+    {
+      "name": "milieu de septembre",
+      "input": {
+        "instant": "2027-09-18T10:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "september",
+        "celebration": null
+      }
+    },
+    {
+      "name": "milieu de octobre",
+      "input": {
+        "instant": "2027-10-18T10:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "october",
+        "celebration": null
+      }
+    },
+    {
+      "name": "milieu de novembre",
+      "input": {
+        "instant": "2027-11-18T11:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "november",
+        "celebration": null
+      }
+    },
+    {
+      "name": "milieu de décembre",
+      "input": {
+        "instant": "2027-12-18T11:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "december",
+        "celebration": null
+      }
+    },
+    {
+      "name": "31 janvier, 23 h 59",
+      "input": {
+        "instant": "2027-01-31T22:59:59Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "january",
+        "celebration": null
+      }
+    },
+    {
+      "name": "1er février, 0 h",
+      "input": {
+        "instant": "2027-01-31T23:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "february",
+        "celebration": null
+      }
+    },
+    {
+      "name": "31 décembre, 23 h 59",
+      "input": {
+        "instant": "2026-12-31T22:59:59Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "december",
+        "celebration": null
+      }
+    },
+    {
+      "name": "jour de l'an, 0 h",
+      "input": {
+        "instant": "2026-12-31T23:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "january",
+        "celebration": "epiphany"
+      }
+    },
+    {
+      "name": "29 février",
+      "input": {
+        "instant": "2028-02-29T11:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "february",
+        "celebration": null
+      }
+    },
+    {
+      "name": "1er mars, année bissextile",
+      "input": {
+        "instant": "2028-02-29T23:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "march",
+        "celebration": null
+      }
+    },
+    {
+      "name": "même instant, Pacific/Auckland",
+      "input": {
+        "instant": "2027-05-31T18:00:00Z",
+        "time_zone": "Pacific/Auckland",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "june",
+        "celebration": null
+      }
+    },
+    {
+      "name": "même instant, America/Los_Angeles",
+      "input": {
+        "instant": "2027-05-31T18:00:00Z",
+        "time_zone": "America/Los_Angeles",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "may",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Épiphanie, veille",
+      "input": {
+        "instant": "2026-12-31T22:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "december",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Épiphanie, premier jour",
+      "input": {
+        "instant": "2026-12-31T23:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "january",
+        "celebration": "epiphany"
+      }
+    },
+    {
+      "name": "Épiphanie, dernier jour",
+      "input": {
+        "instant": "2027-01-08T22:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "january",
+        "celebration": "epiphany"
+      }
+    },
+    {
+      "name": "Épiphanie, lendemain",
+      "input": {
+        "instant": "2027-01-08T23:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "january",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Saint-Valentin, veille",
+      "input": {
+        "instant": "2027-02-06T22:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "february",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Saint-Valentin, premier jour",
+      "input": {
+        "instant": "2027-02-06T23:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "february",
+        "celebration": "valentine"
+      }
+    },
+    {
+      "name": "Saint-Valentin, dernier jour",
+      "input": {
+        "instant": "2027-02-14T22:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "february",
+        "celebration": "valentine"
+      }
+    },
+    {
+      "name": "Saint-Valentin, lendemain",
+      "input": {
+        "instant": "2027-02-14T23:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "february",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Pâques en mars, veille",
+      "input": {
+        "instant": "2027-03-20T22:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "march",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Pâques en mars, premier jour",
+      "input": {
+        "instant": "2027-03-20T23:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "march",
+        "celebration": "easter"
+      }
+    },
+    {
+      "name": "Pâques en mars, dernier jour",
+      "input": {
+        "instant": "2027-03-29T21:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "march",
+        "celebration": "easter"
+      }
+    },
+    {
+      "name": "Pâques en mars, lendemain",
+      "input": {
+        "instant": "2027-03-29T22:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "march",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Pâques en avril, veille",
+      "input": {
+        "instant": "2028-04-08T21:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "april",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Pâques en avril, premier jour",
+      "input": {
+        "instant": "2028-04-08T22:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "april",
+        "celebration": "easter"
+      }
+    },
+    {
+      "name": "Pâques en avril, dernier jour",
+      "input": {
+        "instant": "2028-04-17T21:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "april",
+        "celebration": "easter"
+      }
+    },
+    {
+      "name": "Pâques en avril, lendemain",
+      "input": {
+        "instant": "2028-04-17T22:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "april",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Pâques à cheval, veille",
+      "input": {
+        "instant": "2029-03-24T22:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "march",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Pâques à cheval, premier jour",
+      "input": {
+        "instant": "2029-03-24T23:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "march",
+        "celebration": "easter"
+      }
+    },
+    {
+      "name": "Pâques à cheval, dernier jour",
+      "input": {
+        "instant": "2029-04-02T21:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "april",
+        "celebration": "easter"
+      }
+    },
+    {
+      "name": "Pâques à cheval, lendemain",
+      "input": {
+        "instant": "2029-04-02T22:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "april",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Pâques au plus tôt, veille",
+      "input": {
+        "instant": "2160-03-15T22:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "march",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Pâques au plus tôt, premier jour",
+      "input": {
+        "instant": "2160-03-15T23:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "march",
+        "celebration": "easter"
+      }
+    },
+    {
+      "name": "Pâques au plus tôt, dernier jour",
+      "input": {
+        "instant": "2160-03-24T22:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "march",
+        "celebration": "easter"
+      }
+    },
+    {
+      "name": "Pâques au plus tôt, lendemain",
+      "input": {
+        "instant": "2160-03-24T23:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "march",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Pâques au plus tard, veille",
+      "input": {
+        "instant": "2038-04-17T21:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "april",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Pâques au plus tard, premier jour",
+      "input": {
+        "instant": "2038-04-17T22:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "april",
+        "celebration": "easter"
+      }
+    },
+    {
+      "name": "Pâques au plus tard, dernier jour",
+      "input": {
+        "instant": "2038-04-26T21:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "april",
+        "celebration": "easter"
+      }
+    },
+    {
+      "name": "Pâques au plus tard, lendemain",
+      "input": {
+        "instant": "2038-04-26T22:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "april",
+        "celebration": null
+      }
+    },
+    {
+      "name": "14 juillet, veille",
+      "input": {
+        "instant": "2027-07-06T21:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "july",
+        "celebration": null
+      }
+    },
+    {
+      "name": "14 juillet, premier jour",
+      "input": {
+        "instant": "2027-07-06T22:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "july",
+        "celebration": "bastille_day"
+      }
+    },
+    {
+      "name": "14 juillet, dernier jour",
+      "input": {
+        "instant": "2027-07-14T21:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "july",
+        "celebration": "bastille_day"
+      }
+    },
+    {
+      "name": "14 juillet, lendemain",
+      "input": {
+        "instant": "2027-07-14T22:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "july",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Halloween, veille",
+      "input": {
+        "instant": "2027-10-23T21:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "october",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Halloween, premier jour",
+      "input": {
+        "instant": "2027-10-23T22:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "october",
+        "celebration": "halloween"
+      }
+    },
+    {
+      "name": "Halloween, dernier jour",
+      "input": {
+        "instant": "2027-10-31T22:59:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "october",
+        "celebration": "halloween"
+      }
+    },
+    {
+      "name": "Halloween, lendemain",
+      "input": {
+        "instant": "2027-10-31T23:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "november",
+        "celebration": null
+      }
+    },
+    {
+      "name": "Pâques à cheval, 31 mars",
+      "input": {
+        "instant": "2029-03-31T10:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "march",
+        "celebration": "easter"
+      }
+    },
+    {
+      "name": "Pâques à cheval, 1er avril",
+      "input": {
+        "instant": "2029-04-01T10:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "april",
+        "celebration": "easter"
+      }
+    },
+    {
+      "name": "Noël",
+      "input": {
+        "instant": "2026-12-25T11:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": true
+      },
+      "expected": {
+        "palette": "december",
+        "celebration": null
+      }
+    },
+    {
+      "name": "réglage éteint",
+      "input": {
+        "instant": "2027-07-18T10:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": false
+      },
+      "expected": {
+        "palette": "base",
+        "celebration": null
+      }
+    },
+    {
+      "name": "réglage éteint, jour de fête",
+      "input": {
+        "instant": "2027-10-31T11:00:00Z",
+        "time_zone": "Europe/Paris",
+        "enabled": false
+      },
+      "expected": {
+        "palette": "base",
+        "celebration": null
+      }
+    }
+  ]
+}

@@ -503,13 +503,63 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
       waitForExpectations(timeout: 15)
       capture(app, "minuteur-ouvre-son-etape")
       // La même recette, laissée sur une autre étape.
-      for _ in 0..<6 where !(header.exists && header.isHittable) { sheet.swipeDown(velocity: .slow) }
+      returnToTop(of: sheet, showing: header)
       XCTAssertFalse(step.exists && step.isHittable)
       touchAlert()
       expectation(for: NSPredicate(format: "exists == true AND isHittable == true"), evaluatedWith: step)
       waitForExpectations(timeout: 15)
       app.terminate()
     }
+  }
+
+  /// « Partager les menus » dit ses échecs dans la feuille (#312) : invitation, retrait d'accès, lecture des membres.
+  @MainActor
+  func testMenusSharingShowsItsFailures() {
+    let settings = [
+      "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh", "PARCOURSES_TEST_MENUS_SHARING": "1",
+    ]
+    var app = launch(reset: true, settings: settings)
+    var sheet: XCUIElement { app.navigationBars["Partager les menus"] }
+    var failure: XCUIElement { app.staticTexts["sharingError"] }
+    var remove: XCUIElement { app.buttons["Retirer l’accès"] }
+    func openSharing() {
+      let actions = app.buttons["Actions du calendrier"]
+      XCTAssertTrue(actions.waitForExistence(timeout: 15))
+      actions.tap()
+      app.buttons["Partager"].firstMatch.tap()
+      XCTAssertTrue(sheet.waitForExistence(timeout: 15))
+    }
+    openTab("Menus", in: app)
+    openSharing()
+    XCTAssertTrue(remove.waitForExistence(timeout: 15))
+    XCTAssertFalse(failure.exists)
+    remove.tap()
+    XCTAssertTrue(failure.waitForExistence(timeout: 15))
+    XCTAssertTrue(failure.isHittable)
+    XCTAssertTrue(remove.exists, "membre gardé : le serveur ne l'a pas retiré")
+
+    // App relancée : le message de « Inviter » n'est pas celui, resté affiché, de « Retirer l'accès ».
+    app.terminate()
+    app = launch(reset: true, settings: settings)
+    openTab("Menus", in: app)
+    openSharing()
+    XCTAssertTrue(remove.waitForExistence(timeout: 15))
+    XCTAssertFalse(failure.exists)
+    let email = app.textFields["Adresse e-mail"]
+    email.tap()
+    type("camille@exemple.fr", into: email, app)
+    app.buttons["Inviter"].tap()
+    XCTAssertTrue(failure.waitForExistence(timeout: 15))
+    XCTAssertTrue(failure.isHittable)
+    XCTAssertEqual(email.value as? String, "camille@exemple.fr")
+    capture(app, "menus-partage-echec")
+    sheet.buttons["Fermer"].tap()
+    XCTAssertTrue(sheet.waitForNonExistence(timeout: 15))
+
+    // Membres illisibles : le message, et personne de la lecture précédente.
+    openSharing()
+    XCTAssertTrue(failure.waitForExistence(timeout: 15))
+    XCTAssertFalse(remove.exists)
   }
 
   /// Réseau trop lent : la recette gardée sur l'appareil s'ouvre vite ; inconnue de l'appareil, elle n'est pas annoncée

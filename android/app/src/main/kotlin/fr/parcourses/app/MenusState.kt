@@ -5,6 +5,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import fr.parcourses.core.data.moderation.ContentReportErrorKind
+import fr.parcourses.core.data.moderation.ModerationFailure
+import fr.parcourses.core.data.moderation.ModerationOutcome
+import fr.parcourses.core.data.moderation.ModerationService
 import fr.parcourses.core.model.MenuBatch
 import fr.parcourses.core.model.MenuCalendar
 import fr.parcourses.core.model.MenuEntry
@@ -16,6 +20,8 @@ import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.model.RecipeTimes
 import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
+import fr.parcourses.core.network.dto.ContentReportKind
+import fr.parcourses.feature.lists.MenuModerationTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +50,7 @@ internal const val MENU_WEEK_DAYS = 7L
 
 private const val ACTION_FAILED =
     "L’opération n’a pas abouti. Vérifiez les parts, les droits et la connexion. Réactualisez avant de réessayer."
+private const val ACTION_BUSY = "Une autre action est en cours. Réessayez dans un instant."
 internal const val MENU_POLL_MILLIS = 3000L
 internal const val MENU_PERIOD_LIMIT = 31L
 
@@ -96,6 +103,7 @@ internal fun JsonObject.toMenuSnapshot() =
                     it.text("name"),
                     it.text("role"),
                     it.text("suggested_start").ifBlank { null },
+                    it.text("owner_id").ifBlank { null },
                 )
             },
         entries = menuEntries(),
@@ -110,7 +118,15 @@ internal fun JsonObject.toMenuSnapshot() =
                     completedAt = it.text("completed_at").ifBlank { null },
                 )
             },
-        invitations = rows("invitations").map { MenuInvitation(it.text("id"), it.text("name")) },
+        invitations =
+            rows("invitations").map {
+                MenuInvitation(
+                    it.text("id"),
+                    it.text("name"),
+                    it.text("owner_id").ifBlank { null },
+                    it.text("owner_name").ifBlank { null },
+                )
+            },
         // Un cache antérieur à #235 n'en a pas : la liste est vide.
         favorites = rows("favorites").mapNotNull { it.toMenuFavorite() },
     )
@@ -165,6 +181,8 @@ internal class MenusState(
     /** Photos privées des recettes (#182) ; `null` sans Supabase. */
     private val images: MenuImageAccess? = null,
     private val favoriteReminders: RecipeFavoriteReminding? = null,
+    /** Signaler et bloquer (#173) ; `null` sans Supabase. */
+    private val moderation: ModerationService? = null,
 ) {
     var snapshot by mutableStateOf(JsonObject(emptyMap()))
     var selectedId by mutableStateOf("")
@@ -187,6 +205,13 @@ internal class MenusState(
 
     /** Premier calendrier créé, pas encore relu : ce n'est pas « aucun calendrier », qui inviterait à un doublon. */
     val awaitsFirstCalendar get() = awaitedId != null && calendars.isEmpty()
+
+    /**
+     * Calendrier pour lequel le dialogue ouvert a été demandé : ses actions le visent, même si la sélection change
+     * ensuite (#369).
+     */
+    var dialogCalendar by mutableStateOf("")
+        private set
     var dialog by mutableStateOf<String?>(null)
     var completing by mutableStateOf<MenuBatch?>(null)
     var grants by mutableStateOf(emptyList<JsonObject>())
@@ -200,6 +225,22 @@ internal class MenusState(
         private set
 
     var members by mutableStateOf(emptyList<JsonObject>())
+
+    /** Issue d'un signalement ou d'un blocage (#173), montrée par l'écran Menus puis acquittée. */
+    var moderationOutcome by mutableStateOf<ModerationOutcome?>(null)
+
+    /** Même chose pour un membre, montrée dans la feuille « Partager les menus », qui reste ouverte. */
+    var memberOutcome by mutableStateOf<ModerationOutcome?>(null)
+        private set
+
+    /** Cible du signalement ou du blocage en cours : un indicateur remplace son menu. */
+    var moderating by mutableStateOf<String?>(null)
+        private set
+
+    /** Prénom des propriétaires des calendriers partagés avec moi, par calendrier ; vide : sans prénom. */
+    private var ownerNames by mutableStateOf(emptyMap<String, String>())
+    val ownerName get() = ownerNames[selectedId]?.ifBlank { null }
+    val canModerate get() = moderation != null
 
     /** Compte dont l'instantané est affiché, cache compris ; vide tant qu'il est inconnu. */
     var accountId = ""
@@ -515,21 +556,22 @@ internal class MenusState(
 
     /**
      * Envoie une action. Une fois partie, elle va à son terme même si l'écran se ferme : annulée, elle se perdrait sans
-     * message.
+     * message. [calendar] : calendrier visé, celui d'un dialogue déjà ouvert ou, sinon, la sélection.
      */
     suspend fun action(
         kind: String,
         args: JsonObject = buildJsonObject {},
+        calendar: String = selectedId,
     ): JsonObject? {
-        if (busy) error = "Une autre action est en cours. Réessayez dans un instant."
+        if (busy) error = ACTION_BUSY
         if (busy || gateway == null) return null
         busy = true
         error = null
         return try {
-            val (pendingKey, requestId) = requestFor(kind, args)
+            val (pendingKey, requestId) = requestFor(kind, args, calendar)
             val result =
                 withContext(NonCancellable) {
-                    gateway.menusRequest(kind, withRequest(requestId, args))
+                    gateway.menusRequest(kind, withRequest(requestId, args, calendar))
                 }
             if (kind == "calendar_create") awaitedId = result.text("calendar_id").ifBlank { null }
             if (kind == "shopping_generate") {
@@ -565,9 +607,10 @@ internal class MenusState(
     private fun withRequest(
         requestId: String,
         args: JsonObject,
+        calendar: String,
     ) = buildJsonObject {
         put("request_id", requestId)
-        if (selectedId.isNotBlank()) put("calendar_id", selectedId)
+        if (calendar.isNotBlank()) put("calendar_id", calendar)
         args.forEach { (k, v) -> put(k, v) }
     }
 
@@ -584,9 +627,10 @@ internal class MenusState(
         busy = true
         try {
             withContext(NonCancellable) {
-                val (pendingKey, requestId) = requestFor(kind, args)
+                val calendar = selectedId
+                val (pendingKey, requestId) = requestFor(kind, args, calendar)
                 val marker = purgeMarker()
-                val result = gateway.menusRequest(kind, withRequest(requestId, args))
+                val result = gateway.menusRequest(kind, withRequest(requestId, args, calendar))
                 // Compte quitté pendant l'opération : sa réponse ne touche plus à l'appareil.
                 if (wasPurged(marker)) throw RemoteError.AccountChanged()
                 cache.edit().remove(pendingKey).apply()
@@ -690,6 +734,108 @@ internal class MenusState(
         }
     }
 
+    /**
+     * Prénom du propriétaire du calendrier partagé affiché, lu une fois : l'instantané ne donne que son compte. En
+     * échec, « Un autre membre » le remplace jusqu'à la lecture suivante.
+     */
+    suspend fun loadOwnerName() {
+        val server = gateway ?: return
+        val calendar =
+            menus.calendars.find { it.id == selectedId && !it.isOwner && it.id !in ownerNames } ?: return
+        try {
+            val read = server.menusRequest("sharing", buildJsonObject { put("calendar_id", calendar.id) })
+            ownerNames = ownerNames + (calendar.id to read.text("owner_name"))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Lu de nouveau à l'ouverture du menu.
+        }
+    }
+
+    /** « Signaler » ; [block] : « Signaler et bloquer » (#173). */
+    suspend fun report(
+        target: MenuModerationTarget,
+        block: Boolean,
+    ) = moderate(target, failedBlock = false) { service ->
+        service.reportContent(target.kind, target.id, block, blockedUser = target.userId.takeIf { block })
+        if (block) {
+            ModerationOutcome.ReportedAndBlocked(target.name, target.calendarName)
+        } else {
+            ModerationOutcome.Reported
+        }
+    }
+
+    /** « Bloquer {prénom} » (#173 §6) : je quitte ses calendriers, et cette personne quitte les miens. */
+    suspend fun block(target: MenuModerationTarget) {
+        val userId = target.userId ?: return
+        moderate(target, failedBlock = true) { service ->
+            service.blockUser(userId)
+            ModerationOutcome.Blocked(target.name, target.calendarName)
+        }
+    }
+
+    /**
+     * Une fois parti, l'envoi va à son terme et son issue est gardée, même si l'écran est recréé. Cible disparue ou
+     * compte bloqué : elle quitte l'appareil tout de suite, même si la relecture échoue.
+     */
+    private suspend fun moderate(
+        target: MenuModerationTarget,
+        failedBlock: Boolean,
+        send: suspend (ModerationService) -> ModerationOutcome,
+    ) {
+        val service = moderation ?: return
+        if (busy) {
+            error = ACTION_BUSY
+            return
+        }
+        val owner = accountId
+        val marker = purgeMarker()
+        busy = true
+        moderating = target.id
+        val changed =
+            try {
+                withContext(NonCancellable) {
+                    val outcome =
+                        try {
+                            send(service)
+                        } catch (e: ModerationFailure) {
+                            if (e.kind == ContentReportErrorKind.NotFound) {
+                                ModerationOutcome.Gone
+                            } else {
+                                ModerationOutcome.Failed(e.kind, failedBlock)
+                            }
+                        }
+                    // Compte quitté pendant l'envoi : ses menus, effacés, ne reviennent pas sur l'appareil.
+                    if (wasPurged(marker)) return@withContext false
+                    val changed = outcome != ModerationOutcome.Reported && outcome !is ModerationOutcome.Failed
+                    if (changed) forget(target, owner, blocked = outcome != ModerationOutcome.Gone)
+                    // Feuille fermée avant la réponse : l'écran dit l'issue, sinon elle se perdrait.
+                    if (target.kind == ContentReportKind.Member && dialog == "share") {
+                        memberOutcome = outcome
+                    } else {
+                        moderationOutcome = outcome
+                    }
+                    changed
+                }
+            } finally {
+                moderating = null
+                busy = false
+            }
+        if (changed) reload()
+    }
+
+    private suspend fun forget(
+        target: MenuModerationTarget,
+        owner: String,
+        blocked: Boolean,
+    ) {
+        if (target.kind == ContentReportKind.Member) members = members.filter { it.text("user_id") != target.id }
+        correct(owner) { it.withoutModerated(target.id, target.userId.takeIf { blocked }) }
+        if (calendars.none { it.text("id") == selectedId }) settleSelection(null)
+        // Sans attendre la relecture, qui peut échouer : un plat du calendrier quitté ne sonne plus.
+        scheduleIfChanged()
+    }
+
     suspend fun generateList(
         from: String,
         until: String,
@@ -703,6 +849,7 @@ internal class MenusState(
                     put("start_date", from)
                     put("end_date", until)
                 },
+                dialogCalendar,
             ) ?: return
         dialog = null
         openList(result.text("list_id"))
@@ -711,11 +858,12 @@ internal class MenusState(
     private fun requestFor(
         kind: String,
         args: JsonObject,
+        calendar: String,
     ): Pair<String, String> {
         val intent =
             buildJsonObject {
                 put("kind", kind)
-                put("calendar_id", selectedId)
+                put("calendar_id", calendar)
                 put("args", args)
             }.toString()
         val key = "pending.$accountId"
@@ -740,10 +888,41 @@ internal class MenusState(
     }
 
     suspend fun show(kind: String) {
-        if (kind == "share") members = action("sharing")?.rows("members").orEmpty()
-        // Écran quitté pendant la demande : le dialogue s'ouvrirait tout seul à la visite suivante.
-        currentCoroutineContext().ensureActive()
+        val asked = selectedId
+        if (kind == "share") {
+            val read = action("sharing", calendar = asked)?.rows("members").orEmpty()
+            // Autre calendrier choisi avant la réponse : la feuille montrerait les membres du précédent (#369).
+            if (selectedId != asked) return
+            // Écran quitté pendant la demande : le dialogue s'ouvrirait tout seul à la visite suivante.
+            currentCoroutineContext().ensureActive()
+            members = read
+        }
+        dialogCalendar = asked
+        memberOutcome = null
         dialog = kind
+    }
+
+    /** « Inviter » dans la feuille ouverte ; elle se ferme si le serveur l'a fait. */
+    suspend fun invite(
+        email: String,
+        viewer: Boolean,
+    ) {
+        val calendar = dialogCalendar
+        val args =
+            buildJsonObject {
+                put("email", email)
+                put("role", if (viewer) "viewer" else "editor")
+            }
+        val sent = action("invite", args, calendar) != null
+        // Fermée pendant l'envoi, puis un autre dialogue ouvert : celui-là reste.
+        if (sent && dialog == "share" && dialogCalendar == calendar) dialog = null
+    }
+
+    /** « Retirer l'accès ». Comme iOS : retiré de la liste seulement si le serveur l'a fait. */
+    suspend fun removeMember(id: String) {
+        val calendar = dialogCalendar
+        val removed = action("member_remove", buildJsonObject { put("user_id", id) }, calendar) != null
+        if (removed && dialogCalendar == calendar) members = members.filter { it.text("user_id") != id }
     }
 
     /**

@@ -15,12 +15,14 @@ internal fun AboutRoute(
     navigation: AppNavigation,
 ) {
     val kind by container.accountKind.kind.collectAsState()
+    val monthlyColors by container.monthlyColors.enabled.collectAsState()
     AboutScreen(
         version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
         onBack = { if (navigation.current == Route.About) navigation.back() },
         localOnly = container.isLocalOnly,
         // Sans serveur, pas de compte à décrire, quel que soit le drapeau `account.kind`.
         isEmailAccount = container.gateway != null && kind == AccountKind.Email,
+        appearance = AppearanceSetting(monthlyColors, container.monthlyColors::setEnabled),
     )
 }
 

@@ -36,6 +36,7 @@ struct RecipeAlarmSettingsView: View {
   @State private var preview = RecipeSoundPreview.shared
   @Environment(\.openURL) private var openURL
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     List {
@@ -84,14 +85,13 @@ struct RecipeAlarmSettingsView: View {
         sound = item
         RecipeAlarmSettings.setSound(item)
       } label: {
-        HStack(spacing: Space.s) {
+        rowLayout {
           Image(systemName: sound == item ? "checkmark.circle.fill" : "circle")
             .foregroundStyle(sound == item ? Kitchen.accent : Kitchen.outline)
             .accessibilityHidden(true)
           Text(item.title).foregroundStyle(Kitchen.ink)
-          Spacer(minLength: 0)
         }
-        .frame(minHeight: 44)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(.rect)
       }
       .accessibilityAddTraits(sound == item ? .isSelected : [])
@@ -109,6 +109,12 @@ struct RecipeAlarmSettingsView: View {
     }
     // Deux boutons dans la ligne : sans style propre, `List` les déclencherait ensemble.
     .buttonStyle(.plain)
+  }
+
+  /// Coche au-dessus du nom en très grand texte : à côté, elle ne laissait pas la place de « Bouilloire » (#360).
+  private var rowLayout: AnyLayout {
+    typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs)) : AnyLayout(HStackLayout(spacing: Space.s))
   }
 
   private var notice: (title: String, text: String, settings: String?)? {

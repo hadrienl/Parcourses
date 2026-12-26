@@ -37,7 +37,13 @@ import kotlin.time.Duration.Companion.seconds
 /** Invitations en tête de « Mes listes ». */
 @Composable
 internal fun InvitationsEntry(invitations: ListsInvitationsUi) =
-    InvitationsEntry(invitations.state, invitations.onAccept, invitations.onDecline, invitations.onOpenAll)
+    InvitationsEntry(
+        invitations.state,
+        invitations.onAccept,
+        invitations.onDecline,
+        invitations.onOpenAll,
+        invitations.moderation,
+    )
 
 /** « Quitter la liste » : la liste disparaîtra de mes appareils. */
 @Composable
@@ -71,7 +77,8 @@ internal fun ListRowMenu(
 ) {
     val close = onDismiss
     MarketModal {
-        DropdownMenu(expanded = expanded, onDismissRequest = close) {
+        // Fond où le rouge de « Quitter la liste » reste lisible (4,5:1, #285).
+        DropdownMenu(expanded = expanded, onDismissRequest = close, containerColor = Ticket.colors.paper) {
             if (capabilities.canRenameList) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.lists_rename)) },
@@ -163,7 +170,12 @@ internal fun removedListMessage(
     onShown: (AccessChange.Removed) -> Unit,
 ): SnackbarHostState {
     val host = remember { SnackbarHostState() }
-    val text = notice?.let { stringResource(R.string.sharing_removed_from_device, it.listName) }
+    // Liste quittée par un blocage (#173) : le message du blocage remplace « n'est plus partagée avec vous ».
+    val text =
+        notice?.let { removed ->
+            removed.notice?.let { moderationOutcomeText(it) }
+                ?: stringResource(R.string.sharing_removed_from_device, removed.listName)
+        }
     LaunchedEffect(notice) {
         if (notice == null || text == null) return@LaunchedEffect
         val shown = launch { host.showSnackbar(text, duration = SnackbarDuration.Indefinite) }

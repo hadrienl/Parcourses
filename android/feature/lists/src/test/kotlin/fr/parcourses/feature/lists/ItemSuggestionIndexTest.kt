@@ -1,6 +1,7 @@
 package fr.parcourses.feature.lists
 
 import fr.parcourses.core.database.entity.ListItemEntity
+import fr.parcourses.core.database.entity.ProductEntity
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import kotlin.time.Instant
@@ -62,5 +63,16 @@ class ItemSuggestionIndexTest {
     fun theLimitIsFive() {
         val history = (1..9).map { item("pomme $it", "pomme $it", "$it") }
         assertEquals(5, ItemSuggestionIndex(history, emptyList()) { it }.suggestions(listOf("pomme"), emptySet()).size)
+    }
+
+    @Test
+    fun reportedProductsAreSkippedBeforeTheLimitButNotTheHistory() {
+        val products = (1..6).map { ProductEntity("p$it", "pomme $it", "pomme $it", "fruits") }
+        // « pomme 1 » saisie par la personne : son libellé reste, même si le produit du même nom est signalé.
+        val index = ItemSuggestionIndex(listOf(item("pomme 1", "pomme 1", "h")), products) { it }
+
+        val result = index.suggestions(listOf("pomme"), emptySet(), reported = setOf("p1", "p2"))
+
+        assertEquals(listOf("pomme 1", "pomme 3", "pomme 4", "pomme 5", "pomme 6"), result.map { it.id })
     }
 }
