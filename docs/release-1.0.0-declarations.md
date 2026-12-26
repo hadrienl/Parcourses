@@ -29,16 +29,20 @@ Pour chaque type : **partagé, non**.
 | --- | --- | --- | --- |
 | **Nouveau** : Photos et vidéos › Photos | Non | Non, facultatif | Fonctionnement de l'application |
 | Position › Position exacte | Oui | Non, facultatif | Fonctionnement de l'application |
-| Informations personnelles › Nom | Non | Non, facultatif | Fonctionnement de l'application |
+| Position › Position approximative | Oui | Non, facultatif | Fonctionnement de l'application |
+| Informations personnelles › Nom | Non | Non, facultatif | Fonctionnement de l'application, Prévention des fraudes, sécurité et conformité |
 | Informations personnelles › Adresse e-mail | Non | Non, facultatif | Fonctionnement de l'application, Gestion du compte |
 | Informations personnelles › ID utilisateur | Non | Oui | Fonctionnement de l'application, Gestion du compte, Prévention des fraudes, sécurité et conformité |
 | Informations financières › Historique des achats | Non | Oui | Fonctionnement de l'application |
 | Activité dans les applications › Interactions avec l'application | Non | Oui | Fonctionnement de l'application |
 | Activité dans les applications › Historique des recherches dans l'application | Oui | Non, facultatif | Fonctionnement de l'application |
-| Activité dans les applications › Autres contenus générés par l'utilisateur | Non | Oui | Fonctionnement de l'application |
+| Activité dans les applications › Autres contenus générés par l'utilisateur | Non | Oui | Fonctionnement de l'application, Prévention des fraudes, sécurité et conformité |
 
 - Ne rien cocher pour l'audio, les contacts, les journaux de plantage, ni les identifiants d'appareil.
 - Les photos sont un fait : le serveur les garde, avec le compte qui les a ajoutées.
+- « Prévention des fraudes, sécurité et conformité » couvre les signalements, qui copient un prénom et des noms de listes ou de
+  recettes.
+- Champ « Création de compte », s'il est demandé : adresse e-mail et code à usage unique. Même lien de suppression.
 - Deux réponses sont des choix proposés, que l'utilisateur peut changer : position et historique des achats.
   Raisons dans `docs/play-data-safety.md`, §5.
 - Si une explication est demandée :
@@ -49,10 +53,14 @@ Pour chaque type : **partagé, non**.
 
 - [ ] *Classification du contenu* : vérifier que la réponse sur les échanges ou le partage de contenu entre utilisateurs est
       **oui** (listes, calendriers, prénoms). Pas d'achat, pas de jeu d'argent, position non montrée aux autres.
-- [ ] *Annonces* : l'app ne contient **aucune** annonce.
+      Si le questionnaire demande des références à l'alcool : **oui**, noms et photos de produits, sans vente ni incitation.
+- [ ] *Annonces* : l'app ne contient **aucune** annonce. *Identifiant publicitaire* : **non**.
+- [ ] *Applications de santé* : **aucune** fonction de santé.
+- [ ] *Public cible* : tranche d'âge choisie par l'utilisateur. Proposition : 18 ans et plus, ou 13 ans et plus, sans les enfants,
+      pour ne pas relever des règles « Familles ».
 - [ ] *Accès à l'application* : une partie exige un compte. Adresse et code du compte de revue, avec cette consigne :
 
-  > Ouvrez l'onglet Compte, « Connexion utilisateur », saisissez l'adresse, puis le code fourni : aucun e-mail n'est envoyé. L'onglet Menus contient déjà des plats. Le reste de l'app s'utilise sans compte.
+  > Ouvrez l'onglet Listes, touchez l'icône de compte en haut de l'écran, puis « Connexion utilisateur ». Saisissez l'adresse, puis le code fourni : aucun e-mail n'est envoyé. L'onglet Menus contient déjà des plats. Sans compte, on peut créer des listes et faire ses courses ; les menus, les recettes favorites, le partage et la connexion d'agents demandent ce compte.
 
 ### 4. Autorisations (après l'envoi du build de test)
 
@@ -63,9 +71,9 @@ Ces écrans n'apparaissent en principe qu'une fois l'AAB reçu par Google.
   > Parcourses affiche les recettes et lance un minuteur par étape de cuisson. L'utilisateur peut choisir, dans Compte > Minuteries, que la fin d'un minuteur occupe l'écran verrouillé, avec "Arrêter" et "Ouvrir la recette". L'option est désactivée par défaut. Sans cette autorisation, l'alarme reste une notification.
 
 - [ ] **Nouveau** : *Services de premier plan*, type `systemExempted`, seulement si Google le demande. Description, effet d'une
-      interruption, puis lien vers une vidéo (minuteur « Repos 1 min », téléphone verrouillé, sonnerie, « Arrêter ») :
+      interruption, puis lien vers une vidéo (minuteur « Repos 1 min » d'une recette d'essai, absente du compte de revue, téléphone verrouillé, sonnerie, « Arrêter ») :
 
-  > À la fin d'un minuteur lancé par l'utilisateur, le service joue la sonnerie d'alarme jusqu'à ce qu'il l'arrête, cinq minutes au plus.
+  > À la fin d'un minuteur lancé par l'utilisateur, le service joue la sonnerie d'alarme jusqu'à ce qu'il l'arrête, cinq minutes au plus par minuteur.
 
   > L'utilisateur n'entend pas la fin de la cuisson. Le plat peut brûler.
 
@@ -89,7 +97,10 @@ Ces écrans n'apparaissent en principe qu'une fois l'AAB reçu par Google.
       **oui**, suivi **non**.
 - [ ] Vérifier que ces six types sont là, avec les mêmes réponses : adresse e-mail, nom, autre contenu utilisateur,
       identifiant utilisateur, historique d'achats, interaction avec le produit.
-- [ ] Ne pas déclarer la position, l'audio, les contacts, l'historique de recherche ni les diagnostics.
+- [ ] **Choix à valider, le même sur les deux stores** : le magasin et l'heure de chaque visite sont conservés avec le compte. Nous
+      les déclarons en « interaction avec le produit » et « historique d'achats », car la personne choisit elle-même le magasin.
+      Lecture plus prudente : déclarer aussi la position exacte, liée, sans suivi (et non éphémère chez Google).
+- [ ] Sauf si ce choix change, ne pas déclarer la position, l'audio, les contacts, l'historique de recherche ni les diagnostics.
 - [ ] URL de la politique : `https://parcourses.hadrien.eu/confidentialite/`.
 
 ### 3. Âge et chiffrement
@@ -106,13 +117,13 @@ Ces écrans n'apparaissent en principe qu'une fois l'AAB reçu par Google.
 
   > La version 1.0.0 ajoute les menus de la semaine, les recettes à suivre étape par étape, les minuteurs et la dictée des articles.
   >
-  > Connexion : onglet Compte, « Connexion utilisateur », adresse puis code de démonstration ; aucun e-mail n'est envoyé. L'onglet Menus contient déjà des plats. Ouvrez un plat pour voir sa recette, cochez une étape avec une durée pour lancer un minuteur, et touchez « Faire les courses » pour créer une liste.
+  > Connexion : onglet Compte, « Connexion utilisateur », adresse puis code de démonstration ; aucun e-mail n'est envoyé. L'onglet Menus contient déjà des plats. Ouvrez un plat pour voir sa recette. Touchez « Cuisiner », puis cochez une étape avec une durée pour lancer un minuteur. Depuis les menus, et touchez « Faire les courses » pour créer une liste.
   >
-  > Contenu des utilisateurs (règle 1.2) : une invitation, un membre, une liste ou un calendrier partagé peuvent être signalés, et la personne à l'origine bloquée, depuis leur menu « … ». Un mot proposé par le catalogue commun, anonyme, peut être signalé par un appui long. Les signalements sont examinés sous 24 heures. L'adresse de contact et les règles d'utilisation sont dans Compte, « À propos ».
+  > Contenu des utilisateurs (règle 1.2) : une invitation, un membre ou un calendrier partagé par une autre personne se signalent depuis leur menu « … », où l'on peut aussi bloquer la personne. Une liste partagée par une autre personne se signale par « Signaler la liste », en bas de sa feuille de partage. Pour essayer : l'invitation « Pique-nique » ou la liste « Apéro de samedi », toutes deux de Camille. Un mot proposé par le catalogue commun, anonyme, peut être signalé par un appui long. Les signalements sont examinés sous 24 heures. L'adresse de contact et les règles d'utilisation sont dans Compte, « À propos ».
   >
   > L'app n'embarque aucune intelligence artificielle et n'envoie rien à un service d'IA. L'utilisateur peut connecter lui-même son propre assistant (Claude ou ChatGPT, par exemple) depuis Compte, « Connexion agents ». Il choisit les calendriers accessibles, donne son accord avant tout accès, et peut le révoquer au même endroit. Un assistant connecté peut aussi lire les recettes favorites, sans les modifier ; l'app l'indique avant l'accord. Cette connexion est facultative et n'est pas nécessaire pour tester l'app.
   >
-  > Le micro sert seulement à dicter des articles. La reconnaissance se fait sur l'appareil, et l'audio n'est ni enregistré ni envoyé.
+  > Le micro sert seulement à dicter des articles, à partir d'iOS 26. La reconnaissance se fait sur l'appareil, et l'audio n'est ni enregistré ni envoyé.
   >
   > Suppression du compte : Compte, « Connexion utilisateur », « Supprimer mes données… ».
 
@@ -120,7 +131,9 @@ Ces écrans n'apparaissent en principe qu'une fois l'AAB reçu par Google.
 
 ## Ce que nous faisons avant
 
-- Fait : `NSPrivacyCollectedDataTypePhotosorVideos` est dans le manifeste iOS et dans son test (test à rejouer).
+- Fait : `NSPrivacyCollectedDataTypePhotosorVideos` est dans le manifeste iOS et dans son test, sur `release/0.2.0`. À vérifier dans le commit
+  archivé, test rejoué.
 - Mettre en ligne la politique de confidentialité à jour (`fix/371-confidentialite`) **avant** la soumission : les réponses
   ci-dessus doivent correspondre à ce qu'elle dit.
-- Remettre à zéro le compte de revue juste avant chaque soumission.
+- Remettre à zéro le compte de revue juste avant chaque soumission, puis tous les quatre jours pendant la revue, avec l'accord de
+  l'utilisateur : ses plats ne couvrent que six jours.

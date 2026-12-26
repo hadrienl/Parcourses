@@ -63,7 +63,7 @@ arrière complet.
 - secrets et coffre : `menu-images`, `moderation-digest`, e-mails, associations et compte de revue sont en place ;
 - tâches planifiées : 20 actives, aucun échec sur 48 h ; réglages de connexion conformes (22 sur 22) ;
 - compte de revue : activé, non bloqué, mais ses quatre plats datent du 9 au 14 décembre. **Sans remise à zéro, le relecteur
-  voit des menus vides**. À refaire juste avant chaque soumission, puis tous les cinq jours tant que la revue dure ;
+  voit des menus vides**. À refaire juste avant chaque soumission, puis tous les quatre jours tant que la revue dure ;
 - `attest-device` n'a pas ses secrets (`APP_ATTEST_APP_IDS`, `PLAY_INTEGRITY_…`) : aucun appareil n'est attesté. L'exigence
   est coupée, donc rien n'est bloqué. Hors de la 1.0.0.
 
