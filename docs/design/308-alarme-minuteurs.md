@@ -160,4 +160,4 @@ Constaté sur un Samsung sous Android 17 : sans accès aux alarmes exactes, l'al
 - **Accès accordé :** les minuteurs en cours deviennent de vraies alarmes, au signal d'Android ou au retour dans l'app.
 - **Alerte retenue plus de 5 minutes, accès accordé entre-temps :** « Terminé à … » sans sonner. Sans accès : la notification ordinaire, même en retard.
 - **Accès retiré :** Android ferme l'app et efface ses alarmes ; elles sont reposées à la réouverture.
-- **À vérifier sur téléphone :** `setAlarmClock` réveille bien une app gelée par Samsung [S].
+- **Essai du 26 décembre 2026 :** sur ce Samsung, accès accordé à la main, l'utilisateur confirme que l'alarme fonctionne. Reste à essayer : la fenêtre elle-même, et un minuteur de 30 minutes téléphone verrouillé, assez long pour que l'app soit gelée.
