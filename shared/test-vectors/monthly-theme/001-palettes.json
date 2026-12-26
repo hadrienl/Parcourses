@@ -1,0 +1,619 @@
+{
+  "id": "001-palettes",
+  "function": "palettes",
+  "description": "Valeurs des jetons Kitchen qui suivent le mois, en clair, en sombre et en contraste augmenté (light_high, dark_high ; absents : mêmes valeurs qu'en contraste normal).",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "Base",
+      "input": {
+        "palette": "base"
+      },
+      "expected": {
+        "canvas": {
+          "light": "#FBF3E6",
+          "dark": "#1B1512"
+        },
+        "card": {
+          "light": "#FFFDF8",
+          "dark": "#271F1A"
+        },
+        "band": {
+          "light": "#F8E6CF",
+          "dark": "#2A211B"
+        },
+        "divider": {
+          "light": "#EADFCF",
+          "dark": "#3A2F28",
+          "light_high": "#8F7B69",
+          "dark_high": "#9C8A7A"
+        },
+        "photoBackdrop": {
+          "light": "#FDF4E6",
+          "dark": "#E4DBCF"
+        },
+        "accent": {
+          "light": "#B93A12",
+          "dark": "#FF9468",
+          "light_high": "#8F2A0A"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#3A1203"
+        },
+        "accentContainer": {
+          "light": "#FBDCCB",
+          "dark": "#5A2814"
+        },
+        "onAccentContainer": {
+          "light": "#6E1F05",
+          "dark": "#FFDCCB"
+        }
+      }
+    },
+    {
+      "name": "Janvier",
+      "input": {
+        "palette": "january"
+      },
+      "expected": {
+        "canvas": {
+          "light": "#EAF5FD",
+          "dark": "#10171C"
+        },
+        "card": {
+          "light": "#F9FDFF",
+          "dark": "#192228"
+        },
+        "band": {
+          "light": "#DAEAF7",
+          "dark": "#1D262C"
+        },
+        "divider": {
+          "light": "#D4E2EC",
+          "dark": "#2A343C",
+          "light_high": "#8F7B69",
+          "dark_high": "#9C8A7A"
+        },
+        "photoBackdrop": {
+          "light": "#ECF6FD",
+          "dark": "#E4DBCF"
+        },
+        "accent": {
+          "light": "#29599F",
+          "dark": "#95B3F1",
+          "light_high": "#254F8D"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#0B1F3B"
+        },
+        "accentContainer": {
+          "light": "#D3E4FE",
+          "dark": "#233B5E"
+        },
+        "onAccentContainer": {
+          "light": "#15396D",
+          "dark": "#D6E6FE"
+        }
+      }
+    },
+    {
+      "name": "Février",
+      "input": {
+        "palette": "february"
+      },
+      "expected": {
+        "canvas": {
+          "light": "#F5F0FD",
+          "dark": "#18141C"
+        },
+        "card": {
+          "light": "#FDFBFE",
+          "dark": "#221E27"
+        },
+        "band": {
+          "light": "#ECE4F7",
+          "dark": "#26222C"
+        },
+        "divider": {
+          "light": "#E3DCEC",
+          "dark": "#35303C",
+          "light_high": "#8F7B69",
+          "dark_high": "#9C8A7A"
+        },
+        "photoBackdrop": {
+          "light": "#F7F2FE",
+          "dark": "#E4DBCF"
+        },
+        "accent": {
+          "light": "#5739A5",
+          "dark": "#B4A8F5",
+          "light_high": "#4F3594"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#201939"
+        },
+        "accentContainer": {
+          "light": "#E2DFFE",
+          "dark": "#3B3163"
+        },
+        "onAccentContainer": {
+          "light": "#402A7B",
+          "dark": "#E4E0FF"
+        }
+      }
+    },
+    {
+      "name": "Mars",
+      "input": {
+        "palette": "march"
+      },
+      "expected": {
+        "canvas": {
+          "light": "#FAF4D4",
+          "dark": "#19160A"
+        },
+        "card": {
+          "light": "#FEFCF6",
+          "dark": "#242112"
+        },
+        "band": {
+          "light": "#F3E9B9",
+          "dark": "#282516"
+        },
+        "divider": {
+          "light": "#E9E1B9",
+          "dark": "#373321",
+          "light_high": "#8F7B69",
+          "dark_high": "#9C8A7A"
+        },
+        "photoBackdrop": {
+          "light": "#FBF5D9",
+          "dark": "#E4DBCF"
+        },
+        "accent": {
+          "light": "#8B5C00",
+          "dark": "#E5A74B",
+          "light_high": "#6E4700"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#2E1B00"
+        },
+        "accentContainer": {
+          "light": "#F6DFC2",
+          "dark": "#4E350F"
+        },
+        "onAccentContainer": {
+          "light": "#513400",
+          "dark": "#F7E1C4"
+        }
+      }
+    },
+    {
+      "name": "Avril",
+      "input": {
+        "palette": "april"
+      },
+      "expected": {
+        "canvas": {
+          "light": "#FEEEF2",
+          "dark": "#1C1316"
+        },
+        "card": {
+          "light": "#FFFBFC",
+          "dark": "#281D20"
+        },
+        "band": {
+          "light": "#FAE0E7",
+          "dark": "#2C2124"
+        },
+        "divider": {
+          "light": "#EFD9DF",
+          "dark": "#3D2E32",
+          "light_high": "#8F7B69",
+          "dark_high": "#9C8A7A"
+        },
+        "photoBackdrop": {
+          "light": "#FEF0F4",
+          "dark": "#E4DBCF"
+        },
+        "accent": {
+          "light": "#B3306E",
+          "dark": "#F197B9",
+          "light_high": "#921F57"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#341120"
+        },
+        "accentContainer": {
+          "light": "#FED7E4",
+          "dark": "#5C253C"
+        },
+        "onAccentContainer": {
+          "light": "#710A40",
+          "dark": "#FFD9E5"
+        }
+      }
+    },
+    {
+      "name": "Mai",
+      "input": {
+        "palette": "may"
+      },
+      "expected": {
+        "canvas": {
+          "light": "#EDF7E6",
+          "dark": "#131810"
+        },
+        "card": {
+          "light": "#FAFDF8",
+          "dark": "#1D2219"
+        },
+        "band": {
+          "light": "#DFEDD5",
+          "dark": "#21271C"
+        },
+        "divider": {
+          "light": "#D8E4D0",
+          "dark": "#2E3629",
+          "light_high": "#8F7B69",
+          "dark_high": "#9C8A7A"
+        },
+        "photoBackdrop": {
+          "light": "#EFF8E9",
+          "dark": "#E4DBCF"
+        },
+        "accent": {
+          "light": "#8548BA",
+          "dark": "#C9A1F3",
+          "light_high": "#6B3598"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#261735"
+        },
+        "accentContainer": {
+          "light": "#EBDBFF",
+          "dark": "#462D5D"
+        },
+        "onAccentContainer": {
+          "light": "#502176",
+          "dark": "#ECDDFD"
+        }
+      }
+    },
+    {
+      "name": "Juin",
+      "input": {
+        "palette": "june"
+      },
+      "expected": {
+        "canvas": {
+          "light": "#FFEFEC",
+          "dark": "#1D1312"
+        },
+        "card": {
+          "light": "#FEFBFB",
+          "dark": "#291D1B"
+        },
+        "band": {
+          "light": "#FDE0DC",
+          "dark": "#2D211F"
+        },
+        "divider": {
+          "light": "#F2D9D6",
+          "dark": "#3E2F2C",
+          "light_high": "#8F7B69",
+          "dark_high": "#9C8A7A"
+        },
+        "photoBackdrop": {
+          "light": "#FFF1EF",
+          "dark": "#E4DBCF"
+        },
+        "accent": {
+          "light": "#B91C52",
+          "dark": "#FD92A7",
+          "light_high": "#9C1043"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#36111A"
+        },
+        "accentContainer": {
+          "light": "#FFD7DD",
+          "dark": "#5E2432"
+        },
+        "onAccentContainer": {
+          "light": "#76002F",
+          "dark": "#FEDADF"
+        }
+      }
+    },
+    {
+      "name": "Juillet",
+      "input": {
+        "palette": "july"
+      },
+      "expected": {
+        "canvas": {
+          "light": "#FCF2DA",
+          "dark": "#1A160B"
+        },
+        "card": {
+          "light": "#FFFCF5",
+          "dark": "#252013"
+        },
+        "band": {
+          "light": "#F6E7C2",
+          "dark": "#292417"
+        },
+        "divider": {
+          "light": "#EBDFC0",
+          "dark": "#393222",
+          "light_high": "#8F7B69",
+          "dark_high": "#9C8A7A"
+        },
+        "photoBackdrop": {
+          "light": "#FDF4DE",
+          "dark": "#E4DBCF"
+        },
+        "accent": {
+          "light": "#4B54BF",
+          "dark": "#A0AEF3",
+          "light_high": "#3E45A2"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#171C3B"
+        },
+        "accentContainer": {
+          "light": "#DAE1FF",
+          "dark": "#2E3566"
+        },
+        "onAccentContainer": {
+          "light": "#2B2F7F",
+          "dark": "#DDE3FE"
+        }
+      }
+    },
+    {
+      "name": "Août",
+      "input": {
+        "palette": "august"
+      },
+      "expected": {
+        "canvas": {
+          "light": "#FBF2E3",
+          "dark": "#1A150E"
+        },
+        "card": {
+          "light": "#FEFCF7",
+          "dark": "#252016"
+        },
+        "band": {
+          "light": "#F4E6D0",
+          "dark": "#2A241A"
+        },
+        "divider": {
+          "light": "#E9DECC",
+          "dark": "#393226",
+          "light_high": "#8F7B69",
+          "dark_high": "#9C8A7A"
+        },
+        "photoBackdrop": {
+          "light": "#FCF3E6",
+          "dark": "#E4DBCF"
+        },
+        "accent": {
+          "light": "#006B8F",
+          "dark": "#67BCE4",
+          "light_high": "#015674"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#002331"
+        },
+        "accentContainer": {
+          "light": "#C8E9FA",
+          "dark": "#134053"
+        },
+        "onAccentContainer": {
+          "light": "#004057",
+          "dark": "#C7EBFD"
+        }
+      }
+    },
+    {
+      "name": "Septembre",
+      "input": {
+        "palette": "september"
+      },
+      "expected": {
+        "canvas": {
+          "light": "#FEF0E4",
+          "dark": "#1B140E"
+        },
+        "card": {
+          "light": "#FEFBF9",
+          "dark": "#271F17"
+        },
+        "band": {
+          "light": "#F9E4D2",
+          "dark": "#2C221B"
+        },
+        "divider": {
+          "light": "#EEDCCE",
+          "dark": "#3C3027",
+          "light_high": "#8F7B69",
+          "dark_high": "#9C8A7A"
+        },
+        "photoBackdrop": {
+          "light": "#FFF2E7",
+          "dark": "#E4DBCF"
+        },
+        "accent": {
+          "light": "#782C63",
+          "dark": "#E19DCA",
+          "light_high": "#6D2A5A"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#311228"
+        },
+        "accentContainer": {
+          "light": "#FBD7ED",
+          "dark": "#522B46"
+        },
+        "onAccentContainer": {
+          "light": "#5D234D",
+          "dark": "#FADAEE"
+        }
+      }
+    },
+    {
+      "name": "Octobre",
+      "input": {
+        "palette": "october"
+      },
+      "expected": {
+        "canvas": {
+          "light": "#FFF0E2",
+          "dark": "#1D140B"
+        },
+        "card": {
+          "light": "#FFFBF9",
+          "dark": "#291E13"
+        },
+        "band": {
+          "light": "#FFE2C7",
+          "dark": "#2D2217"
+        },
+        "divider": {
+          "light": "#F7DABD",
+          "dark": "#3E3022",
+          "light_high": "#8F7B69",
+          "dark_high": "#9C8A7A"
+        },
+        "photoBackdrop": {
+          "light": "#FEF2E7",
+          "dark": "#E4DBCF"
+        },
+        "accent": {
+          "light": "#9D4000",
+          "dark": "#FA9B59",
+          "light_high": "#873701"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#351404"
+        },
+        "accentContainer": {
+          "light": "#FFDAC9",
+          "dark": "#5C2A10"
+        },
+        "onAccentContainer": {
+          "light": "#652600",
+          "dark": "#FEDCCD"
+        }
+      }
+    },
+    {
+      "name": "Novembre",
+      "input": {
+        "palette": "november"
+      },
+      "expected": {
+        "canvas": {
+          "light": "#FAF1EB",
+          "dark": "#1B1411"
+        },
+        "card": {
+          "light": "#FEFBFA",
+          "dark": "#271F1A"
+        },
+        "band": {
+          "light": "#F3E5DC",
+          "dark": "#2B221D"
+        },
+        "divider": {
+          "light": "#E9DDD6",
+          "dark": "#3B302A",
+          "light_high": "#8F7B69",
+          "dark_high": "#9C8A7A"
+        },
+        "photoBackdrop": {
+          "light": "#FBF2ED",
+          "dark": "#E4DBCF"
+        },
+        "accent": {
+          "light": "#724529",
+          "dark": "#DBA788",
+          "light_high": "#684027"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#351501"
+        },
+        "accentContainer": {
+          "light": "#F4DED1",
+          "dark": "#4C3426"
+        },
+        "onAccentContainer": {
+          "light": "#53311B",
+          "dark": "#FEDDCA"
+        }
+      }
+    },
+    {
+      "name": "Décembre",
+      "input": {
+        "palette": "december"
+      },
+      "expected": {
+        "canvas": {
+          "light": "#EAF6EF",
+          "dark": "#101814"
+        },
+        "card": {
+          "light": "#F9FDFB",
+          "dark": "#1A231E"
+        },
+        "band": {
+          "light": "#DBEDE2",
+          "dark": "#1D2722"
+        },
+        "divider": {
+          "light": "#D5E4DB",
+          "dark": "#2A362F",
+          "light_high": "#8F7B69",
+          "dark_high": "#9C8A7A"
+        },
+        "photoBackdrop": {
+          "light": "#EDF8F1",
+          "dark": "#E4DBCF"
+        },
+        "accent": {
+          "light": "#900E32",
+          "dark": "#EC9DA3",
+          "light_high": "#82132F"
+        },
+        "onAccent": {
+          "light": "#FFFFFF",
+          "dark": "#361116"
+        },
+        "accentContainer": {
+          "light": "#FED8DA",
+          "dark": "#5F252D"
+        },
+        "onAccentContainer": {
+          "light": "#711128",
+          "dark": "#FFDADC"
+        }
+      }
+    }
+  ]
+}

@@ -138,6 +138,9 @@ data class ListsInvitationsUi(
     val onOpenAll: () -> Unit = {},
     val removed: AccessChange.Removed? = null,
     val onRemovedShown: (AccessChange.Removed) -> Unit = {},
+    /** Signaler et bloquer depuis la carte d'invitation (#173) ; `null` : pas de menu. */
+    val moderation: InvitationModeration? = null,
+    val onNoticeShown: () -> Unit = {},
 )
 
 /** Dialogue ouvert sur l'écran Listes. */
@@ -231,6 +234,7 @@ fun ListsScreen(
         if (state.isLoaded && target != null && state.lists.none { it.id == target }) dialog = null
     }
     val snackbar = removedListMessage(invitations.removed, invitations.onRemovedShown)
+    ModerationOutcomeEffect(snackbar, invitations.state.notice, invitations.onNoticeShown)
     KitchenTheme {
         val scroll = rememberLazyListState()
         FloatingBarsScaffold(

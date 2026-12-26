@@ -57,11 +57,11 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     let sheet = app.descendants(matching: .any)["recipeDetail"]
     let header = sheet.descendants(matching: .any)["recipeHeader"]
     let bar = app.navigationBars.firstMatch
-    for _ in 0..<8 where sheet.exists && bar.exists {
+    for _ in 0..<20 where sheet.exists && bar.exists {
       let barBottom = bar.frame.maxY
       if element.exists && element.frame.minY >= barBottom { break }
       if header.exists && header.frame.minY >= barBottom { break }
-      sheet.swipeDown(velocity: .slow)
+      heldDrag(sheet, by: 300)
     }
   }
 

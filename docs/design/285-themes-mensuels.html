@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#285 · Une palette par mois</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--page:#ece9e4;--ink0:#26211c;--muted0:#5a5048;--line:#c9c1b7}
+html{scroll-padding-top:170px}
+body{margin:0;background:var(--page);color:var(--ink0);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header,section{max-width:1680px;margin:0 auto;padding:0 32px}
+header{padding-top:40px}
+h1,h2,h3{font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,Roboto,sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+h1{font-size:clamp(28px,4vw,42px);margin:0 0 12px}
+section{padding-top:44px}
+section>h2{font-size:26px;margin:0 0 6px}
+p{max-width:76ch;margin:0 0 12px}
+.lead{color:var(--muted0)}
+footer{height:64px}
+button{font:inherit;cursor:pointer}
+button:focus-visible,.tw:focus-visible{outline:3px solid #26211c;outline-offset:2px}
+
+/* Commandes */
+.bar{position:sticky;top:0;z-index:5;background:var(--page);border-bottom:1px solid var(--line);margin-top:20px}
+.bar>div{max-width:1680px;margin:0 auto;padding:12px 32px;display:grid;gap:10px}
+.months,.opts{display:flex;gap:8px;flex-wrap:wrap}
+.months button,.opts button{min-height:44px;padding:6px 14px;border-radius:22px;border:1px solid #857a6e;background:#fffdf9;color:var(--ink0);font-weight:600;display:flex;align-items:center;gap:8px}
+.months i{width:16px;height:16px;border-radius:50%}
+[aria-pressed=true]{background:var(--ink0)!important;color:#fffdf9!important;border-color:var(--ink0)!important}
+.months [aria-pressed=true] i{box-shadow:0 0 0 2px #fffdf9}
+
+/* Téléphones */
+.phones{display:flex;flex-wrap:wrap;gap:32px 28px;align-items:flex-start;margin-top:20px}
+figure{margin:0;width:375px;max-width:100%}
+figcaption{margin:0 4px 10px;font-size:14px;color:var(--muted0)}
+figcaption b{display:block;color:var(--ink0);font-size:15px}
+.ph{position:relative;overflow:hidden;background:var(--canvas);color:var(--ink);border:1px solid var(--outline);border-radius:38px;height:812px;display:flex;flex-direction:column;font:17px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+.android .ph{border-radius:28px;font:16px/1.4 Roboto,"Noto Sans",system-ui,sans-serif}
+.rd{font-family:ui-rounded,"SF Pro Rounded",-apple-system,Roboto,sans-serif;font-weight:800}
+.android .rd{font-family:Roboto,"Noto Sans",system-ui,sans-serif}
+.ph svg{flex:none;width:24px;height:24px}
+.status{display:flex;justify-content:space-between;padding:14px 28px 4px;font-size:15px;font-weight:600}
+.scr{flex:1;overflow:hidden;padding:8px 16px 0;display:flex;flex-direction:column;gap:14px}
+.m{color:var(--inkMuted)}.a{color:var(--accent)}
+.s{font-size:.88em}
+.card{background:var(--card);border-radius:20px;padding:14px 16px}
+.row{display:flex;align-items:center;gap:12px}
+.g1{flex:1;min-width:0}
+.kick{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:var(--accent)}
+.btn{flex:1;min-height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;padding:4px 16px;background:var(--accent);color:var(--onAccent);white-space:nowrap}
+.btn.t{background:var(--accentContainer);color:var(--onAccentContainer)}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:14px;padding:4px 10px;font-size:13px;font-weight:700}
+.chip svg{width:14px;height:14px}
+.chip.h{background:var(--herbContainer);color:var(--onHerbContainer)}
+.chip.s1{background:var(--saffronContainer);color:var(--onSaffronContainer);border:1px solid var(--outline)}
+.chip.o{background:var(--card);border:1px solid var(--outline)}
+.th{position:relative;width:96px;height:96px;border-radius:14px;background:var(--photoBackdrop);flex:none;overflow:hidden}
+.th img{position:absolute;width:54%}
+.th img:nth-child(1){left:0;top:28%}.th img:nth-child(2){right:0;top:0}.th img:nth-child(3){right:0;bottom:0}
+.th.dot{width:24px;height:24px;border-radius:50%}
+.sect{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;margin-top:4px}
+.sect span{font-size:16px;font-weight:400;font-family:-apple-system,Roboto,sans-serif}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:8px}
+.day{min-height:72px;padding:6px 2px;border-radius:16px;display:grid;justify-items:center;gap:4px;font-weight:600;font-size:16px}
+.day small{font-size:13px;color:var(--inkMuted)}
+.day.on{background:var(--accent);color:var(--onAccent)}.day.on small{color:inherit}
+.day i{width:24px;height:24px;border-radius:50%;border:1.5px dashed var(--outline)}
+.pb{height:8px;border-radius:4px;background:var(--divider);overflow:hidden;margin-top:6px}.pb i{display:block;height:100%;background:var(--herb)}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);margin:0 14px 14px;padding:7px 4px;border-radius:32px;background:var(--card);border:1px solid var(--divider);font-size:10px;font-weight:600;text-align:center}
+.android .tabs{grid-template-columns:repeat(4,1fr);margin:0;border:0;border-radius:0;background:none;font-size:12px;padding:10px 4px 16px}
+.tabs span{display:grid;justify-items:center;gap:2px}
+.ios .tabs .on{color:var(--accent)}
+.android .tabs svg{width:64px;height:32px;padding:4px 20px;border-radius:16px}
+.android .tabs .on svg{background:var(--accentContainer);color:var(--onAccentContainer)}
+.android .tabs .ios,.ios .only-a{display:none}
+.dash{border-top:2px dashed var(--inkMuted)}
+/* Fil des courses */
+.line{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:center;position:relative;min-height:52px}
+.line:first-child:before{top:50%!important}
+.line:last-child:before{bottom:50%!important}
+.line:before{content:"";position:absolute;left:12.5px;width:3px;top:0;bottom:0;background:var(--w,var(--divider))}
+.node{position:relative;width:28px;height:28px;border-radius:50%;border:1.5px solid;background:var(--canvas);display:grid;place-items:center}
+.node svg{width:20px;height:20px}
+.bead{position:relative;justify-self:center;width:14px;height:14px;border-radius:50%;border:3px solid var(--divider);background:var(--canvas)}
+.bead.d{background:var(--herb);border-color:var(--herb)}.bead.n{width:18px;height:18px;border-color:var(--herb)}
+.ais{font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--inkMuted)}
+.it{display:flex;align-items:center;gap:10px;font-weight:500}
+.it img{width:30px;height:30px}
+.it u{flex:1;border-bottom:1px dotted var(--inkMuted);text-decoration:none}
+.ck{width:28px;height:28px;border-radius:4px;border:2px solid var(--herb);display:grid;place-items:center;flex:none}
+.ck.d,.rnd.d{background:var(--herb);border-color:var(--herb);color:var(--onHerb)}
+.ck svg,.rnd svg{width:18px;height:18px;stroke-width:2.6}
+.done{color:var(--inkMuted);text-decoration:line-through}
+.rnd{width:28px;height:28px;border-radius:50%;border:2px solid var(--outline);display:grid;place-items:center;flex:none;font-weight:800;font-size:15px}
+.rnd.c{background:var(--accent);border-color:var(--accent);color:var(--onAccent)}
+.cur{background:var(--accentContainer);color:var(--onAccentContainer);border:1.5px solid var(--accent);border-radius:16px;padding:10px;margin:0 -10px}
+.dock{padding:10px 14px 16px;display:flex;gap:10px}
+.field{white-space:nowrap;font-size:15px;flex:1.5;min-height:52px;border-radius:26px;background:var(--band);color:var(--inkMuted);display:flex;align-items:center;justify-content:space-between;padding:0 18px}
+.snack{background:var(--ink);color:var(--canvas);margin:0 14px;border-radius:12px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
+.snack b{color:var(--inverse)}
+.ios .snack{background:var(--canvas);color:var(--ink);border:1px solid var(--outline)}
+.ios .snack b{background:var(--accent);color:var(--onAccent);border-radius:17px;padding:6px 14px}
+.ios .glass{background:color-mix(in srgb,var(--accent) 18%,var(--card));color:var(--ink);box-shadow:0 2px 10px #0003;border:1px solid #ffffff40}
+.ios .glass.t{background:var(--card)}
+.acc{display:flex;justify-content:flex-end;color:var(--accent);margin-bottom:-6px}.ph .acc svg{width:32px;height:32px}
+.nav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;font-weight:650;min-height:48px;margin:0 -4px}
+.android .nav{text-align:left;font-size:22px;font-weight:800}
+.bk{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.ios .bk{background:var(--card);border:1px solid var(--divider)}
+.hd{margin:4px 16px -6px;color:var(--inkMuted);font-weight:600;font-size:15px}
+.android .hd{margin:4px 8px -6px;font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.ft{margin:-6px 16px 0;color:var(--inkMuted);font-size:13.5px;line-height:1.35}
+.sw{flex:none;width:52px;height:31px;border-radius:16px;background:var(--outline);position:relative;border:0;padding:0}
+.ph .sw[aria-pressed]{background:var(--outline)!important}
+.ph .sw[aria-pressed=true]{background:var(--accent)!important}
+.sw:after{content:"";position:absolute;width:27px;height:27px;border-radius:50%;background:#fff;top:2px;left:2px}
+.sw[aria-pressed=true]:after{left:23px;background:var(--onAccent)}
+.sw:before{content:"";position:absolute;inset:-8px}
+.lk{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+
+button:disabled{opacity:.45;cursor:default}
+/* Paniers */
+.bk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,640px),1fr));gap:32px 28px;margin-top:20px}
+.bkc h3{font-size:18px;margin:0}.bkc p{margin:2px 0 8px;font-size:14px;color:var(--muted0)}
+.bkm{border-radius:20px;overflow:hidden;border:1px solid var(--line)}
+.bkl{display:flex;background:var(--canvas);color:var(--ink);align-items:center}
+.hdr{width:343px;flex:none;padding:16px;display:flex;gap:12px;align-items:flex-start}
+.hdr .rd{font-size:32px;line-height:1.15}
+.big{flex:1;display:flex;align-items:center;justify-content:space-evenly;padding:8px;gap:8px}
+.dayb{background:var(--band);border-radius:14px;padding:8px;line-height:0}
+@media(max-width:700px){.bkl{flex-wrap:wrap}.hdr{width:100%}}
+
+/* Vue d'ensemble */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:36px 28px;margin-top:20px}
+.pal h3{font-size:20px;margin:0}
+.pal p{margin:2px 0 10px;font-size:14px;color:var(--muted0)}
+.duo{display:grid;grid-template-columns:1fr 1fr;border-radius:20px;overflow:hidden;border:1px solid var(--line)}
+.mini{background:var(--canvas);color:var(--ink);padding:14px 12px;display:grid;gap:9px;font-size:14px;align-content:start}
+.mini>*,.mini .card>*{min-width:0}
+.mini .kick{font-size:11px}
+.mini .card{border-radius:14px;padding:10px;display:grid;gap:8px}
+.mini .btn{min-height:34px;font-size:13.5px;padding:2px 10px}
+.mini .chip{font-size:12px;justify-self:start}
+.sws{display:grid;grid-template-columns:repeat(8,1fr);margin-top:10px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.sws i{height:26px}
+details{margin-top:8px;font-size:14px}
+summary{cursor:pointer;min-height:32px;padding:4px 0}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.x{font-family:ui-monospace,Menlo,monospace;font-size:13px;white-space:nowrap}
+td.x i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #0003;margin-right:6px;vertical-align:-2px}
+.fix{max-width:1100px;margin-top:14px}
+@media(max-width:700px){header,section,.bar>div{padding-left:12px;padding-right:12px}.months{flex-wrap:nowrap;overflow-x:auto;padding:3px}figure{margin:auto}.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Une palette par mois</h1>
+  <p>Le fond, l'accent et le panier de l'accueil suivent la saison. L'encre, le vert des coches, le safran des avertissements, le rouge des suppressions et les couleurs de rayon ne bougent jamais.</p>
+  <p class="lead">Maquette du ticket #285, à valider avant toute mise en œuvre. Contenus fictifs. Dans les téléphones, seul l'interrupteur « Couleurs du mois » répond.</p>
+</header>
+<div class="bar"><div>
+  <fieldset class="months" id="months" aria-label="Mois"></fieldset>
+  <fieldset class="opts" aria-label="Affichage">
+    <button id="dark" aria-pressed="false">Sombre</button>
+    <button id="droid" aria-pressed="false">Android</button>
+    <button id="fete" aria-pressed="false">Jour de fête</button>
+    <button id="high" aria-pressed="false">Contraste augmenté</button>
+  </fieldset>
+</div></div>
+<main>
+<section><h2 id="title" aria-live="polite">Janvier</h2><p class="lead" id="why"></p><div class="phones" id="phones"></div></section>
+<section><h2>Le panier du mois</h2><p class="lead">Même panier, même dessin : seul le contenu change. À gauche, l'en-tête d'Aujourd'hui à sa taille réelle (104 points) ; à droite, le panier agrandi et sa taille dans la vue d'un jour (84 points).</p><div class="bk-grid" id="bgrid"></div></section>
+<section><h2>Les accessoires de fête</h2><p class="lead">Posés sur le panier du mois, seulement autour de la fête. Noël n'est pas dans cette liste : son décor fait partie du panier de décembre, tout le mois.</p><div class="bk-grid" id="fgrid"></div></section>
+<section><h2>Réglage éteint</h2><p class="lead">« Couleurs du mois » désactivé : le panier actuel, toute l'année, sans accessoire.</p><div class="bk-grid" id="ogrid"></div></section>
+<section><h2>Les douze palettes</h2><p class="lead">À gauche en clair, à droite en sombre. Sous chaque aperçu, les huit couleurs qui changent, en clair : fond, carte, bandeau, filet, support des photos, accent, fond et texte du bouton secondaire.</p><div class="grid" id="grid"></div></section>
+<section><h2>Ce qui ne change pas</h2><p class="lead">Ces couleurs portent un sens. Elles sont les mêmes les douze mois.</p><div class="tw"><table class="fix"><thead><tr><th>Rôle</th><th>Clair</th><th>Sombre</th></tr></thead><tbody id="fixed"></tbody></table></div></section>
+</main>
+<footer></footer>
+<script type="application/json" id="palettes">
+{
+"fixes":{"clair":{"ink":"#2A1F17","inkMuted":"#6B5849","outline":"#8F7B69","herb":"#2F6B3A","onHerb":"#FFFFFF","herbContainer":"#DCEBD3","onHerbContainer":"#1E4A27","saffronContainer":"#FCE6B4","onSaffronContainer":"#6A4300","destructive":"#D70015","fresh":"#1F7A44","dairy":"#2A6FB0","grocery":"#A3520A","hygiene":"#8A3FA0","bio":"#4F6F12","ticketInk":"#1A1C22","ticketInkMuted":"#545866","ticketAccent":"#2340C8"},"sombre":{"ink":"#F7EDE2","inkMuted":"#C9B7A6","outline":"#9C8A7A","herb":"#93D3A0","onHerb":"#10301A","herbContainer":"#1F3B27","onHerbContainer":"#C5ECCB","saffronContainer":"#4A3612","onSaffronContainer":"#FCE2A8","destructive":"#FF6961","fresh":"#6FD39A","dairy":"#86BEF2","grocery":"#F2B06A","hygiene":"#E0A3F0","bio":"#C3DC6A","ticketInk":"#ECEEF4","ticketInkMuted":"#A6ABBA","ticketAccent":"#8FA6FF"}},
+"contrasteAugmente":{"clair":{"ink":"#1A120C","inkMuted":"#4F3F33","outline":"#6B5849","divider":"#8F7B69","herb":"#245530"},"sombre":{"ink":"#FFF8F0","inkMuted":"#DCCDBF","outline":"#B3A190","divider":"#9C8A7A"}},
+"themes":[
+{"mois":"Base","nom":"Marché","clair":{"canvas":"#FBF3E6","card":"#FFFDF8","band":"#F8E6CF","divider":"#EADFCF","photoBackdrop":"#FDF4E6","accent":"#B93A12","onAccent":"#FFFFFF","accentHigh":"#8F2A0A","accentContainer":"#FBDCCB","onAccentContainer":"#6E1F05"},"sombre":{"canvas":"#1B1512","card":"#271F1A","band":"#2A211B","divider":"#3A2F28","photoBackdrop":"#E4DBCF","accent":"#FF9468","onAccent":"#3A1203","accentContainer":"#5A2814","onAccentContainer":"#FFDCCB"}},
+{"mois":"Janvier","nom":"Givre","clair":{"canvas":"#EAF5FD","card":"#F9FDFF","band":"#DAEAF7","divider":"#D4E2EC","photoBackdrop":"#ECF6FD","accent":"#29599F","onAccent":"#FFFFFF","accentHigh":"#254F8D","accentContainer":"#D3E4FE","onAccentContainer":"#15396D"},"sombre":{"canvas":"#10171C","card":"#192228","band":"#1D262C","divider":"#2A343C","photoBackdrop":"#E4DBCF","accent":"#95B3F1","onAccent":"#0B1F3B","accentContainer":"#233B5E","onAccentContainer":"#D6E6FE"}},
+{"mois":"Février","nom":"Violette","clair":{"canvas":"#F5F0FD","card":"#FDFBFE","band":"#ECE4F7","divider":"#E3DCEC","photoBackdrop":"#F7F2FE","accent":"#5739A5","onAccent":"#FFFFFF","accentHigh":"#4F3594","accentContainer":"#E2DFFE","onAccentContainer":"#402A7B"},"sombre":{"canvas":"#18141C","card":"#221E27","band":"#26222C","divider":"#35303C","photoBackdrop":"#E4DBCF","accent":"#B4A8F5","onAccent":"#201939","accentContainer":"#3B3163","onAccentContainer":"#E4E0FF"}},
+{"mois":"Mars","nom":"Jonquille","clair":{"canvas":"#FAF4D4","card":"#FEFCF6","band":"#F3E9B9","divider":"#E9E1B9","photoBackdrop":"#FBF5D9","accent":"#8B5C00","onAccent":"#FFFFFF","accentHigh":"#6E4700","accentContainer":"#F6DFC2","onAccentContainer":"#513400"},"sombre":{"canvas":"#19160A","card":"#242112","band":"#282516","divider":"#373321","photoBackdrop":"#E4DBCF","accent":"#E5A74B","onAccent":"#2E1B00","accentContainer":"#4E350F","onAccentContainer":"#F7E1C4"}},
+{"mois":"Avril","nom":"Fleur de cerisier","clair":{"canvas":"#FEEEF2","card":"#FFFBFC","band":"#FAE0E7","divider":"#EFD9DF","photoBackdrop":"#FEF0F4","accent":"#B3306E","onAccent":"#FFFFFF","accentHigh":"#921F57","accentContainer":"#FED7E4","onAccentContainer":"#710A40"},"sombre":{"canvas":"#1C1316","card":"#281D20","band":"#2C2124","divider":"#3D2E32","photoBackdrop":"#E4DBCF","accent":"#F197B9","onAccent":"#341120","accentContainer":"#5C253C","onAccentContainer":"#FFD9E5"}},
+{"mois":"Mai","nom":"Lilas et muguet","clair":{"canvas":"#EDF7E6","card":"#FAFDF8","band":"#DFEDD5","divider":"#D8E4D0","photoBackdrop":"#EFF8E9","accent":"#8548BA","onAccent":"#FFFFFF","accentHigh":"#6B3598","accentContainer":"#EBDBFF","onAccentContainer":"#502176"},"sombre":{"canvas":"#131810","card":"#1D2219","band":"#21271C","divider":"#2E3629","photoBackdrop":"#E4DBCF","accent":"#C9A1F3","onAccent":"#261735","accentContainer":"#462D5D","onAccentContainer":"#ECDDFD"}},
+{"mois":"Juin","nom":"Framboise","clair":{"canvas":"#FFEFEC","card":"#FEFBFB","band":"#FDE0DC","divider":"#F2D9D6","photoBackdrop":"#FFF1EF","accent":"#B91C52","onAccent":"#FFFFFF","accentHigh":"#9C1043","accentContainer":"#FFD7DD","onAccentContainer":"#76002F"},"sombre":{"canvas":"#1D1312","card":"#291D1B","band":"#2D211F","divider":"#3E2F2C","photoBackdrop":"#E4DBCF","accent":"#FD92A7","onAccent":"#36111A","accentContainer":"#5E2432","onAccentContainer":"#FEDADF"}},
+{"mois":"Juillet","nom":"Lavande et blé","clair":{"canvas":"#FCF2DA","card":"#FFFCF5","band":"#F6E7C2","divider":"#EBDFC0","photoBackdrop":"#FDF4DE","accent":"#4B54BF","onAccent":"#FFFFFF","accentHigh":"#3E45A2","accentContainer":"#DAE1FF","onAccentContainer":"#2B2F7F"},"sombre":{"canvas":"#1A160B","card":"#252013","band":"#292417","divider":"#393222","photoBackdrop":"#E4DBCF","accent":"#A0AEF3","onAccent":"#171C3B","accentContainer":"#2E3566","onAccentContainer":"#DDE3FE"}},
+{"mois":"Août","nom":"Bord de mer","clair":{"canvas":"#FBF2E3","card":"#FEFCF7","band":"#F4E6D0","divider":"#E9DECC","photoBackdrop":"#FCF3E6","accent":"#006B8F","onAccent":"#FFFFFF","accentHigh":"#015674","accentContainer":"#C8E9FA","onAccentContainer":"#004057"},"sombre":{"canvas":"#1A150E","card":"#252016","band":"#2A241A","divider":"#393226","photoBackdrop":"#E4DBCF","accent":"#67BCE4","onAccent":"#002331","accentContainer":"#134053","onAccentContainer":"#C7EBFD"}},
+{"mois":"Septembre","nom":"Figue","clair":{"canvas":"#FEF0E4","card":"#FEFBF9","band":"#F9E4D2","divider":"#EEDCCE","photoBackdrop":"#FFF2E7","accent":"#782C63","onAccent":"#FFFFFF","accentHigh":"#6D2A5A","accentContainer":"#FBD7ED","onAccentContainer":"#5D234D"},"sombre":{"canvas":"#1B140E","card":"#271F17","band":"#2C221B","divider":"#3C3027","photoBackdrop":"#E4DBCF","accent":"#E19DCA","onAccent":"#311228","accentContainer":"#522B46","onAccentContainer":"#FADAEE"}},
+{"mois":"Octobre","nom":"Potiron","clair":{"canvas":"#FFF0E2","card":"#FFFBF9","band":"#FFE2C7","divider":"#F7DABD","photoBackdrop":"#FEF2E7","accent":"#9D4000","onAccent":"#FFFFFF","accentHigh":"#873701","accentContainer":"#FFDAC9","onAccentContainer":"#652600"},"sombre":{"canvas":"#1D140B","card":"#291E13","band":"#2D2217","divider":"#3E3022","photoBackdrop":"#E4DBCF","accent":"#FA9B59","onAccent":"#351404","accentContainer":"#5C2A10","onAccentContainer":"#FEDCCD"}},
+{"mois":"Novembre","nom":"Châtaigne","clair":{"canvas":"#FAF1EB","card":"#FEFBFA","band":"#F3E5DC","divider":"#E9DDD6","photoBackdrop":"#FBF2ED","accent":"#724529","onAccent":"#FFFFFF","accentHigh":"#684027","accentContainer":"#F4DED1","onAccentContainer":"#53311B"},"sombre":{"canvas":"#1B1411","card":"#271F1A","band":"#2B221D","divider":"#3B302A","photoBackdrop":"#E4DBCF","accent":"#DBA788","onAccent":"#351501","accentContainer":"#4C3426","onAccentContainer":"#FEDDCA"}},
+{"mois":"Décembre","nom":"Canneberge et sapin","clair":{"canvas":"#EAF6EF","card":"#F9FDFB","band":"#DBEDE2","divider":"#D5E4DB","photoBackdrop":"#EDF8F1","accent":"#900E32","onAccent":"#FFFFFF","accentHigh":"#82132F","accentContainer":"#FED8DA","onAccentContainer":"#711128"},"sombre":{"canvas":"#101814","card":"#1A231E","band":"#1D2722","divider":"#2A362F","photoBackdrop":"#E4DBCF","accent":"#EC9DA3","onAccent":"#361116","accentContainer":"#5F252D","onAccentContainer":"#FFDADC"}}
+]}
+</script>
+<script type="application/json" id="paniers">
+{
+"couleurs":{
+"g":[
+"#6BA368",
+"#7FC08A"
+],
+"G":[
+"#3F7A4B",
+"#5AA06C"
+],
+"y":[
+"#F2B544",
+"#E9AE45"
+],
+"t":[
+"#E4572E",
+"#F27A50"
+],
+"w":[
+"#C98B4A",
+"#B07A45"
+],
+"l":[
+"#7A4E2D",
+"#E8C9A8"
+],
+"o":[
+"#EE8A2E",
+"#F0994A"
+],
+"O":[
+"#D46F17",
+"#D67F32"
+],
+"p":[
+"#7A4A8C",
+"#A880BD"
+],
+"P":[
+"#5E3570",
+"#8A62A0"
+],
+"r":[
+"#C4284A",
+"#E0607A"
+],
+"m":[
+"#8E2F58",
+"#C0668F"
+],
+"K":[
+"#E88AA0",
+"#F0A3B5"
+],
+"k":[
+"#8A5330",
+"#B9835A"
+],
+"q":[
+"#6A351B",
+"#9A5B36"
+],
+"c":[
+"#E6CFA0",
+"#EBD8B4"
+],
+"W":[
+"#FFFDF8",
+"#FFF6EA"
+],
+"n":[
+"#3E2417",
+"#3A2013"
+],
+"b":[
+"#3D6FB4",
+"#7FAAE0"
+]
+},
+"mois":{
+"janvier":"<path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M32 50C32 16 88 16 88 50\"/><rect fill=\"{g}\" x=\"74\" y=\"14\" width=\"9\" height=\"40\" rx=\"4\" transform=\"rotate(18 78 34)\"/><path fill=\"{g}\" d=\"M86 14q10-6 14 2q-8 2-12 8z\"/><path fill=\"{y}\" d=\"M38 21c4 0 5 5 6 9c2 5 6 7 6 13c0 7-6 10-12 10s-12-3-12-10c0-6 4-8 6-13c1-4 2-9 6-9z\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M38 22q0-4 3-6\"/><circle fill=\"{o}\" cx=\"58\" cy=\"43\" r=\"10\"/><path fill=\"{G}\" d=\"M58 34q3-7 9-5q-2 6-9 5z\"/><circle fill=\"{o}\" cx=\"76\" cy=\"46\" r=\"8.5\"/><path fill=\"{G}\" d=\"M76 38.5q3-7 9-5q-2 6-9 5z\"/><path fill=\"{w}\" d=\"M18 48H102L94 84H26Z\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M24 60H96M27 72H93\"/><path fill=\"{G}\" d=\"M100 70q10-10 16-4q-6 8-16 4z\"/>",
+"fevrier":"<path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M32 50C32 16 88 16 88 50\"/><path fill=\"none\" stroke=\"{m}\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M74 40V20M82 40L87 20\"/><ellipse fill=\"{g}\" cx=\"73\" cy=\"20\" rx=\"4.5\" ry=\"8\" transform=\"rotate(-12 73 20)\"/><ellipse fill=\"{g}\" cx=\"88\" cy=\"20\" rx=\"4.5\" ry=\"8\" transform=\"rotate(18 88 20)\"/><circle fill=\"{m}\" cx=\"79\" cy=\"42\" r=\"10.5\"/><path fill=\"{G}\" d=\"M26 50q-5-20 9-23q8 12 5 23z\"/><path fill=\"{G}\" d=\"M66 50q5-18-5-22q-8 10-6 22z\"/><circle fill=\"{c}\" cx=\"39\" cy=\"41\" r=\"8\"/><circle fill=\"{c}\" cx=\"47\" cy=\"33\" r=\"9\"/><circle fill=\"{c}\" cx=\"56\" cy=\"40\" r=\"8.5\"/><circle fill=\"{c}\" cx=\"47\" cy=\"43\" r=\"9\"/><path fill=\"{w}\" d=\"M18 48H102L94 84H26Z\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M24 60H96M27 72H93\"/><path fill=\"{g}\" d=\"M100 70q10-10 16-4q-6 8-16 4z\"/>",
+"mars":"<path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M32 50C32 16 88 16 88 50\"/><path fill=\"none\" stroke=\"{G}\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M38 50Q38 38 36 27M52 50Q52 34 53 20\"/><ellipse fill=\"{y}\" cx=\"41.2\" cy=\"31.0\" rx=\"5\" ry=\"3.2\" transform=\"rotate(30 41.2 31.0)\"/><ellipse fill=\"{y}\" cx=\"36.0\" cy=\"34.0\" rx=\"5\" ry=\"3.2\" transform=\"rotate(90 36.0 34.0)\"/><ellipse fill=\"{y}\" cx=\"30.8\" cy=\"31.0\" rx=\"5\" ry=\"3.2\" transform=\"rotate(150 30.8 31.0)\"/><ellipse fill=\"{y}\" cx=\"30.8\" cy=\"25.0\" rx=\"5\" ry=\"3.2\" transform=\"rotate(210 30.8 25.0)\"/><ellipse fill=\"{y}\" cx=\"36.0\" cy=\"22.0\" rx=\"5\" ry=\"3.2\" transform=\"rotate(270 36.0 22.0)\"/><ellipse fill=\"{y}\" cx=\"41.2\" cy=\"25.0\" rx=\"5\" ry=\"3.2\" transform=\"rotate(330 41.2 25.0)\"/><circle fill=\"{O}\" cx=\"36\" cy=\"28\" r=\"3.8\"/><ellipse fill=\"{y}\" cx=\"58.2\" cy=\"23.0\" rx=\"5\" ry=\"3.2\" transform=\"rotate(30 58.2 23.0)\"/><ellipse fill=\"{y}\" cx=\"53.0\" cy=\"26.0\" rx=\"5\" ry=\"3.2\" transform=\"rotate(90 53.0 26.0)\"/><ellipse fill=\"{y}\" cx=\"47.8\" cy=\"23.0\" rx=\"5\" ry=\"3.2\" transform=\"rotate(150 47.8 23.0)\"/><ellipse fill=\"{y}\" cx=\"47.8\" cy=\"17.0\" rx=\"5\" ry=\"3.2\" transform=\"rotate(210 47.8 17.0)\"/><ellipse fill=\"{y}\" cx=\"53.0\" cy=\"14.0\" rx=\"5\" ry=\"3.2\" transform=\"rotate(270 53.0 14.0)\"/><ellipse fill=\"{y}\" cx=\"58.2\" cy=\"17.0\" rx=\"5\" ry=\"3.2\" transform=\"rotate(330 58.2 17.0)\"/><circle fill=\"{O}\" cx=\"53\" cy=\"20\" r=\"3.8\"/><path fill=\"none\" stroke=\"{g}\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M63 37V27\"/><ellipse fill=\"{g}\" cx=\"59\" cy=\"26\" rx=\"3.4\" ry=\"7\" transform=\"rotate(-22 59 26)\"/><ellipse fill=\"{g}\" cx=\"67\" cy=\"26\" rx=\"3.4\" ry=\"7\" transform=\"rotate(22 67 26)\"/><circle fill=\"{r}\" cx=\"63\" cy=\"43\" r=\"7.5\"/><path fill=\"none\" stroke=\"{g}\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M78 38V28\"/><ellipse fill=\"{g}\" cx=\"74\" cy=\"27\" rx=\"3.4\" ry=\"7\" transform=\"rotate(-22 74 27)\"/><ellipse fill=\"{g}\" cx=\"82\" cy=\"27\" rx=\"3.4\" ry=\"7\" transform=\"rotate(22 82 27)\"/><circle fill=\"{r}\" cx=\"78\" cy=\"44\" r=\"7.5\"/><path fill=\"{w}\" d=\"M18 48H102L94 84H26Z\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M24 60H96M27 72H93\"/><path fill=\"{g}\" d=\"M100 70q10-10 16-4q-6 8-16 4z\"/>",
+"avril":"<path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M32 50C32 16 88 16 88 50\"/><rect fill=\"{g}\" x=\"30\" y=\"24\" width=\"6.5\" height=\"40\" rx=\"3.2\"/><path fill=\"{G}\" d=\"M30 33q-1-7 3.2-11q4.2 4 3.2 11z\"/><rect fill=\"{g}\" x=\"37\" y=\"16\" width=\"6.5\" height=\"40\" rx=\"3.2\"/><path fill=\"{G}\" d=\"M37 25q-1-7 3.2-11q4.2 4 3.2 11z\"/><rect fill=\"{g}\" x=\"44\" y=\"20\" width=\"6.5\" height=\"40\" rx=\"3.2\"/><path fill=\"{G}\" d=\"M44 29q-1-7 3.2-11q4.2 4 3.2 11z\"/><rect fill=\"{g}\" x=\"51\" y=\"25\" width=\"6.5\" height=\"40\" rx=\"3.2\"/><path fill=\"{G}\" d=\"M51 34q-1-7 3.2-11q4.2 4 3.2 11z\"/><path fill=\"{r}\" d=\"M59 32q9-6 18 0q1 9-9 18q-10-9-9-18z\"/><path fill=\"{G}\" d=\"M60 31l5-4l3 2l3-2l5 4l-5 3l-3-1l-3 1z\"/><circle fill=\"{y}\" cx=\"64\" cy=\"38\" r=\"1.1\"/><circle fill=\"{y}\" cx=\"71\" cy=\"37\" r=\"1.1\"/><circle fill=\"{y}\" cx=\"68\" cy=\"42\" r=\"1.1\"/><path fill=\"{r}\" d=\"M74 36q9-6 18 0q1 9-9 18q-10-9-9-18z\"/><path fill=\"{G}\" d=\"M75 35l5-4l3 2l3-2l5 4l-5 3l-3-1l-3 1z\"/><circle fill=\"{y}\" cx=\"79\" cy=\"42\" r=\"1.1\"/><circle fill=\"{y}\" cx=\"86\" cy=\"41\" r=\"1.1\"/><circle fill=\"{y}\" cx=\"83\" cy=\"46\" r=\"1.1\"/><path fill=\"{w}\" d=\"M18 48H102L94 84H26Z\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M24 60H96M27 72H93\"/><path fill=\"{g}\" d=\"M100 70q10-10 16-4q-6 8-16 4z\"/>",
+"mai":"<path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M32 50C32 16 88 16 88 50\"/><path fill=\"{G}\" d=\"M34 50Q20 28 31 12Q43 28 41 50z\"/><path fill=\"{G}\" d=\"M42 50Q42 28 57 17Q60 36 50 50z\"/><path fill=\"none\" stroke=\"{g}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M43 50V22M43 26l-9-4M43 32l8-5M43 38l-7-3\"/><circle fill=\"{W}\" cx=\"33\" cy=\"24\" r=\"3.6\"/><circle fill=\"{W}\" cx=\"51\" cy=\"29\" r=\"3.6\"/><circle fill=\"{W}\" cx=\"35\" cy=\"36\" r=\"3.6\"/><circle fill=\"{W}\" cx=\"48\" cy=\"38\" r=\"3.6\"/><path fill=\"{G}\" d=\"M62 34Q62 26.9 67 21Q72 26.9 72 34z\"/><path fill=\"{g}\" d=\"M55 40Q55 32.3 61 26Q67 32.3 67 40z\"/><path fill=\"{g}\" d=\"M67 40Q67 32.3 73 26Q79 32.3 79 40z\"/><path fill=\"{G}\" d=\"M61 43Q61 35.3 67 29Q73 35.3 73 43z\"/><path fill=\"{G}\" d=\"M50.5 49Q50.5 41.3 57 35Q63.5 41.3 63.5 49z\"/><path fill=\"{G}\" d=\"M70.5 49Q70.5 41.3 77 35Q83.5 41.3 83.5 49z\"/><path fill=\"{g}\" d=\"M60 52Q60 44.3 67 38Q74 44.3 74 52z\"/><path fill=\"{r}\" d=\"M78 37q9-6 18 0q1 9-9 18q-10-9-9-18z\"/><path fill=\"{G}\" d=\"M79 36l5-4l3 2l3-2l5 4l-5 3l-3-1l-3 1z\"/><circle fill=\"{y}\" cx=\"83\" cy=\"43\" r=\"1.1\"/><circle fill=\"{y}\" cx=\"90\" cy=\"42\" r=\"1.1\"/><circle fill=\"{y}\" cx=\"87\" cy=\"47\" r=\"1.1\"/><path fill=\"{w}\" d=\"M18 48H102L94 84H26Z\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M24 60H96M27 72H93\"/><path fill=\"{g}\" d=\"M100 70q10-10 16-4q-6 8-16 4z\"/>",
+"juin":"<path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M32 50C32 16 88 16 88 50\"/><rect fill=\"{G}\" x=\"75\" y=\"12\" width=\"11\" height=\"44\" rx=\"5.5\" transform=\"rotate(26 80 34)\"/><path fill=\"none\" stroke=\"{G}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M39 38Q42 24 52 18Q55 28 55 38\"/><path fill=\"{g}\" d=\"M52 18q9-7 16-1q-7 7-16 1z\"/><circle fill=\"{r}\" cx=\"38\" cy=\"42\" r=\"8.5\"/><circle fill=\"{K}\" cx=\"35\" cy=\"39\" r=\"1.8\"/><circle fill=\"{r}\" cx=\"55\" cy=\"43\" r=\"8.5\"/><circle fill=\"{K}\" cx=\"52\" cy=\"40\" r=\"1.8\"/><path fill=\"{m}\" d=\"M64 39q8-6 16 0q2 9-8 15q-10-6-8-15z\"/><circle fill=\"{K}\" cx=\"68\" cy=\"42\" r=\"2.3\"/><circle fill=\"{K}\" cx=\"75\" cy=\"42\" r=\"2.3\"/><circle fill=\"{K}\" cx=\"71.5\" cy=\"46\" r=\"2.3\"/><path fill=\"{g}\" d=\"M65 39l4-4l3 2l3-2l4 4l-7 2z\"/><path fill=\"{w}\" d=\"M18 48H102L94 84H26Z\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M24 60H96M27 72H93\"/><path fill=\"{g}\" d=\"M100 70q10-10 16-4q-6 8-16 4z\"/>",
+"juillet":"<path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M32 50C32 16 88 16 88 50\"/><g transform=\"rotate(-32 42 38)\"><rect fill=\"{P}\" x=\"33\" y=\"16\" width=\"16\" height=\"42\" rx=\"8\"/><path fill=\"{G}\" d=\"M33 22q8-9 16 0l-3 5l-5-3l-5 3z\"/><path fill=\"none\" stroke=\"{G}\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M41 17v-5\"/></g><path fill=\"none\" stroke=\"{G}\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M74 50L74 24\"/><ellipse fill=\"{p}\" cx=\"74.0\" cy=\"33.1\" rx=\"3.2\" ry=\"2.6\"/><ellipse fill=\"{p}\" cx=\"74.0\" cy=\"28.7\" rx=\"3.2\" ry=\"2.6\"/><ellipse fill=\"{p}\" cx=\"74\" cy=\"24\" rx=\"3.2\" ry=\"2.6\"/><ellipse fill=\"{p}\" cx=\"74.0\" cy=\"19.6\" rx=\"3.2\" ry=\"2.6\"/><path fill=\"none\" stroke=\"{G}\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M80 50L84 24\"/><ellipse fill=\"{p}\" cx=\"82.6\" cy=\"33.1\" rx=\"3.2\" ry=\"2.6\"/><ellipse fill=\"{p}\" cx=\"83.3\" cy=\"28.7\" rx=\"3.2\" ry=\"2.6\"/><ellipse fill=\"{p}\" cx=\"84\" cy=\"24\" rx=\"3.2\" ry=\"2.6\"/><ellipse fill=\"{p}\" cx=\"84.7\" cy=\"19.6\" rx=\"3.2\" ry=\"2.6\"/><path fill=\"none\" stroke=\"{G}\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M85 50L93 24\"/><ellipse fill=\"{p}\" cx=\"90.2\" cy=\"33.1\" rx=\"3.2\" ry=\"2.6\"/><ellipse fill=\"{p}\" cx=\"91.6\" cy=\"28.7\" rx=\"3.2\" ry=\"2.6\"/><ellipse fill=\"{p}\" cx=\"93\" cy=\"24\" rx=\"3.2\" ry=\"2.6\"/><ellipse fill=\"{p}\" cx=\"94.4\" cy=\"19.6\" rx=\"3.2\" ry=\"2.6\"/><circle fill=\"{t}\" cx=\"60\" cy=\"42\" r=\"11.5\"/><path fill=\"{G}\" d=\"M55 32l5 3l5-3l-1 5l-4 1l-4-1z\"/><path fill=\"{w}\" d=\"M18 48H102L94 84H26Z\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M24 60H96M27 72H93\"/><path fill=\"{g}\" d=\"M100 70q10-10 16-4q-6 8-16 4z\"/>",
+"aout":"<path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M32 50C32 16 88 16 88 50\"/><g transform=\"rotate(24 82 34)\"><rect fill=\"{y}\" x=\"76\" y=\"10\" width=\"13\" height=\"42\" rx=\"6.5\"/><circle fill=\"{O}\" cx=\"79.5\" cy=\"16\" r=\"1.3\"/><circle fill=\"{O}\" cx=\"82.5\" cy=\"16\" r=\"1.3\"/><circle fill=\"{O}\" cx=\"85.5\" cy=\"16\" r=\"1.3\"/><circle fill=\"{O}\" cx=\"79.5\" cy=\"20.5\" r=\"1.3\"/><circle fill=\"{O}\" cx=\"82.5\" cy=\"20.5\" r=\"1.3\"/><circle fill=\"{O}\" cx=\"85.5\" cy=\"20.5\" r=\"1.3\"/><circle fill=\"{O}\" cx=\"79.5\" cy=\"25\" r=\"1.3\"/><circle fill=\"{O}\" cx=\"82.5\" cy=\"25\" r=\"1.3\"/><circle fill=\"{O}\" cx=\"85.5\" cy=\"25\" r=\"1.3\"/><circle fill=\"{O}\" cx=\"79.5\" cy=\"29.5\" r=\"1.3\"/><circle fill=\"{O}\" cx=\"82.5\" cy=\"29.5\" r=\"1.3\"/><circle fill=\"{O}\" cx=\"85.5\" cy=\"29.5\" r=\"1.3\"/><circle fill=\"{O}\" cx=\"79.5\" cy=\"34\" r=\"1.3\"/><circle fill=\"{O}\" cx=\"82.5\" cy=\"34\" r=\"1.3\"/><circle fill=\"{O}\" cx=\"85.5\" cy=\"34\" r=\"1.3\"/><path fill=\"{G}\" d=\"M73 50Q70 34 77 28Q82 38 81 52z\"/><path fill=\"{g}\" d=\"M92 50Q95 34 88 28Q83 38 84 52z\"/></g><path fill=\"{G}\" d=\"M20 44L45 12Q58 26 60 50H24z\"/><path fill=\"{r}\" d=\"M27 43L45 18Q54 29 55 50H27z\"/><ellipse fill=\"{n}\" cx=\"44\" cy=\"28\" rx=\"1.3\" ry=\"2.2\"/><ellipse fill=\"{n}\" cx=\"39\" cy=\"37\" rx=\"1.3\" ry=\"2.2\"/><ellipse fill=\"{n}\" cx=\"48\" cy=\"38\" rx=\"1.3\" ry=\"2.2\"/><circle fill=\"{o}\" cx=\"68\" cy=\"43\" r=\"9.5\"/><path fill=\"none\" stroke=\"{t}\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M68 34q-4 5-1 10\"/><path fill=\"{w}\" d=\"M18 48H102L94 84H26Z\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M24 60H96M27 72H93\"/><path fill=\"{g}\" d=\"M100 70q10-10 16-4q-6 8-16 4z\"/>",
+"septembre":"<path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M32 50C32 16 88 16 88 50\"/><circle fill=\"{p}\" cx=\"30\" cy=\"32\" r=\"5.6\"/><circle fill=\"{p}\" cx=\"39\" cy=\"30\" r=\"5.6\"/><circle fill=\"{p}\" cx=\"48\" cy=\"32\" r=\"5.6\"/><circle fill=\"{p}\" cx=\"34\" cy=\"39\" r=\"5.6\"/><circle fill=\"{p}\" cx=\"43\" cy=\"39\" r=\"5.6\"/><circle fill=\"{p}\" cx=\"38\" cy=\"46\" r=\"5.6\"/><circle fill=\"{p}\" cx=\"47\" cy=\"46\" r=\"5.6\"/><circle fill=\"{K}\" cx=\"37\" cy=\"37\" r=\"1.5\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M39 26q0-6 5-8\"/><path fill=\"{g}\" d=\"M44 21q8-10 16-3q-5 9-16 3z\"/><circle fill=\"{y}\" cx=\"59\" cy=\"44\" r=\"6.5\"/><path fill=\"{m}\" d=\"M72 20q2 7 7 12q6 6 4 13q-3 8-11 8t-11-8q-2-7 4-13q5-5 7-12z\"/><path fill=\"{P}\" d=\"M88 28q1 6 5 9q4 5 2 9l-5 6h-10q-1-12 8-24z\"/><path fill=\"{w}\" d=\"M18 48H102L94 84H26Z\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M24 60H96M27 72H93\"/><path fill=\"{y}\" d=\"M100 70q10-10 16-4q-6 8-16 4z\"/>",
+"octobre":"<path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M32 50C32 16 88 16 88 50\"/><circle fill=\"{t}\" cx=\"32\" cy=\"43\" r=\"9\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M32 35q0-4 3-6\"/><rect fill=\"{c}\" x=\"83\" y=\"38\" width=\"8\" height=\"14\" rx=\"3\"/><path fill=\"{k}\" d=\"M75 40q0-14 12-14t12 14z\"/><ellipse fill=\"{O}\" cx=\"44\" cy=\"39\" rx=\"10\" ry=\"14\"/><ellipse fill=\"{O}\" cx=\"72\" cy=\"39\" rx=\"10\" ry=\"14\"/><ellipse fill=\"{o}\" cx=\"51\" cy=\"38\" rx=\"10\" ry=\"16\"/><ellipse fill=\"{o}\" cx=\"65\" cy=\"38\" rx=\"10\" ry=\"16\"/><ellipse fill=\"{o}\" cx=\"58\" cy=\"38\" rx=\"9\" ry=\"17\"/><path fill=\"none\" stroke=\"{O}\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M51 27q-4 10-1 20M65 27q4 10 1 20\"/><path fill=\"none\" stroke=\"{G}\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M58 22q0-6 5-8\"/><path fill=\"{w}\" d=\"M18 48H102L94 84H26Z\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M24 60H96M27 72H93\"/><path fill=\"{o}\" d=\"M100 70q10-10 16-4q-6 8-16 4z\"/>",
+"novembre":"<path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M32 50C32 16 88 16 88 50\"/><rect fill=\"{G}\" x=\"74\" y=\"14\" width=\"9\" height=\"40\" rx=\"4\" transform=\"rotate(18 78 34)\"/><path fill=\"{G}\" d=\"M86 14q10-6 14 2q-8 2-12 8z\"/><circle fill=\"{g}\" cx=\"42\" cy=\"38\" r=\"15\"/><path fill=\"{G}\" d=\"M27 38q2-13 14-15q-4 8-4 27q-10-4-10-12z\"/><path fill=\"none\" stroke=\"{G}\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M44 50V28M44 40l8-7M44 46l10-5\"/><path fill=\"{q}\" d=\"M79 29q10 5 11 13q-2 9-11 9t-11-9q1-8 11-13z\"/><path fill=\"none\" stroke=\"{c}\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M74 39q1-3 3-4\"/><path fill=\"none\" stroke=\"{q}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M79 30v-4\"/><path fill=\"{q}\" d=\"M63 31q10 5 11 13q-2 9-11 9t-11-9q1-8 11-13z\"/><path fill=\"none\" stroke=\"{c}\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M58 41q1-3 3-4\"/><path fill=\"none\" stroke=\"{q}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M63 32v-4\"/><path fill=\"{w}\" d=\"M18 48H102L94 84H26Z\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M24 60H96M27 72H93\"/><path fill=\"{O}\" d=\"M100 70q10-10 16-4q-6 8-16 4z\"/>",
+"decembre":"<path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M32 50C32 16 88 16 88 50\"/><g transform=\"rotate(-22 38 48)\"><path fill=\"none\" stroke=\"{G}\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M38 48V16\"/><path fill=\"none\" stroke=\"{G}\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M34 17L38 22L42 17M32 23L38 28L44 23M31 29L38 34L45 29M30 35L38 40L46 35\"/></g><g transform=\"rotate(-2 54 48)\"><path fill=\"none\" stroke=\"{G}\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M54 48V16\"/><path fill=\"none\" stroke=\"{G}\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M50 17L54 22L58 17M48 23L54 28L60 23M47 29L54 34L61 29M46 35L54 40L62 35\"/></g><path fill=\"none\" stroke=\"{r}\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M80 50V24q0-9 7-9t7 8\"/><path fill=\"none\" stroke=\"{W}\" stroke-width=\"6\" stroke-linecap=\"butt\" stroke-linejoin=\"round\" d=\"M80 43v-4M80 33v-4M80.5 21l2-3M90 15.5l2.5 2.5\"/><circle fill=\"{o}\" cx=\"47\" cy=\"44\" r=\"9.5\"/><path fill=\"{G}\" d=\"M47 35.5q3-7 9-5q-2 6-9 5z\"/><circle fill=\"{o}\" cx=\"66\" cy=\"43\" r=\"10.5\"/><path fill=\"{G}\" d=\"M66 33.5q3-7 9-5q-2 6-9 5z\"/><path fill=\"{w}\" d=\"M18 48H102L94 84H26Z\"/><path fill=\"none\" stroke=\"{l}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M24 60H96M27 72H93\"/><path fill=\"{r}\" d=\"M60 54l-13-7v14zM60 54l13-7v14z\"/><path fill=\"none\" stroke=\"{r}\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M58 56l-5 13M62 56l5 13\"/><circle fill=\"{m}\" cx=\"60\" cy=\"54\" r=\"3.6\"/><path fill=\"{G}\" d=\"M97 76q2-3 1-6q4 1 6-2q2 3 6 1q0 4 4 5q-3 3-3 6q-4-1-6 1q-2-3-5-1q0-3-3-4z\"/><circle fill=\"{r}\" cx=\"99\" cy=\"68\" r=\"3\"/><circle fill=\"{r}\" cx=\"105\" cy=\"66\" r=\"3\"/>"
+},
+"fetes":{
+"rois":"<path fill=\"{y}\" d=\"M95 59l6.5 6.5l5.5-10l5.5 10l6.5-6.5l-2 26h-20z\"/><circle fill=\"{r}\" cx=\"95.8\" cy=\"59.5\" r=\"2\"/><circle fill=\"{r}\" cx=\"107\" cy=\"55.5\" r=\"2.2\"/><circle fill=\"{r}\" cx=\"118\" cy=\"59.5\" r=\"2\"/><path fill=\"none\" stroke=\"{O}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M99.5 80h15\"/>",
+"valentin":"<path fill=\"{r}\" d=\"M107 84Q93 74 96 66Q101 59 107 66Q113 59 118 66Q121 74 107 84z\"/><ellipse fill=\"{K}\" cx=\"101.5\" cy=\"68\" rx=\"2.4\" ry=\"1.6\" transform=\"rotate(-35 101.5 68)\"/>",
+"paques":"<ellipse fill=\"{b}\" cx=\"112\" cy=\"74.5\" rx=\"7\" ry=\"10.5\"/><circle fill=\"{W}\" cx=\"112\" cy=\"69\" r=\"1.5\"/><circle fill=\"{W}\" cx=\"115\" cy=\"75\" r=\"1.5\"/><circle fill=\"{W}\" cx=\"111.5\" cy=\"80\" r=\"1.5\"/><ellipse fill=\"{K}\" cx=\"101.5\" cy=\"73\" rx=\"7.5\" ry=\"11.5\"/><path fill=\"none\" stroke=\"{W}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M95 71.5l3.2 3.2l3.3-3.2l3.3 3.2l3.2-3.2\"/>",
+"juillet14":"<path fill=\"{b}\" d=\"M103 76l-4 10l5-2l3 3l1-10z\"/><path fill=\"{r}\" d=\"M111 76l4 10l-5-2l-3 3l-1-10z\"/><circle fill=\"{r}\" cx=\"107\" cy=\"70\" r=\"10\"/><circle fill=\"{W}\" cx=\"107\" cy=\"70\" r=\"6.8\"/><circle fill=\"{b}\" cx=\"107\" cy=\"70\" r=\"3.6\"/>",
+"halloween":"<path fill=\"{n}\" d=\"M47 33l8 3l-7 3zM69 33l-8 3l7 3z\"/><path fill=\"{n}\" d=\"M46 41q12 5 24 0q-2 7-6 7H52q-4 0-6-7z\"/><path fill=\"{o}\" d=\"M55 43h4v3h-4z\"/><path fill=\"{P}\" d=\"M96 14q3-1 5 2l1-3l2 2l2-2l1 3q2-3 5-2q4 3 5 9q-4-3-6 0q-2-2-3 0q-2 1-4 4q-2-3-4-4q-1-2-3 0q-2-3-6 0q1-6 5-9z\"/>"
+}
+}
+</script>
+<script>
+const D=JSON.parse(document.getElementById('palettes').textContent),T=D.themes;
+const IMG={"tomato": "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", "milk": "UklGRtAEAABXRUJQVlA4WAoAAAAQAAAAbwAAbwAAQUxQSOIBAAARb6CgbRs2VAJnfxERYN18ft9cJ+Ru/2dIUlX3MNvds20zYmTfZbYZXWbbdqdn21Zl663fX7Mzv1/Vt1ZhRP8nQLV8lyzYceTIujEabt5rKnijDVj3Wir6IMZKiNkR6xtnHFYFZ0mL06zGoZyzBCvhDMKay8libefksZ5yBmFVcnZCda/jmBhpL7E7IH3nLQEqqeOZCGc7CXM43yQzYUpqJDc1yiQroTTKWRJ3RPkuW4JSLXugMbpbmYkx5pLDDMYeF3mMxEUnjKcuBmN8dTEO45uLWRhfXYzDeOpiEMZZFx0x9jQ6SROvdMSoVqV4A1dfeffv//t31yaXgRkqfn+KhmKbhToQMgNCoQeRqzPeKONqj78OweSaTJlg0sHEoZhwolA+6FBuqsZmZzBbgpnV6IwLZrCzs8E89dbR2bdgyr3lgskGk25sTMrZN2+xs6fBJL4+RM72eNPOlvu66W649XRSOS+p9bTTnar0tMXDU0+zPCy3gps46qegvxWM8zG3jt7/LXC3jjaV1gkG+1Dz1/aeZ4loZ+n8yZGqFXTyUv+8pfttVH1JR29q5CitClYLcv6YFYI00FPehwhormUtVsgvOA9iqOGviz1oo7C7H/xricgcb63gS0euWTu2l1Yt31ZQOCDIAgAAMBMAnQEqcABwAD7BUqRMJ6Sjoi0TO9jwGAllANGR86XqvOc0Xu9kQ891PWPw7xNQZYEJpboZzp3naOUUd4vImTbU06I+XxwEi8nQnVDc+v3yqLm+UFzCHWOe/PNWMkV56tLVdt34WQTK4g6w+L0ZFDwFuMorLxBDy0LqcoMHtcHmNxsGCdkq3DWg9j5hXLyPWDCrzyWs4JFfuiBCbaY9JUwAAP74zLq/uwH7QkDH6/xkex9FjjXEB/359nQYnjoGGhyXGIpiz3RYbZo265E4WKw29kj1NgV9ylbRPDfObnBOrZTr+J9f2VPQCyXw6LJ9F6aeG3lVfjjREmfItYNrjycbR/+DmPzy6UCnn7gtzuBI9pFma1YxC4ABysNzBmUkIKk6wqrX+pgOeaCk7cw07ASIl/yFtzGusOYsLCHWMad9tbLHCBYW8J7w5kT2TavB1dmlpL8rbrMW5MLZD5rCXP4EGCCkyAHZLR4BzaqmG+1cc4Nn9OJjx3vImQfKVSON3TjbpE9oPRNgtSu3UMhylN2x+Q5yE/hU7SlXdtQV5gDLQVWmFAcIetnUMVI2BH+p2f1f1Ox9tlJcvF+kdC4nOfOKVdo7MQcc5tf/0IW4q7jz7j1ADFXcBcMWJl0pOFij5NGJUEVWnyowbVC2CGO1uSjqbhUoVP8JrKL02weSMAAh1MZsTrv5FicTVHyypZ/9IC/pBvVZyDXqwxsTwZkIQlUJKs8YBADXSD7gngR3Jg9Tz9I+rl3y0VkEhrh6yXATr0ZpjpAwipmkTDJqkzMfcvw2aBzmZDYOxkzHuhx8/9VrZXlMjrCvH1LPynZ6wOcJbXQN3OXx6Rx1FCWZoXykdyx47msqp2yhOfL19uSZVlxp7UZ/3VDMIwfDJixs+X0EQWxMhP3ivbPgIioeP+tlh+Bxy3lS9cjc47HclvFwO+X5nNi3GAAAAA==", "dry-pasta": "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", "egg": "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", "zucchini": "UklGRlwFAABXRUJQVlA4WAoAAAAQAAAAbwAAbwAAQUxQSOABAAARb6CgbRs2VAZnfxERiI5j6vsiDbnb/qaRJCdLpXf3uGJmZma+q5mZW76b9hg6ZmaGVMfgcinx76+ZnUhW2i0i+j8B1MHyzB2mGLYFq00hLgJYra7nnLElDyAxymZ98s6jPNa1MUNFF6lalaLyXtI8sg05u2uyv5DTxYrsXeRNjKKSz3WG9J7yyD1VzyGP/FXtzO4bruTBjMt6pkkcquTBrSq7AAwOdMmD62IiGtkGJHEIe8WDnRhb3+sPANQFsPcheG3zoy+fEajnB0g6j4o1YrN+I2xipFa1IfAZEj6UIvQyoUMZgg+V2eQRvofIxgwKayRmplD4zAj0/A2NicQbqHQRb4MviG2FzsSwLkDpM+LaVi1nWAegdSrru5oeHJtqcVWcDdB6hriv1AxhNWlxMatNyxri2kyJq2aN9ErWUEFcdVGWEL9npuJaJGDbNLiuJNmiYQmJflNwLZI5Ec51IVmbBZtE0m9C7TFiI9Mw12KSP+hDJJ0p5KZP/72UG0hh7ehLUosp+E2hIybcLZnTMRXjWScqhutKGs8LuEGkcoPAYqOjp2ftNqS0lXM4Iq1vGKcjUrsy37UqUvwzz9NOpHllVulqJ9J9ybd3OCbltpQB+LrQkP5R27aPa6AOQAFWUDggVgMAANAVAJ0BKnAAcAA+wVakTKeko6ItEmrA8BgJQbYAte4d9tpY53j/yAMxN89FHOTTszbx0/CrHrpP/Nzgigpf/+Ix8thoqaqYTlbSvq/+3eCN4xY9/HnHQUhsFtxu5BFL6BmRUnCGnBPhg8Y0sL8ke2s1GsdAfN8Ty+Ji3pZM9tVlSkrMknOC5mWKrddmkN0lusHVCqWQXMYj/z7stYazQ8HrROqm2dy5qsO23CcQ4t8DZkPzo0SYAAD++M3mBlRF/ELSSh1xiSdfrGFTySLo7HeB6+/Ul0Q0kzo1U+2hFoqQZuvDDiSW30zVfrv8UoKXbzP9J8EpECpDSgGnt/xkKDqeCUu3x4WrX7jxOR0QYspT+TyMfwGqbSRFBzCO9pw1YFHPs2vP43U3D5HlzD97+QnLhz7SYjC53XabBFoTQVRxKmdOxv89gksQDqh93KVoql0Fd4NcyCpSpBvfWA9lG2vcVklJdKyaivxnQYwE78iDY5wRXVf3Q3QrwAstzvH/fM4ze5iAECBEe6gzknZjQUCxHtDDqmvJWXsKJHCaJeLXQ2aLnVStsP7+/x0LINanNSF+vCF0CaQbC2bmltSTLRUl9BmmIhX1HuKhrBtfNFUUOVUtsXnUgWwX5GHETzWFK1f0aqiwGWXEGvWcW0ldjn/6lst8Jjwatwyps9HpoKV2z/jmD+y+KP63Ee32qP97vsbZy1Vo5xJIm7jXiu/KQBk1CmT+7KLUUz8iPzkIdf1gtiLSHSUqBbWb0OBJtG5tminQO4q3zm4+jxvSXqqm7HtwOnpkkOZw3aZIaOOgOhhEJngZZy64rWOJ7+499tkG4dnLFWXdZsohEvkzgovmjjnFcA1q04QYJK7TSVi1zgqN75AhY9AYakfxBo+ZRAiphjQDCizhgGmtcwFuigosKFeKGBPmTf1wDqIayAMXv/lC5wc9K/q7b5hfVU+Hw2YwgFiP3evQrR/BkUT1HT+Xz50H/2ybzVZaGRGFmF/2doPWQYlf/90GWTPXwrv/yaYof300fBPSLeeMnWuGrPTbEfQdFOVU9lknA3Vg2u8/XHoucmtBu6LOm3I0P1m6gR6IbxYpLtZsgo95FDFGcnx4bs3/uP2Uur//oGNtBWpBSv4HuQAAAAAA", "basil": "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", "white-rice": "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"};
+const WHY=["Les couleurs d'origine, gardées toute l'année si on le souhaite.","Ciel froid et givre au petit matin.","La violette de Toulouse, au cœur de l'hiver.","Les premières jonquilles sur l'étal du fleuriste.","Les cerisiers en fleur.","Le lilas, sur un vert de muguet.","Les barquettes de framboises.","Un champ de lavande au bord des blés.","L'eau et le sable.","Les figues mûres, dans une lumière dorée.","Les potirons empilés.","Les châtaignes grillées, un jour de brume.","Les canneberges, sur un vert de sapin."];
+const P={check:'<path d="M6 12.6l4 4 8-9"/>',pan:'<path d="M3 11h12v3a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM15 12.5l6-2M7 4v3M11 4v3"/>',cart:'<path fill="currentColor" d="M3 4h2.5l2 10h10l2.2-7H7"/><circle cx="9" cy="18.5" r="1.4"/><circle cx="16" cy="18.5" r="1.4"/>',chev:'<path d="M9 5l7 7-7 7"/>',back:'<path d="M15.5 4.5L8 12l7.5 7.5"/>',arrow:'<path d="M20 12H4.5M11 5l-7 7 7 7"/>',home:'<path d="M4 11l8-7 8 7v9h-5.5v-5.5h-5V20H4z"/>',cal:'<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10.2h16M8.5 3.2v4M15.5 3.2v4"/>',book:'<path d="M12 6.4C10 4.9 7 4.6 4 5v13.6c3-.4 6-.1 8 1.4 2-1.5 5-1.8 8-1.4V5c-3-.4-6-.1-8 1.4zM12 6.4V20"/>',list:'<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.1M4.5 12h.1M4.5 17.5h.1"/>',person:'<circle cx="12" cy="12" r="9.2"/><circle cx="12" cy="9.8" r="3"/><path d="M6.2 18.6c1.2-2.4 3.3-3.6 5.8-3.6s4.6 1.2 5.8 3.6"/>',plus:'<path d="M12 5v14M5 12h14"/>',heart:'<path fill="currentColor" d="M12 20C5 15 3 11.500 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 11.500 19 15 12 20z"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',
+ produce:'<path d="M12 8c-4-1-7 1.500-7 6s3 7 7 7 7-2.500 7-7-3-7-7-6ZM12 8V4.500M12 6c1-2 3-3 5-2.500-.5 2-2.500 3-5 2.500Z"/>',dairy:'<path d="M8 3.500h8M9 3.500v3L7 9.500v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-10l-2-3v-3M7 13h10"/>',savory:'<rect x="5" y="7" width="14" height="13.500" rx="2"/><path d="M7 7V4.500h10V7M5 11h14M5 16.500h14"/>'};
+const ic=(n,c='')=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+const img=n=>`<img alt="" src="data:image/webp;base64,${IMG[n]}">`;
+const BASE='<path fill="none" stroke="{l}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M32 50C32 16 88 16 88 50"/><rect fill="{g}" x="74" y="14" width="9" height="40" rx="4" transform="rotate(18 78 34)"/><path fill="{g}" d="M86 14q10-6 14 2q-8 2-12 8z"/><ellipse fill="{y}" cx="44" cy="40" rx="20" ry="7" transform="rotate(-28 44 40)"/><circle fill="{t}" cx="60" cy="44" r="11"/><path fill="{g}" d="M56 34l4 3l4-3l-1 4l-3 1z"/><circle fill="{t}" cx="76" cy="47" r="8"/><path fill="{w}" d="M18 48H102L94 84H26Z"/><path fill="none" stroke="{l}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M24 60H96M27 72H93"/><path fill="{g}" d="M100 70q10-10 16-4q-6 8-16 4z"/>';
+const Q=JSON.parse(document.getElementById('paniers').textContent),QM=[BASE,...Object.values(Q.mois)];
+/* i : mois, 0 = panier actuel ; d : sombre ; w : largeur ; f : fête */
+const basket=(i,d,w=104,f)=>`<svg style="width:${w}px;height:${w*.75}px" viewBox="0 0 120 90" aria-hidden="true">${(QM[i]+(f?Q.fetes[f]:'')).replace(/\{(\w)\}/g,(_,c)=>Q.couleurs[c][+d])}</svg>`;
+const CONT=['','Poireau, poire, clémentines','Chou-fleur, betterave','Radis, jonquilles','Asperges, fraises','Artichaut, fraise, muguet','Cerises, framboise, courgette','Aubergine, tomate, lavande','Pastèque, pêche, maïs','Raisin, mirabelle, figues','Potiron, pomme, champignon','Chou, châtaignes, poireau','Clémentines, sapin, sucre d’orge, nœud, houx'];
+const FETES=[['rois',1,'Épiphanie','La couronne de la galette','Du 1er au 8 janvier',[2027,1,6]],['valentin',2,'Saint-Valentin','Un cœur','Du 7 au 14 février',[2027,2,14]],['paques',3,'Pâques, en mars','Deux œufs peints','De 7 jours avant Pâques au lundi de Pâques',[2027,3,28]],['paques',4,'Pâques, en avril','Les mêmes œufs, sur le panier d’avril','Même règle',[2028,4,16]],['juillet14',7,'14 juillet','Une cocarde','Du 7 au 14 juillet',[2027,7,14]],['halloween',10,'Halloween','Le potiron sourit, une chauve-souris passe','Du 24 au 31 octobre',[2027,10,31]]];
+const JOURS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+const dateT=d=>`${JOURS[d.getDay()]} ${d.getDate()==1?'1er':d.getDate()} ${MOIS[d.getMonth()]}`;
+/* État */
+const now=new Date().getMonth()+1;
+let S={m:now,dark:false,droid:false,high:false,on:true,fete:false};
+const colors=(i,mode,high)=>{const t=T[i],o=mode=='clair'?'sombre':'clair';const c={...D.fixes[mode],...t[mode],...(high?D.contrasteAugmente[mode]:{}),inverse:t[o].accent};if(high&&t[mode].accentHigh)c.accent=t[mode].accentHigh;return c};
+const vars=(i,mode,high)=>Object.entries(colors(i,mode,high)).map(([k,v])=>`--${k}:${v}`).join(';');
+const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const thumb=`<div class="th">${img('zucchini')}${img('egg')}${img('white-rice')}</div>`;
+const tabs=()=>`<div class="tabs">${[['home',"Aujourd'hui"],['cal','Menus'],['book','Recettes'],['list','Listes'],['person','Compte']].map(([i,t],k)=>`<span class="${k?'':'on'} ${k==4?'ios':''}">${ic(i)}${t}</span>`).join('')}</div>`;
+const status='<div class="status" aria-hidden="true"><span>9:41</span><span>100 %</span></div>';
+const nav=(t,right='')=>`<div class="nav"><span class="bk">${ic(S.droid?'arrow':'back')}</span><span>${t}</span>${right}</div>`;
+function home(){
+ const mo=S.m||now,F=FETES.find(f=>f[1]==mo),fe=S.on&&S.fete&&F,D0=fe?F[5]:[2027,mo,12],d=new Date(D0[0],D0[1]-1,D0[2]),mon=new Date(d);mon.setDate(d.getDate()-(d.getDay()+6)%7);
+ 
+ const days=[...'LMMJVSD'].map((l,k)=>{const x=new Date(mon);x.setDate(mon.getDate()+k);const on=x.getTime()==d.getTime();return `<div class="day ${on?'on':''}"><small>${l}</small>${x.getDate()}${on||k==5?`<div class="th dot">${img(on?'zucchini':'egg')}</div>`:'<i></i>'}</div>`}).join('');
+ return `${status}<div class="scr">${S.droid?`<div class="acc">${ic('person')}</div>`:''}<div class="row"><div class="g1"><div class="m s" style="font-weight:600">Bonsoir</div><div class="rd" style="font-size:32px;line-height:1.15">${dateT(d)}</div></div>${basket(S.on?S.m:0,S.dark,104,fe?F[0]:'')}</div>
+ <div class="card" style="display:grid;gap:12px"><div class="row">${thumb}<div class="g1"><div class="kick">Aujourd'hui</div><div class="rd" style="font-size:21px;line-height:1.2">Gratin de courgettes</div><div class="m s">35 min · 4 parts</div><span class="chip h" style="margin-top:4px">${ic('check')}Prêt à cuisiner</span></div></div><div class="row" style="gap:8px"><div class="btn">${ic('pan')}Cuisiner</div><div class="btn t">Demain</div></div></div>
+ <div class="sect rd">Cette semaine<span class="a">Menus</span></div><div class="card week">${days}</div>
+ <div class="sect rd">Courses en cours</div><div class="card"><div class="row"><span style="color:var(--herb)">${ic('cart')}</span><div class="g1"><b>Courses de la semaine</b><div class="m s">2 sur 9 articles</div><div class="pb"><i style="width:22%"></i></div></div><span class="m">${ic('chev')}</span></div></div></div>${tabs()}`}
+const aisle=(i,c,t,w)=>`<div class="line" style="${w?'--w:var(--herb)':''}"><span class="node" style="color:var(--${c})">${ic(i)}</span><span class="ais">${t}</span></div>`;
+const item=(p,t,q,s='')=>`<div class="line" style="${s=='d'?'--w:var(--herb)':''}"><span class="bead ${s}"></span><div class="it"><span class="ck ${s=='d'?'d':''}">${s=='d'?ic('check'):''}</span>${img(p)}<span class="${s=='d'?'done':''}" style="${s=='n'?'font-size:20px;font-weight:700':''}">${t}</span><u></u><span class="m s">${q}</span></div></div>`;
+function shop(){return `${status}<div class="scr">${S.droid?nav('Courses de la semaine'):''}<div style="text-align:center"><div class="rd" style="font-size:24px;text-transform:uppercase">Super U · Rennes</div><div class="m" style="font-size:13px">Trajet connu à 82 %</div></div><div class="dash"></div><div class="row" style="align-items:flex-end;justify-content:space-between"><span class="ais">Reste</span><span class="rd" style="font-size:52px;line-height:1">04</span></div>
+ <div>${aisle('produce','fresh','Fruits et légumes',1)}${item('tomato','Tomates','6','d')}${item('basil','Basilic','1','n')}${aisle('savory','grocery','Épicerie salée')}${item('dry-pasta','Pâtes','500 g')}${aisle('dairy','dairy','Crèmerie')}${item('milk','Lait entier','2')}${item('egg','Œufs','6')}</div></div>
+ <div class="snack"><span>Tomates coché</span><b>Annuler</b></div><div class="dock"><div class="field">Ajouter un article${ic('plus')}</div><div class="btn" style="min-height:52px;border-radius:26px">${ic('check')}Terminer</div></div>`}
+function recipe(){return `${status}<div class="scr"><div class="row"><div class="g1"><b>Gratin de courgettes au riz</b><div class="m s">Dîner du 12</div></div><span class="a">${ic('heart')}</span>${ic('x')}</div>
+ <div style="background:var(${S.dark?'--band':'--photoBackdrop'});border-radius:20px;padding:10px;display:grid;justify-items:center;gap:6px">${thumb}<span class="m" style="font-size:12px">Ingrédients principaux · photo du plat à venir</span></div>
+ <div class="rd" style="font-size:26px;line-height:1.15">Gratin de courgettes au riz</div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="chip s1">À table en 1 h 05</span><span class="chip o">Prép. 15 min</span><span class="chip o">4 parts</span></div>
+ <div class="sect rd">Ingrédients<span class="m s">1 sur 2</span></div><div class="card" style="display:grid;gap:12px">${[['zucchini','Courgettes','1 kg',1],['egg','Œufs','4']].map(([p,t,q,d])=>`<div class="it"><span class="rnd ${d?'d':''}">${d?ic('check'):''}</span>${img(p)}<span class="g1 ${d?'done':''}">${t}</span><span class="${d?'m':''}">${q}</span></div>`).join('')}</div>
+ <div class="sect rd">Étapes<span class="m s">1 sur 3</span></div><div class="card" style="display:grid;gap:12px;padding-bottom:30px"><div class="row"><span class="rnd d">${ic('check')}</span><span class="m">Cuire le riz 10 min.</span></div><div class="cur row" style="align-items:flex-start"><span class="rnd c">2</span><div class="g1"><div class="kick" style="color:inherit">En cours</div>Couper les courgettes en rondelles.</div></div></div></div>
+ <div class="dock"><div class="btn t ${S.high?'':'glass'}">Précédente</div><div class="btn ${S.high?'':'glass'}">Étape faite</div></div>`}
+function about(){return `${status}<div class="scr">${nav('À propos')}<div class="hd">Apparence</div><div class="card row" style="min-height:52px;padding:8px 16px"><span class="g1" id="swl">Couleurs du mois</span><button class="sw" id="sw" aria-labelledby="swl" aria-pressed="${S.on}"></button></div><div class="ft">Le fond, les boutons et le panier de l'accueil changent chaque mois, au fil des saisons. Désactivé, Parcourses garde ses couleurs d'origine toute l'année. Sur cet appareil.</div>
+ <div class="hd" style="margin-top:14px">Données cartographiques</div><div class="card" style="display:grid;gap:12px"><span>Les magasins et leurs adresses viennent d'OpenStreetMap, sous licence ODbL.</span><span class="lk">© contributeurs OpenStreetMap (ODbL)</span></div>
+ <div class="hd" style="margin-top:8px">Confidentialité</div><div class="card" style="display:grid;gap:12px"><span>Parcourses ne vous suit pas et n'utilise aucun outil d'analyse tiers.</span><span>Pour apprendre l'ordre des rayons, Parcourses enregistre vos listes, les magasins où vous faites vos courses, l'heure de vos visites et les articles que vous cochez.</span><span>Les noms d'articles que vous saisissez restent privés.</span></div></div>`}
+function draw(){
+ const i=S.on?S.m:0,mode=S.dark?'sombre':'clair',t=T[i];
+ document.querySelectorAll('#months button').forEach((b,k)=>b.setAttribute('aria-pressed',k==i));
+ for(const k of['dark','droid','high','fete'])document.getElementById(k).setAttribute('aria-pressed',S[k]);fete.disabled=!(S.on&&FETES.some(f=>f[1]==i));
+ title.textContent=i?`${t.mois} · ${t.nom}`:'Thème de base · Marché';why.textContent=WHY[i];
+ phones.className='phones '+(S.droid?'android':'ios');
+ phones.innerHTML=[['Accueil','Aujourd’hui',home],['Liste, en courses','Le fil et les coches restent verts',shop],['Recette','Étape en cours et favori à l’accent du mois',recipe],['Réglage','Dans Compte, À propos, en tête de page',about]].map(([a,b,f])=>`<figure><figcaption><b>${a}</b>${b}</figcaption><div class="ph" style="${vars(i,mode,S.high)}">${f()}</div></figure>`).join('');
+ document.getElementById('sw').onclick=()=>{S.on=!S.on;draw();document.getElementById('sw').focus()};
+}
+months.innerHTML=T.map((t,i)=>`<button><i style="background:${t.clair.accent}"></i>${t.mois}</button>`).join('');
+[...months.children].forEach((b,i)=>b.onclick=()=>{S.on=i>0;if(i)S.m=i;draw()});
+for(const k of['dark','droid','high','fete'])document.getElementById(k).onclick=()=>{S[k]=!S[k];draw()};
+const K=[['canvas','Fond'],['card','Carte'],['band','Bandeau'],['divider','Filet'],['photoBackdrop','Support des photos'],['accent','Accent'],['onAccent','Texte sur accent'],['accentContainer','Bouton secondaire'],['onAccentContainer','Texte du bouton secondaire'],['accentHigh','Accent, contraste augmenté']];
+const hex=c=>c?`<td class="x"><i style="background:${c}"></i>${c}</td>`:'<td>Comme l’accent</td>';
+const mini=(i,mode)=>`<div class="mini" style="${vars(i,mode)}"><div class="kick">Aujourd'hui</div><div class="card"><b>Gratin de courgettes</b><span class="m">35 min · 4 parts</span><span class="chip h">${ic('check').replace('<svg','<svg width="14" height="14"')}Prêt</span><div class="btn">Cuisiner</div><div class="btn t">Demain</div></div></div>`;
+grid.innerHTML=T.map((t,i)=>i?`<article class="pal"><h3>${t.mois} · ${t.nom}</h3><p>${WHY[i]}</p><div class="duo">${mini(i,'clair')}${mini(i,'sombre')}</div><div class="sws" aria-hidden="true">${['canvas','card','band','divider','photoBackdrop','accent','accentContainer','onAccentContainer'].map(k=>`<i style="background:${t.clair[k]}"></i>`).join('')}</div><details><summary>Valeurs</summary><div class="tw"><table><thead><tr><th>Jeton</th><th>Clair</th><th>Sombre</th></tr></thead><tbody>${K.map(([k,l])=>`<tr><td>${l}</td>${hex(t.clair[k])}${hex(t.sombre[k])}</tr>`).join('')}</tbody></table></div></details></article>`:'').join('');
+fixed.innerHTML=[['ink','Encre'],['inkMuted','Texte secondaire'],['outline','Contour des contrôles'],['herb','Herbe : coché, avancement, prêt'],['onSaffronContainer','Safran : avertissement, à acheter, à lancer d’avance'],['saffronContainer','Safran, fond'],['destructive','Rouge : supprimer, erreur'],['fresh','Rayon : frais'],['dairy','Rayon : crèmerie, surgelés, boissons'],['grocery','Rayon : épicerie'],['hygiene','Rayon : hygiène, maison'],['bio','Rayon : bio']].map(([k,l])=>`<tr><td>${l}</td>${hex(D.fixes.clair[k])}${hex(D.fixes.sombre[k])}</tr>`).join('');
+const bkl=(i,mode,d,f)=>`<div class="bkl" style="${vars(i,mode)}"><div class="hdr"><div class="g1"><div class="m" style="font-size:15px;font-weight:600">Bonsoir</div><div class="rd">${dateT(d)}</div></div>${basket(i,mode=='sombre',104,f)}</div><div class="big">${basket(i,mode=='sombre',168,f)}<div class="dayb">${basket(i,mode=='sombre',84,f)}</div></div></div>`;
+const bkc=(t,p,i,d,f)=>`<article class="bkc"><h3>${t}</h3><p>${p}</p><div class="bkm">${bkl(i,'clair',d,f)}${bkl(i,'sombre',d,f)}</div></article>`;
+bgrid.innerHTML=T.map((t,i)=>i?bkc(t.mois,CONT[i],i,new Date(2027,i-1,i==1?20:i==2?20:i==3?10:i==4?6:i==7?22:12)):'').join('');
+fgrid.innerHTML=FETES.map(f=>bkc(f[2],`${f[3]}. ${f[4]}.`,f[1],new Date(f[5][0],f[5][1]-1,f[5][2]),f[0])).join('');
+ogrid.innerHTML=bkc('Panier actuel','Courgette, tomates, poireau. Inchangé.',0,new Date(2027,9,31));
+draw();
+</script>
+</body>
+</html>

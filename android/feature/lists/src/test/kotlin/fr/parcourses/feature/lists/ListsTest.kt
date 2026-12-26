@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import fr.parcourses.core.data.EntryAnalyzer
+import fr.parcourses.core.data.moderation.ModerationService
 import fr.parcourses.core.data.repository.RoomCategoryRepository
 import fr.parcourses.core.data.repository.RoomListRepository
 import fr.parcourses.core.data.repository.RoomProductRepository
@@ -109,6 +110,7 @@ abstract class ListsTest {
         listId: String,
         remaps: Flow<IdentifierRemap> = emptyFlow(),
         quantityTip: QuantityTipMemory = InMemoryQuantityTipMemory(),
+        moderation: ModerationService? = null,
     ) = tracked {
         ListDetailViewModel(
             listId = listId,
@@ -120,6 +122,7 @@ abstract class ListsTest {
             now = { clock },
             computation = Dispatchers.Unconfined,
             quantityTip = quantityTip,
+            moderation = moderation,
         )
     }
 

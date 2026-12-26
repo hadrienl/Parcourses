@@ -34,6 +34,10 @@ struct ListDetailView: View {
   @Environment(\.dismiss) private var dismiss
   @State private var shareModel: ShareListModel?
   @State private var signIn: AccountLink?
+  /// Connexion faite depuis « Partager » : le partage s'ouvre une fois sa confirmation fermée.
+  @State private var sharesAfterSignIn = false
+  /// Feuille de connexion à l'écran, fermeture animée comprise.
+  @State private var signInIsOpen = false
   /// Lecteur : la capsule « Lecture seule… » ne s'affiche qu'une fois par ouverture.
   @State private var readOnlyNoticeShown = false
   @State private var toast: String?
@@ -200,13 +204,15 @@ struct ListDetailView: View {
     .sheet(item: $shareModel.held(dictationIsOnScreen)) { share in
       if let sharing { ShareListSheet(model: share, center: sharing) }
     }
-    .sheet(item: $signIn.held(dictationIsOnScreen)) { link in
+    .sheet(item: $signIn.held(dictationIsOnScreen), onDismiss: signInDidClose) { link in
       AccountSignInView(link: link, context: .share) {
         Task {
           await account?.linkDidFinish()
           await sharing?.foreground()
-          // Adresse liée : la feuille « Partager » s'ouvre ensuite.
-          if sharing?.isEmailAccount == true { openShare() }
+          // Adresse liée : la feuille « Partager » s'ouvre ensuite. Par-dessus la confirmation, celle-ci réapparaissait à la
+          // fermeture du partage (#358).
+          sharesAfterSignIn = sharing?.isEmailAccount == true
+          shareAfterSignIn()
         }
       }
       .environment(\.listSurfaceTheme, .ticket)
@@ -458,8 +464,20 @@ struct ListDetailView: View {
     // Compte anonyme : lier une adresse d'abord (§1.1), puis la feuille s'ouvre.
     if !sharing.isEmailAccount, model.access.capabilities.canShare, let account {
       signIn = account.makeLink()
+      signInIsOpen = true
       return
     }
+    openShare()
+  }
+
+  private func signInDidClose() {
+    signInIsOpen = false
+    shareAfterSignIn()
+  }
+
+  private func shareAfterSignIn() {
+    guard sharesAfterSignIn, !signInIsOpen else { return }
+    sharesAfterSignIn = false
     openShare()
   }
 

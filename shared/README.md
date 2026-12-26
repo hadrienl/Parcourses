@@ -13,6 +13,7 @@ Ce dossier contient tout ce que les trois implémentations doivent partager **à
 | `test-vectors/effective-category/`                        | Vecteurs de résolution du rayon effectif                              | #28        |
 | `reference/quantity.ts`, `test-vectors/quantity/`         | Quantité d'un article : − / +, unités, saisie sur un article existant | #110       |
 | `reference/spoken_entry.ts`, `test-vectors/spoken-entry/` | Découpage d'une phrase dictée en saisies                              | #166       |
+| `test-vectors/monthly-theme/`                             | Palettes, mois, fêtes et Pâques                                       | #285       |
 | `reference/learn.ts`, `test-vectors/learn/`               | Apprentissage d'une visite, rejoué par le serveur (pgTAP)             | #11 §11.2  |
 | `generator/`                                              | Cas de test et générateur des vecteurs                                |            |
 

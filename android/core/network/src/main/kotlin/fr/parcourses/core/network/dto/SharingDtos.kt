@@ -79,6 +79,11 @@ data class ReceivedInvitation(
     @SerialName("inviter_name") val inviterName: String? = null,
     @Serializable(with = ListRoleSerializer::class) val role: ListRole,
     @SerialName("expires_at") val expiresAt: Instant,
+    /**
+     * Expéditeur (#173), nom commun avec iOS. `my_invitations` ne le renvoie pas (PR #176) : « Bloquer {prénom} » le
+     * demande alors à la RPC `invitation_sender`.
+     */
+    @SerialName("inviter_id") val inviterId: Uuid? = null,
 )
 
 /**

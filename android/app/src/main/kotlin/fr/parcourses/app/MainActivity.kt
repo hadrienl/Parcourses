@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import fr.parcourses.core.designsystem.LocalMenuImages
-import fr.parcourses.core.designsystem.ParcoursesTheme
 
 /** Seule activité de l'app : le thème, puis la navigation. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -39,7 +38,7 @@ class MainActivity : ComponentActivity() {
         val linked = coldStart && offerLink(intent)
         resumesVisit = savedInstanceState?.getBoolean(KEY_RESUMES_VISIT) ?: !linked
         setContent {
-            ParcoursesTheme {
+            MonthlyTheme(container.monthlyColors) {
                 // Les `testTag` deviennent des identifiants de ressource : UI Automator (Baseline Profile,
                 // Macrobenchmark) les retrouve sur l'APK minifié. Les dialogues, fenêtres à part, n'en héritent pas.
                 Box(Modifier.semantics { testTagsAsResourceId = true }) {
