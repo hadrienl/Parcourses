@@ -196,8 +196,9 @@ jobs:
     # iOS 27 et bundle iPhone Release compilés avec Xcode 27 (job lint).
     # « latest » est réparti en trois jobs parallèles : en un ou deux, les tests UI atteignaient la limite (130 min sur
     # 49592091896, 126 sur 49505269716). Répartition du 22/12/2026 (#188), en médiane sur 7 à 10 runs verts : environ
-    # 65 min de tests par job. « recettes » prend à « parcours » les recettes ouvertes depuis la liste et les menus, et à
-    # « audits » tous les audits de recettes. Pas quatre jobs : le dépôt n'a que 5 jobs macOS à la fois.
+    # 65 min de tests par job. « recettes » prend à « parcours » les recettes ouvertes depuis la liste et les menus, leurs
+    # étapes à cocher (`RecipeChecklistUITests`, depuis le 26/12/2026), et à « audits » tous les audits de recettes.
+    # Pas quatre jobs : le dépôt n'a que 5 jobs macOS à la fois.
     # « parcours » et « audits » prennent tout ce que « recettes » ne cite pas : une nouvelle classe de tests entre dans
     # « parcours », un nouvel audit dans « audits ». Le job « changes » vérifie que chaque test tourne dans une partie et
     # une seule (check_partition dans ios_ci_scope.py).
