@@ -22,7 +22,7 @@ Visée le 26 décembre 2026. Ticket #371. État au 26 décembre, dans la nuit : 
 | # | Étape | Accord de l'utilisateur |
 | --- | --- | --- |
 | 1 | Finir « Signaler et bloquer » sur iOS et Android, relecture indépendante, CI | Oui, pour chaque fusion |
-| 2 | Fusionner #373 (tout iOS ; #374 y est incluse : la fermer sans la fusionner), puis reposer `release/0.2.0` sur `main` et la fusionner (version 1.0.0, textes, captures ; la branche garde son ancien nom et contient déjà la réunion avec #373) | Oui |
+| 2 | Fusionner #373 (tout iOS ; #374 y est incluse : la fermer sans la fusionner), puis reposer `release/0.2.0` sur `main` (voir « Étape 2 ») et la fusionner (version 1.0.0, textes, captures ; la branche garde son ancien nom) | Oui |
 | 3 | Vérifier la production, en lecture seule (liste plus bas). S'il manque quelque chose : migrations d'abord, fonctions ensuite | Oui |
 | 4 | Fait : « Photos » et « Position exacte » sont dans le manifeste iOS (huit types) et son test | Non |
 | 5 | Fait : captures refaites (plus bas), à regarder | Validation des images |
@@ -38,6 +38,12 @@ Visée le 26 décembre 2026. Ticket #371. État au 26 décembre, dans la nuit : 
 | 15 | Fermer #179 (aucun flag n'a été ajouté) | Oui |
 
 Un build ne part que si tout tient : aucune étape 9 avant la fin des étapes 1 à 8.
+
+**Étape 2** : `release/0.2.0` contient déjà les commits d'origine de #373 (`26a4ddba`). Après un squash, **pas de rebase** : il
+rejouerait ces commits, avec une dizaine de conflits. Si `git diff 26a4ddba origin/main` est vide, faire
+`git reset --soft origin/main` sur la branche, puis un seul commit : le contenu reste exactement celui qui a été relu et testé.
+Contrôle : `git diff <ancien sommet> HEAD` est vide. Si `main` a avancé, `git merge origin/main`, relire les conflits et rejouer
+les tests touchés.
 
 **Étape 14** : #309 et `fix/371-chemins-connexion-agents` portent les mêmes pages légales que `fix/371-confidentialite`.
 Après sa fusion, reprendre `main` dans #309, en gardant les pages légales de `main` (la date y aura changé). Si #309 est
