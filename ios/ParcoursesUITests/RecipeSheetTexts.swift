@@ -61,8 +61,10 @@ nonisolated struct RecipeSheetTexts {
     for required in Self.required where !required.contains(where: { text in labels.contains { $0.contains(text) } }) {
       failures.append("« \(required[0]) » : texte attendu absent de la feuille")
     }
-    for text in list {
-      let needed = Self.minimumHeight(text, row: row)
+    for (index, text) in list.enumerated() {
+      // Exposée à part, la quantité de l'ingrédient consulté suit son nom : en gras aussi, sans « ▸ » qui le dise.
+      let bold = text.isHighlighted || (index > 0 && list[index - 1].label.hasPrefix("▸ "))
+      let needed = Self.minimumHeight(text, bold: bold, row: row)
       sizes.append("\(text.label.prefix(24)) \(Int(text.frame.height))/\(Int(needed))")
       if text.frame.height < needed {
         failures.append("« \(text.label) » : rogné, \(text.frame.height) pt pour \(needed) pt au moins")
@@ -95,13 +97,13 @@ nonisolated struct RecipeSheetTexts {
   }
 
   /// Hauteur qu'il faut au moins à ce texte en AX5. Même tolérance que `TextGrowth` : 10 %, une demi-ligne au plus.
-  private static func minimumHeight(_ text: Text, row: CGFloat) -> CGFloat {
+  private static func minimumHeight(_ text: Text, bold: Bool, row: CGFloat) -> CGFloat {
     // 1 pt de plus : les cadres sont arrondis au pixel, et un mot ne doit pas être coupé pour si peu.
     let width = max(min(text.frame.width, row - rowMargins), 1) + 1
     // En-tête de section : en `footnote` et en majuscules sur iOS 18.
     let isHeader = !text.isStep && text.label == text.label.uppercased() && text.label != text.label.lowercased()
     let needed = (text.parts ?? [text.label])
-      .map { TextGrowth.height($0, isHeader ? .footnote : .body, bold: text.isHighlighted, width: width) }
+      .map { TextGrowth.height($0, isHeader ? .footnote : .body, bold: bold, width: width) }
       .reduce(0, +)
     let line = TextGrowth.height("A", .body, width: width)
     return (needed - min(needed * 0.1, line / 2)).rounded(.down)

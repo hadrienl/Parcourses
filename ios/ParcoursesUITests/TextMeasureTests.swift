@@ -131,6 +131,10 @@ nonisolated final class TextMeasureTests: XCTestCase {
     var cut = common + split
     cut[0].ink[0] = 215.4
     XCTAssertEqual(failures(cut).count, 1)
+    // « 4 pièce(… » exposé à part : en gras, 240 pt ne suffisent pas.
+    cut = apart
+    cut[1] = text("4 pièce(s)", 240, 63)
+    XCTAssertEqual(failures(cut).count, 1)
     // « Poivr… » : une seule ligne, trop étroite pour le mot.
     cut = common + split
     cut[5] = text("Poivron", 110, 62.7)
