@@ -43,7 +43,7 @@ Environ 15 minutes par téléphone. À faire avec une recette dont deux étapes 
    - « Autoriser l'alarme ? » s'ouvre aussitôt après la réponse, jamais en même temps. Le minuteur court déjà.
    - « Autoriser l'alarme » ouvre le réglage d'Android de Parcourses. Activer, revenir : « Alarme autorisée… », et l'icône d'alarme du système est affichée.
    - Verrouiller et ne plus toucher le téléphone : **l'alarme sonne à l'heure**. Refaire avec 30 minutes. C'est le défaut constaté sur Samsung, qui gèle les apps en veille : noter le retard éventuel.
-   - Un « Terminé à … » muet voudrait dire que l'alarme a été retenue plus de 5 minutes.
+   - « Terminé à … » sans que le téléphone ait sonné voudrait dire que l'alarme a été retenue plus de 5 minutes.
    - Retirer l'accès, effacer les données de l'app, puis refaire en choisissant « Pas maintenant » : le minuteur continue, la fenêtre ne revient pas, et le réglage reste proposé dans la recette et dans Compte, « Minuteries ».
 2. Mettre le téléphone en silencieux, volume des alarmes au milieu.
    - L'alarme sonne en boucle, sans coupure audible au raccord (toutes les 4 secondes). « Arrêter » et « Ouvrir la recette » sont accessibles, y compris écran verrouillé.

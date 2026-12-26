@@ -307,8 +307,9 @@ class RecipeAlarmPermissionTest {
         step(0)
         rule.onNodeWithText("Autoriser l’alarme").performClick()
         leaveAndReturn {
-            restoration.emulateSavedInstanceStateRestore()
+            // Accordé d'abord : l'activité recréée doit se souvenir qu'il manquait.
             ShadowAlarmManager.setCanScheduleExactAlarms(true)
+            restoration.emulateSavedInstanceStateRestore()
         }
         rule.onNodeWithText("Alarme autorisée", substring = true).assertExists()
     }
