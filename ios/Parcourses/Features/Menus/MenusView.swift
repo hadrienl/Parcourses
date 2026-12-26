@@ -555,7 +555,9 @@ private struct MenusSharingSheet: View {
     if !moderating, moderation == nil, outcome == nil, invitation.email.isEmpty {
       sharing = nil
     } else if model.error == nil {
-      toast.show([outcome, Self.sentMessage].compactMap(\.self).joined(separator: " "))
+      // Une seule fois, même après plusieurs invitations.
+      let isSaid = outcome?.hasSuffix(Self.sentMessage) == true
+      toast.show([outcome, isSaid ? nil : Self.sentMessage].compactMap(\.self).joined(separator: " "))
     }
   }
 

@@ -525,8 +525,10 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     XCTAssertTrue(sheet.exists)
     XCTAssertFalse(invite.isEnabled, "adresse envoyée encore là")
 
-    email.tap()
+    // Le champ peut reprendre le focus seul à la fermeture de l'alerte.
+    focus(email)
     type("lent@exemple.fr", into: email, app)
+    XCTAssertEqual(email.value as? String, "lent@exemple.fr")
     invite.tap()
     email.typeText("a")
     let confirmation = NSPredicate(format: "identifier == 'sharingToast' AND label BEGINSWITH 'Invitation envoyée.'")
