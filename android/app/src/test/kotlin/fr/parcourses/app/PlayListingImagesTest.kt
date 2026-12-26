@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
@@ -38,6 +40,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -104,6 +107,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.awt.image.BufferedImage
 import java.io.File
+import java.time.Clock
+import java.time.Duration
 import java.time.LocalDate
 import javax.imageio.ImageIO
 import kotlin.time.Duration.Companion.minutes
@@ -375,36 +380,47 @@ class PlayListingImagesTest {
     // region Captures de téléphone, dans l'ordre de la fiche
 
     @Test
-    fun sortedList() =
-        phone("1-liste-triee") { ShoppingScreen(sorted, TextFieldState(), ShoppingActions(), announce = {}) }
+    fun sortedList() {
+        val dictation = scriptedDictation()
+        phone("1-liste-triee") {
+            ShoppingScreen(sorted, TextFieldState(), ShoppingActions(), announce = {}, dictation = dictation)
+        }
+    }
 
     @Test
-    fun weekMenus() = illustrated("2-menus") { MenusView(menus, MenusActions()) }
+    fun weekMenus() =
+        illustrated("2-menus") {
+            val navigation = remember { newNavigation().apply { select(AppTab.Menus) } }
+            RootTabs(navigation, invitations = 0, keyboard = false) { MenusView(menus, MenusActions()) }
+        }
 
     /** Première étape faite : son minuteur tourne, la suivante est en cours. */
     @Test
     fun recipeTimer() {
+        // Étape cochée il y a un peu plus de trois minutes : le minuteur a visiblement avancé.
+        val started = Clock.offset(Clock.systemUTC(), Duration.ofSeconds(-ELAPSED_SECONDS))
         val context = ApplicationProvider.getApplicationContext<Application>()
-        val store = RecipeProgressStore(context.getSharedPreferences("menus", Context.MODE_PRIVATE), { "a" })
+        val store = RecipeProgressStore(context.getSharedPreferences("menus", Context.MODE_PRIVATE), { "a" }, started)
         store.toggleStep("e1", 1, 0, RECIPE_TIMER)
         val kitchen =
             RecipeKitchen(today = MENU_DAY, photosReady = true, favorite = RecipeFavoriteControl(true))
         decodeThumbnails("Spaghetti", "Ail", "Huile d’olive", "Basilic")
-        illustrated("3-recette", act = { scrollTo(recipeStepTag(0)) }) {
+        illustrated("3-recette", act = { scrollTo(recipeStepTag(0), above = STEP_MARGIN_PX) }) {
             RecipeDetail(illustratedEntry, RecipeDetailMode.Cooking, store, {}, kitchen = kitchen)
         }
     }
 
     @Test
-    fun shoppingMode() =
-        phone("4-mode-courses") { ShoppingScreen(shopping, TextFieldState(), ShoppingActions(), announce = {}) }
+    fun shoppingMode() {
+        val dictation = scriptedDictation()
+        phone("4-mode-courses") {
+            ShoppingScreen(shopping, TextFieldState(), ShoppingActions(), announce = {}, dictation = dictation)
+        }
+    }
 
     @Test
     fun dictation() {
-        val scope = CoroutineScope(Dispatchers.Main + Job())
-        val center = DictationCenter(ScriptedTranscription(Script.Says(PHRASE), scope), scope = scope)
-        runBlocking { center.refresh() }
-        val dictation = ScreenDictation(center, EntryAnalyzer()) { emptyList() }
+        val dictation = scriptedDictation()
         decodeThumbnails("lait", "yaourts nature", "pain de campagne")
         phone(
             "5-dictee",
@@ -432,10 +448,24 @@ class PlayListingImagesTest {
     }
 
     @Test
-    fun sharedList() =
+    fun sharedList() {
+        val dictation = scriptedDictation()
         phone("6-liste-partagee") {
-            ListDetailScreen(sharedList, TextFieldState(), {}, {}, {}, {}, {}, {}, onStartShopping = {}, onShare = {})
+            ListDetailScreen(
+                sharedList,
+                TextFieldState(),
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                onStartShopping = {},
+                onShare = {},
+                dictation = dictation,
+            )
         }
+    }
 
     @Test
     fun storeChoice() = phone("7-magasin") { StorePickerScreen(picker, TextFieldState(), pickerActions) }
@@ -466,10 +496,22 @@ class PlayListingImagesTest {
         labels.mapNotNull(StandardPhotos::key).forEach { StandardPhotoLoader.image(context, it, pixels) }
     }
 
-    private fun scrollTo(tag: String) {
-        rule
-            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
-            .performScrollToNode(hasTestTag(tag))
+    /** Amène [tag] en haut de l'écran, en laissant [above] pixels au-dessus : l'en-tête recouvre le haut de la liste. */
+    private fun scrollTo(
+        tag: String,
+        above: Float,
+    ) {
+        val list = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        list.performScrollToNode(hasTestTag(tag))
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -above) }
+    }
+
+    /** Dictée disponible, comme sur un téléphone Android 13 et plus : le micro s'affiche à la place du « + ». */
+    private fun scriptedDictation(): ScreenDictation {
+        val scope = CoroutineScope(Dispatchers.Main + Job())
+        val center = DictationCenter(ScriptedTranscription(Script.Says(PHRASE), scope), scope = scope)
+        runBlocking { center.refresh() }
+        return ScreenDictation(center, EntryAnalyzer()) { emptyList() }
     }
 
     private fun waitFor(tag: String) {
@@ -570,6 +612,8 @@ class PlayListingImagesTest {
         const val WAIT_MS = 10_000L
         const val PHRASE = "du lait, trois yaourts nature et du pain de campagne"
         const val RECIPE_TIMER = 15 * 60
+        const val ELAPSED_SECONDS = 192L
+        const val STEP_MARGIN_PX = 130f
         const val PHONE_WIDTH = 1080
         const val PHONE_HEIGHT = 1920
         const val FEATURE_WIDTH = 1024
