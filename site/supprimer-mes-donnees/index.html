@@ -12,7 +12,8 @@
 </head>
 <body>
   <!-- Suppression du compte et des données (#68 Q4, #87 lot 87.8) : l'URL saisie dans la Play Console. Texte validé
-       par l'éditeur le 16 novembre 2026. -->
+       par l'éditeur le 16 novembre 2026. Menus, recettes favorites, photos et accès des assistants (#307) ajoutés le
+       22 décembre 2026. -->
   <main class="doc">
     <div class="top">
       <p class="brand">Parcourses</p>
@@ -22,22 +23,24 @@
 
     <h2>Depuis l'app, tout de suite</h2>
     <ol>
-      <li>Ouvrez Parcourses.
-        <ul>
-          <li><strong>Avec un compte e-mail</strong> : dans <strong>Mes listes</strong>, touchez votre initiale (ou l'icône de personne) pour ouvrir l'écran <strong>Compte</strong>.</li>
-          <li><strong>Sans compte e-mail</strong> : ouvrez l'écran <strong>À propos</strong>.</li>
-        </ul>
-      </li>
+      <li>Dans Parcourses, ouvrez <strong>Compte</strong> (sur iPhone, l'onglet Compte ; sur Android, votre initiale ou l'icône de personne en haut de l'écran), puis <strong>Connexion utilisateur</strong>, avec ou sans compte e-mail.</li>
       <li>Touchez <strong>Supprimer mes données…</strong>, puis confirmez.</li>
     </ol>
-    <p>La suppression est immédiate et définitive. Elle se fait de la même façon sur iPhone et sur Android.</p>
+    <p>La suppression est immédiate et définitive. Les photos de recettes, elles, sont effacées environ 7&nbsp;jours plus tard. Elle se fait sur iPhone comme sur Android.</p>
+    <p>Dans une version antérieure à la 1.0.0, le bouton est dans <strong>À propos</strong> sans compte e-mail, et dans <strong>Compte</strong> avec un compte e-mail.</p>
+
+    <p>Si le bouton indique <strong>Effacer les données de cet appareil…</strong>, l'app ne peut pas supprimer votre compte sur le serveur : elle n'efface que ce téléphone. Demandez alors la suppression du compte par e-mail (voir « Sans l'app », plus bas).</p>
 
     <h2>Ce qui est supprimé</h2>
     <ul>
       <li>votre compte : identifiant, adresse e-mail et prénom s'il y en a ;</li>
       <li>vos listes et leurs articles ;</li>
       <li>vos visites en magasin et les articles cochés ;</li>
-      <li>les invitations que vous avez envoyées, et votre place dans les listes partagées avec vous ;</li>
+      <li>vos calendriers de menus que vous ne partagez avec personne, avec leurs plats et leurs recettes, et le journal de vos modifications de menus ;</li>
+      <li>vos recettes favorites ;</li>
+      <li>les accès des assistants IA que vous avez autorisés, et les jetons créés dans l'app : ils cessent aussitôt de fonctionner ;</li>
+      <li>les photos de recettes dont plus rien ne se sert, environ 7&nbsp;jours après ;</li>
+      <li>les invitations à une liste que vous avez envoyées, et votre place dans les listes et les calendriers partagés avec vous ;</li>
       <li>les libellés que vous avez saisis et qui ne sont pas encore publiés dans le catalogue commun ;</li>
       <li>votre journal de connexion.</li>
     </ul>
@@ -46,13 +49,27 @@
     <h2>Ce qui reste</h2>
     <ul>
       <li><strong>Une liste que vous partagiez</strong> passe au plus ancien de ses membres autorisés à la modifier, ou à défaut au plus ancien de ses membres, qui la garde. Une liste sans autre membre est supprimée.</li>
+      <li><strong>Un calendrier de menus que vous partagiez</strong> passe lui aussi au plus ancien de ses membres autorisés à le modifier, ou à défaut au plus ancien de ses membres. Il garde ses plats, leurs photos et ses invitations en attente. Un calendrier sans autre membre est supprimé, avec ses invitations.</li>
+      <li><strong>Une liste de courses préparée depuis le calendrier d'un autre</strong> appartient à cette personne et reste chez elle.</li>
+      <li><strong>Les plats que vos assistants ont ajoutés dans les calendriers des autres</strong> restent dans ces calendriers, avec leurs photos. Un plat n'indique pas qui l'a ajouté.</li>
+      <li><strong>Une recette que l'assistant d'un autre membre a ajoutée ou modifiée</strong> dans l'un de vos calendriers reste dans le journal des modifications de ce membre, jusqu'à la suppression de son compte.</li>
+      <li><strong>Une recette qu'un autre membre a mise dans ses favoris</strong> reste chez lui, photos comprises : c'est sa copie. Elle est effacée quand il la retire ou supprime son compte.</li>
+      <li><strong>Ce qu'un assistant IA a déjà lu ou écrit</strong> peut rester chez son éditeur (Anthropic, OpenAI, xAI ou un autre), selon ses propres règles. C'est à lui qu'il faut en demander la suppression.</li>
+      <li><strong>Un signalement</strong>, fait par vous ou à votre sujet, reste un an après sa création, puis il est effacé automatiquement. Il garde une copie de ce qui a été signalé : le nom d'une liste ou d'un calendrier, des noms d'articles ou de recettes, un prénom. Si vous avez été signalé comme membre, il garde aussi l'identifiant de votre compte supprimé. L'e-mail qui en a averti l'équipe Parcourses garde cette copie et les identifiants des comptes concernés ; il n'est pas effacé automatiquement : l'équipe l'efface à la main au même terme.</li>
       <li><strong>Votre contribution au plan commun des rayons</strong> reste. Ce plan ne contient aucun identifiant de personne.</li>
       <li><strong>Les produits du catalogue commun déjà publiés</strong> restent. Ils ne sont rattachés à personne.</li>
       <li><strong>Les articles que vous avez ajoutés ou modifiés dans les listes des autres</strong> restent dans ces listes, sans plus indiquer que vous en êtes l'auteur.</li>
-      <li><strong>Une invitation reçue à votre adresse</strong> est effacée au plus tard 30&nbsp;jours après son expiration.</li>
-      <li><strong>Un signalement</strong>, fait par vous ou à votre sujet, reste un an après sa création, puis il est effacé automatiquement. Il garde une copie de ce qui a été signalé : le nom d'une liste ou d'un calendrier, des noms d'articles ou de recettes, un prénom. Si vous avez été signalé comme membre, il garde aussi l'identifiant de votre compte supprimé. L'e-mail qui en a averti l'équipe Parcourses garde cette copie et les identifiants des comptes concernés ; il n'est pas effacé automatiquement : l'équipe l'efface à la main au même terme.</li>
+      <li><strong>Une invitation reçue à votre adresse</strong> est effacée au plus tard 30&nbsp;jours après son expiration, pour une liste. Pour un calendrier de menus, elle reste jusqu'à ce que la personne qui le possède l'annule ou que le calendrier soit supprimé, et votre adresse reste dans le journal de la personne qui vous a invité, jusqu'à la suppression de son compte.</li>
     </ul>
     <p>Ce qui reste n'est plus rattaché à votre compte, sauf les identifiants gardés dans un signalement et votre adresse dans une invitation reçue. Sauf durée indiquée plus haut, il est gardé sans limite de durée. Dans le plan actuel, aucune sauvegarde n'est conservée au-delà de la suppression ; si cela change, cette page sera mise à jour.</p>
+
+    <h2>Supprimer une partie seulement</h2>
+    <ul>
+      <li><strong>Une recette favorite</strong> : touchez de nouveau son cœur.</li>
+      <li><strong>L'accès d'un assistant ou un jeton</strong> : ouvrez <strong>Compte</strong>, puis <strong>Connexion agents</strong>, et touchez <strong>Révoquer</strong>. L'accès cesse aussitôt ; sa trace est effacée avec votre compte.</li>
+      <li><strong>Un plat et ses photos</strong> : demandez-le à un assistant autorisé à modifier le calendrier. Le texte de la recette reste dans le journal des modifications, jusqu'à la suppression du compte dont l'assistant l'a ajoutée ou modifiée. Faites-le avant de supprimer votre compte si vous ne voulez pas laisser ce plat dans un calendrier partagé.</li>
+    </ul>
+    <p>Les photos sont effacées environ 7&nbsp;jours après, si rien d'autre ne s'en sert. Le détail est dans la <a href="/confidentialite/#photos">politique de confidentialité</a>.</p>
 
     <h2>Sans l'app</h2>
     <p><strong>Si votre compte a une adresse e-mail</strong>, écrivez à <a href="mailto:parcourses@hadrien.eu?subject=Supprimer%20mes%20donn%C3%A9es">parcourses@hadrien.eu</a> depuis cette adresse, avec l'objet « Supprimer mes données ». Nous vérifions que la demande vient bien de cette adresse, puis supprimons le compte exactement comme le fait l'app, dans un délai de 30&nbsp;jours, et vous le confirmons. Vous pouvez aussi réinstaller l'app, vous connecter avec cette adresse et supprimer vos données vous-même. Sans demande de votre part, un compte e-mail est supprimé après 3&nbsp;ans sans utilisation de l'app. Un e-mail vous prévient au moins 30&nbsp;jours avant ; ouvrir l'app connectée à votre compte avant la date qu'il indique suffit à le garder.</p>
