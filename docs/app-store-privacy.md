@@ -11,9 +11,10 @@ vérifie `PrivacyManifestTests` (`ios/ParcoursesTests/AccessibilityTests.swift`)
 ## Définition d'Apple
 
 D'après Apple, une donnée est « collectée » quand elle quitte l'appareil d'une façon qui permet au développeur ou à
-ses partenaires d'y accéder plus longtemps que le temps nécessaire pour répondre à la demande en temps réel. La
-position envoyée à `nearby_stores` et le texte d'une recherche de magasin ne sont jamais enregistrés : ce ne sont pas
-des données collectées. Il faut quand même le dire dans la politique de confidentialité, ce que fait `/confidentialite/`.
+ses partenaires d'y accéder plus longtemps que le temps nécessaire pour répondre à la demande en temps réel. Les
+coordonnées envoyées à `nearby_stores` et le texte d'une recherche de magasin ne sont jamais enregistrés : ce ne sont pas
+des données collectées. Une visite l'est : elle garde le compte, le magasin (un point précis) et l'heure, donc le lieu où
+se trouvait la personne. D'où « Localisation précise » (#371). Il faut quand même le dire dans la politique de confidentialité, ce que fait `/confidentialite/`.
 
 ## Réponses proposées
 
@@ -29,13 +30,13 @@ personnalisation, ni marketing.
 | Coordonnées | Adresse e-mail | `NSPrivacyCollectedDataTypeEmailAddress` | L'adresse du compte, facultative (connexion par code, #87), et celle d'une personne invitée à une liste ou à un calendrier de menus |
 | Coordonnées | Nom | `NSPrivacyCollectedDataTypeName` | Le prénom, facultatif, montré aux membres des listes partagées |
 | Contenu utilisateur | Autre contenu utilisateur | `NSPrivacyCollectedDataTypeOtherUserContent` | Listes, libellés et quantités, calendriers de menus et leurs recettes (#158), partagés avec les membres invités ; suggestions masquées (#191) et recettes favorites (#235), privées |
-| Contenu utilisateur | Photos ou vidéos | `NSPrivacyCollectedDataTypePhotosorVideos` (**à ajouter au manifeste**) | Les photos de recettes (#182), déclarées par prudence : voir la fin du document |
+| Contenu utilisateur | Photos ou vidéos | `NSPrivacyCollectedDataTypePhotosorVideos` | Les photos des recettes, gardées sur le serveur et rattachées au compte qui les a ajoutées par son assistant (#182) |
+| Localisation | Localisation précise | `NSPrivacyCollectedDataTypePreciseLocation` | Les visites : magasin, début et fin, avec le compte. Pas les coordonnées GPS, jamais gardées |
 | Identifiants | Identifiant utilisateur | `NSPrivacyCollectedDataTypeUserID` | UUID du compte Supabase (anonyme ou e-mail) |
 | Achats | Historique d'achats | `NSPrivacyCollectedDataTypePurchaseHistory` | Les articles cochés en magasin, pendant une visite |
 | Données d'utilisation | Interaction avec le produit | `NSPrivacyCollectedDataTypeProductInteraction` | Visites (magasin, début et fin) et ordre des coches |
 
 **Non déclarés :**
-- la position : jamais enregistrée ;
 - les contacts : jamais lus ;
 - les identifiants d'appareil et publicitaires ;
 - les diagnostics : ni journal de plantage ni mesure de performance ne sont envoyés ;
@@ -52,7 +53,7 @@ personnalisation, ni marketing.
 
 ## Manifeste de confidentialité
 
-- **App** (`ios/Parcourses/PrivacyInfo.xcprivacy`) : les types ci-dessus sauf « Photos ou vidéos », pas encore ajouté, sans suivi et sans domaine de suivi.
+- **App** (`ios/Parcourses/PrivacyInfo.xcprivacy`) : les huit types ci-dessus, sans suivi et sans domaine de suivi.
   `UserDefaults` est déclaré avec la raison `CA92.1` (préférences et curseurs de synchro de l'app). Les dates des
   fichiers sont déclarées avec la raison `C617.1` : le cache des photos de recettes (#182) lit et met à jour la date de
   modification de ses fichiers, dans le conteneur de l'app, pour retirer les moins récemment vues. Aucun changement
@@ -120,7 +121,7 @@ que le texte, qui devient des articles. Seuls ces articles partent au serveur, c
 
 - Ajouter des notifications push : le jeton d'appareil devient un identifiant à déclarer.
 - Ajouter un rapport de plantage (Crashlytics, Sentry…) : déclarer « Diagnostics ».
-- Enregistrer la position : déclarer « Localisation », et revoir #9 §15.
+- Enregistrer les coordonnées GPS : « Localisation précise » est déjà déclarée pour les visites, mais revoir #9 §15 et la politique.
 - Faire appeler une IA par l'app ou par le serveur (génération de recettes, par exemple) : ce serait un partage avec
   un tiers choisi par nous, à déclarer, avec un consentement dans l'app avant tout envoi (5.1.2(i)).
 - Passer la dictée à une reconnaissance serveur, ou faire découper la phrase par une IA en ligne (#166, §8.3) : l'audio
@@ -128,6 +129,6 @@ que le texte, qui devient des articles. Seuls ces articles partent au serveur, c
 
 ## Photos privées de recettes (#182)
 
-Choix retenu le 22 décembre 2026, que l'utilisateur peut encore changer : les déclarer par prudence, comme sur Google Play (`docs/play-data-safety.md` §5.9), sous « Photos ou vidéos », liées à l'utilisateur, sans suivi, pour le fonctionnement de l'app. L'app n'envoie aucune photo, mais une photo peut venir de la personne, par son assistant, et reste liée à son compte. Rien n'est saisi dans App Store Connect. À faire dans un lot iOS avant la release : ajouter `NSPrivacyCollectedDataTypePhotosorVideos` à `PrivacyInfo.xcprivacy` et au test `PrivacyManifestTests`.
+Déclarées sous « Photos ou vidéos », liées à l'utilisateur, sans suivi, pour le fonctionnement de l'app : le serveur les garde avec le compte qui les a ajoutées. L'app elle-même n'envoie aucune photo.
 
 Photos ajoutées par un assistant IA autorisé, jamais par l’app, liées au compte pour les fonctionnalités de l’app et partagées avec les proches autorisés. Aucun suivi publicitaire. Le serveur récupère les photos distantes, retire les métadonnées et stocke les variantes en privé. Les fichiers envoyés sont supprimés après traitement, les envois abandonnés après une heure et les variantes sept jours après la disparition du dernier rattachement.
