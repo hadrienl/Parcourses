@@ -191,7 +191,7 @@ class StorePickerScreenTest {
     fun theLocationRequestIsExplainedBeforeTheSystemDialog() {
         show(StorePickerUiState(phase = StorePickerPhase.PermissionNeeded))
         rule.onNodeWithText("Trouver votre magasin").assertIsDisplayed()
-        rule.onNodeWithText("Elle n'est pas conservée.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Vos coordonnées ne sont pas conservées", substring = true).assertIsDisplayed()
         // Rien n'est demandé tant que l'utilisateur n'a pas appuyé.
         assertTrue(events.isEmpty())
         rule.onNodeWithTag(TAG_PRIMARY_ACTION).performClick()
