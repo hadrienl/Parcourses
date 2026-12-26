@@ -20,6 +20,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -74,8 +76,12 @@ fun ReceivedInvitationsScreen(
     onRefresh: () -> Unit = {},
     accountEmail: String? = null,
     announce: ((String) -> Unit)? = rememberAnnouncer(),
+    moderation: InvitationModeration? = null,
+    onNoticeShown: () -> Unit = {},
 ) {
     ListSurface {
+        val snackbar = remember { SnackbarHostState() }
+        ModerationOutcomeEffect(snackbar, state.notice, onNoticeShown)
         val count = state.invitations.size
         val title =
             if (count == 0) {
@@ -89,28 +95,9 @@ fun ReceivedInvitationsScreen(
             color = Ticket.colors.desk,
             scroll = list,
             modifier = modifier,
+            snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                    title = {
-                        Text(
-                            title,
-                            modifier =
-                                Modifier.semantics {
-                                    heading()
-                                    if (liveResult != null) {
-                                        liveRegion = LiveRegionMode.Polite
-                                        stateDescription = liveResult
-                                    }
-                                },
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.sharing_close))
-                        }
-                    },
-                )
+                InvitationsTopBar(title, liveResult, onBack)
             },
         ) { padding ->
             RefreshBox(state.isReading, onRefresh, padding) {
@@ -120,7 +107,14 @@ fun ReceivedInvitationsScreen(
                     contentPadding = padding.withMargins(bottom = TicketDimens.spaceL),
                 ) {
                     items(state.invitations, key = { it.id.toString() }) { invitation ->
-                        InvitationItem(invitation, state, onAccept, onDecline, stringResource(R.string.inv_sheet))
+                        InvitationItem(
+                            invitation,
+                            state,
+                            onAccept,
+                            onDecline,
+                            stringResource(R.string.inv_sheet),
+                            moderation,
+                        )
                     }
                     if (count == 0 && state.isLoaded && !state.readFailed) item { NoInvitation(accountEmail) }
                     if (state.readFailed && !state.isReading) item { UnreadInvitations(onRefresh) }
@@ -128,6 +122,36 @@ fun ReceivedInvitationsScreen(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InvitationsTopBar(
+    title: String,
+    liveResult: String?,
+    onBack: () -> Unit,
+) {
+    TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+        title = {
+            Text(
+                title,
+                modifier =
+                    Modifier.semantics {
+                        heading()
+                        if (liveResult != null) {
+                            liveRegion = LiveRegionMode.Polite
+                            stateDescription = liveResult
+                        }
+                    },
+            )
+        },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.sharing_close))
+            }
+        },
+    )
 }
 
 /** Tirer pour relire : la liste passe sous la barre du haut ; l'indicateur, lui, sort de dessous. */

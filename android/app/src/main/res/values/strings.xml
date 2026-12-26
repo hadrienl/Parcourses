@@ -11,6 +11,11 @@
     <string name="about_privacy_tracking">Parcourses ne vous suit pas et n\'utilise aucun outil d\'analyse tiers.</string>
     <string name="about_privacy_data">Pour apprendre l\'ordre des rayons, Parcourses enregistre vos listes, les magasins où vous faites vos courses, l\'heure de vos visites et les articles que vous cochez. Ces données sont rattachées à un identifiant anonyme, sans nom ni e-mail.</string>
     <string name="about_privacy_data_email">Pour apprendre l\'ordre des rayons, Parcourses enregistre vos listes, les magasins où vous faites vos courses, l\'heure de vos visites et les articles que vous cochez. Ces données sont rattachées à votre compte : votre adresse e-mail ne sert qu\'à vous connecter, et seul votre prénom est montré aux membres de vos listes.</string>
+    <string name="about_contact_title">Contact</string>
+    <string name="about_contact_body">Une question, un contenu choquant, un abus ? Écrivez-nous : parcourses@hadrien.eu. Nous répondons aux signalements sous 24 h.</string>
+    <string name="about_contact_action">Écrire à l’équipe Parcourses</string>
+    <string name="about_rules">Règles d’utilisation</string>
+    <string name="about_rules_action">Ouvrir les règles d’utilisation dans le navigateur</string>
     <string name="about_privacy_policy">Politique de confidentialité</string>
     <string name="about_privacy_policy_action">Ouvrir la politique de confidentialité dans le navigateur</string>
     <string name="about_privacy_catalog">Les noms d\'articles que vous saisissez restent privés. Un nom ne rejoint le catalogue commun, sans lien avec vous, qu\'une fois saisi par au moins trois personnes.</string>

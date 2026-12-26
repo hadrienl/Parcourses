@@ -87,6 +87,8 @@ fun InvitationCard(
     footer: (@Composable () -> Unit)? = null,
     declining: Boolean = false,
     enabled: Boolean = true,
+    /** Menu « ⋮ » (Signaler, Bloquer, #173), en haut à droite, hors de l'élément de lecture de la carte. */
+    menu: (@Composable () -> Unit)? = null,
 ) {
     ListSurface {
         val colors = Ticket.colors
@@ -116,16 +118,7 @@ fun InvitationCard(
                 .testTag(TAG_INVITATION_CARD),
             verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS),
         ) {
-            Column(Modifier.clearAndSetSemantics { contentDescription = spoken }) {
-                CapsText(label, style = Ticket.type.aisle, color = colors.inkMuted)
-                Row(Modifier.padding(top = TicketDimens.spaceXs), verticalAlignment = Alignment.Top) {
-                    MemberAvatar(SharingDecisions.memberInitial(content.inviterName), size = AvatarSize.member)
-                    Column(Modifier.padding(start = TicketDimens.spaceS)) {
-                        Text(headline, style = Ticket.type.item.copy(fontWeight = FontWeight.Bold), color = colors.ink)
-                        if (meta.isNotEmpty()) Text(meta, style = Ticket.type.meta, color = colors.inkMuted)
-                    }
-                }
-            }
+            CardHeader(content.inviterName, label, headline, meta, spoken, menu)
             footer?.invoke()
             if (accepting) {
                 Button(
@@ -143,7 +136,34 @@ fun InvitationCard(
             } else {
                 InvitationButtons(acceptLabel, onAccept, onDecline, large, declining, enabled && !declining)
             }
+            RulesNote()
         }
+    }
+}
+
+/** En-tête de la carte, lu d'un bloc (« Invitation. Hadrien vous invite à … ») ; le menu « ⋮ » à part. */
+@Composable
+private fun CardHeader(
+    inviterName: String?,
+    label: String,
+    headline: String,
+    meta: String,
+    spoken: String,
+    menu: (@Composable () -> Unit)?,
+) {
+    val colors = Ticket.colors
+    Row(verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken }) {
+            CapsText(label, style = Ticket.type.aisle, color = colors.inkMuted)
+            Row(Modifier.padding(top = TicketDimens.spaceXs), verticalAlignment = Alignment.Top) {
+                MemberAvatar(SharingDecisions.memberInitial(inviterName), size = AvatarSize.member)
+                Column(Modifier.padding(start = TicketDimens.spaceS)) {
+                    Text(headline, style = Ticket.type.item.copy(fontWeight = FontWeight.Bold), color = colors.ink)
+                    if (meta.isNotEmpty()) Text(meta, style = Ticket.type.meta, color = colors.inkMuted)
+                }
+            }
+        }
+        menu?.invoke()
     }
 }
 
@@ -233,6 +253,7 @@ internal fun InvitationsEntry(
     onAccept: (ReceivedInvitation) -> Unit,
     onDecline: (ReceivedInvitation) -> Unit,
     onOpenAll: () -> Unit,
+    moderation: InvitationModeration? = null,
 ) {
     val invitations = state.invitations
     if (invitations.isEmpty()) return
@@ -246,6 +267,7 @@ internal fun InvitationsEntry(
         onAccept,
         onDecline,
         label = pluralStringResource(R.plurals.inv_entry, 1, 1),
+        moderation = moderation,
     )
 }
 
@@ -257,9 +279,14 @@ internal fun InvitationItem(
     onAccept: (ReceivedInvitation) -> Unit,
     onDecline: (ReceivedInvitation) -> Unit,
     label: String,
+    moderation: InvitationModeration? = null,
 ) {
     var confirming by rememberSaveable(invitation.id.toString()) { mutableStateOf(false) }
+    // Feuille « Signaler » ou « Bloquer » ouverte (#173).
+    var reporting by rememberSaveable(invitation.id.toString()) { mutableStateOf(false) }
+    var blocking by rememberSaveable(invitation.id.toString()) { mutableStateOf(false) }
     val id = invitation.id.toString()
+    val inviter = invitation.inviterName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.inv_someone)
     Column(
         Modifier.padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceXs),
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
@@ -272,8 +299,32 @@ internal fun InvitationItem(
             onDecline = { confirming = true },
             declining = state.declining == id,
             enabled = !state.isAnswering,
+            menu =
+                moderation?.let {
+                    {
+                        InvitationMenu(
+                            inviter = inviter,
+                            busy = state.moderating == id,
+                            onReport = { reporting = true },
+                            onBlock = { blocking = true },
+                        )
+                    }
+                },
         )
         state.error?.takeIf { it.first == id }?.let { InvitationErrorText(it.second) }
+    }
+    if (moderation != null) {
+        InvitationModerationDialogs(
+            invitation,
+            inviter,
+            moderation,
+            reporting = reporting,
+            blocking = blocking,
+            onClose = {
+                reporting = false
+                blocking = false
+            },
+        )
     }
     if (confirming) {
         DeclineDialog(
