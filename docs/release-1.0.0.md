@@ -5,15 +5,15 @@ Visée le 26 décembre 2026. Ticket #371. État au 26 décembre, dans la nuit : 
 ## Avant tout : quatre points bloquants
 
 1. **« Signaler et bloquer » (#173)** manque dans l'app iOS de `main`. Apple a refusé l'app sur ce motif (règle 1.2).
-   **iOS** : PR #374 ouverte, avec #368 et #362 ; unitaires et tests d'interface de #173 verts en local, CI et audits
-   iOS 18 en attente. **Android** : sur `main` (#376).
+   **iOS** : dans #373, qui réunit #373 et #374 (#173, #368, #362, #375, #285) ; CI et audits iOS 18 en attente.
+   **Android** : sur `main` (#376).
 2. **Politique de confidentialité.** La version en ligne ne décrit ni la dictée Android, ni les photos de recettes, et
    dit encore qu'un agent se reconnecte « sans rien redemander », faux depuis #365. Les relecteurs des stores la lisent :
    elle doit être à jour **avant la soumission**. #309 ne peut pas partir si tôt, sa page d'accueil annonce la 1.0.0.
    La branche `fix/371-confidentialite` ne contient que la politique et la page « Supprimer mes données ». Elle est prête,
    sans PR.
-3. **CI iOS de `main`** : pas encore de run complet vert. #370 est fusionnée ; les douze audits de #362 sont corrigés
-   dans #374. Après sa fusion, lancer un run complet (étape 6).
+3. **CI iOS de `main`** : pas encore de run complet vert. Les corrections sont dans #373. Après sa fusion, lancer un run
+   complet (étape 6).
 4. **La fiche Play est commune à toute l'app** : l'envoyer montre les menus à des personnes qui téléchargent encore la
    0.1.1. Elle part donc avec la mise en production, **publication gérée** activée.
 
@@ -22,7 +22,7 @@ Visée le 26 décembre 2026. Ticket #371. État au 26 décembre, dans la nuit : 
 | # | Étape | Accord de l'utilisateur |
 | --- | --- | --- |
 | 1 | Finir « Signaler et bloquer » sur iOS et Android, relecture indépendante, CI | Oui, pour chaque fusion |
-| 2 | Fusionner #374 (iOS : #173, #368, #362), les PR retenues, puis `release/0.2.0` (version 1.0.0, textes ; la branche garde son ancien nom) | Oui |
+| 2 | Fusionner #373 (tout iOS ; #374 est fermée comme incluse), puis `release/0.2.0` (version 1.0.0, textes ; la branche garde son ancien nom) | Oui |
 | 3 | Vérifier la production, en lecture seule (liste plus bas). S'il manque quelque chose : migrations d'abord, fonctions ensuite | Oui |
 | 4 | Ajouter « Photos » au manifeste iOS et à son test, si la déclaration ci-dessous est confirmée | Non |
 | 5 | Refaire les captures (plus bas) | Validation des images |
@@ -61,18 +61,18 @@ Déjà confirmé par la coordination : `report-content`, `moderation-digest` et 
 
 | Ticket | Code | Ce qui permet de le fermer |
 | --- | --- | --- |
-| #173 Signaler et bloquer | iOS : #374 ; Android : sur `main` (#376) | Fusion de #374, puis l'essai avec un second compte |
-| #362 Audits iOS 18 | #374 | Audits iOS 18 verts |
-| #368 Partage lié à son calendrier | iOS : #374 ; Android : sur `main` (#369) | Fusion de #374 |
+| #173 Signaler et bloquer | iOS : #373 ; Android : sur `main` (#376) | Fusion de #373, puis l'essai avec un second compte |
+| #362 Audits iOS 18 | #373 | Audits iOS 18 verts |
+| #368 Partage lié à son calendrier | iOS : #373 ; Android : sur `main` (#369) | Fusion de #373 |
 | #346, #356 Tests iOS 18 | Sur `main` (#370) | Le run complet de l'étape 6 : une PR ne les joue pas sur iOS 18 |
 | #335 Connecter Claude depuis l'iPhone | Sur `main` | Essai réel sur iPhone (partie « Assistants ») |
 | #237 Choix des calendriers à la reconnexion | Sur `main` (#365) | Essai réel : reconnecter ChatGPT |
 | #235 Favoris, #308 Minuteurs | Sur `main` | Essais sur les deux téléphones |
 | #307 Page d'accueil | #309, brouillon | Étape 14 |
-| #285 Couleurs du mois | iOS : #373 ; Android : à venir | **À décider** : dans la 1.0.0 ou après |
+| #285 Couleurs du mois | iOS : #373 ; Android : sur `main` (#377) | Fusion de #373 |
 | #179 Flag des menus | Aucun flag ajouté | Étape 15 |
 
-Les suites de la relecture de #374 sont dans #375, hors de la 1.0.0.
+Hors de la 1.0.0 : #379, et ce qui reste de #375 (Android et trois tests).
 
 ## Ce que l'utilisateur fait
 
@@ -86,7 +86,8 @@ Les suites de la relecture de #374 sont dans #375, hors de la 1.0.0.
 - [ ] Menus : ouvrir un plat, cocher ingrédients et étapes, mettre en favori, « Faire les courses ».
 - [ ] Photo d'un plat : visible, puis agrandie au toucher.
 - [ ] VoiceOver : accueil, recette, minuteur, widget.
-- [ ] Signaler puis bloquer, avec un second compte (une fois le report fait).
+- [ ] Signaler puis bloquer, avec un second compte, dans une liste et dans un calendrier partagés.
+- [ ] Couleurs du mois : panier de décembre sur l'accueil ; À propos, réglage éteint puis rallumé.
 
 ### 2. Samsung, test interne
 
@@ -97,6 +98,7 @@ Les suites de la relecture de #374 sont dans #375, hors de la 1.0.0.
 - [ ] Rappel « à lancer la veille » : la notification arrive et ouvre la recette.
 - [ ] Dictée, comme sur iPhone.
 - [ ] TalkBack : accueil, recette, minuteur.
+- [ ] Couleurs du mois, comme sur iPhone.
 - [ ] Signaler puis bloquer, avec un second compte, dans une liste et dans un calendrier partagés.
 
 ### 3. Assistants
@@ -110,43 +112,9 @@ un plat, le voir dans Parcourses, révoquer.
 
 Un assistant qui échoue est retiré des textes : fiches pour Claude et ChatGPT, page d'accueil pour les trois.
 
-### 4. Play Console
+### 4. Play Console et App Store Connect
 
-- [ ] **Intents plein écran** : app éligible à l'accord automatique, **non**. Texte :
-
-  > Parcourses affiche les recettes et lance un minuteur par étape de cuisson. L'utilisateur peut choisir, dans Compte > Minuteries, que la fin d'un minuteur occupe l'écran verrouillé, avec "Arrêter" et "Ouvrir la recette". L'option est désactivée par défaut. Sans cette autorisation, l'alarme reste une notification.
-
-- [ ] **Services de premier plan**, si `systemExempted` est demandé, avec la vidéo. Description, puis effet d'une interruption :
-
-  > À la fin d'un minuteur lancé par l'utilisateur, le service joue la sonnerie d'alarme jusqu'à ce qu'il l'arrête, cinq minutes au plus.
-
-  > L'utilisateur n'entend pas la fin de la cuisson. Le plat peut brûler.
-
-- [ ] **Sécurité des données** : Photos collectées **oui**, partagées **non**, traitement éphémère **non**, facultatif,
-      finalité « Fonctionnement de l'application ». Ne pas déclarer d'enregistrement vocal. Le reste suit
-      `docs/play-data-safety.md`, §4 (et §5.9, dans #309).
-- [ ] **Accès à l'application** : adresse et code du compte de revue, les menus exigent un compte.
-- [ ] **Statut de professionnel** (commerçant, DSA) : à déclarer par l'utilisateur, nous ne pouvons pas répondre à sa place.
-
-### 5. App Store Connect
-
-- [ ] **Confidentialité de l'app** : ajouter « Photos ou vidéos », liées à l'utilisateur, sans suivi, finalité
-      « Fonctionnement de l'app ». Les autres réponses ne changent pas.
-- [ ] **Compte de démonstration** : adresse et code de revue, à saisir dans leurs champs, jamais dans les notes ni ici.
-- [ ] **Notes pour la validation**, texte à coller (retirer le dernier paragraphe si le report n'est pas dans le build) :
-
-  > La version 1.0.0 ajoute les menus de la semaine, les recettes à suivre étape par étape, les minuteurs et la dictée des articles.
-  >
-  > Pour les menus : connectez-vous avec le compte de démonstration, puis ouvrez l'onglet Menus. Des plats y sont déjà. Ouvrez un plat pour voir sa recette, cochez une étape avec une durée pour lancer un minuteur, et touchez « Faire les courses » pour créer une liste.
-  >
-  > L'app n'embarque aucune intelligence artificielle et n'envoie rien à un service d'IA. L'utilisateur peut connecter lui-même son propre assistant (Claude ou ChatGPT, par exemple) depuis Compte, « Connexion agents ». Il choisit les calendriers accessibles, donne son accord avant tout accès, et peut le révoquer au même endroit. Un assistant connecté peut aussi lire les recettes favorites, sans les modifier ; l'app l'indique avant l'accord. Cette connexion est facultative et n'est pas nécessaire pour tester l'app.
-  >
-  > Le micro sert seulement à dicter des articles. La reconnaissance se fait sur l'appareil, et l'audio n'est ni enregistré ni envoyé.
-  >
-  > Contenu des utilisateurs : une invitation, un membre, une liste ou un calendrier partagé peuvent être signalés, et la personne à l'origine bloquée, depuis leur menu. Un mot proposé par le catalogue commun, anonyme, peut être signalé par un appui long. Les signalements sont examinés sous 24 heures.
-
-- [ ] **Nouveautés** : `ios/fastlane/metadata/fr-FR/release_notes.txt`, envoyé par `fastlane metadata`.
-- [ ] **Statut de commerçant** (DSA) : à vérifier ici aussi.
+Réponses et textes à coller, dans l'ordre des écrans : [`release-1.0.0-declarations.md`](release-1.0.0-declarations.md).
 
 ## Captures
 
@@ -164,14 +132,12 @@ Les captures en place datent des 4 et 5 décembre : elles montrent l'ancienne pr
 - **Android** : ajouter les trois écrans à `PlayListingImagesTest.kt` (8 captures au plus, il y en aura 9 : retirer
   « Partage »), puis `bundle exec fastlane android screenshots`, sans émulateur.
 - Les deux compilent : sous `PARCOURSES_BUILD_MIN_FREE_KB=7864320 scripts/build-lock.sh`, 7,5 Go libres au départ, arrêt sous 5,5 Go, simulateur éteint ensuite.
+- Couleurs du mois (#285) : les captures des deux apps gardent les couleurs d'origine, quel que soit le jour où on les prend.
 - Magasins fictifs, aucune marque, aucun nom réel : les données de démonstration (`UITestDemoData.swift`,
   `PlayListingImagesTest.kt`) ne citent plus de lieu réel. À compiler avec les captures.
 
 ## Hors de la 1.0.0, sauf décision contraire
 
-- Couleurs du mois (#285, PR #373 pour iOS) : absentes des textes. Le ticket est pourtant dans la milestone : à
-  trancher **avant les captures**. Si elles entrent, il faut aussi Android, les nouveautés des deux stores, et des
-  captures sans décor de Noël (réglage « Couleurs du mois » éteint, dans À propos).
 - Rayon choisi à la main (#186) : migration et trois PR, proposé pour la version suivante.
 - Photos de recettes : le service `menu-images` est actif, mais les fiches n'en parlent pas.
 - iOS 18 : pris en charge et testé en CI, mais aucun essai sur un vrai téléphone n'est prévu.

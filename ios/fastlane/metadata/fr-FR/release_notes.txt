@@ -7,5 +7,6 @@ Parcourses s'occupe maintenant aussi des repas.
 • Favoris : gardez les recettes réussies.
 • Dictée : dites plusieurs articles d'une traite, puis relisez avant d'ajouter (iOS 26 et plus).
 • Une nouvelle présentation, avec des photos pour les articles et un onglet Compte.
+• Couleurs du mois : le fond, les boutons et le panier de l'accueil suivent les saisons. Vous pouvez garder les couleurs d'origine, dans À propos.
 
 Les menus demandent un compte avec une adresse e-mail. Les listes s'utilisent toujours sans compte.
