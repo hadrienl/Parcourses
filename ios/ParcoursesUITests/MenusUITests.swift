@@ -62,6 +62,10 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     openTab("Menus", in: app)
     let week = app.descendants(matching: .any)["menusWeek"]
     XCTAssertTrue(week.waitForExistence(timeout: 15))
+    // Semaine suivante : ses sept jours défilent. Dans celle en cours, les jours passés sont repliés et, le week-end, le
+    // reste tient à l'écran : rien à défiler (samedi 26 décembre 2026, run 51897770255).
+    week.buttons["menusNextWeek"].tap()
+    XCTAssertEqual(week.staticTexts["menusWeekTitle"].label, "Semaine prochaine")
     let message = week.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "L’opération n’a pas abouti."))
       .firstMatch
     for attempt in 1...2 {
