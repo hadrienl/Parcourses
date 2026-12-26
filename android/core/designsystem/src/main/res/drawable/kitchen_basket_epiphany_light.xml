@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- kitchen_basket_epiphany_light : généré depuis design/illustrations/kitchen-basket-epiphany-light.svg (#285). Décoratif. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="90dp"
+    android:viewportWidth="120"
+    android:viewportHeight="90">
+    <path
+        android:pathData="M95 59l6.5 6.5l5.5-10l5.5 10l6.5-6.5l-2 26h-20z"
+        android:fillColor="#FFF2B544" />
+    <path
+        android:pathData="M93.8,59.5 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 Z"
+        android:fillColor="#FFC4284A" />
+    <path
+        android:pathData="M104.8,55.5 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0 Z"
+        android:fillColor="#FFC4284A" />
+    <path
+        android:pathData="M116,59.5 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 Z"
+        android:fillColor="#FFC4284A" />
+    <path
+        android:pathData="M99.5 80h15"
+        android:strokeColor="#FFD46F17"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

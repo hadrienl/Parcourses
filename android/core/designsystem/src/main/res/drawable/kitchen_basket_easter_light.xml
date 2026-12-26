@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- kitchen_basket_easter_light : généré depuis design/illustrations/kitchen-basket-easter-light.svg (#285). Décoratif. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="90dp"
+    android:viewportWidth="120"
+    android:viewportHeight="90">
+    <path
+        android:pathData="M105,74.5 a7,10.5 0 1,0 14,0 a7,10.5 0 1,0 -14,0 Z"
+        android:fillColor="#FF3D6FB4" />
+    <path
+        android:pathData="M110.5,69 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z"
+        android:fillColor="#FFFFFDF8" />
+    <path
+        android:pathData="M113.5,75 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z"
+        android:fillColor="#FFFFFDF8" />
+    <path
+        android:pathData="M110,80 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z"
+        android:fillColor="#FFFFFDF8" />
+    <path
+        android:pathData="M94,73 a7.5,11.5 0 1,0 15,0 a7.5,11.5 0 1,0 -15,0 Z"
+        android:fillColor="#FFE88AA0" />
+    <path
+        android:pathData="M95 71.5l3.2 3.2l3.3-3.2l3.3 3.2l3.2-3.2"
+        android:strokeColor="#FFFFFDF8"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

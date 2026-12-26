@@ -77,7 +77,8 @@ internal fun ListRowMenu(
 ) {
     val close = onDismiss
     MarketModal {
-        DropdownMenu(expanded = expanded, onDismissRequest = close) {
+        // Fond où le rouge de « Quitter la liste » reste lisible (4,5:1, #285).
+        DropdownMenu(expanded = expanded, onDismissRequest = close, containerColor = Ticket.colors.paper) {
             if (capabilities.canRenameList) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.lists_rename)) },

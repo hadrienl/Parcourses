@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import fr.parcourses.core.designsystem.MarketModal
+import fr.parcourses.core.designsystem.Ticket
 import fr.parcourses.core.model.MenuBatch
 import fr.parcourses.feature.lists.MenuModeration
 import fr.parcourses.feature.lists.MenuModerationButton
@@ -201,6 +202,8 @@ private fun MenuPeriod(
     MarketModal {
         AlertDialog(
             onDismissRequest = { if (!state.busy) state.dialog = null },
+            // Le rouge y reste lisible (4,5:1), pas sur le fond par défaut des dialogues (#285).
+            containerColor = Ticket.colors.paper,
             title = { Text("Faire les courses") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {

@@ -372,6 +372,25 @@ enum class KitchenIllustrations(
     FreeEvening(R.drawable.kitchen_free_evening_light, R.drawable.kitchen_free_evening_dark),
     EmptyCalendar(R.drawable.kitchen_empty_calendar_light, R.drawable.kitchen_empty_calendar_dark),
     RecipeDone(R.drawable.kitchen_recipe_done_light, R.drawable.kitchen_recipe_done_dark),
+
+    // Paniers du mois, puis accessoires de fête (#285) : voir [KitchenBasket].
+    BasketJanuary(R.drawable.kitchen_basket_january_light, R.drawable.kitchen_basket_january_dark),
+    BasketFebruary(R.drawable.kitchen_basket_february_light, R.drawable.kitchen_basket_february_dark),
+    BasketMarch(R.drawable.kitchen_basket_march_light, R.drawable.kitchen_basket_march_dark),
+    BasketApril(R.drawable.kitchen_basket_april_light, R.drawable.kitchen_basket_april_dark),
+    BasketMay(R.drawable.kitchen_basket_may_light, R.drawable.kitchen_basket_may_dark),
+    BasketJune(R.drawable.kitchen_basket_june_light, R.drawable.kitchen_basket_june_dark),
+    BasketJuly(R.drawable.kitchen_basket_july_light, R.drawable.kitchen_basket_july_dark),
+    BasketAugust(R.drawable.kitchen_basket_august_light, R.drawable.kitchen_basket_august_dark),
+    BasketSeptember(R.drawable.kitchen_basket_september_light, R.drawable.kitchen_basket_september_dark),
+    BasketOctober(R.drawable.kitchen_basket_october_light, R.drawable.kitchen_basket_october_dark),
+    BasketNovember(R.drawable.kitchen_basket_november_light, R.drawable.kitchen_basket_november_dark),
+    BasketDecember(R.drawable.kitchen_basket_december_light, R.drawable.kitchen_basket_december_dark),
+    BasketEpiphany(R.drawable.kitchen_basket_epiphany_light, R.drawable.kitchen_basket_epiphany_dark),
+    BasketValentine(R.drawable.kitchen_basket_valentine_light, R.drawable.kitchen_basket_valentine_dark),
+    BasketEaster(R.drawable.kitchen_basket_easter_light, R.drawable.kitchen_basket_easter_dark),
+    BasketBastilleDay(R.drawable.kitchen_basket_bastille_day_light, R.drawable.kitchen_basket_bastille_day_dark),
+    BasketHalloween(R.drawable.kitchen_basket_halloween_light, R.drawable.kitchen_basket_halloween_dark),
 }
 
 /** Illustration décorative, dans la variante du thème (claire ou sombre). */

@@ -41,8 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.Kitchen
-import fr.parcourses.core.designsystem.KitchenIllustration
-import fr.parcourses.core.designsystem.KitchenIllustrations
+import fr.parcourses.core.designsystem.KitchenBasket
 import fr.parcourses.core.designsystem.KitchenTheme
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.designsystem.isLargeText
@@ -187,7 +186,7 @@ private fun MenuDayHeader(
             Text(MenuWeek.daySubtitle(day.date), style = Kitchen.Type.tonightTitle, color = colors.ink)
             if (meta != null) Text(meta, style = Kitchen.Type.meta, color = colors.inkMuted)
         }
-        if (!isLargeText()) KitchenIllustration(KitchenIllustrations.Home, Modifier.width(84.dp))
+        if (!isLargeText()) KitchenBasket(Modifier.width(84.dp))
     }
 }
 

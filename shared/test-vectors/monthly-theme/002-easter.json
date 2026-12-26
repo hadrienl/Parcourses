@@ -1,0 +1,190 @@
+{
+  "id": "002-easter",
+  "function": "easter",
+  "description": "Dimanche de Pâques du calendrier grégorien.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "2024",
+      "input": {
+        "year": 2024
+      },
+      "expected": "2024-03-31"
+    },
+    {
+      "name": "2025",
+      "input": {
+        "year": 2025
+      },
+      "expected": "2025-04-20"
+    },
+    {
+      "name": "2026",
+      "input": {
+        "year": 2026
+      },
+      "expected": "2026-04-05"
+    },
+    {
+      "name": "2027",
+      "input": {
+        "year": 2027
+      },
+      "expected": "2027-03-28"
+    },
+    {
+      "name": "2028",
+      "input": {
+        "year": 2028
+      },
+      "expected": "2028-04-16"
+    },
+    {
+      "name": "2029",
+      "input": {
+        "year": 2029
+      },
+      "expected": "2029-04-01"
+    },
+    {
+      "name": "2030",
+      "input": {
+        "year": 2030
+      },
+      "expected": "2030-04-21"
+    },
+    {
+      "name": "2031",
+      "input": {
+        "year": 2031
+      },
+      "expected": "2031-04-13"
+    },
+    {
+      "name": "2032",
+      "input": {
+        "year": 2032
+      },
+      "expected": "2032-03-28"
+    },
+    {
+      "name": "2033",
+      "input": {
+        "year": 2033
+      },
+      "expected": "2033-04-17"
+    },
+    {
+      "name": "2034",
+      "input": {
+        "year": 2034
+      },
+      "expected": "2034-04-09"
+    },
+    {
+      "name": "2035",
+      "input": {
+        "year": 2035
+      },
+      "expected": "2035-03-25"
+    },
+    {
+      "name": "2036",
+      "input": {
+        "year": 2036
+      },
+      "expected": "2036-04-13"
+    },
+    {
+      "name": "2037",
+      "input": {
+        "year": 2037
+      },
+      "expected": "2037-04-05"
+    },
+    {
+      "name": "2038",
+      "input": {
+        "year": 2038
+      },
+      "expected": "2038-04-25"
+    },
+    {
+      "name": "2039",
+      "input": {
+        "year": 2039
+      },
+      "expected": "2039-04-10"
+    },
+    {
+      "name": "2040",
+      "input": {
+        "year": 2040
+      },
+      "expected": "2040-04-01"
+    },
+    {
+      "name": "2041",
+      "input": {
+        "year": 2041
+      },
+      "expected": "2041-04-21"
+    },
+    {
+      "name": "2042",
+      "input": {
+        "year": 2042
+      },
+      "expected": "2042-04-06"
+    },
+    {
+      "name": "2043",
+      "input": {
+        "year": 2043
+      },
+      "expected": "2043-03-29"
+    },
+    {
+      "name": "2044",
+      "input": {
+        "year": 2044
+      },
+      "expected": "2044-04-17"
+    },
+    {
+      "name": "2045",
+      "input": {
+        "year": 2045
+      },
+      "expected": "2045-04-09"
+    },
+    {
+      "name": "2076",
+      "input": {
+        "year": 2076
+      },
+      "expected": "2076-04-19"
+    },
+    {
+      "name": "2100",
+      "input": {
+        "year": 2100
+      },
+      "expected": "2100-03-28"
+    },
+    {
+      "name": "2160",
+      "input": {
+        "year": 2160
+      },
+      "expected": "2160-03-23"
+    },
+    {
+      "name": "2285",
+      "input": {
+        "year": 2285
+      },
+      "expected": "2285-03-22"
+    }
+  ]
+}
