@@ -7,8 +7,9 @@ import XCTest
 /// `snapshot(_:)` écrit l'image là où fastlane l'attend ; `capture(_:_:)` la garde aussi dans le `.xcresult`, pour la
 /// relire sans fastlane. Exclue du schéma `Parcourses` (CI) : elle y est compilée, pas jouée.
 nonisolated final class AppStoreScreenshotTests: ParcoursesUITestCase {
+  /// App lancée sur le scénario `demo`, en clair, sans bannière qui reste.
   @MainActor
-  func testAppStoreScreenshots() {
+  private func launchDemo(_ settings: [String: String] = [:]) -> XCUIApplication {
     let app = XCUIApplication()
     setupSnapshot(app)
     app.launchEnvironment["PARCOURSES_TEST_SHARING"] = "demo"
@@ -17,13 +18,20 @@ nonisolated final class AppStoreScreenshotTests: ParcoursesUITestCase {
     app.launchEnvironment["PARCOURSES_TEST_STORE_RESET"] = "1"
     // Bannière « Annuler » brève : aucune ne doit rester sur une capture.
     app.launchEnvironment["PARCOURSES_TEST_UNDO_SECONDS"] = "1"
+    for (key, value) in settings { app.launchEnvironment[key] = value }
     app.launch()
+    return app
+  }
+
+  @MainActor
+  func testAppStoreScreenshots() {
+    let app = launchDemo()
 
     // Liste partagée : pastilles des membres, marque d'auteur de Léa, dernière modification.
     openList(app, "Courses de la semaine")
     XCTAssertTrue(app.buttons["listMembers"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.descendants(matching: .any)["lastChange"].waitForExistence(timeout: 10))
-    shoot(app, "04-liste-partagee")
+    shoot(app, "06-liste-partagee")
 
     goBack(app)
 
@@ -42,7 +50,7 @@ nonisolated final class AppStoreScreenshotTests: ParcoursesUITestCase {
       XCTAssertTrue(added.waitForExistence(timeout: 10))
     }
     XCTAssertTrue(app.keyboards.firstMatch.exists)
-    shoot(app, "05-saisie")
+    shoot(app, "08-saisie")
     goBack(app)
 
     // Liste des captures du mode courses.
@@ -54,7 +62,7 @@ nonisolated final class AppStoreScreenshotTests: ParcoursesUITestCase {
     XCTAssertTrue(confirm.waitForExistence(timeout: 15))
     let other = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Supérette du Centre")).firstMatch
     XCTAssertTrue(other.waitForExistence(timeout: 5))
-    shoot(app, "02-magasin")
+    shoot(app, "07-magasin")
 
     // Liste dans l'ordre du trajet appris.
     tap(confirm, until: app.buttons["finish"])
@@ -78,7 +86,48 @@ nonisolated final class AppStoreScreenshotTests: ParcoursesUITestCase {
       .matching(NSPredicate(format: "value == %@", "coché")).firstMatch
     XCTAssertTrue(checked.waitForNonExistence(timeout: 10), "ligne cochée encore dans son rayon")
     XCTAssertTrue(app.buttons["undo"].waitForNonExistence(timeout: 10), "bannière « Annuler » encore affichée")
-    shoot(app, "03-mode-courses")
+    shoot(app, "04-mode-courses")
+  }
+
+  /// Menus de la semaine, puis recette illustrée avec un minuteur en cours. Les notifications sont acceptées : refusées,
+  /// l'app l'écrirait sous le minuteur. Le son reste coupé (`TestSound`).
+  @MainActor
+  func testAppStoreMenuScreenshots() {
+    let app = launchDemo(["PARCOURSES_TEST_MENUS": "illustrated-week"])
+    openTab("Menus", in: app)
+    let dish = app.buttons
+      .matching(NSPredicate(format: "label BEGINSWITH %@", "Spaghetti aux tomates cerises")).firstMatch
+    tap(app.buttons["menusNextWeek"], until: dish)
+    shoot(app, "02-menus")
+
+    tap(dish, until: app.descendants(matching: .any)["recipeDetail"])
+    let step = app.switches["recipe.step.0"]
+    reveal(step, in: app)
+    step.tap()
+    // Simulateur neuf : iOS demande l'accord, dans la langue du simulateur.
+    let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
+      .matching(NSPredicate(format: "label IN %@", ["Autoriser", "Allow"])).firstMatch
+    if allow.waitForExistence(timeout: 10) {
+      allow.tap()
+      XCTAssertTrue(allow.waitForNonExistence(timeout: 10))
+    }
+    expectation(for: NSPredicate(format: "value == %@", "cochée"), evaluatedWith: step)
+    waitForExpectations(timeout: 10)
+    let timer = app.descendants(matching: .any)["recipe.timer.0"]
+    XCTAssertTrue(timer.waitForExistence(timeout: 10), "minuteur absent de la capture")
+    shoot(app, "03-recette")
+  }
+
+  /// Relecture de trois articles dictés, avec le faux moteur : ni micro, ni son.
+  @MainActor
+  func testAppStoreDictationScreenshot() {
+    let app = launchDemo([
+      "PARCOURSES_TEST_DICTATION": "Du lait, trois yaourts nature et du pain de campagne"
+    ])
+    openList(app, "Courses de la semaine")
+    let add = app.buttons["dictationAdd"]
+    tap(app.buttons["dictate"], until: add)
+    shoot(app, "05-dictee")
   }
 
   /// Ligne de Mes listes, une fois descendue du serveur en mémoire.

@@ -1,1 +1,1 @@
-supermarché,hypermarché,magasin,épicerie,chariot,pense-bête,partage,famille,trajet,commissions
+supermarché,magasin,épicerie,menu,recette,repas,semaine,minuteur,pense-bête,partage,famille

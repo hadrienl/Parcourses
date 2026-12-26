@@ -148,7 +148,7 @@ nonisolated struct TextGrowth {
   /// sauf ceux de Connexion agents, dont la liste ne fixe pas de police : iOS 18 les met en `footnote` (2 lignes de
   /// 52,3 pt, entières sur la capture, run 51750323674). Libellés en majuscules, donc propres à iOS 18.
   private static let footnotes = [
-    "Adresse e-mail", "Prénom", "Votre adresse ne sert qu'à vous connecter", "Vous connectez un agent",
+    "Adresse e-mail", "Prénom", "Votre adresse sert à vous connecter", "Vous connectez un agent",
     "CONNECTER UN AGENT", "AGENTS CONNECTÉS",
   ]
 
