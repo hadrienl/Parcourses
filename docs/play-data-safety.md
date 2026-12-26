@@ -106,7 +106,7 @@ L'app ne déduit aucune position de l'adresse IP. Play n'a pas de type de donné
 
 | Catégorie Play | Type | Collecté | Éphémère | Obligatoire ou facultatif | Finalité |
 | --- | --- | --- | --- | --- | --- |
-| Position | Position exacte | Oui, **proposition §5.1** | Oui | Facultatif : sans autorisation, recherche par nom ou « Continuer sans magasin » | Fonctionnement de l'application |
+| Position | Position exacte (coordonnées, et magasin et heure des visites) | Oui (§5.1, §5.2) | **Non** : les visites sont gardées | Facultatif : sans autorisation, recherche par nom ou « Continuer sans magasin » | Fonctionnement de l'application |
 | Informations personnelles | ID utilisateur | Oui | Non | Obligatoire (créé au premier lancement si le service est joignable) | Fonctionnement de l'application, Gestion du compte, **Prévention des fraudes, sécurité et conformité** (#137, à valider §5.7) |
 | Informations personnelles | Adresse e-mail (#87) : celle du compte, et celle d'une personne invitée | Oui | Non | Facultatif : seulement pour se connecter, partager une liste ou tenir des menus | Fonctionnement de l'application, Gestion du compte |
 | Informations personnelles | Nom (#87) : le prénom | Oui | Non | Facultatif | Fonctionnement de l'application |
@@ -143,7 +143,9 @@ Une visite enregistre **dans quel magasin** la personne a fait ses courses et **
 - **Lecture retenue ici** : le magasin est une saisie de la personne, déclarée sous « Interactions avec l'application » et « Historique des achats ». L'option A reste « éphémère ».
 - **Lecture prudente** : déclarer aussi la position exacte comme **non éphémère**. Play l'affichera alors sur la fiche (« Position »), pour le fonctionnement de l'app.
 
-À trancher. Si l'on garde la lecture retenue, la fiche ne mentionnera pas la position, alors que le texte de confidentialité de l'app dit bien que Parcourses enregistre « les magasins où vous faites vos courses, l'heure de vos visites » (`about_privacy_data`).
+**Tranché le 26 décembre 2026 (#371) : lecture prudente.** Google définit la position exacte comme le lieu où se trouve la personne, à moins de 3 km² près ; Apple, comme une information aussi précise que des coordonnées à trois décimales. Une visite y répond, et elle est conservée. Position exacte : collectée, **non éphémère**, facultative, non partagée. Même réponse chez Apple. Ce qui suit est l'analyse d'avant.
+
+Si l'on gardait la première lecture, la fiche ne mentionnera pas la position, alors que le texte de confidentialité de l'app dit bien que Parcourses enregistre « les magasins où vous faites vos courses, l'heure de vos visites » (`about_privacy_data`).
 
 ### 5.3 Suppression du compte anonyme
 
