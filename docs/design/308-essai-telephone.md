@@ -39,8 +39,11 @@ Environ 15 minutes par téléphone. À faire avec une recette dont deux étapes 
 
 ## Android (Samsung, puis Pixel si possible)
 
-1. Cocher « Repos 1 min », accepter les notifications, puis ouvrir les réglages des alarmes proposés dans la recette et autoriser. Verrouiller.
-   - L'icône d'alarme du système est affichée.
+1. **Installation neuve, ou accès aux alarmes retiré et données de l'app effacées.** Cocher une étape de 10 minutes, accepter les notifications.
+   - « Autoriser l'alarme ? » s'ouvre ensuite, jamais en même temps. Le minuteur court déjà.
+   - « Autoriser l'alarme » ouvre le réglage d'Android de Parcourses. Activer, revenir : « Alarme autorisée… », et l'icône d'alarme du système est affichée.
+   - Verrouiller et ne plus toucher le téléphone : **l'alarme sonne à l'heure**. Refaire avec 30 minutes. C'est le défaut constaté sur Samsung, qui gèle les apps en veille : noter le retard éventuel.
+   - Refaire en choisissant « Pas maintenant » : le minuteur continue, la fenêtre ne revient pas, et le réglage reste proposé dans la recette et dans Compte, « Minuteries ».
 2. Mettre le téléphone en silencieux, volume des alarmes au milieu.
    - L'alarme sonne en boucle, sans coupure audible au raccord (toutes les 4 secondes). « Arrêter » et « Ouvrir la recette » sont accessibles, y compris écran verrouillé.
 3. Lancer les deux minuteurs, fins proches.

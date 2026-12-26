@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -248,7 +249,10 @@ internal const val TAG_TIMERS_STOPPED = "recipeTimerStopped"
 internal const val TAG_TIMERS_STOPPED_OK = "recipeTimerStoppedOk"
 
 @Composable
-internal fun RecipeTimerNotificationControls(timers: Collection<RecipeStepTimer>) {
+internal fun RecipeTimerNotificationControls(
+    timers: Collection<RecipeStepTimer>,
+    onAlarmAllowed: () -> Unit = {},
+) {
     val lastDeadline = timers.maxOfOrNull { it.endsAt } ?: return
     val now by timerClock(lastDeadline)
     if (now >= lastDeadline) return
@@ -258,23 +262,28 @@ internal fun RecipeTimerNotificationControls(timers: Collection<RecipeStepTimer>
         explanation = R.string.recipe_timer_permission_text,
         askedKey = TIMER_ASKED,
     )
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ExactRecipeAlarmControl()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ExactRecipeAlarmControl(onAlarmAllowed)
 }
 
 @RequiresApi(Build.VERSION_CODES.S)
 @Composable
-private fun ExactRecipeAlarmControl() {
+private fun ExactRecipeAlarmControl(onAllowed: () -> Unit) {
     val context = LocalContext.current
     val alarms = remember(context) { RecipeStepNotifications(context) }
-    var exact by remember(alarms) { mutableStateOf(alarms.exactAllowed) }
+    val currentOnAllowed by rememberUpdatedState(onAllowed)
+    // Gardé si l'activité est recréée pendant le passage par les réglages.
+    var exact by rememberSaveable { mutableStateOf(alarms.exactAllowed) }
     // Relu aussi : les notifications viennent peut-être d'être accordées, ou coupées dans les réglages.
     var alertsEnabled by remember(alarms) { mutableStateOf(alarms.alertsEnabled) }
     LifecycleResumeEffect(alarms) {
+        val before = exact
         exact = alarms.exactAllowed
+        if (exact && !before) currentOnAllowed()
         alertsEnabled = alarms.alertsEnabled
         onPauseOrDispose {}
     }
     if (!exact) {
+        RecipeAlarmPermissionPrompt(alertsEnabled)
         val late =
             if (alertsEnabled) {
                 R.string.recipe_timer_exact_late

@@ -150,3 +150,14 @@ L'utilisateur a validé la maquette et les cinq premiers points, puis ajouté le
 **Limite, navigateur d'agent ouvert sans demande affichée :** « Ouvrir la recette » sur l'alarme, ou un minuteur touché dans le widget, le ferme. Pendant une approbation ou l'attente de la connexion, la recette attend.
 
 Écarts de réalisation : sons en WAV sur Android, l'encodeur Vorbis disponible ajoutant un blanc au raccord ; `ViewFlipper` à la place d'`AdapterViewFlipper`, sans service à écrire ; avant Android 12, la grande taille montre quatre minuteurs puis « et N autres ».
+
+## 6. Android : autorisation de l'alarme (26 décembre 2026)
+
+Constaté sur un Samsung sous Android 17 : sans accès aux alarmes exactes, l'alerte d'un minuteur n'est arrivée qu'à la réouverture de l'app. Android l'avait décalée de 3 minutes, puis Samsung l'a retenue, app gelée. L'utilisateur a validé une fenêtre au premier minuteur, plutôt que `USE_EXACT_ALARM` (§1, Autorisation).
+
+- **Une fois**, après la question sur les notifications, et jamais deux questions à la fois. Le minuteur est déjà lancé et le reste.
+- **Refus, ou retour sans rien activer :** la fenêtre ne revient pas. Le réglage reste ouvert depuis la recette et « Minuteries ».
+- **Accès accordé :** les minuteurs en cours deviennent de vraies alarmes, au signal d'Android ou au retour dans l'app.
+- **Alerte retenue plus de 5 minutes :** « Terminé à … » sans sonner, même si l'accès vient d'être accordé.
+- **Accès retiré :** Android ferme l'app et efface ses alarmes ; elles sont reposées à la réouverture.
+- **À vérifier sur téléphone :** `setAlarmClock` réveille bien une app gelée par Samsung [S].

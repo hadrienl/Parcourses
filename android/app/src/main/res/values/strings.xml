@@ -227,6 +227,13 @@
     <string name="recipe_timer_a11y">Minuteur de l’étape %1$d</string>
     <string name="recipe_timer_permission_title">Être prévenu à la fin ?</string>
     <string name="recipe_timer_permission_text">Autorisez les notifications pour être prévenu quand un minuteur se termine, même écran verrouillé.</string>
+    <string name="recipe_alarm_permission_title">Autoriser l’alarme ?</string>
+    <string name="recipe_alarm_permission_text">Pour sonner à l’heure, même téléphone verrouillé, Parcourses a besoin de votre accord.</string>
+    <string name="recipe_alarm_permission_late">Sinon, vous pourriez n’être prévenu qu’en rouvrant l’app.</string>
+    <string name="recipe_alarm_permission_silent">Sinon, rien ne signalera la fin du minuteur.</string>
+    <string name="recipe_alarm_permission_next">Votre minuteur est lancé. Dans l’écran suivant, activez l’autorisation pour Parcourses.</string>
+    <string name="recipe_alarm_permission_allow">Autoriser l’alarme</string>
+    <string name="recipe_alarm_permission_allowed">Alarme autorisée. Vos minuteurs en cours sonneront à l’heure.</string>
     <string name="recipe_timer_exact_late">Sans accès aux alarmes, un minuteur n’envoie qu’une notification, parfois en retard.</string>
     <string name="recipe_timer_exact_silent">Sans accès aux alarmes ni notifications, rien ne signale la fin d’un minuteur.</string>
     <string name="recipe_alarm_channel">Alarme des minuteurs</string>
