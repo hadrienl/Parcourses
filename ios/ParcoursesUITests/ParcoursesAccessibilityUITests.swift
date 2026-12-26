@@ -1749,6 +1749,14 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     app.buttons["Partager"].firstMatch.tap()
     XCTAssertTrue(app.navigationBars["Partager les menus"].waitForExistence(timeout: 15))
     audit(app, "menus-partage\(suffix)", modal: true)
+    // « Inviter » inactif ci-dessus, puis actif : une adresse saisie change sa couleur. En AX5, il est sous l'écran.
+    guard arguments != Self.ax5 else { return }
+    let email = app.textFields["menusShareEmail"]
+    email.tap()
+    type("camille@exemple.fr\n", into: email, app)
+    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "clavier encore à l'écran")
+    XCTAssertTrue(app.buttons["menusInvite"].isEnabled)
+    audit(app, "menus-partage-adresse\(suffix)", modal: true, passes: [("contraste", .contrast)])
   }
 
   @MainActor
