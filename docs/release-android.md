@@ -97,7 +97,7 @@ fichier, le build ne part pas.
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 export ANDROID_HOME="$HOME/Library/Android/sdk"
 . ~/.config/parcourses/android-prod.env && ../scripts/build-lock.sh release-android ./gradlew :app:bundleRelease \
-  -Pparcourses.versionCode=4 -Pparcourses.versionName=1.0.0
+  -Pparcourses.versionCode=5 -Pparcourses.versionName=1.0.0
 ```
 
 L'AAB est écrit dans `android/app/build/outputs/bundle/release/app-release.aab`.

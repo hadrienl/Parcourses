@@ -212,14 +212,20 @@ internal class RecipeStepNotifications(
             val progress = store(account).storedProgress()[entry] ?: return@synchronized
             val timer = progress.stepTimers[index] ?: return@synchronized
             if (timer.id != id) return@synchronized
-            if (RecipeStepTimer.isDue(id, timer, Instant.now())) {
+            val now = Instant.now()
+            if (RecipeStepTimer.isDue(id, timer, now)) {
                 markDelivered(id)
                 RecipeTimersWidget.refresh(context)
                 // Parts ou date changées depuis le lancement : un minuteur n'est gardé que si son étape est inchangée.
                 // La révision des coches désigne donc toujours la même.
                 val ringing = timer.ringing(destination(account, entry, index, progress.revision))
-                // Le service qui sonne exige l'accès aux alarmes exactes ; sans lui, la notification simple.
-                if (!exactAllowed || !RecipeAlarmService.ring(context, ringing)) post(ringing)
+                when {
+                    // Alerte retenue par le téléphone, accès accordé depuis : plus l'heure de sonner.
+                    exactAllowed && timer.endsAt < now - RecipeAlarmDefaults.autoStop -> postEnded(ringing)
+
+                    // Le service qui sonne exige l'accès aux alarmes exactes ; sans lui, la notification simple.
+                    !exactAllowed || !RecipeAlarmService.ring(context, ringing) -> post(ringing)
+                }
             } else {
                 schedule(account, entry, index, timer)
             }

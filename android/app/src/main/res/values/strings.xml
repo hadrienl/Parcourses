@@ -227,7 +227,15 @@
     <string name="recipe_timer_a11y">Minuteur de l’étape %1$d</string>
     <string name="recipe_timer_permission_title">Être prévenu à la fin ?</string>
     <string name="recipe_timer_permission_text">Autorisez les notifications pour être prévenu quand un minuteur se termine, même écran verrouillé.</string>
-    <string name="recipe_timer_exact_late">Sans accès aux alarmes, un minuteur n’envoie qu’une notification, parfois en retard.</string>
+    <string name="recipe_timer_permission_both">Il faut deux autorisations. D’abord les notifications, pour afficher la fin du minuteur. Ensuite l’alarme : c’est elle qui fait sonner le téléphone.</string>
+    <string name="recipe_alarm_permission_title">Autoriser l’alarme ?</string>
+    <string name="recipe_alarm_permission_text">C’est cette autorisation qui fait sonner le téléphone à l’heure, même verrouillé.</string>
+    <string name="recipe_alarm_permission_late">Les notifications ne suffisent pas : sans elle, le minuteur ne sonne pas et vous pourriez n’être prévenu qu’en rouvrant l’app.</string>
+    <string name="recipe_alarm_permission_silent">Sans elle ni les notifications, rien ne signalera la fin du minuteur.</string>
+    <string name="recipe_alarm_permission_next">Votre minuteur est lancé. Dans l’écran suivant, activez l’autorisation pour Parcourses.</string>
+    <string name="recipe_alarm_permission_allow">Autoriser l’alarme</string>
+    <string name="recipe_alarm_permission_allowed">Alarme autorisée. Vos minuteurs en cours sonneront à l’heure.</string>
+    <string name="recipe_timer_exact_late">Alarme non autorisée : le minuteur ne sonnera pas. La notification peut n’arriver qu’en rouvrant l’app.</string>
     <string name="recipe_timer_exact_silent">Sans accès aux alarmes ni notifications, rien ne signale la fin d’un minuteur.</string>
     <string name="recipe_alarm_channel">Alarme des minuteurs</string>
     <string name="recipe_alarm_stop">Arrêter</string>
@@ -254,7 +262,7 @@
     <string name="recipe_sound_play">Écouter</string>
     <string name="recipe_sound_stop">Arrêter</string>
     <string name="recipe_alarm_exact_title">Alarmes non autorisées</string>
-    <string name="recipe_alarm_exact_text">La fin d’un minuteur n’envoie qu’une notification, parfois en retard.</string>
+    <string name="recipe_alarm_exact_text">Les minuteurs ne sonnent pas. La notification peut n’arriver qu’en rouvrant l’app.</string>
     <string name="recipe_alarm_exact_silent_text">Rien ne signale la fin d’un minuteur. Avec cet accès, il sonne.</string>
     <string name="recipe_alarm_alerts_title">Notifications non autorisées</string>
     <string name="recipe_alarm_alerts_text">Un minuteur sonne, mais il faut ouvrir Parcourses pour l’arrêter.</string>

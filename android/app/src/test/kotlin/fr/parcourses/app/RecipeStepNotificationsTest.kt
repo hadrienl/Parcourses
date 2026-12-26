@@ -8,7 +8,10 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +33,9 @@ class RecipeStepNotificationsTest {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val prefs = context.getSharedPreferences("menus", Context.MODE_PRIVATE)
     private val start = Instant.now().minusSeconds(10)
+
+    @After
+    fun tearDown() = ShadowAlarmManager.setCanScheduleExactAlarms(false)
 
     private fun store() = RecipeProgressStore(prefs, { "a" }, Clock.fixed(start, ZoneOffset.UTC), notifications)
 
@@ -106,6 +112,49 @@ class RecipeStepNotificationsTest {
         val alarm = alarms.scheduledAlarms.single()
         assertTrue(alarm.isAllowWhileIdle)
         assertEquals(ShadowAlarmManager.WINDOW_HEURISTIC, alarm.windowLengthMs)
+    }
+
+    private fun grantExactAlarms() = ShadowAlarmManager.setCanScheduleExactAlarms(true)
+
+    /** Minuteur en cours : une seule alarme, vraie désormais, à la même heure ; celui qui est fini ne revient pas. */
+    private fun assertRunningTimerBecomesARealAlarm(signal: () -> Unit) {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        val timer = store().toggleStep("meal", 1, 0, 2700, "Gâteau", "Étape 1 terminée").stepTimers.getValue(0)
+        val inexact = alarms.scheduledAlarms.single()
+        assertNull(inexact.alarmClockInfo)
+        grantExactAlarms()
+        signal()
+        val exact = alarms.scheduledAlarms.single()
+        assertEquals(inexact.triggerAtMs, requireNotNull(exact.alarmClockInfo).triggerTime)
+        assertEquals(setOf(timer.id.toString()), pendingIds())
+    }
+
+    @Test
+    fun theSystemSignalTurnsARunningTimerIntoARealAlarm() =
+        assertRunningTimerBecomesARealAlarm {
+            RecipeStepAlarmReceiver().onReceive(
+                context,
+                Intent(AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED),
+            )
+        }
+
+    /** Signal du système retenu ou perdu : le retour dans l'app suffit. */
+    @Test
+    fun comingBackTurnsARunningTimerIntoARealAlarm() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        val access = RecipeAlarmAccess(notifications)
+        assertRunningTimerBecomesARealAlarm(access::onForeground)
+    }
+
+    /** Sans changement d'accès, le retour dans l'app ne touche pas aux alarmes. */
+    @Test
+    fun comingBackWithoutAChangeLeavesTheAlarms() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        val access = RecipeAlarmAccess(notifications)
+        store().toggleStep("meal", 1, 0, 2700)
+        val before = alarms.scheduledAlarms.single()
+        access.onForeground()
+        assertSame(before, alarms.scheduledAlarms.single())
     }
 
     private fun pendingIds() =

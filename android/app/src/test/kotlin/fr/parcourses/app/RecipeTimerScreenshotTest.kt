@@ -3,6 +3,7 @@ package fr.parcourses.app
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Application
+import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,12 +13,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -40,6 +44,12 @@ class RecipeTimerScreenshotTest {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
         check(!context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms())
+        // Fenêtre « Autoriser l'alarme ? » déjà vue : elle couvrirait les boutons.
+        context
+            .getSharedPreferences("recipe_start", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(ALARM_ASKED, true)
+            .commit()
         // Échéance lointaine : le temps affiché, borné par la durée, ne bouge pas.
         val timer = RecipeStepTimer(UUID(0, 1), DURATION_SECONDS, Instant.now() + Duration.ofDays(1))
         rule.setContent {
@@ -57,6 +67,30 @@ class RecipeTimerScreenshotTest {
         // Chaque bouton seul : sur un écran entier, quelques lettres rognées resteraient sous le seuil de comparaison.
         capture("Ouvrir les réglages des alarmes", "recipe-timer-exact-200")
         capture("Notifications désactivées · Réglages", "recipe-timer-alerts-off-200")
+    }
+
+    @Test
+    fun alarmWindow() = captureWindow("recipe-alarm-permission", fontScale = 1f)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun alarmWindowNight() = captureWindow("recipe-alarm-permission-night", fontScale = 1f)
+
+    @Test
+    fun alarmWindowLarge() = captureWindow("recipe-alarm-permission-200", fontScale = 2f)
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun captureWindow(
+        name: String,
+        fontScale: Float,
+    ) {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        // Réglage du système : une fenêtre ne suit pas la densité posée autour d'elle.
+        RuntimeEnvironment.setFontScale(fontScale)
+        rule.setContent { ParcoursesTheme { Surface { RecipeAlarmPermissionPrompt() } } }
+        rule.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
     }
 
     private fun capture(

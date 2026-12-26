@@ -27,12 +27,12 @@ Visée le 26 décembre 2026. Ticket #371. État au 26 décembre, dans la nuit : 
 | 5 | Fait : captures refaites (plus bas), à regarder | Validation des images |
 | 6 | Geler `main`. Tests locaux verts sur ce contenu exact, iOS et Android ; aucun pipeline (voir « GitHub ») | Non |
 | 7 | Vérifier que les apps auront un serveur. Android : charger `~/.config/parcourses/android-prod.env` (`PARCOURSES_SUPABASE_PROD_URL` et `PARCOURSES_SUPABASE_PROD_KEY`) avant le build ; sans ces variables, l'AAB se construit quand même, mais reste local. iOS : copier `Config/Cloud.xcconfig` dans le worktree du build | Non |
-| 8 | Construire l'AAB (`versionCode=4`, à confirmer dans l'Explorateur d'app bundles ; `versionName=1.0.0`), vérifier sa signature **et la présence du serveur** (`docs/release-android.md`), en garder une copie. Avec un autre numéro que 4, renommer `changelogs/4.txt` : sinon `default.txt` part à sa place, sans avertissement | Non |
+| 8 | Construire l'AAB (`versionCode=5`, le 4 est déjà envoyé ; à confirmer dans l'Explorateur d'app bundles ; `versionName=1.0.0`), vérifier sa signature **et la présence du serveur** (`docs/release-android.md`), en garder une copie. Avec un autre numéro que 5, renommer `changelogs/5.txt` : sinon `default.txt` part à sa place, sans avertissement | Non |
 | 9 | `fastlane beta` (iOS) et `fastlane android internal`, puis essais, synchronisation entre deux appareils comprise | Oui |
 | 10 | Dater la politique, puis fusionner `fix/371-confidentialite` (point bloquant 2) | Oui, publie le site |
 | 11 | Remettre à zéro le compte de revue, **juste avant chaque soumission et après chaque refus** : `select accounts.reset_review_account(false);` | Oui |
 | 12 | iOS : regarder la version en préparation (une 0.1.2 serait renommée), `fastlane metadata`, choisir le build, « Publier manuellement », soumettre | Oui |
-| 13 | Android : `fastlane android metadata validate_only:true images:true` pour vérifier. Puis activer la publication gérée, promouvoir la version 4 en production, envoyer la fiche avec ses images (`fastlane android metadata images:true` : sans `images:true`, seuls les textes partent) et soumettre | Oui |
+| 13 | Android : `fastlane android metadata validate_only:true images:true` pour vérifier. Puis activer la publication gérée, promouvoir la version 5 en production, envoyer la fiche avec ses images (`fastlane android metadata images:true` : sans `images:true`, seuls les textes partent) et soumettre | Oui |
 | 14 | Une fois les deux apps acceptées, le même jour : passer #309 en « prête » et la fusionner, puis `fix/371-chemins-connexion-agents`, puis sortir les deux apps | Oui, chaque fusion publie le site |
 | 15 | Fermer #179 (aucun flag n'a été ajouté) | Oui |
 

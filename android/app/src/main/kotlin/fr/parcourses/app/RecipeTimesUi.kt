@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.core.designsystem.TicketDimens
 import fr.parcourses.core.model.RecipeTimes
@@ -75,7 +76,7 @@ internal fun RecipeTimeChips(
 }
 
 /** Préférences du rappel, hors du cache des menus : la question n'est posée qu'une fois par installation. */
-private fun Context.startPreferences() = getSharedPreferences("recipe_start", Context.MODE_PRIVATE)
+internal fun Context.startPreferences() = getSharedPreferences("recipe_start", Context.MODE_PRIVATE)
 
 /**
  * Explication puis demande de `POST_NOTIFICATIONS` (API 33+), **une seule fois**, la première fois qu'un plat à
@@ -94,9 +95,18 @@ internal fun RecipeStartPermissionPrompt(
     val context = LocalContext.current
     val prefs = context.startPreferences()
     var visible by rememberSaveable { mutableStateOf(true) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    // Demande du système à l'écran : aucune autre question ne s'ouvre derrière elle (#308).
+    var requesting by rememberSaveable { mutableStateOf(false) }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { requesting = false }
     val alreadySettled = RecipeStartReminders.permitted(context) || prefs.getBoolean(askedKey, false)
-    if (!visible || !pending || alreadySettled) return
+    // Réponse perdue : au retour dans l'app, plus aucune demande du système n'est à l'écran.
+    LifecycleResumeEffect(Unit) {
+        requesting = false
+        onPauseOrDispose {}
+    }
+    val asking = visible && pending && !alreadySettled
+    if (!hasPromptTurn(wanted = asking || requesting, yields = askedKey == ASKED) || !asking) return
 
     fun answered() {
         prefs.edit { putBoolean(askedKey, true) }
@@ -110,6 +120,7 @@ internal fun RecipeStartPermissionPrompt(
             confirmButton = {
                 TextButton(onClick = {
                     answered()
+                    requesting = true
                     launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }) { Text(stringResource(R.string.recipe_start_permission_allow)) }
             },
