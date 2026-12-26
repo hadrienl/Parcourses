@@ -99,7 +99,7 @@ Ces écrans n'apparaissent en principe qu'une fois l'AAB reçu par Google.
       identifiant utilisateur, historique d'achats, interaction avec le produit.
 - [ ] **Choix à valider, le même sur les deux stores** : le magasin et l'heure de chaque visite sont conservés avec le compte. Nous
       les déclarons en « interaction avec le produit » et « historique d'achats », car la personne choisit elle-même le magasin.
-      Lecture plus prudente : déclarer aussi la position exacte, liée, sans suivi (et non éphémère chez Google).
+      Lecture plus prudente : déclarer aussi la position exacte, liée, sans suivi (et non éphémère chez Google), et dans le manifeste iOS.
 - [ ] Sauf si ce choix change, ne pas déclarer la position, l'audio, les contacts, l'historique de recherche ni les diagnostics.
 - [ ] URL de la politique : `https://parcourses.hadrien.eu/confidentialite/`.
 
@@ -107,7 +107,9 @@ Ces écrans n'apparaissent en principe qu'une fois l'AAB reçu par Google.
 
 - Rien à saisir : la classification (4+, « contenu généré par les utilisateurs » : oui) part avec `fastlane metadata`, et la
   réponse sur le chiffrement est dans l'app.
-- [ ] Après l'envoi, vérifier que l'âge affiché est « 4+ ».
+- [ ] **Choix à valider** : la classification répond « aucune » référence à l'alcool. Apple vise sa consommation ; l'app montre
+      seulement un rayon et des photos de produits, dont des verres servis. Lecture plus prudente : « peu fréquent », soit 13+.
+- [ ] Après l'envoi, vérifier que l'âge affiché est « 4+ » (il peut différer selon le pays).
 
 ### 4. Informations pour la revue (quand la version 1.0.0 existe)
 
@@ -117,7 +119,7 @@ Ces écrans n'apparaissent en principe qu'une fois l'AAB reçu par Google.
 
   > La version 1.0.0 ajoute les menus de la semaine, les recettes à suivre étape par étape, les minuteurs et la dictée des articles.
   >
-  > Connexion : onglet Compte, « Connexion utilisateur », adresse puis code de démonstration ; aucun e-mail n'est envoyé. L'onglet Menus contient déjà des plats. Ouvrez un plat pour voir sa recette. Touchez « Cuisiner », puis cochez une étape avec une durée pour lancer un minuteur. Dans l'onglet Menus, touchez « Faire les courses » pour créer une liste.
+  > Connexion : onglet Compte, « Connexion utilisateur », adresse puis code de démonstration ; aucun e-mail n'est envoyé. L'onglet Menus contient déjà des plats. Touchez un plat : sa recette s'ouvre. Cochez une étape qui indique une durée, par exemple « Enfourner 45 minutes », pour lancer un minuteur. Fermez la recette, puis touchez « Faire les courses » en bas de l'onglet Menus pour créer une liste.
   >
   > Contenu des utilisateurs (règle 1.2) : une invitation, un membre ou un calendrier partagé par une autre personne se signalent depuis leur menu « … », où l'on peut aussi bloquer la personne. Une liste partagée par une autre personne se signale par « Signaler la liste », en bas de sa feuille de partage. Pour essayer : l'invitation « Pique-nique » ou la liste « Apéro de samedi », toutes deux de Camille. Un mot proposé par le catalogue commun, anonyme, peut être signalé par un appui long. Les signalements sont examinés sous 24 heures. L'adresse de contact et les règles d'utilisation sont dans Compte, « À propos ».
   >
@@ -136,4 +138,6 @@ Ces écrans n'apparaissent en principe qu'une fois l'AAB reçu par Google.
 - Mettre en ligne la politique de confidentialité à jour (`fix/371-confidentialite`) **avant** la soumission : les réponses
   ci-dessus doivent correspondre à ce qu'elle dit.
 - Remettre à zéro le compte de revue juste avant chaque soumission, puis tous les quatre jours pendant la revue, avec l'accord de
-  l'utilisateur : ses plats ne couvrent que six jours.
+  l'utilisateur : ses plats ne couvrent que six jours. Commande : `select accounts.reset_review_account(false);`. Sans `false`,
+  le relecteur serait déconnecté.
+- Mettre la date du jour de publication en tête de la politique de confidentialité.
