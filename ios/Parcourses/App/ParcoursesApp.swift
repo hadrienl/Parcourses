@@ -23,6 +23,8 @@ struct ParcoursesApp: App {
     _runtime = State(initialValue: Self.illustratedDemo ? nil : AppModel())
     // La démo n'ouvre ni le magasin de données ni la session de l'utilisateur.
     guard !Self.illustratedDemo else { return }
+    // Couleurs du mois (#285), avant le premier écran.
+    _ = MonthlyThemeSettings.shared
     // Astuces TipKit (#110), avant le premier écran.
     ParcoursesTips.configure()
     RecipeStepNotifications.shared.install()

@@ -25,9 +25,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
 
   /// Boutons « OK » des feuilles, en `.confirmationAction`, et « Fermer » de la recette (#184), en
   /// `.cancellationAction`, même capsule de verre (exception 1 bis). « Fermer » de l'approbation d'un agent : son texte est
-  /// à 19,9:1 en clair et 8,6:1 en sombre sur les captures de l'audit (iOS 27.2, 25/12/2026).
+  /// à 19,9:1 en clair et 8,6:1 en sombre sur les captures de l'audit (iOS 27.2, 25/12/2026). « Fermer » de « Partager
+  /// les menus » : 5,4:1 en clair et 5,2:1 en sombre (run 51867042323, 26/12/2026).
   private static let sheetConfirmButtons: Set<String> = [
-    "closeSupportAddress", "closeRecipe", "closePairing",
+    "closeSupportAddress", "closeRecipe", "closePairing", "closeMenusSharing",
   ]
 
   /// Titre et salutation de la fin de recette (#202, règle 10).
@@ -196,8 +197,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     //    #2340C8 sur le verre du bouton, #F7F7FC, `testAuditAbout`) et à 4,9:1 en sombre (#8FA6FF sur #3A3A3C,
     //    `testAuditAccountDark`), mesuré le 20/11/2026 sur le simulateur iOS 27.0. L'audit mesure apparemment la
     //    capsule de verre que le système dessine autour du bouton, et non son texte. Borné à ces boutons, à ce type et à
-    //    iOS 27 et plus : sur iOS 18 et 26, les mêmes boutons passent l'audit. S'y ajoutent « Fermer » de la recette et
-    //    de l'approbation d'un agent, même capsule : mesures et liste à `sheetConfirmButtons`.
+    //    iOS 27 et plus : sur iOS 18 et 26, les mêmes boutons passent l'audit. S'y ajoutent « Fermer » de la recette,
+    //    de l'approbation d'un agent et de « Partager les menus », même capsule : mesures et liste à `sheetConfirmButtons`.
     if issue.auditType == .contrast, let id = issue.element?.identifier, sheetConfirmButtons.contains(id),
       ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
     {
@@ -623,12 +624,12 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       // La mesure a relancé l'app : la suite du parcours retrouve la sienne.
       app.launch()
     }
-    log("\(growth.count) texte(s) mesuré(s), \(growth.failures.count) échec(s)")
+    log("\(growth.count) texte(s) mesuré(s), lignes de \(Int(growth.row)) pt, \(growth.failures.count) échec(s)")
     log("hauteur/exigée et agrandissement : \(growth.heights.joined(separator: " ; "))")
     for failure in growth.failures { log("échec : \(failure)") }
     return problems.compactMap { problem in
       let isCandidate = candidates.contains { $0.message == problem.message }
-      let isPushedOut = problem.type == nil || problem.text.map(growth.pushedOut.contains) ?? false
+      let isPushedOut = problem.type == nil || problem.text.map(growth.isPushedOut) ?? false
       guard isCandidate, isPushedOut, growth.failures.isEmpty else { return problem.message }
       log("levé par la mesure : \(problem.message)")
       return nil
@@ -735,6 +736,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     Thread.sleep(forTimeInterval: 1)
     capture(app, "audit-\(screen)")
     let state = Screen(app, name: screen, modal: modal)
+    // Avant et après les passes : l'audit change la taille du texte à chaud, puis la remet en place.
+    let measuresRecipe = screen == "recette-liste-ingredient-ax5"
+    let recipeBefore = measuresRecipe ? measureRecipeSheet(app) : nil
     var found: [Problem] = []
     var exceptions: [String] = []
     // Quota de l'écran, commun au contraste et au texte rogné, qui sont audités dans deux passes différentes.
@@ -777,7 +781,11 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         }
       }
     }
-    if measuresPairing { found = confirmPairing(found, app, screen) }
+    if measuresPairing { found = confirmPairing(confirmCloseButton(found, app, screen), app, screen) }
+    if let recipeBefore {
+      Thread.sleep(forTimeInterval: Self.confirmationPause)
+      found = confirmRecipeSheet(found, screen, texts: [recipeBefore, measureRecipeSheet(app)])
+    }
     if screen == "menus-ax5" { found = confirmMenusTitle(found, app, screen) }
     let problems = texts.map { confirmByMeasure(found, app, screen, texts: $0) } ?? found.map(\.message)
     // Journal : lisible dans la sortie de xcodebuild même si la consignation de l'échec est lente. Les exceptions
@@ -1086,7 +1094,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     XCTAssertTrue(anonymous.textFields["accountEmailField"].waitForExistence(timeout: 15))
     audit(anonymous, "connexion-utilisateur-sans-compte\(suffix)")
     openAgents(anonymous)
-    audit(anonymous, "connexion-agents-sans-compte\(suffix)")
+    audit(anonymous, "connexion-agents-sans-compte\(suffix)", texts: .agentsAnonymous)
   }
 
   @MainActor
@@ -1131,7 +1139,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // (« Failed to determine hittability »).
     let top = sheet.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "2 parts")).firstMatch
     // Tout en haut : à mi-chemin, un texte à cheval sur la barre est mesuré sur des pixels mélangés.
-    returnToTop(of: sheet, showing: top)
+    returnToTop(of: sheet, under: app.navigationBars["Spaghetti bolognaise"], showing: top)
     // Un geste de trop vers le bas ferme la feuille : l'audit passerait alors sur l'écran Menus.
     XCTAssertTrue(sheet.exists, "feuille de recette fermée avant l'audit")
     audit(app, "recette\(suffix)", modal: true)
@@ -1395,6 +1403,34 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     auditRecipeFromList(arguments: [], suffix: "-sombre", dark: true)
   }
 
+  /// Recette du mode courses en AX5, à l'ingrédient consulté : iOS 18.6 signale des textes rognés sans les situer, et leur
+  /// nombre varie sur un même écran : un, deux, puis trois (runs 51687565416, 51750323674 et 51800145095, captures
+  /// identiques pour les deux derniers), quand la règle 2 septies en admet un par bord. Le quota reste le même. Au-delà,
+  /// un signalement n'est levé que sur iOS 18, s'il ne désigne aucun élément, et si `RecipeSheetTexts` ne trouve aucun
+  /// texte visible à l'étroit, barre comprise, avant et après l'audit. La mesure est journalisée à chaque audit ; un
+  /// échec ne bloque que s'il y a un signalement au-delà du quota.
+  @MainActor
+  private func confirmRecipeSheet(_ problems: [Problem], _ screen: String, texts: [RecipeSheetTexts]) -> [Problem] {
+    let log = { (message: String) in NSLog("%@", "AUDIT-TEXTES[\(screen)] \(message)") }
+    for (moment, measure) in zip(["avant", "après"], texts) {
+      let sizes = measure.sizes.joined(separator: " ; ")
+      log("\(moment) l'audit, \(measure.failures.count) échec(s), place/exigée : \(sizes)")
+      for failure in measure.failures { log("échec \(moment) l'audit : \(failure)") }
+    }
+    let failures = texts.flatMap(\.failures)
+    guard ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 18 else { return problems }
+    return problems.compactMap { problem in
+      guard problem.audit == .textClipped, problem.type == nil else { return problem }
+      guard !failures.isEmpty else {
+        log("levé par la mesure : \(problem.message)")
+        return nil
+      }
+      var problem = problem
+      problem.message += " — mesure : \(failures.joined(separator: " ; "))"
+      return problem
+    }
+  }
+
   /// Menus en AX5 : le nom du calendrier, « Menus du foyer », a été signalé « rogné » sur iOS 18 (run 51453375666), alors
   /// que la capture le montre entier, sur deux lignes, et que le même écran passait avant. Le signalement de ce seul
   /// titre n'est levé que si son cadre, entier entre la barre de navigation et le bas de l'écran, a la hauteur de tout
@@ -1571,6 +1607,33 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     "j’ai lancé moi-même cette connexion": (.body, false), "autoriser": (.body, true), "refuser": (.body, false),
   ]
 
+  /// Approbation en AX5 sur iOS 18 : « Fermer » signalé en « Contrast failed », alors que la capture de l'audit le montre
+  /// noir sur #F7F8F7, à 19,7:1 (run 51750323674). Sa couleur fixe `.primary` ne change pas avec ce qui défile dessous. Le
+  /// test mesure alors lui-même la lettre la plus pâle ; le signalement n'est levé qu'à 4,5:1 au moins, et reste
+  /// bloquant si la mesure n'est pas fiable.
+  @MainActor
+  private func confirmCloseButton(_ problems: [Problem], _ app: XCUIApplication, _ screen: String) -> [Problem] {
+    let id = "closePairing"
+    return problems.compactMap { problem in
+      guard problem.audit == .contrast, problem.type == .button, problem.identifier == id else { return problem }
+      var problem = problem
+      let verdict: String
+      do {
+        let (label, contrast) = try measureBarButtonContrast(id, in: app, reported: problem.frame)
+        verdict = "« \(label) » : \(contrast.summary)"
+        if contrast.ratio >= TextContrast.minimum {
+          NSLog("%@", "AUDIT-CONTRASTE[\(screen)] levé par la mesure : \(verdict) — \(problem.message)")
+          return nil
+        }
+      } catch {
+        verdict = "non mesuré, \(error)"
+      }
+      NSLog("%@", "AUDIT-CONTRASTE[\(screen)] retenu : \(verdict) — \(problem.message)")
+      problem.message += " — mesure : \(verdict)"
+      return problem
+    }
+  }
+
   /// Approbation en AX5 : l'audit signale par moments un ou deux textes « rognés » sans désigner d'élément, selon la
   /// position du défilement, y compris quand aucun texte n'est rogné ni coupé par un bord (iOS 27.2, 24/12/2026). Le test
   /// mesure alors lui-même tous les textes du formulaire à l'écran. Ces signalements ne sont levés que si chacun a été
@@ -1668,6 +1731,52 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   @MainActor
   func testAuditMenusEmptyDark() {
     auditMenusEmpty(arguments: [], suffix: "-sombre", dark: true)
+  }
+
+  /// Signaler et bloquer dans les menus (#173) : menu « … » et règles, sur une invitation puis dans « Partager les menus ».
+  @MainActor
+  private func auditMenusModeration(arguments: [String], suffix: String, dark: Bool = false) {
+    let app = launch(
+      reset: true, launchArguments: arguments, dark: dark,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "viewer", "PARCOURSES_TEST_MENUS": "fresh",
+        "PARCOURSES_TEST_MENUS_SHARING": "invitation",
+      ])
+    openTab("Menus", in: app)
+    XCTAssertTrue(app.buttons["menusInvitationMore"].waitForExistence(timeout: 15))
+    audit(app, "menus-invitation\(suffix)")
+    app.buttons["Actions du calendrier"].tap()
+    app.buttons["Partager"].firstMatch.tap()
+    XCTAssertTrue(app.navigationBars["Partager les menus"].waitForExistence(timeout: 15))
+    audit(app, "menus-partage\(suffix)", modal: true)
+    // « Inviter » inactif ci-dessus, puis actif : une adresse saisie change sa couleur. En AX5, il est sous l'écran.
+    guard arguments != Self.ax5 else { return }
+    let email = app.textFields["menusShareEmail"]
+    email.tap()
+    type("camille@exemple.fr\n", into: email, app)
+    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "clavier encore à l'écran")
+    XCTAssertTrue(app.buttons["menusInvite"].isEnabled)
+    audit(app, "menus-partage-adresse\(suffix)", modal: true, passes: [("contraste", .contrast)])
+  }
+
+  @MainActor
+  func testAuditMenusModeration() {
+    auditMenusModeration(arguments: [], suffix: "")
+  }
+
+  @MainActor
+  func testAuditMenusModerationDark() {
+    auditMenusModeration(arguments: [], suffix: "-sombre", dark: true)
+  }
+
+  @MainActor
+  func testAuditMenusModerationAX5() {
+    auditMenusModeration(arguments: Self.ax5, suffix: "-ax5")
+  }
+
+  @MainActor
+  func testAuditMenusModerationAX5Dark() {
+    auditMenusModeration(arguments: Self.ax5, suffix: "-ax5-sombre", dark: true)
   }
 
   /// Carnet de recettes (#202, lot 3, PR C), onglet Recettes (#212) : filtres, cartes, recherche.

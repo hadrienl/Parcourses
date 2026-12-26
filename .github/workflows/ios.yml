@@ -24,6 +24,8 @@ on:
       - "shared/test-vectors/recipe-progress/**"
       - "shared/test-vectors/recipe-times/**"
       - "shared/test-vectors/list-recipes/**"
+      - "shared/test-vectors/moderation/**"
+      - "shared/test-vectors/monthly-theme/**"
       - "shared/test-vectors/photos/**"
       - "shared/test-vectors/spoken-entry/**"
       - "shared/catalog/photos.fr.json"
@@ -238,12 +240,14 @@ jobs:
               -only-testing:ParcoursesUITests/ParcoursesUITests
               -only-testing:ParcoursesUITests/AccountScreenUITests
               -only-testing:ParcoursesUITests/RootTabsUITests
+              -only-testing:ParcoursesUITests/MonthlyThemeUITests
               -only-testing:ParcoursesUITests/ItemEditUITests/testLongPressEditsTheItemAndTheTipShowsOnce
               -only-testing:ParcoursesUITests/ItemEditUITests/testLongPressOpensTheMenuWithoutChecking
               -only-testing:ParcoursesUITests/ItemEditUITests/testShoppingMenuOpensTheQuantitySheet
               -only-testing:ParcoursesUITests/SharingUITests/testOwnerSharesTheList
               -only-testing:ParcoursesUITests/SharingUITests/testViewerSeesAReadOnlyList
               -only-testing:ParcoursesUITests/SharingUITests/testAnInvitationIsAcceptedFromMyLists
+              -only-testing:ParcoursesUITests/ModerationUITests/testReportAndBlockFromAnInvitation
               -only-testing:ParcoursesUITests/MenusUITests/testTomorrowOpensItsDayView
               -only-testing:ParcoursesUITests/MenusUITests/testWeekNavigationAndCookedBadge
               -only-testing:ParcoursesUITests/MenusUITests/testRecipeBook

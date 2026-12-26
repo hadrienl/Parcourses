@@ -57,6 +57,12 @@ cd ios && xcodegen generate && open Parcourses.xcodeproj
   Logique dans `HomeSummary`, tests `HomeSummaryTests` et `HomeUITests`.
 - Illustration `kitchen.home` : `design/illustrations/kitchen-home-{light,dark}.svg`, copiées dans
   `Parcourses/Assets.xcassets/kitchen.home.imageset`.
+- Couleurs du mois (#285, `docs/design/285-themes-mensuels.md`) : `KitchenPalette` (base et douze mois), `MonthlyLook`
+  (mois, fêtes, Pâques) et `MonthlyTheme` dans `Shared/DesignSystem/`. Les jetons de `Kitchen` qui suivent le mois sont
+  calculés : les lire dans un `body`, jamais dans un `static let`. `MonthlyThemeSettings` les tient à jour dans l'app et
+  porte le réglage d'À propos ; l'extension garde le thème de base. Panier : `KitchenBasket`, images `kitchen.basket.*`
+  copiées de `design/illustrations/kitchen-basket-*.svg`. En test, le thème reste celui de base, sauf avec
+  `PARCOURSES_TEST_THEME_DATE=2027-10-31`. Tests `MonthlyThemeTests` et `MonthlyThemeUITests`.
 - Écran Menus et vue jour (lot 3, `Features/Menus/`) : semaine du lundi au dimanche, cartes de plat (`DishCard`,
   vignette composée `DishThumbnail`), « Soirée libre », vue jour `MenuDayView`, état vide illustré. Logique pure dans
   `MenuPresentation.swift` (`RecipeDuration`, `DishMeta`, `DishPhotos`, `MenuWeek`), tests `MenuPresentationTests`,

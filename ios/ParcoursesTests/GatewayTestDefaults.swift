@@ -49,4 +49,11 @@ extension RemoteGateway {
   func removeMember(listId: UUID, userId: UUID) async throws { throw SharingRequestError(error: nil) }
   func fetchListMembers() async throws -> [ListMemberRow] { [] }
   func fetchProfiles() async throws -> [ProfileRow] { [] }
+
+  // Signalement et blocage (#173) : échouent comme sans réseau.
+  func reportContent(kind: ContentReportKind, targetId: UUID, block: Bool) async throws -> ContentReportResult {
+    throw SharingRequestError(error: nil)
+  }
+  func blockUser(userId: UUID) async throws { throw SharingRequestError(error: nil) }
+  func invitationSender(invitationId: UUID) async throws -> UUID { throw SharingRequestError(error: nil) }
 }

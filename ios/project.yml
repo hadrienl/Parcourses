@@ -127,6 +127,10 @@ targets:
       - path: ../shared/test-vectors/sharing
         type: folder
         buildPhase: resources
+      # Vecteurs du signalement et du blocage (#173), lus tous par ModerationVectorTests.
+      - path: ../shared/test-vectors/moderation
+        type: folder
+        buildPhase: resources
       # Vecteurs de la preuve d'appareil (#137), lus tous par AttestationDecisionVectorTests.
       - path: ../shared/test-vectors/attestation
         type: folder
@@ -137,6 +141,10 @@ targets:
         buildPhase: resources
       # Vecteurs des temps de recette (#225), lus tous par RecipeTimesTests.
       - path: ../shared/test-vectors/recipe-times
+        type: folder
+        buildPhase: resources
+      # Vecteurs des couleurs du mois (#285), lus tous par MonthlyThemeTests.
+      - path: ../shared/test-vectors/monthly-theme
         type: folder
         buildPhase: resources
       # Vecteurs de la connexion d'un agent (#158, lot 1), lus tous par AgentConnectionTests.

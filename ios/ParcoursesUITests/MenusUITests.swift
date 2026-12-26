@@ -82,6 +82,71 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     capture(app, "menus-echec-repete")
   }
 
+  /// « Partager », puis un autre calendrier choisi avant la réponse : la feuille du premier ne s'ouvre pas sur le
+  /// second. Celle du second montre ses membres et agit sur lui ; l'adresse saisie n'y survit que pour lui (#368).
+  @MainActor
+  func testALateSharingAnswerNeverOpensOnAnotherCalendar() {
+    let app = launchWithMenus("two-calendars")
+    openTab("Menus", in: app)
+    let picker = app.buttons["menusCalendarPicker"].firstMatch
+    XCTAssertTrue(picker.waitForExistence(timeout: 15))
+    let share = app.buttons["Partager"].firstMatch
+    app.buttons["Actions du calendrier"].firstMatch.tap()
+    XCTAssertTrue(share.waitForExistence(timeout: 10))
+    share.tap()
+    let other = app.buttons["Vacances"].firstMatch
+    tap(picker, until: other)
+    other.tap()
+    expectation(for: NSPredicate(format: "label CONTAINS %@", "Vacances"), evaluatedWith: picker)
+    waitForExpectations(timeout: 10)
+    // « Faire les courses » est inactif pendant une action : la réponse n'est pas encore arrivée, puis elle l'est.
+    let shopping = app.buttons["menusShopping"].firstMatch
+    XCTAssertFalse(shopping.isEnabled, "le calendrier change avant la réponse")
+    let sheet = app.navigationBars["Partager les menus"]
+    expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: shopping)
+    waitForExpectations(timeout: 45)
+    XCTAssertFalse(sheet.waitForExistence(timeout: 3), "la feuille du premier calendrier est abandonnée")
+
+    app.buttons["Actions du calendrier"].firstMatch.tap()
+    XCTAssertTrue(share.waitForExistence(timeout: 10))
+    share.tap()
+    XCTAssertTrue(sheet.waitForExistence(timeout: 10))
+    let remove = app.buttons["Retirer l’accès"].firstMatch
+    XCTAssertTrue(remove.waitForExistence(timeout: 5))
+    // Nom et rôle peuvent former un seul élément : chercher le nom dans le libellé.
+    let member = { (name: String) in
+      app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+    }
+    XCTAssertTrue(member("Bob").exists)
+    XCTAssertFalse(member("Alice").exists)
+    remove.tap()
+    XCTAssertTrue(remove.waitForNonExistence(timeout: 10), "le membre du second calendrier est retiré")
+
+    // Adresse saisie : gardée à la réouverture du même calendrier, vidée pour l'autre.
+    let email = app.textFields["menusShareEmail"].firstMatch
+    email.tap()
+    type("lea@exemple.fr", into: email, app)
+    let actions = app.buttons["Actions du calendrier"].firstMatch
+    app.buttons["Fermer"].firstMatch.tap()
+    XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
+    tap(actions, until: share)
+    share.tap()
+    XCTAssertTrue(email.waitForExistence(timeout: 10))
+    XCTAssertEqual(email.value as? String, "lea@exemple.fr")
+    app.buttons["Fermer"].firstMatch.tap()
+    XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
+    let first = app.buttons["Menus du foyer"].firstMatch
+    tap(picker, until: first)
+    first.tap()
+    expectation(for: NSPredicate(format: "label CONTAINS %@", "Menus du foyer"), evaluatedWith: picker)
+    waitForExpectations(timeout: 10)
+    tap(actions, until: share)
+    share.tap()
+    XCTAssertTrue(email.waitForExistence(timeout: 10))
+    XCTAssertTrue(member("Alice").waitForExistence(timeout: 5))
+    XCTAssertNotEqual(email.value as? String, "lea@exemple.fr", "l'adresse ne passe pas à l'autre calendrier")
+  }
+
   /// Un appui sur un jour de la bande de la semaine ouvre sa vue jour.
   @MainActor
   func testWeekDayOpensItsDayView() {
@@ -503,7 +568,7 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
       waitForExpectations(timeout: 15)
       capture(app, "minuteur-ouvre-son-etape")
       // La même recette, laissée sur une autre étape.
-      returnToTop(of: sheet, showing: header)
+      returnToTop(of: sheet, under: app.navigationBars["Spaghetti bolognaise"], showing: header)
       XCTAssertFalse(step.exists && step.isHittable)
       touchAlert()
       expectation(for: NSPredicate(format: "exists == true AND isHittable == true"), evaluatedWith: step)

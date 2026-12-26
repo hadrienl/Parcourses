@@ -117,6 +117,8 @@ nonisolated struct ReceivedInvitationRow: Decodable, Sendable {
   let inviterName: String?
   let role: String
   let expiresAt: Date
+  /// #173 : facultative, un serveur antérieur ne la renvoie pas.
+  let inviterId: UUID?
 
   enum CodingKeys: String, CodingKey {
     case id, role
@@ -124,12 +126,13 @@ nonisolated struct ReceivedInvitationRow: Decodable, Sendable {
     case listName = "list_name"
     case inviterName = "inviter_name"
     case expiresAt = "expires_at"
+    case inviterId = "inviter_id"
   }
 
   var model: ReceivedInvitation {
     ReceivedInvitation(
       id: id, listId: listId, listName: listName, inviterName: inviterName, role: ListRole(rawValue: role) ?? .viewer,
-      expiresAt: expiresAt)
+      expiresAt: expiresAt, inviterId: inviterId)
   }
 }
 
@@ -249,5 +252,30 @@ nonisolated struct SharingRPCParameters: Encodable, Sendable {
     try container.encodeIfPresent(sendEmail, forKey: .sendEmail)
     try container.encodeIfPresent(invitationId, forKey: .invitationId)
     try container.encodeIfPresent(token, forKey: .token)
+  }
+}
+
+// MARK: - Signalement et blocage (#173 §4)
+
+/// Corps de l'Edge Function `report-content` : `{ kind, target_id, block }`.
+nonisolated struct ReportContentBody: Encodable, Sendable {
+  let kind: String
+  let targetId: UUID
+  let block: Bool
+
+  enum CodingKeys: String, CodingKey {
+    case kind, block
+    case targetId = "target_id"
+  }
+}
+
+/// Réponse 200 de `report-content` : `{ report_id, notified }`.
+nonisolated struct ReportContentWire: Decodable, Sendable {
+  let reportId: UUID
+  let notified: Bool
+
+  enum CodingKeys: String, CodingKey {
+    case notified
+    case reportId = "report_id"
   }
 }
