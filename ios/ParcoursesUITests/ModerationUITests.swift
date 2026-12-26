@@ -40,7 +40,12 @@ nonisolated final class ModerationUITests: ParcoursesUITestCase {
     let screen = app.windows.firstMatch.frame
     let first = toasts.firstMatch
     XCTAssertTrue(first.exists || first.waitForExistence(timeout: 10), prefix)
-    let shown = toasts.allElementsBoundByIndex.contains { $0.isHittable && screen.contains($0.frame) }
+    // Relue pendant 2 s au plus : à peine affichée, elle peut être encore sous une feuille qui se ferme.
+    let deadline = Date.now.addingTimeInterval(2)
+    var shown = false
+    repeat {
+      shown = toasts.allElementsBoundByIndex.contains { $0.isHittable && screen.contains($0.frame) }
+    } while !shown && Date.now < deadline
     XCTAssertTrue(shown, "capsule cachée ou hors de l'écran : \(prefix)")
   }
 
