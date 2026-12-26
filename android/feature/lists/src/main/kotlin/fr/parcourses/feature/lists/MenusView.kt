@@ -279,7 +279,12 @@ private fun MenusTopBar(
                     }
                 }
                 MarketModal {
-                    DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                    DropdownMenu(
+                        expanded,
+                        onDismissRequest = { expanded = false },
+                        // Le rouge y reste lisible (4,5:1), pas sur le fond par défaut des menus (#285).
+                        containerColor = Kitchen.colors.canvas,
+                    ) {
                         DropdownMenuItem({ Text("Nouveau calendrier") }, onClick = choose(actions.onCreate))
                         DropdownMenuItem(
                             { Text("Partager") },
