@@ -59,7 +59,7 @@ internal fun TicketColors.toColorScheme(dark: Boolean): ColorScheme {
 /**
  * Thème de Parcourses : direction B3 « Ticket filé » (#6). Palette de la marque, sans couleur dynamique : il n'y a pas
  * encore d'écran de réglages pour la proposer en option (#6, question 3). [accessibility] est lu sur le système ; les
- * tests le fixent.
+ * tests le fixent. [look] : couleurs et panier du mois (#285), que l'app calcule ; ceux d'origine par défaut.
  */
 @Composable
 fun ParcoursesTheme(
@@ -69,6 +69,7 @@ fun ParcoursesTheme(
             reducedMotion = rememberReducedMotion(),
             highContrast = rememberHighContrast(),
         ),
+    look: MonthlyLook = MonthlyLook.Base,
     content: @Composable () -> Unit,
 ) {
     val colors = if (darkTheme) DarkTicketColors else LightTicketColors
@@ -76,6 +77,7 @@ fun ParcoursesTheme(
         LocalTicketColors provides colors,
         LocalTicketDarkTheme provides darkTheme,
         LocalAccessibilityPreferences provides accessibility,
+        LocalMonthlyLook provides look,
     ) {
         MaterialTheme(
             colorScheme = colors.toColorScheme(darkTheme),

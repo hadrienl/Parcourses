@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- kitchen_basket_bastille_day_dark : généré depuis design/illustrations/kitchen-basket-bastille-day-dark.svg (#285). Décoratif. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="90dp"
+    android:viewportWidth="120"
+    android:viewportHeight="90">
+    <path
+        android:pathData="M103 76l-4 10l5-2l3 3l1-10z"
+        android:fillColor="#FF7FAAE0" />
+    <path
+        android:pathData="M111 76l4 10l-5-2l-3 3l-1-10z"
+        android:fillColor="#FFE0607A" />
+    <path
+        android:pathData="M97,70 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0 Z"
+        android:fillColor="#FFE0607A" />
+    <path
+        android:pathData="M100.2,70 a6.8,6.8 0 1,0 13.6,0 a6.8,6.8 0 1,0 -13.6,0 Z"
+        android:fillColor="#FFFFF6EA" />
+    <path
+        android:pathData="M103.4,70 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0 Z"
+        android:fillColor="#FF7FAAE0" />
+</vector>

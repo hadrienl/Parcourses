@@ -63,12 +63,19 @@ const val CONTACT_URI = "mailto:$CONTACT_EMAIL"
 /** Objet de la demande, aussi passé à part : toutes les messageries ne lisent pas celui de l'adresse `mailto:`. */
 const val DELETION_REQUEST_SUBJECT = "Supprimer mes données"
 
+/** Réglage « Couleurs du mois » (#285). */
+class AppearanceSetting(
+    val monthlyColors: Boolean = true,
+    val onMonthlyColors: (Boolean) -> Unit = {},
+)
+
 /**
  * « À propos », ouvert depuis la vue Compte (iOS : `AboutView`, lot 9.12, au thème Marché) : d'où viennent les
  * magasins (OpenStreetMap, ODbL), ce que l'app enregistre et pourquoi, la police embarquée et la version. Mêmes textes
  * qu'iOS.
  *
- * Information seulement (#336) : la suppression est dans Compte, Connexion utilisateur, avec ou sans compte e-mail.
+ * En tête, « Couleurs du mois » (#285), le seul réglage de la page. Le reste informe (#336) : la suppression est dans
+ * Compte, Connexion utilisateur, avec ou sans compte e-mail.
  *
  * Les textes sur les données suivent le type de compte (#87, lot 87.8, iOS : `isEmailAccount`) : identifiant anonyme,
  * ou compte e-mail (adresse et prénom), purgé après 3 ans sans utilisation, pas 365 jours. Le lien vers la politique
@@ -82,6 +89,7 @@ fun AboutScreen(
     modifier: Modifier = Modifier,
     localOnly: Boolean = false,
     isEmailAccount: Boolean = false,
+    appearance: AppearanceSetting = AppearanceSetting(),
 ) = KitchenTheme {
     val scroll = rememberScrollState()
     FloatingBarsScaffold(
@@ -111,6 +119,15 @@ fun AboutScreen(
                 .padding(vertical = TicketDimens.spaceS),
             verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceM),
         ) {
+            InfoSection(stringResource(R.string.appearance_title)) {
+                SwitchRow(
+                    stringResource(R.string.appearance_monthly_colors),
+                    stringResource(R.string.appearance_monthly_colors_text),
+                    appearance.monthlyColors,
+                    appearance.onMonthlyColors,
+                    Modifier.testTag(TAG_MONTHLY_COLORS),
+                )
+            }
             InfoSection(stringResource(R.string.about_data_title)) {
                 InfoParagraph(stringResource(R.string.about_data_body))
                 OsmAttribution(textAlign = TextAlign.Start)
@@ -284,6 +301,7 @@ private fun PrivacyPolicyLink() {
     )
 }
 
+internal const val TAG_MONTHLY_COLORS = "settings.monthlyColors"
 internal const val TAG_PRIVACY_POLICY = "about-privacy-policy"
 internal const val TAG_CONTACT_MAIL = "about-contact-mail"
 internal const val TAG_RULES = "about-rules"

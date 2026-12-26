@@ -499,6 +499,9 @@ class AppContainer(
                 .lifecycle.currentState
                 .isAtLeast(Lifecycle.State.STARTED)
 
+    /** Réglage « Couleurs du mois » (#285). */
+    internal val monthlyColors by lazy { MonthlyColors(context) }
+
     /** Astuce « Maintiens un article pour changer sa quantité » (#110) : vue une fois par appareil. */
     val quantityTip: QuantityTipMemory by lazy { SharedPreferencesQuantityTipMemory(context) }
 

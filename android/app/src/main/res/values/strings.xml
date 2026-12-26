@@ -5,6 +5,9 @@
     <!-- À propos : mêmes textes qu'iOS (lot 9.12). -->
     <string name="about_title">À propos</string>
     <string name="about_back">Retour</string>
+    <string name="appearance_title">Apparence</string>
+    <string name="appearance_monthly_colors">Couleurs du mois</string>
+    <string name="appearance_monthly_colors_text">Le fond, les boutons et le panier de l\'accueil changent chaque mois, au fil des saisons. Désactivé, Parcourses garde ses couleurs d\'origine toute l\'année. Sur cet appareil.</string>
     <string name="about_data_title">Données cartographiques</string>
     <string name="about_data_body">Les magasins et leurs adresses viennent d\'OpenStreetMap, sous licence ODbL.</string>
     <string name="about_privacy_title">Confidentialité</string>

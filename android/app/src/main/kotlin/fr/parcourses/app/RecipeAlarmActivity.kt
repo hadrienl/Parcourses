@@ -44,7 +44,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.KitchenTheme
-import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.core.designsystem.TicketDimens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -85,10 +84,11 @@ class RecipeAlarmActivity : ComponentActivity() {
         // Pas d'image gardée par le système : elle pourrait montrer le plat un instant au réveil.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         val alerts = RecipeStepNotifications(this)
+        val monthlyColors = MonthlyColors(this)
         setContent {
             val ringing by RecipeAlarmRinging.timers.collectAsState()
             LaunchedEffect(ringing.isEmpty()) { if (ringing.isEmpty()) finish() }
-            ParcoursesTheme {
+            MonthlyTheme(monthlyColors) {
                 RecipeAlarmScreen(ringing, hidesDetails, onStop = { alerts.acknowledge(it.id) }) { timer ->
                     openRecipe(alerts.openIntent(timer.id, timer.destination))
                 }
