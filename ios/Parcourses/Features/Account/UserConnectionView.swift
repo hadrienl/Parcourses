@@ -131,6 +131,7 @@ struct UserConnectionView: View {
         }.kitchenRow()
       }
     }
+    .redrawnWithMonth()
     .accessibilityIdentifier("userConnectionContent")
     .font(.body)
     .ticketBackground()

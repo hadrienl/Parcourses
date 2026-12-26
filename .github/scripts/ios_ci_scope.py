@@ -26,7 +26,7 @@ PACKAGE_VECTORS = ("sort", "categorize", "quantity", "effective-category", "phot
 # Vecteurs et contrat copiés dans le bundle de ParcoursesTests (ios/project.yml).
 APP_VECTORS = (
     "sync", "sharing", "attestation", "agent-connection", "recipe-progress", "recipe-times", "list-recipes",
-    "moderation")
+    "moderation", "monthly-theme")
 
 # Fichiers d'ios/ que ni la compilation ni les tests de l'app ne lisent.
 APP_IGNORED = (

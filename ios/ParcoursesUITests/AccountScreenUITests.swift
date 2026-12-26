@@ -87,7 +87,10 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     openAbout(app)
     XCTAssertTrue(app.navigationBars["À propos"].waitForExistence(timeout: 15))
     // En-tête de section : texte simple sur iOS 26, en majuscules et d'un autre type sur iOS 18 (constaté en CI).
-    XCTAssertTrue(element(app, labelled: "Données cartographiques").waitForExistence(timeout: 5))
+    // En texte agrandi, « Apparence » (#285) la repousse sous le pli.
+    let maps = element(app, labelled: "Données cartographiques")
+    for _ in 0..<5 where !maps.waitForExistence(timeout: 2) { app.swipeUp() }
+    XCTAssertTrue(maps.exists)
     capture(app, "compte-4-a-propos\(name)")
     // En texte agrandi, la version est loin sous le pli. Elle est seulement cherchée : collée au bas de la feuille,
     // XCUI ne la juge pas toujours « hittable ».

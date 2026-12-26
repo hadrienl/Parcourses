@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+<!-- kitchen.basket.april, panier du mois, dark (#285) -->
+<path fill="none" stroke="#E8C9A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M32 50C32 16 88 16 88 50"/>
+<rect fill="#7FC08A" x="30" y="24" width="6.5" height="40" rx="3.2"/>
+<path fill="#5AA06C" d="M30 33q-1-7 3.2-11q4.2 4 3.2 11z"/>
+<rect fill="#7FC08A" x="37" y="16" width="6.5" height="40" rx="3.2"/>
+<path fill="#5AA06C" d="M37 25q-1-7 3.2-11q4.2 4 3.2 11z"/>
+<rect fill="#7FC08A" x="44" y="20" width="6.5" height="40" rx="3.2"/>
+<path fill="#5AA06C" d="M44 29q-1-7 3.2-11q4.2 4 3.2 11z"/>
+<rect fill="#7FC08A" x="51" y="25" width="6.5" height="40" rx="3.2"/>
+<path fill="#5AA06C" d="M51 34q-1-7 3.2-11q4.2 4 3.2 11z"/>
+<path fill="#E0607A" d="M59 32q9-6 18 0q1 9-9 18q-10-9-9-18z"/>
+<path fill="#5AA06C" d="M60 31l5-4l3 2l3-2l5 4l-5 3l-3-1l-3 1z"/>
+<circle fill="#E9AE45" cx="64" cy="38" r="1.1"/>
+<circle fill="#E9AE45" cx="71" cy="37" r="1.1"/>
+<circle fill="#E9AE45" cx="68" cy="42" r="1.1"/>
+<path fill="#E0607A" d="M74 36q9-6 18 0q1 9-9 18q-10-9-9-18z"/>
+<path fill="#5AA06C" d="M75 35l5-4l3 2l3-2l5 4l-5 3l-3-1l-3 1z"/>
+<circle fill="#E9AE45" cx="79" cy="42" r="1.1"/>
+<circle fill="#E9AE45" cx="86" cy="41" r="1.1"/>
+<circle fill="#E9AE45" cx="83" cy="46" r="1.1"/>
+<path fill="#B07A45" d="M18 48H102L94 84H26Z"/>
+<path fill="none" stroke="#E8C9A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M24 60H96M27 72H93"/>
+<path fill="#7FC08A" d="M100 70q10-10 16-4q-6 8-16 4z"/>
+</svg>

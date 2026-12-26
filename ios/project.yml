@@ -143,6 +143,10 @@ targets:
       - path: ../shared/test-vectors/recipe-times
         type: folder
         buildPhase: resources
+      # Vecteurs des couleurs du mois (#285), lus tous par MonthlyThemeTests.
+      - path: ../shared/test-vectors/monthly-theme
+        type: folder
+        buildPhase: resources
       # Vecteurs de la connexion d'un agent (#158, lot 1), lus tous par AgentConnectionTests.
       - path: ../shared/test-vectors/agent-connection
         type: folder

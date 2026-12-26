@@ -239,6 +239,7 @@ struct ListsView: View {
   /// `List` qui porterait tout l'écran (voir `content`).
   private func cardList<Rows: View>(height: Binding<CGFloat>, @ViewBuilder rows: () -> Rows) -> some View {
     List { rows() }
+      .redrawnWithMonth()
       .listStyle(.plain)
       .scrollContentBackground(.hidden)
       .contentMargins(.vertical, 0, for: .scrollContent)
@@ -247,7 +248,8 @@ struct ListsView: View {
         // Une hauteur oscillant d'une fraction de point ne doit pas relancer la mise en page sans fin.
         if abs(newHeight - height.wrappedValue) >= 1 { height.wrappedValue = newHeight }
       }
-      .frame(height: max(height.wrappedValue, TicketMetrics.rowMin))
+      // Un point de moins : le filet sous la dernière ligne, quelle qu'elle soit, dépasserait au bas de la carte.
+      .frame(height: max(height.wrappedValue, TicketMetrics.rowMin) - 1)
       .background(Kitchen.card)
       .clipShape(RoundedRectangle(cornerRadius: Kitchen.Radius.card, style: .continuous))
   }
