@@ -48,7 +48,7 @@ struct ReorderAnnouncementTests {
   }
 }
 
-/// `PrivacyInfo.xcprivacy` doit rester conforme à #9 §15 : pas de suivi, pas de position.
+/// `PrivacyInfo.xcprivacy` doit rester conforme à #9 §15 : pas de suivi. Position précise déclarée : les visites (#371).
 struct PrivacyManifestTests {
   private func manifest(in bundle: Bundle) throws -> [String: Any] {
     let url = try #require(bundle.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
@@ -65,7 +65,7 @@ struct PrivacyManifestTests {
     #expect(
       types == [
         "NSPrivacyCollectedDataTypeUserID", "NSPrivacyCollectedDataTypeOtherUserContent",
-        "NSPrivacyCollectedDataTypePhotosorVideos",
+        "NSPrivacyCollectedDataTypePhotosorVideos", "NSPrivacyCollectedDataTypePreciseLocation",
         "NSPrivacyCollectedDataTypeProductInteraction", "NSPrivacyCollectedDataTypePurchaseHistory",
         // Comptes e-mail (#87) : l'adresse sert à se connecter, le prénom s'affiche aux membres des listes.
         "NSPrivacyCollectedDataTypeEmailAddress", "NSPrivacyCollectedDataTypeName",
@@ -73,8 +73,6 @@ struct PrivacyManifestTests {
     for entry in collected {
       #expect(entry["NSPrivacyCollectedDataTypeTracking"] as? Bool == false)
     }
-    // La position n'est jamais conservée : elle n'est pas déclarée.
-    #expect(!types.contains { $0.contains("Location") })
   }
 
   @Test func appManifestDeclaresUserDefaultsReason() throws {

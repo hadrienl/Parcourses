@@ -11,9 +11,10 @@ vérifie `PrivacyManifestTests` (`ios/ParcoursesTests/AccessibilityTests.swift`)
 ## Définition d'Apple
 
 D'après Apple, une donnée est « collectée » quand elle quitte l'appareil d'une façon qui permet au développeur ou à
-ses partenaires d'y accéder plus longtemps que le temps nécessaire pour répondre à la demande en temps réel. La
-position envoyée à `nearby_stores` et le texte d'une recherche de magasin ne sont jamais enregistrés : ce ne sont pas
-des données collectées. Il faut quand même le dire dans la politique de confidentialité, ce que fait `/confidentialite/`.
+ses partenaires d'y accéder plus longtemps que le temps nécessaire pour répondre à la demande en temps réel. Les
+coordonnées envoyées à `nearby_stores` et le texte d'une recherche de magasin ne sont jamais enregistrés : ce ne sont pas
+des données collectées. Une visite l'est : elle garde le compte, le magasin (un point précis) et l'heure, donc le lieu où
+se trouvait la personne. D'où « Localisation précise » (#371). Il faut quand même le dire dans la politique de confidentialité, ce que fait `/confidentialite/`.
 
 ## Réponses proposées
 
@@ -31,11 +32,11 @@ personnalisation, ni marketing.
 | Contenu utilisateur | Autre contenu utilisateur | `NSPrivacyCollectedDataTypeOtherUserContent` | Listes, libellés et quantités ; suggestions masquées (#191) ; calendriers de menus et leurs recettes (#158) ; partagés avec les membres invités |
 | Identifiants | Identifiant utilisateur | `NSPrivacyCollectedDataTypeUserID` | UUID du compte Supabase (anonyme ou e-mail) |
 | Contenu utilisateur | Photos ou vidéos | `NSPrivacyCollectedDataTypePhotosorVideos` | Les photos des recettes, gardées sur le serveur et rattachées au compte qui les a ajoutées par son assistant (#182) |
+| Localisation | Localisation précise | `NSPrivacyCollectedDataTypePreciseLocation` | Les visites : magasin, début et fin, avec le compte. Pas les coordonnées GPS, jamais gardées |
 | Achats | Historique d'achats | `NSPrivacyCollectedDataTypePurchaseHistory` | Les articles cochés en magasin, pendant une visite |
 | Données d'utilisation | Interaction avec le produit | `NSPrivacyCollectedDataTypeProductInteraction` | Visites (magasin, début et fin) et ordre des coches |
 
 **Non déclarés :**
-- la position : jamais enregistrée ;
 - les contacts : jamais lus ;
 - les identifiants d'appareil et publicitaires ;
 - les diagnostics : ni journal de plantage ni mesure de performance ne sont envoyés ;
@@ -52,7 +53,7 @@ personnalisation, ni marketing.
 
 ## Manifeste de confidentialité
 
-- **App** (`ios/Parcourses/PrivacyInfo.xcprivacy`) : les sept types ci-dessus, sans suivi et sans domaine de suivi.
+- **App** (`ios/Parcourses/PrivacyInfo.xcprivacy`) : les huit types ci-dessus, sans suivi et sans domaine de suivi.
   `UserDefaults` est déclaré avec la raison `CA92.1` (préférences et curseurs de synchro de l'app). Les dates des
   fichiers sont déclarées avec la raison `C617.1` : le cache des photos de recettes (#182) lit et met à jour la date de
   modification de ses fichiers, dans le conteneur de l'app, pour retirer les moins récemment vues. Aucun changement
@@ -119,7 +120,7 @@ que le texte, qui devient des articles. Seuls ces articles partent au serveur, c
 
 - Ajouter des notifications push : le jeton d'appareil devient un identifiant à déclarer.
 - Ajouter un rapport de plantage (Crashlytics, Sentry…) : déclarer « Diagnostics ».
-- Enregistrer la position : déclarer « Localisation », et revoir #9 §15.
+- Enregistrer les coordonnées GPS : « Localisation précise » est déjà déclarée pour les visites, mais revoir #9 §15 et la politique.
 - Faire appeler une IA par l'app ou par le serveur (génération de recettes, par exemple) : ce serait un partage avec
   un tiers choisi par nous, à déclarer, avec un consentement dans l'app avant tout envoi (5.1.2(i)).
 - Passer la dictée à une reconnaissance serveur, ou faire découper la phrase par une IA en ligne (#166, §8.3) : l'audio

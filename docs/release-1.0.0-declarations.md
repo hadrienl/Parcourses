@@ -28,7 +28,7 @@ Pour chaque type : **partagé, non**.
 | Type | Éphémère | Obligatoire | Finalités |
 | --- | --- | --- | --- |
 | **Nouveau** : Photos et vidéos › Photos | Non | Non, facultatif | Fonctionnement de l'application |
-| Position › Position exacte | Oui | Non, facultatif | Fonctionnement de l'application |
+| **Nouveau** : Position › Position exacte | **Non** | Non, facultatif | Fonctionnement de l'application |
 | Position › Position approximative | Oui | Non, facultatif | Fonctionnement de l'application |
 | Informations personnelles › Nom | Non | Non, facultatif | Fonctionnement de l'application, Prévention des fraudes, sécurité et conformité |
 | Informations personnelles › Adresse e-mail | Non | Non, facultatif | Fonctionnement de l'application, Gestion du compte |
@@ -43,7 +43,9 @@ Pour chaque type : **partagé, non**.
 - « Prévention des fraudes, sécurité et conformité » couvre les signalements, qui copient un prénom et des noms de listes ou de
   recettes.
 - Champ « Création de compte », s'il est demandé : adresse e-mail et code à usage unique. Même lien de suppression.
-- Deux réponses sont des choix proposés, que l'utilisateur peut changer : position et historique des achats.
+- Position exacte, **non éphémère** : les coordonnées GPS ne sont pas gardées, mais chaque visite garde le compte, le magasin et
+  l'heure. Google affichera donc « Position » sur la fiche. Position approximative : seulement les coordonnées, non gardées.
+- Une réponse est un choix proposé, que l'utilisateur peut changer : l'historique des achats.
   Raisons dans `docs/play-data-safety.md`, §5.
 - Si une explication est demandée :
 
@@ -95,12 +97,11 @@ Ces écrans n'apparaissent en principe qu'une fois l'AAB reçu par Google.
 
 - [ ] **Nouveau** : *Contenu utilisateur › Photos ou vidéos*. Finalité « Fonctionnement de l'app », liées à l'utilisateur
       **oui**, suivi **non**.
+- [ ] **Nouveau** : *Localisation › Localisation précise*. Finalité « Fonctionnement de l'app », liée à l'utilisateur **oui**, suivi
+      **non**. Motif : le magasin et l'heure de chaque visite sont gardés avec le compte.
 - [ ] Vérifier que ces six types sont là, avec les mêmes réponses : adresse e-mail, nom, autre contenu utilisateur,
       identifiant utilisateur, historique d'achats, interaction avec le produit.
-- [ ] **Choix à valider, le même sur les deux stores** : le magasin et l'heure de chaque visite sont conservés avec le compte. Nous
-      les déclarons en « interaction avec le produit » et « historique d'achats », car la personne choisit elle-même le magasin.
-      Lecture plus prudente : déclarer aussi la position exacte, liée, sans suivi (et non éphémère chez Google), et dans le manifeste iOS.
-- [ ] Sauf si ce choix change, ne pas déclarer la position, l'audio, les contacts, l'historique de recherche ni les diagnostics.
+- [ ] Ne pas déclarer la localisation approximative, l'audio, les contacts, l'historique de recherche ni les diagnostics.
 - [ ] URL de la politique : `https://parcourses.hadrien.eu/confidentialite/`.
 
 ### 3. Âge et chiffrement
@@ -133,7 +134,7 @@ Ces écrans n'apparaissent en principe qu'une fois l'AAB reçu par Google.
 
 ## Ce que nous faisons avant
 
-- Fait : `NSPrivacyCollectedDataTypePhotosorVideos` est dans le manifeste iOS et dans son test, sur `release/0.2.0`. À vérifier dans le commit
+- Fait : `NSPrivacyCollectedDataTypePhotosorVideos` et `NSPrivacyCollectedDataTypePreciseLocation` : le changement est dans le manifeste iOS et dans son test, sur `release/0.2.0`. À vérifier dans le commit
   archivé, test rejoué.
 - Mettre en ligne la politique de confidentialité à jour (`fix/371-confidentialite`) **avant** la soumission : les réponses
   ci-dessus doivent correspondre à ce qu'elle dit.
