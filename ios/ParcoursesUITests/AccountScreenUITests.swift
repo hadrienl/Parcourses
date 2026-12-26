@@ -302,13 +302,13 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
       tap(app.buttons["signOut"], until: confirm)
       let veil = app.descendants(matching: .any)["signOutProgress"].firstMatch
       tap(confirm, until: veil)
-      assertLocked(lists, hidesTabBar: hidesTabBar, in: app)
+      assertLocked(lists, hidesTabBar: hidesTabBar, keyboard: false, in: app)
       XCTAssertTrue(veil.exists, "déconnexion finie trop tôt pour prouver le blocage")
       if failures > 0 {
         let retry = app.alerts.buttons.matching(identifier: "retrySignOut").firstMatch
         XCTAssertTrue(retry.waitForExistence(timeout: 15))
         tap(retry, until: veil)
-        assertLocked(lists, hidesTabBar: hidesTabBar, in: app)
+        assertLocked(lists, hidesTabBar: hidesTabBar, keyboard: false, in: app)
         XCTAssertTrue(veil.exists, "nouvel essai fini trop tôt pour prouver le blocage")
       }
       // « Nouvelle liste » peut déjà être derrière le voile.
@@ -373,11 +373,14 @@ nonisolated final class AccountScreenUITests: ParcoursesUITestCase {
     hidesTabBar ? ["PARCOURSES_TEST_TABS_BEFORE_18_4": "1"] : [:]
   }
 
-  /// Appui là où se trouvait « Listes » : son écran ne s'ouvre pas.
+  /// Appui là où se trouvait « Listes » : son écran ne s'ouvre pas. `keyboard: false` quand la page n'en ouvre pas :
+  /// constater son absence a pris 10 s sur un runner chargé (iOS 18, #373), et l'appui partait après la déconnexion.
   @MainActor
-  private func assertLocked(_ lists: CGRect, hidesTabBar: Bool, in app: XCUIApplication) {
+  private func assertLocked(
+    _ lists: CGRect, hidesTabBar: Bool, keyboard: Bool = true, in app: XCUIApplication
+  ) {
     // Un clavier ouvert couvrirait la barre et recevrait l'appui.
-    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "clavier fermé")
+    if keyboard { XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "clavier fermé") }
     let tab = tabButton("Listes", in: app)
     if hidesTabBar {
       XCTAssertTrue(!tab.exists || !tab.isHittable, "barre d'onglets masquée")

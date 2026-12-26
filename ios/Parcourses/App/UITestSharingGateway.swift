@@ -812,10 +812,11 @@
       (scenario == .anonymous && linkedEmail == nil) || signedOut ? nil : names()[me]
     }
     func setDisplayName(_ name: String) async throws { editedName = name }
-    /// `PARCOURSES_TEST_SLOW_SIGN_OUT` : réponse après 8 s, le temps de voir le blocage des onglets.
+    /// `PARCOURSES_TEST_SLOW_SIGN_OUT` : réponse après 12 s, le temps de voir le blocage des onglets,
+    /// sous les 15 s d'`AccountLink.timeout`.
     func signOut() async throws {
       if ProcessInfo.processInfo.environment["PARCOURSES_TEST_SLOW_SIGN_OUT"] != nil {
-        try await Task.sleep(for: .seconds(8))
+        try await Task.sleep(for: .seconds(12))
       }
       signedOut = true
     }
