@@ -28,7 +28,7 @@ Même sans réseau
 Entre les surgelés et les packs d'eau, le réseau disparaît souvent. La liste et l'ordre des rayons sont déjà sur votre iPhone, et vos coches partent dès que le réseau revient.
 
 Sans compte, sans publicité
-Parcourses s'utilise tout de suite, sans créer de compte. Une adresse e-mail n'est demandée que pour partager une liste, tenir des menus ou retrouver vos données sur un autre appareil. L'app n'affiche aucune publicité, n'embarque aucun outil d'analyse. Votre position GPS sert une seule fois, à trouver le magasin où vous êtes, puis elle est oubliée. Vous pouvez supprimer votre compte, avec vos listes, vos menus et vos visites, depuis l'app, à tout moment ; une liste ou un calendrier partagés passent à un autre membre.
+Parcourses s'utilise tout de suite, sans créer de compte. Une adresse e-mail n'est demandée que pour partager une liste, tenir des menus ou retrouver vos données sur un autre appareil. L'app n'affiche aucune publicité, n'embarque aucun outil d'analyse. Votre position GPS sert à trouver le magasin, puis elle est oubliée ; vos visites (magasin et heure) sont gardées. Vous pouvez supprimer votre compte, avec vos listes, vos menus et vos visites, depuis l'app, à tout moment ; une liste ou un calendrier partagés passent à un autre membre.
 
 Partout en France
 Les supermarchés de toute la France, outre-mer compris, sont référencés grâce aux données d'OpenStreetMap. Si la localisation ne trouve pas le vôtre, cherchez-le par son nom ou son adresse. Dans un magasin où personne n'a encore fait ses courses, la liste suit un ordre courant, et votre passage aide à l'apprendre.

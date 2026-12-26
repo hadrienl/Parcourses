@@ -31,7 +31,7 @@ struct AboutView: View {
         paragraph(
           "Pour apprendre l'ordre des rayons, Parcourses enregistre vos listes, les magasins où vous faites vos courses, l'heure de vos visites et les articles que vous cochez. "
             + (isEmailAccount
-              ? "Ces données sont rattachées à votre compte : votre adresse e-mail ne sert qu'à vous connecter, et seul votre prénom est montré aux membres de vos listes."
+              ? "Ces données sont rattachées à votre compte : votre adresse e-mail sert à vous connecter et à recevoir les invitations et les messages sur votre compte, et seul votre prénom est montré aux membres de vos listes."
               : "Ces données sont rattachées à un identifiant anonyme, sans nom ni e-mail.")
         )
         .accessibilityIdentifier("aboutPrivacyDetails")
@@ -39,7 +39,7 @@ struct AboutView: View {
           "Les noms d'articles que vous saisissez restent privés. Un nom ne rejoint le catalogue commun, sans lien avec vous, qu'une fois saisi par au moins trois personnes."
         )
         paragraph(
-          "Seule votre position GPS n'est pas conservée : elle sert une seule fois à trouver le magasin où vous êtes, puis elle est oubliée."
+          "Vos coordonnées GPS ne sont pas conservées : elles servent à trouver le magasin où vous êtes, puis elles sont oubliées."
         )
         if deletion?.deletesServerData == true {
           paragraph(AboutTexts.retention(isEmailAccount: isEmailAccount))

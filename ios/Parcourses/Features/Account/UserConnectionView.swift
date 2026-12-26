@@ -116,7 +116,7 @@ struct UserConnectionView: View {
           nameRow(account)
           if !account.needsSignIn { signOutButton(account) }
         } footer: {
-          Text("Votre adresse ne sert qu'à vous connecter. Les membres de vos listes voient votre prénom.")
+          Text("Votre adresse sert à vous connecter et à recevoir vos invitations. Les membres de vos listes voient votre prénom.")
             .foregroundStyle(Kitchen.inkMuted)
             .fixedSize(horizontal: false, vertical: true)
         }.kitchenRow()

@@ -30,7 +30,7 @@ Pour chaque type : **partagé, non**.
 | **Nouveau** : Photos et vidéos › Photos | Non | Non, facultatif | Fonctionnement de l'application |
 | **Nouveau** : Position › Position exacte | **Non** | Non, facultatif | Fonctionnement de l'application |
 | Position › Position approximative | Oui | Non, facultatif | Fonctionnement de l'application |
-| Informations personnelles › Nom | Non | Non, facultatif | Fonctionnement de l'application, Prévention des fraudes, sécurité et conformité |
+| Informations personnelles › Nom | Non | Non, facultatif | Fonctionnement de l'application, Gestion du compte, Prévention des fraudes, sécurité et conformité |
 | Informations personnelles › Adresse e-mail | Non | Non, facultatif | Fonctionnement de l'application, Gestion du compte |
 | Informations personnelles › ID utilisateur | Non | Oui | Fonctionnement de l'application, Gestion du compte, Prévention des fraudes, sécurité et conformité |
 | Informations financières › Historique des achats | Non | Oui | Fonctionnement de l'application |

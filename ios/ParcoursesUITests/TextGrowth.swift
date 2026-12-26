@@ -131,7 +131,7 @@ nonisolated struct TextGrowth {
   /// Textes plus petits que le corps de texte, par début de libellé : titres d'une valeur et note sous l'adresse. Les
   /// en-têtes de section sont en `body`, en majuscules sur iOS 18 (2 et 3 lignes de `body` en AX5, run 50065413454).
   private static let footnotes = [
-    "Adresse e-mail", "Prénom", "Votre adresse ne sert qu'à vous connecter", "Vous connectez un agent",
+    "Adresse e-mail", "Prénom", "Votre adresse sert à vous connecter", "Vous connectez un agent",
   ]
 
   /// Ce que propose chaque agent, sous son nom.
