@@ -534,6 +534,7 @@ private struct MenusSharingSheet: View {
           }
       }
       .navigationTitle("Partager les menus")
+      .navigationBarTitleDisplayMode(.inline)
       // Signalement ou blocage en route : la feuille attend sa réponse, qui s'affiche ici.
       .toolbar {
         Button("Fermer") { sharing = nil }.disabled(moderating).accessibilityIdentifier("closeMenusSharing")
