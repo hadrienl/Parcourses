@@ -19,5 +19,5 @@
 
 - iOS et Android utilisent les **mêmes noms** de modèles et de propriétés. Les écarts sont suivis dans `SYNC.md`.
 - L'algorithme de tri donne **le même ordre** sur les deux plateformes, vérifié par des vecteurs de test partagés (`shared/test-vectors/`).
-- Le GPS sert uniquement à identifier le magasin. Aucune position d'utilisateur n'est stockée.
+- Le GPS sert uniquement à identifier le magasin. Aucune coordonnée GPS n'est stockée ; les visites (magasin, heure) le sont.
 - Le graphe d'un magasin n'est écrit que par le serveur.

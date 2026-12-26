@@ -114,7 +114,7 @@
           defaults.removeObject(forKey: key)
         }
       }
-      let cleared = ["fresh", "empty", "timers", "timers-short", "two-calendars"]
+      let cleared = ["fresh", "empty", "timers", "timers-short", "two-calendars", "illustrated-week"]
       if cleared.contains(ProcessInfo.processInfo.environment[menusVariable] ?? "") {
         let defaults = UserDefaults.standard
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.") {
@@ -234,6 +234,8 @@
     /// `PARCOURSES_TEST_MENUS` : un calendrier avec « Spaghetti bolognaise » (3 ingrédients, 3 étapes, 35 min) servi
     /// aujourd'hui, et « Gratin de courgettes » (prêt, 20 + 30 min) demain (#202, lot 3). `fresh` efface d'abord les
     /// menus et les coches gardés sur l'appareil ; `keep` les garde (relance) ; `empty` : aucun calendrier.
+    /// `illustrated-week` (#371) : cinq plats du lundi au vendredi de la semaine prochaine, la recette
+    /// illustrée d'abord, pour des captures identiques quel que soit le jour.
     static let menusVariable = "PARCOURSES_TEST_MENUS"
     static let menusCalendarId = UUID(uuidString: "66666666-6666-4666-8666-666666666666") ?? UUID()
     /// `two-calendars` (#368) : second calendrier, dont le partage répond aussitôt ; celui du premier prend 30 s
@@ -304,7 +306,8 @@
     }
 
     func menuImageData(path: String, account: UUID) async throws -> Data {
-      guard account == me, IllustratedDemoSwitch.isActive else {
+      let isWeek = ProcessInfo.processInfo.environment[Self.menusVariable] == "illustrated-week"
+      guard account == me, IllustratedDemoSwitch.isActive || isWeek else {
         throw RemoteError.forbidden
       }
       let files = [
@@ -473,7 +476,9 @@
           ["id": Self.secondCalendarId.uuidString, "name": "Vacances", "role": "owner"],
         ]
       }
-      if variant == "illustrated", var entries = snapshot["entries"] as? [[String: Any]] {
+      if variant == "illustrated" || variant == "illustrated-week",
+        var entries = snapshot["entries"] as? [[String: Any]]
+      {
         entries[0]["recipe"] = [
           "name": "Spaghetti aux tomates cerises et au basilic", "prepTime": "PT5M", "cookTime": "PT20M",
           "image": [
@@ -496,7 +501,9 @@
           ],
           "recipeInstructions": [
             [
-              "text": "Faites revenir l’ail dans l’huile. Ajoutez les tomates coupées en deux et laissez cuire.",
+              // Durée écrite pour les captures : c'est le texte qui lance le minuteur, jamais `timeRequired`.
+              "text": "Faites revenir l’ail dans l’huile. Ajoutez les tomates coupées en deux et laissez cuire"
+                + (variant == "illustrated-week" ? " 15 min." : "."),
               "timeRequired": "PT15M", "ingredientRefs": [1, 2, 3],
               "image": [
                 "identifier": "sha256:3638d6aed5a6376939b05b1bb7e0189c2a7696bc6a211976601040d286eba556", "width": 960,
@@ -511,10 +518,42 @@
             ["text": "Ajoutez les feuilles de basilic et servez.", "ingredientRefs": [4]],
           ],
         ]
+        if variant == "illustrated-week" {
+          let monday = Self.daysToNextMonday
+          for index in entries.indices { entries[index]["date"] = Self.day(monday + index) }
+          entries += Self.weekDishes(from: monday + entries.count)
+        }
         snapshot["entries"] = entries
       }
       moderateMenus(&snapshot)
       return try JSONSerialization.data(withJSONObject: snapshot)
+    }
+
+    /// Jours jusqu'au lundi de la semaine prochaine : 7 un lundi, 1 un dimanche.
+    private static var daysToNextMonday: Int {
+      let days = (9 - Calendar.current.component(.weekday, from: .now)) % 7
+      return days == 0 ? 7 : days
+    }
+
+    /// Plats de trois jours de suite, pour la semaine des captures (#371).
+    private static func weekDishes(from offset: Int) -> [[String: Any]] {
+      let dishes = [
+        ("Soupe de potiron", ["Potiron", "Oignons", "Crème fraîche"]),
+        ("Curry de pois chiches", ["Lait de coco", "Riz"]),
+        ("Salade de tomates", ["Tomates", "Basilic"]),
+      ]
+      return dishes.enumerated().map { index, dish in
+        [
+          "id": String(format: "77777777-7777-4777-8777-%012d", index), "calendar_id": menusCalendarId.uuidString,
+          "date": day(offset + index), "position": 0, "servings": 4, "ready": false,
+          "shopping_outdated": false, "revision": 1,
+          "recipe": [
+            "name": dish.0, "prepTime": "PT15M", "cookTime": "PT20M",
+            "recipeIngredient": dish.1.map { ["name": $0, "value": 200, "unitCode": "GRM"] as [String: Any] },
+            "recipeInstructions": [["text": "Préparer, cuire et servir."]],
+          ] as [String: Any],
+        ]
+      }
     }
 
     /// Calendrier ou invitation d'Hadrien (#173), jusqu'à son blocage.

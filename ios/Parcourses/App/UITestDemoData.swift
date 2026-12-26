@@ -53,16 +53,16 @@
     static let route = [9, 3, 6, 2, 10, 5, 7, 1, 4, 8]
 
     static let halles = DemoStore(
-      id: uuid("bbbbbbbb-bbbb-4bbb-8bbb", 1), name: "Supermarché des Halles", address: "Avenue des Pyrénées, Auch",
+      id: uuid("bbbbbbbb-bbbb-4bbb-8bbb", 1), name: "Supermarché des Halles", address: "Avenue des Halles",
       distanceM: 40, confidenceQ: 820)
     /// Magasins proches, du plus près au plus loin : le premier est proposé (« Vous êtes ici ? »).
     static let stores: [DemoStore] = [
       halles,
       DemoStore(
-        id: uuid("bbbbbbbb-bbbb-4bbb-8bbb", 2), name: "Supérette du Centre", address: "Rue Dessoles, Auch",
+        id: uuid("bbbbbbbb-bbbb-4bbb-8bbb", 2), name: "Supérette du Centre", address: "Rue du Centre",
         distanceM: 650, confidenceQ: 240),
       DemoStore(
-        id: uuid("bbbbbbbb-bbbb-4bbb-8bbb", 3), name: "Épicerie du Garros", address: "Quartier du Garros, Auch",
+        id: uuid("bbbbbbbb-bbbb-4bbb-8bbb", 3), name: "Épicerie du Marché", address: "Place du Marché",
         distanceM: 1800, confidenceQ: nil),
     ]
 

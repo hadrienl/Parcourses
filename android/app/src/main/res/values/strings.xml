@@ -13,7 +13,7 @@
     <string name="about_privacy_title">Confidentialité</string>
     <string name="about_privacy_tracking">Parcourses ne vous suit pas et n\'utilise aucun outil d\'analyse tiers.</string>
     <string name="about_privacy_data">Pour apprendre l\'ordre des rayons, Parcourses enregistre vos listes, les magasins où vous faites vos courses, l\'heure de vos visites et les articles que vous cochez. Ces données sont rattachées à un identifiant anonyme, sans nom ni e-mail.</string>
-    <string name="about_privacy_data_email">Pour apprendre l\'ordre des rayons, Parcourses enregistre vos listes, les magasins où vous faites vos courses, l\'heure de vos visites et les articles que vous cochez. Ces données sont rattachées à votre compte : votre adresse e-mail ne sert qu\'à vous connecter, et seul votre prénom est montré aux membres de vos listes.</string>
+    <string name="about_privacy_data_email">Pour apprendre l\'ordre des rayons, Parcourses enregistre vos listes, les magasins où vous faites vos courses, l\'heure de vos visites et les articles que vous cochez. Ces données sont rattachées à votre compte : votre adresse e-mail sert à vous connecter et à recevoir les invitations et les messages sur votre compte, et seul votre prénom est montré aux membres de vos listes.</string>
     <string name="about_contact_title">Contact</string>
     <string name="about_contact_body">Une question, un contenu choquant, un abus ? Écrivez-nous : parcourses@hadrien.eu. Nous répondons aux signalements sous 24 h.</string>
     <string name="about_contact_action">Écrire à l’équipe Parcourses</string>
@@ -22,7 +22,7 @@
     <string name="about_privacy_policy">Politique de confidentialité</string>
     <string name="about_privacy_policy_action">Ouvrir la politique de confidentialité dans le navigateur</string>
     <string name="about_privacy_catalog">Les noms d\'articles que vous saisissez restent privés. Un nom ne rejoint le catalogue commun, sans lien avec vous, qu\'une fois saisi par au moins trois personnes.</string>
-    <string name="about_privacy_location">Seule votre position GPS n\'est pas conservée : elle sert une seule fois à trouver le magasin où vous êtes, puis elle est oubliée.</string>
+    <string name="about_privacy_location">Vos coordonnées GPS ne sont pas conservées : elles servent à trouver le magasin où vous êtes, puis elles sont oubliées.</string>
     <string name="about_font_title">Police</string>
     <string name="about_font_body">JetBrains Mono, © The JetBrains Mono Project Authors, sous licence SIL Open Font License 1.1.</string>
     <string name="about_version_title">Version</string>
@@ -109,7 +109,7 @@
     <string name="account_name">Prénom</string>
     <string name="account_name_missing">Ajouter un prénom</string>
     <string name="account_name_edit">Modifier le prénom</string>
-    <string name="account_note">Votre adresse ne sert qu’à vous connecter. Les membres de vos listes voient votre prénom.</string>
+    <string name="account_note">Votre adresse sert à vous connecter et à recevoir vos invitations. Les membres de vos listes voient votre prénom.</string>
     <string name="account_sign_out">Se déconnecter</string>
     <string name="account_sign_out_title">Se déconnecter ?</string>
     <string name="account_sign_out_body">Vos listes restent dans votre compte. Elles seront retirées de cet appareil.</string>
