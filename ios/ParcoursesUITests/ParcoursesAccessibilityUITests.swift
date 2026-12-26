@@ -629,7 +629,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     for failure in growth.failures { log("échec : \(failure)") }
     return problems.compactMap { problem in
       let isCandidate = candidates.contains { $0.message == problem.message }
-      let isPushedOut = problem.type == nil || problem.text.map(growth.pushedOut.contains) ?? false
+      let isPushedOut = problem.type == nil || problem.text.map(growth.isPushedOut) ?? false
       guard isCandidate, isPushedOut, growth.failures.isEmpty else { return problem.message }
       log("levé par la mesure : \(problem.message)")
       return nil
@@ -1139,7 +1139,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     // (« Failed to determine hittability »).
     let top = sheet.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "2 parts")).firstMatch
     // Tout en haut : à mi-chemin, un texte à cheval sur la barre est mesuré sur des pixels mélangés.
-    returnToTop(of: sheet, showing: top)
+    returnToTop(of: sheet, under: app.navigationBars["Spaghetti bolognaise"], showing: top)
     // Un geste de trop vers le bas ferme la feuille : l'audit passerait alors sur l'écran Menus.
     XCTAssertTrue(sheet.exists, "feuille de recette fermée avant l'audit")
     audit(app, "recette\(suffix)", modal: true)

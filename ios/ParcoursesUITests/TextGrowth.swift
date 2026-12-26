@@ -65,6 +65,12 @@ nonisolated struct TextGrowth {
   /// que 1,4 fois en hauteur mais 2,8 fois en largeur.
   private static let minimumGrowth: CGFloat = 1.8
 
+  /// Sans la casse : iOS 18 met les en-têtes de section en majuscules, et l'audit désigne « CONTACT » quand la mesure a
+  /// relevé « Contact » (run 51867188310).
+  func isPushedOut(_ label: String) -> Bool {
+    pushedOut.contains { $0.lowercased() == label.lowercased() }
+  }
+
   /// Nombre de textes mesurés.
   let count: Int
   /// Pour le journal : largeur d'une ligne en AX5.
@@ -130,11 +136,11 @@ nonisolated struct TextGrowth {
       if !largest.firstScreen.contains(key) { pushedOut.insert(after.label) }
     }
     // Deux textes de même libellé, l'un visible et l'autre non : on ne sait pas lequel l'audit signale.
-    let visible = Set(largest.firstScreen.compactMap { largest.texts[$0]?.label })
+    let visible = Set(largest.firstScreen.compactMap { largest.texts[$0]?.label.lowercased() })
     self.row = row
     self.failures = failures
     self.heights = heights
-    self.pushedOut = pushedOut.subtracting(visible)
+    self.pushedOut = pushedOut.filter { !visible.contains($0.lowercased()) }
   }
 
   /// Textes plus petits que le corps de texte, par début de libellé : titres d'une valeur et note sous l'adresse. Les

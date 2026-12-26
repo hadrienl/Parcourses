@@ -12,14 +12,16 @@ nonisolated struct RecipeSheetTexts {
     /// réunit deux textes, et dans la barre.
     var ink: [CGFloat] = []
 
-    var isHighlighted: Bool { label.hasSuffix(RecipeSheetTexts.highlighted) }
+    /// Ingrédient consulté : nom et quantité réunis, ou le nom seul, précédé de « ▸ » (iOS 18.6, run 51867188310).
+    var isHighlighted: Bool { isJoinedHighlight || label.hasPrefix("▸ ") }
+    private var isJoinedHighlight: Bool { label.hasSuffix(RecipeSheetTexts.highlighted) }
     var isStep: Bool { label.range(of: #"^\d+\. "#, options: .regularExpression) != nil }
 
     /// « Nom, quantité » dans un même cadre : les deux textes, l'un sous l'autre à l'écran.
     var parts: [String]? {
-      let text = isHighlighted ? String(label.dropLast(RecipeSheetTexts.highlighted.count)) : label
+      let text = isJoinedHighlight ? String(label.dropLast(RecipeSheetTexts.highlighted.count)) : label
       guard !isStep, let comma = text.range(of: ", ", options: .backwards) else { return nil }
-      return [(isHighlighted ? "▸ " : "") + String(text[..<comma.lowerBound]), String(text[comma.upperBound...])]
+      return [(isJoinedHighlight ? "▸ " : "") + String(text[..<comma.lowerBound]), String(text[comma.upperBound...])]
     }
   }
 
@@ -28,15 +30,17 @@ nonisolated struct RecipeSheetTexts {
   /// Pour le journal : place sur place exigée, pour chaque texte.
   let sizes: [String]
 
-  /// Textes que cette position montre toujours, sans la casse (en-tête en majuscules sur iOS 18).
+  /// Textes que cette position montre toujours, sans la casse (en-tête en majuscules sur iOS 18). Plusieurs libellés :
+  /// l'un d'eux suffit, selon que le nom et la quantité sont réunis ou non.
   private static let required = [
-    "tomates, 4 pièce(s), ingrédient consulté", "basilic", "1 pièce(s)", "poivron", "200 g", "préparation",
-    "1. couper les tomates",
+    ["tomates, 4 pièce(s), ingrédient consulté", "▸ tomates"], ["4 pièce(s)"], ["basilic"], ["1 pièce(s)"], ["poivron"],
+    ["200 g"], ["préparation"], ["1. couper les tomates"],
   ]
   /// Textes de la barre et largeur d'encre exigée. L'encre, et non le cadre : celui d'un bouton comprend ses marges.
   /// « Fermer », entier sur la capture d'iOS 18.6 (run 51800145095), fait 63,3 pt. Le titre est écrit par l'app (#329) :
-  /// 108 pt à 23 pt. Il n'est coupé qu'une fois réduit à 0,7, et « Ratatouill… » ne fait alors que 84 pt.
-  private static let bar: [String: CGFloat] = ["Fermer": 62, "Ratatouille": 98]
+  /// 99 à 106 pt sur iOS 18.6 (run 51867188310). Il n'est coupé qu'une fois réduit à 0,7, et « Ratatouill… » ne fait alors
+  /// que 84 pt.
+  private static let bar: [String: CGFloat] = ["Fermer": 62, "Ratatouille": 90]
 
   /// Fin du libellé de l'ingrédient consulté, dont le cadre réunit le nom et la quantité, en gras.
   private static let highlighted = ", ingrédient consulté"
@@ -53,8 +57,9 @@ nonisolated struct RecipeSheetTexts {
     var failures: [String] = []
     var sizes: [String] = []
     if row <= Self.rowMargins { failures.append("largeur des lignes de la liste non relevée") }
-    for required in Self.required where !list.contains(where: { $0.label.lowercased().contains(required) }) {
-      failures.append("« \(required) » : texte attendu absent de la feuille")
+    let labels = list.map { $0.label.lowercased() }
+    for required in Self.required where !required.contains(where: { text in labels.contains { $0.contains(text) } }) {
+      failures.append("« \(required[0]) » : texte attendu absent de la feuille")
     }
     for text in list {
       let needed = Self.minimumHeight(text, row: row)

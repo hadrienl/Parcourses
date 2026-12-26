@@ -111,7 +111,9 @@ nonisolated final class TextMeasureTests: XCTestCase {
     func failures(_ list: [Text], bar titles: [Text]? = nil, row: CGFloat = 374) -> [String] {
       RecipeSheetTexts(list: list, row: row, bar: titles ?? bar()).failures
     }
-    for list in [common + split, common + joined] {
+    // Ingrédient consulté exposé en deux textes, comme sur iOS 18.6 (run 51867188310).
+    let apart = [text("▸ Tomates", 252, 63), text("4 pièce(s)", 252, 63)] + common.dropFirst() + split
+    for list in [common + split, common + joined, apart] {
       XCTAssertEqual(failures(list), [])
       for index in list.indices {
         let whole = list[index]

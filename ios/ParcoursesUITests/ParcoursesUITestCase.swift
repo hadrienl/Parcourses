@@ -288,12 +288,14 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
   /// Remonte une feuille plein écran jusqu'en haut de sa liste. Donné depuis le haut, un glissé vers le bas déplace la
   /// feuille et la ferme, même court (100 pt, iPhone 11, iOS 27.2) ; `swipeDown` le faisait quand une position était mal
   /// lue (#332). Chaque glissé part donc d'une liste qu'on vient de descendre un peu, et le haut est atteint quand elle
-  /// avance moins que le doigt.
+  /// avance moins que le doigt. `bar` : barre de la feuille ; tout en haut, l'élément est dessous.
   @MainActor
   func returnToTop(
-    of sheet: XCUIElement, showing element: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+    of sheet: XCUIElement, under bar: XCUIElement, showing element: XCUIElement, file: StaticString = #filePath,
+    line: UInt = #line
   ) {
     let distance: CGFloat = 300
+    let top = bar.frame.maxY
     for _ in 0..<15 where sheet.exists {
       // Élément absent : la liste ne l'a pas encore créé, il est bien plus haut.
       var start = element.exists ? element.frame.minY : nil
@@ -301,9 +303,10 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
         heldDrag(sheet, by: -80)
         guard element.exists else { continue }
         let lowered = element.frame.minY
-        // Liste immobile : déjà tout en bas si l'élément est passé au-dessus de la feuille. Sinon le glissé est perdu, et
-        // la liste est peut-être tout en haut : rien n'est tiré vers le bas.
-        guard lowered < before - 20 || lowered < sheet.frame.minY else { continue }
+        // Liste immobile : déjà tout en bas si l'élément est passé sous la barre ou au-dessus. Sinon le glissé est perdu,
+        // et la liste est peut-être tout en haut : rien n'est tiré vers le bas. La barre, et non le haut de la feuille : sur
+        // iOS 18, une recette courte s'arrête en bas avec l'élément derrière la barre (run 51867188310).
+        guard lowered < before - 20 || lowered < top - 1 else { continue }
         start = lowered
       }
       heldDrag(sheet, by: distance)

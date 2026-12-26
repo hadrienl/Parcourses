@@ -568,7 +568,7 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
       waitForExpectations(timeout: 15)
       capture(app, "minuteur-ouvre-son-etape")
       // La même recette, laissée sur une autre étape.
-      returnToTop(of: sheet, showing: header)
+      returnToTop(of: sheet, under: app.navigationBars["Spaghetti bolognaise"], showing: header)
       XCTAssertFalse(step.exists && step.isHittable)
       touchAlert()
       expectation(for: NSPredicate(format: "exists == true AND isHittable == true"), evaluatedWith: step)
