@@ -7,6 +7,8 @@ import fr.parcourses.core.network.RemoteGateway
 import fr.parcourses.core.network.StoredSessionAccount
 import fr.parcourses.core.network.dto.CategoryRow
 import fr.parcourses.core.network.dto.CheckUpload
+import fr.parcourses.core.network.dto.ContentReportKind
+import fr.parcourses.core.network.dto.ContentReportResult
 import fr.parcourses.core.network.dto.EmailCodePurpose
 import fr.parcourses.core.network.dto.GraphSnapshotResponse
 import fr.parcourses.core.network.dto.InvitationAcceptance
@@ -436,6 +438,23 @@ class FakeRemoteGateway(
     ) = enter("removeMember", userId.toString())
 
     override suspend fun fetchListMembers(): List<ListMemberRow> = listMembers.also { enter("fetchListMembers") }
+
+    /** Réponse de `report-content` (#173). */
+    var reportResult = ContentReportResult(Uuid.parse("00000000-0000-4000-8000-00000000a173"), notified = true)
+
+    override suspend fun reportContent(
+        kind: ContentReportKind,
+        targetId: Uuid,
+        block: Boolean,
+    ): ContentReportResult = reportResult.also { enter("reportContent", "${kind.wireName}:$targetId:$block") }
+
+    override suspend fun blockUser(userId: Uuid) = enter("blockUser", userId.toString())
+
+    /** Réponse de `invitation_sender` (#173). */
+    var invitationSenderResult = Uuid.parse("00000000-0000-4000-8000-0000000005e7")
+
+    override suspend fun invitationSender(invitationId: Uuid): Uuid =
+        invitationSenderResult.also { enter("invitationSender", invitationId.toString()) }
 
     override suspend fun fetchProfiles(userIds: List<Uuid>): List<ProfileRow> {
         enter("fetchProfiles")

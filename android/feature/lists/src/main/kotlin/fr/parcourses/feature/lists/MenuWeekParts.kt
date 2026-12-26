@@ -273,25 +273,45 @@ internal fun MenuInvitationCard(
     enabled: Boolean,
     onAccept: () -> Unit,
     onDecline: () -> Unit,
+    moderation: MenuModeration? = null,
+    moderating: Boolean = false,
 ) {
-    MenuCard(invitation.name) {
+    MenuCard(
+        invitation.name,
+        menu =
+            moderation?.let {
+                {
+                    MenuModerationButton(
+                        MenuModerationTarget.of(invitation),
+                        it,
+                        enabled,
+                        moderating,
+                    )
+                }
+            },
+    ) {
         KitchenButtonRow {
             KitchenButton("Accepter", onAccept, enabled = enabled)
             KitchenButton("Refuser", onDecline, kind = KitchenButtonKind.Tonal, enabled = enabled)
         }
+        RulesNote()
     }
 }
 
 @Composable
 private fun MenuCard(
     title: String,
+    menu: (@Composable () -> Unit)?,
     content: @Composable () -> Unit,
 ) {
     Column(
         Modifier.kitchenCard().padding(horizontal = TicketDimens.spaceM, vertical = TicketDimens.spaceS),
         verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),
     ) {
-        Text(title, style = Kitchen.Type.dishName, color = Kitchen.colors.ink)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = Kitchen.Type.dishName, color = Kitchen.colors.ink)
+            menu?.invoke()
+        }
         content()
     }
 }

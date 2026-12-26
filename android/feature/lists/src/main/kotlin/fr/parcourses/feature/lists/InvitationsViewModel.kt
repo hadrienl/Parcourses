@@ -3,6 +3,10 @@ package fr.parcourses.feature.lists
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fr.parcourses.core.data.moderation.ContentReportErrorKind
+import fr.parcourses.core.data.moderation.ModerationFailure
+import fr.parcourses.core.data.moderation.ModerationOutcome
+import fr.parcourses.core.data.moderation.ModerationService
 import fr.parcourses.core.data.sharing.AcceptOutcome
 import fr.parcourses.core.data.sharing.InvitationCardState
 import fr.parcourses.core.data.sharing.InviteErrorKind
@@ -10,6 +14,7 @@ import fr.parcourses.core.data.sharing.SharingDecisions
 import fr.parcourses.core.data.sharing.SharingFailure
 import fr.parcourses.core.data.sharing.SharingService
 import fr.parcourses.core.model.ListRole
+import fr.parcourses.core.network.dto.ContentReportKind
 import fr.parcourses.core.network.dto.InvitationPreview
 import fr.parcourses.core.network.dto.ReceivedInvitation
 import kotlinx.coroutines.CancellationException
@@ -58,6 +63,10 @@ data class InvitationsUiState(
     val outcome: AcceptOutcome? = null,
     /** Liste à ouvrir, consommée par la navigation. */
     val openList: String? = null,
+    /** Message bref après un signalement ou un blocage (#173), consommé par l'écran. */
+    val notice: ModerationOutcome? = null,
+    /** Invitation dont le signalement ou le blocage est en cours. */
+    val moderating: String? = null,
 ) {
     /** Une réponse est en cours d'envoi : les boutons de toutes les cartes attendent. */
     val isAnswering: Boolean get() = accepting != null || declining != null
@@ -102,11 +111,14 @@ private class InvitationReads {
  * et sur un signal `invitations`. Compte e-mail seulement : un anonyme n'en a pas. Accepter = descente de la liste,
  * puis elle s'ouvre. [accountIds] : compte e-mail connecté ; un autre compte repart de zéro.
  */
+@Suppress("TooManyFunctions") // réponses, relectures et modération d'une même liste de cartes
 class InvitationsViewModel(
     private val service: SharingService?,
     isEmailAccount: Flow<Boolean> = flowOf(false),
     reloads: Flow<Unit> = emptyFlow(),
     accountIds: Flow<String?> = emptyFlow(),
+    /** Signaler et bloquer (#173) ; `null` sans Supabase. */
+    private val moderation: ModerationService? = null,
 ) : ViewModel() {
     private val state = MutableStateFlow(InvitationsUiState())
     val uiState: StateFlow<InvitationsUiState> = state.asStateFlow()
@@ -239,6 +251,66 @@ class InvitationsViewModel(
     fun listOpened() = state.update { it.copy(openList = null) }
 
     fun outcomeShown() = state.update { it.copy(outcome = null) }
+
+    /**
+     * « Signaler » (#173) ; [block] : « Signaler et bloquer », l'expéditeur est bloqué et l'invitation refusée par le
+     * serveur (elle disparaît). Un simple signalement laisse l'invitation : la personne peut encore la refuser.
+     */
+    fun report(
+        invitation: ReceivedInvitation,
+        block: Boolean,
+    ) = moderate(invitation, failedBlock = false) { remote ->
+        remote.reportContent(ContentReportKind.Invitation, invitation.id.toString(), block)
+        if (block) ModerationOutcome.ReportedAndBlocked(invitation.inviterName) else ModerationOutcome.Reported
+    }
+
+    /**
+     * « Bloquer {prénom} » : l'invitation en attente est refusée par le serveur, elle disparaît. `my_invitations` ne
+     * donne pas l'expéditeur : la RPC `invitation_sender` le résout d'abord.
+     */
+    fun block(invitation: ReceivedInvitation) =
+        moderate(invitation, failedBlock = true) { remote ->
+            val inviter = invitation.inviterId?.toString() ?: remote.invitationSender(invitation.id.toString())
+            remote.blockUser(inviter)
+            ModerationOutcome.Blocked(invitation.inviterName)
+        }
+
+    fun noticeShown() = state.update { it.copy(notice = null) }
+
+    /** Actions du menu « ⋮ » des cartes ; `null` sans service de modération (pas de menu). */
+    val moderationActions: InvitationModeration? =
+        moderation?.let { InvitationModeration(onReport = ::report, onBlock = ::block) }
+
+    private fun moderate(
+        invitation: ReceivedInvitation,
+        failedBlock: Boolean,
+        action: suspend (ModerationService) -> ModerationOutcome,
+    ) {
+        val remote = moderation ?: return
+        if (state.value.moderating != null) return
+        val at = session
+        state.update { it.copy(moderating = invitation.id.toString()) }
+        viewModelScope.launch {
+            val notice =
+                try {
+                    action(remote)
+                } catch (e: ModerationFailure) {
+                    // Invitation révoquée, expirée ou acceptée ailleurs : réessayer échouerait toujours.
+                    if (e.kind == ContentReportErrorKind.NotFound) {
+                        ModerationOutcome.Gone
+                    } else {
+                        ModerationOutcome.Failed(e.kind, failedBlock)
+                    }
+                }
+            // Compte changé entre-temps : cette réponse ne concerne plus l'écran.
+            if (at != session) return@launch
+            val leaves = notice != ModerationOutcome.Reported && notice !is ModerationOutcome.Failed
+            if (leaves) settle(invitation.id)
+            state.update { it.copy(moderating = null, notice = notice) }
+            // Les autres invitations du compte bloqué sont refusées aussi : la relecture montre l'état réel.
+            if (leaves) reload()
+        }
+    }
 }
 
 private fun errorOf(failure: SharingFailure) =

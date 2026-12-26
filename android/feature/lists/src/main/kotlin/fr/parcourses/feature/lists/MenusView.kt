@@ -21,6 +21,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -38,6 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import fr.parcourses.core.data.moderation.ModerationOutcome
 import fr.parcourses.core.designsystem.FloatingBarsScaffold
 import fr.parcourses.core.designsystem.HomeSectionTitle
 import fr.parcourses.core.designsystem.Kitchen
@@ -77,6 +80,12 @@ data class MenusUi(
     val errorCount: Int = 0,
     /** Aucun compte e-mail : les menus demandent de se connecter, rien n'est chargé (#212). */
     val signedOut: Boolean = false,
+    /** Prénom du propriétaire du calendrier partagé affiché (#173) ; `null` : pas encore lu, ou absent. */
+    val ownerName: String? = null,
+    /** Issue d'un signalement ou d'un blocage à montrer (#173). */
+    val outcome: ModerationOutcome? = null,
+    /** Invitation, calendrier ou membre dont le signalement ou le blocage est en cours. */
+    val moderating: String? = null,
 ) {
     val calendar: MenuCalendar? get() = snapshot.calendars.find { it.id == calendarId }
 }
@@ -95,6 +104,11 @@ class MenusActions(
     val onAccept: (MenuInvitation) -> Unit = {},
     val onDecline: (MenuInvitation) -> Unit = {},
     val onRetry: () -> Unit = {},
+    /** Signaler et bloquer (#173) ; `null` sans serveur. */
+    val moderation: MenuModeration? = null,
+    val onOutcomeShown: () -> Unit = {},
+    /** « Actions du calendrier » s'ouvre. */
+    val onOpenActions: () -> Unit = {},
 )
 
 /**
@@ -110,10 +124,13 @@ fun MenusView(
     val list = rememberLazyListState()
     // Une erreur s'affiche en tête : y remonter, sinon une action lancée du bas de l'écran échoue sans rien dire.
     LaunchedEffect(menus.error, menus.errorCount) { if (menus.error != null) list.scrollToItem(0) }
+    val snackbar = remember { SnackbarHostState() }
+    ModerationOutcomeEffect(snackbar, menus.outcome, actions.onOutcomeShown)
     KitchenTheme {
         FloatingBarsScaffold(
             color = Kitchen.colors.canvas,
             scroll = list,
+            snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
                 Column {
                     MenusTopBar(menus, actions, chrome)
@@ -194,6 +211,8 @@ private fun LazyListScope.invitations(
             enabled = !menus.busy,
             onAccept = { actions.onAccept(invitation) },
             onDecline = { actions.onDecline(invitation) },
+            moderation = actions.moderation,
+            moderating = menus.moderating == invitation.id,
         )
     }
 }
@@ -234,6 +253,11 @@ private fun MenusTopBar(
             // Sans compte, ces actions échoueraient toutes.
             if (menus.signedOut) return@TopAppBar
             var expanded by remember { mutableStateOf(false) }
+            // Calendrier partagé avec moi (#173) : « Signaler le calendrier », « Bloquer {propriétaire} ».
+            var sheet by rememberSaveable(menus.calendarId) { mutableStateOf<MenuModerationSheet?>(null) }
+            val moderation = actions.moderation
+            val target =
+                menus.calendar?.let { MenuModerationTarget.of(it, menus.ownerName) }?.takeIf { moderation != null }
             val choose = { action: () -> Unit ->
                 {
                     expanded = false
@@ -241,8 +265,18 @@ private fun MenusTopBar(
                 }
             }
             Box {
-                IconButton(onClick = { expanded = true }, modifier = Modifier.testTag(TAG_MENUS_ACTIONS)) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "Actions du calendrier")
+                if (target != null && menus.moderating == target.id) {
+                    ModerationProgress()
+                } else {
+                    IconButton(
+                        onClick = {
+                            actions.onOpenActions()
+                            expanded = true
+                        },
+                        modifier = Modifier.testTag(TAG_MENUS_ACTIONS),
+                    ) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = "Actions du calendrier")
+                    }
                 }
                 MarketModal {
                     DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
@@ -253,7 +287,15 @@ private fun MenusTopBar(
                             // Comme iOS : refusée pendant une autre action, la lecture ouvrirait une feuille vide.
                             enabled = menus.calendar?.isOwner == true && !menus.busy,
                         )
+                        target?.let {
+                            menuModerationEntries(it) { asked -> sheet = asked }.forEach { entry ->
+                                ModerationMenuItem(entry, enabled = !menus.busy, onClick = choose(entry.onClick))
+                            }
+                        }
                     }
+                }
+                if (target != null && moderation != null) {
+                    MenuModerationDialogs(target, sheet, moderation, onClose = { sheet = null })
                 }
             }
         },

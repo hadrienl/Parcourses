@@ -118,6 +118,10 @@ fun ShareListRoute(
                 onRemove = viewModel::remove,
                 onLeave = viewModel::leave,
                 onMessageShown = viewModel::messageShown,
+                canModerate = viewModel.canModerate,
+                onReportMember = viewModel::reportMember,
+                onBlockMember = viewModel::blockMember,
+                onReportList = viewModel::reportList,
             ),
     )
 }
@@ -151,6 +155,11 @@ class ShareListActions(
     val onRemove: (ListParticipant) -> Unit = {},
     val onLeave: () -> Unit = {},
     val onMessageShown: () -> Unit = {},
+    /** Signaler et bloquer (#173) proposés. */
+    val canModerate: Boolean = false,
+    val onReportMember: (ListParticipant, Boolean) -> Unit = { _, _ -> },
+    val onBlockMember: (ListParticipant) -> Unit = {},
+    val onReportList: (Boolean) -> Unit = {},
 )
 
 /**
@@ -229,11 +238,20 @@ private fun LazyListScope.peopleItems(
     onSheet: (ShareSheet) -> Unit,
 ) {
     items(state.members, key = { "m-${it.userId}" }) { member ->
+        val userId = member.userId.toString()
         MemberRow(
             member = member,
             manageable = state.isOwner && member.role != ListRole.Owner,
-            busy = state.busyId == member.userId.toString(),
-            onManage = { onSheet(ShareSheet.Member(member.userId.toString())) },
+            busy = state.busyId == userId,
+            onManage = { onSheet(ShareSheet.Member(userId)) },
+            // Signaler et bloquer (#173) : tout autre membre, propriétaire compris. Le propriétaire de la liste
+            // retrouve ces actions dans la feuille du membre.
+            menu =
+                if (actions.canModerate && !member.isMe) {
+                    { MemberModerationMenu(member, onSheet) }
+                } else {
+                    null
+                },
         )
         HorizontalDivider(color = Ticket.colors.paperEdge)
     }
@@ -297,6 +315,11 @@ private fun ShareContent(
         }
         if (state.load == ShareLoad.Loaded && !state.isOwner) {
             item(key = "members-note") { MembersNote(state) }
+            if (actions.canModerate) {
+                item(key = "report-list") {
+                    ReportListButton(state.busyId) { onSheet(ShareSheet.ConfirmReportList) }
+                }
+            }
             item(key = "leave") { LeaveButton(state.busyId != null) { onSheet(ShareSheet.ConfirmLeave) } }
         }
     }
@@ -348,6 +371,7 @@ private fun InviteForm(
             color = colors.inkMuted,
         )
         SendButton(state.isSending, actions.onSend)
+        RulesNote()
         PrivacyNote()
     }
 }
@@ -453,6 +477,10 @@ private fun shareMessageText(message: ShareMessage): String =
 
         is ShareMessage.Failed -> {
             inviteErrorText(message.kind, null)
+        }
+
+        is ShareMessage.Moderation -> {
+            moderationOutcomeText(message.notice)
         }
     }
 
