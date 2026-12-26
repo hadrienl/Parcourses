@@ -4,10 +4,9 @@ Visée le 26 décembre 2026. Ticket #371. État au 26 décembre, dans la nuit : 
 
 ## Avant tout : quatre points bloquants
 
-1. **« Signaler et bloquer » (#173)** manque dans les apps de `main`. Apple a refusé l'app sur ce motif (règle 1.2).
+1. **« Signaler et bloquer » (#173)** manque dans l'app iOS de `main`. Apple a refusé l'app sur ce motif (règle 1.2).
    **iOS** : PR #374 ouverte, avec #368 et #362 ; unitaires et tests d'interface de #173 verts en local, CI et audits
-   iOS 18 en attente. **Android** : `feat/173-android-main`, sans PR ; depuis #369, elle est en conflit avec `main`
-   dans `MenusDialogs.kt` et `MenusState.kt`, et le sera avec #374 dans `SYNC.md`.
+   iOS 18 en attente. **Android** : sur `main` (#376).
 2. **Politique de confidentialité.** La version en ligne ne décrit ni la dictée Android, ni les photos de recettes, et
    dit encore qu'un agent se reconnecte « sans rien redemander », faux depuis #365. Les relecteurs des stores la lisent :
    elle doit être à jour **avant la soumission**. #309 ne peut pas partir si tôt, sa page d'accueil annonce la 1.0.0.
@@ -23,7 +22,7 @@ Visée le 26 décembre 2026. Ticket #371. État au 26 décembre, dans la nuit : 
 | # | Étape | Accord de l'utilisateur |
 | --- | --- | --- |
 | 1 | Finir « Signaler et bloquer » sur iOS et Android, relecture indépendante, CI | Oui, pour chaque fusion |
-| 2 | Fusionner #374 (iOS : #173, #368, #362), la PR Android de #173, les PR retenues, puis `release/0.2.0` (version 1.0.0, textes ; la branche garde son ancien nom) | Oui |
+| 2 | Fusionner #374 (iOS : #173, #368, #362), les PR retenues, puis `release/0.2.0` (version 1.0.0, textes ; la branche garde son ancien nom) | Oui |
 | 3 | Vérifier la production, en lecture seule (liste plus bas). S'il manque quelque chose : migrations d'abord, fonctions ensuite | Oui |
 | 4 | Ajouter « Photos » au manifeste iOS et à son test, si la déclaration ci-dessous est confirmée | Non |
 | 5 | Refaire les captures (plus bas) | Validation des images |
@@ -62,7 +61,7 @@ Déjà confirmé par la coordination : `report-content`, `moderation-digest` et 
 
 | Ticket | Code | Ce qui permet de le fermer |
 | --- | --- | --- |
-| #173 Signaler et bloquer | iOS : #374 ; Android : branche sans PR | Les deux fusions, puis l'essai avec un second compte |
+| #173 Signaler et bloquer | iOS : #374 ; Android : sur `main` (#376) | Fusion de #374, puis l'essai avec un second compte |
 | #362 Audits iOS 18 | #374 | Audits iOS 18 verts |
 | #368 Partage lié à son calendrier | iOS : #374 ; Android : sur `main` (#369) | Fusion de #374 |
 | #346, #356 Tests iOS 18 | Sur `main` (#370) | Le run complet de l'étape 6 : une PR ne les joue pas sur iOS 18 |
@@ -98,6 +97,7 @@ Les suites de la relecture de #374 sont dans #375, hors de la 1.0.0.
 - [ ] Rappel « à lancer la veille » : la notification arrive et ouvre la recette.
 - [ ] Dictée, comme sur iPhone.
 - [ ] TalkBack : accueil, recette, minuteur.
+- [ ] Signaler puis bloquer, avec un second compte, dans une liste et dans un calendrier partagés.
 
 ### 3. Assistants
 
@@ -108,8 +108,7 @@ un plat, le voir dans Parcourses, révoquer.
       Refaire en refusant : « Connexion refusée. » s'affiche.
 - [ ] **ChatGPT, « Reconnecter »** (#237) : le choix des calendriers s'affiche de nouveau.
 
-Un assistant qui échoue est retiré des textes : fiches pour Claude et
-ChatGPT, page d'accueil pour les trois.
+Un assistant qui échoue est retiré des textes : fiches pour Claude et ChatGPT, page d'accueil pour les trois.
 
 ### 4. Play Console
 
