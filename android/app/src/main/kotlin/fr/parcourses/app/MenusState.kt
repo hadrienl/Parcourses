@@ -10,7 +10,6 @@ import fr.parcourses.core.data.moderation.ModerationFailure
 import fr.parcourses.core.data.moderation.ModerationOutcome
 import fr.parcourses.core.data.moderation.ModerationService
 import fr.parcourses.core.model.MenuAgent
-import fr.parcourses.core.model.MenuAgentCalendar
 import fr.parcourses.core.model.MenuBatch
 import fr.parcourses.core.model.MenuCalendar
 import fr.parcourses.core.model.MenuEntry
@@ -18,6 +17,7 @@ import fr.parcourses.core.model.MenuFavorite
 import fr.parcourses.core.model.MenuInvitation
 import fr.parcourses.core.model.MenuRecipe
 import fr.parcourses.core.model.MenuSnapshot
+import fr.parcourses.core.model.MenusAgentCard
 import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.model.RecipeTimes
 import fr.parcourses.core.network.RemoteError
@@ -135,16 +135,6 @@ internal fun JsonObject.toMenuSnapshot() =
         favorites = rows("favorites").mapNotNull { it.toMenuFavorite() },
         agents = menuAgents(),
     )
-
-/** Mes agents connectés (#385) ; `null` sans ce champ : inconnus, et non « aucun ». */
-private fun JsonObject.menuAgents(): List<MenuAgent>? =
-    (get("agents") as? JsonArray)?.mapNotNull { it as? JsonObject }?.map { agent ->
-        MenuAgent(
-            clientId = agent.text("client_id"),
-            name = agent.text("name"),
-            calendars = agent.rows("calendars").map { MenuAgentCalendar(it.text("id"), it.flag("writable")) },
-        )
-    }
 
 /** Plats que l'accueil peut montrer : à une semaine près. Leurs photos sont préparées hors du fil principal. */
 private fun JsonObject.nearEntries(): List<MenuEntry> {
@@ -980,7 +970,7 @@ internal class MenusState(
 
     /**
      * Donne à l'agent [clientId] le droit d'écrire dans [calendar] (#385). `agent_grant` remplace tous ses droits : ils
-     * sont relus juste avant, et renvoyés avec ce seul changement. Réponse perdue : l'instantané relu dit ce qu'il en est.
+     * sont relus juste avant, et renvoyés avec ce seul changement. Réponse perdue : l'instantané relu tranche.
      */
     suspend fun allowWriting(
         clientId: String,
@@ -991,7 +981,7 @@ internal class MenusState(
         busy = true
         writingFailedFor = null
         try {
-            // Mené au bout même si l'écran se ferme : l'agent ne doit pas rester sans que la carte le dise.
+            // Mené au bout même si l'écran se ferme : à la visite suivante, la carte dit l'état réel.
             withContext(NonCancellable) {
                 val marker = purgeMarker()
                 val given =
@@ -1017,22 +1007,13 @@ internal class MenusState(
         calendar: String,
         marker: String,
     ) {
-        val rights =
-            server
-                .menusRequest("agent_grants", buildJsonObject {})
-                .rows("grants")
-                .filter { it.text("client_id") == clientId }
-                .associate { it.text("calendar_id") to it.flag("writable") }
-        // Révoqué entre-temps : ne pas lui rendre l'accès.
-        check(rights.isNotEmpty()) { "agent révoqué" }
-        val roles =
-            server.menusRequest("calendars_list", buildJsonObject {}).rows("calendars").associate {
-                it.text("id") to (it.text("role") in listOf("owner", "editor"))
-            }
+        val agents = server.menusRequest("snapshot", buildJsonObject {}).toMenuSnapshot().agents
         // Compte quitté pendant la lecture : ces droits ne sont pas ceux du suivant.
         ensureNotPurged(marker)
-        // Calendrier quitté, ou rôle réduit à la lecture depuis : le serveur refuserait toute la demande.
-        val kept = rights.filterKeys { it in roles }.mapValues { (id, writable) -> writable && roles[id] == true }
+        val agent = agents?.find { it.clientId == clientId }
+        // Révoqué entre-temps : ne pas lui rendre l'accès.
+        check(agent != null && agent.kind == MenuAgent.Kind.OAuth) { "agent absent" }
+        if (agent.canWrite(calendar)) return
         server.menusRequest(
             "agent_grant",
             buildJsonObject {
@@ -1040,7 +1021,7 @@ internal class MenusState(
                 put("request_id", UUID.randomUUID().toString())
                 put("client_id", clientId)
                 putJsonArray("calendars") {
-                    (kept + (calendar to true)).forEach { (id, writable) ->
+                    MenusAgentCard.grantCalendars(agent, calendar).forEach { (id, writable) ->
                         addJsonObject {
                             put("id", id)
                             put("writable", writable)

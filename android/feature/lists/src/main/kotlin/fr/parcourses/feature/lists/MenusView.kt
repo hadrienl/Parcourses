@@ -55,7 +55,7 @@ import fr.parcourses.core.model.MenuCalendar
 import fr.parcourses.core.model.MenuEntry
 import fr.parcourses.core.model.MenuInvitation
 import fr.parcourses.core.model.MenuSnapshot
-import fr.parcourses.core.model.MenusAgentCard
+import fr.parcourses.core.model.agentCard
 import java.time.LocalDate
 
 /** Ce que montrent l'écran Menus et la vue jour. */
@@ -232,8 +232,8 @@ private fun LazyListScope.week(
     val past = if (days.any { it.isToday }) days.filter { it.isPast } else emptyList()
     item(key = "title") { WeekTitle(menus, actions.onCalendar) }
     item(key = "navigation") { WeekNavigation(menus.week, menus.today, actions.onWeek) }
-    if (MenusAgentCard.of(menus.snapshot, menus.calendarId) != MenusAgentCard.None) {
-        item(key = "agentCard") { MenusAgentCardView(menus, actions) }
+    menus.snapshot.agentCard(menus.calendarId)?.let { card ->
+        item(key = "agentCard") { MenusAgentCardView(card, menus, actions) }
     }
     if (past.isNotEmpty()) item(key = "past") { PastToggle(past, showsPast, onTogglePast) }
     val shown = if (showsPast) days else days - past.toSet()

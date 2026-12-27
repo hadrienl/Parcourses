@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.feature.lists.AgentRequest
 import kotlinx.coroutines.Job
@@ -130,7 +131,8 @@ private fun PairingContent(
             Result(state.approvedText)
             if (state.canAsk) {
                 Text("Demandez-lui maintenant :")
-                AgentRequest(Modifier.testTag("pairingCopyRequest"))
+                // Sur `card` : une boîte de dialogue a déjà le fond `band`.
+                AgentRequest(Modifier.testTag("pairingCopyRequest"), background = Kitchen.colors.card)
             } else if (state.delivery == PairingDelivery.Delivered && state.grantsWriting == false) {
                 Text("${state.clientName} peut lire vos menus, sans les modifier.")
             }

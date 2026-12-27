@@ -1,15 +1,20 @@
 package fr.parcourses.app
 
 import android.app.Application
+import android.content.ClipboardManager
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.parcourses.feature.lists.AGENT_REQUEST
+import fr.parcourses.feature.lists.TAG_AGENT_REQUEST_COPIED
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -159,6 +164,85 @@ class PairingDialogTest {
             server.pairingStatuses = listOf("""{"state":"approved"}""")
             server.pairingExpiresIn = 0
             assertEquals(PairingDelivery.Unconfirmed, approved().apply { followDelivery(intervalMs = 0) }.delivery)
+        }
+
+    /** #385 : connecté avec l'écriture, la demande à faire et le chemin des menus ; l'écriture reste éteinte au départ. */
+    @Test
+    fun aConnectedAgentThatWritesIsToldWhatToAsk() {
+        var menus = 0
+        val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+        rule.setContent { PairingDialog(state, "moi@exemple.fr", PairingActions({}, {}, {}, showMenus = { menus++ })) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("pairingWrite").performScrollTo().assertIsOff()
+        rule.onNodeWithText("Nécessaire pour que l’agent ajoute des plats.", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("pairingWrite").performClick()
+        rule.onNodeWithTag("pairingConfirm").performScrollTo().performClick()
+        rule.onNodeWithTag("pairingApprove").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Claude est connecté.").assertExists()
+        rule.onNodeWithTag("pairingCopyRequest").performScrollTo().performClick()
+        rule.waitForIdle()
+        val clipboard =
+            ApplicationProvider.getApplicationContext<Application>().getSystemService(ClipboardManager::class.java)
+        assertEquals(
+            AGENT_REQUEST,
+            clipboard.primaryClip
+                ?.getItemAt(0)
+                ?.text
+                .toString(),
+        )
+        rule.onNodeWithTag(TAG_AGENT_REQUEST_COPIED).assertTextEquals("Demande copiée")
+        rule.onNodeWithText("Fermer").assertExists()
+        rule.onNodeWithTag("pairingShowMenus").performClick()
+        assertEquals(1, menus)
+    }
+
+    /** En lecture seule, la demande échouerait : elle n'est pas proposée. */
+    @Test
+    fun aReadingAgentIsNotGivenARequest() {
+        val state = runBlocking { approved() }
+        rule.setContent { PairingDialog(state, "moi@exemple.fr", PairingActions({}, {}, {})) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Claude est connecté.").assertExists()
+        rule.onNodeWithText("Claude peut lire vos menus, sans les modifier.").assertExists()
+        rule.onNodeWithTag("pairingCopyRequest").assertDoesNotExist()
+        rule.onNodeWithTag("pairingShowMenus").assertDoesNotExist()
+    }
+
+    /** Accord non confirmé : texte actuel, sans suite. */
+    @Test
+    fun anUnconfirmedAgentIsNotGivenARequest() {
+        server.pairingStatuses = listOf("""{"error":"not_found"}""")
+        val state =
+            PairingState(PairingSecret(null, "7K3M9QXZ"), server).apply {
+                runBlocking {
+                    claim()
+                    rights["c1"] = true
+                    decide(approve = true)
+                }
+            }
+        rule.setContent { PairingDialog(state, "moi@exemple.fr", PairingActions({}, {}, {})) }
+        rule.waitForIdle()
+        assertEquals(PairingDelivery.Unconfirmed, state.delivery)
+        rule.onNodeWithTag("pairingCopyRequest").assertDoesNotExist()
+        rule.onNodeWithTag("pairingShowMenus").assertDoesNotExist()
+    }
+
+    /** Deux accords différents, le premier sans réponse : rien n'est affirmé sur l'écriture. */
+    @Test
+    fun aDoubtAboutTheRightsSaysNothing() =
+        runBlocking {
+            val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+            state.claim()
+            server.pairingDecision = null
+            state.rights["c1"] = true
+            state.decide(approve = true)
+            assertEquals(true, state.grantsWriting)
+            server.pairingDecision = "approved"
+            state.rights["c1"] = false
+            state.decide(approve = true)
+            assertEquals(PairingPhase.Approved, state.phase)
+            assertEquals(null, state.grantsWriting)
         }
 
     @Test

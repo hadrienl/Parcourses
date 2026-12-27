@@ -159,10 +159,7 @@ internal class PairingState(
         // Avant l'envoi : une rotation l'interrompt sans que la réponse soit lue.
         val before = unanswered
         unanswered = approve || before == true
-        if (approve) {
-            val writes = rights.values.any { it }
-            grantsWriting = writes.takeIf { before != true || grantsWriting == writes }
-        }
+        if (approve) grantsWriting = rights.writing(previous = grantsWriting, doubt = before == true)
         try {
             val data = call(decisionBody(attempt, approve, rights))
             // La décision rendue par le serveur, pas celle demandée : après une réponse perdue, la première l'emporte.
@@ -394,6 +391,15 @@ internal class PairingState(
             }
     }
 }
+
+/**
+ * Écriture donnée par l'accord qui part. [doubt] : un accord précédent, resté sans réponse, a pu l'emporter ; `null` s'il
+ * portait d'autres droits.
+ */
+private fun Map<String, Boolean>.writing(
+    previous: Boolean?,
+    doubt: Boolean,
+): Boolean? = values.any { it }.takeIf { !doubt || previous == it }
 
 /** Demande `decide` ; [rights] : calendriers partagés par un accord. */
 private fun decisionBody(

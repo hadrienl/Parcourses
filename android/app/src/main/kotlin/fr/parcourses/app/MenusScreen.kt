@@ -19,6 +19,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import fr.parcourses.core.data.moderation.ModerationService
 import fr.parcourses.core.designsystem.DishPhotos
 import fr.parcourses.core.model.MenusAgentCard
+import fr.parcourses.core.model.agentCard
 import fr.parcourses.core.network.RemoteGateway
 import fr.parcourses.feature.lists.MenuDayView
 import fr.parcourses.feature.lists.MenuWeek
@@ -55,7 +56,7 @@ internal fun MenusRoute(
     // Semaine affichée : gardée sous la vue jour et à la rotation.
     var shown by rememberSaveable { mutableStateOf(week) }
     val start = MenuWeek.start(of = MenuWeek.date(shown) ?: today)
-    ShowFirstDish(state, start, today) { shown = it.toString() }
+    ShowFirstMeal(state, start, today) { shown = it.toString() }
     val answer = { kind: String, id: String ->
         scope.launch { state.action(kind, buildJsonObject { put("id", id) }) }
         Unit
@@ -97,25 +98,26 @@ internal fun MenusRoute(
  * Seulement après une carte d'aide : un calendrier déjà rempli ne change jamais de semaine tout seul.
  */
 @Composable
-private fun ShowFirstDish(
+private fun ShowFirstMeal(
     state: MenusState,
     shown: LocalDate,
     today: LocalDate,
     onWeek: (LocalDate) -> Unit,
 ) {
-    // Gardé sous la page « Connexion agents » et à la rotation : le plat peut arriver pendant ce temps.
+    // Calendrier dont la carte a été montrée. Gardé sous la page « Connexion agents » et à la rotation : le plat peut
+    // arriver pendant ce temps.
     var helped by rememberSaveable { mutableStateOf<String?>(null) }
     val calendar = state.selectedId
     val menus = state.menus
     LaunchedEffect(menus, calendar) {
-        if (MenusAgentCard.of(menus, calendar) != MenusAgentCard.None) {
+        val dates = menus.entries.filter { it.calendarId == calendar }.mapNotNull { MenuWeek.date(it.date) }
+        if (menus.agentCard(calendar) != null) {
             helped = calendar
         } else if (helped != calendar) {
             helped = null
-        } else if (menus.entries.any { it.calendarId == calendar }) {
+        } else if (dates.isNotEmpty()) {
             helped = null
-            if (shown != MenuWeek.start(of = today)) return@LaunchedEffect
-            MenusAgentCard.firstDishDay(menus.entries, calendar, shown, today)?.let { onWeek(MenuWeek.start(of = it)) }
+            MenusAgentCard.firstMealWeek(wasEmpty = true, dates, shown, today)?.let(onWeek)
         }
     }
 }
