@@ -67,7 +67,7 @@ Mêmes textes sur les deux plateformes. `{agent}` est le nom reçu du serveur, �
 | Confirmation de l'écriture | Autoriser {agent} à ajouter, modifier et supprimer des plats dans « {calendrier} » ? · Annuler · Autoriser |
 | Échec de l'écriture | Le droit n'a pas pu être donné. Vérifiez la connexion, puis réessayez. |
 | Sous « Connecter un agent » | Claude, Grok et ChatGPT ont chacun leur pas à pas. |
-| Ligne vidéo | Voir comment ça marche · {seconds} secondes, sans son |
+| Ligne vidéo | Voir comment ça marche · {seconds} secondes, sans paroles |
 | Vidéo hors ligne | Vidéo indisponible hors connexion · Suivez le pas à pas ci-dessous. |
 | Vidéo en échec | La vidéo n'a pas pu s'ouvrir. Suivez le pas à pas ci-dessous. |
 | Sous le lecteur | Les écrans de {agent} peuvent avoir changé. Le pas à pas écrit est sur la page précédente. |
@@ -159,7 +159,8 @@ Sources : [Claude, aide](https://support.claude.com/en/articles/11175166-get-sta
 
 **Recommandation : l'animation**, une par agent, à partir du même gabarit.
 
-- **Format** : 720 × 900, H.264, 24 images/s, aucune piste audio, 53 s pour Claude et 59 s pour ChatGPT, 60 s au plus, moins de 1 Mo.
+- **Format** : 720 × 900, H.264, 24 images/s, 53 s pour Claude et 59 s pour ChatGPT, 60 s au plus, moins de 1,5 Mo.
+- **Musique** (fournie par Hadrien, 27 décembre) : AAC stéréo, environ -24 LUFS, fondu de sortie de 1,5 s, sans paroles. La vidéo se comprend sans le son. Elle démarre sans son si le téléphone est en silencieux, ou si une musique, une alarme ou un autre son est en cours, qui continue. La maquette garde la première vidéo, muette.
 - **Sous-titres** : dans l'image, en haut, car les commandes du lecteur couvrent le bas. Le pas à pas en est l'équivalent en texte.
 - **Hébergement : le site**, à adresse fixe (`https://parcourses.hadrien.eu/aide/agents/claude.mp4`). Une correction se publie sans passer par les stores. L'image d'attente est dans l'app, donc visible hors ligne. Dans l'app, il faudrait une mise à jour à chaque changement d'un agent.
 - **Lecture** : après un toucher, en plein écran, avec le lecteur du système. Jamais de démarrage seul ni de boucle. La musique en cours continue, à condition de le demander : session audio `ambient` sur iOS, `AUDIOFOCUS_NONE` sur Android. Rien n'est téléchargé avant le toucher.
@@ -181,7 +182,7 @@ Rien à publier. Trois essais servent de référence, avec un calendrier de test
 
 - Carte : illustration ignorée, titre en en-tête, puis texte, puis bouton. Elle est lue après la semaine affichée et avant les jours.
 - Une carte qui apparaît ou change pendant la relecture n'est pas annoncée et ne déplace pas le focus. « Demande copiée » est annoncé.
-- Ligne vidéo, une seule cible : « Voir comment ça marche, vidéo de {seconds} secondes, sans son ». Indication : « Le pas à pas écrit dit la même chose. »
+- Ligne vidéo, une seule cible : « Voir comment ça marche, vidéo de {seconds} secondes, sans paroles ». Indication : « Le pas à pas écrit dit la même chose. »
 - Pas à pas : chaque étape est lue en une fois, « Étape 2 sur 6 : … ».
 - Grand texte : vignette au-dessus du texte, boutons sur plusieurs lignes, rien de tronqué. Cibles de 44 pt et 48 dp.
 - Couleurs : uniquement celles de `Kitchen`, donc thèmes du mois, sombre et contraste augmenté compris. L'illustration repose sur `band`, car son calendrier blanc se perdrait sur `card`.
