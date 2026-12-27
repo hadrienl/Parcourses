@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 
 @testable import Parcourses
 
@@ -119,7 +120,7 @@ struct MenusAgentCardTests {
     let decode = { (agents: String?) in
       try JSONDecoder().decode(MenuSnapshot.self, from: Self.snapshot(agents: agents))
     }
-    for agents in [nil, "null", #"{"a":1}"#, #"[{"client_id":3}]"#] {
+    for agents in [nil, "null", #"{"a":1}"#, #"[{"client_id":3}]"#, Self.agent(writable: true, kind: "other")] {
       let snapshot = try decode(agents)
       #expect(snapshot.agents == nil)
       #expect(snapshot.calendars.count == 2)
@@ -186,6 +187,42 @@ struct MenusAgentCardTests {
     #expect(!model.busy)
   }
 
+  /// Réponse perdue : le droit relu fait foi, sans message d'échec.
+  @Test func aLostAnswerIsReadAgain() async throws {
+    let given = OSAllocatedUnfairLock(initialState: false)
+    let gateway = ScriptedSyncGateway()
+    await gateway.setMenus {
+      guard $0 == "snapshot" else {
+        given.withLock { $0 = true }
+        throw RemoteError.network
+      }
+      return Self.snapshot(agents: Self.agent(writable: given.withLock { $0 }))
+    }
+    let model = try model(gateway)
+    await model.load()
+    #expect(await model.grantWriting(to: "c", calendar: calendarId))
+    #expect(model.error == nil)
+    #expect(!model.isGranting)
+  }
+
+  /// Second appui pendant la relecture : un seul envoi, aucune fausse erreur.
+  @Test func aSecondTapIsIgnored() async throws {
+    let sent = OSAllocatedUnfairLock(initialState: 0)
+    let gateway = ScriptedSyncGateway()
+    await gateway.setMenus {
+      if $0 == "agent_grant" { sent.withLock { $0 += 1 } }
+      return $0 == "snapshot" ? Self.snapshot(agents: Self.agent(writable: false)) : Data("{}".utf8)
+    }
+    let model = try model(gateway)
+    await model.load()
+    async let first = model.grantWriting(to: "c", calendar: calendarId)
+    async let second = model.grantWriting(to: "c", calendar: calendarId)
+    let results = await [first, second]
+    #expect(results.count { $0 } == 1)
+    #expect(sent.withLock { $0 } == 1)
+    #expect(model.error == nil)
+  }
+
   // MARK: - Premiers plats
 
   /// Premier affichage ou changement de calendrier : la semaine ne bouge pas.
@@ -223,5 +260,37 @@ struct MenusAgentCardTests {
     #expect(model.readOnlyText == nil)
     await model.followDelivery(every: .zero)
     #expect(model.readOnlyText == text)
+  }
+
+  /// Réponse perdue, puis droits changés : le serveur a gardé l'un des deux envois, rien n'est affirmé.
+  @Test(arguments: [(true, true, true), (true, false, nil), (false, true, nil)] as [(Bool, Bool, Bool?)])
+  func aDoubtfulWritingIsNotClaimed(first: Bool, second: Bool, expected: Bool?) async {
+    let decisions = OSAllocatedUnfairLock(initialState: 0)
+    let model = PairingModel(secret: PairingSecret(claimSecret: nil, code: "7K3M9QXZ")) { body in
+      let action = (try JSONSerialization.jsonObject(with: body) as? [String: Any])?["action"] as? String
+      switch action {
+      case "claim":
+        return Data(
+          #"{"attempt_id":"a","client_name":"Claude","redirect_host":"claude.ai","scope":"","already_consented":false,"grants":[],"expires_in":60}"#
+            .utf8)
+      case "decide":
+        let count = decisions.withLock { value -> Int in
+          value += 1
+          return value
+        }
+        guard count > 1 else { throw RemoteError.network }
+        return Data(#"{"state":"approved"}"#.utf8)
+      default: return Data(#"{"state":"delivered"}"#.utf8)
+      }
+    }
+    await model.claim(calendars: [])
+    model.rights = [calendarId: first]
+    await model.decide(approve: true)
+    model.rights = [calendarId: second]
+    await model.decide(approve: true)
+    await model.followDelivery(every: .zero)
+    #expect(model.delivery == .delivered)
+    #expect(model.grantsWriting == expected)
+    #expect(model.readOnlyText == nil)
   }
 }

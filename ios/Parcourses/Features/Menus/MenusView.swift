@@ -199,7 +199,7 @@ struct MenusView: View {
       if let card = MenusAgentCard.card(
         agents: model.snapshot.agents, calendar: model.calendar, entries: model.snapshot.entries)
       {
-        MenusAgentCardView(card: card, isBusy: model.busy) { act(on: card) }
+        MenusAgentCardView(card: card, isBusy: model.busy || model.isGranting) { act(on: card) }
       }
       let days = MenuWeek.days(
         from: navigation.menusWeek, snapshot: model.snapshot, calendarId: model.selected, today: model.today)

@@ -16,6 +16,18 @@ struct AgentVideoRow: View {
   private var isOnline: Bool { sharing?.isOnline != false && Self.testValue != "offline" }
 
   var body: some View {
+    // Lecteur posé sur la ligne entière : réseau coupé, la vidéo ouverte continue, et rien ne la relance au retour.
+    VStack(alignment: .leading, spacing: Space.s) { content }
+      .fullScreenCover(isPresented: $isPlaying) {
+        AgentVideoPlayer(client: client, url: Self.address(video)) {
+          isPlaying = false
+          hasFailed = true
+          AccessibilityNotification.Announcement(Self.failure).post()
+        }
+      }
+  }
+
+  @ViewBuilder private var content: some View {
     if isOnline {
       Button {
         hasFailed = false
@@ -27,13 +39,6 @@ struct AgentVideoRow: View {
       .accessibilityLabel("Voir comment ça marche, vidéo de \(video.seconds) secondes, sans paroles")
       .accessibilityHint("Le pas à pas écrit dit la même chose.")
       .accessibilityIdentifier("agentsVideo")
-      .fullScreenCover(isPresented: $isPlaying) {
-        AgentVideoPlayer(client: client, url: Self.address(video)) {
-          isPlaying = false
-          hasFailed = true
-          AccessibilityNotification.Announcement(Self.failure).post()
-        }
-      }
       if hasFailed {
         Text(Self.failure)
           .font(.subheadline)
@@ -100,8 +105,8 @@ private struct AgentVideoPlayer: View {
   @Environment(\.dismiss) private var dismiss
   @State private var player: AVPlayer?
 
-  /// Attente maximale de la première image.
-  private static let patience = Duration.seconds(15)
+  /// Attente maximale de la première image : 15 s, app au premier plan.
+  private static let checks = 75
 
   var body: some View {
     NavigationStack {
@@ -123,13 +128,21 @@ private struct AgentVideoPlayer: View {
         Button("Fermer") { dismiss() }.tint(.primary).accessibilityIdentifier("agentsVideoClose")
       }
     }
+    .toolbarColorScheme(.dark, for: .navigationBar)
     .environment(\.colorScheme, .dark)
     .accessibilityIdentifier("agentsVideoPlayer")
     .task { await play() }
     .onDisappear { player?.pause() }
+    .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification)) {
+      if let item = player?.currentItem, $0.object as? AVPlayerItem === item { onFailure() }
+    }
+    // Un minuteur sonne : son bouton « Arrêter » est sous le lecteur.
+    .onChange(of: RecipeTimerRinger.shared.ringing.isEmpty) { _, isQuiet in if !isQuiet { dismiss() } }
   }
 
   private func play() async {
+    // Retour du plein écran du système : la lecture reprend où elle en était.
+    guard player == nil else { return }
     guard let url else { return onFailure() }
     let startsMuted = mixWithOtherSounds()
     let item = AVPlayerItem(url: url)
@@ -137,8 +150,7 @@ private struct AgentVideoPlayer: View {
     player.isMuted = startsMuted
     self.player = player
     player.play()
-    let limit = ContinuousClock.now + Self.patience
-    while item.status == .unknown, ContinuousClock.now < limit {
+    for _ in 0..<Self.checks where item.status == .unknown {
       try? await Task.sleep(for: .milliseconds(200))
       if Task.isCancelled { return }
     }
@@ -149,14 +161,14 @@ private struct AgentVideoPlayer: View {
   }
 
   /// Le son en cours continue, seul : la musique de la vidéo se tait alors, et le bouton du lecteur peut la remettre.
-  /// `.ambient` suit aussi le mode silencieux. Une alarme de recette ou une dictée garde sa session.
+  /// `.ambient` suit aussi le mode silencieux. Une sonnerie en cours ou une dictée garde sa session ; une sonnerie
+  /// finie laisse la sienne en `.playback`, à remplacer.
   /// Rend `true` si la vidéo doit démarrer sans son.
   private func mixWithOtherSounds() -> Bool {
     let session = AVAudioSession.sharedInstance()
     let isOtherPlaying = session.isOtherAudioPlaying
-    _ = try? MicrophoneUse.whileFree {
-      if session.category != .playback { try session.setCategory(.ambient) }
-    }
+    let isRinging = !RecipeTimerRinger.shared.ringing.isEmpty || RecipeSoundPreview.shared.playing != nil
+    if !isRinging { _ = try? MicrophoneUse.whileFree { try session.setCategory(.ambient) } }
     return isOtherPlaying || session.category != .ambient
   }
 }

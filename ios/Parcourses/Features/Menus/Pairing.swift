@@ -122,6 +122,9 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   private(set) var switchMessage: String?
   /// Décision partie sans réponse claire (#340) ; vrai si un accord a pu être enregistré, `nil` sans doute.
   private var unanswered: Bool?
+  /// L'accord envoyé donne l'écriture sur un calendrier au moins (#385). `nil` : sans accord, ou deux envois différents
+  /// dont on ne sait pas lequel le serveur a gardé.
+  private(set) var grantsWriting: Bool?
   /// Changement de compte en cours, et écran fermé pendant ce temps.
   private var isLeaving = false
   private var isClosed = false
@@ -195,6 +198,10 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     defer { busy = false }
     let before = unanswered
     unanswered = approve || before == true
+    if approve {
+      let writes = rights.values.contains(true)
+      grantsWriting = before != true || grantsWriting == writes ? writes : nil
+    }
     var body: [String: Any] = [
       "action": "decide", "attempt_id": info.attemptId, "decision": approve ? "approve" : "deny",
     ]
@@ -268,7 +275,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
 
   /// Connexion confirmée sans aucun droit d'écriture ; `nil` sinon.
   var readOnlyText: String? {
-    guard delivery == .delivered, !rights.values.contains(true) else { return nil }
+    guard delivery == .delivered, grantsWriting == false else { return nil }
     return "\(info?.clientName ?? "Votre agent") peut lire vos menus, sans les modifier."
   }
 
@@ -327,6 +334,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
 
   /// Changement de compte sur place, une fois la demande rendue : elle se relira avec le nouveau compte.
   func reset() {
+    grantsWriting = nil
     phase = .loading
     info = nil
     confirmed = false
@@ -536,7 +544,7 @@ struct PairingView: View {
         Text(readOnly).foregroundStyle(.secondary).accessibilityIdentifier("pairingReadOnly")
         closeButton
       }
-    } else if model.delivery == .delivered {
+    } else if model.delivery == .delivered, model.grantsWriting == true {
       Section {
         Text(model.approvedText).font(.headline).accessibilityIdentifier("pairingResult")
         VStack(alignment: .leading, spacing: Space.s) {

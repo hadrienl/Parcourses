@@ -8,10 +8,14 @@ nonisolated struct MenuAgent: Codable, Equatable, Sendable {
     let writable: Bool
   }
 
+  /// Autre valeur : `agents` entier devient inconnu, donc aucune carte.
+  enum Kind: String, Codable, Sendable {
+    case oauth, token
+  }
+
   let clientId: String
   let name: String?
-  /// `oauth` ou `token`.
-  let kind: String
+  let kind: Kind
   let calendars: [Rights]
 
   enum CodingKeys: String, CodingKey {
@@ -71,12 +75,12 @@ struct MenusAgentCard: Equatable {
     if agents.count > 1 {
       return MenusAgentCard(
         state: .readOnly, title: "Vos agents ne peuvent pas encore ajouter de plats",
-        text: agents.allSatisfy { $0.kind == "token" }
+        text: agents.allSatisfy { $0.kind == .token }
           ? tokenText : "Donnez l’écriture à l’un de vos agents en le connectant de nouveau.",
         button: "Voir mes agents")
     }
     let title = "\(agent.displayName) ne peut pas encore ajouter de plats"
-    if agent.kind == "token" {
+    if agent.kind == .token {
       return MenusAgentCard(
         state: .readOnly, title: title,
         text: tokenText, button: "Voir mes agents")
