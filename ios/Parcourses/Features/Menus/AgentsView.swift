@@ -217,9 +217,10 @@ struct AgentConnectDetail: View {
   /// Confirmation affichée sous le bouton de copie (et annoncée à VoiceOver).
   @State private var copied: String?
 
+  private var guide: AgentGuide { AgentGuide.guide(for: client) }
+
   var body: some View {
     List {
-      let guide = AgentGuide.guide(for: client)
       Group {
         if let video = guide.video { Section { AgentVideoRow(client: client, video: video) } }
         switch client {
@@ -239,9 +240,7 @@ struct AgentConnectDetail: View {
 
   @ViewBuilder private var claude: some View {
     Section {
-      Text(
-        "Ouvre claude.ai avec Parcourses déjà rempli. Confirmez « Ajouter », puis « Connecter » et choisissez vos calendriers."
-      )
+      Text(guide.intro)
     }
     if let url = AgentConnection.claudeURL(endpoint: endpoint) {
       Section {
@@ -261,9 +260,7 @@ struct AgentConnectDetail: View {
 
   @ViewBuilder private var grok: some View {
     Section {
-      Text(
-        "Sur grok.com/connectors : « New Connector », puis « Custom ». Collez l’adresse ci-dessous, puis connectez-vous à Parcourses et choisissez vos calendriers."
-      )
+      Text(guide.intro)
     }
     address
     Section {
@@ -274,9 +271,7 @@ struct AgentConnectDetail: View {
 
   @ViewBuilder private var chatGPT: some View {
     Section {
-      Text(
-        "Sur chatgpt.com, avec ChatGPT Business, Enterprise ou Edu : Plugins, « + », puis « Add custom MCP server ». Collez l’adresse ci-dessous et choisissez l’authentification OAuth."
-      )
+      Text(guide.intro)
     }
     address
     Section {
@@ -288,7 +283,7 @@ struct AgentConnectDetail: View {
 
   @ViewBuilder private var other: some View {
     Section {
-      Text("Ajoutez cette adresse comme serveur MCP distant, avec une connexion OAuth.")
+      Text(guide.intro)
     }
     address
     Section { tokenLink("Créer un jeton") }

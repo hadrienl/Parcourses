@@ -125,7 +125,7 @@ nonisolated final class MenusAgentUITests: ParcoursesUITestCase {
     openGuide(app, "agentsConnectClaude")
     let row = app.buttons["agentsVideo"]
     XCTAssertTrue(row.waitForExistence(timeout: 15))
-    XCTAssertEqual(row.label, "Voir comment ça marche, vidéo de 30 secondes, sans son")
+    XCTAssertEqual(row.label, "Voir comment ça marche, vidéo de 53 secondes, sans son")
     capture(app, "agents-claude-pas-a-pas")
     row.tap()
     let close = app.buttons["agentsVideoClose"]
@@ -136,11 +136,11 @@ nonisolated final class MenusAgentUITests: ParcoursesUITestCase {
     close.tap()
     XCTAssertTrue(close.waitForNonExistence(timeout: 10))
     XCTAssertFalse(app.staticTexts["agentsVideoFailed"].exists)
-    let last = app.descendants(matching: .any)["agentsStep.6"]
+    let last = app.descendants(matching: .any)["agentsStep.7"]
     reveal(last, in: app)
     XCTAssertEqual(
       last.label,
-      "Étape 6 sur 6 : Dans une conversation avec Claude, demandez vos repas. Claude peut vous demander d’accepter chaque ajout."
+      "Étape 7 sur 7 : Retrouvez vos repas dans l’onglet Menus de Parcourses."
     )
     capture(app, "agents-claude-pas-a-pas-bas")
   }
@@ -157,7 +157,7 @@ nonisolated final class MenusAgentUITests: ParcoursesUITestCase {
     XCTAssertTrue(failure.waitForExistence(timeout: 25))
     XCTAssertEqual(failure.label, "La vidéo n’a pas pu s’ouvrir. Suivez le pas à pas ci-dessous.")
     capture(app, "agents-video-echec")
-    reveal(app.descendants(matching: .any)["agentsStep.8"], in: app)
+    reveal(app.descendants(matching: .any)["agentsStep.9"], in: app)
     app.terminate()
 
     let offline = launchMenus("none", video: "offline")
@@ -176,7 +176,7 @@ nonisolated final class MenusAgentUITests: ParcoursesUITestCase {
     openGuide(app, "agentsConnectGrok")
     XCTAssertTrue(app.staticTexts["menusAgentsEndpoint"].waitForExistence(timeout: 15))
     XCTAssertFalse(app.descendants(matching: .any)["agentsVideo"].exists)
-    reveal(app.descendants(matching: .any)["agentsStep.7"], in: app)
+    reveal(app.descendants(matching: .any)["agentsStep.8"], in: app)
   }
 
   // MARK: - Suite d'une connexion

@@ -84,6 +84,7 @@ struct MenusAgentCardTests {
     for client in AgentClient.allCases {
       let guide = AgentGuide.guide(for: client)
       let expected = try #require(guides[client.rawValue])
+      #expect(guide.intro == expected["intro"] as? String)
       let video = expected["video"] as? [String: Any]
       #expect(guide.video?.url == video?["url"] as? String)
       #expect(guide.video?.seconds == video?["seconds"] as? Int)

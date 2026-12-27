@@ -13,6 +13,8 @@ nonisolated struct AgentGuide: Equatable, Sendable {
     var note: String?
   }
 
+  /// Premier paragraphe de la page.
+  let intro: String
   /// `nil` : aucune vidéo pour cet agent.
   var video: Video?
   var steps: [Step] = []
@@ -25,7 +27,7 @@ nonisolated struct AgentGuide: Equatable, Sendable {
     case .claude: claude
     case .grok: grok
     case .chatgpt: chatgpt
-    case .other: AgentGuide()
+    case .other: other
     }
   }
 
@@ -38,11 +40,18 @@ nonisolated struct AgentGuide: Equatable, Sendable {
       "Dans Parcourses, vérifiez que votre calendrier est coché, activez « Autoriser l’écriture », confirmez que vous avez lancé la connexion, puis « Autoriser ».",
     note: "Sans l’écriture, l’agent lit vos menus mais ne peut rien y ajouter.")
 
+  private static let result = Step(text: "Retrouvez vos repas dans l’onglet Menus de Parcourses.")
+
   private static let claude = AgentGuide(
-    video: Video(url: "https://parcourses.hadrien.eu/aide/agents/claude.mp4", seconds: 30),
+    intro:
+      "Ouvre claude.ai avec Parcourses déjà rempli. Confirmez « Ajouter », puis « Connecter » et choisissez vos calendriers.",
+    video: Video(url: "https://parcourses.hadrien.eu/aide/agents/claude.mp4", seconds: 53),
     steps: [
       Step(text: "Touchez « Ajouter à Claude ». Connectez-vous à Claude si besoin."),
-      Step(text: "Le nom et l’adresse sont déjà remplis. Touchez « Ajouter »."),
+      Step(
+        text:
+          "Une fenêtre s’ouvre pour ajouter un connecteur personnalisé. Le nom et l’adresse sont déjà remplis : touchez « Ajouter ».",
+        note: "Si Claude affiche « Continuer », touchez-le d’abord."),
       Step(text: "Touchez « Connecter ». La page de Parcourses s’ouvre."),
       Step(
         text: "Touchez « Ouvrir dans Parcourses ».",
@@ -50,32 +59,49 @@ nonisolated struct AgentGuide: Equatable, Sendable {
       approval,
       Step(
         text: "Dans une conversation avec Claude, demandez vos repas.",
-        note: "Claude peut vous demander d’accepter chaque ajout."),
+        note:
+          "Claude peut vous demander d’accepter chaque ajout. S’il ne trouve pas Parcourses : « + », « Connecteurs », puis activez Parcourses."
+      ),
+      result,
     ])
 
   private static let grok = AgentGuide(
+    intro:
+      "Sur grok.com/connectors, ajoutez un nouveau connecteur personnalisé. Collez l’adresse ci-dessous, puis connectez-vous à Parcourses et choisissez vos calendriers.",
     steps: [
-      Step(text: "Copiez l’adresse ci-dessus."),
-      Step(text: "Dans un navigateur, ouvrez grok.com/connectors."),
-      Step(text: "Choisissez « New Connector », puis « Custom »."),
-      Step(text: "Collez l’adresse et lancez la connexion."),
+      Step(text: "Touchez « Copier l’adresse »."),
+      Step(text: "Dans un navigateur, ouvrez grok.com/connectors et connectez-vous à Grok."),
+      Step(
+        text: "Ajoutez un nouveau connecteur, puis choisissez un connecteur personnalisé.",
+        note: "Si Grok s’affiche en anglais : « New Connector », puis « Custom »."),
+      Step(text: "Collez l’adresse de Parcourses et lancez la connexion."),
       approvalPage,
       approval,
       Step(text: "Dans une conversation avec Grok, demandez vos repas."),
+      result,
     ])
 
   private static let chatgpt = AgentGuide(
-    video: Video(url: "https://parcourses.hadrien.eu/aide/agents/chatgpt.mp4", seconds: 36),
+    intro:
+      "Sur chatgpt.com, avec ChatGPT Business, Enterprise ou Edu : Plugins, « + », puis « Ajouter un serveur MCP personnalisé ». Collez l’adresse ci-dessous et choisissez l’authentification OAuth.",
+    video: Video(url: "https://parcourses.hadrien.eu/aide/agents/chatgpt.mp4", seconds: 59),
     steps: [
-      Step(text: "Partagez l’adresse vers votre ordinateur."),
-      Step(text: "Sur chatgpt.com, ouvrez « Plugins », « + », puis « Add custom MCP server »."),
-      Step(text: "Nommez-le Parcourses, collez l’adresse et choisissez « OAuth »."),
-      Step(text: "Cochez « I understand and want to continue », puis « Create as a plugin »."),
-      Step(text: "Installez le plugin Parcourses et connectez-vous."),
+      Step(text: "Touchez « Partager l’adresse » et envoyez-la à votre ordinateur."),
+      Step(
+        text:
+          "Sur l’ordinateur, dans chatgpt.com, ouvrez « Plugins », puis « + » et « Ajouter un serveur MCP personnalisé »."
+      ),
+      Step(text: "Nommez-le Parcourses, collez l’adresse sous « Connexion » et choisissez l’authentification OAuth."),
+      Step(text: "Cochez « Je comprends et souhaite continuer », puis « Créer en tant que plugin »."),
+      Step(text: "Choisissez « Installer le plugin », puis « Connecter »."),
       approvalPage,
       approval,
       Step(
-        text: "Dans une conversation, tapez @, choisissez Parcourses et demandez vos repas.",
+        text: "Dans une nouvelle conversation, tapez @, choisissez Parcourses et demandez vos repas.",
         note: "ChatGPT peut vous demander de confirmer chaque ajout."),
+      result,
     ])
+
+  private static let other = AgentGuide(
+    intro: "Ajoutez cette adresse comme serveur MCP distant, avec une connexion OAuth.")
 }
