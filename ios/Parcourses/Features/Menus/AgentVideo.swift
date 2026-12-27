@@ -125,13 +125,17 @@ private struct AgentVideoPlayer: View {
       .toolbar {
         Button("Fermer") { dismiss() }.tint(.primary).accessibilityIdentifier("agentsVideoClose")
       }
+      .toolbarColorScheme(.dark, for: .navigationBar)
     }
-    .toolbarColorScheme(.dark, for: .navigationBar)
     .environment(\.colorScheme, .dark)
     .accessibilityIdentifier("agentsVideoPlayer")
     .task { await play() }
     .onDisappear { playback.player?.pause() }
-    .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification)) {
+    // Cette notification peut arriver hors du fil principal.
+    .onReceive(
+      NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification)
+        .receive(on: DispatchQueue.main)
+    ) {
       if playback.isReady, let item = playback.player?.currentItem, $0.object as? AVPlayerItem === item { onFailure() }
     }
     // Au retour, un appel ou un autre son a pu commencer. Un son déjà coupé le reste.
@@ -143,8 +147,8 @@ private struct AgentVideoPlayer: View {
   }
 
   private func play() async {
-    // Retour du plein écran du système : la lecture reprend où elle en était.
-    guard playback.player == nil else { return }
+    // Retour du plein écran du système : la lecture reprend où elle en était, ou le chargement interrompu recommence.
+    guard !playback.isReady else { return }
     guard let url else { return onFailure() }
     if await !playback.play(isMuted: mixWithOtherSounds(), asset: { AVURLAsset(url: url) }) { onFailure() }
   }
@@ -185,14 +189,16 @@ final class AgentVideoPlayback {
     let player = AVPlayer()
     player.isMuted = isMuted
     self.player = player
+    var hasLeft = false
     while true {
       let item = AVPlayerItem(asset: asset())
       NotificationCenter.default.addObserver(
         self, selector: #selector(didFinish), name: AVPlayerItem.didPlayToEndTimeNotification, object: item)
       player.replaceCurrentItem(with: item)
-      player.play()
+      // Après un passage hors de l'app, la lecture attend un nouvel appui.
+      if !hasLeft { player.play() }
+      hasLeft = false
       var count = 0
-      var hasLeft = false
       while item.status == .unknown, count < checks {
         try? await Task.sleep(for: pause)
         if Task.isCancelled { return true }

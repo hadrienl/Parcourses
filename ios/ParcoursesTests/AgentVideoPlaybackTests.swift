@@ -47,7 +47,8 @@ struct AgentVideoPlaybackTests {
 
   @Test("App quittée pendant le chargement : l'attente repart du début au retour")
   func waitingStopsWhileAway() async throws {
-    let asset = try StalledVideo().asset()
+    let stalled = StalledVideo()
+    let asset = try stalled.asset()
     let playback = AgentVideoPlayback()
     var polls = 0
     let isOpen = await playback.play(
@@ -59,6 +60,8 @@ struct AgentVideoPlaybackTests {
     #expect(!isOpen)
     // 2 relevés, 38 hors de l'app, puis de nouveau 5.
     #expect(polls == 45)
+    // Garde le chargement jusqu'ici (référence faible d'AVFoundation), et prouve qu'il attendait.
+    #expect(stalled.fail())
   }
 
   @Test("Chargement coupé hors de l'app : il recommence au retour, sans échec affiché")
@@ -78,6 +81,7 @@ struct AgentVideoPlaybackTests {
     #expect(isOpen)
     #expect(playback.isReady)
     #expect(assets.isEmpty)
+    #expect(playback.player?.rate == 0)
     playback.player?.pause()
   }
 
