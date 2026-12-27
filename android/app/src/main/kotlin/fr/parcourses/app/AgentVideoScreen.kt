@@ -67,8 +67,8 @@ internal fun AgentVideoScreen(
     video: AgentVideo,
     onClose: () -> Unit,
     onFailed: () -> Unit,
-    player: @Composable (AgentVideo, String, (Boolean) -> Unit, () -> Unit) -> Unit = { shown, description, ready, failed ->
-        SystemVideo(shown, description, ready, failed)
+    player: @Composable (AgentVideo, String, (Boolean) -> Unit, () -> Unit) -> Unit = { shown, label, ready, failed ->
+        SystemVideo(shown, label, ready, failed)
     },
 ) = KitchenTheme {
     LightSystemBarIcons()
@@ -148,8 +148,8 @@ private fun PlayerNote(
 )
 
 /**
- * Lecteur d'Android. Il ne demande jamais le son, pour ne pas couper la musique du téléphone ; sa propre musique se tait
- * quand [startsSilent].
+ * Lecteur d'Android. Il ne demande jamais le son, pour ne pas couper la musique du téléphone ; sa propre musique se
+ * tait quand [startsSilent].
  */
 @Composable
 private fun SystemVideo(
@@ -176,7 +176,7 @@ private fun SystemVideo(
         controls[0]?.hide()
         val view = views[0] ?: return@LifecycleEventEffect
         // Pas encore prête : ni lecture ni position à retenir, l'appui reste à honorer après une rotation.
-        plays = (view.isPlaying || !prepared && plays) && activity?.isChangingConfigurations == true
+        plays = (if (prepared) view.isPlaying else plays) && activity?.isChangingConfigurations == true
         if (prepared) position = view.currentPosition
         view.pause()
     }
@@ -234,8 +234,8 @@ private fun SystemVideo(
 }
 
 /**
- * Un autre son est en cours, ou le téléphone est en silencieux ou en vibreur. `isMusicActive` ne suit que la musique : une
- * alarme, dont celle d'un minuteur de recette, se cherche à part.
+ * Un autre son est en cours, ou le téléphone est en silencieux ou en vibreur. `isMusicActive` ne suit que la musique :
+ * une alarme, dont celle d'un minuteur de recette, se cherche à part.
  */
 internal val AudioManager.startsSilent: Boolean
     get() =

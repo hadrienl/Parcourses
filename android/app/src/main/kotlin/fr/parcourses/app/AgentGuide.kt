@@ -25,7 +25,10 @@ internal data class AgentStep(
     ) = listOfNotNull("Étape $number sur $count : $text", note).joinToString(" ")
 }
 
-/** Vidéo du site, avec une musique discrète et sans paroles ; rien n'est téléchargé avant l'appui. [poster] est dans l'app, donc hors ligne. */
+/**
+ * Vidéo du site, avec une musique discrète et sans paroles ; rien n'est téléchargé avant l'appui. [poster] est dans
+ * l'app, donc hors ligne.
+ */
 internal data class AgentVideo(
     val url: String,
     val seconds: Int,

@@ -441,7 +441,8 @@ internal class MenusState(
 
     /**
      * Instantané du serveur et son texte s'il diffère du cache ; [MenusPurged] si le compte [id] a été quitté
-     * entre-temps. Relu si un favori ou les droits d'un agent ont changé pendant la lecture : la réponse pourrait dater d'avant.
+     * entre-temps. Relu si un favori ou les droits d'un agent ont changé pendant la lecture : la réponse pourrait dater
+     * d'avant.
      */
     private suspend fun readSnapshot(
         remote: RemoteGateway,

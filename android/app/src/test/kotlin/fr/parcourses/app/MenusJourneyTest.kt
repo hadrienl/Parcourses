@@ -287,7 +287,7 @@ class MenusJourneyTest {
         app.server.entries = dish(nextWeek.plusDays(2))
         rule.waitUntil(10_000) { rule.onAllNodesWithTag("menusAgentCard").fetchSemanticsNodes().isEmpty() }
         awaitText("Revenir à cette semaine")
-        rule.onNodeWithTag("menusRange").assert(
+        rule.onNodeWithTag("menusWeekRange").assert(
             hasContentDescription(MenuWeek.spokenRange(nextWeek), substring = true),
         )
     }

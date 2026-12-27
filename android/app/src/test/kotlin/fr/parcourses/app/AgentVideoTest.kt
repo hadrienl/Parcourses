@@ -52,7 +52,9 @@ class AgentVideoTest {
     @Test
     fun claudeOffersItsVideoAndEveryStep() {
         page(AgentClient.Claude)
-        val seconds = AgentClient.Claude.guide.video!!.seconds
+        val seconds =
+            AgentClient.Claude.guide.video!!
+                .seconds
         rule
             .onNodeWithTag(TAG_AGENTS_VIDEO)
             .assertContentDescriptionEquals(
@@ -172,6 +174,10 @@ class AgentVideoTest {
         rule.mainClock.advanceTimeBy(VIDEO_WAIT_MS * 2)
         assertEquals(0, failures)
         rule.runOnIdle { ready(false) }
+        // L'horloge est arrêtée : laisse l'état changé atteindre la composition avant de compter.
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
         rule.mainClock.advanceTimeBy(VIDEO_WAIT_MS + 1_000)
         assertEquals(1, failures)
     }
@@ -184,7 +190,12 @@ class AgentVideoTest {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
-                AgentVideoScreen(AgentClient.Claude, AgentClient.Claude.guide.video!!, {}, { failures++ }) { _, _, _, _ -> }
+                AgentVideoScreen(
+                    AgentClient.Claude,
+                    AgentClient.Claude.guide.video!!,
+                    {},
+                    { failures++ },
+                ) { _, _, _, _ -> }
             }
         }
         rule.mainClock.advanceTimeBy(VIDEO_WAIT_MS - 1_000)
