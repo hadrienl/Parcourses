@@ -22,6 +22,12 @@ internal fun AppNavigation.showLists() {
     lists.popToRoot()
 }
 
+/** « Voir mes menus », une fois un agent connecté (#385) : la semaine de [today], rien par-dessus. */
+internal fun AppNavigation.showMenus(today: LocalDate) {
+    overlay.clear()
+    openWeek(today)
+}
+
 /**
  * Pose [route] par-dessus les onglets, une seule fois même sur un double appui. « Se connecter » déjà ouvert est
  * remplacé sur place par sa nouvelle raison : même écran, l'adresse et l'étape du code restent.

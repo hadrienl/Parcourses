@@ -9,6 +9,8 @@ import fr.parcourses.core.data.moderation.ContentReportErrorKind
 import fr.parcourses.core.data.moderation.ModerationFailure
 import fr.parcourses.core.data.moderation.ModerationOutcome
 import fr.parcourses.core.data.moderation.ModerationService
+import fr.parcourses.core.model.MenuAgent
+import fr.parcourses.core.model.MenuAgentCalendar
 import fr.parcourses.core.model.MenuBatch
 import fr.parcourses.core.model.MenuCalendar
 import fr.parcourses.core.model.MenuEntry
@@ -37,10 +39,12 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -129,7 +133,18 @@ internal fun JsonObject.toMenuSnapshot() =
             },
         // Un cache antérieur à #235 n'en a pas : la liste est vide.
         favorites = rows("favorites").mapNotNull { it.toMenuFavorite() },
+        agents = menuAgents(),
     )
+
+/** Mes agents connectés (#385) ; `null` sans ce champ : inconnus, et non « aucun ». */
+private fun JsonObject.menuAgents(): List<MenuAgent>? =
+    (get("agents") as? JsonArray)?.mapNotNull { it as? JsonObject }?.map { agent ->
+        MenuAgent(
+            clientId = agent.text("client_id"),
+            name = agent.text("name"),
+            calendars = agent.rows("calendars").map { MenuAgentCalendar(it.text("id"), it.flag("writable")) },
+        )
+    }
 
 /** Plats que l'accueil peut montrer : à une semaine près. Leurs photos sont préparées hors du fil principal. */
 private fun JsonObject.nearEntries(): List<MenuEntry> {
@@ -269,6 +284,10 @@ internal class MenusState(
     /** Minuteurs arrêtés par une modification du calendrier (#229), affichés jusqu'à leur lecture. */
     var stoppedTimers by mutableStateOf(emptyList<RecipeStoppedTimer>())
 
+    /** Calendrier où le droit d'écrire n'a pas pu être donné à l'agent (#385) ; dit sur la carte. */
+    var writingFailedFor by mutableStateOf<String?>(null)
+        private set
+
     /** Photos de l'instantané affiché décodées : sinon l'accueil montre l'illustration d'attente. */
     var photosReady by mutableStateOf(false)
         private set
@@ -350,6 +369,7 @@ internal class MenusState(
         completing = null
         dialog = null
         error = null
+        writingFailedFor = null
     }
 
     /** Calendrier choisi dans le menu de l'écran. */
@@ -956,6 +976,79 @@ internal class MenusState(
         action("agent_revoke", buildJsonObject { put("client_id", clientId) }) ?: return false
         grants = grants.filter { it.text("client_id") != clientId }
         return true
+    }
+
+    /**
+     * Donne à l'agent [clientId] le droit d'écrire dans [calendar] (#385). `agent_grant` remplace tous ses droits : ils
+     * sont relus juste avant, et renvoyés avec ce seul changement. Réponse perdue : l'instantané relu dit ce qu'il en est.
+     */
+    suspend fun allowWriting(
+        clientId: String,
+        calendar: String,
+    ) {
+        val server = gateway ?: return
+        if (busy) return
+        busy = true
+        writingFailedFor = null
+        try {
+            // Mené au bout même si l'écran se ferme : l'agent ne doit pas rester sans que la carte le dise.
+            withContext(NonCancellable) {
+                val marker = purgeMarker()
+                val given =
+                    try {
+                        sendWriting(server, clientId, calendar, marker)
+                        true
+                    } catch (_: Exception) {
+                        false
+                    }
+                if (wasPurged(marker)) return@withContext
+                reload()
+                val agent = menus.agents?.find { it.clientId == clientId }
+                if (!given && agent?.canWrite(calendar) != true) writingFailedFor = calendar
+            }
+        } finally {
+            busy = false
+        }
+    }
+
+    private suspend fun sendWriting(
+        server: RemoteGateway,
+        clientId: String,
+        calendar: String,
+        marker: String,
+    ) {
+        val rights =
+            server
+                .menusRequest("agent_grants", buildJsonObject {})
+                .rows("grants")
+                .filter { it.text("client_id") == clientId }
+                .associate { it.text("calendar_id") to it.flag("writable") }
+        // Révoqué entre-temps : ne pas lui rendre l'accès.
+        check(rights.isNotEmpty()) { "agent révoqué" }
+        val roles =
+            server.menusRequest("calendars_list", buildJsonObject {}).rows("calendars").associate {
+                it.text("id") to (it.text("role") in listOf("owner", "editor"))
+            }
+        // Compte quitté pendant la lecture : ces droits ne sont pas ceux du suivant.
+        ensureNotPurged(marker)
+        // Calendrier quitté, ou rôle réduit à la lecture depuis : le serveur refuserait toute la demande.
+        val kept = rights.filterKeys { it in roles }.mapValues { (id, writable) -> writable && roles[id] == true }
+        server.menusRequest(
+            "agent_grant",
+            buildJsonObject {
+                // Toujours neuf : rejouée, une demande ancienne n'écrirait rien.
+                put("request_id", UUID.randomUUID().toString())
+                put("client_id", clientId)
+                putJsonArray("calendars") {
+                    (kept + (calendar to true)).forEach { (id, writable) ->
+                        addJsonObject {
+                            put("id", id)
+                            put("writable", writable)
+                        }
+                    }
+                }
+            },
+        )
     }
 
     suspend fun openList(

@@ -55,6 +55,7 @@ import fr.parcourses.core.model.MenuCalendar
 import fr.parcourses.core.model.MenuEntry
 import fr.parcourses.core.model.MenuInvitation
 import fr.parcourses.core.model.MenuSnapshot
+import fr.parcourses.core.model.MenusAgentCard
 import java.time.LocalDate
 
 /** Ce que montrent l'écran Menus et la vue jour. */
@@ -86,6 +87,8 @@ data class MenusUi(
     val outcome: ModerationOutcome? = null,
     /** Invitation, calendrier ou membre dont le signalement ou le blocage est en cours. */
     val moderating: String? = null,
+    /** Le droit d'écrire n'a pas pu être donné à l'agent (#385), pour le calendrier choisi. */
+    val writingFailed: Boolean = false,
 ) {
     val calendar: MenuCalendar? get() = snapshot.calendars.find { it.id == calendarId }
 }
@@ -109,6 +112,8 @@ class MenusActions(
     val onOutcomeShown: () -> Unit = {},
     /** « Actions du calendrier » s'ouvre. */
     val onOpenActions: () -> Unit = {},
+    /** Droit d'écrire donné à un agent (`clientId`) dans un calendrier (#385), une fois confirmé. */
+    val onAllowWriting: (String, String) -> Unit = { _, _ -> },
 )
 
 /**
@@ -227,6 +232,9 @@ private fun LazyListScope.week(
     val past = if (days.any { it.isToday }) days.filter { it.isPast } else emptyList()
     item(key = "title") { WeekTitle(menus, actions.onCalendar) }
     item(key = "navigation") { WeekNavigation(menus.week, menus.today, actions.onWeek) }
+    if (MenusAgentCard.of(menus.snapshot, menus.calendarId) != MenusAgentCard.None) {
+        item(key = "agentCard") { MenusAgentCardView(menus, actions) }
+    }
     if (past.isNotEmpty()) item(key = "past") { PastToggle(past, showsPast, onTogglePast) }
     val shown = if (showsPast) days else days - past.toSet()
     shown.forEach { day ->

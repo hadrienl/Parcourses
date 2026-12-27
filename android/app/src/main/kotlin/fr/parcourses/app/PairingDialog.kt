@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.parcourses.core.designsystem.MarketModal
+import fr.parcourses.feature.lists.AgentRequest
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -66,7 +67,11 @@ internal fun PairingDialog(
                 }
             },
             confirmButton = {
-                if (ready) {
+                if (state.canAsk) {
+                    TextButton(onClick = actions.showMenus, modifier = Modifier.testTag("pairingShowMenus")) {
+                        Text("Voir mes menus")
+                    }
+                } else if (ready) {
                     TextButton(
                         onClick = { scope.launch { state.decide(approve = true) } },
                         enabled = !state.busy && state.confirmed && state.rights.isNotEmpty(),
@@ -85,12 +90,18 @@ internal fun PairingDialog(
                             modifier = Modifier.testTag("pairingDeny"),
                         ) { Text("Refuser") }
                     }
+                } else if (state.canAsk) {
+                    { TextButton(onClick = close) { Text("Fermer") } }
                 } else {
                     null
                 },
         )
     }
 }
+
+/** Agent connecté et autorisé à écrire : la demande à lui faire (#385). */
+private val PairingState.canAsk
+    get() = phase == PairingPhase.Approved && delivery == PairingDelivery.Delivered && grantsWriting == true
 
 @Composable
 private fun PairingContent(
@@ -117,6 +128,12 @@ private fun PairingContent(
 
         PairingPhase.Approved -> {
             Result(state.approvedText)
+            if (state.canAsk) {
+                Text("Demandez-lui maintenant :")
+                AgentRequest(Modifier.testTag("pairingCopyRequest"))
+            } else if (state.delivery == PairingDelivery.Delivered && state.grantsWriting == false) {
+                Text("${state.clientName} peut lire vos menus, sans les modifier.")
+            }
         }
 
         PairingPhase.Denied -> {
@@ -155,9 +172,12 @@ private fun PairingRequest(
             if (checked) state.rights[calendar.id] = false else state.rights.remove(calendar.id)
         }
         if (calendar.id in state.rights && calendar.canWrite) {
-            CheckLine("Autoriser l’écriture", state.rights[calendar.id] == true, "pairingWrite") {
-                state.rights[calendar.id] = it
-            }
+            CheckLine(
+                "Autoriser l’écriture",
+                state.rights[calendar.id] == true,
+                "pairingWrite",
+                note = "Nécessaire pour que l’agent ajoute des plats.",
+            ) { state.rights[calendar.id] = it }
         }
     }
     AgentFavoritesNote()
@@ -170,6 +190,7 @@ private fun CheckLine(
     label: String,
     checked: Boolean,
     tag: String,
+    note: String? = null,
     change: (Boolean) -> Unit,
 ) {
     Row(
@@ -181,7 +202,10 @@ private fun CheckLine(
         Alignment.CenterVertically,
     ) {
         Checkbox(checked = checked, onCheckedChange = null)
-        Text(label)
+        Column {
+            Text(label)
+            note?.let { AgentNote(it) }
+        }
     }
 }
 

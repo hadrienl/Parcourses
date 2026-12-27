@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import fr.parcourses.core.data.moderation.ModerationService
 import fr.parcourses.core.designsystem.DishPhotos
+import fr.parcourses.core.model.MenusAgentCard
 import fr.parcourses.core.network.RemoteGateway
 import fr.parcourses.feature.lists.MenuDayView
 import fr.parcourses.feature.lists.MenuWeek
@@ -54,6 +55,7 @@ internal fun MenusRoute(
     // Semaine affichée : gardée sous la vue jour et à la rotation.
     var shown by rememberSaveable { mutableStateOf(week) }
     val start = MenuWeek.start(of = MenuWeek.date(shown) ?: today)
+    ShowFirstDish(state, start, today) { shown = it.toString() }
     val answer = { kind: String, id: String ->
         scope.launch { state.action(kind, buildJsonObject { put("id", id) }) }
         Unit
@@ -83,10 +85,39 @@ internal fun MenusRoute(
             // Prénom du propriétaire pas lu à l'ouverture de l'écran : nouvel essai avant « Bloquer {prénom} ».
             onOpenActions = { if (!signedOut) scope.launch { state.loadOwnerName() } },
             onOutcomeShown = { state.moderationOutcome = null },
+            onAllowWriting = { agent, calendar -> scope.launch { state.allowWriting(agent, calendar) } },
         ),
         chrome,
     )
     MenuDialogs(state, start, openList = navigation.onGeneratedList)
+}
+
+/**
+ * Premiers plats d'un calendrier vide (#385) : si la semaine en cours, affichée, n'en a aucun, l'écran passe à la leur.
+ * Seulement après une carte d'aide : un calendrier déjà rempli ne change jamais de semaine tout seul.
+ */
+@Composable
+private fun ShowFirstDish(
+    state: MenusState,
+    shown: LocalDate,
+    today: LocalDate,
+    onWeek: (LocalDate) -> Unit,
+) {
+    // Gardé sous la page « Connexion agents » et à la rotation : le plat peut arriver pendant ce temps.
+    var helped by rememberSaveable { mutableStateOf<String?>(null) }
+    val calendar = state.selectedId
+    val menus = state.menus
+    LaunchedEffect(menus, calendar) {
+        if (MenusAgentCard.of(menus, calendar) != MenusAgentCard.None) {
+            helped = calendar
+        } else if (helped != calendar) {
+            helped = null
+        } else if (menus.entries.any { it.calendarId == calendar }) {
+            helped = null
+            if (shown != MenuWeek.start(of = today)) return@LaunchedEffect
+            MenusAgentCard.firstDishDay(menus.entries, calendar, shown, today)?.let { onWeek(MenuWeek.start(of = it)) }
+        }
+    }
 }
 
 /** Vue d'un jour des menus, posée sur sa semaine. */
@@ -133,6 +164,7 @@ private fun MenusState.ui(
     ownerName = ownerName,
     outcome = moderationOutcome,
     moderating = moderating,
+    writingFailed = writingFailedFor != null && writingFailedFor == selectedId,
 )
 
 /**
