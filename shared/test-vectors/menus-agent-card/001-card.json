@@ -1,0 +1,648 @@
+{
+  "id": "001-card",
+  "function": "card",
+  "description": "Carte affichée dans Menus : état, textes et bouton, ou null.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "aucun agent",
+      "input": {
+        "agents": [],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "connect",
+        "title": "Vos menus, préparés par votre agent IA",
+        "text": "Demandez vos repas à Claude, Grok ou ChatGPT. L’agent choisit les recettes et les pose ici, jour par jour.",
+        "button": "Connecter un agent",
+        "grantClientId": null
+      }
+    },
+    {
+      "name": "état inconnu : champ absent",
+      "input": {
+        "agents": null,
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": null
+    },
+    {
+      "name": "aucun calendrier choisi",
+      "input": {
+        "agents": [],
+        "calendar": null,
+        "entries": []
+      },
+      "expected": null
+    },
+    {
+      "name": "un plat dans ce calendrier, à n’importe quelle date",
+      "input": {
+        "agents": [],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": [
+          "00000000-0385-4000-8000-00000000000a"
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "un plat dans un autre calendrier",
+      "input": {
+        "agents": [],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": [
+          "00000000-0385-4000-8000-00000000000b"
+        ]
+      },
+      "expected": {
+        "state": "connect",
+        "title": "Vos menus, préparés par votre agent IA",
+        "text": "Demandez vos repas à Claude, Grok ou ChatGPT. L’agent choisit les recettes et les pose ici, jour par jour.",
+        "button": "Connecter un agent",
+        "grantClientId": null
+      }
+    },
+    {
+      "name": "calendrier partagé, éditeur",
+      "input": {
+        "agents": [],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "editor"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "connect",
+        "title": "Vos menus, préparés par votre agent IA",
+        "text": "Demandez vos repas à Claude, Grok ou ChatGPT. L’agent choisit les recettes et les pose ici, jour par jour.",
+        "button": "Connecter un agent",
+        "grantClientId": null
+      }
+    },
+    {
+      "name": "calendrier partagé, lecteur",
+      "input": {
+        "agents": [],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "viewer"
+        },
+        "entries": []
+      },
+      "expected": null
+    },
+    {
+      "name": "un agent peut écrire",
+      "input": {
+        "agents": [
+          {
+            "client_id": "c1",
+            "name": "Claude",
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": true
+              }
+            ]
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "ask",
+        "title": "Claude peut remplir ce calendrier",
+        "text": "Demandez-lui vos repas, ils arriveront ici.",
+        "button": "Copier la demande",
+        "grantClientId": null
+      }
+    },
+    {
+      "name": "un agent peut écrire, un autre lit",
+      "input": {
+        "agents": [
+          {
+            "client_id": "c1",
+            "name": "Claude",
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": true
+              }
+            ]
+          },
+          {
+            "client_id": "c2",
+            "name": "Grok",
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": false
+              }
+            ]
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "ask",
+        "title": "Claude peut remplir ce calendrier",
+        "text": "Demandez-lui vos repas, ils arriveront ici.",
+        "button": "Copier la demande",
+        "grantClientId": null
+      }
+    },
+    {
+      "name": "deux agents peuvent écrire",
+      "input": {
+        "agents": [
+          {
+            "client_id": "c1",
+            "name": "Claude",
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": true
+              }
+            ]
+          },
+          {
+            "client_id": "c2",
+            "name": "Grok",
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": true
+              }
+            ]
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "ask",
+        "title": "Vos agents peuvent remplir ce calendrier",
+        "text": "Demandez vos repas à l’un d’eux, ils arriveront ici.",
+        "button": "Copier la demande",
+        "grantClientId": null
+      }
+    },
+    {
+      "name": "jeton avec l’écriture",
+      "input": {
+        "agents": [
+          {
+            "client_id": "pat:c1",
+            "name": "Maison",
+            "kind": "token",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": true
+              }
+            ]
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "ask",
+        "title": "Maison peut remplir ce calendrier",
+        "text": "Demandez-lui vos repas, ils arriveront ici.",
+        "button": "Copier la demande",
+        "grantClientId": null
+      }
+    },
+    {
+      "name": "agent sans nom",
+      "input": {
+        "agents": [
+          {
+            "client_id": "c1",
+            "name": null,
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": true
+              }
+            ]
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "ask",
+        "title": "Votre agent peut remplir ce calendrier",
+        "text": "Demandez-lui vos repas, ils arriveront ici.",
+        "button": "Copier la demande",
+        "grantClientId": null
+      }
+    },
+    {
+      "name": "nom vide",
+      "input": {
+        "agents": [
+          {
+            "client_id": "c1",
+            "name": "  ",
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": false
+              }
+            ]
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "readOnly",
+        "title": "Votre agent ne peut pas encore ajouter de plats",
+        "text": "Il lit ce calendrier, sans pouvoir le modifier. Vous pouvez lui en donner le droit ici.",
+        "button": "Autoriser l’écriture",
+        "grantClientId": "c1"
+      }
+    },
+    {
+      "name": "lecture seule",
+      "input": {
+        "agents": [
+          {
+            "client_id": "c1",
+            "name": "Claude",
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": false
+              }
+            ]
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "readOnly",
+        "title": "Claude ne peut pas encore ajouter de plats",
+        "text": "Il lit ce calendrier, sans pouvoir le modifier. Vous pouvez lui en donner le droit ici.",
+        "button": "Autoriser l’écriture",
+        "grantClientId": "c1"
+      }
+    },
+    {
+      "name": "écriture ailleurs, lecture ici",
+      "input": {
+        "agents": [
+          {
+            "client_id": "c1",
+            "name": "Claude",
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": false
+              },
+              {
+                "id": "00000000-0385-4000-8000-00000000000b",
+                "writable": true
+              }
+            ]
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "readOnly",
+        "title": "Claude ne peut pas encore ajouter de plats",
+        "text": "Il lit ce calendrier, sans pouvoir le modifier. Vous pouvez lui en donner le droit ici.",
+        "button": "Autoriser l’écriture",
+        "grantClientId": "c1"
+      }
+    },
+    {
+      "name": "sans accès à ce calendrier",
+      "input": {
+        "agents": [
+          {
+            "client_id": "c1",
+            "name": "Claude",
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000b",
+                "writable": true
+              }
+            ]
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "readOnly",
+        "title": "Claude ne peut pas encore ajouter de plats",
+        "text": "Il n’a pas accès à ce calendrier. Vous pouvez le lui donner ici.",
+        "button": "Autoriser l’écriture",
+        "grantClientId": "c1"
+      }
+    },
+    {
+      "name": "jeton en lecture seule",
+      "input": {
+        "agents": [
+          {
+            "client_id": "pat:c1",
+            "name": "Maison",
+            "kind": "token",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": false
+              }
+            ]
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "readOnly",
+        "title": "Maison ne peut pas encore ajouter de plats",
+        "text": "Les droits d’un jeton ne changent pas. Créez-en un autre, avec l’écriture.",
+        "button": "Voir mes agents",
+        "grantClientId": null
+      }
+    },
+    {
+      "name": "jeton sans calendrier",
+      "input": {
+        "agents": [
+          {
+            "client_id": "pat:c1",
+            "name": "Maison",
+            "kind": "token",
+            "calendars": []
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "readOnly",
+        "title": "Maison ne peut pas encore ajouter de plats",
+        "text": "Les droits d’un jeton ne changent pas. Créez-en un autre, avec l’écriture.",
+        "button": "Voir mes agents",
+        "grantClientId": null
+      }
+    },
+    {
+      "name": "plusieurs agents en lecture seule",
+      "input": {
+        "agents": [
+          {
+            "client_id": "c1",
+            "name": "Claude",
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": false
+              }
+            ]
+          },
+          {
+            "client_id": "c2",
+            "name": "Grok",
+            "kind": "oauth",
+            "calendars": []
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "readOnly",
+        "title": "Vos agents ne peuvent pas encore ajouter de plats",
+        "text": "Donnez l’écriture à l’un de vos agents en le connectant de nouveau.",
+        "button": "Voir mes agents",
+        "grantClientId": null
+      }
+    },
+    {
+      "name": "agent en lecture seule mais plat présent",
+      "input": {
+        "agents": [
+          {
+            "client_id": "c1",
+            "name": "Claude",
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": false
+              }
+            ]
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": [
+          "00000000-0385-4000-8000-00000000000b",
+          "00000000-0385-4000-8000-00000000000a"
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "le nom est celui de l’agent qui écrit, pas du premier",
+      "input": {
+        "agents": [
+          {
+            "client_id": "c1",
+            "name": "Grok",
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": false
+              }
+            ]
+          },
+          {
+            "client_id": "c2",
+            "name": "Claude",
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": true
+              }
+            ]
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "ask",
+        "title": "Claude peut remplir ce calendrier",
+        "text": "Demandez-lui vos repas, ils arriveront ici.",
+        "button": "Copier la demande",
+        "grantClientId": null
+      }
+    },
+    {
+      "name": "plusieurs jetons en lecture seule",
+      "input": {
+        "agents": [
+          {
+            "client_id": "pat:1",
+            "name": "Maison",
+            "kind": "token",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": false
+              }
+            ]
+          },
+          {
+            "client_id": "pat:2",
+            "name": "Bureau",
+            "kind": "token",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": false
+              }
+            ]
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "readOnly",
+        "title": "Vos agents ne peuvent pas encore ajouter de plats",
+        "text": "Les droits d’un jeton ne changent pas. Créez-en un autre, avec l’écriture.",
+        "button": "Voir mes agents",
+        "grantClientId": null
+      }
+    },
+    {
+      "name": "un jeton et un client en lecture seule",
+      "input": {
+        "agents": [
+          {
+            "client_id": "c1",
+            "name": "Claude",
+            "kind": "oauth",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": false
+              }
+            ]
+          },
+          {
+            "client_id": "pat:2",
+            "name": "Bureau",
+            "kind": "token",
+            "calendars": [
+              {
+                "id": "00000000-0385-4000-8000-00000000000a",
+                "writable": false
+              }
+            ]
+          }
+        ],
+        "calendar": {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "role": "owner"
+        },
+        "entries": []
+      },
+      "expected": {
+        "state": "readOnly",
+        "title": "Vos agents ne peuvent pas encore ajouter de plats",
+        "text": "Donnez l’écriture à l’un de vos agents en le connectant de nouveau.",
+        "button": "Voir mes agents",
+        "grantClientId": null
+      }
+    }
+  ]
+}

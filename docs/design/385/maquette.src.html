@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#385 · Connecter un agent depuis les menus vides</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eee7dd;color:#2a1f17;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header,section{max-width:1680px;margin:0 auto;padding:0 32px}header{padding-top:40px}section{padding-top:52px}
+h1,h2,.rd{font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,Roboto,sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+h1{font-size:clamp(28px,4vw,42px);margin:0 0 12px}h2{font-size:26px;margin:0 0 6px}
+header p,section>p{max-width:76ch;margin:0 0 12px}.lead{color:#5d4c3f}
+.controls{display:flex;flex-wrap:wrap;gap:10px 24px;margin-top:20px}.controls div{display:flex;flex-wrap:wrap;gap:8px}
+.controls button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:22px;border:1px solid #8f7b69;background:#fffdf8;color:#2a1f17;cursor:pointer}
+.controls button[aria-pressed=true]{background:#2a1f17;color:#fffdf8}
+:focus-visible{outline:3px solid #b93a12;outline-offset:3px}
+.phones{display:flex;flex-wrap:wrap;gap:36px 28px;align-items:flex-start;margin-top:20px}
+figure{margin:0;width:375px;max-width:100%}
+figcaption{margin:0 4px 10px;font-size:14px;line-height:1.4;color:#5d4c3f;min-height:60px}figcaption b{display:block;color:#2a1f17;font-size:15px}
+.ph{--ink:#2a1f17;--muted:#6b5849;--outline:#8f7b69;--herbc:#dcebd3;--onherbc:#1e4a27;--red:#d70015;
+ position:relative;background:var(--canvas);color:var(--ink);border:1px solid var(--outline);border-radius:38px;min-height:760px;display:flex;flex-direction:column;overflow:hidden;overflow-wrap:break-word}
+.dark .ph{--ink:#f7ede2;--muted:#c9b7a6;--outline:#9c8a7a;--herbc:#1f3b27;--onherbc:#c5eccb;--red:#ff6961}
+.ios{font:17px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+.android{font:16px/1.4 Roboto,"Noto Sans",system-ui,sans-serif;border-radius:28px}
+.xl .ios{font-size:31px}.xl .android{font-size:29px}
+.st{display:flex;justify-content:space-between;padding:14px 28px 4px;font-size:15px;font-weight:600}
+.nav{display:flex;align-items:center;gap:6px;min-height:52px;padding:4px 12px;font-weight:650}
+.ios .nav{font-size:17px}.nav .t{flex:1}.ios .nav .t{text-align:center}.nav .sq{flex:none;width:44px;height:44px;display:grid;place-items:center}
+.android .nav{font-size:20px;min-height:64px}
+svg.i{width:24px;height:24px;flex:none}
+.body{padding:8px 16px 24px;flex:1;display:flex;flex-direction:column;gap:16px}
+.cal{color:var(--muted);font-weight:600;display:flex;gap:6px;align-items:center;min-height:44px}
+.big{font-size:1.75em}.wk{display:flex;align-items:center;justify-content:space-between;font-weight:600;text-align:center;gap:8px}
+.wk span.o{width:44px;height:44px;border-radius:50%;background:var(--card);border:1px solid var(--outline);display:grid;place-items:center;flex:none}
+.empty{background:var(--card);border-radius:20px;padding:20px 18px 18px;display:grid;gap:14px;text-align:center}
+.empty .il{background:var(--band);border-radius:14px;padding:12px;display:grid}.empty .il.no{background:none}.empty img{width:160px;max-width:70%;margin:0 auto}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:left}.three div{background:var(--card);border-radius:14px;padding:12px}.three b{display:block;color:var(--accent)}.xl .three{grid-template-columns:1fr}.empty h3{margin:0;font-size:1.42em}.empty p{margin:0;color:var(--muted);font-size:.94em}
+.btn{font:inherit;border:0;display:flex;align-items:center;justify-content:center;gap:10px;text-align:center;min-height:50px;padding:9px 18px;border-radius:28px;background:var(--accent);color:var(--onAccent);font-weight:700;width:100%}
+.btn.ton{background:var(--accentContainer);color:var(--onAccentContainer)}
+.day{display:flex;justify-content:space-between;align-items:center;font-weight:700;min-height:44px;margin-bottom:4px}.day small{color:var(--accent);font-size:.75em;letter-spacing:.03em}
+.free{border:2px dashed var(--outline);border-radius:20px;padding:12px 16px;font-weight:600}.free small{display:block;font-weight:400}
+small{color:var(--muted);font-size:.86em;line-height:1.35}
+.hd{margin:0 12px 7px;color:var(--muted);font-size:.84em;font-weight:650}.android .hd{text-transform:uppercase;letter-spacing:.06em;font-size:.76em}.ft{margin:7px 12px 0;color:var(--muted);font-size:.82em;line-height:1.38}
+.c{background:var(--card);border-radius:20px;overflow:hidden}
+.r{display:flex;align-items:center;gap:12px;min-height:54px;padding:10px 16px}.r+.r,.p+.r{border-top:1px solid var(--divider)}.r .t{flex:1;min-width:0}.r small{display:block}
+.p{padding:13px 16px}.a{color:var(--accent);font-weight:600}
+.vid{font:inherit;color:inherit;text-align:left;border:0;width:100%;background:var(--card);border-radius:20px;padding:12px;display:flex;gap:14px;align-items:center;cursor:pointer}
+.vid .th{position:relative;width:84px;height:105px;border-radius:14px;overflow:hidden;flex:none;background:#fbf3e6}.vid .th img{width:100%;height:100%;object-fit:cover}
+.vid .th i{position:absolute;inset:0;margin:auto;width:42px;height:42px;border-radius:50%;background:#2a1f17e6;color:#fff;display:grid;place-items:center}.vid b,.vid small{display:block}
+.xl .vid,.xl .r.w{flex-wrap:wrap}.xl .vid>span:last-child{flex:1 1 100%}
+ol.steps{list-style:none;margin:0;padding:4px 16px;counter-reset:s}ol.steps li{counter-increment:s;display:flex;gap:12px;padding:12px 0}ol.steps li+li{border-top:1px solid var(--divider)}
+ol.steps li:before{content:counter(s);flex:none;width:1.75em;height:1.75em;border-radius:50%;display:grid;place-items:center;background:var(--accentContainer);color:var(--onAccentContainer);font-weight:800;font-size:.9em}
+ol.steps li>div{min-width:0;overflow-wrap:anywhere}ol.steps li.key small{display:block;margin-top:4px}
+.mono{font-family:ui-monospace,"SF Mono","Roboto Mono",monospace;font-size:.86em;word-break:break-all}
+.ask{background:var(--band);border-radius:18px;padding:14px 16px;text-align:left;font-weight:600}
+.ok{width:60px;height:60px;border-radius:50%;background:var(--herbc);color:var(--onherbc);display:grid;place-items:center;margin:8px auto 0}.ok svg{width:32px;height:32px}
+.sw{width:52px;height:31px;border-radius:16px;background:var(--accent);position:relative;flex:none}.sw:after{content:"";position:absolute;width:27px;height:27px;border-radius:50%;background:var(--onAccent);top:2px;right:2px}
+.cb{width:24px;height:24px;border-radius:5px;background:var(--accent);color:var(--onAccent);display:grid;place-items:center;flex:none}.cb svg{width:18px;height:18px}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);margin:0 14px 16px;padding:8px 4px;border-radius:32px;background:var(--card);border:1px solid var(--divider);font-size:10px;font-weight:600;text-align:center}
+.tabs span{display:grid;justify-items:center;gap:2px}.tabs .on{color:var(--accent)}
+.android .tabs{margin:0;border-radius:0;border-width:1px 0 0;grid-template-columns:repeat(4,1fr);font-size:12px;padding:10px 4px 14px}
+.player{background:#140e0a;color:#fff}.player video{display:block;width:100%;aspect-ratio:4/5;background:#fbf3e6}
+.player .nav{color:#fff}.player .p{color:#eadfcf}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;max-width:1150px;margin-top:14px;font-size:15px}th,td{text-align:left;vertical-align:top;padding:10px 16px 10px 0;border-bottom:1px solid #cdbfae}
+footer{height:70px}
+@media(max-width:600px){header,section{padding-left:12px;padding-right:12px}figure{width:100%;max-width:390px;margin:auto}figcaption{min-height:0}}
+</style></head><body>
+<header><h1>Un calendrier vide, un agent pour le remplir</h1>
+<p>Maquette du ticket #385. Quatre moments : les menus vides, la page des agents, le pas à pas et la vidéo, le retour une fois connecté.</p>
+<p class="lead">Écrans déroulés en entier, contenus fictifs. La vidéo de Claude se lit vraiment ; les autres commandes des téléphones sont inactives.</p>
+<div class="controls"><div role="group" aria-label="Apparence"><button data-k="mode" data-v="">Clair</button><button data-k="mode" data-v="dark">Sombre</button></div>
+<div role="group" aria-label="Téléphone"><button data-k="os" data-v="ios">iPhone</button><button data-k="os" data-v="android">Android</button></div>
+<div role="group" aria-label="Couleurs"><button data-k="th" data-v="base">Marché</button><button data-k="th" data-v="dec">Décembre</button><button data-k="th" data-v="jul">Juillet</button></div>
+<div role="group" aria-label="Texte"><button data-k="size" data-v="">Texte normal</button><button data-k="size" data-v="xl">Grand texte</button></div></div></header>
+<main id="m"></main><footer></footer>
+<script>
+const IMG={light:"@@LIGHT@@",dark:"@@DARK@@",poster:"@@POSTER@@",video:"@@VIDEO@@"};
+const TH={base:[["#fbf3e6","#fffdf8","#f6e6d0","#eadfcf","#b93a12","#fff","#fbdccb","#6e1f05"],["#1b1512","#271f1a","#2c231d","#3a2f28","#ff9468","#3a1203","#5a2814","#ffdccb"]],
+dec:[["#EAF6EF","#F9FDFB","#DBEDE2","#D5E4DB","#900E32","#FFFFFF","#FED8DA","#711128"],["#101814","#1A231E","#1D2722","#2A362F","#EC9DA3","#361116","#5F252D","#FFDADC"]],
+jul:[["#FCF2DA","#FFFCF5","#F6E7C2","#EBDFC0","#4B54BF","#FFFFFF","#DAE1FF","#2B2F7F"],["#1A160B","#252013","#292417","#393222","#A0AEF3","#171C3B","#2E3566","#DDE3FE"]]};
+const NM=["canvas","card","band","divider","accent","onAccent","accentContainer","onAccentContainer"];
+const I={chev:'<path d="M8.5 4.5l7.5 7.5-7.5 7.5"/>',back:'<path d="M15.5 4.5L8 12l7.5 7.5"/>',arrow:'<path d="M20 12H4.5M11 5l-7 7 7 7"/>',down:'<path d="M5 9l7 7 7-7"/>',play:'<path d="M8 5v14l11-7z" fill="currentColor"/>',check:'<path d="M5 12.5l4.5 4.5L19 7"/>',more:'<path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="3"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',cart:'<path d="M3 4h2.5l2.4 11h10l2-8H7M9.5 19.5h.1M16.5 19.5h.1"/>',
+home:'<path d="M4 11l8-7 8 7v9h-5.5v-5.5h-5V20H4z"/>',cal:'<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10.2h16M8.5 3.2v4M15.5 3.2v4"/>',book:'<path d="M12 6.4C10 4.9 7 4.6 4 5v13.6c3-.4 6-.1 8 1.4 2-1.5 5-1.8 8-1.4V5c-3-.4-6-.1-8 1.4zM12 6.4V20"/>',list:'<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.1M4.5 12h.1M4.5 17.5h.1"/>',person:'<circle cx="12" cy="8" r="4"/><path d="M4 20.5c1-4.5 4-6 8-6s7 1.500 8 6"/>'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+const S={mode:"",os:"ios",th:"base",size:""};
+location.hash.slice(1).split("&").forEach(p=>{const[k,v]=p.split("=");if(k in S)S[k]=v});
+const REQ="« Prépare cinq dîners à partir de demain et ajoute-les à mon calendrier Parcourses. »";
+const chev=ic("chev"),nl=(t,s)=>`<div class="r"><div class="t">${t}${s?`<small>${s}</small>`:""}</div>${chev}</div>`,act=t=>`<div class="r a">${t}</div>`;
+const g=(x,o={})=>`<div>${o.h?`<div class="hd">${o.h}</div>`:""}<div class="c">${x}</div>${o.f?`<div class="ft">${o.f}</div>`:""}</div>`;
+const tabs=on=>{const t=[["home","Aujourd’hui"],["cal","Menus"],["book","Recettes"],["list","Listes"]];if(S.os=="ios")t.push(["person","Compte"]);return`<div class="tabs">${t.map(([i,n])=>`<span class="${n==on?"on":""}">${ic(i)}${n}</span>`).join("")}</div>`};
+const ph=(cap,title,body,o={})=>`<figure><figcaption><b>${cap[0]}</b>${cap[1]}</figcaption><div class="ph ${S.os} ${o.cls||""}"><div class="st"><span>9:41</span><span>100 %</span></div>
+<div class="nav">${o.root?(S.os=="ios"?'<span class="sq"></span>':'<span style="width:4px"></span>'):`<span class="sq">${ic(o.close?"x":S.os=="ios"?"back":"arrow")}</span>`}<span class="t">${title}</span>${o.root&&S.os=="android"?`<span class="sq">${ic("person")}</span>`:""}<span class="sq">${o.root?ic("more"):""}</span></div>
+${o.raw?body:`<div class="body">${body}</div>`}${o.tab===0?"":tabs(o.tab||"Menus")}</div></figure>`;
+const head=n=>`<div><div class="cal">${n} ${ic("down")}</div><div class="rd big">Cette semaine</div></div><div class="wk"><span class="o">${ic("back")}</span>14 – 20 décembre<span class="o">${chev}</span></div>`;
+const days=n=>["Lundi 14","Mardi 15","Mercredi 16"].slice(0,n).map((d,i)=>`<div><div class="day"><span>${d} ${i?"":"<small>AUJOURD’HUI</small>"}</span>${chev}</div><div class="free">Soirée libre<small>${i?"Rien de prévu ce jour-là.":"Rien de prévu aujourd’hui."}</small></div></div>`).join("");
+const shop=`<div class="btn">${ic("cart")}Faire les courses</div>`;
+const card=(h,p,x,img=1)=>`<div class="empty">${img?`<div class="il"><img alt="" src="${S.mode?IMG.dark:IMG.light}"></div>`:""}<h3 class="rd">${h}</h3><p>${p}</p>${x}</div>`;
+const vid=(n,d)=>`<button class="vid" type="button" ${n=="Claude"?'onclick="document.querySelector(\'video\').scrollIntoView({block:\'center\'});document.querySelector(\'video\').play()"':""}><span class="th">${n=="Claude"?`<img alt="" src="${IMG.poster}">`:""}<i>${ic("play")}</i></span><span><b>Voir comment ça marche</b><small>${d}</small></span></button>`;
+const steps=l=>`<div><div class="hd">Pas à pas</div><div class="c"><ol class="steps">${l.map(x=>`<li${x[1]?' class="key"':""}><div>${x[0]}${x[1]?`<small>${x[1]}</small>`:""}</div></li>`).join("")}</ol></div></div>`;
+const OK=["Dans Parcourses, vérifiez que votre calendrier est coché, activez « Autoriser l’écriture », confirmez que vous avez lancé la connexion, puis « Autoriser ».","Sans l’écriture, l’agent lit vos menus mais ne peut rien y ajouter."];
+const PAGE=["La page de Parcourses s’ouvre. Approuvez depuis l’app : QR code, ou code à saisir dans « Approuver une connexion »."];
+const addr=f=>g(`<div class="p mono">https://…/functions/v1/menus-mcp</div>${act("Copier l’adresse")}${act("Partager l’adresse")}`,{h:"Adresse MCP",f});
+const agents=(end="")=>g(nl("Claude","Lien vers claude.ai, déjà rempli")+nl("Grok","Sur grok.com, avec l’adresse du serveur MCP")+nl("ChatGPT","Business, Enterprise ou Edu, sur le web")+nl("Autre agent","Adresse du serveur MCP"),{h:"Connecter un agent",f:"Claude, Grok et ChatGPT ont chacun leur pas à pas."})+g(nl("Approuver une connexion"),{f:"Vous connectez un agent sur un autre appareil ? Saisissez ici le code affiché sur sa page de connexion."})+g(end||'<div class="p">Aucun agent connecté pour l’instant.</div>',{h:"Agents connectés"});
+const sw=()=>S.os=="ios"?'<span class="sw"></span>':`<span class="cb">${ic("check")}</span>`;
+const sec=(h,p,x)=>`<section><h2>${h}</h2><p class="lead">${p}</p><div class="phones">${x.join("")}</div></section>`;
+function draw(){
+ document.querySelectorAll("[data-k]").forEach(b=>b.setAttribute("aria-pressed",S[b.dataset.k]==b.dataset.v));
+ const m=document.getElementById("m");m.className=[S.mode,S.size].join(" ");TH[S.th][S.mode?1:0].forEach((c,i)=>m.style.setProperty("--"+NM[i],c));
+ const T="Compte";const tab=S.os=="ios"?T:0;
+ m.innerHTML=
+ sec("1. Menus vides","La carte se pose au-dessus de la semaine. Le calendrier, les jours, « Faire les courses » et le menu « … » restent à leur place.",[
+ ph(["Aucun agent connecté","Calendrier sans aucun plat, que je peux modifier."],"Mes menus",head("Menus du foyer")+card("Vos menus, préparés par votre agent IA","Demandez vos repas à Claude, Grok ou ChatGPT. L’agent choisit les recettes et les pose ici, jour par jour.",'<div class="btn">Connecter un agent</div>')+days(3)+shop,{root:1}),
+ ph(["Agent connecté, rien encore","Il a le droit d’écrire : on donne la phrase à lui dire."],"Mes menus",head("Menus du foyer")+card("Claude peut remplir ce calendrier","Demandez-lui vos repas, ils arriveront ici.",`<div class="ask">${REQ}</div><div class="btn ton">Copier la demande</div>`)+days(2)+shop,{root:1}),
+ ph(["Agent en lecture seule","Ce qui arrive si l’on accepte sans rien changer. Une confirmation suit le bouton."],"Mes menus",head("Menus du foyer")+card("Claude ne peut pas encore ajouter de plats","Il lit ce calendrier, sans pouvoir le modifier. Vous pouvez lui en donner le droit ici.",'<div class="btn">Autoriser l’écriture</div>')+days(2)+shop,{root:1}),
+ ph(["Aucun calendrier : écran actuel, inchangé","Il faut un calendrier avant d’autoriser un agent."],"Mes menus",`<div class="empty" style="background:none;padding:12px 0"><img alt="" src="${S.mode?IMG.dark:IMG.light}"><h3 class="rd">Votre semaine en un coup d’œil</h3><p>Créez un calendrier, puis laissez votre agent y proposer des recettes. Les courses se préparent toutes seules.</p><div class="btn">Créer un calendrier</div><div class="btn ton">Connecter mon agent</div><div class="three">${["Un calendrier, partagé ou non","L’agent propose les plats","La liste de courses suit"].map((t,i)=>`<div><b>${i+1}</b><small>${t}</small></div>`).join("")}</div></div>`,{root:1})])
+ +sec("2. Connexion agents","La page garde ses lignes et leur ordre. Une phrase annonce les pas à pas.",[
+ ph(["La liste des agents","Ouverte par « Connecter un agent » ou depuis Compte."],"Connexion agents",agents(),{tab}),
+ ph(["Claude","Vidéo, action, puis pas à pas. Fonctionne sur le téléphone."],"Claude",vid("Claude","30 secondes, sans son")+g('<div class="p">Ouvre claude.ai avec Parcourses déjà rempli. Confirmez « Ajouter », puis « Connecter » et choisissez vos calendriers.</div>')+g(act("Ajouter à Claude")+act("Envoyer le lien vers mon ordinateur")+nl("Utiliser un jeton à la place"),{f:"Claude Team ou Enterprise : demandez à un propriétaire de l’organisation d’ajouter le connecteur, puis connectez-vous.<br><br>Claude gratuit : un seul connecteur personnalisé à la fois."})+steps([["Touchez « Ajouter à Claude ». Connectez-vous à Claude si besoin."],["Le nom et l’adresse sont déjà remplis. Touchez « Ajouter »."],["Touchez « Connecter ». La page de Parcourses s’ouvre."],["Touchez « Ouvrir dans Parcourses ».","Sur un ordinateur : scannez le QR code, ou saisissez le code dans « Approuver une connexion »."],OK,["Dans une conversation avec Claude, demandez vos repas.","Claude peut vous demander d’accepter chaque ajout."]]),{tab}),
+ ph(["ChatGPT","L’ajout se fait seulement sur chatgpt.com, pas dans l’app ChatGPT."],"ChatGPT",vid("ChatGPT","Sans son")+g('<div class="p">Sur chatgpt.com, avec ChatGPT Business, Enterprise ou Edu : Plugins, « + », puis « Add custom MCP server ». Collez l’adresse ci-dessous et choisissez l’authentification OAuth.</div>')+addr("ChatGPT Business : seuls les administrateurs ajoutent le serveur, puis le partagent aux membres. ChatGPT Pro : lecture seule, l’agent pourra consulter les menus sans les modifier. ChatGPT Free, Go et Plus ne permettent pas encore d’ajouter Parcourses.")+steps([["Partagez l’adresse vers votre ordinateur."],["Sur chatgpt.com, ouvrez « Plugins », « + », puis « Add custom MCP server »."],["Nommez-le Parcourses, collez l’adresse et choisissez « OAuth »."],["Cochez « I understand and want to continue », puis « Create as a plugin »."],["Installez le plugin Parcourses et connectez-vous."],PAGE,OK,["Dans une conversation, tapez @, choisissez Parcourses et demandez vos repas.","ChatGPT peut vous demander de confirmer chaque ajout."]]),{tab}),
+ ph(["Grok","Étapes tirées de l’aide de Grok. Pas de vidéo avant un essai réel."],"Grok",g('<div class="p">Sur grok.com/connectors : « New Connector », puis « Custom ». Collez l’adresse ci-dessous, puis connectez-vous à Parcourses et choisissez vos calendriers.</div>')+addr("Grok Business ou Enterprise : un administrateur de l’équipe doit d’abord ajouter le connecteur.")+steps([["Copiez l’adresse ci-dessus."],["Dans un navigateur, ouvrez grok.com/connectors."],["Choisissez « New Connector », puis « Custom »."],["Collez l’adresse et lancez la connexion."],PAGE,OK,["Dans une conversation avec Grok, demandez vos repas."]]),{tab})])
+ +sec("3. La vidéo","Elle s’ouvre en plein écran, après un toucher. Pas de piste audio : la musique en cours continue. Les sous-titres sont dans l’image, le pas à pas dit la même chose en texte.",[
+ ph(["Lecteur","Commandes du système. Rien ne démarre seul."],"Claude",`<video controls muted playsinline preload="metadata" poster="${IMG.poster}" src="${IMG.video}" aria-label="Vidéo muette : connecter Claude à Parcourses en six étapes"></video><div class="p">Les écrans de Claude peuvent avoir changé. Le pas à pas écrit est sur la page précédente.</div>`,{raw:1,close:1,cls:"player",tab:0}),
+ ph(["Hors ligne","La vidéo manque, le pas à pas reste lisible."],"Claude",`<div class="vid"><span class="th"><img alt="" src="${IMG.poster}"></span><span><b>Vidéo indisponible hors connexion</b><small>Suivez le pas à pas ci-dessous.</small></span></div>`+steps([["Touchez « Ajouter à Claude ». Connectez-vous à Claude si besoin."],["Le nom et l’adresse sont déjà remplis. Touchez « Ajouter »."],["…"]]),{tab})])
+ +sec("4. Retour après la connexion","L’écran d’approbation garde son contenu. On y ajoute une phrase sous l’écriture, puis la suite à donner.",[
+ ph(["Approbation","Une phrase nouvelle sous « Autoriser l’écriture ». Sur Android : la boîte de dialogue et les cases actuelles, montrées ici en page."],"Approuver une connexion",g(`<div class="p"><b>Claude demande un accès</b></div><div class="p" style="padding-top:0"><small>Retour, code, mise en garde et compte : inchangés.</small></div>`)+g(`<div class="r"><div class="t">Menus du foyer</div>${sw()}</div><div class="r"><div class="t">Autoriser l’écriture<small>Nécessaire pour que l’agent ajoute des plats.</small></div>${sw()}</div>`,{h:"Calendriers",f:"Dans tous les cas, l’agent pourra lire toutes vos recettes favorites, sans les modifier."})+g(`<div class="r"><div class="t">J’ai lancé moi-même cette connexion</div>${sw()}</div>${act("Autoriser")}<div class="r" style="color:var(--red)">Refuser</div>`),{close:1,tab:0}),
+ ph(["Connexion confirmée","Seulement quand l’agent a vraiment ouvert sa session."],"Approuver une connexion",`<div class="empty"><div class="ok">${ic("check")}</div><h3 class="rd">Claude est connecté.</h3><p>Demandez-lui maintenant :</p><div class="ask">${REQ}</div><div class="btn">Copier la demande</div><div class="btn ton">Voir mes menus</div></div><div class="a" style="text-align:center;min-height:44px">Fermer</div>`,{close:1,tab:0}),
+ ph(["Les premiers plats arrivent","La carte disparaît d’elle-même."],"Mes menus",head("Menus du foyer")+`${days(1)}<div><div class="day"><span>Mardi 15</span>${chev}</div><div class="c p"><b>Gratin de courgettes</b><br><small>50 min · 4 parts</small></div></div><div><div class="day"><span>Mercredi 16</span>${chev}</div><div class="c p"><b>Spaghetti aux tomates cerises</b><br><small>25 min · 4 parts</small></div></div>`+shop,{root:1})])
+ +`<section><h2>Quand la carte s’affiche</h2><div class="tw"><table><tr><th>Situation</th><th>Écran Menus</th></tr>${[["Aucun plat dans tout le calendrier choisi, aucun agent","Carte « Connecter un agent », puis la semaine"],["Un plat, même passé ou dans une autre semaine","Semaine actuelle, sans carte"],["Agent autorisé à écrire dans ce calendrier","« Claude peut remplir ce calendrier » et la demande à copier"],["Agent en lecture seule, ou sans accès à ce calendrier","Carte « ne peut pas encore ajouter de plats » et « Autoriser l’écriture »"],["Calendrier partagé avec moi, en écriture","Mêmes cartes, selon mes propres agents"],["Calendrier partagé avec moi, en lecture","Aucune carte : mon agent n’y aurait pas le droit d’écrire"],["Hors connexion","Dernier état reçu ; la carte s’affiche si cet état est connu"],["État des agents inconnu","Aucune carte, semaine actuelle"],["Sans compte, ou aucun calendrier","Écrans actuels, inchangés"]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table></div></section>`;
+ m.innerHTML=m.innerHTML.replace(/« /g,"«\u00a0").replace(/ »/g,"\u00a0»").replace(/ ([:?])/g,"\u00a0$1");
+}
+document.querySelector(".controls").onclick=e=>{const b=e.target.closest("[data-k]");if(b){S[b.dataset.k]=b.dataset.v;draw()}};draw();
+</script></body></html>

@@ -1,0 +1,131 @@
+{
+  "id": "003-first-meal-week",
+  "function": "firstMealWeek",
+  "description": "Semaine à montrer quand les premiers plats arrivent, ou null pour ne pas bouger.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "plats la semaine suivante",
+      "input": {
+        "wasEmpty": true,
+        "dates": [
+          "2026-12-22",
+          "2026-12-21"
+        ],
+        "shownWeek": "2026-12-14",
+        "today": "2026-12-18"
+      },
+      "expected": "2026-12-21"
+    },
+    {
+      "name": "plat plus tard",
+      "input": {
+        "wasEmpty": true,
+        "dates": [
+          "2027-01-05"
+        ],
+        "shownWeek": "2026-12-14",
+        "today": "2026-12-18"
+      },
+      "expected": "2027-01-04"
+    },
+    {
+      "name": "un plat dans la semaine affichée",
+      "input": {
+        "wasEmpty": true,
+        "dates": [
+          "2026-12-19",
+          "2026-12-22"
+        ],
+        "shownWeek": "2026-12-14",
+        "today": "2026-12-18"
+      },
+      "expected": null
+    },
+    {
+      "name": "plat passé dans la semaine affichée",
+      "input": {
+        "wasEmpty": true,
+        "dates": [
+          "2026-12-14",
+          "2026-12-22"
+        ],
+        "shownWeek": "2026-12-14",
+        "today": "2026-12-18"
+      },
+      "expected": null
+    },
+    {
+      "name": "seulement des plats anciens",
+      "input": {
+        "wasEmpty": true,
+        "dates": [
+          "2026-12-01"
+        ],
+        "shownWeek": "2026-12-14",
+        "today": "2026-12-18"
+      },
+      "expected": null
+    },
+    {
+      "name": "calendrier déjà rempli",
+      "input": {
+        "wasEmpty": false,
+        "dates": [
+          "2026-12-22"
+        ],
+        "shownWeek": "2026-12-14",
+        "today": "2026-12-18"
+      },
+      "expected": null
+    },
+    {
+      "name": "autre semaine affichée",
+      "input": {
+        "wasEmpty": true,
+        "dates": [
+          "2026-12-22"
+        ],
+        "shownWeek": "2026-12-28",
+        "today": "2026-12-18"
+      },
+      "expected": null
+    },
+    {
+      "name": "dimanche, plat du lendemain",
+      "input": {
+        "wasEmpty": true,
+        "dates": [
+          "2026-12-21"
+        ],
+        "shownWeek": "2026-12-14",
+        "today": "2026-12-20"
+      },
+      "expected": "2026-12-21"
+    },
+    {
+      "name": "aucun plat",
+      "input": {
+        "wasEmpty": true,
+        "dates": [],
+        "shownWeek": "2026-12-14",
+        "today": "2026-12-18"
+      },
+      "expected": null
+    },
+    {
+      "name": "plats passés et à venir mêlés : la date à venir la plus proche",
+      "input": {
+        "wasEmpty": true,
+        "dates": [
+          "2027-01-05",
+          "2026-12-22",
+          "2026-12-01"
+        ],
+        "shownWeek": "2026-12-14",
+        "today": "2026-12-18"
+      },
+      "expected": "2026-12-21"
+    }
+  ]
+}

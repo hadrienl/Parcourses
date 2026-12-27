@@ -1,0 +1,130 @@
+{
+  "request": "Prépare cinq dîners à partir de demain et ajoute-les à mon calendrier Parcourses.",
+  "guides": {
+    "claude": {
+      "intro": "Ouvre claude.ai avec Parcourses déjà rempli. Confirmez « Ajouter », puis « Connecter » et choisissez vos calendriers.",
+      "video": {
+        "url": "https://parcourses.hadrien.eu/aide/agents/claude.mp4",
+        "seconds": 53
+      },
+      "steps": [
+        {
+          "text": "Touchez « Ajouter à Claude ». Connectez-vous à Claude si besoin.",
+          "note": null
+        },
+        {
+          "text": "Une fenêtre s’ouvre pour ajouter un connecteur personnalisé. Le nom et l’adresse sont déjà remplis : touchez « Ajouter ».",
+          "note": "Si Claude affiche « Continuer », touchez-le d’abord."
+        },
+        {
+          "text": "Touchez « Connecter ». La page de Parcourses s’ouvre.",
+          "note": null
+        },
+        {
+          "text": "Touchez « Ouvrir dans Parcourses ».",
+          "note": "Sur un ordinateur : scannez le QR code, ou saisissez le code dans « Approuver une connexion »."
+        },
+        {
+          "text": "Dans Parcourses, vérifiez que votre calendrier est coché, activez « Autoriser l’écriture », confirmez que vous avez lancé la connexion, puis « Autoriser ».",
+          "note": "Sans l’écriture, l’agent lit vos menus mais ne peut rien y ajouter."
+        },
+        {
+          "text": "Dans une conversation avec Claude, demandez vos repas.",
+          "note": "Claude peut vous demander d’accepter chaque ajout. S’il ne trouve pas Parcourses : « + », « Connecteurs », puis activez Parcourses."
+        },
+        {
+          "text": "Retrouvez vos repas dans l’onglet Menus de Parcourses.",
+          "note": null
+        }
+      ]
+    },
+    "grok": {
+      "intro": "Sur grok.com/connectors, ajoutez un nouveau connecteur personnalisé. Collez l’adresse ci-dessous, puis connectez-vous à Parcourses et choisissez vos calendriers.",
+      "video": null,
+      "steps": [
+        {
+          "text": "Touchez « Copier l’adresse ».",
+          "note": null
+        },
+        {
+          "text": "Dans un navigateur, ouvrez grok.com/connectors et connectez-vous à Grok.",
+          "note": null
+        },
+        {
+          "text": "Ajoutez un nouveau connecteur, puis choisissez un connecteur personnalisé.",
+          "note": "Si Grok s’affiche en anglais : « New Connector », puis « Custom »."
+        },
+        {
+          "text": "Collez l’adresse de Parcourses et lancez la connexion.",
+          "note": null
+        },
+        {
+          "text": "La page de Parcourses s’ouvre. Approuvez depuis l’app : QR code, ou code à saisir dans « Approuver une connexion ».",
+          "note": null
+        },
+        {
+          "text": "Dans Parcourses, vérifiez que votre calendrier est coché, activez « Autoriser l’écriture », confirmez que vous avez lancé la connexion, puis « Autoriser ».",
+          "note": "Sans l’écriture, l’agent lit vos menus mais ne peut rien y ajouter."
+        },
+        {
+          "text": "Dans une conversation avec Grok, demandez vos repas.",
+          "note": null
+        },
+        {
+          "text": "Retrouvez vos repas dans l’onglet Menus de Parcourses.",
+          "note": null
+        }
+      ]
+    },
+    "chatgpt": {
+      "intro": "Sur chatgpt.com, avec ChatGPT Business, Enterprise ou Edu : Plugins, « + », puis « Ajouter un serveur MCP personnalisé ». Collez l’adresse ci-dessous et choisissez l’authentification OAuth.",
+      "video": {
+        "url": "https://parcourses.hadrien.eu/aide/agents/chatgpt.mp4",
+        "seconds": 59
+      },
+      "steps": [
+        {
+          "text": "Touchez « Partager l’adresse » et envoyez-la à votre ordinateur.",
+          "note": null
+        },
+        {
+          "text": "Sur l’ordinateur, dans chatgpt.com, ouvrez « Plugins », puis « + » et « Ajouter un serveur MCP personnalisé ».",
+          "note": null
+        },
+        {
+          "text": "Nommez-le Parcourses, collez l’adresse sous « Connexion » et choisissez l’authentification OAuth.",
+          "note": null
+        },
+        {
+          "text": "Cochez « Je comprends et souhaite continuer », puis « Créer en tant que plugin ».",
+          "note": null
+        },
+        {
+          "text": "Choisissez « Installer le plugin », puis « Connecter ».",
+          "note": null
+        },
+        {
+          "text": "La page de Parcourses s’ouvre. Approuvez depuis l’app : QR code, ou code à saisir dans « Approuver une connexion ».",
+          "note": null
+        },
+        {
+          "text": "Dans Parcourses, vérifiez que votre calendrier est coché, activez « Autoriser l’écriture », confirmez que vous avez lancé la connexion, puis « Autoriser ».",
+          "note": "Sans l’écriture, l’agent lit vos menus mais ne peut rien y ajouter."
+        },
+        {
+          "text": "Dans une nouvelle conversation, tapez @, choisissez Parcourses et demandez vos repas.",
+          "note": "ChatGPT peut vous demander de confirmer chaque ajout."
+        },
+        {
+          "text": "Retrouvez vos repas dans l’onglet Menus de Parcourses.",
+          "note": null
+        }
+      ]
+    },
+    "other": {
+      "intro": "Ajoutez cette adresse comme serveur MCP distant, avec une connexion OAuth.",
+      "video": null,
+      "steps": []
+    }
+  }
+}
