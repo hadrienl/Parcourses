@@ -60,6 +60,9 @@
     private var invitationPending: Bool
     private var signedOut = false
     private var agentTokenCreated = false
+    /// `PARCOURSES_TEST_MENU_AGENTS` (#385) : calendrier sans plat, et ses agents. `none`, `ask`, `readOnly`, `token` ;
+    /// `grant-error`, écriture refusée ; `unknown`, serveur sans le champ `agents`.
+    private var menuAgents = ProcessInfo.processInfo.environment["PARCOURSES_TEST_MENU_AGENTS"]
     /// `PARCOURSES_TEST_FAVORITES_FAILURE` (#235) : `limit`, ajout refusé, 200 favoris ; `network`, ajout sans réseau ;
     /// `reread`, écriture réussie puis plus aucune relecture.
     static let favoritesFailureVariable = "PARCOURSES_TEST_FAVORITES_FAILURE"
@@ -374,6 +377,15 @@
         }
         return try JSONSerialization.data(withJSONObject: ["favorite_id": Self.menusFavoriteId])
       }
+      if menuAgents != nil, action == "agent_grant" {
+        let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
+        let calendars = args?["calendars"] as? [[String: Any]]
+        guard menuAgents == "readOnly", args?["client_id"] as? String == "test-agent", calendars?.count == 1,
+          calendars?.first?["writable"] as? Bool == true
+        else { throw RemoteError.network }
+        menuAgents = "ask"
+        return Data("{}".utf8)
+      }
       if variant == "generate", action == "shopping_generate" {
         let id = UUID()
         lists.append(ListRow(id: id, ownerId: me, name: "Courses générées", createdAt: .now, updatedAt: .now))
@@ -470,6 +482,15 @@
           ]
         } ?? [],
       ]
+      if let menuAgents {
+        snapshot["entries"] = []
+        let agent: [String: Any] = [
+          "client_id": menuAgents == "token" ? "pat:test" : "test-agent", "name": "Claude",
+          "kind": menuAgents == "token" ? "token" : "oauth",
+          "calendars": [["id": Self.menusCalendarId.uuidString.lowercased(), "writable": menuAgents == "ask"]],
+        ]
+        if menuAgents != "unknown" { snapshot["agents"] = menuAgents == "none" ? [] : [agent] }
+      }
       if variant == "two-calendars" {
         snapshot["calendars"] = [
           ["id": Self.menusCalendarId.uuidString, "name": "Menus du foyer", "role": "owner"],

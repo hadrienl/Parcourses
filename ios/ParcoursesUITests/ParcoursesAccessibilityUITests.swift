@@ -1733,6 +1733,42 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     auditMenusEmpty(arguments: [], suffix: "-sombre", dark: true)
   }
 
+  /// Carte « agent » d'un calendrier vide, pas à pas et vidéo hors connexion (#385).
+  @MainActor
+  private func auditMenusAgent(arguments: [String], suffix: String, dark: Bool = false) {
+    for agents in ["none", "ask"] {
+      let app = launch(
+        reset: true, launchArguments: arguments, dark: dark,
+        settings: [
+          "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token", "PARCOURSES_TEST_MENU_AGENTS": agents,
+        ])
+      openTab("Menus", in: app)
+      let action = app.buttons["menusAgentCardAction"]
+      reveal(action, in: app)
+      audit(app, "menus-agent-\(agents)\(suffix)")
+      if agents == "none" {
+        openAgents(app)
+        let claude = app.buttons["agentsConnectClaude"]
+        reveal(claude, in: app)
+        claude.tap()
+        XCTAssertTrue(app.buttons["agentsVideo"].waitForExistence(timeout: 15))
+        audit(app, "agents-claude\(suffix)")
+        reveal(app.descendants(matching: .any)["agentsStep.4"], in: app)
+        audit(app, "agents-claude-etapes\(suffix)")
+      }
+      app.terminate()
+    }
+  }
+
+  @MainActor
+  func testAuditMenusAgent() { auditMenusAgent(arguments: [], suffix: "") }
+
+  @MainActor
+  func testAuditMenusAgentAX5() { auditMenusAgent(arguments: Self.ax5, suffix: "-ax5") }
+
+  @MainActor
+  func testAuditMenusAgentDark() { auditMenusAgent(arguments: [], suffix: "-sombre", dark: true) }
+
   /// Signaler et bloquer dans les menus (#173) : menu « … » et règles, sur une invitation puis dans « Partager les menus ».
   @MainActor
   private func auditMenusModeration(arguments: [String], suffix: String, dark: Bool = false) {

@@ -153,16 +153,19 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
   var invitations: [MenuInvitation] = []
   /// Recettes favorites du compte (#235), de la plus récente à la plus ancienne.
   var favorites: [MenuFavorite] = []
+  /// Agents connectés du compte (#385) ; `nil` : inconnu, à ne pas confondre avec aucun.
+  var agents: [MenuAgent]?
 
   init(
     calendars: [MenuCalendar] = [], entries: [MenuEntry] = [], batches: [MenuBatch] = [],
-    invitations: [MenuInvitation] = [], favorites: [MenuFavorite] = []
+    invitations: [MenuInvitation] = [], favorites: [MenuFavorite] = [], agents: [MenuAgent]? = nil
   ) {
     self.calendars = calendars
     self.entries = entries
     self.batches = batches
     self.invitations = invitations
     self.favorites = favorites
+    self.agents = agents
   }
 
   /// Un cache antérieur à #235 n'a pas de favoris : il reste lisible.
@@ -173,6 +176,8 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
     batches = try container.decode([MenuBatch].self, forKey: .batches)
     invitations = try container.decode([MenuInvitation].self, forKey: .invitations)
     favorites = try container.decodeIfPresent([MenuFavorite].self, forKey: .favorites) ?? []
+    // Serveur ou cache d'avant #385, ou forme inattendue : inconnu, sans perdre le reste.
+    agents = try? container.decodeIfPresent([MenuAgent].self, forKey: .agents)
   }
 
   /// Ajout confirmé par le serveur : cœur plein sur les plats de même recette, copie en tête des favoris.
@@ -505,6 +510,36 @@ struct MenuInvitationDraft {
       return nil
     }
   }
+
+  /// Donne à un agent l'écriture dans ce calendrier, sans toucher à ses autres droits (#385). `agent_grant` les
+  /// remplace tous : ils sont relus juste avant, et rien n'est envoyé si cette lecture échoue.
+  @discardableResult func grantWriting(to clientId: String, calendar id: UUID) async -> Bool {
+    guard !busy else {
+      error = Self.busyMessage
+      return false
+    }
+    error = nil
+    let owner = account
+    let before = snapshotsRead
+    await load()
+    // Agent révoqué ou calendrier quitté entre-temps : la carte relue le dit, il n'y a plus rien à donner.
+    if snapshotsRead > before, account == owner,
+      let agent = snapshot.agents?.first(where: { $0.clientId == clientId && $0.kind == "oauth" }),
+      let role = snapshot.calendars.first(where: { $0.id == id })?.role, role == "owner" || role == "editor"
+    {
+      if agent.rights(on: id)?.writable == true { return true }
+      let calendars = MenusAgentCard.grantCalendars(agent: agent, calendarId: id)
+        .map { ["id": $0.id.uuidString.lowercased(), "writable": $0.writable] as [String: Any] }
+      do {
+        _ = try await request("agent_grant", ["client_id": clientId, "calendars": calendars], calendar: id)
+        return true
+      } catch {}
+    }
+    error = Self.grantFailure
+    return false
+  }
+
+  static let grantFailure = "Le droit n’a pas pu être donné. Vérifiez la connexion, puis réessayez."
 
   private static let busyMessage = "Une autre action est en cours. Réessayez dans un instant."
 

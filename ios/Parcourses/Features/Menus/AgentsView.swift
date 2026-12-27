@@ -30,7 +30,7 @@ struct AgentsView: View {
         signIn
       }
       if model.endpoint != nil {
-        Section("Connecter un agent") {
+        Section {
           ForEach(AgentClient.allCases) { client in
             NavigationLink(value: AccountRoute.agentSteps(client)) {
               VStack(alignment: .leading, spacing: 2) {
@@ -42,6 +42,13 @@ struct AgentsView: View {
             }
             .accessibilityIdentifier(client.testTag)
           }
+        } header: {
+          Text("Connecter un agent")
+        } footer: {
+          Text(AgentsTexts.guides)
+            .foregroundStyle(Kitchen.inkMuted)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("agentsGuidesNote")
         }.kitchenRow()
       }
       Section {
@@ -196,6 +203,7 @@ nonisolated enum AgentsTexts {
   /// À quoi sert « Approuver une connexion » (#333).
   static let approveNote =
     "Vous connectez un agent sur un autre appareil ? Saisissez ici le code affiché sur sa page de connexion."
+  static let guides = "Claude, Grok et ChatGPT ont chacun leur pas à pas."
   static let needsAccount = "Connectez-vous avec votre compte e-mail pour autoriser un agent."
   static let unreadable = "Impossible de lire les agents connectés. Vérifiez la connexion."
 }
@@ -211,13 +219,16 @@ struct AgentConnectDetail: View {
 
   var body: some View {
     List {
+      let guide = AgentGuide.guide(for: client)
       Group {
+        if let video = guide.video { Section { AgentVideoRow(client: client, video: video) } }
         switch client {
         case .claude: claude
         case .grok: grok
         case .chatgpt: chatGPT
         case .other: other
         }
+        if !guide.steps.isEmpty { AgentSteps(steps: guide.steps) }
       }
       .listRowBackground(Kitchen.card)
     }
@@ -242,7 +253,7 @@ struct AgentConnectDetail: View {
         tokenLink("Utiliser un jeton à la place")
       } footer: {
         Text(
-          "Claude Team ou Enterprise : demandez à un propriétaire de l’organisation d’ajouter le connecteur, puis connectez-vous."
+          "Claude Team ou Enterprise : demandez à un propriétaire de l’organisation d’ajouter le connecteur, puis connectez-vous.\n\nClaude gratuit : un seul connecteur personnalisé à la fois."
         )
       }
     }
@@ -316,6 +327,7 @@ struct AgentBrowserSheet: View {
   let url: URL
   let menus: MenusModel
   @Environment(PairingCenter.self) private var pairing: PairingCenter?
+  @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     AgentBrowser(url: url).ignoresSafeArea()
@@ -323,8 +335,16 @@ struct AgentBrowserSheet: View {
       .onDisappear { pairing?.browserClosed() }
       .sheet(isPresented: isPairing) {
         if let pairing, let secret = pairing.secret {
-          PairingSheet(secret: secret, menus: menus, switchAccount: nil, close: { pairing.clear() })
-            .onAppear { pairing.shownOverBrowser() }
+          PairingSheet(
+            secret: secret, menus: menus, switchAccount: nil,
+            showMenus: {
+              // Le navigateur se ferme avec l'approbation, puis la racine montre les menus.
+              pairing.clear()
+              dismiss()
+              pairing.showMenus()
+            }, close: { pairing.clear() }
+          )
+          .onAppear { pairing.shownOverBrowser() }
         }
       }
   }

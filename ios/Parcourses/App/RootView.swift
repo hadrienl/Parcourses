@@ -58,9 +58,15 @@ struct RootView: View {
             switchAccount: {
               pairing.keep(secret)
               navigation.openAccount(.userConnection)
+            },
+            showMenus: {
+              pairing.clear()
+              pairing.showMenus()
             }, close: { pairing.clear() })
         }
       }
+      // « Voir mes menus » après la connexion d'un agent (#385).
+      .onChange(of: pairing?.menusRequests) { navigation.openWeek() }
       .onChange(of: account?.email) { pairing?.accountChanged() }
       // Compte relu (connexion, déconnexion) : canal temps réel et invitations suivent.
       .onChange(of: account?.kind) {
