@@ -16,8 +16,12 @@ language sql stable security definer set search_path='' as $$
   ),'[]')) order by a.client_id collate "C"),'[]')
  from (
   select oc.id::text as client_id,nullif(btrim(oc.client_name),'') as name,'oauth' as kind
-  from auth.oauth_clients oc
-  where exists(select from menus.agent_grants g where g.user_id=u and g.client_id=oc.id::text)
+  -- Part des droits du compte : relu toutes les 3 s, sans parcourir tous les clients enregistrés. Un jeton (« pat:… »)
+  -- n'est pas un uuid, d'où le cast gardé.
+  from (select distinct case when g.client_id ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then g.client_id::uuid end as id
+   from menus.agent_grants g where g.user_id=u) mine
+  join auth.oauth_clients oc on oc.id=mine.id
+  where oc.deleted_at is null
   union all
   select 'pat:'||t.id::text,nullif(btrim(t.name),''),'token'
   from menus.agent_tokens t where t.user_id=u and t.revoked_at is null and t.expires_at>now()

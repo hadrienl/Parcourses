@@ -1,7 +1,7 @@
 -- #385 : agents connectés dans l'instantané des menus.
 begin;
 \ir 00_helpers.psql
-select plan(19);
+select plan(20);
 
 select tests.create_user('agents-owner@example.invalid') as owner \gset
 select tests.create_user('agents-member@example.invalid') as member \gset
@@ -65,9 +65,15 @@ select tests.authenticate_as(:'member');
 select is(tests.agents()->0->'calendars','[]'::jsonb,'Calendrier quitté : agent sans calendrier');
 
 -- Fonction interne, et révocation d'un client OAuth.
-select throws_ok(format('select menus.connected_agents(%L)',:'owner'),'42501',null,'Fonction interne fermée aux clients');
+select tests.clear_authentication();
+select ok(not has_function_privilege('anon','menus.connected_agents(uuid)','execute') and not has_function_privilege('authenticated','menus.connected_agents(uuid)','execute')
+ and not has_function_privilege('menu_agent','menus.connected_agents(uuid)','execute'),'Fonction interne fermée aux clients');
 select tests.authenticate_as(:'owner');
 select public.menus_execute('agent_revoke',jsonb_build_object('client_id','00000000-0385-4000-8000-000000000002','request_id',gen_random_uuid()));
 select is(jsonb_array_length(tests.agents()),1,'Client révoqué : absent');
+select tests.clear_authentication();
+update auth.oauth_clients set deleted_at=now() where id='00000000-0385-4000-8000-000000000001';
+select tests.authenticate_as(:'owner');
+select is(tests.agents(),'[]'::jsonb,'Client supprimé chez Auth : absent');
 select * from finish();
 rollback;
