@@ -21,10 +21,10 @@ struct AgentVideoRow: View {
         hasFailed = false
         isPlaying = true
       } label: {
-        row(title: "Voir comment ça marche", detail: "\(video.seconds) secondes, sans son", isPlayable: true)
+        row(title: "Voir comment ça marche", detail: "\(video.seconds) secondes, sans paroles", isPlayable: true)
       }
       .buttonStyle(.plain)
-      .accessibilityLabel("Voir comment ça marche, vidéo de \(video.seconds) secondes, sans son")
+      .accessibilityLabel("Voir comment ça marche, vidéo de \(video.seconds) secondes, sans paroles")
       .accessibilityHint("Le pas à pas écrit dit la même chose.")
       .accessibilityIdentifier("agentsVideo")
       .fullScreenCover(isPresented: $isPlaying) {
@@ -131,9 +131,10 @@ private struct AgentVideoPlayer: View {
 
   private func play() async {
     guard let url else { return onFailure() }
-    mixWithOtherSounds()
+    let startsMuted = mixWithOtherSounds()
     let item = AVPlayerItem(url: url)
     let player = AVPlayer(playerItem: item)
+    player.isMuted = startsMuted
     self.player = player
     player.play()
     let limit = ContinuousClock.now + Self.patience
@@ -147,12 +148,16 @@ private struct AgentVideoPlayer: View {
     }
   }
 
-  /// La musique en cours continue. Une alarme de recette ou une dictée garde sa session.
-  private func mixWithOtherSounds() {
+  /// Le son en cours continue, seul : la musique de la vidéo se tait alors, et le bouton du lecteur peut la remettre.
+  /// `.ambient` suit aussi le mode silencieux. Une alarme de recette ou une dictée garde sa session.
+  /// Rend `true` si la vidéo doit démarrer sans son.
+  private func mixWithOtherSounds() -> Bool {
+    let session = AVAudioSession.sharedInstance()
+    let isOtherPlaying = session.isOtherAudioPlaying
     _ = try? MicrophoneUse.whileFree {
-      let session = AVAudioSession.sharedInstance()
       if session.category != .playback { try session.setCategory(.ambient) }
     }
+    return isOtherPlaying || session.category != .ambient
   }
 }
 

@@ -125,7 +125,7 @@ nonisolated final class MenusAgentUITests: ParcoursesUITestCase {
     openGuide(app, "agentsConnectClaude")
     let row = app.buttons["agentsVideo"]
     XCTAssertTrue(row.waitForExistence(timeout: 15))
-    XCTAssertEqual(row.label, "Voir comment ça marche, vidéo de 53 secondes, sans son")
+    XCTAssertEqual(row.label, "Voir comment ça marche, vidéo de 53 secondes, sans paroles")
     capture(app, "agents-claude-pas-a-pas")
     row.tap()
     let close = app.buttons["agentsVideoClose"]
