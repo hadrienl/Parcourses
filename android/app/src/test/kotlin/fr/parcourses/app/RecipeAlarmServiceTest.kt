@@ -260,6 +260,17 @@ class RecipeAlarmServiceTest {
         )
     }
 
+    /** Alerte retenue par le téléphone, accès accordé depuis : l'heure de fin en silence, pas de sonnerie tardive. */
+    @Test
+    fun anAlertHeldTooLongDoesNotRing() {
+        val late = Instant.now().minus(RecipeAlarmDefaults.autoStop).minusSeconds(60)
+        val timer = store(late).toggleStep(meal, 1, 0, 1, "Gâteau", "Étape 1").stepTimers.getValue(0)
+        fire(timer, rings = false)
+        assertFalse(player.playing)
+        val ended = manager.activeNotifications.single().notification
+        assertEquals(RecipeStepNotifications.ENDED_CHANNEL_ID, ended.channelId)
+    }
+
     /** Notifications refusées : l'alarme sonne quand même, et le bandeau de l'app permet de l'arrêter. */
     @Test
     fun theAlarmRingsWithoutTheNotificationPermission() {

@@ -76,7 +76,7 @@ pistes confondues. Un `versionCode` déjà envoyé, même jamais publié, ne se 
 | Propriété | Défaut |
 | --- | --- |
 | `-Pparcourses.versionCode=<entier>` | `1` |
-| `-Pparcourses.versionName=<texte>` | `0.1.0` |
+| `-Pparcourses.versionName=<texte>` | `1.0.0` |
 
 Le `versionCode` du dernier envoi se lit dans la Play Console, dans l'*Explorateur d'app bundles*.
 
@@ -90,16 +90,31 @@ une clé `secret` ou `service_role`.
 
 ### Commande
 
-Depuis `android/`, sous le jeton de build partagé (`scripts/build-lock.sh`) :
+Depuis `android/`, sous le jeton de build partagé (`scripts/build-lock.sh`). `android-prod.env` fournit l'adresse et la clé ; sans ce
+fichier, le build ne part pas.
 
 ```sh
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 export ANDROID_HOME="$HOME/Library/Android/sdk"
-../scripts/build-lock.sh release-android ./gradlew :app:bundleRelease \
-  -Pparcourses.versionCode=2 -Pparcourses.versionName=0.1.1
+. ~/.config/parcourses/android-prod.env && ../scripts/build-lock.sh release-android ./gradlew :app:bundleRelease \
+  -Pparcourses.versionCode=5 -Pparcourses.versionName=1.0.0
 ```
 
 L'AAB est écrit dans `android/app/build/outputs/bundle/release/app-release.aab`.
+
+### Vérifier la présence du serveur
+
+Gradle n'avertit pas quand l'adresse ou la clé manque, et `fastlane android internal` ne le contrôle pas :
+
+```sh
+unzip -p app/build/outputs/bundle/release/app-release.aab 'base/dex/*.dex' \
+  | LC_ALL=C grep -aoE 'https://[a-z]{20}\.supabase\.co' | sort -u
+unzip -p app/build/outputs/bundle/release/app-release.aab 'base/dex/*.dex' \
+  | LC_ALL=C grep -aoE 'sb_publishable_[A-Za-z0-9_-]{20,}' | sort -u | wc -l
+```
+
+La première commande doit afficher l'adresse du projet hébergé, la seconde `1` (clé publique présente). Sinon, l'app est
+locale : ne pas envoyer.
 
 ### Vérifier la signature
 
@@ -198,8 +213,9 @@ Ils reprennent le ton et les promesses du site (`site/index.html`) et doivent re
 
 Les images sont dans `fr-FR/images/` : `icon.png`, `featureGraphic.png` et `phoneScreenshots/<n>-<écran>.png`, numérotées
 dans l'ordre d'affichage. Elles sont produites par `PlayListingImagesTest` (Robolectric, sans émulateur) sur les données
-de démonstration des captures App Store : la liste « Courses de samedi » triée au Supermarché des Halles, le choix du
-magasin, le mode courses, une liste partagée, la saisie rapide et le partage. Captures en 1080 × 1920. Pas de marque ni
+de démonstration des captures App Store, dans le même ordre : la liste « Courses de samedi » triée au Supermarché des
+Halles, les menus de la semaine, la recette et son minuteur, le mode courses, la dictée, une liste partagée, le choix du
+magasin et la saisie rapide. Captures en 1080 × 1920. Pas de marque ni
 de texte promotionnel (« n° 1 », « gratuit ») : Google les refuse. Pour les regénérer, depuis `android/`, avec le JDK
 d'Android Studio dans `JAVA_HOME` : `bundle exec fastlane android screenshots`. Sans cette lane, la CI compose chaque
 image et en vérifie la taille, sans rien écrire.

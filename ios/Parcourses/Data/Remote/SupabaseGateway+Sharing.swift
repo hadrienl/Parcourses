@@ -7,22 +7,8 @@ extension SupabaseGateway {
 
   func sendInvitation(listId: UUID, email: String, role: ListRole) async throws -> SentInvitation {
     try await sharing {
-      let token = try await self.client.auth.session.accessToken
-      var request = URLRequest(url: self.sendInvitationURL)
-      request.httpMethod = "POST"
-      request.timeoutInterval = 20
-      request.setValue(self.publishableKey, forHTTPHeaderField: "apikey")
-      request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-      request.httpBody = try JSONEncoder().encode(SendInvitationBody(listId: listId, email: email, role: role.rawValue))
-      let (data, response) = try await URLSession.shared.data(for: request)
-      guard let http = response as? HTTPURLResponse else { throw SharingRequestError(error: "rpc_failed") }
-      guard (200..<300).contains(http.statusCode) else {
-        // Erreur relayée par la fonction (`{ error, code }`) ; sans corps lisible, seul le statut parle.
-        let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        throw SharingRequestError(
-          error: body?["error"] as? String ?? (http.statusCode == 401 ? "unauthorized" : "rpc_failed"))
-      }
+      let data = try await self.postFunction(
+        self.sendInvitationURL, body: SendInvitationBody(listId: listId, email: email, role: role.rawValue))
       let wire = try PostgrestClient.Configuration.jsonDecoder.decode(SentInvitationWire.self, from: data)
       return SentInvitation(
         invitationId: wire.invitationId, link: wire.link, sent: wire.sent, expiresAt: wire.expiresAt)
@@ -133,7 +119,7 @@ extension SupabaseGateway {
   }
 
   /// Session exigée, jamais créée ; les erreurs deviennent `SharingRequestError` (vecteur `003`).
-  private func sharing<T: Sendable>(_ operation: @Sendable () async throws -> T) async throws -> T {
+  func sharing<T: Sendable>(_ operation: @Sendable () async throws -> T) async throws -> T {
     do {
       _ = try await resolveExistingSession()
       return try await operation()

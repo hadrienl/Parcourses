@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+<!-- kitchen.basket.bastille_day, calque de fête, posé sur le panier du mois, light (#285) -->
+<path fill="#3D6FB4" d="M103 76l-4 10l5-2l3 3l1-10z"/>
+<path fill="#C4284A" d="M111 76l4 10l-5-2l-3 3l-1-10z"/>
+<circle fill="#C4284A" cx="107" cy="70" r="10"/>
+<circle fill="#FFFDF8" cx="107" cy="70" r="6.8"/>
+<circle fill="#3D6FB4" cx="107" cy="70" r="3.6"/>
+</svg>

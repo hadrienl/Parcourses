@@ -135,64 +135,110 @@ struct HomeSummaryTests {
 }
 
 /// Contrastes des jetons `kitchen.color.marche` (WCAG 2.2) : texte ≥ 4,5:1 (≥ 7:1 en Contraste augmenté), contours
-/// ≥ 3:1, filets ≥ 3:1 en Contraste augmenté, en clair et en sombre.
+/// ≥ 3:1, filets ≥ 3:1 en Contraste augmenté, en clair et en sombre, pour le thème de base et les douze mois (#285).
 struct KitchenContrastTests {
   private static let appearances: [(UIUserInterfaceStyle, UIAccessibilityContrast)] = [
     (.light, .normal), (.dark, .normal), (.light, .high), (.dark, .high),
   ]
 
-  /// Textes posés sur un fond : (nom, texte, fond).
-  private static let textPairs: [(String, Color, Color)] = [
-    ("ink/canvas", Kitchen.ink, Kitchen.canvas), ("ink/card", Kitchen.ink, Kitchen.card),
-    ("inkMuted/canvas", Kitchen.inkMuted, Kitchen.canvas), ("inkMuted/card", Kitchen.inkMuted, Kitchen.card),
-    ("inkMuted/band", Kitchen.inkMuted, Kitchen.band), ("ink/band", Kitchen.ink, Kitchen.band),
-    ("accent/canvas", Kitchen.accent, Kitchen.canvas), ("canvas/ink", Kitchen.canvas, Kitchen.ink),
-    ("accent/card", Kitchen.accent, Kitchen.card), ("onAccent/accent", Kitchen.onAccent, Kitchen.accent),
-    ("herb/card", Kitchen.herb, Kitchen.card), ("onHerb/herb", Kitchen.onHerb, Kitchen.herb),
-    ("onAccentContainer/accentContainer", Kitchen.onAccentContainer, Kitchen.accentContainer),
-    ("onHerbContainer/herbContainer", Kitchen.onHerbContainer, Kitchen.herbContainer),
-    ("onSaffronContainer/saffronContainer", Kitchen.onSaffronContainer, Kitchen.saffronContainer),
-  ]
+  /// Textes posés sur un fond : (nom, texte, fond). `month` : couleurs du mois (#285) ; le reste ne change pas.
+  private static func textPairs(_ month: KitchenPaletteColors) -> [(String, Color, Color)] {
+    [
+      ("ink/canvas", Kitchen.ink, month.canvas), ("ink/card", Kitchen.ink, month.card),
+      ("inkMuted/canvas", Kitchen.inkMuted, month.canvas), ("inkMuted/card", Kitchen.inkMuted, month.card),
+      ("inkMuted/band", Kitchen.inkMuted, month.band), ("ink/band", Kitchen.ink, month.band),
+      ("accent/canvas", month.accent, month.canvas), ("canvas/ink", month.canvas, Kitchen.ink),
+      ("accent/card", month.accent, month.card), ("onAccent/accent", month.onAccent, month.accent),
+      ("herb/card", Kitchen.herb, month.card), ("onHerb/herb", Kitchen.onHerb, Kitchen.herb),
+      ("onAccentContainer/accentContainer", month.onAccentContainer, month.accentContainer),
+      ("onHerbContainer/herbContainer", Kitchen.onHerbContainer, Kitchen.herbContainer),
+      ("onSaffronContainer/saffronContainer", Kitchen.onSaffronContainer, Kitchen.saffronContainer),
+    ]
+  }
 
-  @Test(arguments: 0..<4) func textTokensAreReadable(appearance: Int) {
+  @Test(arguments: KitchenPalette.allCases, 0..<4) func textTokensAreReadable(palette: KitchenPalette, appearance: Int)
+  {
     let traits = Self.traits(appearance)
     let minimum = Self.appearances[appearance].1 == .high ? 7.0 : 4.5
-    for (name, text, background) in Self.textPairs {
+    for (name, text, background) in Self.textPairs(palette.colors) {
       let ratio = Self.contrast(Self.resolve(text, traits), Self.resolve(background, traits))
-      #expect(ratio >= minimum, "\(name) : \(ratio)")
+      #expect(ratio >= minimum, "\(palette), \(name) : \(ratio)")
     }
+  }
+
+  /// Accent sur un bandeau, et rouge « supprimer », le même toute l'année, sur les fonds du mois : 4,5:1.
+  @Test(arguments: KitchenPalette.allCases, 0..<4)
+  func accentOnBandAndDestructiveAreReadable(palette: KitchenPalette, appearance: Int) {
+    let traits = Self.traits(appearance)
+    let month = palette.colors
+    let red = ListSurfaceTheme.market.destructive
+    for (name, text, background) in [
+      ("accent/band", month.accent, month.band), ("destructive/canvas", red, month.canvas),
+      ("destructive/card", red, month.card),
+    ] {
+      let ratio = Self.contrast(Self.resolve(text, traits), Self.resolve(background, traits))
+      #expect(ratio >= 4.5, "\(palette), \(name) : \(ratio)")
+    }
+  }
+
+  /// Quantité d'un article tout juste ajouté, sur l'accent léger de `ShoppingView.highlight` : 4,5:1, le couple le plus
+  /// serré des douze mois (#285).
+  @Test(arguments: KitchenPalette.allCases, 0..<4)
+  func justAddedItemIsReadable(palette: KitchenPalette, appearance: Int) {
+    let traits = Self.traits(appearance)
+    let share = Self.appearances[appearance].1 == .high ? 0.3 : 0.15
+    let background = Self.mix(
+      Self.resolve(palette.colors.accent, traits), share, over: Self.resolve(palette.colors.canvas, traits))
+    let ratio = Self.contrast(Self.resolve(Kitchen.inkMuted, traits), background)
+    #expect(ratio >= 4.5, "\(palette), inkMuted sur un article ajouté : \(ratio)")
+  }
+
+  private static func mix(_ top: UIColor, _ share: CGFloat, over bottom: UIColor) -> UIColor {
+    let mixed = zip(components(top), components(bottom)).map { $0 * share + $1 * (1 - share) }
+    return UIColor(red: mixed[0], green: mixed[1], blue: mixed[2], alpha: 1)
+  }
+
+  private static func components(_ color: UIColor) -> [CGFloat] {
+    var (red, green, blue): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+    color.getRed(&red, green: &green, blue: &blue, alpha: nil)
+    return [red, green, blue]
   }
 
   /// Légende de l'en-tête de recette (#202, lot 3) : sur `photoBackdrop` en clair, sur `band` en sombre.
-  @Test(arguments: 0..<4) func recipeHeaderCaptionIsReadable(appearance: Int) {
+  @Test(arguments: KitchenPalette.allCases, 0..<4)
+  func recipeHeaderCaptionIsReadable(palette: KitchenPalette, appearance: Int) {
     let traits = Self.traits(appearance)
     let minimum = Self.appearances[appearance].1 == .high ? 7.0 : 4.5
-    let background = traits.userInterfaceStyle == .dark ? Kitchen.band : Kitchen.photoBackdrop
+    let background = traits.userInterfaceStyle == .dark ? palette.colors.band : palette.colors.photoBackdrop
     let ratio = Self.contrast(Self.resolve(Kitchen.inkMuted, traits), Self.resolve(background, traits))
-    #expect(ratio >= minimum, "inkMuted sous la vignette : \(ratio)")
+    #expect(ratio >= minimum, "\(palette), inkMuted sous la vignette : \(ratio)")
   }
 
   /// Contours : flèches de semaine et « Soirée libre » (canvas), cartes (card), jour d'aujourd'hui vide de la bande
-  /// de la semaine (pointillé `onAccent` sur `accent`, #202 lot 3).
-  @Test(arguments: 0..<4) func outlinesAreVisible(appearance: Int) {
+  /// de la semaine (pointillé `onAccent` sur `accent`, #202 lot 3), coches et fil (`herb`).
+  @Test(arguments: KitchenPalette.allCases, 0..<4) func outlinesAreVisible(palette: KitchenPalette, appearance: Int) {
     let traits = Self.traits(appearance)
-    let today = Self.contrast(Self.resolve(Kitchen.onAccent, traits), Self.resolve(Kitchen.accent, traits))
-    #expect(today >= 3, "onAccent/accent : \(today)")
-    for background in [Kitchen.canvas, Kitchen.card] {
-      let ratio = Self.contrast(Self.resolve(Kitchen.outline, traits), Self.resolve(background, traits))
-      #expect(ratio >= 3, "outline : \(ratio)")
+    let month = palette.colors
+    let today = Self.contrast(Self.resolve(month.onAccent, traits), Self.resolve(month.accent, traits))
+    #expect(today >= 3, "\(palette), onAccent/accent : \(today)")
+    for background in [month.canvas, month.card] {
+      for (name, color) in [("outline", Kitchen.outline), ("herb", Kitchen.herb)] {
+        let ratio = Self.contrast(Self.resolve(color, traits), Self.resolve(background, traits))
+        #expect(ratio >= 3, "\(palette), \(name) : \(ratio)")
+      }
     }
   }
 
-  @Test func dividersAreVisibleWithIncreasedContrast() {
+  @Test(arguments: KitchenPalette.allCases) func dividersAreVisibleWithIncreasedContrast(palette: KitchenPalette) {
     for appearance in [2, 3] {
       let traits = Self.traits(appearance)
-      let ratio = Self.contrast(Self.resolve(Kitchen.divider, traits), Self.resolve(Kitchen.card, traits))
-      #expect(ratio >= 3, "divider : \(ratio)")
+      let ratio = Self.contrast(
+        Self.resolve(palette.colors.divider, traits), Self.resolve(palette.colors.card, traits))
+      #expect(ratio >= 3, "\(palette), divider : \(ratio)")
     }
   }
 
-  /// Valeurs claires et sombres reprises telles quelles de `design/202-tokens-proposition.json`.
+  /// Thème de base, celui des tests : valeurs claires et sombres reprises telles quelles de `design/202-tokens-proposition.json`.
   @Test func tokensMatchTheProposal() {
     #expect(Self.hex(Kitchen.canvas, Self.traits(0)) == 0xFBF3E6)
     #expect(Self.hex(Kitchen.accent, Self.traits(0)) == 0xB93A12)

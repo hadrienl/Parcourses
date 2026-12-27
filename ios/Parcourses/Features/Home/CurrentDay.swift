@@ -11,6 +11,10 @@ import UIKit
   /// Un instant du jour en cours. Ne change qu'avec le jour : rien n'est redessiné pour rien.
   private(set) var date: Date
 
+  /// Appelé juste après le changement de jour (#285, `MonthlyThemeSettings`).
+  @ObservationIgnored var onChange: (() -> Void)?
+  var timeZone: TimeZone { calendar().timeZone }
+
   @ObservationIgnored private let now: () -> Date
   @ObservationIgnored private let calendar: () -> Calendar
   /// Jour affiché, au format des menus : il change aussi avec le fuseau.
@@ -44,5 +48,6 @@ import UIKit
     guard day != self.day || day != HomeSummary.dayString(self.date, calendar: calendar) else { return }
     self.day = day
     self.date = date
+    onChange?()
   }
 }

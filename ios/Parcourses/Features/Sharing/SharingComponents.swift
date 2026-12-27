@@ -45,7 +45,10 @@ struct AvatarStyle {
   /// Ticket : encre sur `paperEdge`, anneau `paper`.
   static let ticket = AvatarStyle(text: Palette.ink, fill: Palette.paperEdge, ring: Palette.paper)
   /// Accueil « Marché », sur une carte : `onHerbContainer` sur `herbContainer`, anneau `card`.
-  static let kitchen = AvatarStyle(text: Kitchen.onHerbContainer, fill: Kitchen.herbContainer, ring: Kitchen.card)
+  /// Calculé : `card` suit le mois (#285).
+  static var kitchen: AvatarStyle {
+    AvatarStyle(text: Kitchen.onHerbContainer, fill: Kitchen.herbContainer, ring: Kitchen.card)
+  }
 }
 
 /// Pastilles empilées (8 pt de recouvrement). Aux tailles d'accessibilité, une seule pastille porte le nombre.
@@ -87,11 +90,13 @@ struct BarAvatarStack: View {
   var body: some View {
     let shown = shown
     let step = size - 8
+    // Lues ici, pas dans le dessin : la vue suit ainsi les couleurs du mois (#285).
+    let (fill, ring) = (theme.paperEdge, theme.paper)
     Canvas { context, _ in
       for (index, label) in shown.enumerated() {
         let circle = CGRect(x: CGFloat(index) * step, y: 0, width: size, height: size)
-        context.fill(Path(ellipseIn: circle), with: .color(theme.paperEdge))
-        context.stroke(Path(ellipseIn: circle.insetBy(dx: 1, dy: 1)), with: .color(theme.paper), lineWidth: 2)
+        context.fill(Path(ellipseIn: circle), with: .color(fill))
+        context.stroke(Path(ellipseIn: circle.insetBy(dx: 1, dy: 1)), with: .color(ring), lineWidth: 2)
         let text = context.resolve(
           Text(label).font(.system(size: size * 0.43, weight: .bold, design: theme.fontDesign))
             .foregroundStyle(theme.ink))
@@ -215,5 +220,20 @@ extension View {
     } else {
       self
     }
+  }
+}
+
+/// Capsule propre à un écran : message et révision, qui relance la minuterie de 4 s quand le même message revient.
+struct ToastState: Equatable {
+  private(set) var message: String?
+  private(set) var revision = 0
+
+  mutating func show(_ message: String) {
+    self.message = message
+    revision += 1
+  }
+
+  mutating func dismiss() {
+    message = nil
   }
 }

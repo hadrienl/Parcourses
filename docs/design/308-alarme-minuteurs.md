@@ -150,3 +150,14 @@ L'utilisateur a validé la maquette et les cinq premiers points, puis ajouté le
 **Limite, navigateur d'agent ouvert sans demande affichée :** « Ouvrir la recette » sur l'alarme, ou un minuteur touché dans le widget, le ferme. Pendant une approbation ou l'attente de la connexion, la recette attend.
 
 Écarts de réalisation : sons en WAV sur Android, l'encodeur Vorbis disponible ajoutant un blanc au raccord ; `ViewFlipper` à la place d'`AdapterViewFlipper`, sans service à écrire ; avant Android 12, la grande taille montre quatre minuteurs puis « et N autres ».
+
+## 6. Android : autorisation de l'alarme (26 décembre 2026)
+
+Constaté sur un Samsung sous Android 17 : sans accès aux alarmes exactes, l'alerte d'un minuteur n'est arrivée qu'à la réouverture de l'app. Android l'avait décalée de 3 minutes, puis Samsung l'a retenue, app gelée. L'utilisateur a validé une fenêtre au premier minuteur, plutôt que `USE_EXACT_ALARM` (§1, Autorisation).
+
+- **Un seul parcours, une fois :** les notifications, puis aussitôt l'alarme, jamais deux questions des recettes à la fois. Les textes disent que la seconde autorisation est celle qui fait sonner : à l'essai, accepter les notifications avait laissé croire que tout était prêt. Le minuteur est déjà lancé et le reste.
+- **Refus, ou retour sans rien activer :** la fenêtre ne revient pas. La recette et « Minuteries » disent que le minuteur ne sonnera pas, avec le réglage.
+- **Accès accordé :** les minuteurs en cours deviennent de vraies alarmes, au signal d'Android ou au retour dans l'app.
+- **Alerte retenue plus de 5 minutes, accès accordé entre-temps :** « Terminé à … » sans sonner. Sans accès : la notification ordinaire, même en retard.
+- **Accès retiré :** Android ferme l'app et efface ses alarmes ; elles sont reposées à la réouverture.
+- **Essai du 26 décembre 2026 :** sur ce Samsung, accès accordé à la main, l'utilisateur confirme que l'alarme fonctionne. Reste à essayer : la fenêtre elle-même, et un minuteur de 30 minutes téléphone verrouillé, assez long pour que l'app soit gelée.

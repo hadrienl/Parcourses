@@ -7,9 +7,12 @@ nonisolated struct MenuCalendar: Codable, Identifiable, Equatable {
   let name: String
   let role: String
   let suggestedStart: String?
+  /// Propriétaire (#173). Absent d'un cache antérieur.
+  var ownerId: UUID? = nil
   enum CodingKeys: String, CodingKey {
     case id, name, role
     case suggestedStart = "suggested_start"
+    case ownerId = "owner_id"
   }
 }
 nonisolated struct MenuIngredient: Codable, Equatable {
@@ -134,6 +137,14 @@ nonisolated struct MenuInvitation: Codable, Identifiable, Equatable {
   let id: UUID
   let name: String
   let role: String
+  /// Expéditeur : le propriétaire du calendrier (#173). Absents d'un cache antérieur.
+  var ownerId: UUID? = nil
+  var ownerName: String? = nil
+  enum CodingKeys: String, CodingKey {
+    case id, name, role
+    case ownerId = "owner_id"
+    case ownerName = "owner_name"
+  }
 }
 nonisolated struct MenuSnapshot: Codable, Equatable {
   var calendars: [MenuCalendar] = []
@@ -178,8 +189,53 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
     favorites.removeAll { $0.id == id }
   }
 
+  /// Personne bloquée (#173) : ses calendriers, leurs plats et ses invitations quittent l'écran.
+  mutating func removeOwner(_ userId: UUID) {
+    removeCalendars(Set(calendars.filter { $0.ownerId == userId }.map(\.id)))
+    invitations.removeAll { $0.ownerId == userId }
+  }
+
+  /// Calendrier ou invitation signalé puis disparu, ou quitté par un blocage (#173).
+  mutating func removeModerated(_ request: ModerationRequest) {
+    switch request.kind {
+    case .calendar: removeCalendars([request.targetId])
+    case .invitation: invitations.removeAll { $0.id == request.targetId }
+    case .list, .member, .product: break
+    }
+  }
+
+  private mutating func removeCalendars(_ gone: Set<UUID>) {
+    calendars.removeAll { gone.contains($0.id) }
+    entries.removeAll { gone.contains($0.calendarId) }
+    batches.removeAll { gone.contains($0.calendarId) }
+  }
+
   /// Favori par son identifiant.
   func favorite(_ id: UUID) -> MenuFavorite? { favorites.first { $0.id == id } }
+}
+
+/// Partage d'un calendrier : la feuille garde celui pour lequel elle a été demandée, même si la sélection change (#368).
+struct MenuSharing: Identifiable {
+  let calendarId: UUID
+  var members: [[String: String]]
+  var id: UUID { calendarId }
+}
+
+/// Adresse saisie dans « Partager » : gardée d'une ouverture à l'autre pour le même calendrier, vidée pour un autre,
+/// qu'elle ferait inviter au mauvais endroit (#368).
+struct MenuInvitationDraft {
+  var email = ""
+  private var calendarId: UUID?
+
+  mutating func open(for calendar: UUID) {
+    if calendarId != calendar { email = "" }
+    calendarId = calendar
+  }
+
+  /// Invitation envoyée : adresse vidée, sauf si une autre a été saisie ou un autre calendrier ouvert entre-temps (#375).
+  mutating func sent(_ address: String, for calendar: UUID) {
+    if calendarId == calendar, email == address { email = "" }
+  }
 }
 
 @MainActor @Observable final class MenusModel {
@@ -198,6 +254,12 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
   var stoppedTimers: [RecipeStoppedTimer] = []
   private let gateway: (any RemoteGateway)?
   private var account: UUID?
+  /// Relecture qui suit un signalement ou un blocage (#173) : pour les tests.
+  @ObservationIgnored private(set) var rereading: Task<Void, Never>?
+  /// Retraits faits sans attendre le serveur : un instantané demandé avant l'un d'eux est périmé.
+  @ObservationIgnored private var removals = 0
+  /// Prénoms des propriétaires (#173), par calendrier : l'instantané ne donne que leur compte.
+  private var ownerNames: [UUID: String] = [:]
   /// Compte dont l'instantané est affiché (cache compris).
   var accountId: UUID? { account }
   private let prepareList: @MainActor (UUID) async -> Bool
@@ -312,9 +374,11 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
       }
       loadCachedAccount(id)
       MenuImageCache.shared.activate(account: id, gateway: gateway)
+      let removalsBefore = removals
       let data = try await gateway.menusRequest(action: "snapshot", arguments: Data("{}".utf8))
-      // Compte quitté pendant la lecture : sa réponse n'est ni montrée ni gardée, les menus sont relus.
-      guard !wasPurged(since: marker) else {
+      // Compte quitté, ou personne bloquée (#173), pendant la lecture : sa réponse n'est ni montrée ni gardée, les
+      // menus sont relus.
+      guard !wasPurged(since: marker), removals == removalsBefore else {
         reloadRequested = true
         return
       }
@@ -373,6 +437,7 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
   private func loadCachedAccount(_ id: UUID) {
     guard account != id else { return }
     account = id
+    ownerNames = [:]
     stoppedTimers = []
     let cached = defaults.data(forKey: "menus.cache.\(id)")
       .flatMap { try? JSONDecoder().decode(MenuSnapshot.self, from: $0) }
@@ -398,8 +463,32 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
     } catch { return nil }
   }
 
-  /// Une action demandée pendant une autre n'est pas envoyée, et le dit (#251).
-  @discardableResult func perform(_ action: String, _ arguments: [String: Any] = [:]) async -> [String: Any]? {
+  /// Partage du calendrier choisi, pour ouvrir sa feuille. `nil` si un autre calendrier a été choisi avant la réponse :
+  /// la feuille montrerait les membres d'un calendrier que l'écran n'affiche plus (#368).
+  func loadSharing() async -> MenuSharing? {
+    guard let asked = selected else { return nil }
+    let result = await perform("sharing", calendar: asked)
+    guard selected == asked else {
+      // L'échec de cette lecture ne concerne pas le calendrier affiché maintenant.
+      if result == nil, !busy { error = nil }
+      return nil
+    }
+    let rows = result?["members"] as? [[String: Any]] ?? []
+    return MenuSharing(
+      calendarId: asked,
+      members: rows.map {
+        [
+          "id": $0["user_id"] as? String ?? "", "name": $0["name"] as? String ?? ModerationRequest.Person.unnamedMember,
+          "role": $0["role"] as? String ?? "",
+        ]
+      })
+  }
+
+  /// Une action demandée pendant une autre n'est pas envoyée, et le dit (#251). `calendar` : calendrier visé par une
+  /// feuille déjà ouverte ; sinon, celui qui est choisi à l'écran.
+  @discardableResult func perform(
+    _ action: String, _ arguments: [String: Any] = [:], calendar: UUID? = nil
+  ) async -> [String: Any]? {
     guard !busy else {
       error = Self.busyMessage
       return nil
@@ -407,7 +496,7 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
     guard gateway != nil else { return nil }
     error = nil
     do {
-      return try await request(action, arguments)
+      return try await request(action, arguments, calendar: calendar)
     } catch {
       self.error =
         error is ListNotReady
@@ -425,7 +514,8 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
   /// Envoie l'action, puis relit les menus. `confirmed` reçoit la réponse du serveur, avant cette relecture et après
   /// elle si elle échoue : l'écran ne garde pas un état que le serveur vient de changer.
   private func request(
-    _ action: String, _ arguments: [String: Any], confirmed: ([String: Any]?) -> Void = { _ in }
+    _ action: String, _ arguments: [String: Any], calendar: UUID? = nil,
+    confirmed: ([String: Any]?) -> Void = { _ in }
   ) async throws -> [String: Any]? {
     guard !busy, let gateway else { throw RemoteError.unexpected }
     busy = true
@@ -437,7 +527,7 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
       if error == Self.busyMessage { error = nil }
     }
     var args = arguments
-    if let selected { args["calendar_id"] = selected.uuidString }
+    if let target = calendar ?? selected { args["calendar_id"] = target.uuidString }
     let marker = purgeMarker()
     let user = try await gateway.currentAccountId()
     guard !wasPurged(since: marker) else { throw RemoteError.accountChanged }
@@ -453,7 +543,8 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
     // Compte quitté pendant l'opération : sa réponse ne touche plus à l'appareil.
     guard !wasPurged(since: marker) else { throw RemoteError.accountChanged }
     let result = try JSONSerialization.jsonObject(with: response) as? [String: Any]
-    if let id = result?["calendar_id"] as? String { selected = UUID(uuidString: id) }
+    // Le serveur renvoie le calendrier visé : pour une feuille liée au sien, l'écran garde son choix (#368).
+    if calendar == nil, let id = result?["calendar_id"] as? String { selected = UUID(uuidString: id) }
     if action == "shopping_generate" {
       // L'intention est gardée tant que la liste n'est pas sur l'appareil : un nouvel essai rend la même liste.
       guard let value = result?["list_id"] as? String, let id = UUID(uuidString: value), await prepareList(id) else {
@@ -503,6 +594,80 @@ nonisolated struct MenuSnapshot: Codable, Equatable {
     if removed == nil { RecipeFavoriteReminders.cancel(entryId: entry.id) }
     AccessibilityNotification.Announcement(removed == nil ? "Ajoutée aux favoris" : "Retirée des favoris").post()
     return .done
+  }
+
+  // MARK: - Signaler et bloquer (#173)
+
+  /// Propriétaire du calendrier choisi, à bloquer ; `nil` si c'est moi, ou s'il n'est pas connu (cache antérieur).
+  var calendarOwner: ModerationRequest.Person? {
+    guard let calendar, calendar.role != "owner", let ownerId = calendar.ownerId, ownerId != account else { return nil }
+    return ModerationRequest.Person(
+      userId: ownerId, name: ownerNames[calendar.id] ?? ModerationRequest.Person.unnamedMember)
+  }
+
+  /// Lit le prénom du propriétaire du calendrier choisi. Sans réponse, le menu dit « Un autre membre ».
+  func loadCalendarOwner() async {
+    guard let gateway, calendarOwner != nil, let id = selected, ownerNames[id] == nil else { return }
+    let reader = account
+    guard let arguments = try? JSONSerialization.data(withJSONObject: ["calendar_id": id.uuidString]),
+      let data = try? await gateway.menusRequest(action: "sharing", arguments: arguments),
+      let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+      account == reader, let name = result["owner_name"] as? String
+    else { return }
+    ownerNames[id] = name
+  }
+
+  /// Réponse à afficher ; `targetLeft` : invitation, calendrier ou membre à retirer de l'écran.
+  struct ModerationReply: Equatable {
+    let message: String
+    var targetLeft = false
+  }
+
+  /// Signale ou bloque. Ce qui part quitte l'écran et le cache aussitôt ; la réponse n'attend pas la relecture des
+  /// menus (`rereading`), qui peut être longue ou échouer.
+  func moderate(_ request: ModerationRequest, _ choice: ModerationChoice, center: SharingCenter) async
+    -> ModerationReply
+  {
+    let left =
+      request.kind == .calendar ? snapshot.calendars.first { $0.id == request.targetId }?.name : nil
+    let reader = account
+    let marker = purgeMarker()
+    let outcome = await center.perform(request, choice: choice)
+    // Compte quitté entre-temps : l'instantané n'est plus celui de la demande, et rien n'est réécrit.
+    let isSameAccount = account == reader && !wasPurged(since: marker)
+    switch outcome {
+    case .failed(let message):
+      return ModerationReply(message: message)
+    case .done(blocked: false):
+      return ModerationReply(message: ModerationTexts.reported)
+    case .gone:
+      if isSameAccount { forget { $0.removeModerated(request) } }
+      reread()
+      return ModerationReply(message: ModerationTexts.goneError, targetLeft: true)
+    case .done(blocked: true):
+      if isSameAccount {
+        forget {
+          if let userId = request.person?.userId { $0.removeOwner(userId) }
+          $0.removeModerated(request)
+        }
+      }
+      reread()
+      let name = request.person?.name ?? ""
+      let message =
+        choice == .block
+        ? ModerationTexts.blocked(name, leftList: left) : ModerationTexts.reportedAndBlocked(name, leftList: left)
+      return ModerationReply(message: message, targetLeft: true)
+    }
+  }
+
+  private func reread() { rereading = Task { await load() } }
+
+  /// Retire de l'écran et du cache, sans attendre la relecture.
+  private func forget(_ change: (inout MenuSnapshot) -> Void) {
+    removals += 1
+    change(&snapshot)
+    if !snapshot.calendars.contains(where: { $0.id == selected }) { selected = snapshot.calendars.first?.id }
+    cacheSnapshot()
   }
 
   /// Garde pour une relance hors connexion l'instantané corrigé sur l'appareil.

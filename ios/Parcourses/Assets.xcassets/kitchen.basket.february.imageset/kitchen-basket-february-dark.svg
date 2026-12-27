@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+<!-- kitchen.basket.february, panier du mois, dark (#285) -->
+<path fill="none" stroke="#E8C9A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M32 50C32 16 88 16 88 50"/>
+<path fill="none" stroke="#C0668F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M74 40V20M82 40L87 20"/>
+<ellipse fill="#7FC08A" cx="73" cy="20" rx="4.5" ry="8" transform="rotate(-12 73 20)"/>
+<ellipse fill="#7FC08A" cx="88" cy="20" rx="4.5" ry="8" transform="rotate(18 88 20)"/>
+<circle fill="#C0668F" cx="79" cy="42" r="10.5"/>
+<path fill="#5AA06C" d="M26 50q-5-20 9-23q8 12 5 23z"/>
+<path fill="#5AA06C" d="M66 50q5-18-5-22q-8 10-6 22z"/>
+<circle fill="#EBD8B4" cx="39" cy="41" r="8"/>
+<circle fill="#EBD8B4" cx="47" cy="33" r="9"/>
+<circle fill="#EBD8B4" cx="56" cy="40" r="8.5"/>
+<circle fill="#EBD8B4" cx="47" cy="43" r="9"/>
+<path fill="#B07A45" d="M18 48H102L94 84H26Z"/>
+<path fill="none" stroke="#E8C9A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M24 60H96M27 72H93"/>
+<path fill="#7FC08A" d="M100 70q10-10 16-4q-6 8-16 4z"/>
+</svg>

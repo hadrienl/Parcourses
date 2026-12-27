@@ -82,6 +82,9 @@ la même page d'App Store Connect et en générer une autre.
 
 ## Avant d'envoyer : CI iOS complète et verte sur le commit publié
 
+> **Exception pour la 1.0.0** : les tests locaux font foi avant TestFlight, sans pipeline complet (voir
+> [`release-1.0.0.md`](release-1.0.0.md)). `fastlane beta` ne vérifie pas la CI.
+
 Les PR ne testent qu'une partie d'iOS 18, la version minimale de l'app (#188). Un build ne part que si la CI iOS
 **complète** est verte sur **le commit exact** qui sera publié. Un passage de PR ou de main ne suffit pas : il a pu ne rejouer
 qu'une partie des tests. Depuis la branche à publier, une fois poussée :
@@ -122,7 +125,7 @@ bundle exec fastlane beta
 4. Archive en Release, signé automatiquement pour l'équipe `QMJKZ67Z3H`, et exporte l'IPA dans `ios/build/`.
 5. Envoie l'IPA et ses symboles sur TestFlight, sans attendre le traitement d'Apple, puis supprime `ios/build/`.
 
-La version affichée vient de `MARKETING_VERSION` dans `ios/Config/Base.xcconfig` (`0.1.0` au départ). Pour une
+La version affichée vient de `MARKETING_VERSION` dans `ios/Config/Base.xcconfig` (`1.0.0`). Pour une
 nouvelle version, la changer dans une PR. La question du chiffrement n'est pas posée à chaque build :
 `ITSAppUsesNonExemptEncryption = NO` est dans l'Info.plist, et un test le vérifie (l'app n'utilise que le HTTPS
 standard, exempté).
@@ -204,7 +207,8 @@ Ces réglages ne passent pas par fastlane, ou pas encore :
 - *Informations pour la revue* (contact, notes pour le relecteur), au moment de la soumission. Le relecteur se connecte
   avec le compte de revue (#149) : adresse et code fixes, réglés comme le décrit `docs/hosted-supabase.md`, section
   « Compte de revue des stores (#149) ». Les mêmes identifiants vont dans les informations de test de TestFlight.
-- *Confidentialité de l'app* : déjà remplie (voir `docs/app-store-privacy.md`).
+- *Confidentialité de l'app* : à compléter pour la 1.0.0 (photos, position exacte) : réponses dans
+  `docs/release-1.0.0-declarations.md`, raisons dans `docs/app-store-privacy.md`.
 
 ## Mettre fastlane à jour
 

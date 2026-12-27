@@ -67,11 +67,7 @@ struct MenuDayView: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       if !typeSize.isAccessibilitySize {
-        Image("kitchen.home")
-          .resizable()
-          .scaledToFit()
-          .frame(width: 84)
-          .accessibilityHidden(true)
+        KitchenBasket(width: 84)
       }
     }
     .padding(Space.m)

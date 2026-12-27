@@ -48,18 +48,21 @@ open class ParcoursesApp :
         // Photos et rayons des ingrédients lus hors du fil principal (`appScope` : `Default`), avant la première liste
         // ou recette ouverte.
         appScope.launch { StandardPhotos.warmUp() }
-        RecipeStepNotifications(this).rearmFuture()
+        val alerts = RecipeStepNotifications(this)
+        val alarmAccess = RecipeAlarmAccess(alerts)
+        alerts.rearmFuture()
         // Une fois la base ouverte : ajouté au premier plan, l'observateur reçoit aussitôt `onStart`.
         appScope.launch(Dispatchers.Main) {
             container.storage.awaitReady()
-            ProcessLifecycleOwner.get().lifecycle.addObserver(foregroundObserver())
+            ProcessLifecycleOwner.get().lifecycle.addObserver(foregroundObserver(alarmAccess))
         }
     }
 
     /** Canal temps réel du partage (#87 §6.6) : ouvert au premier plan de l'app, fermé en arrière-plan. */
-    private fun foregroundObserver() =
+    private fun foregroundObserver(alarmAccess: RecipeAlarmAccess) =
         object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
+                alarmAccess.onForeground()
                 container.realtime?.foreground()
                 container.onProcessForeground()
             }

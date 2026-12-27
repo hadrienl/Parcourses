@@ -117,6 +117,20 @@ que le texte, qui devient des articles. Seuls ces articles partent au serveur, c
   les apps : l'app n'envoie rien pour l'obtenir.
 - `PrivacyInfo.xcprivacy` : rien à ajouter, le micro n'est pas une API à raison obligatoire.
 
+## Signalements et blocages (#173)
+
+Un signalement garde le compte qui signale, le compte signalé et une copie de ce qui est signalé, selon le cas : nom d'une
+liste ou d'un calendrier, 50 noms d'articles ou de recettes au plus, prénom, ou mot du catalogue. Ni commentaire de la
+personne qui signale, ni adresse e-mail. Il est effacé au bout d'un an ; l'e-mail reçu par l'équipe est effacé à la main au
+même terme. Un blocage garde les deux comptes et la date, jusqu'à la suppression de l'un des deux ou un déblocage par l'équipe.
+
+L'e-mail à l'équipe contient la même copie et les identifiants des comptes concernés. Supprimer un compte efface son lien
+avec le signalement, pas le signalement ; l'identifiant d'un membre signalé reste alors dans `target_id` jusqu'à l'effacement.
+
+- Aucun type nouveau : `UserID`, `Name` et `OtherUserContent`, déjà déclarés, liés à l'utilisateur, sans suivi.
+- Finalité : *App Functionality*, qui couvre la sécurité.
+- `PrivacyInfo.xcprivacy` : rien à ajouter.
+
 ## Points à revoir si le code change
 
 - Ajouter des notifications push : le jeton d'appareil devient un identifiant à déclarer.

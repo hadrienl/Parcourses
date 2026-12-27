@@ -130,7 +130,7 @@ internal fun RecipeCookingView(
         topBar = {
             Column(Modifier.statusBarsPadding()) {
                 CookingTopBar(recipe, kitchen.favorite, close)
-                if (cooking.timersNotify) RecipeTimerNotificationControls(cooking.progress.stepTimers.values)
+                if (cooking.timersNotify) CookingTimerControls(cooking, snackbar, scope)
                 // Un minuteur en cours pose déjà la sienne, qui vaut aussi pour le rappel : jamais deux à la fois.
                 val timers = cooking.progress.stepTimers.values
                 val timing = cooking.timersNotify && timers.any { it.endsAt > Instant.now() }
@@ -157,6 +157,19 @@ internal fun RecipeCookingView(
                 RecipeReset(enabled = !cooking.progress.isEmpty, restart)
             }
         }
+    }
+}
+
+/** Autorisations des minuteurs en cours ; l'accès aux alarmes, une fois accordé, est confirmé au retour (#308). */
+@Composable
+private fun CookingTimerControls(
+    cooking: RecipeCooking,
+    snackbar: SnackbarHostState,
+    scope: CoroutineScope,
+) {
+    val allowed = stringResource(R.string.recipe_alarm_permission_allowed)
+    RecipeTimerNotificationControls(cooking.progress.stepTimers.values) {
+        scope.launch { snackbar.showSnackbar(allowed) }
     }
 }
 

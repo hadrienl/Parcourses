@@ -31,6 +31,7 @@ struct AccountView: View {
           .accessibilityIdentifier("about")
       }.kitchenRow()
     }
+    .redrawnWithMonth()
     .accessibilityIdentifier("accountContent")
     .font(.body)
     .ticketBackground()

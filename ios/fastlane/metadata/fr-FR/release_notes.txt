@@ -1,0 +1,12 @@
+Parcourses s'occupe maintenant aussi des repas.
+
+• Menus : un calendrier des plats de la semaine, à partager avec votre foyer. « Faire les courses » en tire une liste rangée par rayon, quantités additionnées.
+• Assistants : connectez Claude ou ChatGPT (offres Business, Enterprise ou Edu) pour qu'il ajoute les plats au calendrier. Vous choisissez les calendriers qu'il peut lire ou modifier.
+• Recettes : ingrédients et étapes à cocher, temps et nombre de parts, rappel des plats à lancer la veille.
+• Minuteurs : cochez une étape avec une durée, le sien démarre et vous prévient à la fin. Sonnerie au choix, et widget.
+• Favoris : gardez les recettes réussies.
+• Dictée : dites plusieurs articles d'une traite, puis relisez avant d'ajouter (iOS 26 et plus).
+• Une nouvelle présentation, avec des photos pour les articles et un onglet Compte.
+• Couleurs du mois : le fond, les boutons et le panier de l'accueil suivent les saisons. Vous pouvez garder les couleurs d'origine, dans À propos.
+
+Les menus demandent un compte avec une adresse e-mail. Les listes s'utilisent toujours sans compte.

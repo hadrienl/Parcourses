@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+<!-- kitchen.basket.easter, calque de fête, posé sur le panier du mois, light (#285) -->
+<ellipse fill="#3D6FB4" cx="112" cy="74.5" rx="7" ry="10.5"/>
+<circle fill="#FFFDF8" cx="112" cy="69" r="1.5"/>
+<circle fill="#FFFDF8" cx="115" cy="75" r="1.5"/>
+<circle fill="#FFFDF8" cx="111.5" cy="80" r="1.5"/>
+<ellipse fill="#E88AA0" cx="101.5" cy="73" rx="7.5" ry="11.5"/>
+<path fill="none" stroke="#FFFDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M95 71.5l3.2 3.2l3.3-3.2l3.3 3.2l3.2-3.2"/>
+</svg>

@@ -303,6 +303,8 @@ class RecipeDetailTest {
         rule.onNodeWithText("Être prévenu à la fin ?").assertIsDisplayed()
         rule.onNodeWithText("Pas maintenant").performClick()
         assertTrue(asked.getBoolean(TIMER_ASKED, false))
+        // Puis la fenêtre des alarmes (#308), si leur accès manque aussi.
+        rule.onNodeWithText("Pas maintenant").performClick()
 
         scrollTo("recipe_timer_alerts_off_1")
         rule.onNodeWithText("Notifications désactivées · Réglages").performClick()

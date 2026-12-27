@@ -11,6 +11,9 @@ struct ItemSuggestion: Identifiable, Equatable {
   let lastUsedAt: Date?
 
   var id: String { normalizedName }
+
+  /// Venue du catalogue commun, jamais saisie par la personne : seule une telle suggestion se signale (#173 §2).
+  var isFromCatalog: Bool { productId != nil && useCount == 0 }
 }
 
 /// Index d'autocomplétion : historique de l'utilisateur et catalogue local.

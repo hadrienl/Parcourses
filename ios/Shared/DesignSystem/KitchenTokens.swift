@@ -6,23 +6,25 @@ import SwiftUI
 
 /// Couleurs `kitchen.color.marche` : claires, sombres, et variantes Contraste augmenté (absentes de la proposition,
 /// ajoutées par le lot 2 avec la règle de `Palette` : texte secondaire et accent à 7:1 au moins, traits à 3:1).
+/// Fonds, filets et accent suivent le mois (#285, `KitchenPalette`) : à lire dans un `body`, jamais à garder dans un
+/// `static let`. Les rapports notés ici sont ceux du thème de base.
 enum Kitchen {
   /// Fond des écrans.
-  static let canvas = Palette.dynamic(light: 0xFBF3E6, dark: 0x1B1512)
+  static var canvas: Color { MonthlyTheme.shared.colors.canvas }
   /// Fond des cartes.
-  static let card = Palette.dynamic(light: 0xFFFDF8, dark: 0x271F1A)
+  static var card: Color { MonthlyTheme.shared.colors.card }
   /// 14,6:1 sur `canvas` en clair, 15,6:1 en sombre.
   static let ink = Palette.dynamic(light: 0x2A1F17, dark: 0xF7EDE2, lightHigh: 0x1A120C, darkHigh: 0xFFF8F0)
   /// Texte secondaire : 6,1:1 sur `canvas` en clair (9,1:1 en contraste augmenté), 8,3:1 sur `card` en sombre.
   static let inkMuted = Palette.dynamic(light: 0x6B5849, dark: 0xC9B7A6, lightHigh: 0x4F3F33, darkHigh: 0xDCCDBF)
   /// Tomate : 5,2:1 sur `canvas` en clair (7,6:1 en contraste augmenté), 7,5:1 sur `card` en sombre.
-  static let accent = Palette.dynamic(light: 0xB93A12, dark: 0xFF9468, lightHigh: 0x8F2A0A)
-  static let onAccent = Palette.dynamic(light: 0xFFFFFF, dark: 0x3A1203)
+  static var accent: Color { MonthlyTheme.shared.colors.accent }
+  static var onAccent: Color { MonthlyTheme.shared.colors.onAccent }
   /// Herbe : coche, progression.
   static let herb = Palette.dynamic(light: 0x2F6B3A, dark: 0x93D3A0, lightHigh: 0x245530)
   static let onHerb = Palette.dynamic(light: 0xFFFFFF, dark: 0x10301A)
-  static let accentContainer = Palette.dynamic(light: 0xFBDCCB, dark: 0x5A2814)
-  static let onAccentContainer = Palette.dynamic(light: 0x6E1F05, dark: 0xFFDCCB)
+  static var accentContainer: Color { MonthlyTheme.shared.colors.accentContainer }
+  static var onAccentContainer: Color { MonthlyTheme.shared.colors.onAccentContainer }
   static let herbContainer = Palette.dynamic(light: 0xDCEBD3, dark: 0x1F3B27)
   static let onHerbContainer = Palette.dynamic(light: 0x1E4A27, dark: 0xC5ECCB)
   static let saffronContainer = Palette.dynamic(light: 0xFCE6B4, dark: 0x4A3612)
@@ -30,11 +32,11 @@ enum Kitchen {
   /// Contours de contrôles : 3,7:1 au moins.
   static let outline = Palette.dynamic(light: 0x8F7B69, dark: 0x9C8A7A, lightHigh: 0x6B5849, darkHigh: 0xB3A190)
   /// Filets décoratifs ; en contraste augmenté, 3:1 au moins pour se voir.
-  static let divider = Palette.dynamic(light: 0xEADFCF, dark: 0x3A2F28, lightHigh: 0x8F7B69, darkHigh: 0x9C8A7A)
+  static var divider: Color { MonthlyTheme.shared.colors.divider }
   /// Bandeaux et emplacements de photo vides.
-  static let band = Palette.dynamic(light: 0xF8E6CF, dark: 0x2A211B)
+  static var band: Color { MonthlyTheme.shared.colors.band }
   /// Fond mesuré des photos de #182 (en sombre : carreau tamisé).
-  static let photoBackdrop = Palette.dynamic(light: 0xFDF4E6, dark: 0xE4DBCF)
+  static var photoBackdrop: Color { MonthlyTheme.shared.colors.photoBackdrop }
 
   /// Rayons `kitchen.radius.marche` ; puces et boutons sont des capsules.
   enum Radius {

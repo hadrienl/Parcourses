@@ -91,7 +91,14 @@ actor ScriptedSyncGateway: RemoteGateway {
   /// Menus (#235) : réponse choisie par le test, selon l'action.
   var menus: (@Sendable (String) async throws -> Data)?
   func setMenus(_ handler: @escaping @Sendable (String) async throws -> Data) { menus = handler }
+  /// Calendrier visé par chaque action des menus, dans l'ordre d'envoi (#368).
+  var menusTargets: [String] = []
   func menusRequest(action: String, arguments: Data) async throws -> Data {
+    if let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any],
+      let calendar = args["calendar_id"] as? String
+    {
+      menusTargets.append("\(action) \(calendar)")
+    }
     guard let menus else { throw RemoteError.unexpected }
     return try await menus(action)
   }

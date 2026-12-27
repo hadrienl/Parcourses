@@ -16,6 +16,8 @@ nonisolated final class TextMeasureTests: XCTestCase {
     for (label, height) in [
       ("DONNÉES CARTOGRAPHIQUES", 187.3), ("VOS DONNÉES", 125.3), ("Données cartographiques", 187.5),
       ("Politique de confidentialité", 141.5),
+      // En-têtes de Connexion agents sur iOS 18.6, en `footnote` (run 51750323674).
+      ("CONNECTER UN AGENT", 104.7), ("AGENTS CONNECTÉS", 104.7),
       ("Parcourses ne vous suit pas et n'utilise aucun outil d'analyse tiers.", 327.5), (privacy, 1691.5),
     ] {
       let needed = TextGrowth.minimumHeight(
@@ -39,6 +41,7 @@ nonisolated final class TextMeasureTests: XCTestCase {
     func measures(_ key: String, _ label: String, _ size: CGSize) -> TextMeasures {
       var result = TextMeasures()
       result.isComplete = true
+      result.row = 374
       result.texts[key] = .init(label: label, size: size)
       return result
     }
@@ -53,6 +56,126 @@ nonisolated final class TextMeasureTests: XCTestCase {
     // Une seule ligne en AX5 : la hauteur minimale de la ligne ne suffit pas.
     XCTAssertEqual(failures("À propos", 79), [])
     XCTAssertEqual(failures("À propos", 56).count, 1)
+  }
+
+  /// Compte sur iOS 18.6 (run 51750323674) : aucun texte n'occupe toute la ligne. La largeur vient des cellules, et
+  /// « Connexion utilisateur » tient sur deux lignes ; avec une ligne perdue, il est signalé.
+  @MainActor
+  func testRowsWithoutAnyWideText() {
+    func failures(_ height: CGFloat, row: CGFloat = 374) -> [String] {
+      func measures(_ size: CGSize) -> TextMeasures {
+        var result = TextMeasures()
+        result.isComplete = true
+        result.row = row
+        result.texts["|Connexion utilisateur"] = .init(label: "Connexion utilisateur", size: size)
+        return result
+      }
+      return TextGrowth(
+        .account, standard: measures(CGSize(width: 163, height: 20.3)),
+        largest: measures(CGSize(width: 260, height: height))
+      ).failures.filter { !$0.contains("absent") }
+    }
+    XCTAssertEqual(failures(125.3), [])
+    XCTAssertEqual(failures(62.7).count, 1)
+    XCTAssertEqual(failures(125.3, row: 0).filter { $0.contains("largeur") }.count, 1, "largeur inconnue : bloquant")
+  }
+
+  /// Feuille de recette en AX5, cadres d'après la capture d'iOS 18.6 (run 51800145095), ingrédients exposés en un ou deux
+  /// textes. Un texte qui perd une ligne, raccourci ou absent, et un titre de barre coupé sont signalés.
+  @MainActor
+  func testRecipeSheetTexts() {
+    typealias Text = RecipeSheetTexts.Text
+    // Encres lues sur la même capture.
+    func text(_ label: String, _ width: CGFloat, _ height: CGFloat, ink: [CGFloat] = []) -> Text {
+      Text(label: label, frame: CGRect(x: 40, y: 200, width: width, height: height), ink: ink)
+    }
+    let consulted = "Tomates, 4 pièce(s), ingrédient consulté"
+    let common: [Text] = [
+      text(consulted, 334, 125.3, ink: [236.7, 240.3]), text("PRÉPARATION", 334, 52.3),
+      text("1. Couper les tomates en dés de 2 cm, garder le jus.", 334, 250.7),
+    ]
+    let split: [Text] = [
+      text("Basilic", 155, 62.7), text("1 pièce(s)", 224, 62.7), text("Poivron", 176, 62.7), text("200 g", 146, 62.7),
+    ]
+    // La première bande est celle de la vignette, que le cadre peut comprendre ou non.
+    let joined: [Text] = [
+      text("Basilic, 1 pièce(s)", 334, 177.3, ink: [35.7, 139.3, 209]),
+      text("Poivron, 200 g", 334, 125.3, ink: [160.3, 130]),
+    ]
+    func bar(_ close: CGFloat = 63.3, _ title: CGFloat = 108.3) -> [Text] {
+      [
+        Text(label: "Fermer", frame: CGRect(x: 20, y: 72, width: 73, height: 34), ink: [close]),
+        Text(label: "Ratatouille", frame: CGRect(x: 146, y: 70, width: 111, height: 28), ink: [title]),
+      ]
+    }
+    func failures(_ list: [Text], bar titles: [Text]? = nil, row: CGFloat = 374) -> [String] {
+      RecipeSheetTexts(list: list, row: row, bar: titles ?? bar()).failures
+    }
+    // Ingrédient consulté exposé en deux textes, comme sur iOS 18.6 (run 51867188310).
+    let apart = [text("▸ Tomates", 252, 63), text("4 pièce(s)", 252, 63)] + common.dropFirst() + split
+    for list in [common + split, common + joined, apart] {
+      XCTAssertEqual(failures(list), [])
+      for index in list.indices {
+        let whole = list[index]
+        var shorter = list
+        // Vignette comprise dans le cadre : elle remplace la ligne perdue, sur la hauteur et sur la capture.
+        let lost: CGFloat = whole.label == "PRÉPARATION" ? 26 : 62.7
+        shorter[index] = text(
+          whole.label, whole.frame.width, whole.frame.height - lost, ink: Array(whole.ink.dropLast()))
+        XCTAssertEqual(failures(shorter).count, 1, "une ligne perdue passe : \(whole.label)")
+        shorter.remove(at: index)
+        XCTAssertFalse(failures(shorter).isEmpty, "absent : \(whole.label)")
+      }
+    }
+    // « ▸ Toma… » au-dessus de la quantité entière : le cadre commun ne change pas, l'encre si.
+    var cut = common + split
+    cut[0].ink[0] = 215.4
+    XCTAssertEqual(failures(cut).count, 1)
+    // « 4 pièce(… » exposé à part : en gras, 240 pt ne suffisent pas.
+    cut = apart
+    cut[1] = text("4 pièce(s)", 240, 63)
+    XCTAssertEqual(failures(cut).count, 1)
+    // « Poivr… » : une seule ligne, trop étroite pour le mot.
+    cut = common + split
+    cut[5] = text("Poivron", 110, 62.7)
+    XCTAssertEqual(failures(cut).count, 1)
+    XCTAssertFalse(failures(common + split, row: 0).isEmpty, "largeur inconnue : bloquant")
+    XCTAssertFalse(failures(common + split, bar: []).isEmpty, "barre non lue : bloquant")
+    XCTAssertEqual(failures(common + split, bar: bar(63.3, 84)).count, 1, "titre réduit puis coupé")
+    XCTAssertEqual(failures(common + split, bar: bar(55, 108.3)).count, 1, "« Fermer » coupé")
+  }
+
+  /// Encre lue sur une image : deux lignes et un filet, en clair et en sombre.
+  func testInkLines() throws {
+    for (paper, ink) in [(UInt32(0xFFFFFF), UInt32(0x8A8A8E)), (0x1C1C1E, 0xFFFFFF)] {
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = 2
+      let image = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 130), format: format).image { _ in
+        Self.fill(paper, CGRect(x: 0, y: 0, width: 300, height: 130))
+        Self.fill(ink, CGRect(x: 10, y: 10, width: 200, height: 40))
+        Self.fill(ink, CGRect(x: 10, y: 70, width: 120, height: 40))
+        Self.fill(ink, CGRect(x: 0, y: 128, width: 300, height: 1))
+      }
+      XCTAssertEqual(RecipeSheetTexts.inkLines(try XCTUnwrap(image.cgImage), scale: 2), [200, 120])
+    }
+  }
+
+  /// Barre translucide : fond à ±3 près. Un texte noir y est mesuré, un texte pâle reste trop pâle, et un dégradé plus
+  /// marqué est refusé.
+  func testTextOnAHazyBar() throws {
+    func bar(_ ink: UInt32, spread: UInt32) throws -> TextContrast {
+      try measure([("Fermer", ink)], haze: TextContrast.barHaze) { rect in
+        for x in 0..<Int(rect.width) {
+          Self.fill(0xF7F7F7 - 0x010101 * (UInt32(x / 8) % (spread + 1)), CGRect(x: x, y: 0, width: 1, height: 400))
+        }
+      }
+    }
+    let black = try bar(0x000000, spread: 3)
+    XCTAssertGreaterThan(black.ratio, 18)
+    XCTAssertEqual(black.glyphs, 6)
+    XCTAssertLessThan(try bar(0x9A938B, spread: 3).ratio, TextContrast.minimum)
+    XCTAssertThrowsError(try bar(0x000000, spread: 60))
+    XCTAssertThrowsError(try measure([("Fermer", 0)]) { Self.fill(0xF7F7F7, $0.insetBy(dx: 100, dy: 0)) })
   }
 
   func testHealthyTextInLightAndDark() throws {
@@ -130,7 +253,7 @@ nonisolated final class TextMeasureTests: XCTestCase {
 
   private func measure(
     _ runs: [(String, UInt32)], on background: UInt32 = paper, origin: CGPoint = CGPoint(x: 16, y: 12),
-    scale: CGFloat = 3, behind: (CGRect) -> Void = { _ in }
+    scale: CGFloat = 3, haze: Int = 0, behind: (CGRect) -> Void = { _ in }
   ) throws -> TextContrast {
     let format = UIGraphicsImageRendererFormat()
     format.scale = scale
@@ -147,7 +270,7 @@ nonisolated final class TextMeasureTests: XCTestCase {
       behind(rect)
       text.draw(in: CGRect(origin: origin, size: CGSize(width: 340, height: 100)))
     }
-    return try TextContrast(XCTUnwrap(image.cgImage), em: 17 * scale)
+    return try TextContrast(XCTUnwrap(image.cgImage), em: 17 * scale, haze: haze)
   }
 
   private static func color(_ hex: UInt32) -> UIColor {

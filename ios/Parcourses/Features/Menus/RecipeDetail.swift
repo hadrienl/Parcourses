@@ -161,8 +161,20 @@ struct RecipeDetail: View {
             resetSection
           }
         }
+        // En cuisine seulement : les autres fiches n'ont pas de filet de couleur, et garderaient leur défilement.
+        .id(cooking ? MonthlyTheme.shared.look.palette : .base)
         .modifier(KitchenListStyle(enabled: cooking))
         .accessibilityIdentifier("recipeDetail")
+        // Refaite avec les couleurs du nouveau mois (#285), la liste repart du haut : l'étape en cours revient en vue.
+        .onChange(of: MonthlyTheme.shared.look.palette) { _, _ in
+          guard cooking, !progress.isEmpty else { return }
+          guard let target = current.map(Self.stepId) ?? (finished ? Self.finishedId : nil) else { return }
+          Task {
+            // La liste neuve se pose d'abord : avant, le défilement serait perdu.
+            try? await Task.sleep(for: .milliseconds(400))
+            proxy.scrollTo(target, anchor: .center)
+          }
+        }
         .onChange(of: current) { old, new in
           // Après une coche, la nouvelle étape en cours (ou la carte de fin) remonte en vue ; saut direct en
           // mouvement réduit.
