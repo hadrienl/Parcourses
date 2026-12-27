@@ -25,7 +25,7 @@ internal data class AgentStep(
     ) = listOfNotNull("Étape $number sur $count : $text", note).joinToString(" ")
 }
 
-/** Vidéo du site, sans piste audio ; rien n'est téléchargé avant l'appui. [poster] est dans l'app, donc hors ligne. */
+/** Vidéo du site, avec une musique discrète et sans paroles ; rien n'est téléchargé avant l'appui. [poster] est dans l'app, donc hors ligne. */
 internal data class AgentVideo(
     val url: String,
     val seconds: Int,
@@ -42,7 +42,7 @@ internal enum class AgentVideoStatus(
     ;
 
     fun detail(video: AgentVideo) =
-        if (this == Available) "${video.seconds} secondes, sans son" else "Suivez le pas à pas ci-dessous."
+        if (this == Available) "${video.seconds} secondes, sans paroles" else "Suivez le pas à pas ci-dessous."
 
     /** Ligne lue en une fois par TalkBack. */
     fun spoken(video: AgentVideo) =

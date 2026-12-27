@@ -86,7 +86,7 @@ internal fun AgentVideoScreen(
             Box(Modifier.aspectRatio(VIDEO_RATIO).testTag(TAG_AGENTS_VIDEO_PLAYER)) {
                 player(
                     video,
-                    "Vidéo muette : connecter ${client.title} à Parcourses",
+                    "Vidéo sans paroles : connecter ${client.title} à Parcourses",
                     { ready = it },
                 ) {
                     failed()
@@ -146,7 +146,10 @@ private fun PlayerNote(
     modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp),
 )
 
-/** Lecteur d'Android. Sans piste audio, il ne demande pas le son : la musique en cours continue. */
+/**
+ * Lecteur d'Android. Il ne demande jamais le son, pour ne pas couper la musique du téléphone ; sa propre musique se tait
+ * quand [startsSilent].
+ */
 @Composable
 private fun SystemVideo(
     video: AgentVideo,
@@ -161,6 +164,11 @@ private fun SystemVideo(
     var plays by rememberSaveable { mutableStateOf(true) }
     var position by rememberSaveable { mutableIntStateOf(0) }
     var prepared by remember { mutableStateOf(false) }
+    // Choisi une fois, et gardé après une rotation : la musique entendue pourrait alors être celle de la vidéo.
+    var silent by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (activity?.isChangingConfigurations != true) silent = null
+    }
     val views = remember { arrayOfNulls<VideoView>(1) }
     val controls = remember { arrayOfNulls<MediaController>(1) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
@@ -198,6 +206,9 @@ private fun SystemVideo(
                     },
                 )
                 setOnPreparedListener {
+                    val muted = silent ?: context.getSystemService(AudioManager::class.java).startsSilent
+                    silent = muted
+                    if (muted) it.setVolume(0f, 0f)
                     prepared = true
                     ready(true)
                     if (position > 0) seekTo(position)
@@ -220,6 +231,10 @@ private fun SystemVideo(
         },
     )
 }
+
+/** Un autre son est en cours, ou le téléphone est en silencieux ou en vibreur. */
+internal val AudioManager.startsSilent: Boolean
+    get() = isMusicActive || ringerMode != AudioManager.RINGER_MODE_NORMAL
 
 /** Fond sombre dans les deux thèmes : icônes du système claires le temps de la vidéo. */
 @Composable

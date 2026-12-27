@@ -1,6 +1,7 @@
 package fr.parcourses.app
 
 import android.app.Application
+import android.media.AudioManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -19,12 +20,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Pas à pas et vidéo des pages d'agent (#385). */
@@ -50,7 +55,7 @@ class AgentVideoTest {
         rule
             .onNodeWithTag(TAG_AGENTS_VIDEO)
             .assertContentDescriptionEquals(
-                "Voir comment ça marche, vidéo de $seconds secondes, sans son. Le pas à pas écrit dit la même chose.",
+                "Voir comment ça marche, vidéo de $seconds secondes, sans paroles. Le pas à pas écrit dit la même chose.",
             ).assertHasClickAction()
             .performClick()
         assertEquals(1, opened)
@@ -133,6 +138,21 @@ class AgentVideoTest {
         player({ failures++ }) { ready, _ -> SideEffect { ready(true) } }
         rule.mainClock.advanceTimeBy(VIDEO_WAIT_MS * 2)
         assertEquals(0, failures)
+    }
+
+    /** La musique de la vidéo ne se mêle pas à un autre son, et respecte le mode silencieux. */
+    @Test
+    fun theVideoStartsSilentOverAnotherSoundOrInSilentMode() {
+        val audio = ApplicationProvider.getApplicationContext<Application>().getSystemService(AudioManager::class.java)
+        audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
+        assertFalse(audio.startsSilent)
+        shadowOf(audio).setMusicActive(true)
+        assertTrue(audio.startsSilent)
+        shadowOf(audio).setMusicActive(false)
+        for (mode in listOf(AudioManager.RINGER_MODE_VIBRATE, AudioManager.RINGER_MODE_SILENT)) {
+            audio.ringerMode = mode
+            assertTrue(audio.startsSilent)
+        }
     }
 
     /** Rechargée au retour d'arrière-plan : l'attente repart, un serveur muet finit par se dire. */
