@@ -85,6 +85,26 @@ struct AgentVideoPlaybackTests {
     playback.player?.pause()
   }
 
+  @Test("Attente interrompue par le plein écran : la vidéo prête entre-temps n'est pas rechargée")
+  func anInterruptedWaitKeepsTheReadyVideo() async throws {
+    let asset = try Self.video()
+    let playback = AgentVideoPlayback()
+    let wait = Task {
+      await playback.play(isMuted: true, every: .seconds(60), isAway: { false }, asset: { asset })
+    }
+    for _ in 0..<150 where playback.player?.currentItem?.status != .readyToPlay {
+      try await Task.sleep(for: .milliseconds(100))
+    }
+    wait.cancel()
+    #expect(await wait.value)
+    #expect(!playback.isReady)
+    let player = try #require(playback.player)
+    #expect(await playback.play(isMuted: true, isAway: { false }, asset: { asset }))
+    #expect(playback.isReady)
+    #expect(playback.player === player)
+    player.pause()
+  }
+
   @Test("Appel, autre son ou session gardée : la vidéo démarre sans son")
   func aCallStartsTheVideoMuted() {
     #expect(AgentVideoPlayback.startsMuted(isOtherPlaying: false, isOnCall: true, isAmbient: true))

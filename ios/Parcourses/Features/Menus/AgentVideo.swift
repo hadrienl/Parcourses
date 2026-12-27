@@ -186,6 +186,11 @@ final class AgentVideoPlayback {
     isMuted: Bool, checks: Int = 75, every pause: Duration = .milliseconds(200),
     isAway: () -> Bool = { UIApplication.shared.applicationState == .background }, asset: () -> AVURLAsset
   ) async -> Bool {
+    // Attente interrompue, mais vidéo prête depuis : elle continue où elle en est.
+    if player?.currentItem?.status == .readyToPlay {
+      isReady = true
+      return true
+    }
     let player = AVPlayer()
     player.isMuted = isMuted
     self.player = player
