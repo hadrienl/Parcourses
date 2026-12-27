@@ -26,9 +26,9 @@ Une carte se pose entre la navigation de semaine et les jours. Rien n'est retir�
 | Au moins un agent peut écrire dans ce calendrier | Carte **Demander** |
 | Agents connectés, aucun ne peut écrire dans ce calendrier | Carte **Lecture seule** |
 
-- **Agent connecté** : mes propres agents, ceux de « Agents connectés », sauf les jetons expirés. Les agents des autres membres ne comptent pas et ne sont pas révélés.
+- **Agent connecté** : mes propres agents, ceux de « Agents connectés », sauf les jetons expirés et les clients supprimés. Les agents des autres membres ne comptent pas et ne sont pas révélés.
 - **Hors ligne** : le dernier état reçu décide, sous « Hors connexion · dernière version reçue ». Le bouton marche, le pas à pas se lit, la vidéo est annoncée indisponible.
-- **Changement en direct** : la carte suit la relecture des menus (3 s). Une connexion approuvée depuis l'ordinateur se voit donc sur le téléphone, et le premier plat fait disparaître la carte. Si ce plat tombe dans une autre semaine et que la semaine en cours est affichée, l'écran passe à la semaine de ce plat.
+- **Changement en direct** : la carte suit la relecture des menus (3 s). Une connexion approuvée depuis l'ordinateur se voit donc sur le téléphone, et le premier plat fait disparaître la carte. Si la semaine en cours est affichée et qu'aucun plat n'y tombe, l'écran passe à la semaine du prochain plat à venir ; des plats passés seuls ne le font pas bouger.
 - **Pas de « connecté » avant l'heure** : les droits sont écrits dès l'accord, avant que l'agent ouvre sa session. La carte dit donc « peut remplir ce calendrier », vrai dans les deux cas ; « est connecté » reste réservé à l'approbation confirmée.
 - **Donner l'écriture** : pour un seul agent OAuth, le bouton de la carte Lecture seule demande une confirmation, puis appelle `agent_grant`, l'action que la page du site utilise déjà. Elle remplace tous les droits de l'agent : l'app relit d'abord `snapshot` et renvoie la liste complète, avec ce seul changement. Lecture en échec : rien n'est envoyé. Un jeton ne peut pas changer de droits : il faut en créer un autre.
 - **Pas de bouton pour masquer** : la carte part au premier plat.
@@ -62,12 +62,12 @@ Mêmes textes sur les deux plateformes. `{agent}` est le nom reçu du serveur, �
 | Demande à copier | Prépare cinq dîners à partir de demain et ajoute-les à mon calendrier Parcourses. |
 | Bouton, puis confirmation | Copier la demande · Demande copiée |
 | Carte Lecture seule, titre | {agent} ne peut pas encore ajouter de plats · *plusieurs :* Vos agents ne peuvent pas encore ajouter de plats |
-| Carte Lecture seule, texte | Il lit ce calendrier, sans pouvoir le modifier. Vous pouvez lui en donner le droit ici. · *sans accès à ce calendrier :* Il n'a pas accès à ce calendrier. Vous pouvez le lui donner ici. · *plusieurs agents :* Donnez l'écriture à l'un de vos agents en le connectant de nouveau. · *un jeton :* Les droits d'un jeton ne changent pas. Créez-en un autre, avec l'écriture. |
+| Carte Lecture seule, texte | Il lit ce calendrier, sans pouvoir le modifier. Vous pouvez lui en donner le droit ici. · *sans accès à ce calendrier :* Il n'a pas accès à ce calendrier. Vous pouvez le lui donner ici. · *plusieurs agents :* Donnez l'écriture à l'un de vos agents en le connectant de nouveau. · *un jeton, ou seulement des jetons :* Les droits d'un jeton ne changent pas. Créez-en un autre, avec l'écriture. |
 | Carte Lecture seule, bouton | Autoriser l'écriture · *plusieurs agents, ou un jeton :* Voir mes agents (ouvre « Connexion agents ») |
 | Confirmation de l'écriture | Autoriser {agent} à ajouter, modifier et supprimer des plats dans « {calendrier} » ? · Annuler · Autoriser |
 | Échec de l'écriture | Le droit n'a pas pu être donné. Vérifiez la connexion, puis réessayez. |
 | Sous « Connecter un agent » | Claude, Grok et ChatGPT ont chacun leur pas à pas. |
-| Ligne vidéo | Voir comment ça marche · 30 secondes, sans son |
+| Ligne vidéo | Voir comment ça marche · {seconds} secondes, sans son |
 | Vidéo hors ligne | Vidéo indisponible hors connexion · Suivez le pas à pas ci-dessous. |
 | Vidéo en échec | La vidéo n'a pas pu s'ouvrir. Suivez le pas à pas ci-dessous. |
 | Sous le lecteur | Les écrans de {agent} peuvent avoir changé. Le pas à pas écrit est sur la page précédente. |
@@ -80,35 +80,40 @@ La ligne vidéo n'apparaît que pour un agent dont la vidéo est publiée.
 
 ### Pas à pas
 
+L'app n'est distribuée qu'en France : tout est en français, textes, vidéos et noms de boutons (demande de Hadrien, 27 décembre). Libellés pris dans les aides officielles en français ; ceux qui n'y sont pas sont listés au § 6.
+
 **Claude** (téléphone ou ordinateur)
 
 1. Touchez « Ajouter à Claude ». Connectez-vous à Claude si besoin.
-2. Le nom et l'adresse sont déjà remplis. Touchez « Ajouter ».
+2. Une fenêtre s'ouvre pour ajouter un connecteur personnalisé. Le nom et l'adresse sont déjà remplis : touchez « Ajouter ». *Si Claude affiche « Continuer », touchez-le d'abord.*
 3. Touchez « Connecter ». La page de Parcourses s'ouvre.
 4. Touchez « Ouvrir dans Parcourses ». *Sur un ordinateur : scannez le QR code, ou saisissez le code dans « Approuver une connexion ».*
 5. Dans Parcourses, vérifiez que votre calendrier est coché, activez « Autoriser l'écriture », confirmez que vous avez lancé la connexion, puis « Autoriser ». *Sans l'écriture, l'agent lit vos menus mais ne peut rien y ajouter.*
-6. Dans une conversation avec Claude, demandez vos repas. *Claude peut vous demander d'accepter chaque ajout.*
+6. Dans une conversation avec Claude, demandez vos repas. *Claude peut vous demander d'accepter chaque ajout. S'il ne trouve pas Parcourses : « + », « Connecteurs », puis activez Parcourses.*
+7. Retrouvez vos repas dans l'onglet Menus de Parcourses.
 
-**ChatGPT** (chatgpt.com seulement)
+**ChatGPT** (chatgpt.com seulement). Premier paragraphe : « Sur chatgpt.com, avec ChatGPT Business, Enterprise ou Edu : Plugins, « + », puis « Ajouter un serveur MCP personnalisé ». Collez l'adresse ci-dessous et choisissez l'authentification OAuth. »
 
-1. Partagez l'adresse vers votre ordinateur.
-2. Sur chatgpt.com, ouvrez « Plugins », « + », puis « Add custom MCP server ».
-3. Nommez-le Parcourses, collez l'adresse et choisissez « OAuth ».
-4. Cochez « I understand and want to continue », puis « Create as a plugin ».
-5. Installez le plugin Parcourses et connectez-vous.
+1. Touchez « Partager l'adresse » et envoyez-la à votre ordinateur.
+2. Sur l'ordinateur, dans chatgpt.com, ouvrez « Plugins », puis « + » et « Ajouter un serveur MCP personnalisé ».
+3. Nommez-le Parcourses, collez l'adresse sous « Connexion » et choisissez l'authentification OAuth.
+4. Cochez « Je comprends et souhaite continuer », puis « Créer en tant que plugin ».
+5. Choisissez « Installer le plugin », puis « Connecter ».
 6. La page de Parcourses s'ouvre. Approuvez depuis l'app : QR code, ou code à saisir dans « Approuver une connexion ».
-7. Même étape que Claude, n° 5.
-8. Dans une conversation, tapez @, choisissez Parcourses et demandez vos repas. *ChatGPT peut vous demander de confirmer chaque ajout.*
+7. Dans Parcourses, vérifiez que votre calendrier est coché, activez « Autoriser l'écriture », confirmez que vous avez lancé la connexion, puis « Autoriser ». *Sans l'écriture, l'agent lit vos menus mais ne peut rien y ajouter.*
+8. Dans une nouvelle conversation, tapez @, choisissez Parcourses et demandez vos repas. *ChatGPT peut vous demander de confirmer chaque ajout.*
+9. Retrouvez vos repas dans l'onglet Menus de Parcourses.
 
-**Grok** (grok.com)
+**Grok** (grok.com). Premier paragraphe : « Sur grok.com/connectors, ajoutez un nouveau connecteur personnalisé. Collez l'adresse ci-dessous, puis connectez-vous à Parcourses et choisissez vos calendriers. »
 
-1. Copiez l'adresse ci-dessus.
-2. Dans un navigateur, ouvrez grok.com/connectors.
-3. Choisissez « New Connector », puis « Custom ».
-4. Collez l'adresse et lancez la connexion.
-5. Même étape que ChatGPT, n° 6.
-6. Même étape que Claude, n° 5.
+1. Touchez « Copier l'adresse ».
+2. Dans un navigateur, ouvrez grok.com/connectors et connectez-vous à Grok.
+3. Ajoutez un nouveau connecteur, puis choisissez un connecteur personnalisé. *Si Grok s'affiche en anglais : « New Connector », puis « Custom ».*
+4. Collez l'adresse de Parcourses et lancez la connexion.
+5. La page de Parcourses s'ouvre. Approuvez depuis l'app : QR code, ou code à saisir dans « Approuver une connexion ».
+6. Dans Parcourses, vérifiez que votre calendrier est coché, activez « Autoriser l'écriture », confirmez que vous avez lancé la connexion, puis « Autoriser ». *Sans l'écriture, l'agent lit vos menus mais ne peut rien y ajouter.*
 7. Dans une conversation avec Grok, demandez vos repas.
+8. Retrouvez vos repas dans l'onglet Menus de Parcourses.
 
 ## 6. Ce que dit la documentation officielle (lue le 27 décembre 2026)
 
@@ -122,11 +127,22 @@ La ligne vidéo n'apparaît que pour un agent dont la vidéo est publiée.
 
 Sources : [Claude, aide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), [Claude, connecteur hors annuaire](https://claude.com/docs/connectors/custom/remote-mcp), [Claude, premiers pas](https://claude.com/docs/connectors/getting-started.md) ; [ChatGPT, aide](https://help.openai.com/en/articles/12584461), [ChatGPT, guide](https://developers.openai.com/api/docs/guides/developer-mode), [ChatGPT, connexion d'un plugin](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt) ; [Grok, connecteurs](https://docs.grok.com/grok/connectors), [Grok, équipes](https://docs.grok.com/grok/connector-management).
 
+**Libellés français.** Confirmés par l'aide en français :
+
+- [Claude](https://support.claude.com/fr/articles/11175166-commencer-avec-les-connecteurs-personnalises-utilisant-mcp-distant) : « Ajouter un connecteur personnalisé », « Continuer », « Ajouter », « Connecter », « + », « Connecteurs », « Toujours autoriser ».
+- [ChatGPT](https://help.openai.com/fr-fr/articles/12584461) (page traduite automatiquement) : « Plugins », « Ajouter un serveur MCP personnalisé », « Connexion », « Je comprends et souhaite continuer », « Créer en tant que plugin », « @ » ; « Installer le plugin » et « Connecter » dans [cette page](https://help.openai.com/fr-fr/articles/20001256).
+
+À vérifier à l'écran :
+
+- Claude : le titre de la fenêtre ouverte par notre lien, les noms des champs (nom, adresse), la présence de « Continuer » avec un lien déjà rempli, le bouton d'accord avant un ajout.
+- ChatGPT : le nom des champs (nom, adresse, authentification) et le bouton d'accord avant un ajout.
+- Grok : tout. Aucune aide en français ; les étapes décrivent le geste, et une note donne les deux libellés anglais connus.
+
 **Non vérifié :**
 
 - Aucun parcours n'a été essayé : aucun compte réel n'a été ouvert. **Pour Grok, personne ne l'a encore fait avec Parcourses.**
-- Claude : les libellés français (« Ajouter », « Connecter ») viennent du texte actuel de l'app ; l'aide ne donne que l'anglais, et cite un bouton « Continue » avant « Add ». Le lien pré-rempli, documenté au 7 décembre (#158), n'est pas décrit dans les pages relues.
-- ChatGPT : l'aide ne cite plus Pro. Notre texte « ChatGPT Pro : lecture seule » n'est donc plus confirmé. Il reste en place, à vérifier avant la mise en œuvre.
+- Claude : le lien pré-rempli, documenté au 7 décembre (#158), n'est pas décrit dans les pages relues.
+- ChatGPT : l'aide ne cite plus Pro. Notre texte « ChatGPT Pro : lecture seule » n'est donc plus confirmé. Il reste en place dans les deux apps, inchangé par #385 ; à revoir à part.
 - ChatGPT : le moment exact où s'ouvre la page de Parcourses (création ou installation du plugin) n'est pas décrit.
 - Grok : l'aide dit « complete any required authentication », sans citer OAuth pour un serveur personnalisé.
 
@@ -143,7 +159,7 @@ Sources : [Claude, aide](https://support.claude.com/en/articles/11175166-get-sta
 
 **Recommandation : l'animation**, une par agent, à partir du même gabarit.
 
-- **Format** : 720 × 900, H.264, 24 images/s, aucune piste audio, 30 s pour Claude, 40 s au plus, moins de 1 Mo.
+- **Format** : 720 × 900, H.264, 24 images/s, aucune piste audio, 53 s pour Claude et 59 s pour ChatGPT, 60 s au plus, moins de 1 Mo.
 - **Sous-titres** : dans l'image, en haut, car les commandes du lecteur couvrent le bas. Le pas à pas en est l'équivalent en texte.
 - **Hébergement : le site**, à adresse fixe (`https://parcourses.hadrien.eu/aide/agents/claude.mp4`). Une correction se publie sans passer par les stores. L'image d'attente est dans l'app, donc visible hors ligne. Dans l'app, il faudrait une mise à jour à chaque changement d'un agent.
 - **Lecture** : après un toucher, en plein écran, avec le lecteur du système. Jamais de démarrage seul ni de boucle. La musique en cours continue, à condition de le demander : session audio `ambient` sur iOS, `AUDIOFOCUS_NONE` sur Android. Rien n'est téléchargé avant le toucher.
@@ -151,7 +167,7 @@ Sources : [Claude, aide](https://support.claude.com/en/articles/11175166-get-sta
 - **Suivi** : relire les trois aides à chaque version de l'app, et dès qu'un utilisateur signale un écart. La phrase sous le lecteur prévient déjà.
 - **Vie privée** : la vidéo ne transmet que ce que voit tout hébergeur (adresse IP). Relire la page de confidentialité avant publication.
 
-L'exemple de Claude est fait. Celui de ChatGPT peut l'être d'après la documentation, puis comparé à l'écran réel. **Celui de Grok attend un essai réel** ; d'ici là, sa page n'a que le pas à pas.
+Les vidéos de Claude et de ChatGPT sont faites d'après la documentation (#389), et restent à comparer aux écrans réels. **Celle de Grok attend un essai réel** ; d'ici là, sa page n'a que le pas à pas.
 
 ### Ce que Hadrien devrait enregistrer
 
@@ -165,20 +181,20 @@ Rien à publier. Trois essais servent de référence, avec un calendrier de test
 
 - Carte : illustration ignorée, titre en en-tête, puis texte, puis bouton. Elle est lue après la semaine affichée et avant les jours.
 - Une carte qui apparaît ou change pendant la relecture n'est pas annoncée et ne déplace pas le focus. « Demande copiée » est annoncé.
-- Ligne vidéo, une seule cible : « Voir comment ça marche, vidéo de 30 secondes, sans son ». Indication : « Le pas à pas écrit dit la même chose. »
+- Ligne vidéo, une seule cible : « Voir comment ça marche, vidéo de {seconds} secondes, sans son ». Indication : « Le pas à pas écrit dit la même chose. »
 - Pas à pas : chaque étape est lue en une fois, « Étape 2 sur 6 : … ».
 - Grand texte : vignette au-dessus du texte, boutons sur plusieurs lignes, rien de tronqué. Cibles de 44 pt et 48 dp.
 - Couleurs : uniquement celles de `Kitchen`, donc thèmes du mois, sombre et contraste augmenté compris. L'illustration repose sur `band`, car son calendrier blanc se perdrait sur `card`.
 
 ## 9. Découpage
 
-**Lot 1, serveur.** L'action `snapshot` gagne `agents`, voir le contrat au § 12. Une seule lecture donne plats et agents : pas d'appel de plus, pas de carte qui clignote, et l'état est gardé hors ligne avec le reste. À ajouter dans `menus.dispatch`.
+**Lot 1, serveur.** L'action `snapshot` gagne `agents`, voir le contrat au § 12. Une seule lecture donne plats et agents : pas d'appel de plus, pas de carte qui clignote, et l'état est gardé hors ligne avec le reste. Fait par #388.
 
 **Lot 2, site.** Vidéos dans `site/aide/agents/`. La page d'aide publique reste dans #171, qui réutilisera vidéos et textes.
 
 **Lot 3, iOS et Android, en même temps.** Mêmes noms :
 
-- `MenusAgentCard` (`none`, `connect`, `ask`, `readOnly`), règle pure du § 2, avec des vecteurs partagés dans `shared/test-vectors/menus-agent-card/` ;
+- `MenusAgentCard` (`connect`, `ask`, `readOnly`, ou aucune carte), règle pure du § 2, avec des vecteurs partagés dans `shared/test-vectors/menus-agent-card/` ;
 - `AgentGuide` : étapes, durée et adresse de la vidéo de chaque `AgentClient` ;
 - `agent_grant` appelé depuis l'app, sans changement du serveur ;
 - iOS : `MenusView`, `AgentConnectDetail`, `PairingView`, lecteur `AVPlayerViewController` ;
@@ -216,7 +232,7 @@ Rien à publier. Trois essais servent de référence, avec un calendrier de test
 
 | Champ | Règle |
 | --- | --- |
-| `agents` | Agents du compte qui lit : clients OAuth ayant au moins un droit, et jetons personnels ni révoqués ni expirés. `[]` : aucun |
+| `agents` | Agents du compte qui lit : clients OAuth non supprimés ayant au moins un droit, et jetons personnels ni révoqués ni expirés. `[]` : aucun |
 | `client_id` | Celui de `agent_grants` ; `pat:<id>` pour un jeton |
 | `name` | Nom du client ou du jeton ; `null` s'il manque |
 | `kind` | `oauth` ou `token` |
@@ -236,4 +252,5 @@ Rien à publier. Trois essais servent de référence, avec un calendrier de test
 - `shared/test-vectors/menus-agent-card/` : carte (textes compris), droits envoyés, semaine à montrer. Référence : `shared/reference/menus_agent_card.ts`.
 - `shared/test-vectors/agent-guide/guides.json` : pas à pas, adresse et durée des vidéos, demande à copier.
 - Ces fichiers font foi en cas d'écart avec le § 5. Apostrophes courbes.
-- Images d'attente : `docs/design/385/claude.jpg` et `chatgpt.jpg`, à copier dans les apps.
+- Images d'attente : `docs/design/385/claude.jpg` et `chatgpt.jpg` (ce dernier arrive avec #389), à copier dans les apps.
+- Les apps ne sont pas publiées avant les vidéos : leurs adresses doivent répondre.
