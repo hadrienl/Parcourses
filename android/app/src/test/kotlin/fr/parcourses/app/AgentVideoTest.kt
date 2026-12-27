@@ -146,9 +146,9 @@ class AgentVideoTest {
         val audio = ApplicationProvider.getApplicationContext<Application>().getSystemService(AudioManager::class.java)
         audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
         assertFalse(audio.startsSilent)
-        shadowOf(audio).setMusicActive(true)
+        shadowOf(audio).setIsMusicActive(true)
         assertTrue(audio.startsSilent)
-        shadowOf(audio).setMusicActive(false)
+        shadowOf(audio).setIsMusicActive(false)
         for (mode in listOf(AudioManager.RINGER_MODE_VIBRATE, AudioManager.RINGER_MODE_SILENT)) {
             audio.ringerMode = mode
             assertTrue(audio.startsSilent)
