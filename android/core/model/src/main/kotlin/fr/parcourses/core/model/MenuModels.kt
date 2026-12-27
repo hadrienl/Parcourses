@@ -133,4 +133,6 @@ data class MenuSnapshot(
     val invitations: List<MenuInvitation> = emptyList(),
     /** Recettes favorites du compte (#235), de la plus récente à la plus ancienne. */
     val favorites: List<MenuFavorite> = emptyList(),
+    /** Mes agents connectés (#385) ; `null` : inconnus (ancien cache ou ancien serveur). */
+    val agents: List<MenuAgent>? = null,
 )

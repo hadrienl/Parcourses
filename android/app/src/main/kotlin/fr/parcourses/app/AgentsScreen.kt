@@ -66,7 +66,7 @@ internal fun AgentsScreen(
             }
         }
         if (state.endpoint != null) {
-            InfoSection("Connecter un agent") {
+            InfoSection("Connecter un agent", footer = AGENTS_GUIDE_NOTE) {
                 AgentClient.entries.forEach { client ->
                     LinkRow(
                         client.title,
@@ -207,6 +207,9 @@ internal const val TAG_AGENTS_COPIED = "agentsCopied"
 internal const val TAG_AGENTS_CREATE_TOKEN = "agentsCreateToken"
 internal const val TAG_AGENTS_SIGN_IN = "agentsSignIn"
 internal const val TAG_AGENTS_RETRY = "agentsRetry"
+
+/** Les pas à pas des pages d’agent (#385). */
+internal const val AGENTS_GUIDE_NOTE = "Claude, Grok et ChatGPT ont chacun leur pas à pas."
 
 /** À quoi sert « Approuver une connexion » (#333). */
 internal const val AGENTS_APPROVE_NOTE =

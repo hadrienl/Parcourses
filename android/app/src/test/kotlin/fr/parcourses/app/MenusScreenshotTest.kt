@@ -17,6 +17,8 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import fr.parcourses.core.data.account.AccountEntry
 import fr.parcourses.core.designsystem.DishPhotos
 import fr.parcourses.core.designsystem.ParcoursesTheme
+import fr.parcourses.core.model.MenuAgent
+import fr.parcourses.core.model.MenuAgentCalendar
 import fr.parcourses.core.model.MenuBatch
 import fr.parcourses.core.model.MenuCalendar
 import fr.parcourses.core.model.MenuEntry
@@ -250,6 +252,45 @@ class MenusScreenshotTest {
     @Test
     fun bookEmpty() =
         capture("recipe-book-empty-light", tap = ALL) { RecipeBook(week.copy(snapshot = MenuSnapshot()), {}) }
+
+    /** Calendrier vide (#385) : un agent, avec ou sans l'écriture, ou aucun. */
+    private fun agentCard(writable: Boolean?): @Composable () -> Unit =
+        {
+            val agents =
+                listOfNotNull(
+                    writable?.let {
+                        MenuAgent("c", "Claude", MenuAgent.Kind.OAuth, listOf(MenuAgentCalendar("cal", it)))
+                    },
+                )
+            MenusView(week.copy(snapshot = week.snapshot.copy(entries = emptyList(), agents = agents)), MenusActions())
+        }
+
+    @Test
+    fun agentConnectLight() = capture("menus-agent-connect-light", content = agentCard(null))
+
+    @Test
+    fun agentConnectDark() = capture("menus-agent-connect-dark", dark = true, content = agentCard(null))
+
+    @Test
+    fun agentConnectLarge() = capture("menus-agent-connect-200", fontScale = 2f, content = agentCard(null))
+
+    @Test
+    fun agentAskLight() = capture("menus-agent-ask-light", content = agentCard(true))
+
+    @Test
+    fun agentAskDark() = capture("menus-agent-ask-dark", dark = true, content = agentCard(true))
+
+    @Test
+    fun agentAskLarge() = capture("menus-agent-ask-200", fontScale = 2f, content = agentCard(true))
+
+    @Test
+    fun agentReadOnlyLight() = capture("menus-agent-read-only-light", content = agentCard(false))
+
+    @Test
+    fun agentReadOnlyDark() = capture("menus-agent-read-only-dark", dark = true, content = agentCard(false))
+
+    @Test
+    fun agentReadOnlyLarge() = capture("menus-agent-read-only-200", fontScale = 2f, content = agentCard(false))
 
     /** Même tolérance que [ScreenshotTest]. */
     private val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f))

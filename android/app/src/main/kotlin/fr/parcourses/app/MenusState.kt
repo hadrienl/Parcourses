@@ -9,6 +9,7 @@ import fr.parcourses.core.data.moderation.ContentReportErrorKind
 import fr.parcourses.core.data.moderation.ModerationFailure
 import fr.parcourses.core.data.moderation.ModerationOutcome
 import fr.parcourses.core.data.moderation.ModerationService
+import fr.parcourses.core.model.MenuAgent
 import fr.parcourses.core.model.MenuBatch
 import fr.parcourses.core.model.MenuCalendar
 import fr.parcourses.core.model.MenuEntry
@@ -16,6 +17,7 @@ import fr.parcourses.core.model.MenuFavorite
 import fr.parcourses.core.model.MenuInvitation
 import fr.parcourses.core.model.MenuRecipe
 import fr.parcourses.core.model.MenuSnapshot
+import fr.parcourses.core.model.MenusAgentCard
 import fr.parcourses.core.model.RecipeStart
 import fr.parcourses.core.model.RecipeTimes
 import fr.parcourses.core.network.RemoteError
@@ -37,10 +39,12 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -129,6 +133,7 @@ internal fun JsonObject.toMenuSnapshot() =
             },
         // Un cache antérieur à #235 n'en a pas : la liste est vide.
         favorites = rows("favorites").mapNotNull { it.toMenuFavorite() },
+        agents = menuAgents(),
     )
 
 /** Plats que l'accueil peut montrer : à une semaine près. Leurs photos sont préparées hors du fil principal. */
@@ -253,8 +258,8 @@ internal class MenusState(
     /** Instantanés reçus du serveur. */
     private var snapshotsRead = 0
 
-    /** Favoris changés par cet appareil : une lecture partie avant l'un d'eux est refaite, elle l'effacerait. */
-    private var favoriteWrites = 0
+    /** Favoris et droits d'agent changés ici : une lecture partie avant est refaite, elle les effacerait. */
+    private var serverWrites = 0
 
     /** Appui sur le cœur en cours, relecture comprise. Ici et non à l'écran : une rotation ne le relâche pas. */
     var favoriteBusy by mutableStateOf(false)
@@ -268,6 +273,10 @@ internal class MenusState(
 
     /** Minuteurs arrêtés par une modification du calendrier (#229), affichés jusqu'à leur lecture. */
     var stoppedTimers by mutableStateOf(emptyList<RecipeStoppedTimer>())
+
+    /** Calendrier où le droit d'écrire n'a pas pu être donné à l'agent (#385) ; dit sur la carte. */
+    var writingFailedFor by mutableStateOf<String?>(null)
+        private set
 
     /** Photos de l'instantané affiché décodées : sinon l'accueil montre l'illustration d'attente. */
     var photosReady by mutableStateOf(false)
@@ -350,6 +359,7 @@ internal class MenusState(
         completing = null
         dialog = null
         error = null
+        writingFailedFor = null
     }
 
     /** Calendrier choisi dans le menu de l'écran. */
@@ -431,7 +441,8 @@ internal class MenusState(
 
     /**
      * Instantané du serveur et son texte s'il diffère du cache ; [MenusPurged] si le compte [id] a été quitté
-     * entre-temps. Relu si un favori a changé pendant la lecture : la réponse pourrait dater d'avant.
+     * entre-temps. Relu si un favori ou les droits d'un agent ont changé pendant la lecture : la réponse pourrait dater
+     * d'avant.
      */
     private suspend fun readSnapshot(
         remote: RemoteGateway,
@@ -439,7 +450,7 @@ internal class MenusState(
         marker: String,
     ): Pair<JsonObject, String?> {
         while (true) {
-            val writes = favoriteWrites
+            val writes = serverWrites
             val received = remote.menusRequest("snapshot", buildJsonObject {})
             ensureNotPurged(marker)
             prepareNearPhotos(received)
@@ -447,7 +458,7 @@ internal class MenusState(
             if (text != null) images?.expect(id, received)
             // Dernière attente avant d'écrire : la lecture survit à l'écran, une déconnexion a pu tout effacer (#243).
             ensureNotPurged(marker)
-            if (writes == favoriteWrites) return received to text
+            if (writes == serverWrites) return received to text
         }
     }
 
@@ -724,7 +735,7 @@ internal class MenusState(
         change: (JsonObject) -> JsonObject,
     ) {
         if (accountId != owner) return
-        favoriteWrites++
+        serverWrites++
         val corrected = change(snapshot)
         snapshot = corrected
         val marker = purgeMarker()
@@ -956,6 +967,72 @@ internal class MenusState(
         action("agent_revoke", buildJsonObject { put("client_id", clientId) }) ?: return false
         grants = grants.filter { it.text("client_id") != clientId }
         return true
+    }
+
+    /**
+     * Donne à l'agent [clientId] le droit d'écrire dans [calendar] (#385). `agent_grant` remplace tous ses droits : ils
+     * sont relus juste avant, et renvoyés avec ce seul changement. Réponse perdue : l'instantané relu tranche.
+     */
+    suspend fun allowWriting(
+        clientId: String,
+        calendar: String,
+    ) {
+        val server = gateway ?: return
+        if (busy) return
+        busy = true
+        writingFailedFor = null
+        try {
+            // Mené au bout même si l'écran se ferme : à la visite suivante, la carte dit l'état réel.
+            withContext(NonCancellable) {
+                val marker = purgeMarker()
+                val given =
+                    try {
+                        sendWriting(server, clientId, calendar, marker)
+                        true
+                    } catch (_: Exception) {
+                        false
+                    }
+                // Une relecture partie avant l'envoi remettrait les anciens droits à l'écran.
+                serverWrites++
+                if (wasPurged(marker)) return@withContext
+                reload()
+                val agent = menus.agents?.find { it.clientId == clientId }
+                if (!given && agent?.canWrite(calendar) != true) writingFailedFor = calendar
+            }
+        } finally {
+            busy = false
+        }
+    }
+
+    private suspend fun sendWriting(
+        server: RemoteGateway,
+        clientId: String,
+        calendar: String,
+        marker: String,
+    ) {
+        val agents = server.menusRequest("snapshot", buildJsonObject {}).toMenuSnapshot().agents
+        // Compte quitté pendant la lecture : ces droits ne sont pas ceux du suivant.
+        ensureNotPurged(marker)
+        val agent = agents?.find { it.clientId == clientId }
+        // Révoqué entre-temps : ne pas lui rendre l'accès.
+        check(agent != null && agent.kind == MenuAgent.Kind.OAuth) { "agent absent" }
+        if (agent.canWrite(calendar)) return
+        server.menusRequest(
+            "agent_grant",
+            buildJsonObject {
+                // Toujours neuf : rejouée, une demande ancienne n'écrirait rien.
+                put("request_id", UUID.randomUUID().toString())
+                put("client_id", clientId)
+                putJsonArray("calendars") {
+                    MenusAgentCard.grantCalendars(agent, calendar).forEach { (id, writable) ->
+                        addJsonObject {
+                            put("id", id)
+                            put("writable", writable)
+                        }
+                    }
+                }
+            },
+        )
     }
 
     suspend fun openList(

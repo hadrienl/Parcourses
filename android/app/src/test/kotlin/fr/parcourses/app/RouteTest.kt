@@ -26,6 +26,7 @@ class RouteTest {
         val signingIn = Route.UserConnection(SignInContext.Invitation)
         assertEquals(signingIn, roundTrip(signingIn))
         assertEquals(Route.AgentSteps(AgentClient.Grok), roundTrip(Route.AgentSteps(AgentClient.Grok)))
+        assertEquals(Route.AgentVideo(AgentClient.Claude), roundTrip(Route.AgentVideo(AgentClient.Claude)))
         assertEquals(Route.AgentToken(AgentClient.Other), roundTrip(Route.AgentToken(AgentClient.Other)))
         assertEquals(detail, roundTrip(detail))
         val picker = Route.StorePicker("0d3f2a6e-9d3b-4a39-b3d6-0e8a0d2d9b11")

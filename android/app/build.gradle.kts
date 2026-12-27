@@ -327,6 +327,17 @@ tasks.withType<Test>().configureEach {
     systemProperty("parcourses.agentConnectionVectors", agentConnectionVectors.asFile.absolutePath)
 }
 
+// Carte « agent » des Menus vides et pas à pas de chaque agent (#385), même règle.
+val menusAgentCardVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/menus-agent-card")
+val agentGuideVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/agent-guide")
+
+tasks.withType<Test>().configureEach {
+    inputs.dir(menusAgentCardVectors).withPropertyName("menusAgentCardVectors")
+    inputs.dir(agentGuideVectors).withPropertyName("agentGuideVectors")
+    systemProperty("parcourses.menusAgentCardVectors", menusAgentCardVectors.asFile.absolutePath)
+    systemProperty("parcourses.agentGuideVectors", agentGuideVectors.asFile.absolutePath)
+}
+
 // Images de la fiche Google Play (`PlayListingImagesTest`) : écrites dans la fiche fr-FR de fastlane seulement avec
 // `-Pparcourses.playListing` (lane `fastlane android screenshots`). Sans elle, les tests les composent sans rien écrire.
 // Photos de la maquette des recettes illustrées (#182), affichées par les tests et les captures.

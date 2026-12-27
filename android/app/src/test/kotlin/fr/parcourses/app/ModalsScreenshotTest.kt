@@ -20,6 +20,9 @@ import fr.parcourses.core.designsystem.ParcoursesTheme
 import fr.parcourses.feature.lists.HomeUi
 import fr.parcourses.feature.lists.ListsScreen
 import fr.parcourses.feature.lists.ListsUiState
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,6 +100,37 @@ class ModalsScreenshotTest {
     @Test
     @Config(fontScale = 2f)
     fun periodLarge() = period("modal-menus-period-200")
+
+    /** Agent connecté avec l'écriture (#385) : la demande à lui faire, puis les menus. */
+    private fun connected(
+        name: String,
+        dark: Boolean = false,
+    ) {
+        val server = MenusServer()
+        server.answers["calendars_list"] =
+            Json.parseToJsonElement("""{"calendars":[{"id":"c1","name":"Maison","role":"owner"}]}""").jsonObject
+        val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+        runBlocking {
+            state.claim()
+            state.rights["c1"] = true
+            state.decide(approve = true)
+            state.followDelivery()
+        }
+        rule.setContent {
+            ParcoursesTheme(darkTheme = dark) { PairingDialog(state, null, PairingActions({}, {}, {})) }
+        }
+        captureScreenRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
+    }
+
+    @Test
+    fun connectedLight() = connected("modal-agent-connected-light")
+
+    @Test
+    fun connectedDark() = connected("modal-agent-connected-dark", dark = true)
+
+    @Test
+    @Config(fontScale = 2f)
+    fun connectedLarge() = connected("modal-agent-connected-200")
 
     /** « Minuteur arrêté » (#226, écart 13) : bandeau en tête, comme iOS, et non plus une boîte bloquante. */
     private fun stoppedTimers(
