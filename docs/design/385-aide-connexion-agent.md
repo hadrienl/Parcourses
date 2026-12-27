@@ -28,7 +28,9 @@ Une carte se pose entre la navigation de semaine et les jours. Rien n'est retir�
 
 - **Agent connecté** : mes propres agents, ceux de « Agents connectés », sauf les jetons expirés. Les agents des autres membres ne comptent pas et ne sont pas révélés.
 - **Hors ligne** : le dernier état reçu décide, sous « Hors connexion · dernière version reçue ». Le bouton marche, le pas à pas se lit, la vidéo est annoncée indisponible.
-- **Changement en direct** : la carte suit la relecture des menus (3 s). Une connexion approuvée depuis l'ordinateur se voit donc sur le téléphone, et le premier plat fait disparaître la carte.
+- **Changement en direct** : la carte suit la relecture des menus (3 s). Une connexion approuvée depuis l'ordinateur se voit donc sur le téléphone, et le premier plat fait disparaître la carte. Si ce plat tombe dans une autre semaine et que la semaine en cours est affichée, l'écran passe à la semaine de ce plat.
+- **Pas de « connecté » avant l'heure** : les droits sont écrits dès l'accord, avant que l'agent ouvre sa session. La carte dit donc « peut remplir ce calendrier », vrai dans les deux cas ; « est connecté » reste réservé à l'approbation confirmée.
+- **Donner l'écriture** : pour un seul agent OAuth, le bouton de la carte Lecture seule demande une confirmation, puis appelle `agent_grant`, l'action que la page du site utilise déjà. Elle remplace tous les droits de l'agent : l'app relit d'abord `agent_grants` et renvoie la liste complète, avec ce seul changement. Un jeton ne peut pas changer de droits : il faut en créer un autre.
 - **Pas de bouton pour masquer** : la carte part au premier plat.
 - Une invitation à un calendrier reste au-dessus.
 
@@ -55,14 +57,16 @@ Mêmes textes sur les deux plateformes. `{agent}` est le nom reçu du serveur, �
 | Carte Connecter, titre | Vos menus, préparés par votre agent IA |
 | Carte Connecter, texte | Demandez vos repas à Claude, Grok ou ChatGPT. L'agent choisit les recettes et les pose ici, jour par jour. |
 | Carte Connecter, bouton | Connecter un agent |
-| Carte Demander, titre | {agent} est connecté · *plusieurs :* Vos agents sont connectés |
+| Carte Demander, titre | {agent} peut remplir ce calendrier · *plusieurs :* Vos agents peuvent remplir ce calendrier |
 | Carte Demander, texte | Demandez-lui vos repas, ils arriveront ici. · *plusieurs :* Demandez vos repas à l'un d'eux, ils arriveront ici. |
-| Demande à copier | Prépare cinq dîners pour la semaine prochaine et ajoute-les à mon calendrier Parcourses. |
+| Demande à copier | Prépare cinq dîners à partir de demain et ajoute-les à mon calendrier Parcourses. |
 | Bouton, puis confirmation | Copier la demande · Demande copiée |
 | Carte Lecture seule, titre | {agent} ne peut pas encore ajouter de plats · *plusieurs :* Vos agents ne peuvent pas encore ajouter de plats |
-| Carte Lecture seule, texte | Il lit ce calendrier, sans pouvoir le modifier. Relancez la connexion, puis activez « Autoriser l'écriture ». · *sans accès à ce calendrier, ou plusieurs :* Relancez la connexion, choisissez ce calendrier, puis activez « Autoriser l'écriture ». |
-| Carte Lecture seule, bouton | Voir comment faire (ouvre « Connexion agents ») |
-| Sous « Connecter un agent » | Claude, Grok et ChatGPT ont chacun leur pas à pas et leur vidéo. |
+| Carte Lecture seule, texte | Il lit ce calendrier, sans pouvoir le modifier. Vous pouvez lui en donner le droit ici. · *sans accès à ce calendrier :* Il n'a pas accès à ce calendrier. Vous pouvez le lui donner ici. · *plusieurs agents, ou un jeton :* Donnez l'écriture à l'un de vos agents en le connectant de nouveau. |
+| Carte Lecture seule, bouton | Autoriser l'écriture · *plusieurs agents, ou un jeton :* Voir mes agents (ouvre « Connexion agents ») |
+| Confirmation de l'écriture | Autoriser {agent} à ajouter, modifier et supprimer des plats dans « {calendrier} » ? · Annuler · Autoriser |
+| Échec de l'écriture | Le droit n'a pas pu être donné. Vérifiez la connexion, puis réessayez. |
+| Sous « Connecter un agent » | Claude, Grok et ChatGPT ont chacun leur pas à pas. |
 | Ligne vidéo | Voir comment ça marche · 30 secondes, sans son |
 | Vidéo hors ligne | Vidéo indisponible hors connexion · Suivez le pas à pas ci-dessous. |
 | Vidéo en échec | La vidéo n'a pas pu s'ouvrir. Suivez le pas à pas ci-dessous. |
@@ -72,7 +76,7 @@ Mêmes textes sur les deux plateformes. `{agent}` est le nom reçu du serveur, �
 | Connexion confirmée, lecture seule | {agent} peut lire vos menus, sans les modifier. |
 | Page de Claude, note ajoutée | Claude gratuit : un seul connecteur personnalisé à la fois. |
 
-La phrase sous « Connecter un agent » et les lignes vidéo ne citent que les agents dont la vidéo est publiée.
+La ligne vidéo n'apparaît que pour un agent dont la vidéo est publiée.
 
 ### Pas à pas
 
@@ -82,7 +86,7 @@ La phrase sous « Connecter un agent » et les lignes vidéo ne citent que les a
 2. Le nom et l'adresse sont déjà remplis. Touchez « Ajouter ».
 3. Touchez « Connecter ». La page de Parcourses s'ouvre.
 4. Touchez « Ouvrir dans Parcourses ». *Sur un ordinateur : scannez le QR code, ou saisissez le code dans « Approuver une connexion ».*
-5. Dans Parcourses, cochez votre calendrier, activez « Autoriser l'écriture », confirmez que vous avez lancé la connexion, puis « Autoriser ». *Sans l'écriture, l'agent lit vos menus mais ne peut rien y ajouter.*
+5. Dans Parcourses, vérifiez que votre calendrier est coché, activez « Autoriser l'écriture », confirmez que vous avez lancé la connexion, puis « Autoriser ». *Sans l'écriture, l'agent lit vos menus mais ne peut rien y ajouter.*
 6. Dans une conversation avec Claude, demandez vos repas. *Claude peut vous demander d'accepter chaque ajout.*
 
 **ChatGPT** (chatgpt.com seulement)
@@ -142,7 +146,7 @@ Sources : [Claude, aide](https://support.claude.com/en/articles/11175166-get-sta
 - **Format** : 720 × 900, H.264, 24 images/s, aucune piste audio, 30 s pour Claude, 40 s au plus, moins de 1 Mo.
 - **Sous-titres** : dans l'image, en haut, car les commandes du lecteur couvrent le bas. Le pas à pas en est l'équivalent en texte.
 - **Hébergement : le site**, à adresse fixe (`https://parcourses.hadrien.eu/aide/agents/claude.mp4`). Une correction se publie sans passer par les stores. L'image d'attente est dans l'app, donc visible hors ligne. Dans l'app, il faudrait une mise à jour à chaque changement d'un agent.
-- **Lecture** : après un toucher, en plein écran, avec le lecteur du système. Jamais de démarrage seul ni de boucle. La musique en cours continue. Rien n'est téléchargé avant le toucher.
+- **Lecture** : après un toucher, en plein écran, avec le lecteur du système. Jamais de démarrage seul ni de boucle. La musique en cours continue, à condition de le demander : session audio `ambient` sur iOS, `AUDIOFOCUS_NONE` sur Android. Rien n'est téléchargé avant le toucher.
 - **Réduire les animations** : comme rien ne démarre seul, le réglage est respecté ; la vidéo n'a que des fondus, aucun déplacement de plan.
 - **Suivi** : relire les trois aides à chaque version de l'app, et dès qu'un utilisateur signale un écart. La phrase sous le lecteur prévient déjà.
 - **Vie privée** : la vidéo ne transmet que ce que voit tout hébergeur (adresse IP). Relire la page de confidentialité avant publication.
@@ -168,7 +172,7 @@ Rien à publier. Trois essais servent de référence, avec un calendrier de test
 
 ## 9. Découpage
 
-**Lot 1, serveur.** L'action `snapshot` gagne `agents` : `[{ client_id, name, calendars: [{ id, writable }] }]`, pour le compte qui lit, jetons expirés ou révoqués exclus. Une seule lecture donne plats et agents : pas d'appel de plus, pas de carte qui clignote, et l'état est gardé hors ligne avec le reste. Les anciennes apps ignorent ce champ ; son absence vaut « inconnu ». Contrat dans `docs/weekly-menus.md`. À déployer avant les apps.
+**Lot 1, serveur.** L'action `snapshot` gagne `agents` : `[{ client_id, name, calendars: [{ id, writable }] }]`, pour le compte qui lit, jetons expirés ou révoqués exclus, dans un ordre fixe (les apps comparent l'instantané toutes les 3 s). `[]` veut dire « aucun ». À ajouter dans `menus.dispatch`. Une seule lecture donne plats et agents : pas d'appel de plus, pas de carte qui clignote, et l'état est gardé hors ligne avec le reste. Les anciennes apps ignorent ce champ ; son absence vaut « inconnu ». Contrat dans `docs/weekly-menus.md`. À déployer avant les apps.
 
 **Lot 2, site.** Vidéos dans `site/aide/agents/`. La page d'aide publique reste dans #171, qui réutilisera vidéos et textes.
 
@@ -176,6 +180,7 @@ Rien à publier. Trois essais servent de référence, avec un calendrier de test
 
 - `MenusAgentCard` (`none`, `connect`, `ask`, `readOnly`), règle pure du § 2, avec des vecteurs partagés dans `shared/test-vectors/menus-agent-card/` ;
 - `AgentGuide` : étapes, durée et adresse de la vidéo de chaque `AgentClient` ;
+- `agent_grant` appelé depuis l'app, sans changement du serveur ;
 - iOS : `MenusView`, `AgentConnectDetail`, `PairingView`, lecteur `AVPlayerViewController` ;
 - Android : `MenusView`, `AgentStepsScreen`, `PairingDialog`, lecteur `VideoView`, sans dépendance nouvelle ;
 - identifiants : `menusAgentCard`, `menusAgentCardAction`, `agentsVideo`, `agentsStep.<n>`, `pairingCopyRequest`, `pairingShowMenus` ;
@@ -185,6 +190,7 @@ Rien à publier. Trois essais servent de référence, avec un calendrier de test
 
 - **Serveur** : `agents` vide, OAuth, jeton valide, expiré, révoqué, droits par calendrier ; jamais les agents d'un autre membre.
 - **Vecteurs partagés** : chaque ligne du tableau du § 2, plusieurs agents, champ absent, plat dans une autre semaine.
+- **Écriture donnée depuis la carte** : autres calendriers de l'agent gardés, refus, hors ligne, jeton.
 - **Écrans** : trois cartes, trois pas à pas, hors ligne, vidéo en échec, connexion confirmée avec et sans écriture ; captures claires, sombres et à 200 %.
 - **Parcours** : menus vides, « Connecter un agent », page de Claude, retour ; puis premier plat reçu et carte disparue. Faux serveur, vidéo locale.
 - **Non-régression** : état sans calendrier, « Connexion agents », approbation, jetons.
