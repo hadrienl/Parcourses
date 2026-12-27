@@ -81,6 +81,13 @@ internal class PairingState(
     /** Décision partie sans réponse claire (#340) ; vrai si un accord a pu être enregistré, `null` sans doute. */
     private var unanswered: Boolean? = null
 
+    /**
+     * L'accord envoyé donne l'écriture sur un calendrier au moins (#385). `null` : sans accord, ou deux envois
+     * différents dont on ne sait pas lequel le serveur a gardé.
+     */
+    var grantsWriting by mutableStateOf<Boolean?>(null)
+        private set
+
     /** Échéance de la demande (`System.nanoTime`), 285 s au plus (serveur). */
     private var deadline = 0L
 
@@ -152,6 +159,7 @@ internal class PairingState(
         // Avant l'envoi : une rotation l'interrompt sans que la réponse soit lue.
         val before = unanswered
         unanswered = approve || before == true
+        if (approve) grantsWriting = rights.writing(previous = grantsWriting, doubt = before == true)
         try {
             val data = call(decisionBody(attempt, approve, rights))
             // La décision rendue par le serveur, pas celle demandée : après une réponse perdue, la première l'emporte.
@@ -384,6 +392,15 @@ internal class PairingState(
     }
 }
 
+/**
+ * Écriture donnée par l'accord qui part. [doubt] : un accord précédent, resté sans réponse, a pu l'emporter ;
+ * `null` s'il portait d'autres droits.
+ */
+private fun Map<String, Boolean>.writing(
+    previous: Boolean?,
+    doubt: Boolean,
+): Boolean? = values.any { it }.takeIf { !doubt || previous == it }
+
 /** Demande `decide` ; [rights] : calendriers partagés par un accord. */
 private fun decisionBody(
     attempt: String,
@@ -410,4 +427,6 @@ internal data class PairingActions(
     val signIn: () -> Unit,
     val switchAccount: () -> Unit,
     val close: () -> Unit,
+    /** « Voir mes menus », une fois l'agent connecté (#385). */
+    val showMenus: () -> Unit = {},
 )

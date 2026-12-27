@@ -1,6 +1,8 @@
 package fr.parcourses.app
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -8,6 +10,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.sqlite.driver.AndroidSQLiteDriver
@@ -21,6 +25,7 @@ import fr.parcourses.core.network.RemoteGateway
 import fr.parcourses.core.network.StoredSessionAccount
 import fr.parcourses.core.network.dto.EmailCodePurpose
 import fr.parcourses.core.network.dto.VerifiedCode
+import fr.parcourses.feature.lists.MenuWeek
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -43,6 +48,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.io.IOException
+import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.uuid.Uuid
 
@@ -250,6 +256,61 @@ class MenusJourneyTest {
         assertEquals(secret, app.container.pendingPairing.value)
     }
 
+    private fun awaitTag(tag: String) =
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun dish(date: LocalDate) =
+        Json.parseToJsonElement(
+            """[{"id":"e1","calendar_id":"c1","date":"$date","position":0,"servings":4,"revision":1,
+            "recipe":{"name":"Gratin","recipeIngredient":[],"recipeInstructions":[]}}]""",
+        ) as JsonArray
+
+    /** #385 : menus vides, page de Claude, retour ; puis le premier plat, la semaine suivante, emporte la carte. */
+    @Test
+    fun anEmptyCalendarLeadsToAnAgentThenToItsFirstDish() {
+        // Serveur antérieur : état inconnu, aucune carte.
+        rule.onNodeWithTag("menusAgentCard").assertDoesNotExist()
+        app.server.agents = JsonArray(emptyList())
+        awaitTag("menusAgentCard")
+        // Petit écran de Robolectric : le bouton peut rester sous « Faire les courses », un toucher le manquerait.
+        rule.onNodeWithTag("menusAgentCardAction").performSemanticsAction(SemanticsActions.OnClick)
+        awaitTag("agentsConnectClaude")
+        rule.onNodeWithTag("agentsConnectClaude").performScrollTo().performClick()
+        awaitTag("agentsStep.1")
+        rule.onNodeWithTag("agentsStep.7").performScrollTo().assertIsDisplayed()
+        rotate()
+        rule.onNodeWithTag(TAG_ACCOUNT_BACK).performClick()
+        awaitTag("agentsConnectClaude")
+        rule.onNodeWithTag(TAG_ACCOUNT_BACK).performClick()
+        awaitTag("menusAgentCard")
+        val nextWeek = MenuWeek.start(of = LocalDate.now()).plusWeeks(1)
+        app.server.entries = dish(nextWeek.plusDays(2))
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("menusAgentCard").fetchSemanticsNodes().isEmpty() }
+        awaitText("Revenir à cette semaine")
+        rule.onNodeWithTag("menusWeekRange").assert(
+            hasContentDescription(MenuWeek.spokenRange(nextWeek), substring = true),
+        )
+    }
+
+    /** « Voir mes menus » ferme la demande et les pages du compte (#385). */
+    @Test
+    fun aConnectedAgentLeadsBackToTheMenus() {
+        app.server.answers["calendars_list"] =
+            Json.parseToJsonElement("""{"calendars":[{"id":"c1","name":"Maison","role":"owner"}]}""").jsonObject
+        rule.onNodeWithTag("lists-account").performClick()
+        awaitText(TAG_ACCOUNT_AGENTS)
+        offer(secret)
+        awaitTag("pairingWrite")
+        rule.onNodeWithTag("pairingWrite").performScrollTo().performClick()
+        rule.onNodeWithTag("pairingConfirm").performScrollTo().performClick()
+        rule.onNodeWithTag("pairingApprove").performClick()
+        awaitTag("pairingShowMenus")
+        rule.onNodeWithTag("pairingShowMenus").performClick()
+        awaitText("Calendrier, Maison")
+        rule.onNodeWithTag("pairingResult").assertDoesNotExist()
+        rule.onNodeWithTag(TAG_ACCOUNT_AGENTS).assertDoesNotExist()
+    }
+
     private companion object {
         const val EMAIL = "anne@exemple.test"
     }
@@ -387,6 +448,9 @@ internal class MenusServer : RemoteGateway by unreachable() {
     /** Plats des calendriers. */
     var entries = JsonArray(emptyList())
 
+    /** Agents connectés (#385) ; `null` : champ absent, comme un serveur antérieur. */
+    var agents: JsonArray? = null
+
     private val snapshot
         get() =
             buildJsonObject {
@@ -401,6 +465,7 @@ internal class MenusServer : RemoteGateway by unreachable() {
                     }
                 }
                 put("entries", entries)
+                agents?.let { put("agents", it) }
                 putJsonArray("batches") {}
                 putJsonArray("invitations") {}
             }

@@ -2,9 +2,14 @@ package fr.parcourses.app
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
@@ -85,4 +90,63 @@ class AgentsScreenshotTest {
     @Test
     fun agentStepsLight() =
         capture("agent-steps-light") { AgentStepsScreen(AgentClient.Claude, "https://mcp.exemple.fr/menus", {}, {}) }
+
+    /** Page entière, pas à pas compris (#385). */
+    private fun page(
+        name: String,
+        client: AgentClient,
+        dark: Boolean = false,
+        fontScale: Float = 1f,
+        video: AgentVideoStatus = AgentVideoStatus.Available,
+    ) = capture(name, dark, fontScale) {
+        AgentStepsScreen(client, "https://mcp.exemple.fr/functions/v1/menus-mcp", {}, {}, video)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1500dp-xxhdpi")
+    fun claudeLight() = page("agent-guide-claude-light", AgentClient.Claude)
+
+    @Test
+    @Config(qualifiers = "w411dp-h1500dp-xxhdpi")
+    fun claudeDark() = page("agent-guide-claude-dark", AgentClient.Claude, dark = true)
+
+    @Test
+    @Config(qualifiers = "w411dp-h3300dp-xhdpi")
+    fun claudeLarge() = page("agent-guide-claude-200", AgentClient.Claude, fontScale = 2f)
+
+    @Test
+    @Config(qualifiers = "w411dp-h1500dp-xxhdpi")
+    fun chatGPTOffline() =
+        page("agent-guide-chatgpt-offline-light", AgentClient.ChatGPT, video = AgentVideoStatus.Offline)
+
+    @Test
+    @Config(qualifiers = "w411dp-h1500dp-xxhdpi")
+    fun chatGPTLight() = page("agent-guide-chatgpt-light", AgentClient.ChatGPT)
+
+    @Test
+    @Config(qualifiers = "w411dp-h1500dp-xxhdpi")
+    fun grokDark() = page("agent-guide-grok-dark", AgentClient.Grok, dark = true)
+
+    @Test
+    fun claudeVideoFailed() =
+        page("agent-guide-claude-failed-dark", AgentClient.Claude, dark = true, video = AgentVideoStatus.Failed)
+
+    /** Lecteur, l'image d'attente à la place du film. */
+    private val player: @Composable () -> Unit = {
+        val video = AgentClient.Claude.guide.video!!
+        AgentVideoScreen(AgentClient.Claude, video, {}, {}) { shown, _, ready, _ ->
+            SideEffect { ready(true) }
+            Image(painterResource(shown.poster), null, Modifier.fillMaxSize())
+        }
+    }
+
+    @Test
+    fun videoPlayer() = capture("agent-video-light", content = player)
+
+    @Test
+    fun videoPlayerLarge() = capture("agent-video-200", fontScale = 2f, content = player)
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun videoPlayerLandscape() = capture("agent-video-landscape", content = player)
 }

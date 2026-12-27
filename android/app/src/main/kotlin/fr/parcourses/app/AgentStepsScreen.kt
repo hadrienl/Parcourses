@@ -36,28 +36,28 @@ import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.TicketDimens
 import kotlinx.coroutines.launch
 
-/** Marche à suivre de [client] ; son titre est celui de la page. */
+/** Marche à suivre de [client] ; son titre est celui de la page. Vidéo (#385), action, puis pas à pas. */
+@Suppress("LongMethod") // Une branche par agent.
 @Composable
 internal fun AgentStepsScreen(
     client: AgentClient,
     endpoint: String,
     onToken: () -> Unit,
     onBack: () -> Unit,
+    video: AgentVideoStatus = AgentVideoStatus.Available,
+    onVideo: () -> Unit = {},
 ) = AccountPage(client.title, onBack) {
+    client.guide.video?.let { AgentVideoRow(it, video, onVideo) }
+    InfoCard { InfoParagraph(client.guide.intro) }
     when (client) {
         AgentClient.Claude -> {
             val url = AgentConnection.claudeURL(endpoint)
             val context = LocalContext.current
-            InfoCard {
-                InfoParagraph(
-                    "Ouvre claude.ai avec Parcourses déjà rempli. Confirmez « Ajouter », puis « Connecter » " +
-                        "et choisissez vos calendriers.",
-                )
-            }
             InfoSection(
                 footer =
                     "Claude Team ou Enterprise : demandez à un propriétaire de l’organisation d’ajouter le " +
-                        "connecteur, puis connectez-vous.",
+                        "connecteur, puis connectez-vous.\n\nClaude gratuit : un seul connecteur personnalisé " +
+                        "à la fois.",
             ) {
                 ActionRow("Ajouter à Claude", { context.openLink(url) }, Modifier.testTag(TAG_AGENTS_CLAUDE_OPEN))
                 ShareRow("Envoyer le lien vers mon ordinateur", url)
@@ -66,12 +66,6 @@ internal fun AgentStepsScreen(
         }
 
         AgentClient.Grok -> {
-            InfoCard {
-                InfoParagraph(
-                    "Sur grok.com/connectors : « New Connector », puis « Custom ». Collez l’adresse ci-dessous, puis " +
-                        "connectez-vous à Parcourses et choisissez vos calendriers.",
-                )
-            }
             AddressSection(
                 endpoint,
                 "Grok Business ou Enterprise : un administrateur de l’équipe doit d’abord ajouter le connecteur.",
@@ -79,12 +73,6 @@ internal fun AgentStepsScreen(
         }
 
         AgentClient.ChatGPT -> {
-            InfoCard {
-                InfoParagraph(
-                    "Sur chatgpt.com, avec ChatGPT Business, Enterprise ou Edu : Plugins, « + », puis « Add custom " +
-                        "MCP server ». Collez l’adresse ci-dessous et choisissez l’authentification OAuth.",
-                )
-            }
             AddressSection(
                 endpoint,
                 "ChatGPT Business : seuls les administrateurs ajoutent le serveur, puis le partagent aux " +
@@ -94,11 +82,11 @@ internal fun AgentStepsScreen(
         }
 
         AgentClient.Other -> {
-            InfoCard { InfoParagraph("Ajoutez cette adresse comme serveur MCP distant, avec une connexion OAuth.") }
             AddressSection(endpoint)
             InfoCard { LinkRow("Créer un jeton", onToken, Modifier.testTag(TAG_AGENTS_CREATE_TOKEN)) }
         }
     }
+    AgentSteps(client.guide.steps)
 }
 
 /** Création d'un jeton pour [client]. Le jeton créé n'est montré qu'ici : quitter la page l'oublie. */

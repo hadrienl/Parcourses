@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import java.time.LocalDate
 
 /**
  * Connexion d'agent à approuver (#158, lot 2), par-dessus les écrans. Pendant une connexion ou un changement de compte,
@@ -34,6 +35,10 @@ internal fun PairingHost(
                 navigation.openUserConnection(container)
             },
             close = { container.closePairing() },
+            showMenus = {
+                container.closePairing()
+                navigation.showMenus(LocalDate.now())
+            },
         ),
     )
 }
