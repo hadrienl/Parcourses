@@ -38,7 +38,7 @@ Une carte se pose entre la navigation de semaine et les jours. Rien n'est retir�
 
 Les lignes, leur ordre et leurs textes ne changent pas. Une phrase s'ajoute sous « Connecter un agent ».
 
-Page de Claude, Grok et ChatGPT, de haut en bas : **vidéo** (nouveau), paragraphe actuel, actions et notes actuelles, **pas à pas** (nouveau). La vidéo est une ligne compacte, pour ne pas repousser l'action. « Autre agent » ne change pas.
+Page de Claude, Grok et ChatGPT, de haut en bas : **vidéo** (nouveau), premier paragraphe (`intro` ; ceux de Grok et de ChatGPT passent en français), actions et notes actuelles, **pas à pas** (nouveau). La vidéo est une ligne compacte, pour ne pas repousser l'action. « Autre agent » ne change pas.
 
 ## 4. Retour après la connexion
 
@@ -82,7 +82,7 @@ La ligne vidéo n'apparaît que pour un agent dont la vidéo est publiée.
 
 L'app n'est distribuée qu'en France : tout est en français, textes, vidéos et noms de boutons (demande de Hadrien, 27 décembre). Libellés pris dans les aides officielles en français ; ceux qui n'y sont pas sont listés au § 6.
 
-**Claude** (téléphone ou ordinateur)
+**Claude** (téléphone ou ordinateur). Premier paragraphe inchangé.
 
 1. Touchez « Ajouter à Claude ». Connectez-vous à Claude si besoin.
 2. Une fenêtre s'ouvre pour ajouter un connecteur personnalisé. Le nom et l'adresse sont déjà remplis : touchez « Ajouter ». *Si Claude affiche « Continuer », touchez-le d'abord.*
@@ -152,15 +152,15 @@ Sources : [Claude, aide](https://support.claude.com/en/articles/11175166-get-sta
 | --- | --- | --- |
 | Fidélité | Exacte le jour même | Schéma : mêmes boutons, mêmes mots, décor simplifié |
 | Vie privée | Adresse, avatar, conversations et notifications à masquer | Rien à masquer |
-| Mise à jour | Tout refaire, avec un compte de chaque offre (Business pour ChatGPT) | Changer un texte, relancer un script (11 s sur ce Mac) |
+| Mise à jour | Tout refaire, avec un compte de chaque offre (Business pour ChatGPT) | Changer un texte, relancer un script (une minute environ) |
 | Lisibilité sur téléphone | Un écran d'ordinateur y devient illisible | Conçue pour cette taille |
-| Poids, 30 s | Quelques Mo (estimation) | 0,3 Mo (mesuré) |
+| Poids, première version de 30 s | Quelques Mo (estimation) | 0,3 Mo (mesuré) |
 | Marques | Interface d'un tiers reproduite | Ni logo, ni copie d'écran |
 
 **Recommandation : l'animation**, une par agent, à partir du même gabarit.
 
 - **Format** : 720 × 900, H.264, 24 images/s, 53 s pour Claude et 59 s pour ChatGPT, 60 s au plus, moins de 1,5 Mo.
-- **Musique** (fournie par Hadrien, 27 décembre) : AAC stéréo, environ -24 LUFS, fondu de sortie de 1,5 s, sans paroles. La vidéo se comprend sans le son. Elle démarre sans son si le téléphone est en silencieux, ou si une musique, une alarme ou un autre son est en cours, qui continue. La maquette garde la première vidéo, muette.
+- **Musique** (fournie par Hadrien, 27 décembre) : AAC stéréo, environ -24 LUFS, fondu de sortie de 1,5 s, sans paroles. La vidéo se comprend sans le son. Elle démarre sans son si le téléphone est en silencieux, ou si une musique, une alarme ou un autre son est en cours, qui continue. La maquette garde la première vidéo, muette, et les anciens textes ; `guides.json` fait foi.
 - **Sous-titres** : dans l'image, en haut, car les commandes du lecteur couvrent le bas. Le pas à pas en est l'équivalent en texte.
 - **Hébergement : le site**, à adresse fixe (`https://parcourses.hadrien.eu/aide/agents/claude.mp4`). Une correction se publie sans passer par les stores. L'image d'attente est dans l'app, donc visible hors ligne. Dans l'app, il faudrait une mise à jour à chaque changement d'un agent.
 - **Lecture** : après un toucher, en plein écran, avec le lecteur du système. Jamais de démarrage seul ni de boucle. La musique en cours continue, à condition de le demander : session audio `ambient` sur iOS, `AUDIOFOCUS_NONE` sur Android. Rien n'est téléchargé avant le toucher.
@@ -176,14 +176,14 @@ Rien à publier. Trois essais servent de référence, avec un calendrier de test
 
 1. **Grok, indispensable** : de « New Connector » au premier plat ajouté. Noter l'offre du compte, chaque libellé, et si l'ajout marche depuis le téléphone.
 2. **Claude, sur iPhone, une minute** : de « Ajouter à Claude » au premier plat. But : confirmer les libellés français et l'éventuel bouton « Continuer ».
-3. **ChatGPT, seulement avec un compte Business ou Enterprise** : la fenêtre « Add custom MCP server », puis l'installation du plugin. Sans ce compte, publier avec la phrase « peuvent avoir changé ».
+3. **ChatGPT, seulement avec un compte Business ou Enterprise** : la fenêtre « Ajouter un serveur MCP personnalisé », puis l'installation du plugin. Sans ce compte, publier avec la phrase « peuvent avoir changé ».
 
 ## 8. Accessibilité
 
 - Carte : illustration ignorée, titre en en-tête, puis texte, puis bouton. Elle est lue après la semaine affichée et avant les jours.
 - Une carte qui apparaît ou change pendant la relecture n'est pas annoncée et ne déplace pas le focus. « Demande copiée » est annoncé.
 - Ligne vidéo, une seule cible : « Voir comment ça marche, vidéo de {seconds} secondes, sans paroles ». Indication : « Le pas à pas écrit dit la même chose. »
-- Pas à pas : chaque étape est lue en une fois, « Étape 2 sur 6 : … ».
+- Pas à pas : chaque étape est lue en une fois, « Étape 2 sur 7 : … ».
 - Grand texte : vignette au-dessus du texte, boutons sur plusieurs lignes, rien de tronqué. Cibles de 44 pt et 48 dp.
 - Couleurs : uniquement celles de `Kitchen`, donc thèmes du mois, sombre et contraste augmenté compris. L'illustration repose sur `band`, car son calendrier blanc se perdrait sur `card`.
 
@@ -196,7 +196,7 @@ Rien à publier. Trois essais servent de référence, avec un calendrier de test
 **Lot 3, iOS et Android, en même temps.** Mêmes noms :
 
 - `MenusAgentCard` (`connect`, `ask`, `readOnly`, ou aucune carte), règle pure du § 2, avec des vecteurs partagés dans `shared/test-vectors/menus-agent-card/` ;
-- `AgentGuide` : étapes, durée et adresse de la vidéo de chaque `AgentClient` ;
+- `AgentGuide` : premier paragraphe, étapes, durée et adresse de la vidéo de chaque `AgentClient` ;
 - `agent_grant` appelé depuis l'app, sans changement du serveur ;
 - iOS : `MenusView`, `AgentConnectDetail`, `PairingView`, lecteur `AVPlayerViewController` ;
 - Android : `MenusView`, `AgentStepsScreen`, `PairingDialog`, lecteur `VideoView`, sans dépendance nouvelle ;
@@ -211,7 +211,7 @@ Rien à publier. Trois essais servent de référence, avec un calendrier de test
 - **Écrans** : trois cartes, trois pas à pas, hors ligne, vidéo en échec, connexion confirmée avec et sans écriture ; captures claires, sombres et à 200 %.
 - **Parcours** : menus vides, « Connecter un agent », page de Claude, retour ; puis premier plat reçu et carte disparue. Faux serveur, vidéo locale.
 - **Non-régression** : état sans calendrier, « Connexion agents », approbation, jetons.
-- **À la main** : VoiceOver et TalkBack sur les trois cartes et le lecteur ; musique en cours pendant la vidéo.
+- **À la main** : VoiceOver et TalkBack sur les trois cartes et le lecteur ; vidéo avec une musique en cours, en mode silencieux et en vibreur.
 
 ## 11. Choix, validés comme recommandés
 
@@ -251,7 +251,7 @@ Rien à publier. Trois essais servent de référence, avec un calendrier de test
 ### Textes et règles partagés
 
 - `shared/test-vectors/menus-agent-card/` : carte (textes compris), droits envoyés, semaine à montrer. Référence : `shared/reference/menus_agent_card.ts`.
-- `shared/test-vectors/agent-guide/guides.json` : pas à pas, adresse et durée des vidéos, demande à copier.
+- `shared/test-vectors/agent-guide/guides.json` : premier paragraphe, pas à pas, adresse et durée des vidéos, demande à copier.
 - Ces fichiers font foi en cas d'écart avec le § 5. Apostrophes courbes.
 - Images d'attente : `docs/design/385/claude.jpg` et `chatgpt.jpg` (ce dernier arrive avec #389), à copier dans les apps.
 - Les apps ne sont pas publiées avant les vidéos : leurs adresses doivent répondre.

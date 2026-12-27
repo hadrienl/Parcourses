@@ -36,6 +36,8 @@ Les outils MCP sont `calendars_list`, `calendar_entries_list`, `recipe_favorites
 
 Le endpoint utilise Streamable HTTP stateless, réponses JSON et protocole `2025-11-25`. Les métadonnées de ressource sont annoncées dans le challenge `WWW-Authenticate`. Les données utilisateur ne figurent pas dans les métadonnées publiques.
 
+**Agents dans l'instantané (#385).** `snapshot` renvoie `agents`, les agents connectés du compte qui lit : `client_id`, `name` (ou `null`), `kind` (`oauth` ou `token`) et `calendars` (`id`, `writable`), limités aux calendriers encore accessibles et au rôle actuel. Jetons expirés ou révoqués exclus ; `[]` : aucun agent. Ordre fixe. Les apps s'en servent quand un calendrier est vide ; un champ absent veut dire « inconnu ». Les agents des autres membres n'y sont jamais.
+
 ## Contrat de recette
 
 Contrat publié dans `shared/contracts/menu-recipe-v1.schema.json`, dérivé du schéma des outils. Profil strict de Schema.org Recipe en JSON-LD : recette pour une portion, ingrédients `PropertyValue` avec quantité numérique positive, étapes `HowToStep` ordonnées. Unités : `GRM`, `KGM`, `MLT`, `CLT`, `LTR`, `C62`. Quantités et parts peuvent avoir trois décimales au plus. Les ingrédients non quantifiés « au goût » doivent être clarifiés par l'agent ; ils ne sont jamais silencieusement éliminés des achats. Les instructions doivent éviter les quantités en prose qui deviendraient fausses lors d'un changement de parts.
