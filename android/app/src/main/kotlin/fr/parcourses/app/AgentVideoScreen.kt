@@ -1,5 +1,6 @@
 package fr.parcourses.app
 
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.view.SurfaceHolder
 import android.widget.MediaController
@@ -232,9 +233,15 @@ private fun SystemVideo(
     )
 }
 
-/** Un autre son est en cours, ou le téléphone est en silencieux ou en vibreur. */
+/**
+ * Un autre son est en cours, ou le téléphone est en silencieux ou en vibreur. `isMusicActive` ne suit que la musique : une
+ * alarme, dont celle d'un minuteur de recette, se cherche à part.
+ */
 internal val AudioManager.startsSilent: Boolean
-    get() = isMusicActive || ringerMode != AudioManager.RINGER_MODE_NORMAL
+    get() =
+        isMusicActive ||
+            ringerMode != AudioManager.RINGER_MODE_NORMAL ||
+            activePlaybackConfigurations.any { it.audioAttributes.usage == AudioAttributes.USAGE_ALARM }
 
 /** Fond sombre dans les deux thèmes : icônes du système claires le temps de la vidéo. */
 @Composable

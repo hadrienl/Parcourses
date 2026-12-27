@@ -1,6 +1,7 @@
 package fr.parcourses.app
 
 import android.app.Application
+import android.media.AudioAttributes
 import android.media.AudioManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -149,6 +150,11 @@ class AgentVideoTest {
         shadowOf(audio).setIsMusicActive(true)
         assertTrue(audio.startsSilent)
         shadowOf(audio).setIsMusicActive(false)
+        val alarm = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
+        shadowOf(audio).setActivePlaybackConfigurationsFor(listOf(alarm))
+        assertTrue(audio.startsSilent)
+        shadowOf(audio).setActivePlaybackConfigurationsFor(emptyList())
+        assertFalse(audio.startsSilent)
         for (mode in listOf(AudioManager.RINGER_MODE_VIBRATE, AudioManager.RINGER_MODE_SILENT)) {
             audio.ringerMode = mode
             assertTrue(audio.startsSilent)
