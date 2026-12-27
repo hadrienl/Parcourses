@@ -47,7 +47,7 @@ small{color:var(--muted);font-size:.86em;line-height:1.35}
 .xl .vid,.xl .r.w{flex-wrap:wrap}.xl .vid>span:last-child{flex:1 1 100%}
 ol.steps{list-style:none;margin:0;padding:4px 16px;counter-reset:s}ol.steps li{counter-increment:s;display:flex;gap:12px;padding:12px 0}ol.steps li+li{border-top:1px solid var(--divider)}
 ol.steps li:before{content:counter(s);flex:none;width:1.75em;height:1.75em;border-radius:50%;display:grid;place-items:center;background:var(--accentContainer);color:var(--onAccentContainer);font-weight:800;font-size:.9em}
-ol.steps li.key small{display:block;margin-top:4px}
+ol.steps li>div{min-width:0;overflow-wrap:anywhere}ol.steps li.key small{display:block;margin-top:4px}
 .mono{font-family:ui-monospace,"SF Mono","Roboto Mono",monospace;font-size:.86em;word-break:break-all}
 .ask{background:var(--band);border-radius:18px;padding:14px 16px;text-align:left;font-weight:600}
 .ok{width:60px;height:60px;border-radius:50%;background:var(--herbc);color:var(--onherbc);display:grid;place-items:center;margin:8px auto 0}.ok svg{width:32px;height:32px}
