@@ -1,4 +1,5 @@
 import AVKit
+import CallKit
 import SwiftUI
 
 /// Vidéo d'aide d'un agent (#385) : une ligne, puis le lecteur du système après un toucher. Rien n'est téléchargé avant.
@@ -103,16 +104,13 @@ private struct AgentVideoPlayer: View {
   let url: URL?
   let onFailure: () -> Void
   @Environment(\.dismiss) private var dismiss
-  @State private var player: AVPlayer?
-
-  /// Attente maximale de la première image : 15 s, app au premier plan.
-  private static let checks = 75
+  @State private var playback = AgentVideoPlayback()
 
   var body: some View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: Space.m) {
-          PlayerController(player: player)
+          PlayerController(player: playback.player)
             .aspectRatio(4 / 5, contentMode: .fit)
           Text("Les écrans de \(client.title) peuvent avoir changé. Le pas à pas écrit est sur la page précédente.")
             .font(.subheadline)
@@ -132,9 +130,13 @@ private struct AgentVideoPlayer: View {
     .environment(\.colorScheme, .dark)
     .accessibilityIdentifier("agentsVideoPlayer")
     .task { await play() }
-    .onDisappear { player?.pause() }
+    .onDisappear { playback.player?.pause() }
     .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification)) {
-      if let item = player?.currentItem, $0.object as? AVPlayerItem === item { onFailure() }
+      if playback.isReady, let item = playback.player?.currentItem, $0.object as? AVPlayerItem === item { onFailure() }
+    }
+    // Au retour, un appel ou un autre son a pu commencer. Un son déjà coupé le reste.
+    .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+      if mixWithOtherSounds() { playback.player?.isMuted = true }
     }
     // Un minuteur sonne : son bouton « Arrêter » est sous le lecteur.
     .onChange(of: RecipeTimerRinger.shared.ringing.isEmpty) { _, isQuiet in if !isQuiet { dismiss() } }
@@ -142,22 +144,9 @@ private struct AgentVideoPlayer: View {
 
   private func play() async {
     // Retour du plein écran du système : la lecture reprend où elle en était.
-    guard player == nil else { return }
+    guard playback.player == nil else { return }
     guard let url else { return onFailure() }
-    let startsMuted = mixWithOtherSounds()
-    let item = AVPlayerItem(url: url)
-    let player = AVPlayer(playerItem: item)
-    player.isMuted = startsMuted
-    self.player = player
-    player.play()
-    for _ in 0..<Self.checks where item.status == .unknown {
-      try? await Task.sleep(for: .milliseconds(200))
-      if Task.isCancelled { return }
-    }
-    if item.status != .readyToPlay {
-      player.pause()
-      onFailure()
-    }
+    if await !playback.play(isMuted: mixWithOtherSounds(), asset: { AVURLAsset(url: url) }) { onFailure() }
   }
 
   /// Le son en cours continue, seul : la musique de la vidéo se tait alors, et le bouton du lecteur peut la remettre.
@@ -169,7 +158,68 @@ private struct AgentVideoPlayer: View {
     let isOtherPlaying = session.isOtherAudioPlaying
     let isRinging = !RecipeTimerRinger.shared.ringing.isEmpty || RecipeSoundPreview.shared.playing != nil
     if !isRinging { _ = try? MicrophoneUse.whileFree { try session.setCategory(.ambient) } }
-    return isOtherPlaying || session.category != .ambient
+    // Un appel n'est pas toujours compté comme un autre son.
+    let isOnCall = CXCallObserver().calls.contains { !$0.hasEnded }
+    return AgentVideoPlayback.startsMuted(
+      isOtherPlaying: isOtherPlaying, isOnCall: isOnCall, isAmbient: session.category == .ambient)
+  }
+}
+
+/// Lecture d'une vidéo d'aide : attente de la première image, puis retour au début une fois finie.
+@Observable
+final class AgentVideoPlayback {
+  private(set) var player: AVPlayer?
+  /// Première image obtenue. Avant elle, seul `play` décide de l'échec.
+  private(set) var isReady = false
+
+  static func startsMuted(isOtherPlaying: Bool, isOnCall: Bool, isAmbient: Bool) -> Bool {
+    isOtherPlaying || isOnCall || !isAmbient
+  }
+
+  /// Rend `false` si la vidéo ne s'ouvre pas en `checks` relevés (15 s), app au premier plan. Quitter l'app remet
+  /// l'attente à zéro et met en pause ; un chargement coupé pendant ce temps recommence au retour.
+  func play(
+    isMuted: Bool, checks: Int = 75, every pause: Duration = .milliseconds(200),
+    isAway: () -> Bool = { UIApplication.shared.applicationState == .background }, asset: () -> AVURLAsset
+  ) async -> Bool {
+    let player = AVPlayer()
+    player.isMuted = isMuted
+    self.player = player
+    while true {
+      let item = AVPlayerItem(asset: asset())
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(didFinish), name: AVPlayerItem.didPlayToEndTimeNotification, object: item)
+      player.replaceCurrentItem(with: item)
+      player.play()
+      var count = 0
+      var hasLeft = false
+      while item.status == .unknown, count < checks {
+        try? await Task.sleep(for: pause)
+        if Task.isCancelled { return true }
+        if isAway() {
+          player.pause()
+          hasLeft = true
+          count = 0
+        } else {
+          count += 1
+        }
+      }
+      if item.status == .readyToPlay {
+        isReady = true
+        return true
+      }
+      player.pause()
+      guard hasLeft, item.status == .failed else { return false }
+      while isAway() {
+        try? await Task.sleep(for: pause)
+        if Task.isCancelled { return true }
+      }
+    }
+  }
+
+  /// Vidéo finie : l'appui suivant sur lecture la reprend du début. La notification peut arriver hors du fil principal.
+  @objc nonisolated private func didFinish(_ notification: Notification) {
+    Task { @MainActor in _ = await player?.seek(to: .zero) }
   }
 }
 
