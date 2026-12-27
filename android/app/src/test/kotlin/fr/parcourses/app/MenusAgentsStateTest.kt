@@ -6,7 +6,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.network.RemoteError
 import fr.parcourses.core.network.RemoteGateway
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -30,6 +33,9 @@ class MenusAgentsStateTest {
     private val failing = mutableSetOf<String>()
     private var lost = false
 
+    /** Prochaine lecture retenue après sa réponse, comme sur un réseau lent. */
+    private var slow: CompletableDeferred<Unit>? = null
+
     /** Comme le serveur : `agent_grant` remplace tous les droits de l'agent. */
     private val gateway =
         object : RemoteGateway by server {
@@ -39,6 +45,7 @@ class MenusAgentsStateTest {
             ): JsonObject {
                 if (action in failing) throw RemoteError.Network()
                 val answer = server.menusRequest(action, arguments)
+                if (action == "snapshot") slow?.also { slow = null }?.await()
                 if (action == "agent_grant") {
                     agents("oauth", arguments.getValue("calendars").toString())
                     if (lost) throw RemoteError.Network()
@@ -82,6 +89,8 @@ class MenusAgentsStateTest {
             """[{"name":"Claude","kind":"oauth","calendars":[]}]""",
             """[{"client_id":"c","kind":"autre","calendars":[]}]""",
             """[{"client_id":"c","kind":"oauth"}]""",
+            """[{"client_id":"c","kind":"oauth","calendars":[{"writable":true}]}]""",
+            """[{"client_id":"c","kind":"oauth","calendars":[{"id":"c1"}]}]""",
         )) {
             assertNull(broken, parsed(broken).agents)
         }
@@ -149,6 +158,26 @@ class MenusAgentsStateTest {
             lost = true
             state.allowWriting("c", "c1")
             assertNull(state.writingFailedFor)
+        }
+
+    /** Relecture partie avant l'accord, reçue après : elle ne remet pas « Lecture seule ». */
+    @Test
+    fun aLateReadDoesNotBringBackTheOldRights() =
+        runBlocking {
+            agents("oauth", both)
+            state.reload()
+            val gate = CompletableDeferred<Unit>()
+            slow = gate
+            val late = launch { state.reload() }
+            while (slow != null) yield()
+            state.allowWriting("c", "c1")
+            gate.complete(Unit)
+            late.join()
+            assertTrue(
+                state.menus.agents!!
+                    .single()
+                    .canWrite("c1"),
+            )
         }
 
     /** Agent révoqué, ou jeton : rien n'est envoyé. */

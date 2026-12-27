@@ -1,6 +1,7 @@
 package fr.parcourses.app
 
 import android.media.AudioManager
+import android.view.SurfaceHolder
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.LocalActivity
@@ -49,6 +50,8 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import fr.parcourses.core.designsystem.KitchenTheme
 import kotlinx.coroutines.delay
 
@@ -63,26 +66,28 @@ internal fun AgentVideoScreen(
     video: AgentVideo,
     onClose: () -> Unit,
     onFailed: () -> Unit,
-    player: @Composable (AgentVideo, String, () -> Unit, () -> Unit) -> Unit = { shown, description, ready, failed ->
+    player: @Composable (AgentVideo, String, (Boolean) -> Unit, () -> Unit) -> Unit = { shown, description, ready, failed ->
         SystemVideo(shown, description, ready, failed)
     },
 ) = KitchenTheme {
     LightSystemBarIcons()
     var ready by remember { mutableStateOf(false) }
     val failed by rememberUpdatedState(onFailed)
-    LaunchedEffect(ready) {
-        if (ready) return@LaunchedEffect
+    // En arrière-plan, la vidéo ne peut pas se préparer : l'attente reprend du début au retour.
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val shown = lifecycle.isAtLeast(Lifecycle.State.STARTED)
+    LaunchedEffect(ready, shown) {
+        if (ready || !shown) return@LaunchedEffect
         delay(VIDEO_WAIT_MS)
         failed()
     }
     val picture: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier, Alignment.Center) {
-            val steps = client.guide.steps.size
             Box(Modifier.aspectRatio(VIDEO_RATIO).testTag(TAG_AGENTS_VIDEO_PLAYER)) {
                 player(
                     video,
-                    "Vidéo muette : connecter ${client.title} à Parcourses en $steps étapes",
-                    { ready = true },
+                    "Vidéo muette : connecter ${client.title} à Parcourses",
+                    { ready = it },
                 ) {
                     failed()
                 }
@@ -146,7 +151,7 @@ private fun PlayerNote(
 private fun SystemVideo(
     video: AgentVideo,
     description: String,
-    onReady: () -> Unit,
+    onReady: (Boolean) -> Unit,
     onFailed: () -> Unit,
 ) {
     val activity = LocalActivity.current
@@ -155,25 +160,46 @@ private fun SystemVideo(
     // L'appui qui a ouvert la page lance la lecture. Après un passage en arrière-plan, elle attend un nouvel appui.
     var plays by rememberSaveable { mutableStateOf(true) }
     var position by rememberSaveable { mutableIntStateOf(0) }
-    val holder = remember { arrayOfNulls<VideoView>(1) }
+    var prepared by remember { mutableStateOf(false) }
+    val views = remember { arrayOfNulls<VideoView>(1) }
     val controls = remember { arrayOfNulls<MediaController>(1) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         controls[0]?.hide()
-        val view = holder[0] ?: return@LifecycleEventEffect
-        plays = view.isPlaying && activity?.isChangingConfigurations == true
-        position = view.currentPosition
+        val view = views[0] ?: return@LifecycleEventEffect
+        // Pas encore prête : ni lecture ni position à retenir, l'appui reste à honorer après une rotation.
+        plays = (view.isPlaying || !prepared && plays) && activity?.isChangingConfigurations == true
+        if (prepared) position = view.currentPosition
         view.pause()
     }
     AndroidView(
         factory = { context ->
             VideoView(context).apply {
-                holder[0] = this
+                views[0] = this
                 contentDescription = description
                 setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE)
                 val controller = MediaController(context).also { controls[0] = it }
                 setMediaController(controller)
+                // Sans sa surface, la vidéo est libérée ; elle se recharge au retour.
+                holder.addCallback(
+                    object : SurfaceHolder.Callback {
+                        override fun surfaceCreated(holder: SurfaceHolder) = Unit
+
+                        override fun surfaceChanged(
+                            holder: SurfaceHolder,
+                            format: Int,
+                            width: Int,
+                            height: Int,
+                        ) = Unit
+
+                        override fun surfaceDestroyed(holder: SurfaceHolder) {
+                            prepared = false
+                            ready(false)
+                        }
+                    },
+                )
                 setOnPreparedListener {
-                    ready()
+                    prepared = true
+                    ready(true)
                     if (position > 0) seekTo(position)
                     if (plays) start() else controller.show(0)
                 }

@@ -393,8 +393,8 @@ internal class PairingState(
 }
 
 /**
- * Écriture donnée par l'accord qui part. [doubt] : un accord précédent, resté sans réponse, a pu l'emporter ; `null` s'il
- * portait d'autres droits.
+ * Écriture donnée par l'accord qui part. [doubt] : un accord précédent, resté sans réponse, a pu l'emporter ;
+ * `null` s'il portait d'autres droits.
  */
 private fun Map<String, Boolean>.writing(
     previous: Boolean?,

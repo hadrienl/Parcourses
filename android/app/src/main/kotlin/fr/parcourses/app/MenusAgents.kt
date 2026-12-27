@@ -4,6 +4,8 @@ import fr.parcourses.core.model.MenuAgent
 import fr.parcourses.core.model.MenuAgentCalendar
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 /**
  * Mes agents connectés (#385) ; `null` : inconnus, et non « aucun ». Champ absent (serveur ou cache antérieur), ou
@@ -24,7 +26,11 @@ internal fun JsonObject.menuAgents(): List<MenuAgent>? =
             calendars =
                 (fields["calendars"] as? JsonArray ?: return null).map {
                     val rights = it as? JsonObject ?: return null
-                    MenuAgentCalendar(rights.text("id"), rights.flag("writable"))
+                    // Lu à tort « sans écriture », ce droit serait retiré par le prochain `agent_grant`.
+                    MenuAgentCalendar(
+                        id = rights.text("id").ifBlank { return null },
+                        writable = (rights["writable"] as? JsonPrimitive)?.booleanOrNull ?: return null,
+                    )
                 },
         )
     }

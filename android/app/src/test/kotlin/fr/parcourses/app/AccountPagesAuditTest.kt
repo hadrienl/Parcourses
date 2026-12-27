@@ -116,7 +116,7 @@ class AccountPagesAuditTest {
     fun agentVideoLarge() =
         audit {
             AgentVideoScreen(AgentClient.ChatGPT, AgentClient.ChatGPT.guide.video!!, {}, {}) { _, _, ready, _ ->
-                SideEffect(ready)
+                SideEffect { ready(true) }
             }
         }
 

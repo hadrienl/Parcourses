@@ -259,7 +259,7 @@ internal class MenusState(
     private var snapshotsRead = 0
 
     /** Favoris changés par cet appareil : une lecture partie avant l'un d'eux est refaite, elle l'effacerait. */
-    private var favoriteWrites = 0
+    private var serverWrites = 0
 
     /** Appui sur le cœur en cours, relecture comprise. Ici et non à l'écran : une rotation ne le relâche pas. */
     var favoriteBusy by mutableStateOf(false)
@@ -441,7 +441,7 @@ internal class MenusState(
 
     /**
      * Instantané du serveur et son texte s'il diffère du cache ; [MenusPurged] si le compte [id] a été quitté
-     * entre-temps. Relu si un favori a changé pendant la lecture : la réponse pourrait dater d'avant.
+     * entre-temps. Relu si un favori ou les droits d'un agent ont changé pendant la lecture : la réponse pourrait dater d'avant.
      */
     private suspend fun readSnapshot(
         remote: RemoteGateway,
@@ -449,7 +449,7 @@ internal class MenusState(
         marker: String,
     ): Pair<JsonObject, String?> {
         while (true) {
-            val writes = favoriteWrites
+            val writes = serverWrites
             val received = remote.menusRequest("snapshot", buildJsonObject {})
             ensureNotPurged(marker)
             prepareNearPhotos(received)
@@ -457,7 +457,7 @@ internal class MenusState(
             if (text != null) images?.expect(id, received)
             // Dernière attente avant d'écrire : la lecture survit à l'écran, une déconnexion a pu tout effacer (#243).
             ensureNotPurged(marker)
-            if (writes == favoriteWrites) return received to text
+            if (writes == serverWrites) return received to text
         }
     }
 
@@ -734,7 +734,7 @@ internal class MenusState(
         change: (JsonObject) -> JsonObject,
     ) {
         if (accountId != owner) return
-        favoriteWrites++
+        serverWrites++
         val corrected = change(snapshot)
         snapshot = corrected
         val marker = purgeMarker()
@@ -991,6 +991,8 @@ internal class MenusState(
                     } catch (_: Exception) {
                         false
                     }
+                // Une relecture partie avant l'envoi remettrait les anciens droits à l'écran.
+                serverWrites++
                 if (wasPurged(marker)) return@withContext
                 reload()
                 val agent = menus.agents?.find { it.clientId == clientId }

@@ -2,6 +2,7 @@ package fr.parcourses.app
 
 import android.app.Application
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -14,6 +15,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import org.junit.Assert.assertEquals
@@ -41,15 +46,16 @@ class AgentVideoTest {
     @Test
     fun claudeOffersItsVideoAndEveryStep() {
         page(AgentClient.Claude)
+        val seconds = AgentClient.Claude.guide.video!!.seconds
         rule
             .onNodeWithTag(TAG_AGENTS_VIDEO)
             .assertContentDescriptionEquals(
-                "Voir comment ça marche, vidéo de 53 secondes, sans son. Le pas à pas écrit dit la même chose.",
+                "Voir comment ça marche, vidéo de $seconds secondes, sans son. Le pas à pas écrit dit la même chose.",
             ).assertHasClickAction()
             .performClick()
         assertEquals(1, opened)
         rule.onNodeWithTag("agentsStep.4").performScrollTo().assertContentDescriptionEquals(
-            "Étape 4 sur 6 : Touchez « Ouvrir dans Parcourses ». Sur un ordinateur : scannez le QR code, ou " +
+            "Étape 4 sur 7 : Touchez « Ouvrir dans Parcourses ». Sur un ordinateur : scannez le QR code, ou " +
                 "saisissez le code dans « Approuver une connexion ».",
         )
         rule.onNodeWithTag("agentsStep.7").assertExists()
@@ -60,7 +66,7 @@ class AgentVideoTest {
     fun grokHasNoVideo() {
         page(AgentClient.Grok)
         rule.onNodeWithTag(TAG_AGENTS_VIDEO).assertDoesNotExist()
-        rule.onNodeWithTag("agentsStep.7").assertExists()
+        rule.onNodeWithTag("agentsStep.8").assertExists()
     }
 
     @Test
@@ -77,7 +83,7 @@ class AgentVideoTest {
             .onNodeWithTag(TAG_AGENTS_VIDEO)
             .assertContentDescriptionEquals("Vidéo indisponible hors connexion. Suivez le pas à pas ci-dessous.")
             .assertHasNoClickAction()
-        rule.onNodeWithTag("agentsStep.8").assertExists()
+        rule.onNodeWithTag("agentsStep.9").assertExists()
     }
 
     @Test
@@ -94,7 +100,7 @@ class AgentVideoTest {
 
     private fun player(
         onFailed: () -> Unit,
-        content: @Composable (ready: () -> Unit, failed: () -> Unit) -> Unit,
+        content: @Composable (ready: (Boolean) -> Unit, failed: () -> Unit) -> Unit,
     ) = rule.setContent {
         ParcoursesTheme {
             AgentVideoScreen(
@@ -124,8 +130,54 @@ class AgentVideoTest {
     fun aReadyVideoStays() {
         var failures = 0
         rule.mainClock.autoAdvance = false
-        player({ failures++ }) { ready, _ -> SideEffect(ready) }
+        player({ failures++ }) { ready, _ -> SideEffect { ready(true) } }
         rule.mainClock.advanceTimeBy(VIDEO_WAIT_MS * 2)
         assertEquals(0, failures)
     }
+
+    /** Rechargée au retour d'arrière-plan : l'attente repart, un serveur muet finit par se dire. */
+    @Test
+    fun aVideoLostAfterBeingReadyWaitsAgain() {
+        var failures = 0
+        lateinit var ready: (Boolean) -> Unit
+        rule.mainClock.autoAdvance = false
+        player({ failures++ }) { set, _ -> SideEffect { ready = set } }
+        rule.runOnIdle { ready(true) }
+        rule.mainClock.advanceTimeBy(VIDEO_WAIT_MS * 2)
+        assertEquals(0, failures)
+        rule.runOnIdle { ready(false) }
+        rule.mainClock.advanceTimeBy(VIDEO_WAIT_MS + 1_000)
+        assertEquals(1, failures)
+    }
+
+    /** Une autre app au premier plan : le délai ne court pas, et repart du début au retour. */
+    @Test
+    fun theWaitStopsInTheBackground() {
+        var failures = 0
+        val owner = TestLifecycleOwner(Lifecycle.State.RESUMED)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                AgentVideoScreen(AgentClient.Claude, AgentClient.Claude.guide.video!!, {}, { failures++ }) { _, _, _, _ -> }
+            }
+        }
+        rule.mainClock.advanceTimeBy(VIDEO_WAIT_MS - 1_000)
+        rule.runOnUiThread { owner.currentState = Lifecycle.State.CREATED }
+        rule.mainClock.advanceTimeBy(VIDEO_WAIT_MS * 2)
+        assertEquals(0, failures)
+        rule.runOnUiThread { owner.currentState = Lifecycle.State.RESUMED }
+        rule.mainClock.advanceTimeBy(VIDEO_WAIT_MS - 1_000)
+        assertEquals(0, failures)
+        rule.mainClock.advanceTimeBy(2_000)
+        assertEquals(1, failures)
+    }
+}
+
+/** Cycle de vie commandé par le test. */
+private class TestLifecycleOwner(
+    initial: Lifecycle.State,
+) : LifecycleOwner {
+    private val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = initial }
+    override val lifecycle: Lifecycle get() = registry
+    var currentState: Lifecycle.State by registry::currentState
 }

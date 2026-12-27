@@ -135,7 +135,7 @@ class AgentsScreenshotTest {
     private val player: @Composable () -> Unit = {
         val video = AgentClient.Claude.guide.video!!
         AgentVideoScreen(AgentClient.Claude, video, {}, {}) { shown, _, ready, _ ->
-            SideEffect(ready)
+            SideEffect { ready(true) }
             Image(painterResource(shown.poster), null, Modifier.fillMaxSize())
         }
     }
