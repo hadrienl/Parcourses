@@ -5,7 +5,7 @@ déjà vers `hadrienl.github.io`. Le site sert quatre choses :
 
 | Chemin | Rôle |
 | --- | --- |
-| `/` | Page d'accueil qui annonce l'app : promesse, fonctionnement, histoire, confidentialité, « Bientôt sur l'App Store et Google Play ». Statique et sans script : le tri du ticket se joue en CSS (deux boutons radio, `:has()`). Styles dans `landing.css`, identité B3 « Ticket filé ». Image de partage `og.png` (1200 × 630), icônes `icon.svg`, `favicon-32.png` et `apple-touch-icon.png`, tirées de `design/app-icon/`. |
+| `/` | Page d'accueil qui annonce l'app : promesse, fonctionnement, histoire, confidentialité, menus, cuisine, liens des stores. Statique et sans script : le tri du ticket se joue en CSS (deux boutons radio, `:has()`). Styles dans `home.css`, identité Marché (#307). Photos dans `photos/`. Image de partage `og.png` (1200 × 630), icônes `icon.svg`, `favicon-32.png` et `apple-touch-icon.png`, tirées de `design/app-icon/`. |
 | `/i/#<jeton>` | Page d'une invitation quand l'app n'est pas installée : trois étapes, puis « Déjà installée ? Ouvrir dans l'app » (`parcourses://invitation#<jeton>`). Elle est statique et ne fait aucun appel réseau. Le jeton reste dans le fragment : il n'est jamais envoyé à l'hébergeur. |
 | `/moderation/#<jeton>` | Page de l'équipe, ouverte depuis le récapitulatif horaire des signalements (#173 §12) : elle montre un mot du catalogue en quarantaine et le réapprouve au clic sur « Réapprouver » (RPC `moderation_preview` puis `approve_product`, clé publishable, CSP `connect-src` vers Supabase seulement). L'ouverture seule ne change rien : un préchargement est sans effet. Le jeton reste dans le fragment, est retiré de l'adresse affichée, et ne part que dans le corps d'un POST, sans Referer. `noindex`. Règles testées par `scripts/moderation_page_test.ts`. |
 | `/.well-known/apple-app-site-association` | Liens universels iOS : `QMJKZ67Z3H.app.parcourses`, chemin exact `/i/` avec un fragment non vide (`{"/": "/i/", "#": "?*"}`). |
@@ -101,5 +101,11 @@ Ces réglages viennent dans les PR des apps du lot 87.7. Tant qu'ils ne sont pas
 - **Pages légales** (#87, lot 87.8) : le pied de page pointe vers `/confidentialite/`, `/supprimer-mes-donnees/` et `/regles/` (règles d'utilisation, #173 : les apps y renvoient depuis À propos et sous « Inviter » et « Accepter »).
   `check-site.ts` vérifie qu'elles existent, et, avec `--publish` (workflow `pages`, sur `main`), qu'il n'y reste
   aucun passage entre crochets (`[…]`).
-- **Régénérer `og.png`** après un changement du héros : capture de la page à 1200 × 630, puis palette réduite avec
-  `ffmpeg -i brut.png -vf "split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=none" site/og.png`.
+- **Styles** : `home.css` ne sert qu'à la page d'accueil. `landing.css`, l'ancienne feuille, reste la base de `/oauth/`
+  (`oauth.css` en reprend les variables) : ne pas la supprimer.
+- **Photos** : `site/photos/` contient des copies de `shared/catalog/photos/256/`, comparées par `check-site.ts`. Pour en
+  ajouter une ou suivre le catalogue, la recopier. Seule `plat.webp` vient d'ailleurs : `design/182/plat.webp`, image
+  générée pour #182.
+- **Régénérer `og.png`** après un changement du héros : capture à 1200 × 630 de `design/307-og.html`, servi depuis la racine
+  du dépôt, puis palette réduite avec
+  `ffmpeg -i brut.png -vf "split[a][b];[a]palettegen=max_colors=200[p];[b][p]paletteuse=dither=none" site/og.png`.

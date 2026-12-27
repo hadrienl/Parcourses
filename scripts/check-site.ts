@@ -4,6 +4,7 @@
 //   - assetlinks.json : JSON valide, paquet = applicationId d'android/app/build.gradle.kts, empreintes SHA-256 ;
 //   - aucune ressource distante dans les fichiers du site (CSP stricte, ni police ni image ni script d'un autre hôte),
 //     ressources locales et ancres internes qui existent, image de partage locale ;
+//   - site/photos/ : copies exactes des vignettes du catalogue, toutes utilisées ;
 //   - les pages /confidentialite/, /supprimer-mes-donnees/ (#87, lot 87.8) et /regles/ (#173) existent, et le pied de
 //     page de l'accueil renvoie vers chacune ;
 //   - le jeton de la page /i/ suit la règle de SharingDecisions.parseInvitationLink (vecteur 001).
@@ -119,6 +120,21 @@ for (const path of files.filter((p) => /\.(html|css|js|svg)$/.test(p))) {
     if (!url?.startsWith(`https://${DOMAIN}/`)) fail(`index.html : ${prop} doit pointer vers https://${DOMAIN}/`);
     else if (!files.includes(url.slice(`https://${DOMAIN}/`.length))) fail(`index.html : ${url} absent de site/`);
   }
+}
+
+// Photos de la page d'accueil : copies des vignettes du catalogue (plat.webp vient de design/182/), toutes utilisées.
+for (const path of files.filter((p) => p.startsWith("photos/"))) {
+  const name = path.slice("photos/".length);
+  const source = name === "plat.webp" ? "design/182/plat.webp" : `shared/catalog/photos/256/${name}`;
+  try {
+    const [copy, original] = [Deno.readFileSync(SITE + path), Deno.readFileSync(source)];
+    if (copy.length !== original.length || copy.some((byte, i) => byte !== original[i])) {
+      fail(`${path} : différente de ${source}, à recopier`);
+    }
+  } catch {
+    fail(`${path} : ${source} introuvable`);
+  }
+  if (!read("index.html").includes(`"/${path}"`)) fail(`${path} : inutilisée dans index.html`);
 }
 
 // Pages légales : le pied de page du site et la Play Console (#68 Q4) y renvoient ; les apps renvoient vers /regles/
