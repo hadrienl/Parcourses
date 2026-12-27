@@ -24,6 +24,9 @@ export type Card = {
   grantClientId: string | null;
 };
 
+/** Les droits d'un jeton sont fixés à sa création. */
+const TOKEN_TEXT = "Les droits d’un jeton ne changent pas. Créez-en un autre, avec l’écriture.";
+
 const nameOf = (agent: Agent) => agent.name?.trim() || "Votre agent";
 
 export function card({ agents, calendar, entries }: CardInput): Card | null {
@@ -59,19 +62,20 @@ export function card({ agents, calendar, entries }: CardInput): Card | null {
     return {
       state: "readOnly",
       title: "Vos agents ne peuvent pas encore ajouter de plats",
-      text: "Donnez l’écriture à l’un de vos agents en le connectant de nouveau.",
+      text: agents.every((agent) => agent.kind === "token")
+        ? TOKEN_TEXT
+        : "Donnez l’écriture à l’un de vos agents en le connectant de nouveau.",
       button: "Voir mes agents",
       grantClientId: null,
     };
   }
   const [agent] = agents;
   const title = `${nameOf(agent)} ne peut pas encore ajouter de plats`;
-  // Les droits d'un jeton sont fixés à sa création.
   if (agent.kind === "token") {
     return {
       state: "readOnly",
       title,
-      text: "Les droits d’un jeton ne changent pas. Créez-en un autre, avec l’écriture.",
+      text: TOKEN_TEXT,
       button: "Voir mes agents",
       grantClientId: null,
     };
