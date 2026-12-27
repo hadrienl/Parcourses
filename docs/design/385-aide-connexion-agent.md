@@ -151,7 +151,7 @@ Sources : [Claude, aide](https://support.claude.com/en/articles/11175166-get-sta
 - **Suivi** : relire les trois aides à chaque version de l'app, et dès qu'un utilisateur signale un écart. La phrase sous le lecteur prévient déjà.
 - **Vie privée** : la vidéo ne transmet que ce que voit tout hébergeur (adresse IP). Relire la page de confidentialité avant publication.
 
-Celles de Claude et de ChatGPT sont faites d'après la documentation (#389), et restent à comparer aux écrans réels. **Celui de Grok attend un essai réel** ; d'ici là, sa page n'a que le pas à pas.
+Les vidéos de Claude et de ChatGPT sont faites d'après la documentation (#389), et restent à comparer aux écrans réels. **Celle de Grok attend un essai réel** ; d'ici là, sa page n'a que le pas à pas.
 
 ### Ce que Hadrien devrait enregistrer
 
