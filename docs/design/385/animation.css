@@ -1,0 +1,46 @@
+/* Gabarit commun des vidéos d'aide (#385). Schéma, pas une copie : ni logo, ni compte, ni adresse réelle. */
+*{box-sizing:border-box;margin:0}
+body{width:720px;height:900px;overflow:hidden;background:#fbf3e6;color:#2a1f17;font:27px/1.3 -apple-system,BlinkMacSystemFont,Roboto,sans-serif}
+section{position:absolute;inset:210px 0 0;opacity:0;display:grid;place-items:center}
+.win{width:620px;background:#fffdf8;border-radius:34px;border:2px solid #eadfcf;overflow:hidden;box-shadow:0 14px 40px #2a1f1718}
+.bar{display:flex;align-items:center;gap:12px;padding:18px 28px;border-bottom:2px solid #eadfcf;color:#6b5849;font-size:24px;font-weight:600}
+.bar i{width:15px;height:15px;border-radius:50%;background:#d9ccba}
+.web{background:#fff;border-radius:22px}.web .bar{background:#f4f1ec}
+.in{padding:26px 28px;display:grid;gap:18px}
+h1{font:800 54px/1.12 ui-rounded,"SF Pro Rounded",-apple-system,sans-serif;letter-spacing:-.02em;text-align:center}
+h2{font:800 34px/1.15 ui-rounded,"SF Pro Rounded",-apple-system,sans-serif}
+small{display:block;color:#6b5849;font-size:23px}
+.b{position:relative;min-height:74px;border-radius:40px;display:grid;place-items:center;background:#b93a12;color:#fff;font-weight:700;font-size:29px;padding:0 24px}
+.web .b{background:#2a1f17;border-radius:18px}
+.b.l{background:#f1e6d6;color:#2a1f17}.web .b.l{background:#f1eee8}
+.f{position:relative;border:2px solid #cdbfae;border-radius:18px;padding:12px 20px;min-height:88px;background:#fff}
+.f span{white-space:pre}
+.r{position:relative;display:flex;align-items:center;gap:18px;min-height:62px}.r>span:first-child{flex:1}
+.sw,.ck{position:relative;flex:none;background:#8f7b69}
+.sw{width:84px;height:50px;border-radius:25px}
+.sw u,.ck u{position:absolute;inset:0;border-radius:inherit;background:#b93a12;opacity:0;text-decoration:none;color:#fff;display:grid;place-items:center;font-weight:800}
+.sw b{position:absolute;width:42px;height:42px;border-radius:50%;background:#fff;top:4px;left:4px}
+.ck{width:46px;height:46px;border-radius:12px;background:#fff;border:3px solid #6b5849}.ck u{inset:-3px;background:#2a1f17}
+/* Où toucher : cadre orange avant le geste, puis disque au moment du toucher. */
+.halo{position:absolute;inset:-8px;border:5px solid #ff7a45;border-radius:inherit;opacity:0;pointer-events:none}
+.b .halo{border-radius:46px}.web .b .halo,.f .halo,.it .halo{border-radius:25px}.sw .halo{border-radius:34px}.ck .halo{border-radius:19px}
+.tap{position:absolute;width:88px;height:88px;border-radius:50%;background:#ff7a4555;border:5px solid #b93a12;opacity:0;pointer-events:none;left:calc(50% - 44px);top:calc(50% - 44px)}
+.it{position:relative;border-radius:16px;padding:14px 18px;background:#f6f3ee;font-weight:600}
+.side{display:grid;grid-template-columns:210px 1fr;min-height:400px}.side nav{background:#f4f1ec;padding:22px 16px;display:grid;gap:12px;align-content:start}
+.side nav .it{background:none;font-weight:500}
+.key{position:absolute;right:16px;top:18px;background:#2a1f17;color:#fff;border-radius:12px;padding:8px 16px;font-size:23px;font-weight:700}
+/* En haut : les commandes du lecteur couvrent le bas de l'image. */
+.cap{position:absolute;left:0;right:0;top:0;height:210px;background:#2a1f17;color:#fffdf8;display:flex;align-items:center;gap:26px;padding:0 40px}
+.cap b{flex:none;width:72px;height:72px;border-radius:50%;background:#ff9468;color:#3a1203;display:grid;place-items:center;font-size:36px;font-weight:800}
+.cap p{font-size:36px;line-height:1.24;font-weight:600}
+.prog{position:absolute;left:0;bottom:0;height:8px;background:#ff9468}
+.bub{background:#efe9e0;border-radius:26px;padding:18px 24px;justify-self:end;max-width:500px}
+.card{border:2px solid #cdbfae;border-radius:22px;padding:20px;display:grid;gap:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.day{display:flex;gap:18px;align-items:center;background:#fbf3e6;border-radius:20px;padding:11px 18px}
+.day i{width:52px;height:52px;border-radius:15px;background:#dcebd3;display:grid;place-items:center;flex:none;font-style:normal;color:#2f5a22;font-weight:800}
+.day b{display:block;font-size:27px}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);border-top:2px solid #eadfcf;padding:12px 6px 14px;text-align:center;font-size:18px;color:#6b5849}
+.tabs b{color:#b93a12}
+.code{font:700 40px/1 ui-monospace,Menlo,monospace;letter-spacing:.06em;white-space:nowrap}
+.ln{height:16px;border-radius:8px;background:#e6dfd4}

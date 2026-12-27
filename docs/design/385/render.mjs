@@ -42,7 +42,7 @@ try {
   }));
   const ff = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a]);
   ff("-framerate", `${FPS}`, "-i", join(dir, "%04d.png"), "-an", "-c:v", "libx264", "-preset", "veryslow", "-crf", "24", "-profile:v", "high", "-level", "3.1", "-refs", "4", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(site, `${agent}.mp4`));
-  ff("-i", join(dir, "0020.png"), "-q:v", "5", join(here, `${agent}.jpg`));
+  ff("-i", join(dir, "0036.png"), "-q:v", "5", join(here, `${agent}.jpg`));
   // La maquette (build.py) et les tests iOS lisent la copie d'ici.
   if (agent === "claude") copyFileSync(join(site, "claude.mp4"), join(here, "claude.mp4"));
   console.log(`${result.value} s, ${frames} images`);
