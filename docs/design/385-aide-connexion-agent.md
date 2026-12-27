@@ -80,35 +80,40 @@ La ligne vidéo n'apparaît que pour un agent dont la vidéo est publiée.
 
 ### Pas à pas
 
+L'app n'est distribuée qu'en France : tout est en français, textes, vidéos et noms de boutons (demande de Hadrien, 27 décembre). Libellés pris dans les aides officielles en français ; ceux qui n'y sont pas sont listés au § 6.
+
 **Claude** (téléphone ou ordinateur)
 
 1. Touchez « Ajouter à Claude ». Connectez-vous à Claude si besoin.
-2. Le nom et l'adresse sont déjà remplis. Touchez « Ajouter ».
+2. Une fenêtre s'ouvre pour ajouter un connecteur personnalisé. Le nom et l'adresse sont déjà remplis : touchez « Ajouter ». *Si Claude affiche « Continuer », touchez-le d'abord.*
 3. Touchez « Connecter ». La page de Parcourses s'ouvre.
 4. Touchez « Ouvrir dans Parcourses ». *Sur un ordinateur : scannez le QR code, ou saisissez le code dans « Approuver une connexion ».*
 5. Dans Parcourses, vérifiez que votre calendrier est coché, activez « Autoriser l'écriture », confirmez que vous avez lancé la connexion, puis « Autoriser ». *Sans l'écriture, l'agent lit vos menus mais ne peut rien y ajouter.*
-6. Dans une conversation avec Claude, demandez vos repas. *Claude peut vous demander d'accepter chaque ajout.*
+6. Dans une conversation avec Claude, demandez vos repas. *Claude peut vous demander d'accepter chaque ajout. S'il ne trouve pas Parcourses : « + », « Connecteurs », puis activez Parcourses.*
+7. Retrouvez vos repas dans l'onglet Menus de Parcourses.
 
-**ChatGPT** (chatgpt.com seulement)
+**ChatGPT** (chatgpt.com seulement). Premier paragraphe : « Sur chatgpt.com, avec ChatGPT Business, Enterprise ou Edu : Plugins, « + », puis « Ajouter un serveur MCP personnalisé ». Collez l'adresse ci-dessous et choisissez l'authentification OAuth. »
 
-1. Partagez l'adresse vers votre ordinateur.
-2. Sur chatgpt.com, ouvrez « Plugins », « + », puis « Add custom MCP server ».
-3. Nommez-le Parcourses, collez l'adresse et choisissez « OAuth ».
-4. Cochez « I understand and want to continue », puis « Create as a plugin ».
-5. Installez le plugin Parcourses et connectez-vous.
+1. Touchez « Partager l'adresse » et envoyez-la à votre ordinateur.
+2. Sur l'ordinateur, dans chatgpt.com, ouvrez « Plugins », puis « + » et « Ajouter un serveur MCP personnalisé ».
+3. Nommez-le Parcourses, collez l'adresse sous « Connexion » et choisissez l'authentification OAuth.
+4. Cochez « Je comprends et souhaite continuer », puis « Créer en tant que plugin ».
+5. Choisissez « Installer le plugin », puis « Connecter ».
 6. La page de Parcourses s'ouvre. Approuvez depuis l'app : QR code, ou code à saisir dans « Approuver une connexion ».
-7. Même étape que Claude, n° 5.
-8. Dans une conversation, tapez @, choisissez Parcourses et demandez vos repas. *ChatGPT peut vous demander de confirmer chaque ajout.*
+7. Dans Parcourses, vérifiez que votre calendrier est coché, activez « Autoriser l'écriture », confirmez que vous avez lancé la connexion, puis « Autoriser ». *Sans l'écriture, l'agent lit vos menus mais ne peut rien y ajouter.*
+8. Dans une nouvelle conversation, tapez @, choisissez Parcourses et demandez vos repas. *ChatGPT peut vous demander de confirmer chaque ajout.*
+9. Retrouvez vos repas dans l'onglet Menus de Parcourses.
 
-**Grok** (grok.com)
+**Grok** (grok.com). Premier paragraphe : « Sur grok.com/connectors, ajoutez un nouveau connecteur personnalisé. Collez l'adresse ci-dessous, puis connectez-vous à Parcourses et choisissez vos calendriers. »
 
-1. Copiez l'adresse ci-dessus.
-2. Dans un navigateur, ouvrez grok.com/connectors.
-3. Choisissez « New Connector », puis « Custom ».
-4. Collez l'adresse et lancez la connexion.
-5. Même étape que ChatGPT, n° 6.
-6. Même étape que Claude, n° 5.
+1. Touchez « Copier l'adresse ».
+2. Dans un navigateur, ouvrez grok.com/connectors et connectez-vous à Grok.
+3. Ajoutez un nouveau connecteur, puis choisissez un connecteur personnalisé. *Si Grok s'affiche en anglais : « New Connector », puis « Custom ».*
+4. Collez l'adresse de Parcourses et lancez la connexion.
+5. La page de Parcourses s'ouvre. Approuvez depuis l'app : QR code, ou code à saisir dans « Approuver une connexion ».
+6. Dans Parcourses, vérifiez que votre calendrier est coché, activez « Autoriser l'écriture », confirmez que vous avez lancé la connexion, puis « Autoriser ». *Sans l'écriture, l'agent lit vos menus mais ne peut rien y ajouter.*
 7. Dans une conversation avec Grok, demandez vos repas.
+8. Retrouvez vos repas dans l'onglet Menus de Parcourses.
 
 ## 6. Ce que dit la documentation officielle (lue le 27 décembre 2026)
 
@@ -122,10 +127,21 @@ La ligne vidéo n'apparaît que pour un agent dont la vidéo est publiée.
 
 Sources : [Claude, aide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), [Claude, connecteur hors annuaire](https://claude.com/docs/connectors/custom/remote-mcp), [Claude, premiers pas](https://claude.com/docs/connectors/getting-started.md) ; [ChatGPT, aide](https://help.openai.com/en/articles/12584461), [ChatGPT, guide](https://developers.openai.com/api/docs/guides/developer-mode), [ChatGPT, connexion d'un plugin](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt) ; [Grok, connecteurs](https://docs.grok.com/grok/connectors), [Grok, équipes](https://docs.grok.com/grok/connector-management).
 
+**Libellés français.** Confirmés par l'aide en français :
+
+- [Claude](https://support.claude.com/fr/articles/11175166-commencer-avec-les-connecteurs-personnalises-utilisant-mcp-distant) : « Ajouter un connecteur personnalisé », « Continuer », « Ajouter », « Connecter », « + », « Connecteurs », « Toujours autoriser ».
+- [ChatGPT](https://help.openai.com/fr-fr/articles/12584461) (page traduite automatiquement) : « Plugins », « Ajouter un serveur MCP personnalisé », « Connexion », « Je comprends et souhaite continuer », « Créer en tant que plugin », « @ » ; « Installer le plugin » et « Connecter » dans [cette page](https://help.openai.com/fr-fr/articles/20001256).
+
+À vérifier à l'écran :
+
+- Claude : le titre de la fenêtre ouverte par notre lien, les noms des champs (nom, adresse), la présence de « Continuer » avec un lien déjà rempli, le bouton d'accord avant un ajout.
+- ChatGPT : le nom des champs (nom, adresse, authentification) et le bouton d'accord avant un ajout.
+- Grok : tout. Aucune aide en français ; les étapes décrivent le geste, et une note donne les deux libellés anglais connus.
+
 **Non vérifié :**
 
 - Aucun parcours n'a été essayé : aucun compte réel n'a été ouvert. **Pour Grok, personne ne l'a encore fait avec Parcourses.**
-- Claude : les libellés français (« Ajouter », « Connecter ») viennent du texte actuel de l'app ; l'aide ne donne que l'anglais, et cite un bouton « Continue » avant « Add ». Le lien pré-rempli, documenté au 7 décembre (#158), n'est pas décrit dans les pages relues.
+- Claude : le lien pré-rempli, documenté au 7 décembre (#158), n'est pas décrit dans les pages relues.
 - ChatGPT : l'aide ne cite plus Pro. Notre texte « ChatGPT Pro : lecture seule » n'est donc plus confirmé. Il reste en place dans les deux apps, inchangé par #385 ; à revoir à part.
 - ChatGPT : le moment exact où s'ouvre la page de Parcourses (création ou installation du plugin) n'est pas décrit.
 - Grok : l'aide dit « complete any required authentication », sans citer OAuth pour un serveur personnalisé.
@@ -143,7 +159,7 @@ Sources : [Claude, aide](https://support.claude.com/en/articles/11175166-get-sta
 
 **Recommandation : l'animation**, une par agent, à partir du même gabarit.
 
-- **Format** : 720 × 900, H.264, 24 images/s, aucune piste audio, 30 s pour Claude, 40 s au plus, moins de 1 Mo.
+- **Format** : 720 × 900, H.264, 24 images/s, aucune piste audio, 53 s pour Claude et 59 s pour ChatGPT, 60 s au plus, moins de 1 Mo.
 - **Sous-titres** : dans l'image, en haut, car les commandes du lecteur couvrent le bas. Le pas à pas en est l'équivalent en texte.
 - **Hébergement : le site**, à adresse fixe (`https://parcourses.hadrien.eu/aide/agents/claude.mp4`). Une correction se publie sans passer par les stores. L'image d'attente est dans l'app, donc visible hors ligne. Dans l'app, il faudrait une mise à jour à chaque changement d'un agent.
 - **Lecture** : après un toucher, en plein écran, avec le lecteur du système. Jamais de démarrage seul ni de boucle. La musique en cours continue, à condition de le demander : session audio `ambient` sur iOS, `AUDIOFOCUS_NONE` sur Android. Rien n'est téléchargé avant le toucher.
