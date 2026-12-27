@@ -1,6 +1,6 @@
 # Connecter un agent depuis les menus vides (#385)
 
-Conception du 27 décembre 2026, **à valider**. Aucun code applicatif avant l'accord de Hadrien.
+Conception du 27 décembre 2026, **validée par Hadrien le même jour**, avec les quatre recommandations du § 11.
 
 Maquette : [`385-aide-connexion-agent.html`](385-aide-connexion-agent.html) (un seul fichier : clair, sombre, iPhone, Android, deux thèmes du mois, grand texte). Exemple de vidéo : [`385/claude.mp4`](385/claude.mp4).
 
@@ -30,7 +30,7 @@ Une carte se pose entre la navigation de semaine et les jours. Rien n'est retir�
 - **Hors ligne** : le dernier état reçu décide, sous « Hors connexion · dernière version reçue ». Le bouton marche, le pas à pas se lit, la vidéo est annoncée indisponible.
 - **Changement en direct** : la carte suit la relecture des menus (3 s). Une connexion approuvée depuis l'ordinateur se voit donc sur le téléphone, et le premier plat fait disparaître la carte. Si ce plat tombe dans une autre semaine et que la semaine en cours est affichée, l'écran passe à la semaine de ce plat.
 - **Pas de « connecté » avant l'heure** : les droits sont écrits dès l'accord, avant que l'agent ouvre sa session. La carte dit donc « peut remplir ce calendrier », vrai dans les deux cas ; « est connecté » reste réservé à l'approbation confirmée.
-- **Donner l'écriture** : pour un seul agent OAuth, le bouton de la carte Lecture seule demande une confirmation, puis appelle `agent_grant`, l'action que la page du site utilise déjà. Elle remplace tous les droits de l'agent : l'app relit d'abord `agent_grants` et renvoie la liste complète, avec ce seul changement. Un jeton ne peut pas changer de droits : il faut en créer un autre.
+- **Donner l'écriture** : pour un seul agent OAuth, le bouton de la carte Lecture seule demande une confirmation, puis appelle `agent_grant`, l'action que la page du site utilise déjà. Elle remplace tous les droits de l'agent : l'app relit d'abord `snapshot` et renvoie la liste complète, avec ce seul changement. Lecture en échec : rien n'est envoyé. Un jeton ne peut pas changer de droits : il faut en créer un autre.
 - **Pas de bouton pour masquer** : la carte part au premier plat.
 - Une invitation à un calendrier reste au-dessus.
 
@@ -62,7 +62,7 @@ Mêmes textes sur les deux plateformes. `{agent}` est le nom reçu du serveur, �
 | Demande à copier | Prépare cinq dîners à partir de demain et ajoute-les à mon calendrier Parcourses. |
 | Bouton, puis confirmation | Copier la demande · Demande copiée |
 | Carte Lecture seule, titre | {agent} ne peut pas encore ajouter de plats · *plusieurs :* Vos agents ne peuvent pas encore ajouter de plats |
-| Carte Lecture seule, texte | Il lit ce calendrier, sans pouvoir le modifier. Vous pouvez lui en donner le droit ici. · *sans accès à ce calendrier :* Il n'a pas accès à ce calendrier. Vous pouvez le lui donner ici. · *plusieurs agents, ou un jeton :* Donnez l'écriture à l'un de vos agents en le connectant de nouveau. |
+| Carte Lecture seule, texte | Il lit ce calendrier, sans pouvoir le modifier. Vous pouvez lui en donner le droit ici. · *sans accès à ce calendrier :* Il n'a pas accès à ce calendrier. Vous pouvez le lui donner ici. · *plusieurs agents :* Donnez l'écriture à l'un de vos agents en le connectant de nouveau. · *un jeton :* Les droits d'un jeton ne changent pas. Créez-en un autre, avec l'écriture. |
 | Carte Lecture seule, bouton | Autoriser l'écriture · *plusieurs agents, ou un jeton :* Voir mes agents (ouvre « Connexion agents ») |
 | Confirmation de l'écriture | Autoriser {agent} à ajouter, modifier et supprimer des plats dans « {calendrier} » ? · Annuler · Autoriser |
 | Échec de l'écriture | Le droit n'a pas pu être donné. Vérifiez la connexion, puis réessayez. |
@@ -172,7 +172,7 @@ Rien à publier. Trois essais servent de référence, avec un calendrier de test
 
 ## 9. Découpage
 
-**Lot 1, serveur.** L'action `snapshot` gagne `agents` : `[{ client_id, name, calendars: [{ id, writable }] }]`, pour le compte qui lit, jetons expirés ou révoqués exclus, dans un ordre fixe (les apps comparent l'instantané toutes les 3 s). `[]` veut dire « aucun ». À ajouter dans `menus.dispatch`. Une seule lecture donne plats et agents : pas d'appel de plus, pas de carte qui clignote, et l'état est gardé hors ligne avec le reste. Les anciennes apps ignorent ce champ ; son absence vaut « inconnu ». Contrat dans `docs/weekly-menus.md`. À déployer avant les apps.
+**Lot 1, serveur.** L'action `snapshot` gagne `agents`, voir le contrat au § 12. Une seule lecture donne plats et agents : pas d'appel de plus, pas de carte qui clignote, et l'état est gardé hors ligne avec le reste. À ajouter dans `menus.dispatch`.
 
 **Lot 2, site.** Vidéos dans `site/aide/agents/`. La page d'aide publique reste dans #171, qui réutilisera vidéos et textes.
 
@@ -196,9 +196,44 @@ Rien à publier. Trois essais servent de référence, avec un calendrier de test
 - **Non-régression** : état sans calendrier, « Connexion agents », approbation, jetons.
 - **À la main** : VoiceOver et TalkBack sur les trois cartes et le lecteur ; musique en cours pendant la vidéo.
 
-## 11. Choix à faire
+## 11. Choix, validés comme recommandés
 
 1. **Ajouter un repas à la main.** La fonction n'existe pas. Recommandation : un ticket à part, car il faut un formulaire de recette sur les deux apps. #385 n'attend pas.
 2. **« Autoriser l'écriture » par défaut.** Recommandation : la laisser éteinte, avec la phrase qui explique à quoi elle sert. L'accès reste un choix.
 3. **Vidéos.** Recommandation : animations faites par nous, hébergées sur le site.
 4. **Grok.** Recommandation : publier son pas à pas maintenant, sa vidéo après un essai réel.
+
+## 12. Contrat figé
+
+### `snapshot.agents`
+
+```json
+"agents": [
+  { "client_id": "…", "name": "Claude", "kind": "oauth",
+    "calendars": [{ "id": "<uuid>", "writable": true }] }
+]
+```
+
+| Champ | Règle |
+| --- | --- |
+| `agents` | Agents du compte qui lit : clients OAuth ayant au moins un droit, et jetons personnels ni révoqués ni expirés. `[]` : aucun |
+| `client_id` | Celui de `agent_grants` ; `pat:<id>` pour un jeton |
+| `name` | Nom du client ou du jeton ; `null` s'il manque |
+| `kind` | `oauth` ou `token` |
+| `calendars` | Seulement les calendriers encore accessibles au compte ; `[]` possible. `writable` tient compte du rôle actuel du compte : un éditeur devenu lecteur donne `false` |
+| Ordre | Agents par `client_id`, calendriers par `id` : deux lectures sans changement sont identiques |
+
+- **Champ absent = inconnu** (serveur pas encore à jour, cache antérieur) : aucune carte. Un champ illisible est traité de même, sans rendre l'instantané illisible. Jamais lu comme `[]`.
+- Les apps 1.0.0 ignorent le champ.
+- Rien ne change dans `agent_grants`, `agent_grant` ni les autres actions.
+
+### Donner l'écriture
+
+`agent_grant`, `{ "client_id": …, "calendars": [{ "id", "writable" }], "request_id": … }`, après une relecture réussie de `snapshot`, avec `grantCalendars` (vecteurs `002`). Seulement si l'agent relu est toujours `oauth` et sans écriture ici. Puis relecture des menus.
+
+### Textes et règles partagés
+
+- `shared/test-vectors/menus-agent-card/` : carte (textes compris), droits envoyés, semaine à montrer. Référence : `shared/reference/menus_agent_card.ts`.
+- `shared/test-vectors/agent-guide/guides.json` : pas à pas, adresse et durée des vidéos, demande à copier.
+- Ces fichiers font foi en cas d'écart avec le § 5. Apostrophes courbes.
+- Images d'attente : `docs/design/385/claude.jpg` et `chatgpt.jpg`, à copier dans les apps.
