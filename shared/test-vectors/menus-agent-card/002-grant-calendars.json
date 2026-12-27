@@ -1,0 +1,84 @@
+{
+  "id": "002-grant-calendars",
+  "function": "grantCalendars",
+  "description": "Droits complets envoyés avec agent_grant pour donner l’écriture dans un calendrier.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "lecture devenue écriture, autres droits gardés",
+      "input": {
+        "agent": {
+          "client_id": "c1",
+          "name": "Claude",
+          "kind": "oauth",
+          "calendars": [
+            {
+              "id": "00000000-0385-4000-8000-00000000000a",
+              "writable": false
+            },
+            {
+              "id": "00000000-0385-4000-8000-00000000000b",
+              "writable": false
+            }
+          ]
+        },
+        "calendarId": "00000000-0385-4000-8000-00000000000a"
+      },
+      "expected": [
+        {
+          "id": "00000000-0385-4000-8000-00000000000b",
+          "writable": false
+        },
+        {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "writable": true
+        }
+      ]
+    },
+    {
+      "name": "sans accès avant",
+      "input": {
+        "agent": {
+          "client_id": "c1",
+          "name": "Claude",
+          "kind": "oauth",
+          "calendars": [
+            {
+              "id": "00000000-0385-4000-8000-00000000000b",
+              "writable": true
+            }
+          ]
+        },
+        "calendarId": "00000000-0385-4000-8000-00000000000a"
+      },
+      "expected": [
+        {
+          "id": "00000000-0385-4000-8000-00000000000b",
+          "writable": true
+        },
+        {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "writable": true
+        }
+      ]
+    },
+    {
+      "name": "aucun droit avant",
+      "input": {
+        "agent": {
+          "client_id": "c1",
+          "name": "Claude",
+          "kind": "oauth",
+          "calendars": []
+        },
+        "calendarId": "00000000-0385-4000-8000-00000000000a"
+      },
+      "expected": [
+        {
+          "id": "00000000-0385-4000-8000-00000000000a",
+          "writable": true
+        }
+      ]
+    }
+  ]
+}
