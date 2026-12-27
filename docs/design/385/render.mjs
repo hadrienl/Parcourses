@@ -1,7 +1,7 @@
 // Rend <agent>-animation.html en site/aide/agents/<agent>.mp4 (muet) et <agent>.jpg (image d'attente, ici). Node 22+, ffmpeg et chrome-headless-shell.
 // Usage : CHROME=/chemin/chrome-headless-shell node docs/design/385/render.mjs claude|chatgpt
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,8 +41,10 @@ try {
     }
   }));
   const ff = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a]);
-  ff("-framerate", `${FPS}`, "-i", join(dir, "%04d.png"), "-an", "-c:v", "libx264", "-preset", "veryslow", "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(site, `${agent}.mp4`));
+  ff("-framerate", `${FPS}`, "-i", join(dir, "%04d.png"), "-an", "-c:v", "libx264", "-preset", "veryslow", "-crf", "24", "-profile:v", "high", "-level", "3.1", "-refs", "4", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(site, `${agent}.mp4`));
   ff("-i", join(dir, "0020.png"), "-q:v", "5", join(here, `${agent}.jpg`));
+  // La maquette (build.py) et les tests iOS lisent la copie d'ici.
+  if (agent === "claude") copyFileSync(join(site, "claude.mp4"), join(here, "claude.mp4"));
   console.log(`${result.value} s, ${frames} images`);
 } finally {
   chrome.kill();

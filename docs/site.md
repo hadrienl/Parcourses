@@ -18,7 +18,8 @@ déjà vers `hadrienl.github.io`. Le site sert ces choses :
 - la forme de l'AASA et de `assetlinks.json`, et leur accord avec `APP_BUNDLE_ID` et `applicationId` ;
 - aucune ressource distante dans les fichiers du site (pages, styles, scripts, SVG), avec une CSP `default-src 'none'` ;
 - des ressources locales (`/…`) et des ancres internes (`#…`) qui existent, une image de partage servie depuis le domaine ;
-- la règle du jeton, comparée au vecteur `shared/test-vectors/sharing/001`.
+- la règle du jeton, comparée au vecteur `shared/test-vectors/sharing/001` ;
+- les vidéos d'aide : présentes aux adresses et avec les durées de `guides.json`, muettes, moins de 1 Mo, aucune autre.
 
 ## Mise en place, une fois
 
