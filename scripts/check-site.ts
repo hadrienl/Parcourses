@@ -122,6 +122,21 @@ for (const path of files.filter((p) => /\.(html|css|js|svg)$/.test(p))) {
   }
 }
 
+// Vidéos d'aide lues par les apps (#385) : chacune à l'adresse que les apps connaissent, moins de 1 Mo, et aucune autre.
+{
+  type Guide = { video: { url: string } | null };
+  const { guides } = JSON.parse(Deno.readTextFileSync("shared/test-vectors/agent-guide/guides.json")) as {
+    guides: Record<string, Guide>;
+  };
+  const wanted = Object.values(guides).flatMap(({ video }) => video ? [video.url] : []);
+  const served = files.filter((p) => p.startsWith("aide/agents/")).map((p) => `https://${DOMAIN}/${p}`);
+  for (const url of wanted) {
+    if (!served.includes(url)) fail(`${url} : vidéo attendue par les apps, absente de site/`);
+    else if (Deno.statSync(SITE + url.slice(`https://${DOMAIN}/`.length)).size > 1_000_000) fail(`${url} : plus de 1 Mo`);
+  }
+  for (const url of served) if (!wanted.includes(url)) fail(`${url} : inconnue de guides.json`);
+}
+
 // Photos de la page d'accueil : copies des vignettes du catalogue (plat.webp vient de design/182/), toutes utilisées.
 for (const path of files.filter((p) => p.startsWith("photos/"))) {
   const name = path.slice("photos/".length);

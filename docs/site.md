@@ -1,13 +1,14 @@
 # Site parcourses.hadrien.eu et liens d'invitation (#87, lot 87.7)
 
 Le site statique `site/` est publié sur GitHub Pages, sous le domaine `parcourses.hadrien.eu`. Le CNAME DNS pointe
-déjà vers `hadrienl.github.io`. Le site sert quatre choses :
+déjà vers `hadrienl.github.io`. Le site sert ces choses :
 
 | Chemin | Rôle |
 | --- | --- |
 | `/` | Page d'accueil qui annonce l'app : promesse, fonctionnement, histoire, confidentialité, menus, cuisine, liens des stores. Statique et sans script : le tri du ticket se joue en CSS (deux boutons radio, `:has()`). Styles dans `home.css`, identité Marché (#307). Photos dans `photos/`. Image de partage `og.png` (1200 × 630), icônes `icon.svg`, `favicon-32.png` et `apple-touch-icon.png`, tirées de `design/app-icon/`. |
 | `/i/#<jeton>` | Page d'une invitation quand l'app n'est pas installée : trois étapes, puis « Déjà installée ? Ouvrir dans l'app » (`parcourses://invitation#<jeton>`). Elle est statique et ne fait aucun appel réseau. Le jeton reste dans le fragment : il n'est jamais envoyé à l'hébergeur. |
 | `/moderation/#<jeton>` | Page de l'équipe, ouverte depuis le récapitulatif horaire des signalements (#173 §12) : elle montre un mot du catalogue en quarantaine et le réapprouve au clic sur « Réapprouver » (RPC `moderation_preview` puis `approve_product`, clé publishable, CSP `connect-src` vers Supabase seulement). L'ouverture seule ne change rien : un préchargement est sans effet. Le jeton reste dans le fragment, est retiré de l'adresse affichée, et ne part que dans le corps d'un POST, sans Referer. `noindex`. Règles testées par `scripts/moderation_page_test.ts`. |
+| `/aide/agents/<agent>.mp4` | Vidéos d'aide à la connexion d'un agent, lues par les apps après un toucher (#385) : `claude.mp4`, `chatgpt.mp4`. Muettes, moins de 1 Mo, fabriquées par `docs/design/385/render.mjs`. Adresses et durées : `shared/test-vectors/agent-guide/guides.json`. Les apps déjà installées utilisent ces adresses : ne pas les changer. |
 | `/.well-known/apple-app-site-association` | Liens universels iOS : `QMJKZ67Z3H.app.parcourses`, chemin exact `/i/` avec un fragment non vide (`{"/": "/i/", "#": "?*"}`). |
 | `/.well-known/assetlinks.json` | App Links Android : `eu.hadrien.parcourses` et les empreintes SHA-256 des certificats de signature. |
 

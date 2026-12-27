@@ -1,11 +1,14 @@
-// Rend claude-animation.html en claude.mp4 (muet) et claude.jpg. Node 22+, ffmpeg et chrome-headless-shell.
-// Usage : CHROME=/chemin/chrome-headless-shell node docs/design/385/render.mjs
+// Rend <agent>-animation.html en site/aide/agents/<agent>.mp4 (muet) et <agent>.jpg (image d'attente, ici). Node 22+, ffmpeg et chrome-headless-shell.
+// Usage : CHROME=/chemin/chrome-headless-shell node docs/design/385/render.mjs claude|chatgpt
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url)), FPS = 24;
+const agent = process.argv[2];
+if (!["claude", "chatgpt"].includes(agent)) throw new Error("usage : render.mjs claude|chatgpt");
+const site = join(here, "../../../site/aide/agents");
 const dir = mkdtempSync(join(tmpdir(), "p385-"));
 const chrome = spawn(process.env.CHROME, ["--remote-debugging-port=0", "--hide-scrollbars", "--allow-file-access-from-files", `--user-data-dir=${dir}/profile`, "about:blank"]);
 try {
@@ -23,7 +26,7 @@ try {
     ws.onmessage = (e) => { const m = JSON.parse(e.data); wait.get(m.id)?.(m.result); wait.delete(m.id); };
     const send = (method, params = {}) => new Promise((ok) => { wait.set(++id, ok); ws.send(JSON.stringify({ id, method, params })); });
     await send("Emulation.setDeviceMetricsOverride", { width: 720, height: 900, deviceScaleFactor: 1, mobile: false });
-    await send("Page.navigate", { url: `file://${here}/claude-animation.html#render` });
+    await send("Page.navigate", { url: `file://${here}/${agent}-animation.html#render` });
     await new Promise((ok) => setTimeout(ok, 1000));
     return send;
   };
@@ -38,8 +41,8 @@ try {
     }
   }));
   const ff = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a]);
-  ff("-framerate", `${FPS}`, "-i", join(dir, "%04d.png"), "-an", "-c:v", "libx264", "-preset", "veryslow", "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(here, "claude.mp4"));
-  ff("-i", join(dir, "0020.png"), "-q:v", "5", join(here, "claude.jpg"));
+  ff("-framerate", `${FPS}`, "-i", join(dir, "%04d.png"), "-an", "-c:v", "libx264", "-preset", "veryslow", "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(site, `${agent}.mp4`));
+  ff("-i", join(dir, "0020.png"), "-q:v", "5", join(here, `${agent}.jpg`));
   console.log(`${result.value} s, ${frames} images`);
 } finally {
   chrome.kill();
