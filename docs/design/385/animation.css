@@ -44,3 +44,4 @@ small{display:block;color:#6b5849;font-size:23px}
 .tabs b{color:#b93a12}
 .code{font:700 40px/1 ui-monospace,Menlo,monospace;letter-spacing:.06em;white-space:nowrap}
 .ln{height:16px;border-radius:8px;background:#e6dfd4}
+.key .halo{border-radius:18px;inset:-6px}.key .tap{width:64px;height:64px;left:calc(50% - 32px);top:calc(50% - 32px)}

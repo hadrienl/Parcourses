@@ -21,7 +21,7 @@ function draw(el, t) {
   const v = el.dataset, at = +(v.tap ?? v.on);
   if (v.tap || v.on) {
     const k = t - at;
-    el.querySelector(".halo").style.opacity = clamp((k + 1.3) / .25) * clamp((.45 - k) / .2);
+    el.querySelector(".halo").style.opacity = clamp((t - Math.max(at - 1.3, +(v.dim ?? v.in ?? 0))) / .25) * clamp((.45 - k) / .2);
     el.querySelector(".tap").style.opacity = clamp((k + .3) / .15) * clamp((.4 - k) / .2);
     el.querySelector(".tap").style.transform = `scale(${k < 0 ? 1 : .82})`;
   }

@@ -4,7 +4,7 @@
 //   - assetlinks.json : JSON valide, paquet = applicationId d'android/app/build.gradle.kts, empreintes SHA-256 ;
 //   - aucune ressource distante dans les fichiers du site (CSP stricte, ni police ni image ni script d'un autre hôte),
 //     ressources locales et ancres internes qui existent, image de partage locale ;
-//   - site/aide/agents/ : vidéos d'aide des apps, aux adresses et durées de guides.json, muettes, 1 Mo au plus (#385) ;
+//   - site/aide/agents/ : vidéos d'aide des apps, aux adresses et durées de guides.json, H.264 et AAC, 1,5 Mo au plus (#385) ;
 //   - site/photos/ : copies exactes des vignettes du catalogue, toutes utilisées ;
 //   - les pages /confidentialite/, /supprimer-mes-donnees/ (#87, lot 87.8) et /regles/ (#173) existent, et le pied de
 //     page de l'accueil renvoie vers chacune ;
@@ -123,7 +123,7 @@ for (const path of files.filter((p) => /\.(html|css|js|svg)$/.test(p))) {
   }
 }
 
-// Vidéos d'aide lues par les apps (#385) : à l'adresse et de la durée que les apps annoncent, muettes, moins de 1 Mo, et
+// Vidéos d'aide lues par les apps (#385) : à l'adresse et de la durée que les apps annoncent, H.264 et AAC, moins de 1,5 Mo, et
 // aucune autre.
 {
   type Guide = { video: { url: string; seconds: number } | null };
@@ -138,14 +138,14 @@ for (const path of files.filter((p) => /\.(html|css|js|svg)$/.test(p))) {
       continue;
     }
     const bytes = Deno.readFileSync(SITE + url.slice(`https://${DOMAIN}/`.length));
-    if (bytes.length > 1_000_000) fail(`${url} : plus de 1 Mo`);
-    // En-têtes MP4 : durée dans « mvhd » (version 0), piste audio signalée par le type « soun ».
+    if (bytes.length > 1_500_000) fail(`${url} : plus de 1,5 Mo`);
+    // En-têtes MP4 : durée dans « mvhd » (version 0), formats signalés par « avc1 » et « mp4a ».
     const text = new TextDecoder("latin1").decode(bytes);
     const at = text.indexOf("mvhd");
     const view = new DataView(bytes.buffer, bytes.byteOffset);
     const duration = at < 0 ? NaN : view.getUint32(at + 20) / view.getUint32(at + 16);
     if (!(Math.abs(duration - seconds) < 0.5)) fail(`${url} : ${duration} s, ${seconds} s annoncées par les apps`);
-    if (/hdlr.{8}soun/s.test(text)) fail(`${url} : piste audio`);
+    for (const format of ["avc1", "mp4a"]) if (!text.includes(format)) fail(`${url} : piste ${format} absente`);
   }
   const urls = wanted.map(({ url }) => url);
   for (const url of served) if (!urls.includes(url)) fail(`${url} : inconnue de guides.json`);
