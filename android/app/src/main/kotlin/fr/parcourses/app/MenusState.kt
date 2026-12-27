@@ -258,7 +258,7 @@ internal class MenusState(
     /** Instantanés reçus du serveur. */
     private var snapshotsRead = 0
 
-    /** Favoris changés par cet appareil : une lecture partie avant l'un d'eux est refaite, elle l'effacerait. */
+    /** Favoris et droits d'agent changés ici : une lecture partie avant est refaite, elle les effacerait. */
     private var serverWrites = 0
 
     /** Appui sur le cœur en cours, relecture comprise. Ici et non à l'écran : une rotation ne le relâche pas. */

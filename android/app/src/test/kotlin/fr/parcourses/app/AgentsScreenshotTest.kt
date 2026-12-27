@@ -111,7 +111,7 @@ class AgentsScreenshotTest {
     fun claudeDark() = page("agent-guide-claude-dark", AgentClient.Claude, dark = true)
 
     @Test
-    @Config(qualifiers = "w411dp-h2800dp-xhdpi")
+    @Config(qualifiers = "w411dp-h3300dp-xhdpi")
     fun claudeLarge() = page("agent-guide-claude-200", AgentClient.Claude, fontScale = 2f)
 
     @Test

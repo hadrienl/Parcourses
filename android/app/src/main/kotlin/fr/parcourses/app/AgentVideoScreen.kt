@@ -52,9 +52,12 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.currentStateAsState
 import fr.parcourses.core.designsystem.KitchenTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * Vidéo de [client] en plein écran, ouverte par un appui (#385), avec les commandes du système. Une page et non une
@@ -74,13 +77,10 @@ internal fun AgentVideoScreen(
     LightSystemBarIcons()
     var ready by remember { mutableStateOf(false) }
     val failed by rememberUpdatedState(onFailed)
-    // En arrière-plan, la vidéo ne peut pas se préparer : l'attente reprend du début au retour.
-    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val shown = lifecycle.isAtLeast(Lifecycle.State.STARTED)
-    LaunchedEffect(ready, shown) {
-        if (ready || !shown) return@LaunchedEffect
-        delay(VIDEO_WAIT_MS)
-        failed()
+    // Suivi hors composition : Android la fige dès que l'activité s'arrête.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(ready, lifecycle) {
+        if (!ready) waitForVideo(lifecycle.currentStateFlow) { failed() }
     }
     val picture: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier, Alignment.Center) {
@@ -115,6 +115,23 @@ internal fun AgentVideoScreen(
         }
     }
 }
+
+/**
+ * Appelle [onTimeout] après [VIDEO_WAIT_MS] passées à l'écran. En arrière-plan, la vidéo ne peut pas se préparer :
+ * l'attente s'arrête, et reprend du début au retour.
+ */
+internal suspend fun waitForVideo(
+    states: Flow<Lifecycle.State>,
+    onTimeout: () -> Unit,
+) = states
+    .map { it.isAtLeast(Lifecycle.State.STARTED) }
+    .distinctUntilChanged()
+    .collectLatest { shown ->
+        if (shown) {
+            delay(VIDEO_WAIT_MS)
+            onTimeout()
+        }
+    }
 
 @Composable
 private fun PlayerBar(
@@ -177,7 +194,8 @@ private fun SystemVideo(
         val view = views[0] ?: return@LifecycleEventEffect
         // Pas encore prête : ni lecture ni position à retenir, l'appui reste à honorer après une rotation.
         plays = (if (prepared) view.isPlaying else plays) && activity?.isChangingConfigurations == true
-        if (prepared) position = view.currentPosition
+        // Vidéo finie : elle reprendra du début.
+        if (prepared) position = view.currentPosition.takeIf { it < view.duration - VIDEO_END_MS } ?: 0
         view.pause()
     }
     AndroidView(
@@ -235,12 +253,13 @@ private fun SystemVideo(
 
 /**
  * Un autre son est en cours, ou le téléphone est en silencieux ou en vibreur. `isMusicActive` ne suit que la musique :
- * une alarme, dont celle d'un minuteur de recette, se cherche à part.
+ * une alarme, dont celle d'un minuteur de recette, et un appel se cherchent à part.
  */
 internal val AudioManager.startsSilent: Boolean
     get() =
         isMusicActive ||
             ringerMode != AudioManager.RINGER_MODE_NORMAL ||
+            mode != AudioManager.MODE_NORMAL ||
             activePlaybackConfigurations.any { it.audioAttributes.usage == AudioAttributes.USAGE_ALARM }
 
 /** Fond sombre dans les deux thèmes : icônes du système claires le temps de la vidéo. */
@@ -262,6 +281,9 @@ private fun LightSystemBarIcons() {
 
 /** Au-delà, la vidéo est dite illisible : un serveur muet ne laisse pas un écran noir. */
 internal const val VIDEO_WAIT_MS = 20_000L
+
+/** Marge en deçà de laquelle la vidéo compte comme finie. */
+private const val VIDEO_END_MS = 500
 
 /** 720 × 900. */
 private const val VIDEO_RATIO = 0.8f

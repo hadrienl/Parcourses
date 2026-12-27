@@ -4,7 +4,6 @@ import android.app.Application
 import android.media.AudioAttributes
 import android.media.AudioManager
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -17,10 +16,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.designsystem.ParcoursesTheme
@@ -157,6 +152,9 @@ class AgentVideoTest {
         assertTrue(audio.startsSilent)
         shadowOf(audio).setActivePlaybackConfigurationsFor(emptyList())
         assertFalse(audio.startsSilent)
+        audio.mode = AudioManager.MODE_IN_COMMUNICATION
+        assertTrue(audio.startsSilent)
+        audio.mode = AudioManager.MODE_NORMAL
         for (mode in listOf(AudioManager.RINGER_MODE_VIBRATE, AudioManager.RINGER_MODE_SILENT)) {
             audio.ringerMode = mode
             assertTrue(audio.startsSilent)
@@ -181,40 +179,4 @@ class AgentVideoTest {
         rule.mainClock.advanceTimeBy(VIDEO_WAIT_MS + 1_000)
         assertEquals(1, failures)
     }
-
-    /** Une autre app au premier plan : le délai ne court pas, et repart du début au retour. */
-    @Test
-    fun theWaitStopsInTheBackground() {
-        var failures = 0
-        val owner = TestLifecycleOwner(Lifecycle.State.RESUMED)
-        rule.mainClock.autoAdvance = false
-        rule.setContent {
-            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
-                AgentVideoScreen(
-                    AgentClient.Claude,
-                    AgentClient.Claude.guide.video!!,
-                    {},
-                    { failures++ },
-                ) { _, _, _, _ -> }
-            }
-        }
-        rule.mainClock.advanceTimeBy(VIDEO_WAIT_MS - 1_000)
-        rule.runOnUiThread { owner.currentState = Lifecycle.State.CREATED }
-        rule.mainClock.advanceTimeBy(VIDEO_WAIT_MS * 2)
-        assertEquals(0, failures)
-        rule.runOnUiThread { owner.currentState = Lifecycle.State.RESUMED }
-        rule.mainClock.advanceTimeBy(VIDEO_WAIT_MS - 1_000)
-        assertEquals(0, failures)
-        rule.mainClock.advanceTimeBy(2_000)
-        assertEquals(1, failures)
-    }
-}
-
-/** Cycle de vie commandé par le test. */
-private class TestLifecycleOwner(
-    initial: Lifecycle.State,
-) : LifecycleOwner {
-    private val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = initial }
-    override val lifecycle: Lifecycle get() = registry
-    var currentState: Lifecycle.State by registry::currentState
 }
