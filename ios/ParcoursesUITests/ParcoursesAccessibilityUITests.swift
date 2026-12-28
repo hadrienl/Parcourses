@@ -45,8 +45,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let launchedAtLargestSize: Bool
     let keyboard: CGRect?
     let navigationBar: CGRect?
-    /// Pas à pas d'un agent défilé (#385, audits « agents-claude-etapes… ») : ses lignes passent sous la barre (6 quater).
-    let stepsPassUnderNavigationBar: Bool
+    /// Pas à pas d'un agent défilé à la taille par défaut (#385, audits « agents-claude-etapes… ») : ses lignes passent
+    /// sous la barre (6 quater). Cadres du titre et des boutons de la barre, qui restent audités ; `nil` ailleurs.
+    let barElementsOverSteps: [CGRect]?
     /// Haut du dock au premier plan, halo du verre compris. `nil` quand une feuille le recouvre : tout le contenu de
     /// la feuille est audité.
     let dockTop: CGFloat?
@@ -112,7 +113,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       self.keyboard = keyboard.exists ? keyboard.frame : nil
       let bar = app.navigationBars.firstMatch
       navigationBar = bar.exists ? bar.frame : nil
-      stepsPassUnderNavigationBar = name.hasPrefix("agents-claude-etapes")
+      barElementsOverSteps =
+        name.hasPrefix("agents-claude-etapes") && !launchedAtLargestSize
+        ? bar.descendants(matching: .any).allElementsBoundByIndex.map(\.frame) : nil
       let recipe = app.collectionViews["recipeDetail"]
       if modal, name.hasPrefix("recette"), !name.hasPrefix("recette-liste"), recipe.exists, let barFrame = navigationBar
       {
@@ -343,11 +346,12 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       }
       // 6 quater. Même cas sous la barre de navigation, pour le pas à pas d'un agent (#385) : le système floute et
       //    voile les lignes qui défilent dessous, et l'audit mesure ces lettres (iOS 27.2 local, 28/12/2026 : titre
-      //    « Pas à pas », 57 à 97 pt, en clair ; titre et étape 1, 22 à 126 pt, en sombre, tous sous la barre sur les
-      //    captures). Bornée à ces audits, au contraste et à ce qui commence au-dessus du bas de la barre. Le titre est
-      //    audité entier avant le défilement (« agents-claude »), et les étapes suivantes, de même style, à découvert.
-      if issue.auditType == .contrast, screen.stepsPassUnderNavigationBar, let bar = screen.navigationBar,
-        frame.minY < bar.maxY
+      //    « Pas à pas », 57 à 97 pt, en clair ; titre et étape 1, 22 à 126 pt, en sombre, sous la barre ou coupés par elle
+      //    sur les captures). Bornée à ces audits à la taille par défaut, au contraste et à ce qui commence au-dessus du
+      //    bas de la barre ; le titre et les boutons de la barre restent audités. « Pas à pas » est audité entier avant
+      //    le défilement (« agents-claude »), et les étapes suivantes, de même style, à découvert.
+      if issue.auditType == .contrast, let elements = screen.barElementsOverSteps, let bar = screen.navigationBar,
+        frame.minY < bar.maxY, !elements.contains(frame)
       {
         return .known("6 quater sous la barre de navigation")
       }

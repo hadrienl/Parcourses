@@ -17,7 +17,7 @@ nonisolated final class TextMeasureTests: XCTestCase {
       ("DONNÉES CARTOGRAPHIQUES", 187.3), ("VOS DONNÉES", 125.3), ("Données cartographiques", 187.5),
       ("Politique de confidentialité", 141.5),
       // En-têtes de Connexion agents sur iOS 18.6, en `footnote` (run 51750323674).
-      ("CONNECTER UN AGENT", 104.7), ("AGENTS CONNECTÉS", 104.7),
+      ("CONNECTER UN AGENT", 104.7), ("AGENTS CONNECTÉS", 104.7), ("PAS À PAS", 52.3),
       // Note de Connexion agents, pied de section en `footnote` (#385, iOS 27.2).
       ("Claude, Grok et ChatGPT ont chacun leur pas à pas.", 202.7),
       ("Parcourses ne vous suit pas et n'utilise aucun outil d'analyse tiers.", 327.5), (privacy, 1691.5),

@@ -153,6 +153,7 @@ nonisolated struct TextGrowth {
   private static let footnotes = [
     "Adresse e-mail", "Prénom", "Votre adresse sert à vous connecter", "Vous connectez un agent",
     "Claude, Grok et ChatGPT ont chacun", "Claude Team ou Enterprise", "CONNECTER UN AGENT", "AGENTS CONNECTÉS",
+    "PAS À PAS",
   ]
 
   /// Ce que propose chaque agent, sous son nom.
@@ -181,7 +182,7 @@ nonisolated struct TextGrowth {
       return subheadlines.contains { label.hasPrefix($0) } ? .subheadline : .body
     }
     // Étape d'un pas à pas : « Étape 1 sur 7 : » est lu, pas affiché. La pastille du numéro réduit encore la largeur :
-    // la hauteur calculée est un minimum.
+    // la hauteur calculée reste en dessous de la vraie.
     let shown = text.label.replacing(#/^Étape \d+ sur \d+ : /#, with: "")
     var needed = height(shown, style(text.label), width: width)
     if let title = titled.first(where: text.label.hasPrefix) {
