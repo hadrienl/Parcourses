@@ -45,9 +45,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let launchedAtLargestSize: Bool
     let keyboard: CGRect?
     let navigationBar: CGRect?
-    /// Pas à pas d'un agent défilé à la taille par défaut (#385, audits « agents-claude-etapes… ») : ses lignes passent
-    /// sous la barre (6 quater). Cadres du titre et des boutons de la barre, qui restent audités ; `nil` ailleurs.
-    let barElementsOverSteps: [CGRect]?
+    /// Listes défilées à la taille par défaut (#385, pas à pas d'un agent et approbation d'une connexion) : des lignes
+    /// passent sous la barre (6 quater). Cadres du titre et des boutons de la barre, qui restent audités ; `nil` ailleurs.
+    let barElementsOverRows: [CGRect]?
     /// Haut du dock au premier plan, halo du verre compris. `nil` quand une feuille le recouvre : tout le contenu de
     /// la feuille est audité.
     let dockTop: CGFloat?
@@ -113,8 +113,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       self.keyboard = keyboard.exists ? keyboard.frame : nil
       let bar = app.navigationBars.firstMatch
       navigationBar = bar.exists ? bar.frame : nil
-      barElementsOverSteps =
-        name.hasPrefix("agents-claude-etapes") && !launchedAtLargestSize
+      barElementsOverRows =
+        ["agents-claude-etapes", "agents-claude-etapes-sombre", "agents-approbation", "agents-approbation-sombre"]
+        .contains(name)
         ? bar.descendants(matching: .any).allElementsBoundByIndex.map(\.frame) : nil
       let recipe = app.collectionViews["recipeDetail"]
       if modal, name.hasPrefix("recette"), !name.hasPrefix("recette-liste"), recipe.exists, let barFrame = navigationBar
@@ -344,13 +345,15 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       if let top = screen.tabBarTop, frame.maxY > top, !screen.tabButtons.contains(frame) {
         return .known("6 ter sous la barre d'onglets")
       }
-      // 6 quater. Même cas sous la barre de navigation, pour le pas à pas d'un agent (#385) : le système floute et
+      // 6 quater. Même cas sous la barre de navigation, pour le pas à pas d'un agent et l'approbation (#385) : le système floute et
       //    voile les lignes qui défilent dessous, et l'audit mesure ces lettres (iOS 27.2 local, 28/12/2026 : titre
       //    « Pas à pas », 57 à 97 pt, en clair ; titre et étape 1, 22 à 126 pt, en sombre, sous la barre ou coupés par elle
       //    sur les captures). Bornée à ces audits à la taille par défaut, au contraste et à ce qui commence au-dessus du
       //    bas de la barre ; le titre et les boutons de la barre restent audités. « Pas à pas » est audité entier avant
-      //    le défilement (« agents-claude »), et les étapes suivantes, de même style, à découvert.
-      if issue.auditType == .contrast, let elements = screen.barElementsOverSteps, let bar = screen.navigationBar,
+      //    le défilement (« agents-claude »), et les étapes suivantes, de même style, à découvert. Approbation, en
+      //    sombre : « Code », 29 à 81 pt, floutée sous le titre de la feuille ; le haut du formulaire est audité à
+      //    découvert (« agents-approbation-haut »).
+      if issue.auditType == .contrast, let elements = screen.barElementsOverRows, let bar = screen.navigationBar,
         frame.minY < bar.maxY, !elements.contains(frame)
       {
         return .known("6 quater sous la barre de navigation")
@@ -1590,6 +1593,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     for _ in 0..<12 where form.exists && !isAtTop() { form.swipeDown(velocity: .slow) }
     // Un geste de trop fermerait la feuille : l'audit passerait alors sur l'écran Menus.
     XCTAssertTrue(form.exists && isAtTop(), "haut du formulaire")
+    // Lignes que la suite fait passer sous la barre (6 quater). En AX5, elles restent dans l'audit final.
+    if arguments != Self.ax5 { audit(app, "agents-approbation-haut\(suffix)", modal: true) }
     let note = app.staticTexts["agentsFavoritesNote"]
     reveal(note, in: app)
     if arguments == Self.ax5 {
