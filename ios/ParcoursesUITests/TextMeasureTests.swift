@@ -35,8 +35,9 @@ nonisolated final class TextMeasureTests: XCTestCase {
   @MainActor
   func testAgentGuideNotes() {
     let line: CGFloat = 58.1
-    // Largeur laissée par la pastille du numéro, la même pour toutes les notes.
-    let notes: CGFloat = 266
+    // Largeur laissée par la pastille du numéro : ligne de 36 à 366 pt, pastille « 4 » jusqu'à 87,3 pt, puis 12 pt. À
+    // 266 pt, « connexion ». » passerait à la ligne dans le calcul, alors qu'il tient à l'écran.
+    let notes: CGFloat = 266.6
     for (label, width, height) in [
       ("53 secondes, sans paroles", 338, 116.7), ("Si Claude affiche « Continuer », touchez-le d’abord.", notes, 290.7),
       ("Sans l’écriture, l’agent lit vos menus mais ne peut rien y ajouter.", notes, 348.7),
