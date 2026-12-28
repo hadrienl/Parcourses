@@ -233,6 +233,7 @@ struct AgentConnectDetail: View {
       }
       .listRowBackground(Kitchen.card)
     }
+    .accessibilityIdentifier("agentsGuideContent")
     .ticketBackground()
     .navigationTitle(client.title)
     .navigationBarTitleDisplayMode(.inline)
@@ -248,12 +249,14 @@ struct AgentConnectDetail: View {
           .sheet(isPresented: $showsClaudeBrowser) {
             AgentBrowserSheet(url: AgentBrowserSheet.address(url), menus: model)
           }
-        ShareLink("Envoyer le lien vers mon ordinateur", item: url)
+        ShareLink(item: url) { shareLabel("Envoyer le lien vers mon ordinateur") }
         tokenLink("Utiliser un jeton à la place")
       } footer: {
         Text(
           "Claude Team ou Enterprise : demandez à un propriétaire de l’organisation d’ajouter le connecteur, puis connectez-vous.\n\nClaude gratuit : un seul connecteur personnalisé à la fois."
         )
+        .foregroundStyle(Kitchen.inkMuted)
+        .fixedSize(horizontal: false, vertical: true)
       }
     }
   }
@@ -298,8 +301,13 @@ struct AgentConnectDetail: View {
     Section("Adresse MCP") {
       Text(endpoint).font(.callout.monospaced()).textSelection(.enabled).accessibilityIdentifier("menusAgentsEndpoint")
       copyButton("Copier l’adresse", endpoint, done: "Adresse copiée", id: "agentsEndpointCopy")
-      ShareLink("Partager l’adresse", item: endpoint)
+      ShareLink(item: endpoint) { shareLabel("Partager l’adresse") }
     }
+  }
+
+  /// Libellé d'un bouton de partage, entier à toutes les tailles de texte.
+  private func shareLabel(_ title: String) -> some View {
+    Label(title, systemImage: "square.and.arrow.up").fixedSize(horizontal: false, vertical: true)
   }
 
   /// Copie dans le presse-papiers universel, pour coller sur l'ordinateur : ni lien ni adresse ne portent de secret.

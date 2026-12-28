@@ -45,6 +45,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let launchedAtLargestSize: Bool
     let keyboard: CGRect?
     let navigationBar: CGRect?
+    /// Pas à pas d'un agent défilé (#385, audits « agents-claude-etapes… ») : ses lignes passent sous la barre (6 quater).
+    let stepsPassUnderNavigationBar: Bool
     /// Haut du dock au premier plan, halo du verre compris. `nil` quand une feuille le recouvre : tout le contenu de
     /// la feuille est audité.
     let dockTop: CGFloat?
@@ -110,6 +112,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       self.keyboard = keyboard.exists ? keyboard.frame : nil
       let bar = app.navigationBars.firstMatch
       navigationBar = bar.exists ? bar.frame : nil
+      stepsPassUnderNavigationBar = name.hasPrefix("agents-claude-etapes")
       let recipe = app.collectionViews["recipeDetail"]
       if modal, name.hasPrefix("recette"), !name.hasPrefix("recette-liste"), recipe.exists, let barFrame = navigationBar
       {
@@ -337,6 +340,16 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       //    audités.
       if let top = screen.tabBarTop, frame.maxY > top, !screen.tabButtons.contains(frame) {
         return .known("6 ter sous la barre d'onglets")
+      }
+      // 6 quater. Même cas sous la barre de navigation, pour le pas à pas d'un agent (#385) : le système floute et
+      //    voile les lignes qui défilent dessous, et l'audit mesure ces lettres (iOS 27.2 local, 28/12/2026 : titre
+      //    « Pas à pas », 57 à 97 pt, en clair ; titre et étape 1, 22 à 126 pt, en sombre, tous sous la barre sur les
+      //    captures). Bornée à ces audits, au contraste et à ce qui commence au-dessus du bas de la barre. Le titre est
+      //    audité entier avant le défilement (« agents-claude »), et les étapes suivantes, de même style, à découvert.
+      if issue.auditType == .contrast, screen.stepsPassUnderNavigationBar, let bar = screen.navigationBar,
+        frame.minY < bar.maxY
+      {
+        return .known("6 quater sous la barre de navigation")
       }
       // 7. Éléments à cheval sur le bord de l'écran : lignes passées sous la barre de navigation en défilant, ou bas
       //    d'une feuille qui défile (« articles restants » en AX5 sur iPhone 11). L'audit mesure la partie visible,
@@ -1747,14 +1760,12 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       reveal(action, in: app)
       audit(app, "menus-agent-\(agents)\(suffix)")
       if agents == "none" {
-        openAgents(app)
-        let claude = app.buttons["agentsConnectClaude"]
-        reveal(claude, in: app)
-        claude.tap()
-        XCTAssertTrue(app.buttons["agentsVideo"].waitForExistence(timeout: 15))
-        audit(app, "agents-claude\(suffix)")
+        openClaudeGuide(app)
+        audit(app, "agents-claude\(suffix)", texts: .agentGuide)
+        // La mesure des textes relance l'app.
+        if !app.collectionViews["agentsGuideContent"].exists { openClaudeGuide(app) }
         reveal(app.descendants(matching: .any)["agentsStep.4"], in: app)
-        audit(app, "agents-claude-etapes\(suffix)")
+        audit(app, "agents-claude-etapes\(suffix)", texts: .agentGuide)
       }
       app.terminate()
     }
