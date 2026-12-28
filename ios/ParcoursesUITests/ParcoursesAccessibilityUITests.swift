@@ -45,9 +45,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let launchedAtLargestSize: Bool
     let keyboard: CGRect?
     let navigationBar: CGRect?
-    /// Listes défilées à la taille par défaut (#385, pas à pas d'un agent et approbation d'une connexion) : des lignes
-    /// passent sous la barre (6 quater). Cadres du titre et des boutons de la barre, qui restent audités ; `nil` ailleurs.
-    let barElementsOverRows: [CGRect]?
+    /// Barre sous laquelle passent des lignes, sur les listes défilées à la taille par défaut (#385, pas à pas d'un agent
+    /// et approbation d'une connexion, règle 6 quater) : son bas, et les cadres de son titre et de ses boutons, qui
+    /// restent audités. `nil` ailleurs. Celle de la feuille : la première trouvée est celle de la page dessous.
+    let barOverRows: (bottom: CGFloat, elements: [CGRect])?
     /// Haut du dock au premier plan, halo du verre compris. `nil` quand une feuille le recouvre : tout le contenu de
     /// la feuille est audité.
     let dockTop: CGFloat?
@@ -113,10 +114,15 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       self.keyboard = keyboard.exists ? keyboard.frame : nil
       let bar = app.navigationBars.firstMatch
       navigationBar = bar.exists ? bar.frame : nil
-      barElementsOverRows =
-        ["agents-claude-etapes", "agents-claude-etapes-sombre", "agents-approbation", "agents-approbation-sombre"]
-          .contains(name)
-        ? bar.descendants(matching: .any).allElementsBoundByIndex.map(\.frame) : nil
+      let overRows: XCUIElement? =
+        switch name {
+        case "agents-claude-etapes", "agents-claude-etapes-sombre": bar
+        case "agents-approbation", "agents-approbation-sombre": app.navigationBars["Approuver une connexion"]
+        default: nil
+        }
+      barOverRows = overRows.map { bar in
+        (bar.frame.maxY, bar.descendants(matching: .any).allElementsBoundByIndex.map(\.frame))
+      }
       let recipe = app.collectionViews["recipeDetail"]
       if modal, name.hasPrefix("recette"), !name.hasPrefix("recette-liste"), recipe.exists, let barFrame = navigationBar
       {
@@ -353,8 +359,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       //    le défilement (« agents-claude »), et les étapes suivantes, de même style, à découvert. Approbation, en
       //    sombre : « Code », 29 à 81 pt, floutée sous le titre de la feuille ; le haut du formulaire est audité à
       //    découvert (« agents-approbation-haut »).
-      if issue.auditType == .contrast, let elements = screen.barElementsOverRows, let bar = screen.navigationBar,
-        frame.minY < bar.maxY, !elements.contains(frame)
+      if issue.auditType == .contrast, let bar = screen.barOverRows, frame.minY < bar.bottom,
+        !bar.elements.contains(frame)
       {
         return .known("6 quater sous la barre de navigation")
       }
@@ -1590,11 +1596,18 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let first = app.staticTexts["pairingClient"]
     let bar = app.navigationBars["Approuver une connexion"]
     let isAtTop = { first.exists && first.frame.minY >= bar.frame.maxY }
-    for _ in 0..<12 where form.exists && !isAtTop() { form.swipeDown(velocity: .slow) }
-    // Un geste de trop fermerait la feuille : l'audit passerait alors sur l'écran Menus.
-    XCTAssertTrue(form.exists && isAtTop(), "haut du formulaire")
+    let scrollToTop = {
+      for _ in 0..<12 where form.exists && !isAtTop() { form.swipeDown(velocity: .slow) }
+      // Un geste de trop fermerait la feuille : l'audit passerait alors sur l'écran Menus.
+      XCTAssertTrue(form.exists && isAtTop(), "haut du formulaire")
+    }
+    scrollToTop()
     // Lignes que la suite fait passer sous la barre (6 quater). En AX5, elles restent dans l'audit final.
-    if arguments != Self.ax5 { audit(app, "agents-approbation-haut\(suffix)", modal: true) }
+    if arguments != Self.ax5 {
+      audit(app, "agents-approbation-haut\(suffix)", modal: true)
+      // L'audit change la taille du texte à chaud, ce qui peut déplacer la liste ; `reveal` ne sait que descendre.
+      scrollToTop()
+    }
     let note = app.staticTexts["agentsFavoritesNote"]
     reveal(note, in: app)
     if arguments == Self.ax5 {
