@@ -78,6 +78,14 @@ class ListsScreenTest {
         home: HomeUi = HomeUi(now = evening),
         role: ListsRole = ListsRole.Today,
         fontScale: Float = 1f,
+    ) = show(state, { home }, role, fontScale)
+
+    /** [home] est relu à chaque changement d'état : l'accueil suit ses données. */
+    private fun show(
+        state: ListsUiState,
+        home: () -> HomeUi,
+        role: ListsRole = ListsRole.Today,
+        fontScale: Float = 1f,
     ) {
         rule.setContent {
             val density = LocalDensity.current.density
@@ -91,7 +99,7 @@ class ListsScreenTest {
                         onDelete = { deleted += it },
                         onDismissError = { dismissed++ },
                         role = role,
-                        home = home,
+                        home = home(),
                     )
                 }
             }
@@ -117,14 +125,17 @@ class ListsScreenTest {
     private val days = mutableListOf<String>()
     private var menusOpened = 0
 
-    private fun menus(vararg entries: MenuEntry) =
-        HomeUi(
+    private fun menus(
+        vararg entries: MenuEntry,
+        cooked: Set<String> = emptySet(),
+    ) = HomeUi(
             now = evening,
             menus =
                 HomeMenusUi(
                     entries = entries.toList(),
                     calendarId = "cal",
-                    onCook = { cooked += it.id },
+                    cooked = cooked,
+                    onCook = { this.cooked += it.id },
                     onMenus = { menusOpened++ },
                     onDay = { days += it },
                 ),
@@ -539,6 +550,22 @@ class ListsScreenTest {
     fun weekDaysAreFullTouchTargets() {
         show(ListsUiState(isLoaded = true), home = menus(dish("g", "2026-12-09", "Gratin")))
         rule.onNodeWithTag("$TAG_WEEK_DAY.2026-12-09").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+    }
+
+    /** #392 : le plat cuisiné laisse la place au suivant, et revient quand sa marque est retirée. */
+    @Test
+    fun theCardShowsTheNextDishNotCookedYet() {
+        val dishes = arrayOf(dish("c", "2026-12-09", "Curry"), dish("g", "2026-12-09", "Gratin").copy(position = 1))
+        var home by mutableStateOf(menus(*dishes, cooked = setOf("c")))
+        show(ListsUiState(isLoaded = true), home = { home })
+        rule.onNodeWithText("Et aussi : Curry").assertExists()
+        rule.onNodeWithTag(TAG_TONIGHT_COOK).performClick()
+        assertEquals(listOf("g"), cooked)
+        home = menus(*dishes)
+        rule.onNodeWithText("Et aussi : Gratin").assertExists()
+        // Tout est cuisiné : la carte garde l'ordre du calendrier.
+        home = menus(*dishes, cooked = setOf("c", "g"))
+        rule.onNodeWithText("Et aussi : Gratin").assertExists()
     }
 
     @Test

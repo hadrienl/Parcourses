@@ -6,4 +6,5 @@ import { runVectors } from "./vector_runner.ts";
 runVectors("RecipeProgress", new URL("../test-vectors/recipe-progress/", import.meta.url), {
   recipeProgress: decisions.recipeProgress,
   pruneProgress: decisions.pruneProgress,
+  cookedLast: decisions.cookedLast,
 });

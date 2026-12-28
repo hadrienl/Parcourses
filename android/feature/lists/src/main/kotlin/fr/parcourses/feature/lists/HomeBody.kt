@@ -180,8 +180,9 @@ private fun LazyListScope.homeMenus(
         }
     }
     item(key = "tonight", contentType = "tonight") {
+        val dishes = HomeSummary.tonight(menus.entries, menus.calendarId, HomeSummary.dayString(today))
         TonightCard(
-            dishes = HomeSummary.tonight(menus.entries, menus.calendarId, HomeSummary.dayString(today)),
+            dishes = HomeSummary.cookedLast(dishes, menus.cooked),
             onCook = menus.onCook,
             onMenus = menus.onMenus,
             photosReady = menus.photosReady,

@@ -114,7 +114,7 @@
           defaults.removeObject(forKey: key)
         }
       }
-      let cleared = ["fresh", "empty", "timers", "timers-short", "two-calendars", "illustrated-week"]
+      let cleared = ["fresh", "empty", "timers", "timers-short", "two-calendars", "illustrated-week", "same-day"]
       if cleared.contains(ProcessInfo.processInfo.environment[menusVariable] ?? "") {
         let defaults = UserDefaults.standard
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.") {
@@ -234,6 +234,7 @@
     /// `PARCOURSES_TEST_MENUS` : un calendrier avec « Spaghetti bolognaise » (3 ingrédients, 3 étapes, 35 min) servi
     /// aujourd'hui, et « Gratin de courgettes » (prêt, 20 + 30 min) demain (#202, lot 3). `fresh` efface d'abord les
     /// menus et les coches gardés sur l'appareil ; `keep` les garde (relance) ; `empty` : aucun calendrier.
+    /// `same-day` (#392) : les deux plats aujourd'hui, coches effacées comme `fresh`.
     /// `illustrated-week` (#371) : cinq plats du lundi au vendredi de la semaine prochaine, la recette
     /// illustrée d'abord, pour des captures identiques quel que soit le jour.
     static let menusVariable = "PARCOURSES_TEST_MENUS"
@@ -436,7 +437,8 @@
           ].merging(favoriteRecipe == nil ? [:] : ["favorite_id": Self.menusFavoriteId]) { $1 },
           [
             "id": Self.menusTomorrowEntryId.uuidString, "calendar_id": Self.menusCalendarId.uuidString,
-            "date": tomorrow.formatted(day), "position": 0,
+            "date": (variant == "same-day" ? Date.now : tomorrow).formatted(day),
+            "position": variant == "same-day" ? 1 : 0,
             "servings": 4, "ready": true,
             "shopping_outdated": false, "revision": 1,
             "recipe": [

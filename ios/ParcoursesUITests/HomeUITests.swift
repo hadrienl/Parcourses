@@ -59,6 +59,58 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.navigationBars["Mes menus"].waitForExistence(timeout: 15))
   }
 
+  /// #392 : deux plats aujourd'hui. Le premier cuisiné, la carte montre le second ; « Recommencer » le fait revenir.
+  @MainActor
+  func testCookedDishLeavesTheCardToTheNextOne() {
+    let app = launch(reset: true, settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "same-day"])
+    let dish = app.descendants(matching: .any)["tonightDish"]
+    XCTAssertTrue(dish.waitForExistence(timeout: 15))
+    XCTAssertTrue(dish.label.contains("Et aussi : Gratin de courgettes"), dish.label)
+
+    let recipe = app.descendants(matching: .any)["recipeDetail"]
+    let cook = app.buttons["tonightCook"]
+    reveal(cook, in: app)
+    cook.tap()
+    XCTAssertTrue(recipe.waitForExistence(timeout: 15))
+    let stepDone = app.buttons["recipe.stepDone"]
+    for _ in 0..<3 {
+      XCTAssertTrue(stepDone.waitForExistence(timeout: 5))
+      stepDone.tap()
+    }
+    let finished = recipe.descendants(matching: .any)["recipe.finished"]
+    reveal(finished, in: app)
+    XCTAssertTrue(finished.exists)
+    app.navigationBars["Spaghetti bolognaise"].buttons["Fermer"].tap()
+    XCTAssertTrue(recipe.waitForNonExistence(timeout: 15))
+
+    openTab("Aujourd'hui", in: app)
+    let next = NSPredicate(format: "label CONTAINS %@", "Et aussi : Spaghetti bolognaise")
+    XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: next, evaluatedWith: dish)], timeout: 15), .completed)
+
+    // Marque retirée depuis la vue du jour : le premier plat revient.
+    let today = app.descendants(matching: .any).matching(
+      NSPredicate(format: "identifier BEGINSWITH 'weekDay.' AND label CONTAINS %@", "aujourd'hui")
+    ).firstMatch
+    reveal(today, in: app)
+    today.tap()
+    let card = app.descendants(matching: .any).matching(
+      NSPredicate(format: "identifier BEGINSWITH 'dayCook.'")
+    ).firstMatch
+    XCTAssertTrue(card.waitForExistence(timeout: 15))
+    reveal(card, in: app)
+    card.tap()
+    XCTAssertTrue(recipe.waitForExistence(timeout: 15))
+    let reset = app.buttons["recipe.finished.reset"]
+    reveal(reset, in: app)
+    reset.tap()
+    XCTAssertTrue(app.buttons["recipe.undo"].waitForExistence(timeout: 5))
+    app.navigationBars["Spaghetti bolognaise"].buttons["Fermer"].tap()
+    XCTAssertTrue(recipe.waitForNonExistence(timeout: 15))
+    openTab("Aujourd'hui", in: app)
+    let first = NSPredicate(format: "label CONTAINS %@", "Et aussi : Gratin de courgettes")
+    XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: first, evaluatedWith: dish)], timeout: 15), .completed)
+  }
+
   /// #213 : sous la carte « Aujourd'hui », « Supprimer » au balayage d'une ligne de « Mes listes » supprime la liste tout de
   /// suite (la confirmation s'ouvrait en popover pointé sur « Aujourd'hui »), qu'elle soit à moi seul ou partagée.
   @MainActor
