@@ -639,7 +639,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     _ problems: [Problem], _ app: XCUIApplication, _ screen: String, texts: AccountTextScreen
   ) -> [String] {
     let growth: TextGrowth
-    let measuresClipped = texts == .agentGuide
+    // Lancé en AX5, l'audit juge le rendu réel : un texte rogné localisé y reste bloquant.
+    let measuresClipped = texts == .agentGuide && !app.launchArguments.contains(Self.ax5[1])
     // Libellé lu maintenant : la mesure relance l'app.
     let problems = problems.map { problem in
       guard measuresClipped, problem.audit == .textClipped, problem.text == nil else { return problem }

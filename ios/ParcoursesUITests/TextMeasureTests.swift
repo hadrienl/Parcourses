@@ -40,6 +40,13 @@ nonisolated final class TextMeasureTests: XCTestCase {
     for (label, width, height) in [
       ("53 secondes, sans paroles", 338, 116.7), ("Si Claude affiche « Continuer », touchez-le d’abord.", notes, 290.7),
       ("Sans l’écriture, l’agent lit vos menus mais ne peut rien y ajouter.", notes, 348.7),
+      (
+        "Sur un ordinateur : scannez le QR code, ou saisissez le code dans « Approuver une connexion ».", notes, 522.7
+      ),
+      (
+        "Claude peut vous demander d’accepter chaque ajout. S’il ne trouve pas Parcourses : « + », « Connecteurs », puis activez Parcourses.",
+        notes, 754.7
+      ),
     ] as [(String, CGFloat, CGFloat)] {
       let needed = TextGrowth.minimumHeight(
         TextMeasures.Text(label: label, size: CGSize(width: width, height: height)), row: 370)

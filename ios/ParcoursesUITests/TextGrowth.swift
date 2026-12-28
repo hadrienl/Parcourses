@@ -29,7 +29,7 @@ nonisolated enum AccountTextScreen: Hashable {
     case .userConnection: ["|Adresse e-mail", "yourDataDescription|"]
     case .agents: ["Approuver une connexion", "|Aucun agent connecté pour l’instant."]
     case .agentsAnonymous: ["|Connectez-vous avec votre compte", "agentsApproveNote|"]
-    case .agentGuide: ["Envoyer le lien vers mon ordinateur", "|Claude Team ou Enterprise", "|Retrouvez vos repas"]
+    case .agentGuide: ["Envoyer le lien vers mon ordinateur", "|Claude Team ou Enterprise", "Retrouvez vos repas"]
     case .accountBlocked: ["Changement de compte inachevé", "|À propos"]
     case .accountSuspended: ["Compte suspendu", "|À propos"]
     case .aboutEmail, .aboutAnonymous: ["aboutPrivacyDetails|", "|Version"]
