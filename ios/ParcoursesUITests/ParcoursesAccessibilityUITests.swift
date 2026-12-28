@@ -115,7 +115,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       navigationBar = bar.exists ? bar.frame : nil
       barElementsOverRows =
         ["agents-claude-etapes", "agents-claude-etapes-sombre", "agents-approbation", "agents-approbation-sombre"]
-        .contains(name)
+          .contains(name)
         ? bar.descendants(matching: .any).allElementsBoundByIndex.map(\.frame) : nil
       let recipe = app.collectionViews["recipeDetail"]
       if modal, name.hasPrefix("recette"), !name.hasPrefix("recette-liste"), recipe.exists, let barFrame = navigationBar
@@ -345,8 +345,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       if let top = screen.tabBarTop, frame.maxY > top, !screen.tabButtons.contains(frame) {
         return .known("6 ter sous la barre d'onglets")
       }
-      // 6 quater. Même cas sous la barre de navigation, pour le pas à pas d'un agent et l'approbation (#385) : le système floute et
-      //    voile les lignes qui défilent dessous, et l'audit mesure ces lettres (iOS 27.2 local, 28/12/2026 : titre
+      // 6 quater. Même cas sous la barre de navigation, pour le pas à pas d'un agent et l'approbation (#385) : le
+      //    système floute et voile les lignes qui défilent dessous, et l'audit mesure ces lettres (iOS 27.2 local, 28/12/2026 : titre
       //    « Pas à pas », 57 à 97 pt, en clair ; titre et étape 1, 22 à 126 pt, en sombre, sous la barre ou coupés par elle
       //    sur les captures). Bornée à ces audits à la taille par défaut, au contraste et à ce qui commence au-dessus du
       //    bas de la barre ; le titre et les boutons de la barre restent audités. « Pas à pas » est audité entier avant
