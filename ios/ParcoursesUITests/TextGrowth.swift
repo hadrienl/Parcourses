@@ -29,7 +29,7 @@ nonisolated enum AccountTextScreen: Hashable {
     case .userConnection: ["|Adresse e-mail", "yourDataDescription|"]
     case .agents: ["Approuver une connexion", "|Aucun agent connecté pour l’instant."]
     case .agentsAnonymous: ["|Connectez-vous avec votre compte", "agentsApproveNote|"]
-    case .agentGuide: ["Envoyer le lien vers mon ordinateur", "|Claude Team ou Enterprise", "agentsStep.7|"]
+    case .agentGuide: ["Envoyer le lien vers mon ordinateur", "|Claude Team ou Enterprise", "|Retrouvez vos repas"]
     case .accountBlocked: ["Changement de compte inachevé", "|À propos"]
     case .accountSuspended: ["Compte suspendu", "|À propos"]
     case .aboutEmail, .aboutAnonymous: ["aboutPrivacyDetails|", "|Version"]
@@ -156,9 +156,11 @@ nonisolated struct TextGrowth {
     "PAS À PAS",
   ]
 
-  /// Ce que propose chaque agent, sous son nom.
+  /// Ce que propose chaque agent, sous son nom ; sur la page de Claude (#385), durée de la vidéo et notes des étapes.
   private static let subheadlines = [
     "Lien vers claude.ai", "Sur grok.com", "Business, Enterprise", "Adresse du serveur MCP",
+    "53 secondes, sans paroles",
+    "Si Claude affiche", "Sur un ordinateur : scannez", "Sans l’écriture, l’agent", "Claude peut vous demander",
   ]
 
   /// Éléments « titre, valeur » dont le cadre réunit les deux textes, l'un sous l'autre en AX5. Leur hauteur minimale
@@ -181,10 +183,7 @@ nonisolated struct TextGrowth {
       if footnotes.contains(where: { label.hasPrefix($0) }) { return .footnote }
       return subheadlines.contains { label.hasPrefix($0) } ? .subheadline : .body
     }
-    // Étape d'un pas à pas : « Étape 1 sur 7 : » est lu, pas affiché. La pastille du numéro réduit encore la largeur :
-    // la hauteur calculée reste en dessous de la vraie.
-    let shown = text.label.replacing(#/^Étape \d+ sur \d+ : /#, with: "")
-    var needed = height(shown, style(text.label), width: width)
+    var needed = height(text.label, style(text.label), width: width)
     if let title = titled.first(where: text.label.hasPrefix) {
       let name = String(title.dropLast(2))
       needed =

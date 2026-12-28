@@ -630,14 +630,25 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   /// iOS 18, où le texte rogné l'est de la même façon ; run 49944679547, et sur iOS 27.2). Le test
   /// mesure alors lui-même **tous** les textes de l'écran. Un signalement n'est levé que si tous grandissent et ont
   /// été mesurés, et s'il ne désigne aucun élément, ou un texte sorti de l'écran. Tout le reste est bloquant : contraste,
-  /// texte resté à l'écran, texte rogné localisé, libellé illisible.
+  /// texte resté à l'écran, texte rogné localisé, libellé illisible. Sur la page de Claude (#385), un texte rogné
+  /// localisé est levé aux mêmes conditions : la vidéo et l'introduction, agrandies, poussent hors de l'écran « Envoyer
+  /// le lien vers mon ordinateur » et la note des offres, signalés rognés, alors que la mesure en AX5 les trouve entiers
+  /// (187 pt pour 168, et 716 pour 702, iOS 27.2, 28/12/2026).
   @MainActor
   private func confirmByMeasure(
     _ problems: [Problem], _ app: XCUIApplication, _ screen: String, texts: AccountTextScreen
   ) -> [String] {
     let growth: TextGrowth
+    let measuresClipped = texts == .agentGuide
+    // Libellé lu maintenant : la mesure relance l'app.
+    let problems = problems.map { problem in
+      guard measuresClipped, problem.audit == .textClipped, problem.text == nil else { return problem }
+      var problem = problem
+      problem.text = (try? problem.element?.snapshot())?.label
+      return problem
+    }
     let candidates = problems.filter { problem in
-      problem.audit == .dynamicType || (problem.audit == .textClipped && problem.type == nil)
+      problem.audit == .dynamicType || (problem.audit == .textClipped && (problem.type == nil || measuresClipped))
     }
     guard !candidates.isEmpty else { return problems.map(\.message) }
     let log = { (message: String) in NSLog("%@", "AUDIT-TEXTES[\(screen)] \(message)") }
@@ -1790,6 +1801,22 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
         audit(app, "agents-claude-etapes\(suffix)", texts: .agentGuide)
       }
       app.terminate()
+    }
+  }
+
+  /// Page de Claude : chaque texte grandit et reste entier en AX5. Captures du bouton de partage et des notes.
+  @MainActor
+  func testAgentGuideTextsAreWhole() {
+    let growth = measureTextGrowth(.agentGuide)
+    NSLog("%@", "AUDIT-TEXTES[agentGuide] \(growth.heights.joined(separator: " ; "))")
+    XCTAssertEqual(growth.failures, [])
+    // App laissée en AX5, au bas de la page.
+    let app = XCUIApplication()
+    capture(app, "agents-claude-bas-ax5")
+    let list = app.collectionViews["agentsGuideContent"]
+    for index in 1...12 where !app.buttons["agentsClaudeOpen"].isHittable {
+      list.swipeDown(velocity: .slow)
+      capture(app, "agents-claude-ax5-\(index)")
     }
   }
 
