@@ -6,8 +6,9 @@ import XCTest
 nonisolated enum AccountTextScreen: Hashable {
   /// `accountBlocked` : Compte avec le bandeau « Changement de compte inachevé » (#129). `accountSuspended` : avec le
   /// bandeau « Compte suspendu » (#336). `userConnection` et `agents` : leurs pages, avec un compte
-  /// e-mail ; `agentsAnonymous` : sans compte.
-  case account, accountBlocked, accountSuspended, userConnection, agents, agentsAnonymous, aboutEmail, aboutAnonymous
+  /// e-mail ; `agentsAnonymous` : sans compte. `agentGuide` : page de Claude, avec sa vidéo et son pas à pas (#385).
+  case account, accountBlocked, accountSuspended, userConnection, agents, agentsAnonymous, agentGuide
+  case aboutEmail, aboutAnonymous
 
   /// Liste de l'écran : celles des autres onglets, et Compte sous À propos, restent dans l'arbre d'accessibilité.
   var list: String {
@@ -15,6 +16,7 @@ nonisolated enum AccountTextScreen: Hashable {
     case .account, .accountBlocked, .accountSuspended: "accountContent"
     case .userConnection: "userConnectionContent"
     case .agents, .agentsAnonymous: "agentsContent"
+    case .agentGuide: "agentsGuideContent"
     case .aboutEmail, .aboutAnonymous: "aboutContent"
     }
   }
@@ -27,6 +29,7 @@ nonisolated enum AccountTextScreen: Hashable {
     case .userConnection: ["|Adresse e-mail", "yourDataDescription|"]
     case .agents: ["Approuver une connexion", "|Aucun agent connecté pour l’instant."]
     case .agentsAnonymous: ["|Connectez-vous avec votre compte", "agentsApproveNote|"]
+    case .agentGuide: ["Envoyer le lien vers mon ordinateur", "|Claude Team ou Enterprise", "Retrouvez vos repas"]
     case .accountBlocked: ["Changement de compte inachevé", "|À propos"]
     case .accountSuspended: ["Compte suspendu", "|À propos"]
     case .aboutEmail, .aboutAnonymous: ["aboutPrivacyDetails|", "|Version"]
@@ -149,12 +152,15 @@ nonisolated struct TextGrowth {
   /// 52,3 pt, entières sur la capture, run 51750323674). Libellés en majuscules, donc propres à iOS 18.
   private static let footnotes = [
     "Adresse e-mail", "Prénom", "Votre adresse sert à vous connecter", "Vous connectez un agent",
-    "CONNECTER UN AGENT", "AGENTS CONNECTÉS",
+    "Claude, Grok et ChatGPT ont chacun", "Claude Team ou Enterprise", "CONNECTER UN AGENT", "AGENTS CONNECTÉS",
+    "PAS À PAS",
   ]
 
-  /// Ce que propose chaque agent, sous son nom.
+  /// Ce que propose chaque agent, sous son nom ; sur la page de Claude (#385), durée de la vidéo et notes des étapes.
   private static let subheadlines = [
     "Lien vers claude.ai", "Sur grok.com", "Business, Enterprise", "Adresse du serveur MCP",
+    "53 secondes, sans paroles",
+    "Si Claude affiche", "Sur un ordinateur : scannez", "Sans l’écriture, l’agent", "Claude peut vous demander",
   ]
 
   /// Éléments « titre, valeur » dont le cadre réunit les deux textes, l'un sous l'autre en AX5. Leur hauteur minimale
@@ -234,7 +240,7 @@ extension ParcoursesUITestCase {
     case .accountBlocked: blockedSwitch
     case .accountSuspended: suspendedAccount
     case .account, .userConnection, .aboutEmail: ["PARCOURSES_TEST_SHARING": "owner"]
-    case .agents: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token"]
+    case .agents, .agentGuide: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token"]
     case .agentsAnonymous: ["PARCOURSES_TEST_SHARING": "anonymous"]
     }
   }
@@ -250,6 +256,16 @@ extension ParcoursesUITestCase {
     XCTAssertTrue(app.descendants(matching: .any)["switchBlocked"].waitForExistence(timeout: 15))
   }
 
+  /// Page de Claude, depuis Connexion agents (#385).
+  @MainActor
+  func openClaudeGuide(_ app: XCUIApplication) {
+    openAgents(app)
+    let claude = app.buttons["agentsConnectClaude"]
+    reveal(claude, in: app)
+    claude.tap()
+    XCTAssertTrue(app.buttons["agentsVideo"].waitForExistence(timeout: 15))
+  }
+
   /// Mesure directe des textes d'un écran de compte, sans l'audit et sans changement de taille à chaud : l'app est
   /// lancée à chaque taille, et chaque texte est amené à l'écran.
   @MainActor
@@ -263,6 +279,7 @@ extension ParcoursesUITestCase {
       case .account, .accountBlocked, .accountSuspended: break
       case .userConnection: openUserConnection(app)
       case .agents, .agentsAnonymous: openAgents(app)
+      case .agentGuide: openClaudeGuide(app)
       case .aboutEmail, .aboutAnonymous: openAbout(app)
       }
       // L'écran poussé finit d'arriver : ses cadres bougent sinon.

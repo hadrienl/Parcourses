@@ -93,7 +93,10 @@ actor ScriptedSyncGateway: RemoteGateway {
   func setMenus(_ handler: @escaping @Sendable (String) async throws -> Data) { menus = handler }
   /// Calendrier visé par chaque action des menus, dans l'ordre d'envoi (#368).
   var menusTargets: [String] = []
+  /// Derniers arguments envoyés, par action (#385).
+  var menusArguments: [String: Data] = [:]
   func menusRequest(action: String, arguments: Data) async throws -> Data {
+    menusArguments[action] = arguments
     if let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any],
       let calendar = args["calendar_id"] as? String
     {

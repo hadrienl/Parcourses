@@ -48,6 +48,11 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   /// Demande affichée par-dessus ce navigateur : elle se ferme avec lui.
   private var isShownOverBrowser = false
 
+  /// « Voir mes menus » demandé (#385) ; la racine y répond.
+  private(set) var menusRequests = 0
+
+  func showMenus() { menusRequests += 1 }
+
   func browserOpened() { isBrowserOpen = true }
 
   func shownOverBrowser() { isShownOverBrowser = true }
@@ -117,6 +122,9 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   private(set) var switchMessage: String?
   /// Décision partie sans réponse claire (#340) ; vrai si un accord a pu être enregistré, `nil` sans doute.
   private var unanswered: Bool?
+  /// L'accord envoyé donne l'écriture sur un calendrier au moins (#385). `nil` : sans accord, ou deux envois différents
+  /// dont on ne sait pas lequel le serveur a gardé.
+  private(set) var grantsWriting: Bool?
   /// Changement de compte en cours, et écran fermé pendant ce temps.
   private var isLeaving = false
   private var isClosed = false
@@ -190,6 +198,10 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     defer { busy = false }
     let before = unanswered
     unanswered = approve || before == true
+    if approve {
+      let writes = rights.values.contains(true)
+      grantsWriting = before != true || grantsWriting == writes ? writes : nil
+    }
     var body: [String: Any] = [
       "action": "decide", "attempt_id": info.attemptId, "decision": approve ? "approve" : "deny",
     ]
@@ -258,6 +270,15 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
     }
   }
 
+  /// Sous « Autoriser l’écriture » (#385).
+  static let writingNote = "Nécessaire pour que l’agent ajoute des plats."
+
+  /// Connexion confirmée sans aucun droit d'écriture ; `nil` sinon.
+  var readOnlyText: String? {
+    guard delivery == .delivered, grantsWriting == false else { return nil }
+    return "\(info?.clientName ?? "Votre agent") peut lire vos menus, sans les modifier."
+  }
+
   /// Nom du client dans une phrase.
   private var agentName: String { info?.clientName ?? "votre agent" }
 
@@ -313,6 +334,7 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
 
   /// Changement de compte sur place, une fois la demande rendue : elle se relira avec le nouveau compte.
   func reset() {
+    grantsWriting = nil
     phase = .loading
     info = nil
     confirmed = false
@@ -360,6 +382,7 @@ struct PairingView: View {
   let menus: MenusModel
   /// Sans action : le compte se change sur place, sans quitter l'écran qui a lancé la connexion.
   let switchAccount: (() -> Void)?
+  let showMenus: () -> Void
   let close: () -> Void
   @State private var model: PairingModel
   @State private var signIn: AccountLink?
@@ -367,9 +390,13 @@ struct PairingView: View {
   @State private var isSwitching = false
   @Environment(AccountSession.self) private var account: AccountSession?
 
-  init(secret: PairingSecret, menus: MenusModel, switchAccount: (() -> Void)?, close: @escaping () -> Void) {
+  init(
+    secret: PairingSecret, menus: MenusModel, switchAccount: (() -> Void)?, showMenus: @escaping () -> Void,
+    close: @escaping () -> Void
+  ) {
     self.menus = menus
     self.switchAccount = switchAccount
+    self.showMenus = showMenus
     self.close = close
     _model = State(
       initialValue: PairingModel(
@@ -391,7 +418,7 @@ struct PairingView: View {
       case .ready:
         ready
       case .approved:
-        result(model.approvedText)
+        approved
       case .denied:
         result("Connexion refusée.")
       case .failed(let text):
@@ -482,8 +509,11 @@ struct PairingView: View {
               get: { model.rights[calendar.id] != nil }, set: { model.rights[calendar.id] = $0 ? false : nil }))
           if model.rights[calendar.id] != nil, calendar.role == "owner" || calendar.role == "editor" {
             Toggle(
-              "Autoriser l’écriture",
-              isOn: Binding(get: { model.rights[calendar.id] == true }, set: { model.rights[calendar.id] = $0 }))
+              isOn: Binding(get: { model.rights[calendar.id] == true }, set: { model.rights[calendar.id] = $0 })
+            ) {
+              Text("Autoriser l’écriture")
+              Text(PairingModel.writingNote)
+            }
           }
         }
       } header: {
@@ -506,10 +536,42 @@ struct PairingView: View {
     }
   }
 
+  /// Connexion confirmée (#385) : la demande à faire et le chemin des menus, ou ce que la lecture seule permet.
+  @ViewBuilder private var approved: some View {
+    if let readOnly = model.readOnlyText {
+      Section {
+        Text(model.approvedText).accessibilityIdentifier("pairingResult")
+        Text(readOnly).foregroundStyle(.secondary).accessibilityIdentifier("pairingReadOnly")
+        closeButton
+      }
+    } else if model.delivery == .delivered, model.grantsWriting == true {
+      Section {
+        Text(model.approvedText).font(.headline).accessibilityIdentifier("pairingResult")
+        VStack(alignment: .leading, spacing: Space.s) {
+          Text("Demandez-lui maintenant :")
+          AgentRequestCopy(title: "Copier la demande", kind: .primary, identifier: "pairingCopyRequest")
+          Button(action: showMenus) {
+            Text("Voir mes menus").frame(maxWidth: .infinity)
+          }
+          .kitchenButton(.tonal)
+          .accessibilityIdentifier("pairingShowMenus")
+        }
+        .padding(.vertical, Space.xs)
+        closeButton
+      }
+    } else {
+      result(model.approvedText)
+    }
+  }
+
+  private var closeButton: some View {
+    Button("Fermer", action: close).accessibilityIdentifier("pairingClose")
+  }
+
   private func result(_ text: String) -> some View {
     Section {
       Text(text).accessibilityIdentifier("pairingResult")
-      Button("Fermer", action: close).accessibilityIdentifier("pairingClose")
+      closeButton
     }
   }
 }
@@ -519,15 +581,18 @@ struct PairingSheet: View {
   let secret: PairingSecret
   let menus: MenusModel
   let switchAccount: (() -> Void)?
+  let showMenus: () -> Void
   let close: () -> Void
 
   var body: some View {
     NavigationStack {
-      PairingView(secret: secret, menus: menus, switchAccount: switchAccount, close: close)
-        .id(secret)
-        // L'accent n'est qu'à 4,4:1 sur le verre de la barre, en sombre. Contraste non audité sur iOS 27 : l'audit y
-        // mesure la capsule de verre, pas le texte (`ParcoursesAccessibilityUITests`, exception 1 bis).
-        .toolbar { Button("Fermer", action: close).tint(.primary).accessibilityIdentifier("closePairing") }
+      PairingView(
+        secret: secret, menus: menus, switchAccount: switchAccount, showMenus: showMenus, close: close
+      )
+      .id(secret)
+      // L'accent n'est qu'à 4,4:1 sur le verre de la barre, en sombre. Contraste non audité sur iOS 27 : l'audit y
+      // mesure la capsule de verre, pas le texte (`ParcoursesAccessibilityUITests`, exception 1 bis).
+      .toolbar { Button("Fermer", action: close).tint(.primary).accessibilityIdentifier("closePairing") }
     }
   }
 }
