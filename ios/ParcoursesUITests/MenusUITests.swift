@@ -743,63 +743,81 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   }
 
   // EXPLORATION #391 (temporaire)
-  @MainActor private func explore(_ name: String, cold: Bool = false, dark: Bool = true, _ prepare: (XCUIApplication) -> Void) {
-    var settings = [
-      "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh",
-      "PARCOURSES_TEST_NOTIFIED_ENTRY": "77777777-7777-4777-8777-777777777777",
-    ]
-    if cold { settings["PARCOURSES_TEST_NOTIFIED_COLD"] = "1" }
-    let app = launch(reset: true, dark: dark, settings: settings)
-    if !cold {
-      XCTAssertTrue(tabButton("Aujourd'hui", in: app).waitForExistence(timeout: 15))
-      prepare(app)
-      XCUIDevice.shared.press(.home)
-      XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
-      Thread.sleep(forTimeInterval: 2)
-      app.activate()
-    }
+  @MainActor private func openTomorrow(_ app: XCUIApplication) {
+    let tomorrow = app.buttons["tonightTomorrow"]
+    _ = tomorrow.waitForExistence(timeout: 15)
+    reveal(tomorrow, in: app)
+    tomorrow.tap()
+    _ = app.buttons["menuDayPrevious"].waitForExistence(timeout: 10)
+  }
+
+  @MainActor private func explore(_ name: String, like: Bool = true, lock: Bool = false, _ prepare: (XCUIApplication) -> Void) {
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let app = launch(
+      reset: true, dark: true,
+      settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh", "X391_LOCAL": "22"])
+    let allow = springboard.alerts.buttons
+      .matching(NSPredicate(format: "label IN %@", ["Autoriser", "Allow"])).firstMatch
+    if allow.waitForExistence(timeout: 6) { allow.tap() }
+    XCTAssertTrue(tabButton("Aujourd'hui", in: app).waitForExistence(timeout: 15))
+    prepare(app)
+    XCUIDevice.shared.press(.home)
+    if lock { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
+    let banner = springboard.descendants(matching: .any)
+      .matching(NSPredicate(format: "label CONTAINS %@", "Rappel X391")).firstMatch
+    XCTAssertTrue(banner.waitForExistence(timeout: 40), name)
+    if lock { XCUIDevice.shared.press(.home) }
+    banner.tap()
     let recipe = app.navigationBars["Spaghetti bolognaise"]
     XCTAssertTrue(recipe.waitForExistence(timeout: 20), name)
+    if like {
+      recipe.buttons["recipe.favorite"].tap()
+      Thread.sleep(forTimeInterval: 2)
+    }
     recipe.buttons["Fermer"].tap()
     XCTAssertTrue(recipe.waitForNonExistence(timeout: 10), name)
     let header = app.descendants(matching: .any)["menuDayHeader"]
     let found = header.waitForExistence(timeout: 5)
     capture(app, "x391-\(name)")
-    print("X391 \(name) header=\(found) hittable=\(found && header.isHittable) next=\(app.buttons["menuDayNext"].exists && app.buttons["menuDayNext"].isHittable) day=\(app.descendants(matching: .any)["menuDay"].exists)")
+    let next = app.buttons["menuDayNext"]
+    print("X391 \(name) header=\(found) hittable=\(found && header.isHittable) next=\(next.exists && next.isHittable)")
     app.terminate()
   }
 
-  @MainActor func testX391Cold() { explore("cold", cold: true) { _ in } }
   @MainActor func testX391Today() { explore("today") { _ in } }
+  @MainActor func testX391TodayNoLike() { explore("todayNoLike", like: false) { _ in } }
+  @MainActor func testX391Lock() { explore("lock", lock: true) { _ in } }
   @MainActor func testX391Week() { explore("week") { openTab("Menus", in: $0) } }
-  @MainActor func testX391Lists() { explore("lists") { openTab("Listes", in: $0) } }
   @MainActor func testX391SameDay() {
     explore("sameDay") {
-      let tomorrow = $0.buttons["tonightTomorrow"]
-      _ = tomorrow.waitForExistence(timeout: 15)
-      reveal(tomorrow, in: $0)
-      tomorrow.tap()
-      _ = $0.buttons["menuDayPrevious"].waitForExistence(timeout: 10)
+      openTomorrow($0)
       $0.buttons["menuDayPrevious"].tap()
     }
   }
-  @MainActor func testX391OtherDay() {
-    explore("otherDay") {
-      let tomorrow = $0.buttons["tonightTomorrow"]
-      _ = tomorrow.waitForExistence(timeout: 15)
-      reveal(tomorrow, in: $0)
-      tomorrow.tap()
-      _ = $0.buttons["menuDayPrevious"].waitForExistence(timeout: 10)
-    }
-  }
+  @MainActor func testX391OtherDay() { explore("otherDay") { openTomorrow($0) } }
   @MainActor func testX391OtherDayThenToday() {
     explore("otherDayThenToday") {
-      let tomorrow = $0.buttons["tonightTomorrow"]
-      _ = tomorrow.waitForExistence(timeout: 15)
-      reveal(tomorrow, in: $0)
-      tomorrow.tap()
-      _ = $0.buttons["menuDayPrevious"].waitForExistence(timeout: 10)
+      openTomorrow($0)
       openTab("Aujourd'hui", in: $0)
+    }
+  }
+  @MainActor func testX391RecipeOpen() {
+    explore("recipeOpen") {
+      openTomorrow($0)
+      $0.buttons["menuDayPrevious"].tap()
+      let cook = $0.buttons["dayCook.77777777-7777-4777-8777-777777777777"]
+      reveal(cook, in: $0)
+      cook.tap()
+      _ = $0.navigationBars["Spaghetti bolognaise"].waitForExistence(timeout: 10)
+    }
+  }
+  @MainActor func testX391OtherRecipeOpen() {
+    explore("otherRecipeOpen") {
+      openTomorrow($0)
+      let cook = $0.buttons["dayCook.77777777-7777-4777-8777-777777777778"]
+      reveal(cook, in: $0)
+      cook.tap()
+      _ = $0.navigationBars["Gratin de courgettes"].waitForExistence(timeout: 10)
     }
   }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 /// Racine (#212) : cinq onglets, Aujourd'hui · Menus · Recettes · Listes · Compte, chacun avec sa propre pile.
 /// Le choix du magasin, le mode courses, la carte d'invitation et la connexion sont présentés ici, au-dessus
@@ -136,6 +137,23 @@ struct RootView: View {
           if ProcessInfo.processInfo.environment["PARCOURSES_TEST_NOTIFIED_COLD"] != nil {
             notifications.receiveUITestNotification()
           }
+        }
+        .task {
+          // EXPLORATION #391 (temporaire) : vraie notification locale.
+          guard let raw = ProcessInfo.processInfo.environment["X391_LOCAL"], let delay = Double(raw) else { return }
+          let center = UNUserNotificationCenter.current()
+          _ = try? await center.requestAuthorization(options: [.alert])
+          let content = UNMutableNotificationContent()
+          content.title = "Rappel X391"
+          content.userInfo =
+            RecipeDestination(
+              accountId: UITestSharingGateway.hadrien, entryId: UITestSharingGateway.menusEntryId, revision: 1,
+              source: "favorite_reminder"
+            ).userInfo
+          try? await center.add(
+            UNNotificationRequest(
+              identifier: "x391", content: content,
+              trigger: UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)))
         }
       #endif
       .alert(notifiedRecipeFailure.alertTitle, isPresented: unavailable(overShopping: false)) {
