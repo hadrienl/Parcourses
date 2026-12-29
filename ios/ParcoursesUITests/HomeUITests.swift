@@ -85,7 +85,8 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
 
     openTab("Aujourd'hui", in: app)
     let next = NSPredicate(format: "label CONTAINS %@", "Et aussi : Spaghetti bolognaise")
-    XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: next, evaluatedWith: dish)], timeout: 15), .completed)
+    let nextShown = XCTNSPredicateExpectation(predicate: next, object: dish)
+    XCTAssertEqual(XCTWaiter.wait(for: [nextShown], timeout: 15), .completed, dish.label)
 
     // Marque retirée depuis la vue du jour : le premier plat revient.
     let today = app.descendants(matching: .any).matching(
@@ -108,7 +109,8 @@ nonisolated final class HomeUITests: ParcoursesUITestCase {
     XCTAssertTrue(recipe.waitForNonExistence(timeout: 15))
     openTab("Aujourd'hui", in: app)
     let first = NSPredicate(format: "label CONTAINS %@", "Et aussi : Gratin de courgettes")
-    XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: first, evaluatedWith: dish)], timeout: 15), .completed)
+    let firstShown = XCTNSPredicateExpectation(predicate: first, object: dish)
+    XCTAssertEqual(XCTWaiter.wait(for: [firstShown], timeout: 15), .completed, dish.label)
   }
 
   /// #213 : sous la carte « Aujourd'hui », « Supprimer » au balayage d'une ligne de « Mes listes » supprime la liste tout de
