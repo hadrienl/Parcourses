@@ -139,21 +139,26 @@ struct RootView: View {
           }
         }
         .task {
-          // EXPLORATION #391 (temporaire) : vraie notification locale.
+          // EXPLORATION #391 (temporaire) : vraie notification locale, posée au premier passage en arrière-plan.
           guard let raw = ProcessInfo.processInfo.environment["X391_LOCAL"], let delay = Double(raw) else { return }
           let center = UNUserNotificationCenter.current()
           _ = try? await center.requestAuthorization(options: [.alert])
-          let content = UNMutableNotificationContent()
-          content.title = "Rappel X391"
-          content.userInfo =
-            RecipeDestination(
-              accountId: UITestSharingGateway.hadrien, entryId: UITestSharingGateway.menusEntryId, revision: 1,
-              source: "favorite_reminder"
-            ).userInfo
-          try? await center.add(
-            UNNotificationRequest(
-              identifier: "x391", content: content,
-              trigger: UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)))
+          for await _ in NotificationCenter.default.notifications(
+            named: UIApplication.didEnterBackgroundNotification
+          ).map({ _ in () }) {
+            let content = UNMutableNotificationContent()
+            content.title = "Rappel X391"
+            content.userInfo =
+              RecipeDestination(
+                accountId: UITestSharingGateway.hadrien, entryId: UITestSharingGateway.menusEntryId, revision: 1,
+                source: "favorite_reminder"
+              ).userInfo
+            try? await center.add(
+              UNNotificationRequest(
+                identifier: "x391", content: content,
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)))
+            return
+          }
         }
       #endif
       .alert(notifiedRecipeFailure.alertTitle, isPresented: unavailable(overShopping: false)) {

@@ -21,7 +21,11 @@ import UIKit
     }
   }
 
-  enum Start: String, CaseIterable { case cold, today, week, sameDay, otherDay, otherDayThenToday }
+  enum Start: String, CaseIterable { case cold, today, week, sameDay, otherDay, otherDayThenToday
+    /// Données relues pendant que la recette couvre la page ; routes changées fenêtre cachée ; route posée avant
+    /// que les menus soient lus.
+    case dataWhileCovered, hiddenWindow, routeBeforeData
+  }
 
   @Test(arguments: Start.allCases, [0, 1])
   func explore(start: Start, round: Int) async throws {
@@ -50,7 +54,12 @@ import UIKit
     func pause(_ ms: Int) async { try? await Task.sleep(for: .milliseconds(ms)) }
     await pause(800)
     switch start {
-    case .cold, .today: break
+    case .cold, .today, .dataWhileCovered: break
+    case .hiddenWindow: window.isHidden = true
+    case .routeBeforeData:
+      model.snapshot = MenuSnapshot(calendars: [], entries: [])
+      model.selected = nil
+      navigation.openDay(day)
     case .week: navigation.openWeek()
     case .sameDay: navigation.openDay(day)
     case .otherDay, .otherDayThenToday: navigation.openDay(MenuWeek.day(day, offset: 1))
@@ -60,8 +69,25 @@ import UIKit
       navigation.select(.today)
       await pause(500)
     }
+    if start == .routeBeforeData {
+      model.snapshot = MenuSnapshot(calendars: [calendar], entries: [entry])
+      model.selected = calendar.id
+    }
     if start != .cold { navigation.cook(entry) }
     await pause(1500)
+    if start == .hiddenWindow {
+      window.makeKeyAndVisible()
+      await pause(1000)
+    }
+    if start == .dataWhileCovered {
+      for index in 0..<4 {
+        let other = MenuEntry(
+          id: entry.id, calendarId: calendar.id, date: day, position: index, servings: 2, recipe: recipe, ready: true,
+          shoppingOutdated: false)
+        model.snapshot = MenuSnapshot(calendars: [calendar], entries: [other])
+        await pause(150)
+      }
+    }
     let opened = window.rootViewController?.presentedViewController != nil
     if round == 0 {
       navigation.menusRecipe = nil

@@ -751,11 +751,12 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     _ = app.buttons["menuDayPrevious"].waitForExistence(timeout: 10)
   }
 
-  @MainActor private func explore(_ name: String, like: Bool = true, lock: Bool = false, _ prepare: (XCUIApplication) -> Void) {
+  @MainActor private func explore(_ name: String, like: Bool = true, lock: Bool = false, slow: Bool = false,
+    leave: Double? = nil, leaveOpen: Bool = false, _ prepare: (XCUIApplication) -> Void) {
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    let app = launch(
-      reset: true, dark: true,
-      settings: ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh", "X391_LOCAL": "22"])
+    var settings = ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh", "X391_LOCAL": "3"]
+    if slow { settings["PARCOURSES_TEST_SLOW_MENUS"] = "reread" }
+    let app = launch(reset: true, dark: true, settings: settings)
     let allow = springboard.alerts.buttons
       .matching(NSPredicate(format: "label IN %@", ["Autoriser", "Allow"])).firstMatch
     if allow.waitForExistence(timeout: 6) { allow.tap() }
@@ -768,8 +769,21 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(banner.waitForExistence(timeout: 40), name)
     if lock { XCUIDevice.shared.press(.home) }
     banner.tap()
+    // Repasse en arrière-plan pendant l'ouverture : les routes changent alors que la scène n'est pas active.
+    if let leave {
+      Thread.sleep(forTimeInterval: leave)
+      XCUIDevice.shared.press(.home)
+      Thread.sleep(forTimeInterval: 6)
+      app.activate()
+    }
     let recipe = app.navigationBars["Spaghetti bolognaise"]
     XCTAssertTrue(recipe.waitForExistence(timeout: 20), name)
+    if leaveOpen {
+      XCUIDevice.shared.press(.home)
+      Thread.sleep(forTimeInterval: 6)
+      app.activate()
+      XCTAssertTrue(recipe.waitForExistence(timeout: 20), name)
+    }
     if like {
       recipe.buttons["recipe.favorite"].tap()
       Thread.sleep(forTimeInterval: 2)
@@ -787,6 +801,10 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   @MainActor func testX391Today() { explore("today") { _ in } }
   @MainActor func testX391TodayNoLike() { explore("todayNoLike", like: false) { _ in } }
   @MainActor func testX391Lock() { explore("lock", lock: true) { _ in } }
+  @MainActor func testX391Slow() { explore("slow", slow: true) { _ in } }
+  @MainActor func testX391LeaveDuringRead() { explore("leaveDuringRead", slow: true, leave: 1.5) { _ in } }
+  @MainActor func testX391LeaveDuringPush() { explore("leaveDuringPush", leave: 0.3) { _ in } }
+  @MainActor func testX391LeaveOpen() { explore("leaveOpen", leaveOpen: true) { _ in } }
   @MainActor func testX391Week() { explore("week") { openTab("Menus", in: $0) } }
   @MainActor func testX391SameDay() {
     explore("sameDay") {
