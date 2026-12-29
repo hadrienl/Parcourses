@@ -78,7 +78,7 @@ class ListsScreenTest {
         home: HomeUi = HomeUi(now = evening),
         role: ListsRole = ListsRole.Today,
         fontScale: Float = 1f,
-    ) = show(state, { home }, role, fontScale)
+    ): Unit = show(state, { home }, role, fontScale)
 
     /** [home] est relu à chaque changement d'état : l'accueil suit ses données. */
     private fun show(
@@ -129,17 +129,17 @@ class ListsScreenTest {
         vararg entries: MenuEntry,
         cooked: Set<String> = emptySet(),
     ) = HomeUi(
-            now = evening,
-            menus =
-                HomeMenusUi(
-                    entries = entries.toList(),
-                    calendarId = "cal",
-                    cooked = cooked,
-                    onCook = { this.cooked += it.id },
-                    onMenus = { menusOpened++ },
-                    onDay = { days += it },
-                ),
-        )
+        now = evening,
+        menus =
+            HomeMenusUi(
+                entries = entries.toList(),
+                calendarId = "cal",
+                cooked = cooked,
+                onCook = { this.cooked += it.id },
+                onMenus = { menusOpened++ },
+                onDay = { days += it },
+            ),
+    )
 
     private fun dish(
         id: String,

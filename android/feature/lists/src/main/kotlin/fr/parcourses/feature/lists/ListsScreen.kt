@@ -121,7 +121,7 @@ data class HomeMenusUi(
     val entries: List<MenuEntry>,
     val calendarId: String?,
     /** Plats cuisinés sur ce téléphone : la carte « Aujourd'hui » met en avant le suivant (#392). */
-    val cooked: Set<String> = emptySet(),
+    val cooked: Set<String>,
     val photosReady: Boolean = true,
     val onCook: (MenuEntry) -> Unit = {},
     val onMenus: () -> Unit = {},

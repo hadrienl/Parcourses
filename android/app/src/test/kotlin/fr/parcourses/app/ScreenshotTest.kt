@@ -268,6 +268,7 @@ class ScreenshotTest {
                             dish("4", "2026-12-12", "Curry de pois chiches", listOf("Lait de coco")),
                         ),
                     calendarId = "cal",
+                    cooked = emptySet(),
                 ),
         )
 
@@ -327,6 +328,7 @@ class ScreenshotTest {
                             ),
                         ),
                     calendarId = "cal",
+                    cooked = emptySet(),
                 ),
         )
 
