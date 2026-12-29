@@ -131,6 +131,12 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
           notifications.receiveUITestNotification()
         }
+        .task {
+          // Tests UI (#391) : app ouverte par l'appui sur le rappel, depuis l'état arrêté.
+          if ProcessInfo.processInfo.environment["PARCOURSES_TEST_NOTIFIED_COLD"] != nil {
+            notifications.receiveUITestNotification()
+          }
+        }
       #endif
       .alert(notifiedRecipeFailure.alertTitle, isPresented: unavailable(overShopping: false)) {
         Button("OK", role: .cancel) {}
