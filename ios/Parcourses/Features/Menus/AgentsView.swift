@@ -30,7 +30,7 @@ struct AgentsView: View {
         signIn
       }
       if model.endpoint != nil {
-        Section("Connecter un agent") {
+        Section {
           ForEach(AgentClient.allCases) { client in
             NavigationLink(value: AccountRoute.agentSteps(client)) {
               VStack(alignment: .leading, spacing: 2) {
@@ -42,6 +42,13 @@ struct AgentsView: View {
             }
             .accessibilityIdentifier(client.testTag)
           }
+        } header: {
+          Text("Connecter un agent")
+        } footer: {
+          Text(AgentsTexts.guides)
+            .foregroundStyle(Kitchen.inkMuted)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("agentsGuidesNote")
         }.kitchenRow()
       }
       Section {
@@ -196,6 +203,7 @@ nonisolated enum AgentsTexts {
   /// À quoi sert « Approuver une connexion » (#333).
   static let approveNote =
     "Vous connectez un agent sur un autre appareil ? Saisissez ici le code affiché sur sa page de connexion."
+  static let guides = "Claude, Grok et ChatGPT ont chacun leur pas à pas."
   static let needsAccount = "Connectez-vous avec votre compte e-mail pour autoriser un agent."
   static let unreadable = "Impossible de lire les agents connectés. Vérifiez la connexion."
 }
@@ -209,18 +217,23 @@ struct AgentConnectDetail: View {
   /// Confirmation affichée sous le bouton de copie (et annoncée à VoiceOver).
   @State private var copied: String?
 
+  private var guide: AgentGuide { AgentGuide.guide(for: client) }
+
   var body: some View {
     List {
       Group {
+        if let video = guide.video { Section { AgentVideoRow(client: client, video: video) } }
         switch client {
         case .claude: claude
         case .grok: grok
         case .chatgpt: chatGPT
         case .other: other
         }
+        if !guide.steps.isEmpty { AgentSteps(steps: guide.steps) }
       }
       .listRowBackground(Kitchen.card)
     }
+    .accessibilityIdentifier("agentsGuideContent")
     .ticketBackground()
     .navigationTitle(client.title)
     .navigationBarTitleDisplayMode(.inline)
@@ -228,9 +241,7 @@ struct AgentConnectDetail: View {
 
   @ViewBuilder private var claude: some View {
     Section {
-      Text(
-        "Ouvre claude.ai avec Parcourses déjà rempli. Confirmez « Ajouter », puis « Connecter » et choisissez vos calendriers."
-      )
+      Text(guide.intro)
     }
     if let url = AgentConnection.claudeURL(endpoint: endpoint) {
       Section {
@@ -238,21 +249,21 @@ struct AgentConnectDetail: View {
           .sheet(isPresented: $showsClaudeBrowser) {
             AgentBrowserSheet(url: AgentBrowserSheet.address(url), menus: model)
           }
-        ShareLink("Envoyer le lien vers mon ordinateur", item: url)
+        ShareLink(item: url) { shareLabel("Envoyer le lien vers mon ordinateur") }
         tokenLink("Utiliser un jeton à la place")
       } footer: {
         Text(
-          "Claude Team ou Enterprise : demandez à un propriétaire de l’organisation d’ajouter le connecteur, puis connectez-vous."
+          "Claude Team ou Enterprise : demandez à un propriétaire de l’organisation d’ajouter le connecteur, puis connectez-vous.\n\nClaude gratuit : un seul connecteur personnalisé à la fois."
         )
+        .foregroundStyle(Kitchen.inkMuted)
+        .fixedSize(horizontal: false, vertical: true)
       }
     }
   }
 
   @ViewBuilder private var grok: some View {
     Section {
-      Text(
-        "Sur grok.com/connectors : « New Connector », puis « Custom ». Collez l’adresse ci-dessous, puis connectez-vous à Parcourses et choisissez vos calendriers."
-      )
+      Text(guide.intro)
     }
     address
     Section {
@@ -263,9 +274,7 @@ struct AgentConnectDetail: View {
 
   @ViewBuilder private var chatGPT: some View {
     Section {
-      Text(
-        "Sur chatgpt.com, avec ChatGPT Business, Enterprise ou Edu : Plugins, « + », puis « Add custom MCP server ». Collez l’adresse ci-dessous et choisissez l’authentification OAuth."
-      )
+      Text(guide.intro)
     }
     address
     Section {
@@ -277,7 +286,7 @@ struct AgentConnectDetail: View {
 
   @ViewBuilder private var other: some View {
     Section {
-      Text("Ajoutez cette adresse comme serveur MCP distant, avec une connexion OAuth.")
+      Text(guide.intro)
     }
     address
     Section { tokenLink("Créer un jeton") }
@@ -292,8 +301,13 @@ struct AgentConnectDetail: View {
     Section("Adresse MCP") {
       Text(endpoint).font(.callout.monospaced()).textSelection(.enabled).accessibilityIdentifier("menusAgentsEndpoint")
       copyButton("Copier l’adresse", endpoint, done: "Adresse copiée", id: "agentsEndpointCopy")
-      ShareLink("Partager l’adresse", item: endpoint)
+      ShareLink(item: endpoint) { shareLabel("Partager l’adresse") }
     }
+  }
+
+  /// Libellé d'un bouton de partage, entier à toutes les tailles de texte.
+  private func shareLabel(_ title: String) -> some View {
+    Label(title, systemImage: "square.and.arrow.up").fixedSize(horizontal: false, vertical: true)
   }
 
   /// Copie dans le presse-papiers universel, pour coller sur l'ordinateur : ni lien ni adresse ne portent de secret.
@@ -316,6 +330,7 @@ struct AgentBrowserSheet: View {
   let url: URL
   let menus: MenusModel
   @Environment(PairingCenter.self) private var pairing: PairingCenter?
+  @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     AgentBrowser(url: url).ignoresSafeArea()
@@ -323,8 +338,16 @@ struct AgentBrowserSheet: View {
       .onDisappear { pairing?.browserClosed() }
       .sheet(isPresented: isPairing) {
         if let pairing, let secret = pairing.secret {
-          PairingSheet(secret: secret, menus: menus, switchAccount: nil, close: { pairing.clear() })
-            .onAppear { pairing.shownOverBrowser() }
+          PairingSheet(
+            secret: secret, menus: menus, switchAccount: nil,
+            showMenus: {
+              // Le navigateur se ferme avec l'approbation, puis la racine montre les menus.
+              pairing.clear()
+              dismiss()
+              pairing.showMenus()
+            }, close: { pairing.clear() }
+          )
+          .onAppear { pairing.shownOverBrowser() }
         }
       }
   }

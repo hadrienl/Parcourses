@@ -151,6 +151,16 @@ targets:
       - path: ../shared/test-vectors/agent-connection
         type: folder
         buildPhase: resources
+      # Carte « agent » des Menus vides et pas à pas (#385), lus tous par MenusAgentCardTests.
+      - path: ../shared/test-vectors/menus-agent-card
+        type: folder
+        buildPhase: resources
+      - path: ../shared/test-vectors/agent-guide
+        type: folder
+        buildPhase: resources
+      # Vidéo d'aide lue par AgentVideoPlaybackTests, sans réseau (#385).
+      - path: ../docs/design/385/claude.mp4
+        buildPhase: resources
       # Vecteurs des recettes d'un article depuis la liste (#181), lus tous par ListRecipesTests.
       - path: ../shared/test-vectors/list-recipes
         type: folder
@@ -183,7 +193,11 @@ targets:
   ParcoursesUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [ParcoursesUITests]
+    sources:
+      - ParcoursesUITests
+      # Vidéo d'aide lue par les tests, sans réseau (#385).
+      - path: ../docs/design/385/claude.mp4
+        buildPhase: resources
     dependencies:
       - target: Parcourses
     settings:
