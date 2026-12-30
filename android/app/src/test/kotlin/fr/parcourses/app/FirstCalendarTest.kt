@@ -8,6 +8,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
@@ -509,7 +511,8 @@ class FirstCalendarTest {
         }
         server.offlineActions.clear()
         server.snapshotCalendars = listOf(Triple("new", DEFAULT_CALENDAR_NAME, null))
-        rule.onNodeWithTag(TAG_AGENTS_CALENDARS_RETRY).performScrollTo().performClick()
+        // Action directe : le défilement du test laisse le bouton sous la barre du haut, qui recevrait l'appui.
+        rule.onNodeWithTag(TAG_AGENTS_CALENDARS_RETRY).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitUntil(5_000) { rule.onAllNodesWithText(WRITE).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(DEFAULT_CALENDAR_NAME).assertIsOn()
         rule.onNodeWithText(WRITE).performScrollTo().assertIsOff()
