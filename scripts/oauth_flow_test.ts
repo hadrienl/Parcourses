@@ -233,6 +233,10 @@ async function runPage(
     grants?: { client_id: string }[];
     rpcPlan?: Record<string, (number | "offline")[]>;
     calendars?: { id: string; name: string; role?: string }[];
+    // Création du premier calendrier (#398), essai par essai. « lost » : créé, mais la réponse n'arrive pas.
+    createPlan?: ("ok" | "lost" | "offline" | "malformed" | number)[];
+    // Calendriers ajoutés ou retirés par ailleurs, juste avant la n-ième lecture de la liste.
+    beforeList?: Record<number, (calendars: { id: string; name: string; role?: string }[]) => void>;
   },
   check: (page: {
     els: Record<string, El>;
@@ -243,8 +247,12 @@ async function runPage(
     store: MemoryStorage;
     tick: (ms: number) => void;
     focused: string[];
+    calendars: { id: string; name: string; role?: string }[];
   }) => Promise<void> | void,
 ) {
+  // Calendriers du compte simulé, et demandes de création déjà traitées (comme menus.requests).
+  const calendars = [...options.calendars ?? []];
+  const created = new Map<string, { name: string; id: string }>();
   const els: Record<string, El> = {};
   const focused: string[] = [];
   const el = (id: string): El => {
@@ -433,10 +441,34 @@ async function runPage(
         return Promise.reject(new TypeError("Failed to fetch"));
       }
       status = planned ?? options.rpcStatus?.[call.p_action] ?? 200;
+      if (call.p_action === "calendars_list") options.beforeList?.[no]?.(calendars);
+      if (call.p_action === "calendar_create") {
+        const plan = options.createPlan ?? ["ok"];
+        const outcome = plan[Math.min(no, plan.length - 1)];
+        const { name, request_id } = call.p_args;
+        if (outcome === "offline") return Promise.reject(new TypeError("Failed to fetch"));
+        if (typeof outcome === "number") {
+          return Promise.resolve(new Response("{}", { status: outcome }));
+        }
+        const before = created.get(request_id);
+        if (before && before.name !== name) {
+          return Promise.resolve(Response.json({ message: "idempotency_conflict" }, { status: 400 }));
+        }
+        if (before && !calendars.some((c) => c.id === before.id)) {
+          return Promise.resolve(Response.json({ code: "42501" }, { status: 403 }));
+        }
+        const id = before?.id ?? "neuf-" + (created.size + 1);
+        if (!before) {
+          created.set(request_id, { name, id });
+          calendars.push({ id, name, role: "owner" });
+        }
+        if (outcome === "lost") return Promise.reject(new TypeError("Failed to fetch"));
+        return Promise.resolve(Response.json(outcome === "malformed" ? {} : { calendar_id: id }));
+      }
       body = status !== 200
         ? { message: "JWT expired" }
         : call.p_action === "calendars_list"
-        ? options.calendarsBody ?? { calendars: options.calendars ?? [] }
+        ? options.calendarsBody ?? { calendars }
         : call.p_action === "agent_grants"
         ? { grants: options.grants ?? [{ client_id: "c1" }] }
         : {};
@@ -457,6 +489,7 @@ async function runPage(
       assigned,
       store,
       focused,
+      calendars,
       tick: (ms) => {
         now += ms;
         intervals.at(-1)?.();
@@ -1737,7 +1770,7 @@ Deno.test("Reconnexion : au moins un calendrier, sans appel à Auth", async () =
   );
 });
 
-Deno.test("Reconnexion : plus aucun droit utilisable, « Garder » masqué ; aucun calendrier, message habituel", async () => {
+Deno.test("Reconnexion : plus aucun droit utilisable, « Garder » masqué ; aucun calendrier, premier à nommer", async () => {
   const lost = known([{ calendar_id: "parti", writable: true }]);
   await runPage({ calendars: CALENDARS, review: [lost] }, ({ els }) => {
     assertEquals(els.keep.hidden, true);
@@ -1755,7 +1788,9 @@ Deno.test("Reconnexion : plus aucun droit utilisable, « Garder » masqué ; auc
     },
   );
   await runPage({ calendars: [], review: [lost] }, ({ els }) => {
-    assert(els.status.textContent.startsWith("Créez d’abord un calendrier"));
+    assertEquals(els.status.textContent, "Donnez un nom à votre premier calendrier.");
+    assertEquals(els.keep.hidden, true);
+    assertEquals(els.approve.textContent, "Enregistrer ces accès");
   });
 });
 
@@ -1968,4 +2003,287 @@ Deno.test("Reconnexion : changement de compte, la demande n’est pas encore li�
       assertEquals([els.keep.hidden, els.deny.hidden], [true, false]);
     },
   );
+});
+
+// #398 : compte sans calendrier, le premier se crée sur place. Mêmes règles que FirstCalendar dans l'app.
+const field = (els: Record<string, El>, id: string) =>
+  descendants((els.calendars ?? {}) as { children?: Node[] }).find((n) => n.id === id);
+const fire = (n: Node, type: string) => (n.listeners as Record<string, () => void>)[type]();
+const typeName = (els: Record<string, El>, value: string) => {
+  const name = field(els, "first-name")!;
+  name.value = value;
+  fire(name, "input");
+};
+const uncheckWriting = (els: Record<string, El>) => {
+  const write = field(els, "first-write")!;
+  write.checked = false;
+  fire(write, "change");
+};
+const press = async (els: Record<string, El>, id = "approve") => {
+  els[id].listeners.click();
+  await settle();
+};
+type Rpc = { p_action: string; p_args: Record<string, unknown> };
+const creations = (rpcs: Rpc[]) => rpcs.filter((r) => r.p_action === "calendar_create").map((r) => r.p_args);
+const granted = (rpcs: Rpc[]) => rpcs.filter((r) => r.p_action === "agent_grant").map((r) => r.p_args.calendars);
+const AGENT = "https://claude.ai/api/mcp/auth_callback?code=x";
+const FAILURE = "Le calendrier n’a pas pu être créé. Vérifiez la connexion, puis réessayez.";
+const UNSURE = "Le calendrier a peut-être été créé. Relisez vos calendriers avant de recommencer.";
+const CHANGED = "Vos calendriers ont changé. Vérifiez ceux que vous partagez, puis réessayez.";
+
+Deno.test("Premier calendrier : nommé, créé, partagé en écriture, puis accord", async () => {
+  await runPage({}, async ({ els, rpcs, calls, assigned, calendars }) => {
+    assertEquals(els.status.textContent, "Donnez un nom à votre premier calendrier.");
+    assertEquals(field(els, "first-name")!.value, "Menus du foyer");
+    assertEquals(field(els, "first-write")!.checked, true);
+    assertEquals(field(els, "first-name-problem")!.hidden, true);
+    assertEquals([els.approve.textContent, els.approve.disabled], ["Autoriser", false]);
+    assertEquals(creations(rpcs), [], "rien de créé sans un geste");
+    typeName(els, "  Menus <b>d’été</b> ");
+    els.approve.listeners.click();
+    assertEquals(field(els, "first-name")!.disabled, true, "nom figé pendant la création");
+    await press(els);
+    assertEquals(creations(rpcs).map((c) => c.name), ["Menus <b>d’été</b>"]);
+    assertEquals(granted(rpcs), [[{ id: "neuf-1", writable: true }]]);
+    assertEquals(rpcs.map((r) => r.p_action), ["calendars_list", "calendar_create", "agent_grant"]);
+    assertEquals(consentCalls(calls).length, 1);
+    assertEquals(assigned, [AGENT]);
+    assertEquals(calendars.length, 1);
+  });
+  assert(!/innerHTML|insertAdjacentHTML/.test(await Deno.readTextFile("site/oauth/oauth.js")));
+});
+
+Deno.test("Premier calendrier : nom vide ou trop long, « Autoriser » inactif et raison sous le champ", async () => {
+  await runPage({}, async ({ els, rpcs }) => {
+    const problem = field(els, "first-name-problem")!;
+    const name = field(els, "first-name")!;
+    const invalid = () => (name.attributes as Record<string, string>)["aria-invalid"];
+    assertEquals((problem.attributes as Record<string, string>).role, "alert");
+    for (
+      const [value, text] of [
+        ["", "Donnez un nom au calendrier pour continuer."],
+        [" \n ", "Donnez un nom au calendrier pour continuer."],
+        ["a".repeat(101), "Ce nom est trop long : 100 caractères au plus."],
+        ["🍲".repeat(101), "Ce nom est trop long : 100 caractères au plus."],
+      ]
+    ) {
+      typeName(els, value);
+      assertEquals([problem.textContent, problem.hidden, invalid()], [text, false, "true"]);
+      assertEquals([els.approve.disabled, els.deny.disabled], [true, false]);
+      await press(els);
+    }
+    assertEquals(creations(rpcs), []);
+    // Points de code, comme char_length : 100 émojis passent, espaces autour non comptés.
+    typeName(els, " " + "🍲".repeat(100) + " ");
+    assertEquals([problem.hidden, invalid(), els.approve.disabled], [true, "false", false]);
+    await press(els);
+    assertEquals(creations(rpcs).map((c) => c.name), ["🍲".repeat(100)]);
+  });
+});
+
+Deno.test("Premier calendrier : création en échec, saisie et droit décoché gardés, même demande renvoyée", async () => {
+  for (const failure of ["offline", 503, 429] as const) {
+    await runPage({ createPlan: [failure, "ok"] }, async ({ els, rpcs, assigned, calendars }) => {
+      typeName(els, "Vacances");
+      uncheckWriting(els);
+      await press(els);
+      assertEquals([els["consent-error"].textContent, els["consent-error"].hidden], [FAILURE, false]);
+      assertEquals([field(els, "first-name")!.value, field(els, "first-write")!.checked], ["Vacances", false]);
+      assertEquals([els.approve.disabled, field(els, "first-name")!.disabled ?? false], [false, false]);
+      assertEquals([granted(rpcs), assigned], [[], []]);
+      await press(els);
+      const [one, two] = creations(rpcs);
+      assertEquals(one, two, "même numéro de demande");
+      assertEquals(granted(rpcs), [[{ id: "neuf-1", writable: false }]]);
+      assertEquals([assigned, calendars.length], [[AGENT], 1]);
+    });
+  }
+});
+
+Deno.test("Premier calendrier : réponse perdue ou illisible, calendrier retrouvé sans doublon", async () => {
+  for (const outcome of ["lost", "malformed"] as const) {
+    for (const writable of [true, false]) {
+      await runPage({ createPlan: [outcome] }, async ({ els, rpcs, assigned, calendars }) => {
+        if (!writable) uncheckWriting(els);
+        await press(els);
+        assertEquals(creations(rpcs).length, 1);
+        assertEquals(granted(rpcs), [[{ id: "neuf-1", writable }]]);
+        assertEquals([assigned, calendars.length], [[AGENT], 1]);
+      });
+    }
+  }
+});
+
+Deno.test("Premier calendrier : réponse perdue puis liste illisible, « Réessayer » relit avant tout", async () => {
+  for (const second of ["offline", 503, 400] as const) {
+    await runPage(
+      { createPlan: ["lost"], rpcPlan: { calendars_list: [200, second, 200] } },
+      async ({ els, rpcs, assigned, calendars, focused }) => {
+        uncheckWriting(els);
+        await press(els);
+        assertEquals([els.retry.hidden, els.consent.hidden], [false, true]);
+        assertEquals(els["retry-text"].textContent, UNSURE);
+        assertEquals(focused.at(-1), "retry-button");
+        await press(els, "retry-button");
+        // Retrouvé : coché avec le droit choisi, partagé seulement au prochain appui.
+        assertEquals(checkedIds(els), ["neuf-1"]);
+        assertEquals((rows(els)[0].querySelector("select") as Node).value, "read");
+        assertEquals([granted(rpcs), assigned], [[], []]);
+        await press(els);
+        assertEquals([creations(rpcs).length, calendars.length], [1, 1]);
+        assertEquals(granted(rpcs), [[{ id: "neuf-1", writable: false }]]);
+        assertEquals(assigned, [AGENT]);
+      },
+    );
+  }
+});
+
+Deno.test("Premier calendrier : première demande arrivée en retard, un autre nom ne fait pas de doublon", async () => {
+  await runPage({
+    createPlan: ["lost", "ok"],
+    // La liste relue ne montre pas encore le calendrier ; la suivante, si.
+    beforeList: { 1: (c) => late.push(...c.splice(0)), 2: (c) => void c.push(...late.splice(0)) },
+  }, async ({ els, rpcs, assigned, calendars }) => {
+    await press(els);
+    assertEquals(els["consent-error"].textContent, FAILURE);
+    typeName(els, "Autre nom");
+    await press(els);
+    assertEquals(els["consent-error"].textContent, CHANGED);
+    assertEquals([calendars.length, granted(rpcs), assigned], [1, [], []]);
+    assertEquals((rows(els)[0].querySelector("select") as Node).value, "read");
+  });
+});
+const late: { id: string; name: string; role?: string }[] = [];
+
+Deno.test("Premier calendrier : un autre calendrier apparu entre-temps n’est jamais partagé d’office", async () => {
+  await runPage({
+    createPlan: [503],
+    beforeList: { 1: (c) => void c.push({ id: "invite", name: "Menus du foyer", role: "editor" }) },
+  }, async ({ els, rpcs, assigned }) => {
+    await press(els);
+    assertEquals(els["consent-error"].textContent, CHANGED);
+    assertEquals([granted(rpcs), assigned], [[], []]);
+    assertEquals(els.approve.textContent, "", "libellé habituel de la page");
+    await press(els);
+    assertEquals(granted(rpcs), [[{ id: "invite", writable: false }]]);
+    assertEquals(creations(rpcs).length, 1);
+  });
+});
+
+Deno.test("Premier calendrier : partage ou accord en échec, le nouvel essai ne recrée rien", async () => {
+  for (const failure of ["offline", 503, 403] as const) {
+    await runPage({ rpcPlan: { agent_grant: [failure, 200] } }, async ({ els, rpcs, assigned, calendars }) => {
+      uncheckWriting(els);
+      await press(els);
+      assertEquals(els["consent-error"].hidden, false);
+      assertEquals([checkedIds(els), assigned], [["neuf-1"], []]);
+      await press(els);
+      assertEquals([creations(rpcs).length, calendars.length], [1, 1]);
+      assertEquals(granted(rpcs), Array(2).fill([{ id: "neuf-1", writable: false }]));
+      assertEquals(assigned, [AGENT]);
+    });
+  }
+  const options: { consentStatus?: number } = { consentStatus: 503 };
+  await runPage(options, async ({ els, rpcs, assigned }) => {
+    await press(els);
+    assertEquals([els["consent-error"].hidden, assigned], [false, []]);
+    options.consentStatus = 200;
+    await press(els);
+    assertEquals(creations(rpcs).length, 1);
+    assertEquals(granted(rpcs), Array(2).fill([{ id: "neuf-1", writable: true }]));
+    assertEquals(assigned, [AGENT]);
+  });
+});
+
+Deno.test("Premier calendrier : créé puis supprimé ailleurs, un nouvel essai le recrée", async () => {
+  await runPage({
+    createPlan: ["lost", "ok"],
+    beforeList: { 1: (c) => void c.splice(0) },
+  }, async ({ els, rpcs, assigned }) => {
+    await press(els);
+    await press(els);
+    assertEquals([els["consent-error"].textContent, els.login.hidden], [FAILURE, true], "session gardée");
+    await press(els);
+    const ids = creations(rpcs).map((c) => c.request_id);
+    assertEquals([ids[0] === ids[1], ids[1] === ids[2]], [true, false]);
+    assertEquals(assigned, [AGENT]);
+  });
+});
+
+Deno.test("Premier calendrier : liste illisible, pas de champ ; refus, rien de créé", async () => {
+  await runPage({ rpcPlan: { calendars_list: [503, 200] } }, async ({ els, rpcs }) => {
+    assertEquals([els.retry.hidden, els.consent.hidden], [false, true]);
+    assertEquals(field(els, "first-name"), undefined);
+    await press(els, "retry-button");
+    assertEquals(field(els, "first-name")!.value, "Menus du foyer");
+    await press(els, "deny");
+    assertEquals([creations(rpcs), granted(rpcs)], [[], []]);
+  });
+});
+
+Deno.test("Premier calendrier : session perdue pendant la création, retour à l’identification", async () => {
+  await runPage({ createPlan: [401] }, async ({ els, rpcs, assigned }) => {
+    await press(els);
+    assertEquals([els.login.hidden, els.consent.hidden], [false, true]);
+    assertEquals([granted(rpcs), assigned], [[], []]);
+  });
+});
+
+Deno.test("Premier calendrier : autre compte, rien de la saisie de l’ancien", async () => {
+  await runPage(
+    { verifyBody: { access_token: "j", refresh_token: "r", user: { email: "autre@example.invalid" } } },
+    async ({ els, el }) => {
+      typeName(els, "Nom privé");
+      uncheckWriting(els);
+      await press(els, "logout");
+      el("email").value = "autre@example.invalid";
+      await press(els, "send");
+      await press(els, "check");
+      assertEquals([field(els, "first-name")!.value, field(els, "first-write")!.checked], ["Menus du foyer", true]);
+    },
+  );
+});
+
+Deno.test("Premier calendrier : délai de l’agent dépassé, rien de créé", async () => {
+  await runPage({}, async ({ els, rpcs, tick }) => {
+    tick(300000);
+    typeName(els, "Vacances");
+    assertEquals(els.approve.disabled, true);
+    await press(els);
+    assertEquals(creations(rpcs), []);
+  });
+});
+
+Deno.test("Premier calendrier : agent déjà autorisé, créé puis droits écrits et départ", async () => {
+  await runPage({ review: [known([])], detailsBody: BACK }, async ({ els, rpcs, calls, assigned }) => {
+    await press(els);
+    assertEquals(creations(rpcs).length, 1);
+    assertEquals(granted(rpcs), [[{ id: "neuf-1", writable: true }]]);
+    assertEquals([readsOfAuth(calls), assigned], [1, [RETURN]]);
+  });
+  // Demande expirée après la création : la page ne dit pas qu'elle n'a rien modifié.
+  await runPage({ review: [known([])], authorizationStatus: 404 }, async ({ els, rpcs }) => {
+    await press(els);
+    assertEquals(granted(rpcs), []);
+    assertEquals(
+      els["refused-text"].textContent,
+      "Votre calendrier a été créé, mais les accès de votre agent n’ont pas changé. Relancez la connexion depuis votre agent.",
+    );
+  });
+  // Accord révoqué pendant l'affichage : écran d'une première connexion, droit choisi gardé.
+  await runPage({ review: [known([])] }, async ({ els, rpcs }) => {
+    await press(els);
+    assertEquals([checkedIds(els), granted(rpcs)], [["neuf-1"], []]);
+    assertEquals((rows(els)[0].querySelector("select") as Node).value, "write");
+  });
+});
+
+Deno.test("Compte avec calendriers : ni champ ni création", async () => {
+  await runPage({ calendars: CALENDARS.slice(0, 1) }, async ({ els, rpcs }) => {
+    assertEquals(field(els, "first-name"), undefined);
+    assertEquals((rows(els)[0].querySelector("select") as Node).value, "read");
+    await press(els);
+    assertEquals(creations(rpcs), []);
+    assertEquals(granted(rpcs), [[{ id: "cal-famille", writable: false }]]);
+  });
 });

@@ -73,7 +73,7 @@ body.oauth { display: flex; flex-direction: column; min-height: 100vh; min-heigh
 .form { margin-top: 1.5rem; }
 .form + .form { margin-top: 1.75rem; padding-top: 1.5rem; border-top: 1px dotted var(--muted); }
 .oauth label { display: block; font-weight: 600; margin-bottom: 0.375rem; }
-.oauth input[type="email"], #code {
+.oauth input[type="email"], #code, #first-name {
   display: block; width: 100%; min-height: 3rem; padding: 0.625rem 1rem;
   font: inherit; font-size: 1.0625rem; color: var(--ink); background: var(--paper);
   border: 1.5px solid var(--muted); border-radius: 0.75rem;
@@ -165,6 +165,11 @@ body.oauth { display: flex; flex-direction: column; min-height: 100vh; min-heigh
   background-position: right 1.125rem center, right 0.75rem center;
   background-size: 0.375rem 0.375rem; background-repeat: no-repeat;
 }
+
+/* Premier calendrier (#398) : le nom, puis la case d'écriture. */
+.first-calendar { padding: 0.25rem 0 0.75rem; }
+#first-name:disabled { opacity: 0.6; }
+#first-name::placeholder { color: var(--muted); opacity: 1; }
 
 .calendar .right { flex: 1 1 100%; margin: 0 0 0 2.25rem; font-size: 0.9375rem; color: var(--muted); }
 
