@@ -48,6 +48,9 @@ enum AccountRoute: Hashable {
   var generatedListConfirmation: UUID?
   /// Pile de l'onglet Menus : vues jour poussées sur la semaine.
   var menus: [MenuDayRoute] = []
+  /// Change à chaque `openDay` : la vue jour est neuve, même si sa route est déjà celle du jour demandé (#391). Jour
+  /// précédent et suivant ne changent pas la route. Même rôle que `slot` de `Route.MenuDay` sur Android.
+  private(set) var menusDayOpening = 0
   /// Pile de l'onglet Compte (#336).
   var account: [AccountRoute] = []
   /// Lundi de la semaine affichée par l'onglet Menus.
@@ -120,6 +123,7 @@ enum AccountRoute: Hashable {
     menusRecipe = nil
     menusWeek = MenuWeek.start(of: MenuWeek.date(day) ?? .now)
     menus = [MenuDayRoute(day: day)]
+    menusDayOpening += 1
   }
 
   /// « Cuisiner » depuis l'accueil : le jour du plat dans Menus, puis sa recette par-dessus. Fermer la recette ramène

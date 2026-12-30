@@ -1,5 +1,4 @@
 import SwiftUI
-import UserNotifications
 
 /// Racine (#212) : cinq onglets, Aujourd'hui · Menus · Recettes · Listes · Compte, chacun avec sa propre pile.
 /// Le choix du magasin, le mode courses, la carte d'invitation et la connexion sont présentés ici, au-dessus
@@ -131,34 +130,6 @@ struct RootView: View {
       #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
           notifications.receiveUITestNotification()
-        }
-        .task {
-          // Tests UI (#391) : app ouverte par l'appui sur le rappel, depuis l'état arrêté.
-          if ProcessInfo.processInfo.environment["PARCOURSES_TEST_NOTIFIED_COLD"] != nil {
-            notifications.receiveUITestNotification()
-          }
-        }
-        .task {
-          // EXPLORATION #391 (temporaire) : vraie notification locale, posée au premier passage en arrière-plan.
-          guard let raw = ProcessInfo.processInfo.environment["X391_LOCAL"], let delay = Double(raw) else { return }
-          let center = UNUserNotificationCenter.current()
-          _ = try? await center.requestAuthorization(options: [.alert])
-          for await _ in NotificationCenter.default.notifications(
-            named: UIApplication.didEnterBackgroundNotification
-          ).map({ _ in () }) {
-            let content = UNMutableNotificationContent()
-            content.title = "Rappel X391"
-            content.userInfo =
-              RecipeDestination(
-                accountId: UITestSharingGateway.hadrien, entryId: UITestSharingGateway.menusEntryId, revision: 1,
-                source: "favorite_reminder"
-              ).userInfo
-            try? await center.add(
-              UNNotificationRequest(
-                identifier: "x391", content: content,
-                trigger: UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)))
-            return
-          }
         }
       #endif
       .alert(notifiedRecipeFailure.alertTitle, isPresented: unavailable(overShopping: false)) {
