@@ -144,10 +144,14 @@ class ModalsScreenshotTest {
         runBlocking { state.claim() }
         state.first.name = calendarName
         state.confirmed = true
+        // Horloge figée, comme pour « Nouvelle liste » : la boîte a un champ de texte.
+        rule.mainClock.autoAdvance = false
         rule.setContent {
             ParcoursesTheme(darkTheme = dark) { PairingDialog(state, null, PairingActions({}, {}, {})) }
         }
+        rule.mainClock.advanceTimeBy(SETTLE_MS)
         rule.onNodeWithTag("pairingConfirm").performScrollTo()
+        rule.mainClock.advanceTimeBy(SETTLE_MS)
         captureScreenRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
     }
 
@@ -159,6 +163,10 @@ class ModalsScreenshotTest {
 
     @Test
     fun firstCalendarUnnamed() = firstCalendar("modal-agent-first-calendar-unnamed", calendarName = "")
+
+    @Test
+    @Config(fontScale = 2f)
+    fun firstCalendarLarge() = firstCalendar("modal-agent-first-calendar-200")
 
     /** « Minuteur arrêté » (#226, écart 13) : bandeau en tête, comme iOS, et non plus une boîte bloquante. */
     private fun stoppedTimers(

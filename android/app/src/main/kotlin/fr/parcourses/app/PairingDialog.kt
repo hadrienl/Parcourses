@@ -1,5 +1,6 @@
 package fr.parcourses.app
 
+import android.view.WindowManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +22,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -28,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
 import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.MarketModal
 import fr.parcourses.feature.lists.AgentRequest
@@ -65,6 +69,7 @@ internal fun PairingDialog(
             onDismissRequest = close,
             title = { Text("Approuver une connexion") },
             text = {
+                KeepButtonsAboveKeyboard()
                 Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                     PairingContent(
                         state,
@@ -94,6 +99,16 @@ internal fun PairingDialog(
                 },
         )
     }
+}
+
+/**
+ * Clavier ouvert sur le nom du calendrier (#396) : la boîte rétrécit et son texte défile. Par défaut elle glisserait
+ * derrière le clavier, « Autoriser » et « Refuser » compris.
+ */
+@Composable
+private fun KeepButtonsAboveKeyboard() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    SideEffect { window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
 }
 
 @Composable

@@ -98,7 +98,7 @@ private class TokenForm(
         if (rights.isEmpty()) calendars.singleOrNull()?.let { rights = mapOf(it.text("id") to false) }
     }
 
-    /** Page ouverte sans passer par un onglet : les menus n'ont peut-être jamais été lus, leur arrivée fait le choix. */
+    /** Page ouverte sans passer par un onglet : les menus n'ont peut-être jamais été lus. */
     suspend fun readCalendars() {
         val unknown = calendars.isEmpty()
         read = null
