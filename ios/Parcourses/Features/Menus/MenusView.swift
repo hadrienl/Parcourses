@@ -39,7 +39,15 @@ struct MenusView: View {
   @State private var moderation: ModerationRequest?
   @State private var moderating = false
   @State private var toast = ToastState()
+  /// Écriture à confirmer pour l'agent de la carte (#385).
+  @State private var granting: WritingGrant?
   private static let topId = "menusTop"
+
+  private struct WritingGrant {
+    let clientId: String
+    let agent: String
+    let calendar: MenuCalendar
+  }
 
   init(model: MenusModel, navigation: AppNavigation) {
     _model = State(initialValue: model)
@@ -124,6 +132,15 @@ struct MenusView: View {
         Button("Créer") { Task { _ = await model.perform("calendar_create", ["name": name]) } }
         Button("Annuler", role: .cancel) {}
       }
+      .alert(
+        granting.map {
+          "Autoriser \($0.agent) à ajouter, modifier et supprimer des plats dans « \($0.calendar.name) » ?"
+        } ?? "",
+        isPresented: Binding(get: { granting != nil }, set: { if !$0 { granting = nil } }), presenting: granting
+      ) { grant in
+        Button("Autoriser") { Task { await model.grantWriting(to: grant.clientId, calendar: grant.calendar.id) } }
+        Button("Annuler", role: .cancel) {}
+      }
       .sheet(item: $sharing) {
         MenusSharingSheet(model: model, opened: $0, sharing: $sharing, invitation: $invitation, role: $role)
       }
@@ -152,6 +169,13 @@ struct MenusView: View {
     .onChange(of: model.snapshot.entries.map { "\($0.id)#\($0.currentRevision)" }, initial: true) { _, _ in
       refreshCooked()
     }
+    // Premiers plats d'un calendrier vide (#385) : posés une autre semaine, ils ne se verraient pas.
+    .onChange(of: CalendarMeals(model.snapshot, calendarId: model.selected)) { old, new in
+      let week = MenusAgentCard.firstMealWeek(
+        wasEmpty: new.areFirst(after: old), dates: new.dates,
+        shownWeek: HomeSummary.dayString(navigation.menusWeek), today: HomeSummary.dayString(model.today))
+      if let week = week.flatMap({ MenuWeek.date($0) }) { navigation.menusWeek = week }
+    }
     // Sur la pile entière : la recette s'ouvre aussi depuis la vue jour, poussée par-dessus la semaine. La feuille
     // couvre la barre d'onglets : pendant la recette, pas d'onglets (#212).
     .recipeSheet(model, $navigation.menusRecipe, onDismiss: refreshCooked) {
@@ -173,6 +197,11 @@ struct MenusView: View {
     if !model.snapshot.calendars.isEmpty {
       header
       weekNavigation
+      if let card = MenusAgentCard.card(
+        agents: model.snapshot.agents, calendar: model.calendar, entries: model.snapshot.entries)
+      {
+        MenusAgentCardView(card: card, isBusy: model.busy || model.isGranting) { act(on: card) }
+      }
       let days = MenuWeek.days(
         from: navigation.menusWeek, snapshot: model.snapshot, calendarId: model.selected, today: model.today)
       let isCurrentWeek = days.contains(where: \.isToday)
@@ -185,6 +214,13 @@ struct MenusView: View {
     } else if !model.busy {
       MenusEmptyState(onCreate: { creating = true }, onAgents: { navigation.openAccount(.agents) })
     }
+  }
+
+  private func act(on card: MenusAgentCard) {
+    guard let clientId = card.grantClientId, let calendar = model.calendar,
+      let agent = model.snapshot.agents?.first(where: { $0.clientId == clientId })
+    else { return navigation.openAccount(.agents) }
+    granting = WritingGrant(clientId: clientId, agent: agent.displayName, calendar: calendar)
   }
 
   private func notice(_ text: String) -> some View {

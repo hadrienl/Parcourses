@@ -62,6 +62,7 @@ internal fun TodayRoute(
         HomeMenusUi(
             entries = menus.entries,
             calendarId = menus.selectedId,
+            cooked = menus.cooked,
             photosReady = menus.photosReady,
             onCook = { ifShown { navigation.cook(it) } },
             onMenus = { ifShown { navigation.openWeek(LocalDate.now()) } },

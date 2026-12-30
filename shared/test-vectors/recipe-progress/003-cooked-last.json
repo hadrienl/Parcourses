@@ -1,0 +1,150 @@
+{
+  "id": "003-cooked-last",
+  "function": "cookedLast",
+  "description": "Carte « Aujourd'hui » de l'accueil (#392) : plats du jour, dans l'ordre du calendrier, puis plats cuisinés rejetés à la fin. Le premier du résultat est la recette mise en avant.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "rien de cuisiné : ordre du calendrier",
+      "input": {
+        "dishes": [
+          "a",
+          "b",
+          "c"
+        ],
+        "cooked": []
+      },
+      "expected": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "name": "premier plat cuisiné : le suivant passe devant",
+      "input": {
+        "dishes": [
+          "a",
+          "b"
+        ],
+        "cooked": [
+          "a"
+        ]
+      },
+      "expected": [
+        "b",
+        "a"
+      ]
+    },
+    {
+      "name": "deux premiers cuisinés",
+      "input": {
+        "dishes": [
+          "a",
+          "b",
+          "c"
+        ],
+        "cooked": [
+          "a",
+          "b"
+        ]
+      },
+      "expected": [
+        "c",
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "plat du milieu cuisiné : le premier reste",
+      "input": {
+        "dishes": [
+          "a",
+          "b",
+          "c"
+        ],
+        "cooked": [
+          "b"
+        ]
+      },
+      "expected": [
+        "a",
+        "c",
+        "b"
+      ]
+    },
+    {
+      "name": "dernier plat cuisiné : rien ne bouge",
+      "input": {
+        "dishes": [
+          "a",
+          "b"
+        ],
+        "cooked": [
+          "b"
+        ]
+      },
+      "expected": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "tous cuisinés : ordre du calendrier",
+      "input": {
+        "dishes": [
+          "b",
+          "a"
+        ],
+        "cooked": [
+          "a",
+          "b"
+        ]
+      },
+      "expected": [
+        "b",
+        "a"
+      ]
+    },
+    {
+      "name": "marque retirée : le premier plat revient",
+      "input": {
+        "dishes": [
+          "a",
+          "b"
+        ],
+        "cooked": []
+      },
+      "expected": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "plat cuisiné d'un autre jour : ignoré",
+      "input": {
+        "dishes": [
+          "a",
+          "b"
+        ],
+        "cooked": [
+          "z"
+        ]
+      },
+      "expected": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "aucun plat",
+      "input": {
+        "dishes": [],
+        "cooked": [
+          "a"
+        ]
+      },
+      "expected": []
+    }
+  ]
+}

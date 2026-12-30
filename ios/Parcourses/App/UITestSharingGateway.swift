@@ -60,6 +60,9 @@
     private var invitationPending: Bool
     private var signedOut = false
     private var agentTokenCreated = false
+    /// `PARCOURSES_TEST_MENU_AGENTS` (#385) : calendrier sans plat, et ses agents. `none`, `ask`, `readOnly`, `token` ;
+    /// `grant-error`, écriture refusée ; `unknown`, serveur sans le champ `agents`.
+    private var menuAgents = ProcessInfo.processInfo.environment["PARCOURSES_TEST_MENU_AGENTS"]
     /// `PARCOURSES_TEST_FAVORITES_FAILURE` (#235) : `limit`, ajout refusé, 200 favoris ; `network`, ajout sans réseau ;
     /// `reread`, écriture réussie puis plus aucune relecture.
     static let favoritesFailureVariable = "PARCOURSES_TEST_FAVORITES_FAILURE"
@@ -114,7 +117,7 @@
           defaults.removeObject(forKey: key)
         }
       }
-      let cleared = ["fresh", "empty", "timers", "timers-short", "two-calendars", "illustrated-week"]
+      let cleared = ["fresh", "empty", "timers", "timers-short", "two-calendars", "illustrated-week", "same-day"]
       if cleared.contains(ProcessInfo.processInfo.environment[menusVariable] ?? "") {
         let defaults = UserDefaults.standard
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.") {
@@ -234,6 +237,7 @@
     /// `PARCOURSES_TEST_MENUS` : un calendrier avec « Spaghetti bolognaise » (3 ingrédients, 3 étapes, 35 min) servi
     /// aujourd'hui, et « Gratin de courgettes » (prêt, 20 + 30 min) demain (#202, lot 3). `fresh` efface d'abord les
     /// menus et les coches gardés sur l'appareil ; `keep` les garde (relance) ; `empty` : aucun calendrier.
+    /// `same-day` (#392) : les deux plats aujourd'hui, coches effacées comme `fresh`.
     /// `illustrated-week` (#371) : cinq plats du lundi au vendredi de la semaine prochaine, la recette
     /// illustrée d'abord, pour des captures identiques quel que soit le jour.
     static let menusVariable = "PARCOURSES_TEST_MENUS"
@@ -374,6 +378,15 @@
         }
         return try JSONSerialization.data(withJSONObject: ["favorite_id": Self.menusFavoriteId])
       }
+      if menuAgents != nil, action == "agent_grant" {
+        let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
+        let calendars = args?["calendars"] as? [[String: Any]]
+        guard menuAgents == "readOnly", args?["client_id"] as? String == "test-agent", calendars?.count == 1,
+          calendars?.first?["writable"] as? Bool == true
+        else { throw RemoteError.network }
+        menuAgents = "ask"
+        return Data("{}".utf8)
+      }
       if variant == "generate", action == "shopping_generate" {
         let id = UUID()
         lists.append(ListRow(id: id, ownerId: me, name: "Courses générées", createdAt: .now, updatedAt: .now))
@@ -436,7 +449,8 @@
           ].merging(favoriteRecipe == nil ? [:] : ["favorite_id": Self.menusFavoriteId]) { $1 },
           [
             "id": Self.menusTomorrowEntryId.uuidString, "calendar_id": Self.menusCalendarId.uuidString,
-            "date": tomorrow.formatted(day), "position": 0,
+            "date": (variant == "same-day" ? Date.now : tomorrow).formatted(day),
+            "position": variant == "same-day" ? 1 : 0,
             "servings": 4, "ready": true,
             "shopping_outdated": false, "revision": 1,
             "recipe": [
@@ -470,6 +484,15 @@
           ]
         } ?? [],
       ]
+      if let menuAgents {
+        snapshot["entries"] = []
+        let agent: [String: Any] = [
+          "client_id": menuAgents == "token" ? "pat:test" : "test-agent", "name": "Claude",
+          "kind": menuAgents == "token" ? "token" : "oauth",
+          "calendars": [["id": Self.menusCalendarId.uuidString.lowercased(), "writable": menuAgents == "ask"]],
+        ]
+        if menuAgents != "unknown" { snapshot["agents"] = menuAgents == "none" ? [] : [agent] }
+      }
       if variant == "two-calendars" {
         snapshot["calendars"] = [
           ["id": Self.menusCalendarId.uuidString, "name": "Menus du foyer", "role": "owner"],

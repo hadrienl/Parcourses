@@ -45,6 +45,10 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let launchedAtLargestSize: Bool
     let keyboard: CGRect?
     let navigationBar: CGRect?
+    /// Barre sous laquelle passent des lignes, sur les listes défilées à la taille par défaut (#385, pas à pas d'un agent
+    /// et approbation d'une connexion, règle 6 quater) : son bas, et les cadres de son titre et de ses boutons, qui
+    /// restent audités. `nil` ailleurs. Celle de la feuille : la première trouvée est celle de la page dessous.
+    let barOverRows: (bottom: CGFloat, elements: [CGRect])?
     /// Haut du dock au premier plan, halo du verre compris. `nil` quand une feuille le recouvre : tout le contenu de
     /// la feuille est audité.
     let dockTop: CGFloat?
@@ -110,6 +114,15 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       self.keyboard = keyboard.exists ? keyboard.frame : nil
       let bar = app.navigationBars.firstMatch
       navigationBar = bar.exists ? bar.frame : nil
+      let overRows: XCUIElement? =
+        switch name {
+        case "agents-claude-etapes", "agents-claude-etapes-sombre": bar
+        case "agents-approbation", "agents-approbation-sombre": app.navigationBars["Approuver une connexion"]
+        default: nil
+        }
+      barOverRows = overRows.map { bar in
+        (bar.frame.maxY, bar.descendants(matching: .any).allElementsBoundByIndex.map(\.frame))
+      }
       let recipe = app.collectionViews["recipeDetail"]
       if modal, name.hasPrefix("recette"), !name.hasPrefix("recette-liste"), recipe.exists, let barFrame = navigationBar
       {
@@ -337,6 +350,19 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
       //    audités.
       if let top = screen.tabBarTop, frame.maxY > top, !screen.tabButtons.contains(frame) {
         return .known("6 ter sous la barre d'onglets")
+      }
+      // 6 quater. Même cas sous la barre de navigation, pour le pas à pas d'un agent et l'approbation (#385) : le
+      //    système floute et voile les lignes qui défilent dessous, et l'audit mesure ces lettres (iOS 27.2 local, 28/12/2026 : titre
+      //    « Pas à pas », 57 à 97 pt, en clair ; titre et étape 1, 22 à 126 pt, en sombre, sous la barre ou coupés par elle
+      //    sur les captures). Bornée à ces audits à la taille par défaut, au contraste et à ce qui commence au-dessus du
+      //    bas de la barre ; le titre et les boutons de la barre restent audités. « Pas à pas » est audité entier avant
+      //    le défilement (« agents-claude »), et les étapes suivantes, de même style, à découvert. Approbation, en
+      //    sombre : « Code », 29 à 81 pt, floutée sous le titre de la feuille ; le haut du formulaire est audité à
+      //    découvert (« agents-approbation-haut »).
+      if issue.auditType == .contrast, let bar = screen.barOverRows, frame.minY < bar.bottom,
+        !bar.elements.contains(frame)
+      {
+        return .known("6 quater sous la barre de navigation")
       }
       // 7. Éléments à cheval sur le bord de l'écran : lignes passées sous la barre de navigation en défilant, ou bas
       //    d'une feuille qui défile (« articles restants » en AX5 sur iPhone 11). L'audit mesure la partie visible,
@@ -604,14 +630,26 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   /// iOS 18, où le texte rogné l'est de la même façon ; run 49944679547, et sur iOS 27.2). Le test
   /// mesure alors lui-même **tous** les textes de l'écran. Un signalement n'est levé que si tous grandissent et ont
   /// été mesurés, et s'il ne désigne aucun élément, ou un texte sorti de l'écran. Tout le reste est bloquant : contraste,
-  /// texte resté à l'écran, texte rogné localisé, libellé illisible.
+  /// texte resté à l'écran, texte rogné localisé, libellé illisible. Sur la page de Claude (#385), un texte rogné
+  /// localisé est levé aux mêmes conditions : la vidéo et l'introduction, agrandies, poussent hors de l'écran « Envoyer
+  /// le lien vers mon ordinateur » et la note des offres, signalés rognés, alors que la mesure en AX5 les trouve entiers
+  /// (187 pt pour 168, et 716 pour 702, iOS 27.2, 28/12/2026).
   @MainActor
   private func confirmByMeasure(
     _ problems: [Problem], _ app: XCUIApplication, _ screen: String, texts: AccountTextScreen
   ) -> [String] {
     let growth: TextGrowth
+    // Lancé en AX5, l'audit juge le rendu réel : un texte rogné localisé y reste bloquant.
+    let measuresClipped = texts == .agentGuide && !app.launchArguments.contains(Self.ax5[1])
+    // Libellé lu maintenant : la mesure relance l'app.
+    let problems = problems.map { problem in
+      guard measuresClipped, problem.audit == .textClipped, problem.text == nil else { return problem }
+      var problem = problem
+      problem.text = (try? problem.element?.snapshot())?.label
+      return problem
+    }
     let candidates = problems.filter { problem in
-      problem.audit == .dynamicType || (problem.audit == .textClipped && problem.type == nil)
+      problem.audit == .dynamicType || (problem.audit == .textClipped && (problem.type == nil || measuresClipped))
     }
     guard !candidates.isEmpty else { return problems.map(\.message) }
     let log = { (message: String) in NSLog("%@", "AUDIT-TEXTES[\(screen)] \(message)") }
@@ -1570,9 +1608,18 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let first = app.staticTexts["pairingClient"]
     let bar = app.navigationBars["Approuver une connexion"]
     let isAtTop = { first.exists && first.frame.minY >= bar.frame.maxY }
-    for _ in 0..<12 where form.exists && !isAtTop() { form.swipeDown(velocity: .slow) }
-    // Un geste de trop fermerait la feuille : l'audit passerait alors sur l'écran Menus.
-    XCTAssertTrue(form.exists && isAtTop(), "haut du formulaire")
+    let scrollToTop = {
+      for _ in 0..<12 where form.exists && !isAtTop() { form.swipeDown(velocity: .slow) }
+      // Un geste de trop fermerait la feuille : l'audit passerait alors sur l'écran Menus.
+      XCTAssertTrue(form.exists && isAtTop(), "haut du formulaire")
+    }
+    scrollToTop()
+    // Lignes que la suite fait passer sous la barre (6 quater). En AX5, elles restent dans l'audit final.
+    if arguments != Self.ax5 {
+      audit(app, "agents-approbation-haut\(suffix)", modal: true)
+      // L'audit change la taille du texte à chaud, ce qui peut déplacer la liste ; `reveal` ne sait que descendre.
+      scrollToTop()
+    }
     let note = app.staticTexts["agentsFavoritesNote"]
     reveal(note, in: app)
     if arguments == Self.ax5 {
@@ -1732,6 +1779,56 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   func testAuditMenusEmptyDark() {
     auditMenusEmpty(arguments: [], suffix: "-sombre", dark: true)
   }
+
+  /// Carte « agent » d'un calendrier vide, pas à pas et vidéo hors connexion (#385).
+  @MainActor
+  private func auditMenusAgent(arguments: [String], suffix: String, dark: Bool = false) {
+    for agents in ["none", "ask"] {
+      let app = launch(
+        reset: true, launchArguments: arguments, dark: dark,
+        settings: [
+          "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token", "PARCOURSES_TEST_MENU_AGENTS": agents,
+        ])
+      openTab("Menus", in: app)
+      let action = app.buttons["menusAgentCardAction"]
+      reveal(action, in: app)
+      audit(app, "menus-agent-\(agents)\(suffix)")
+      if agents == "none" {
+        openClaudeGuide(app)
+        audit(app, "agents-claude\(suffix)", texts: .agentGuide)
+        // La mesure des textes relance l'app.
+        if !app.collectionViews["agentsGuideContent"].exists { openClaudeGuide(app) }
+        reveal(app.descendants(matching: .any)["agentsStep.4"], in: app)
+        audit(app, "agents-claude-etapes\(suffix)", texts: .agentGuide)
+      }
+      app.terminate()
+    }
+  }
+
+  /// Page de Claude : chaque texte grandit et reste entier en AX5. Captures du bouton de partage et des notes.
+  @MainActor
+  func testAgentGuideTextsAreWhole() {
+    let growth = measureTextGrowth(.agentGuide)
+    NSLog("%@", "AUDIT-TEXTES[agentGuide] \(growth.heights.joined(separator: " ; "))")
+    XCTAssertEqual(growth.failures, [])
+    // App laissée en AX5, au bas de la page.
+    let app = XCUIApplication()
+    capture(app, "agents-claude-bas-ax5")
+    let list = app.collectionViews["agentsGuideContent"]
+    for index in 1...12 where !app.buttons["agentsClaudeOpen"].isHittable {
+      list.swipeDown(velocity: .slow)
+      capture(app, "agents-claude-ax5-\(index)")
+    }
+  }
+
+  @MainActor
+  func testAuditMenusAgent() { auditMenusAgent(arguments: [], suffix: "") }
+
+  @MainActor
+  func testAuditMenusAgentAX5() { auditMenusAgent(arguments: Self.ax5, suffix: "-ax5") }
+
+  @MainActor
+  func testAuditMenusAgentDark() { auditMenusAgent(arguments: [], suffix: "-sombre", dark: true) }
 
   /// Signaler et bloquer dans les menus (#173) : menu « … » et règles, sur une invitation puis dans « Partager les menus ».
   @MainActor

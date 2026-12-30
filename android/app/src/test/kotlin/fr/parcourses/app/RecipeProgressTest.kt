@@ -3,7 +3,10 @@ package fr.parcourses.app
 import android.app.Application
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.parcourses.core.model.MenuEntry
 import fr.parcourses.core.model.MenuFavorite
+import fr.parcourses.core.model.MenuRecipe
+import fr.parcourses.feature.lists.HomeSummary
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -60,7 +63,7 @@ class RecipeProgressTest {
     @Test
     fun everyVectorFunctionIsKnown() {
         val functions = vectors().map { it.getValue("function").jsonPrimitive.content }.toSet()
-        assertEquals(setOf("recipeProgress", "pruneProgress"), functions)
+        assertEquals(setOf("recipeProgress", "pruneProgress", "cookedLast"), functions)
     }
 
     @Test
@@ -71,12 +74,25 @@ class RecipeProgressTest {
                 vector.getValue("cases").jsonArray.map { it.jsonObject }.mapNotNull { case ->
                     prefs.edit().clear().commit()
                     val input = case.getValue("input").jsonObject
-                    val actual = if (function == "recipeProgress") replay(input) else prune(input)
+                    val actual =
+                        when (function) {
+                            "recipeProgress" -> replay(input)
+                            "pruneProgress" -> prune(input)
+                            "cookedLast" -> cookedLast(input)
+                            else -> error("fonction inconnue : $function")
+                        }
                     val expected = case.getValue("expected")
                     if (actual == expected) null else "${vector["id"]} « ${case["name"]} » : $actual ≠ $expected"
                 }
             }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /** Carte « Aujourd'hui » de l'accueil (#392). */
+    private fun cookedLast(input: JsonObject): JsonElement {
+        val names = { key: String -> input.getValue(key).jsonArray.map { it.jsonPrimitive.content } }
+        val dishes = names("dishes").map { MenuEntry(it, "cal", "2026-12-09", 0, 2.0, MenuRecipe(it)) }
+        return JsonArray(HomeSummary.cookedLast(dishes, names("cooked").toSet()).map { JsonPrimitive(it.id) })
     }
 
     private fun ints(list: List<Int>) = JsonArray(list.map(::JsonPrimitive))

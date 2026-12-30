@@ -22,6 +22,9 @@ struct ListsView: View {
   @State private var renaming: ListSummary?
   @State private var nameInput = ""
   var menusModel: MenusModel?
+  /// Plats dont toutes les étapes sont cochées sur ce téléphone (« Cuisiné ») : la carte « Aujourd'hui » met en avant
+  /// le suivant (#392).
+  @State private var cooked: Set<UUID> = []
   /// Hauteur du contenu de la carte des listes, qui ne défile pas d'elle-même.
   @State private var listsHeight: CGFloat = 0
   /// Hauteur du contenu de la carte des courses en cours, une `List` d'une ligne elle aussi.
@@ -63,6 +66,7 @@ struct ListsView: View {
         }
       }
       .onChange(of: account?.kind) { _, _ in loadMenus() }
+      .onChange(of: cookedInputs, initial: true) { _, _ in refreshCooked() }
       .floatingActionBar { createButton }
       // Seules les alertes de cet écran ont un champ de saisie, et elles évitent le clavier d'elles-mêmes. Derrière
       // elles, « Nouvelle liste » garde sa place : le clavier le recouvre sans le faire monter.
@@ -128,6 +132,19 @@ struct ListsView: View {
     return menusModel
   }
 
+  /// Ce qui peut changer « Cuisiné » : compte, plats et révisions (une recette modifiée perd ses coches), et l'onglet
+  /// choisi, car une recette se coche toujours hors de l'accueil.
+  private var cookedInputs: [String] {
+    guard role == .today, let menusModel else { return [] }
+    return ["\(navigation?.tab == .today)", "\(menusModel.accountId?.uuidString ?? "")"]
+      + menusModel.snapshot.entries.map { "\($0.id)#\($0.currentRevision)" }
+  }
+
+  private func refreshCooked() {
+    guard role == .today, let menusModel else { return }
+    cooked = menusModel.progressStore?.cookedEntryIds(menusModel.snapshot.entries) ?? []
+  }
+
   /// Défilement stable (`ScrollView`) : en-tête, cartes, puis les listes. Une `List` qui porterait tout l'écran
   /// recrée ses cellules sorties de l'écran quand le texte grandit, et l'audit Dynamic Type les rejette. Seules les
   /// lignes des listes et la carte des courses en cours sont dans une `List` (balayage natif « Supprimer »), sans
@@ -173,7 +190,8 @@ struct ListsView: View {
       let today = HomeSummary.dayString(now)
       RecipeStartBanner(day: today, entries: menus.snapshot.entries, open: { navigation?.cook($0) })
       TonightCard(
-        dishes: HomeSummary.tonight(in: menus.snapshot, calendarId: menus.selected, day: today),
+        dishes: HomeSummary.cookedLast(
+          HomeSummary.tonight(in: menus.snapshot, calendarId: menus.selected, day: today), cooked: cooked),
         onCook: { navigation?.cook($0) }, onMenus: { navigation?.openWeek() },
         onTomorrow: { navigation?.openDay(HomeSummary.tomorrow(after: now)) }
       )

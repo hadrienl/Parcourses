@@ -17,7 +17,9 @@ nonisolated final class TextMeasureTests: XCTestCase {
       ("DONNÉES CARTOGRAPHIQUES", 187.3), ("VOS DONNÉES", 125.3), ("Données cartographiques", 187.5),
       ("Politique de confidentialité", 141.5),
       // En-têtes de Connexion agents sur iOS 18.6, en `footnote` (run 51750323674).
-      ("CONNECTER UN AGENT", 104.7), ("AGENTS CONNECTÉS", 104.7),
+      ("CONNECTER UN AGENT", 104.7), ("AGENTS CONNECTÉS", 104.7), ("PAS À PAS", 52.3),
+      // Note de Connexion agents, pied de section en `footnote` (#385, iOS 27.2).
+      ("Claude, Grok et ChatGPT ont chacun leur pas à pas.", 202.7),
       ("Parcourses ne vous suit pas et n'utilise aucun outil d'analyse tiers.", 327.5), (privacy, 1691.5),
     ] {
       let needed = TextGrowth.minimumHeight(
@@ -25,6 +27,33 @@ nonisolated final class TextMeasureTests: XCTestCase {
       NSLog("%@", "HAUTEUR \(label.prefix(30)) : \(height) pour \(needed)")
       XCTAssertGreaterThanOrEqual(height, needed, label)
       XCTAssertLessThan(height - Self.line, needed, "une ligne perdue passe : \(label)")
+    }
+  }
+
+  /// Page de Claude (#385) : durée de la vidéo et notes des étapes, en `subheadline`. Hauteurs relevées en AX5 sur
+  /// iOS 27.2, toutes multiples d'une ligne de 58,1 pt.
+  @MainActor
+  func testAgentGuideNotes() {
+    let line: CGFloat = 58.1
+    // Largeur laissée par la pastille du numéro : ligne de 36 à 366 pt, pastille « 4 » jusqu'à 87,3 pt, puis 12 pt. À
+    // 266 pt, « connexion ». » passerait à la ligne dans le calcul, alors qu'il tient à l'écran.
+    let notes: CGFloat = 266.6
+    for (label, width, height) in [
+      ("53 secondes, sans paroles", 338, 116.7), ("Si Claude affiche « Continuer », touchez-le d’abord.", notes, 290.7),
+      ("Sans l’écriture, l’agent lit vos menus mais ne peut rien y ajouter.", notes, 348.7),
+      (
+        "Sur un ordinateur : scannez le QR code, ou saisissez le code dans « Approuver une connexion ».", notes, 522.7
+      ),
+      (
+        "Claude peut vous demander d’accepter chaque ajout. S’il ne trouve pas Parcourses : « + », « Connecteurs », puis activez Parcourses.",
+        notes, 754.7
+      ),
+    ] as [(String, CGFloat, CGFloat)] {
+      let needed = TextGrowth.minimumHeight(
+        TextMeasures.Text(label: label, size: CGSize(width: width, height: height)), row: 370)
+      NSLog("%@", "HAUTEUR \(label.prefix(30)) : \(height) pour \(needed)")
+      XCTAssertGreaterThanOrEqual(height, needed, label)
+      XCTAssertLessThan(height - line, needed, "une ligne perdue passe : \(label)")
     }
   }
 
