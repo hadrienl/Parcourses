@@ -20,6 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +40,7 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import java.io.Serializable
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -57,12 +60,36 @@ internal fun agentDate(value: String): String =
  */
 private class TokenForm(
     private val state: MenusState,
-    private val client: AgentClient,
+    client: AgentClient,
+    saved: Saved? = null,
 ) {
-    var name by mutableStateOf(client.title)
-    var days by mutableStateOf(DEFAULT_DAYS)
-    var rights by mutableStateOf(emptyMap<String, Boolean>())
-    val first = FirstCalendar()
+    /** Saisie gardée à la rotation, sans le secret : un droit décoché le reste (#396). */
+    data class Saved(
+        val name: String,
+        val days: Int,
+        val rights: Map<String, Boolean>,
+        val calendarName: String,
+        val writable: Boolean,
+        val sent: String?,
+    ) : Serializable {
+        private companion object {
+            private const val serialVersionUID = 1L
+        }
+    }
+
+    fun save() = Saved(name, days, HashMap(rights), first.name, first.writable, first.sent)
+
+    var name by mutableStateOf(saved?.name ?: client.title)
+    var days by mutableStateOf(saved?.days ?: DEFAULT_DAYS)
+    var rights by mutableStateOf(saved?.rights.orEmpty())
+    val first =
+        FirstCalendar().apply {
+            if (saved != null) {
+                name = saved.calendarName
+                writable = saved.writable
+                sent = saved.sent
+            }
+        }
 
     /** Lecture des calendriers : `null` en cours, faux en échec. */
     var read by mutableStateOf<Boolean?>(null)
@@ -91,13 +118,15 @@ private class TokenForm(
                 if (needsCalendar) first.problem == null else rights.isNotEmpty()
 
     init {
-        selectSingle()
+        // Saisie retrouvée : seul un calendrier en cours de création reste à cocher.
+        if (saved == null || first.sent != null) selectSingle()
     }
 
     private fun selectSingle() {
         val only = calendars.singleOrNull() ?: return
         if (rights.isEmpty()) {
             rights = mapOf(only.text("id") to first.writes(only.text("name"), only.text("role") == "owner"))
+            first.sent = null
         }
     }
 
@@ -144,6 +173,7 @@ private class TokenForm(
         if (first.problem != null) return false
         creating = true
         val sent = first.cleanName
+        first.sent = sent
         val id = state.createFirstCalendar(sent)
         if (id != null) {
             created =
@@ -163,6 +193,7 @@ private class TokenForm(
             }
         if (found != null) {
             rights = mapOf(found.text("id") to first.writable)
+            first.sent = null
         } else {
             message =
                 when {
@@ -183,7 +214,8 @@ internal fun AgentTokenDetail(
     onCreated: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val form = remember(state, client) { TokenForm(state, client) }
+    val saver = Saver<TokenForm, TokenForm.Saved>(save = { it.save() }, restore = { TokenForm(state, client, it) })
+    val form = rememberSaveable(state, client, saver = saver) { TokenForm(state, client) }
     LaunchedEffect(form) { form.readCalendars() }
     val secret = form.token
     if (secret != null) {

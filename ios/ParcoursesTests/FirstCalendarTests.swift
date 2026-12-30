@@ -110,7 +110,7 @@ import Testing
     let arguments = try #require(await screen.gateway.menusArguments["calendar_create"])
     let sent = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
     #expect(sent?["name"] as? String == "Repas de Léa")
-    #expect(screen.pairing.shared == [Self.id: false])
+    #expect(screen.pairing.shared == [Self.id: true])
   }
 
   /// Accord perdu après la création, et relecture en échec : le calendrier reste coché, rien ne se crée deux fois.
@@ -118,18 +118,29 @@ import Testing
     let screen = try await open()
     screen.server.change { $0.offline = ["snapshot"] }
     screen.pairing.decisions = [.failure(.network), .success(#"{"state":"approved"}"#)]
-    screen.first.writable = true
+    // Décochée avant l'envoi, l'écriture le reste.
+    screen.first.writable = false
     await screen.model.approve(with: screen.first)
     #expect(screen.model.phase == .ready)
     #expect(screen.model.message != nil)
     #expect(!screen.first.isNeeded)
     let calendar = try #require(screen.first.calendars.first)
-    #expect(screen.model.rights == [calendar.id: true])
+    #expect(screen.model.rights == [calendar.id: false])
     await screen.model.approve(with: screen.first)
     #expect(screen.model.phase == .approved)
     #expect(screen.server.creations == 1)
     #expect(screen.pairing.sent.count == 2)
-    #expect(screen.pairing.shared == [Self.id: true])
+    #expect(screen.pairing.shared == [Self.id: false])
+  }
+
+  /// Calendrier existant, même nommé comme le premier : proposé en lecture seule, comme avant.
+  @Test func anExistingCalendarStaysReadOnly() async throws {
+    let screen = try await open { $0.calendars = ["Menus du foyer"] }
+    #expect(screen.first.foundRights == nil)
+    #expect(screen.model.rights.values.map { $0 } == [false])
+    screen.model.rights = [:]
+    screen.model.calendarsRead(screen.first)
+    #expect(screen.model.rights.values.map { $0 } == [false])
   }
 
   @Test func aDoubleTapCreatesOnce() async throws {
@@ -154,11 +165,13 @@ import Testing
   @Test func aFailedCreationIsSaidHere() async throws {
     let screen = try await open { $0.offline = ["calendar_create"] }
     screen.first.name = "Maison"
+    screen.first.writable = false
     await screen.model.approve(with: screen.first)
     #expect(screen.model.message == FirstCalendar.failure)
     #expect(screen.menus.error == nil)
     #expect(screen.first.isNeeded)
     #expect(screen.first.name == "Maison")
+    #expect(!screen.first.writable)
     #expect(screen.pairing.sent.isEmpty)
   }
 
@@ -170,7 +183,7 @@ import Testing
     }
     await screen.model.approve(with: screen.first)
     #expect(screen.model.phase == .approved)
-    #expect(screen.pairing.shared == [Self.id: false])
+    #expect(screen.pairing.shared == [Self.id: true])
     #expect(screen.server.creations == 1)
   }
 
@@ -183,7 +196,7 @@ import Testing
     await screen.model.approve(with: screen.first)
     #expect(screen.model.phase == .ready)
     #expect(screen.model.message == FirstCalendar.changed)
-    #expect(screen.model.rights.count == 1)
+    #expect(screen.model.rights.values.map { $0 } == [false])
     #expect(screen.pairing.sent.isEmpty)
   }
 
@@ -203,7 +216,6 @@ import Testing
   @Test func aCalendarFoundLaterKeepsItsWriting() async throws {
     let screen = try await open { $0.appearing = "Menus du foyer" }
     screen.server.change { $0.offline = ["calendar_create", "snapshot"] }
-    screen.first.writable = true
     await screen.model.approve(with: screen.first)
     #expect(screen.model.message == FirstCalendar.unsure)
     #expect(!screen.first.isNeeded)
@@ -219,10 +231,10 @@ import Testing
   @Test func anotherAccountStartsAfresh() throws {
     let first = try makeScreen().first
     first.name = "Maison"
-    first.writable = true
+    first.writable = false
     first.reset()
     #expect(first.name == MenusModel.defaultCalendarName)
-    #expect(!first.writable)
+    #expect(first.writable)
     #expect(!first.isNeeded)
   }
 

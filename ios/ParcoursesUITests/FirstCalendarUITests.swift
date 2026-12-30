@@ -50,6 +50,9 @@ nonisolated final class FirstCalendarUITests: ParcoursesUITestCase {
     let name = openRequest(app)
     XCTAssertEqual(name.value as? String, "Menus du foyer")
     XCTAssertFalse(app.staticTexts["Créez d’abord un calendrier."].exists)
+    let write = app.switches["firstCalendarWrite"]
+    reveal(write, in: app)
+    XCTAssertEqual(write.value as? String, "1")
     let confirm = app.switches["pairingConfirm"]
     reveal(confirm, in: app)
     switchOn(confirm)
@@ -83,6 +86,11 @@ nonisolated final class FirstCalendarUITests: ParcoursesUITestCase {
   func testAFailedApprovalKeepsTheCreatedCalendar() {
     let app = launchEmpty(settings: ["PARCOURSES_TEST_PAIRING_FAILS_ONCE": "1"])
     let name = openRequest(app)
+    let write = app.switches["firstCalendarWrite"]
+    reveal(write, in: app)
+    write.switches.firstMatch.tap()
+    expectation(for: NSPredicate(format: "value == %@", "0"), evaluatedWith: write)
+    waitForExpectations(timeout: 10)
     let confirm = app.switches["pairingConfirm"]
     reveal(confirm, in: app)
     switchOn(confirm)
@@ -93,6 +101,10 @@ nonisolated final class FirstCalendarUITests: ParcoursesUITestCase {
     XCTAssertTrue(calendar.waitForExistence(timeout: 15))
     XCTAssertEqual(calendar.value as? String, "1")
     XCTAssertFalse(name.exists)
+    // Décochée avant l'envoi, l'écriture le reste.
+    let writing = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Autoriser l’écriture")).firstMatch
+    reveal(writing, in: app)
+    XCTAssertEqual(writing.value as? String, "0")
     capture(app, "agents-premier-calendrier-echec")
     reveal(approve, in: app)
     XCTAssertTrue(approve.isEnabled)

@@ -17,8 +17,10 @@ import SwiftUI
   static let changed = "Vos calendriers ont changé. Vérifiez ceux que vous partagez, puis réessayez."
 
   var name = MenusModel.defaultCalendarName
-  /// Écriture permise à l'agent sur le calendrier à créer ; éteinte au départ, comme pour un calendrier existant.
-  var writable = false
+  /// Écriture permise à l'agent sur le calendrier à créer ; cochée d'avance, contrairement à un calendrier existant.
+  var writable = true
+  /// Nom envoyé, tant que le calendrier créé n'est ni trouvé ni coché.
+  private var sent: String?
   private(set) var reading = Reading.loading
   private(set) var isCreating = false
   /// Pourquoi la dernière création n'a pas abouti.
@@ -52,9 +54,9 @@ import SwiftUI
     reading = await menus.readAgain() ? .done : .failed
   }
 
-  /// Calendrier créé ici, retrouvé par une relecture : le droit choisi avant l'envoi lui revient.
+  /// Calendrier créé ici, retrouvé par une relecture : le droit choisi lui revient. Jamais à un calendrier existant.
   var foundRights: [UUID: Bool]? {
-    guard writable, calendars.count == 1, let found = calendars.first, found.role == "owner", found.name == cleanName
+    guard writable, calendars.count == 1, let found = calendars.first, found.role == "owner", found.name == sent
     else { return nil }
     return [found.id: true]
   }
@@ -66,8 +68,10 @@ import SwiftUI
     defer { isCreating = false }
     message = nil
     let sent = cleanName
+    self.sent = sent
     if let id = await menus.createFirstCalendar(named: sent) {
       created = MenuCalendar(id: id, name: sent, role: "owner", suggestedStart: nil)
+      self.sent = nil
       return [id: writable]
     }
     // Réponse perdue : le calendrier existe peut-être. La liste relue tranche, sinon un autre nom ferait un doublon.
@@ -76,7 +80,10 @@ import SwiftUI
       message = reading == .done ? Self.failure : Self.unsure
       return nil
     }
-    if calendars.count == 1, found.role == "owner", found.name == sent { return [found.id: writable] }
+    if calendars.count == 1, found.role == "owner", found.name == sent {
+      self.sent = nil
+      return [found.id: writable]
+    }
     message = Self.changed
     return nil
   }
@@ -85,7 +92,8 @@ import SwiftUI
   func reset() {
     created = nil
     name = MenusModel.defaultCalendarName
-    writable = false
+    writable = true
+    sent = nil
     message = nil
     reading = .loading
   }

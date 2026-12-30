@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -108,7 +109,7 @@ class FirstCalendarTest {
         show()
         rule.onNodeWithText("Créez d’abord un calendrier.").assertDoesNotExist()
         rule.onNodeWithTag(TAG_FIRST_CALENDAR_NAME).performScrollTo().assertTextContains(DEFAULT_CALENDAR_NAME)
-        rule.onNodeWithTag(TAG_FIRST_CALENDAR_WRITE).performScrollTo().assertIsOff()
+        rule.onNodeWithTag(TAG_FIRST_CALENDAR_WRITE).performScrollTo().assertIsOn()
         rule.onNodeWithTag("pairingApprove").assertIsNotEnabled()
         rule.onNodeWithTag("pairingConfirm").performScrollTo().performClick()
         rule.onNodeWithTag("pairingApprove").assertIsEnabled()
@@ -126,7 +127,7 @@ class FirstCalendarTest {
                 .getValue("name")
                 .jsonPrimitive.content,
         )
-        assertEquals("""[{"id":"new","writable":false}]""", decisions().single().shared())
+        assertEquals("""[{"id":"new","writable":true}]""", decisions().single().shared())
     }
 
     /** Accord perdu après la création : le calendrier est coché, le nouvel essai n'envoie que l'accord. */
@@ -140,14 +141,29 @@ class FirstCalendarTest {
         rule.waitUntil(5_000) { state.message != null }
         rule.onNodeWithTag(TAG_FIRST_CALENDAR_NAME).assertDoesNotExist()
         rule.onNodeWithTag("pairingCalendar").performScrollTo().assertIsOn()
-        rule.onNodeWithTag("pairingWrite").performScrollTo().assertIsOn()
+        // Décochée avant l'envoi, elle le reste.
+        rule.onNodeWithTag("pairingWrite").performScrollTo().assertIsOff()
         server.pairingDecision = "approved"
         rule.onNodeWithTag("pairingApprove").assertIsEnabled().performClick()
         rule.waitUntil(5_000) { state.phase == PairingPhase.Approved }
         assertEquals(1, creations().size)
-        assertEquals(listOf("""[{"id":"new","writable":true}]"""), decisions().map { it.shared() }.distinct())
+        assertEquals(listOf("""[{"id":"new","writable":false}]"""), decisions().map { it.shared() }.distinct())
         assertEquals(2, decisions().size)
     }
+
+    /** Calendrier existant, même nommé comme le premier : proposé en lecture seule, comme avant. */
+    @Test
+    fun anExistingCalendarStaysReadOnly() =
+        runBlocking {
+            server.answers["calendars_list"] = calendars(DEFAULT_CALENDAR_NAME)
+            state.claim()
+            assertEquals(mapOf("c0" to false), state.rights.toMap())
+            state.readCalendars()
+            assertEquals(mapOf("c0" to false), state.rights.toMap())
+            state.rights.clear()
+            state.readCalendars()
+            assertEquals(mapOf("c0" to false), state.rights.toMap())
+        }
 
     @Test
     fun aDoubleTapCreatesOnce() =
@@ -181,16 +197,19 @@ class FirstCalendarTest {
         runBlocking {
             state.claim()
             state.first.name = "Maison"
+            state.first.writable = false
             server.offlineActions += "calendar_create"
             approve()
             assertEquals(FirstCalendar.FAILURE, state.message)
             assertNull(menus.error)
             assertTrue(state.needsCalendar)
             assertEquals("Maison", state.first.name)
+            assertFalse(state.first.writable)
             assertTrue(decisions().isEmpty())
             server.offlineActions.clear()
             approve()
             assertEquals(PairingPhase.Approved, state.phase)
+            assertEquals("""[{"id":"new","writable":false}]""", decisions().single().shared())
             // Même demande renvoyée : le serveur ne la rejouerait pas.
             assertEquals(1, creations().map { it["request_id"] }.distinct().size)
         }
@@ -205,7 +224,7 @@ class FirstCalendarTest {
             server.answers["calendars_list"] = calendars("Maison")
             approve()
             assertEquals(PairingPhase.Approved, state.phase)
-            assertEquals("""[{"id":"c0","writable":false}]""", decisions().single().shared())
+            assertEquals("""[{"id":"c0","writable":true}]""", decisions().single().shared())
             assertEquals(1, creations().size)
         }
 
@@ -334,6 +353,9 @@ class FirstCalendarTest {
     @Test
     fun aRotationDuringTheCreationFindsTheCalendar() {
         show()
+        rule.onNodeWithTag(TAG_FIRST_CALENDAR_WRITE).performScrollTo().performClick()
+        rotations++
+        rule.onNodeWithTag(TAG_FIRST_CALENDAR_WRITE).performScrollTo().assertIsOff()
         rule.onNodeWithTag("pairingConfirm").performScrollTo().performClick()
         val gate = CompletableDeferred<Unit>()
         server.gates["calendar_create"] = gate
@@ -345,6 +367,7 @@ class FirstCalendarTest {
         gate.complete(Unit)
         rule.waitUntil(5_000) { state.reading == CalendarsReading.Done && !state.busy }
         rule.onNodeWithTag("pairingCalendar").performScrollTo().assertIsOn()
+        rule.onNodeWithTag("pairingWrite").performScrollTo().assertIsOff()
         assertTrue(decisions().isEmpty())
         rule.onNodeWithTag("pairingApprove").performClick()
         rule.waitUntil(5_000) { state.phase == PairingPhase.Approved }
@@ -381,21 +404,21 @@ class FirstCalendarTest {
 
     // Jeton personnel
 
-    private fun showToken() {
-        rule.setContent {
-            key(rotations) {
-                ParcoursesTheme {
-                    AgentTokenScreen(
-                        AgentClient.Other,
-                        "https://mcp.exemple.test/menus",
-                        menus,
-                        onBack = {},
-                    )
-                }
+    private val restoration by lazy { StateRestorationTester(rule) }
+
+    private fun showToken(expected: String = FirstCalendar.PROMPT) {
+        restoration.setContent {
+            ParcoursesTheme {
+                AgentTokenScreen(
+                    AgentClient.Other,
+                    "https://mcp.exemple.test/menus",
+                    menus,
+                    onBack = {},
+                )
             }
         }
         rule.waitUntil(5_000) {
-            rule.onAllNodesWithText(FirstCalendar.PROMPT).fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -424,7 +447,7 @@ class FirstCalendarTest {
         rule.waitUntil(5_000) { rule.onAllNodesWithText(token).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, creations().size)
         val sent = server.requests.last { it.first == "token_create" }.second
-        assertEquals("""[{"id":"new","writable":false}]""", sent.shared())
+        assertEquals("""[{"id":"new","writable":true}]""", sent.shared())
         assertFalse(menus.busy)
     }
 
@@ -436,8 +459,7 @@ class FirstCalendarTest {
         server.gates["calendar_create"] = gate
         rule.onNodeWithTag("agentsTokenSubmit").performScrollTo().performClick()
         rule.waitUntil(5_000) { creations().isNotEmpty() }
-        rotations++
-        rule.waitForIdle()
+        restoration.emulateSavedInstanceStateRestore()
         rule.onNodeWithTag(TAG_FIRST_CALENDAR_NAME).assertDoesNotExist()
         rule.onNodeWithTag("agentsTokenSubmit").assertIsNotEnabled()
         server.snapshotCalendars = listOf(Triple("new", DEFAULT_CALENDAR_NAME, null))
@@ -447,8 +469,40 @@ class FirstCalendarTest {
         }
         rule.onNodeWithTag(TAG_FIRST_CALENDAR_NAME).assertDoesNotExist()
         rule.onNodeWithText(DEFAULT_CALENDAR_NAME).assertIsOn()
+        rule.onNodeWithText(WRITE).performScrollTo().assertIsOn()
         assertEquals(1, creations().size)
         assertTrue(server.requests.none { it.first == "token_create" })
+    }
+
+    /** Écriture décochée : elle le reste après une rotation, avant puis après la création. */
+    @Test
+    fun aTokenKeepsTheWritingTurnedOff() {
+        server.offlineActions += "token_create"
+        showToken()
+        rule
+            .onNodeWithTag(TAG_FIRST_CALENDAR_WRITE)
+            .performScrollTo()
+            .assertIsOn()
+            .performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        rule.onNodeWithTag(TAG_FIRST_CALENDAR_WRITE).performScrollTo().assertIsOff()
+        server.snapshotCalendars = listOf(Triple("new", DEFAULT_CALENDAR_NAME, null))
+        rule.onNodeWithTag("agentsTokenSubmit").performScrollTo().performClick()
+        rule.waitUntil(5_000) { server.requests.any { it.first == "token_create" } && !menus.busy }
+        rule.onNodeWithText(WRITE).performScrollTo().assertIsOff()
+        restoration.emulateSavedInstanceStateRestore()
+        rule.onNodeWithText(WRITE).performScrollTo().assertIsOff()
+        val sent = server.requests.last { it.first == "token_create" }.second
+        assertEquals("""[{"id":"new","writable":false}]""", sent.shared())
+        assertEquals(1, creations().size)
+    }
+
+    /** Calendrier existant : jeton en lecture seule au départ, comme avant. */
+    @Test
+    fun aTokenForAnExistingCalendarStaysReadOnly() {
+        server.snapshotCalendars = listOf(Triple("c0", DEFAULT_CALENDAR_NAME, null))
+        showToken(DEFAULT_CALENDAR_NAME)
+        rule.onNodeWithText(WRITE).performScrollTo().assertIsOff()
     }
 
     @Test
@@ -456,5 +510,9 @@ class FirstCalendarTest {
     fun theTokenPageWithoutACalendarIsAccessible() {
         showToken()
         rule.auditAccessibility()
+    }
+
+    private companion object {
+        const val WRITE = "Autoriser l’écriture"
     }
 }

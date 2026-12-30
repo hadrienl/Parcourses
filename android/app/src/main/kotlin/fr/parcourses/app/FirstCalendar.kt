@@ -28,16 +28,19 @@ internal const val DEFAULT_CALENDAR_NAME = "Menus du foyer"
 internal class FirstCalendar {
     var name by mutableStateOf(DEFAULT_CALENDAR_NAME)
 
-    /** Écriture permise à l'agent sur le calendrier à créer ; éteinte au départ, comme pour un calendrier existant. */
-    var writable by mutableStateOf(false)
+    /** Écriture permise à l'agent sur le calendrier à créer : cochée d'avance, pas celle d'un calendrier existant. */
+    var writable by mutableStateOf(true)
+
+    /** Nom envoyé, tant que le calendrier créé n'est ni trouvé ni coché. */
+    var sent: String? = null
 
     val cleanName get() = name.trim()
 
-    /** Calendrier créé ici, retrouvé par une relecture : le droit choisi avant l'envoi lui revient. */
+    /** Calendrier créé ici, retrouvé par une relecture : le droit choisi lui revient, jamais à un autre calendrier. */
     fun writes(
         found: String,
         isOwner: Boolean,
-    ) = writable && isOwner && found == cleanName
+    ) = writable && isOwner && found == sent
 
     /** Ce qui empêche de créer, écrit sous le champ. */
     val problem: String?

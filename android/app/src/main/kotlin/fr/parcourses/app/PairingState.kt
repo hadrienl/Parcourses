@@ -197,6 +197,7 @@ internal class PairingState(
         switchMessage = null
         // Avant l'envoi : une rotation l'interrompt sans que la réponse soit lue.
         reading = CalendarsReading.Stale
+        first.sent = name
         try {
             val id = create(name)
             if (id != null) {
@@ -210,6 +211,7 @@ internal class PairingState(
             val found = calendars.singleOrNull()?.takeIf { it.isOwner && it.name == name }
             if (found != null) {
                 rights[found.id] = first.writable
+                first.sent = null
             } else {
                 message =
                     when {
