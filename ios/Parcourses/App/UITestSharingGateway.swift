@@ -379,7 +379,8 @@
         let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
         guard args?["days"] as? Int == 90, args?["read_favorites"] == nil,
           let calendars = args?["calendars"] as? [[String: Any]], calendars.count == 1,
-          calendars[0]["writable"] as? Bool == false
+          // Écriture cochée d'avance pour le premier calendrier, éteinte pour un calendrier existant (#396).
+          calendars[0]["writable"] as? Bool == (variant == "empty")
         else { throw RemoteError.unexpected }
         agentTokenCreated = true
         return try JSONSerialization.data(withJSONObject: ["token": "pcs_" + String(repeating: "a", count: 43)])
