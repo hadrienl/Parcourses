@@ -138,7 +138,11 @@ private class TokenForm(
         state.settled()
         val unknown = calendars.isEmpty()
         read = state.readAgain()
-        if (unknown) selectSingle()
+        // Saisie retrouvée après un changement de compte : un calendrier de l'ancien ne pourrait plus se décocher.
+        val known = rights.filterKeys { id -> read != true || calendars.any { it.text("id") == id } }
+        val dropped = known.size < rights.size
+        rights = known
+        if (unknown || dropped) selectSingle()
     }
 
     suspend fun submit(onCreated: () -> Unit) {

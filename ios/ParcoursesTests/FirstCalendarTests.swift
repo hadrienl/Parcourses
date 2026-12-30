@@ -227,6 +227,19 @@ import Testing
     #expect(screen.server.creations == 1)
   }
 
+  /// Même chemin, écriture décochée : elle le reste.
+  @Test func aCalendarFoundLaterStaysReadOnlyWhenAsked() async throws {
+    let screen = try await open { $0.appearing = "Menus du foyer" }
+    screen.server.change { $0.offline = ["calendar_create", "snapshot"] }
+    screen.first.writable = false
+    await screen.model.approve(with: screen.first)
+    screen.server.change { $0.offline = [] }
+    await screen.first.read()
+    screen.model.calendarsRead(screen.first)
+    #expect(screen.model.rights.values.map { $0 } == [false])
+    #expect(screen.pairing.sent.isEmpty)
+  }
+
   /// Autre compte : ni le nom ni le droit choisis avec l'ancien.
   @Test func anotherAccountStartsAfresh() throws {
     let first = try makeScreen().first

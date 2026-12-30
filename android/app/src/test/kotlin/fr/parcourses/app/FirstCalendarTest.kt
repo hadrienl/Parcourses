@@ -497,6 +497,43 @@ class FirstCalendarTest {
         assertEquals(1, creations().size)
     }
 
+    /** Création sans réponse, écriture décochée : le calendrier retrouvé reste en lecture seule. */
+    @Test
+    fun aTokenWhoseCreationIsLostKeepsTheWritingTurnedOff() {
+        showToken()
+        rule.onNodeWithTag(TAG_FIRST_CALENDAR_WRITE).performScrollTo().performClick()
+        server.offlineActions += setOf("calendar_create", "snapshot")
+        rule.onNodeWithTag("agentsTokenSubmit").performScrollTo().performClick()
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithText(FirstCalendar.UNSURE).fetchSemanticsNodes().isNotEmpty()
+        }
+        server.offlineActions.clear()
+        server.snapshotCalendars = listOf(Triple("new", DEFAULT_CALENDAR_NAME, null))
+        rule.onNodeWithTag(TAG_AGENTS_CALENDARS_RETRY).performScrollTo().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(WRITE).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(DEFAULT_CALENDAR_NAME).assertIsOn()
+        rule.onNodeWithText(WRITE).performScrollTo().assertIsOff()
+        assertTrue(server.requests.none { it.first == "token_create" })
+    }
+
+    /** Autre compte au retour sur la page : les calendriers de l'ancien ne restent pas cochés sans se voir. */
+    @Test
+    fun aTokenForgetsTheCalendarsOfAnotherAccount() {
+        server.snapshotCalendars = listOf(Triple("a", "Maison", null))
+        server.answers["token_create"] = JsonObject(emptyMap())
+        showToken("Maison")
+        rule.onNodeWithText(WRITE).performScrollTo().performClick()
+        server.snapshotCalendars = listOf(Triple("b", "Chalet", null))
+        restoration.emulateSavedInstanceStateRestore()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Chalet").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Chalet").assertIsOn()
+        rule.onNodeWithText(WRITE).performScrollTo().assertIsOff()
+        rule.onNodeWithTag("agentsTokenSubmit").performScrollTo().performClick()
+        rule.waitUntil(5_000) { server.requests.any { it.first == "token_create" } }
+        val sent = server.requests.last { it.first == "token_create" }.second
+        assertEquals("""[{"id":"b","writable":false}]""", sent.shared())
+    }
+
     /** Calendrier existant : jeton en lecture seule au départ, comme avant. */
     @Test
     fun aTokenForAnExistingCalendarStaysReadOnly() {
