@@ -114,6 +114,12 @@ body.oauth { display: flex; flex-direction: column; min-height: 100vh; min-heigh
   content: "!"; position: absolute; left: 0.875rem; top: 0.8125rem; width: 1.25rem; height: 1.25rem; border-radius: 50%;
   display: grid; place-items: center; background: var(--danger); color: var(--danger-bg); font-size: 0.8125rem; font-weight: 800; line-height: 1;
 }
+/* Grands caractères sur téléphone : l'icône passe au-dessus, sinon les mots seraient coupés. */
+.sheet { container-type: inline-size; }
+@container (max-width: 12rem) {
+  .alert { padding: 2.5rem 0.75rem 0.75rem; }
+  .alert::before { left: 0.75rem; }
+}
 
 /* Écran d'accord */
 #consent { margin-top: 1.75rem; }
