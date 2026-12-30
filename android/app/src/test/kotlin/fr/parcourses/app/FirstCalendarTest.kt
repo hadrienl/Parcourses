@@ -28,6 +28,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.designsystem.ParcoursesTheme
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
@@ -45,6 +47,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 /** Premier calendrier créé pendant l'approbation d'un agent, ou d'un jeton (#396). Mêmes cas que `FirstCalendarTests`. */
 @RunWith(AndroidJUnit4::class)
@@ -59,6 +64,7 @@ class FirstCalendarTest {
             answers["calendars_list"] = calendars()
             answers["calendar_create"] = Json.parseToJsonElement("""{"calendar_id":"new"}""").jsonObject
         }
+    private val io = HeldIo()
     private val menus =
         MenusState(
             server,
@@ -66,6 +72,7 @@ class FirstCalendarTest {
                 .getApplicationContext<Application>()
                 .getSharedPreferences("first", Context.MODE_PRIVATE),
             {},
+            io = io,
         )
     private var state by mutableStateOf(PairingState(PairingSecret(null, "7K3M9QXZ"), server))
     private var rotations by mutableIntStateOf(0)
@@ -476,6 +483,51 @@ class FirstCalendarTest {
         assertTrue(server.requests.none { it.first == "token_create" })
     }
 
+    /** Le calendrier créé est lu, mais la relecture n'est pas finie (#402) : il ne se montre pas encore décoché. */
+    @Test
+    fun aCreatedCalendarNeverShowsUncheckedAfterARotation() {
+        showToken()
+        val gate = CompletableDeferred<Unit>()
+        server.gates["calendar_create"] = gate
+        rule.onNodeWithTag("agentsTokenSubmit").performScrollTo().performClick()
+        rule.waitUntil(5_000) { creations().isNotEmpty() }
+        restoration.emulateSavedInstanceStateRestore()
+        server.snapshotCalendars = listOf(Triple("new", DEFAULT_CALENDAR_NAME, null))
+        io.holds = { menus.calendars.isNotEmpty() }
+        gate.complete(Unit)
+        rule.waitUntil(5_000) { io.held.isNotEmpty() }
+        rule.onNodeWithText(DEFAULT_CALENDAR_NAME).assertDoesNotExist()
+        rule.onNodeWithText("Chargement…").assertExists()
+        rule.onNodeWithTag("agentsTokenSubmit").assertIsNotEnabled()
+        io.release()
+        assertCreatedCalendarIsWritable()
+    }
+
+    /** Menus relus par un autre écran pendant la création (#402) : le calendrier créé est coché quand même. */
+    @Test
+    fun aCalendarReadElsewhereDuringTheCreationIsStillChecked() {
+        showToken()
+        val gate = CompletableDeferred<Unit>()
+        server.gates["calendar_create"] = gate
+        rule.onNodeWithTag("agentsTokenSubmit").performScrollTo().performClick()
+        rule.waitUntil(5_000) { creations().isNotEmpty() }
+        restoration.emulateSavedInstanceStateRestore()
+        server.snapshotCalendars = listOf(Triple("new", DEFAULT_CALENDAR_NAME, null))
+        runBlocking { menus.reload() }
+        rule.onNodeWithText(DEFAULT_CALENDAR_NAME).assertDoesNotExist()
+        gate.complete(Unit)
+        assertCreatedCalendarIsWritable()
+    }
+
+    private fun assertCreatedCalendarIsWritable() {
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithText(DEFAULT_CALENDAR_NAME).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithText(DEFAULT_CALENDAR_NAME).assertIsOn()
+        rule.onNodeWithText(WRITE).performScrollTo().assertIsOn()
+        assertEquals(1, creations().size)
+    }
+
     /** Écriture décochée : elle le reste après une rotation, avant puis après la création. */
     @Test
     fun aTokenKeepsTheWritingTurnedOff() {
@@ -554,5 +606,25 @@ class FirstCalendarTest {
 
     private companion object {
         const val WRITE = "Autoriser l’écriture"
+    }
+}
+
+/** Lectures sur disque des menus, retenues tant que [holds] est vrai : fige une relecture entre deux étapes. */
+private class HeldIo : CoroutineDispatcher() {
+    @Volatile
+    var holds: () -> Boolean = { false }
+    val held = CopyOnWriteArrayList<Runnable>()
+
+    override fun dispatch(
+        context: CoroutineContext,
+        block: Runnable,
+    ) {
+        if (holds()) held += block else Dispatchers.IO.dispatch(context, block)
+    }
+
+    fun release() {
+        holds = { false }
+        held.forEach { Dispatchers.IO.dispatch(EmptyCoroutineContext, it) }
+        held.clear()
     }
 }
