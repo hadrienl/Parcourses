@@ -45,6 +45,7 @@ internal fun AgentStepsScreen(
     onToken: () -> Unit,
     onBack: () -> Unit,
     video: AgentVideoStatus = AgentVideoStatus.Available,
+    claude: ClaudeReturn = ClaudeReturn(),
     onVideo: () -> Unit = {},
 ) = AccountPage(client.title, onBack) {
     client.guide.video?.let { AgentVideoRow(it, video, onVideo) }
@@ -53,15 +54,25 @@ internal fun AgentStepsScreen(
         AgentClient.Claude -> {
             val url = AgentConnection.claudeURL(endpoint)
             val context = LocalContext.current
-            InfoSection(
-                footer =
-                    "Claude Team ou Enterprise : demandez à un propriétaire de l’organisation d’ajouter le " +
-                        "connecteur, puis connectez-vous.\n\nClaude gratuit : un seul connecteur personnalisé " +
-                        "à la fois.",
-            ) {
-                ActionRow("Ajouter à Claude", { context.openLink(url) }, Modifier.testTag(TAG_AGENTS_CLAUDE_OPEN))
+            client.guide.account?.let { AgentNoticeCard(it, TAG_AGENTS_ACCOUNT_NOTICE) }
+            client.guide.unconnected?.takeIf { claude.isUnconnected }?.let {
+                AgentNoticeCard(it, TAG_AGENTS_UNCONNECTED, announced = true)
+            }
+            InfoSection(footer = "Claude gratuit : un seul connecteur personnalisé à la fois.") {
+                ActionRow(
+                    "Ajouter à Claude",
+                    { if (context.openLink(url)) claude.onOpened() },
+                    Modifier.testTag(TAG_AGENTS_CLAUDE_OPEN),
+                )
                 ShareRow("Envoyer le lien vers mon ordinateur", url)
-                LinkRow("Utiliser un jeton à la place", onToken, Modifier.testTag(TAG_AGENTS_CREATE_TOKEN))
+                LinkRow(
+                    "Utiliser un jeton à la place",
+                    {
+                        claude.onLeft()
+                        onToken()
+                    },
+                    Modifier.testTag(TAG_AGENTS_CREATE_TOKEN),
+                )
             }
         }
 
@@ -228,8 +239,8 @@ private fun Context.share(
     startActivity(Intent.createChooser(send, label))
 }
 
-/** Lien ouvert dans le navigateur ; sans navigateur, rien ne se passe plutôt que de planter. */
-private fun Context.openLink(url: String) {
+/** Lien ouvert dans le navigateur ; faux sans navigateur : rien ne se passe plutôt que de planter. */
+private fun Context.openLink(url: String): Boolean =
     try {
         // Résout un navigateur généraliste, en évitant les App Links de Claude.
         val browser =
@@ -239,7 +250,8 @@ private fun Context.openLink(url: String) {
             ).addCategory(Intent.CATEGORY_BROWSABLE)
         val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply { selector = browser }
         startActivity(intent)
+        true
     } catch (_: ActivityNotFoundException) {
         // Aucun navigateur : le lien reste partageable par « Envoyer le lien vers mon ordinateur ».
+        false
     }
-}

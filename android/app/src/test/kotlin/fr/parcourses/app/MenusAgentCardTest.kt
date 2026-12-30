@@ -20,6 +20,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.time.LocalDate
@@ -109,6 +110,12 @@ class MenusAgentCardTest {
                     AgentStep(it.string("text"), it.getValue("note").jsonPrimitive.contentOrNull)
                 }
             assertEquals(client.title, steps, client.guide.steps)
+            val notice = { key: String ->
+                (expected[key] as? JsonObject)?.let { AgentNotice(it.string("title"), it.string("text")) }
+            }
+            assertTrue(client.title, expected.keys.containsAll(listOf("account", "unconnected")))
+            assertEquals(client.title, notice("account"), client.guide.account)
+            assertEquals(client.title, notice("unconnected"), client.guide.unconnected)
             val video = expected["video"] as? JsonObject
             assertEquals(client.title, video?.string("url"), client.guide.video?.url)
             assertEquals(

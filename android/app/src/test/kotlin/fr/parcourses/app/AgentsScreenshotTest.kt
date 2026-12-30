@@ -114,6 +114,31 @@ class AgentsScreenshotTest {
     @Config(qualifiers = "w411dp-h3300dp-xhdpi")
     fun claudeLarge() = page("agent-guide-claude-200", AgentClient.Claude, fontScale = 2f)
 
+    /** Retour du navigateur sans connexion (#407). */
+    private fun unconnected(
+        name: String,
+        dark: Boolean = false,
+        fontScale: Float = 1f,
+    ) = capture(name, dark, fontScale) {
+        AgentStepsScreen(
+            AgentClient.Claude,
+            "https://mcp.exemple.fr/functions/v1/menus-mcp",
+            {},
+            {},
+            claude = ClaudeReturn(isUnconnected = true),
+        )
+    }
+
+    @Test
+    fun claudeUnconnectedLight() = unconnected("agent-claude-unconnected-light")
+
+    @Test
+    fun claudeUnconnectedDark() = unconnected("agent-claude-unconnected-dark", dark = true)
+
+    @Test
+    @Config(qualifiers = "w411dp-h1500dp-xhdpi")
+    fun claudeUnconnectedLarge() = unconnected("agent-claude-unconnected-200", fontScale = 2f)
+
     @Test
     @Config(qualifiers = "w411dp-h1500dp-xxhdpi")
     fun chatGPTOffline() =

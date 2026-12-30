@@ -12,6 +12,15 @@ internal data class AgentGuide(
     val steps: List<AgentStep> = emptyList(),
     /** `null` : pas de vidéo publiée, donc aucune ligne vidéo. */
     val video: AgentVideo? = null,
+    /** Compte à utiliser, visible avant le bouton (#407). */
+    val account: AgentNotice? = null,
+    /** Aide au retour du navigateur, sans connexion (#407). */
+    val unconnected: AgentNotice? = null,
+)
+
+internal data class AgentNotice(
+    val title: String,
+    val text: String,
 )
 
 internal data class AgentStep(
@@ -96,6 +105,18 @@ private val claudeGuide =
             findMeals,
         ),
         AgentVideo("https://parcourses.hadrien.eu/aide/agents/claude.mp4", 53, R.drawable.agent_video_claude),
+        account =
+            AgentNotice(
+                "Utilisez un compte Claude personnel",
+                "Avec Claude Team ou Enterprise, demandez d’abord à un propriétaire de l’organisation d’ajouter le " +
+                    "connecteur, puis connectez-vous ici.",
+            ),
+        unconnected =
+            AgentNotice(
+                "Claude n’est pas encore connecté",
+                "Si rien ne s’est passé, vérifiez le compte sélectionné dans Claude. Choisissez votre compte " +
+                    "personnel, puis touchez de nouveau « Ajouter à Claude ».",
+            ),
     )
 
 /** Aucune vidéo : le parcours n'a pas encore été essayé en vrai. */

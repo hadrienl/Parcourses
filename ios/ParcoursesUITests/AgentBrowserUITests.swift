@@ -103,22 +103,85 @@ nonisolated final class AgentBrowserUITests: ParcoursesUITestCase {
     }
   }
 
+  /// Navigateur fermé sans qu'aucune demande n'arrive (#407) : la page dit quoi vérifier, jusqu'au nouvel essai.
+  @MainActor
+  func testClosingClaudeWithoutConnectionExplainsWhatToCheck() throws {
+    let page = try AgentPage()
+    defer { page.stop() }
+    for (suffix, dark, arguments) in [
+      ("clair", false, []), ("sombre", true, []),
+      ("grand-texte", false, ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]),
+    ] as [(String, Bool, [String])] {
+      let app = openClaude(page, dark: dark, arguments: arguments)
+      let account = app.staticTexts["agentsAccountNotice"]
+      let help = app.staticTexts["agentsUnconnected"]
+      let open = app.buttons["agentsClaudeOpen"]
+      reveal(account, in: app)
+      capture(app, "agents-claude-compte-\(suffix)")
+      reveal(open, in: app)
+      XCTAssertFalse(help.exists)
+      open.tap()
+      closeBrowser(in: app)
+      XCTAssertTrue(help.waitForExistence(timeout: 15), suffix)
+      XCTAssertTrue(help.label.hasPrefix("Si rien ne s’est passé, vérifiez le compte sélectionné dans Claude."))
+      capture(app, "agents-claude-non-connecte-\(suffix)")
+      reveal(open, in: app)
+      open.tap()
+      closeBrowser(in: app)
+      app.terminate()
+    }
+  }
+
+  /// Demande arrivée puis refusée (#407) : le compte Claude convient, aucune aide au retour.
+  @MainActor
+  func testNoAccountHelpOnceARequestArrived() throws {
+    let page = try AgentPage()
+    defer { page.stop() }
+    let app = openApproval(page)
+    decide("pairingDeny", in: app, page: page)
+    XCTAssertTrue(app.staticTexts["pairingResult"].waitForExistence(timeout: 15))
+    finish(in: app)
+    closeBrowser(in: app)
+    XCTAssertTrue(app.buttons["agentsClaudeOpen"].waitForExistence(timeout: 15))
+    XCTAssertFalse(app.staticTexts["agentsUnconnected"].waitForExistence(timeout: 5))
+  }
+
   // MARK: - Étapes
 
   @MainActor
-  private func openApproval(
-    _ page: AgentPage, settings: [String: String] = [:], shows identifier: String = "pairingClient"
+  private func openClaude(
+    _ page: AgentPage, dark: Bool = false, arguments: [String] = [], settings: [String: String] = [:]
   ) -> XCUIApplication {
     let app = launch(
-      reset: true,
+      reset: true, launchArguments: arguments, dark: dark,
       settings: [
         "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token",
         "PARCOURSES_TEST_AGENT_PAGE": page.address,
       ].merging(settings) { _, new in new })
     openAgents(app)
     let claude = app.buttons["agentsConnectClaude"]
-    XCTAssertTrue(claude.waitForExistence(timeout: 15))
+    reveal(claude, in: app)
     claude.tap()
+    return app
+  }
+
+  /// Ferme le navigateur intégré par son bouton, en français ou en anglais selon le simulateur.
+  @MainActor
+  private func closeBrowser(in app: XCUIApplication) {
+    XCTAssertTrue(
+      app.webViews.links["Ouvrir dans Parcourses"].firstMatch.waitForExistence(timeout: 60)
+        || app.webViews.staticTexts["Retour chez Claude"].exists)
+    let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["Fermer", "Close", "OK", "Done"])).firstMatch
+    XCTAssertTrue(close.waitForExistence(timeout: 15))
+    close.tap()
+    XCTAssertTrue(app.webViews.firstMatch.waitForNonExistence(timeout: 15))
+  }
+
+  @MainActor
+  private func openApproval(
+    _ page: AgentPage, settings: [String: String] = [:], shows identifier: String = "pairingClient"
+  ) -> XCUIApplication {
+    let app = openClaude(page, settings: settings)
     let open = app.buttons["agentsClaudeOpen"]
     XCTAssertTrue(open.waitForExistence(timeout: 15))
     open.tap()

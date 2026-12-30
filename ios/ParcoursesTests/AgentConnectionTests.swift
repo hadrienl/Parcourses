@@ -34,7 +34,7 @@ struct AgentConnectionTests {
       #expect(object["format_version"] as? Int == 1, "\(file.name)")
       return try #require(object["function"] as? String)
     }
-    #expect(Set(functions) == ["claudeURL", "pairingCode", "pairingLink"])
+    #expect(Set(functions) == ["claudeURL", "pairingCode", "pairingLink", "includesClaude"])
   }
 
   @Test(arguments: AgentConnectionVectorFile.all)
@@ -48,6 +48,11 @@ struct AgentConnectionTests {
       if object["function"] as? String == "pairingCode" {
         let text = try #require(input["text"] as? String)
         #expect(AgentConnection.pairingCode(text: text) == testCase["expected"] as? String, "\(name)")
+        continue
+      }
+      if object["function"] as? String == "includesClaude" {
+        let names = try #require(input["names"] as? [String])
+        #expect(AgentConnection.includesClaude(names: names) == testCase["expected"] as? Bool, "\(name)")
         continue
       }
       if object["function"] as? String == "pairingLink" {

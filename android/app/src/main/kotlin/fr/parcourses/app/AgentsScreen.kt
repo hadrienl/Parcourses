@@ -203,6 +203,8 @@ private fun Announcement(text: String) {
 internal const val TAG_AGENTS_ENDPOINT = "menusAgentsEndpoint"
 internal const val TAG_AGENTS_ENDPOINT_COPY = "agentsEndpointCopy"
 internal const val TAG_AGENTS_CLAUDE_OPEN = "agentsClaudeOpen"
+internal const val TAG_AGENTS_ACCOUNT_NOTICE = "agentsAccountNotice"
+internal const val TAG_AGENTS_UNCONNECTED = "agentsUnconnected"
 internal const val TAG_AGENTS_COPIED = "agentsCopied"
 internal const val TAG_AGENTS_CREATE_TOKEN = "agentsCreateToken"
 internal const val TAG_AGENTS_SIGN_IN = "agentsSignIn"

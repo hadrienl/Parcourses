@@ -53,6 +53,9 @@ object AgentConnection {
     fun pairingLink(url: String): PairingSecret? =
         PAIRING_LINK.matchEntire(url)?.let { PairingSecret(it.groupValues[1], it.groupValues[2]) }
 
+    /** Claude figure parmi les agents connectés, par connexion ou par jeton (#407). */
+    fun includesClaude(names: List<String>): Boolean = names.any { it.contains("claude", ignoreCase = true) }
+
     /** Encodage strict RFC 3986 : seuls `A–Z a–z 0–9 - . _ ~` restent en clair, octets UTF-8 en `%XX` majuscules. */
     fun percentEncode(value: String): String =
         value.toByteArray(Charsets.UTF_8).joinToString("") { byte ->

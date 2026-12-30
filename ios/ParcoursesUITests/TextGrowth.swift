@@ -29,7 +29,10 @@ nonisolated enum AccountTextScreen: Hashable {
     case .userConnection: ["|Adresse e-mail", "yourDataDescription|"]
     case .agents: ["Approuver une connexion", "|Aucun agent connecté pour l’instant."]
     case .agentsAnonymous: ["|Connectez-vous avec votre compte", "agentsApproveNote|"]
-    case .agentGuide: ["Envoyer le lien vers mon ordinateur", "|Claude Team ou Enterprise", "Retrouvez vos repas"]
+    case .agentGuide:
+      [
+        "Envoyer le lien vers mon ordinateur", "agentsAccountNotice|", "|Claude gratuit", "Retrouvez vos repas",
+      ]
     case .accountBlocked: ["Changement de compte inachevé", "|À propos"]
     case .accountSuspended: ["Compte suspendu", "|À propos"]
     case .aboutEmail, .aboutAnonymous: ["aboutPrivacyDetails|", "|Version"]
@@ -152,7 +155,7 @@ nonisolated struct TextGrowth {
   /// 52,3 pt, entières sur la capture, run 51750323674). Libellés en majuscules, donc propres à iOS 18.
   private static let footnotes = [
     "Adresse e-mail", "Prénom", "Votre adresse sert à vous connecter", "Vous connectez un agent",
-    "Claude, Grok et ChatGPT ont chacun", "Claude Team ou Enterprise", "CONNECTER UN AGENT", "AGENTS CONNECTÉS",
+    "Claude, Grok et ChatGPT ont chacun", "Claude gratuit", "CONNECTER UN AGENT", "AGENTS CONNECTÉS",
     "PAS À PAS",
   ]
 

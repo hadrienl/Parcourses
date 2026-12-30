@@ -86,6 +86,12 @@ struct MenusAgentCardTests {
       let guide = AgentGuide.guide(for: client)
       let expected = try #require(guides[client.rawValue])
       #expect(guide.intro == expected["intro"] as? String)
+      let account = expected["account"] as? [String: String]
+      #expect(guide.account?.title == account?["title"])
+      #expect(guide.account?.text == account?["text"])
+      let unconnected = expected["unconnected"] as? [String: String]
+      #expect(guide.unconnected?.title == unconnected?["title"])
+      #expect(guide.unconnected?.text == unconnected?["text"])
       let video = expected["video"] as? [String: Any]
       #expect(guide.video?.url == video?["url"] as? String)
       #expect(guide.video?.seconds == video?["seconds"] as? Int)

@@ -13,8 +13,17 @@ nonisolated struct AgentGuide: Equatable, Sendable {
     var note: String?
   }
 
+  struct Notice: Equatable, Sendable {
+    let title: String
+    let text: String
+  }
+
   /// Premier paragraphe de la page.
   let intro: String
+  /// Compte à utiliser, visible avant le bouton (#407).
+  var account: Notice?
+  /// Aide au retour du navigateur, sans connexion (#407).
+  var unconnected: Notice?
   /// `nil` : aucune vidéo pour cet agent.
   var video: Video?
   var steps: [Step] = []
@@ -45,6 +54,16 @@ nonisolated struct AgentGuide: Equatable, Sendable {
   private static let claude = AgentGuide(
     intro:
       "Ouvre claude.ai avec Parcourses déjà rempli. Confirmez « Ajouter », puis « Connecter » et choisissez vos calendriers.",
+    account: Notice(
+      title: "Utilisez un compte Claude personnel",
+      text:
+        "Avec Claude Team ou Enterprise, demandez d’abord à un propriétaire de l’organisation d’ajouter le connecteur, puis connectez-vous ici."
+    ),
+    unconnected: Notice(
+      title: "Claude n’est pas encore connecté",
+      text:
+        "Si rien ne s’est passé, vérifiez le compte sélectionné dans Claude. Choisissez votre compte personnel, puis touchez de nouveau « Ajouter à Claude »."
+    ),
     video: Video(url: "https://parcourses.hadrien.eu/aide/agents/claude.mp4", seconds: 53),
     steps: [
       Step(text: "Touchez « Ajouter à Claude ». Connectez-vous à Claude si besoin."),
