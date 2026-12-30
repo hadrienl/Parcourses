@@ -203,6 +203,50 @@ class ClaudeReturnTest {
         awaitHelp()
     }
 
+    /** Second retour pendant la première lecture : elle est remplacée, et sa réponse périmée ne s'affiche pas. */
+    @Test
+    fun aReturnDuringTheReadingReadsAgain() {
+        answer("Claude")
+        val gate = CompletableDeferred<Unit>()
+        server.gates["agent_grants"] = gate
+        show()
+        open()
+        comeBack()
+        rule.waitUntil(5_000) { reads() == 1 }
+        comeBack()
+        rule.waitUntil(5_000) { reads() == 2 }
+        gate.complete(Unit)
+        rule.waitForIdle()
+        assertNoHelp()
+    }
+
+    /** Liste déjà lue, puis réseau coupé : l'ancienne liste ne sert pas à conclure. */
+    @Test
+    fun aFailureAfterAReadingClearsTheHelp() {
+        answer()
+        show()
+        open()
+        comeBack()
+        awaitHelp()
+        server.offlineActions += "agent_grants"
+        comeBack()
+        rule.waitUntil(5_000) { reads() == 2 }
+        rule.waitForIdle()
+        assertNoHelp()
+    }
+
+    @Test
+    fun aRequestClearsTheHelp() {
+        answer()
+        show()
+        open()
+        comeBack()
+        awaitHelp()
+        pairing = true
+        rule.waitForIdle()
+        assertNoHelp()
+    }
+
     /** App fermée par Android pendant que le navigateur est devant. */
     @Test
     fun theReturnSurvivesARecreation() {

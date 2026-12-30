@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,27 +48,29 @@ internal fun rememberClaudeReturn(
     // Gardé si Android ferme l'app pendant que le navigateur est devant.
     var isOpened by rememberSaveable { mutableStateOf(false) }
     var isUnconnected by rememberSaveable { mutableStateOf(false) }
-    var isBack by remember { mutableStateOf(false) }
+    // Compteurs, et non un booléen : un retour pendant une lecture, ou un nouvel appui, la remplace.
+    var returns by remember { mutableIntStateOf(0) }
+    var attempts by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
-        if (isOpened) isBack = true
+        if (isOpened) returns++
         onPauseOrDispose {}
     }
-    LaunchedEffect(isBack, pairing) {
+    LaunchedEffect(attempts, returns, pairing) {
         if (pairing) {
             isUnconnected = false
             isOpened = false
-        } else if (isBack) {
+        } else if (isOpened && returns > 0) {
             if (connected) menus.loadGrants()
             val isRead = connected && menus.grantsLoaded && !menus.grantsFailed
             val isClaude = isRead && AgentConnection.includesClaude(menus.grants.map { it.text("client_name") })
             isUnconnected = isRead && !isClaude
             if (isClaude) isOpened = false
         }
-        isBack = false
     }
     val forget = { opened: Boolean ->
         isOpened = opened
-        isBack = false
+        attempts++
+        returns = 0
         isUnconnected = false
     }
     return ClaudeReturn(isUnconnected, onOpened = { forget(true) }, onLeft = { forget(false) })
