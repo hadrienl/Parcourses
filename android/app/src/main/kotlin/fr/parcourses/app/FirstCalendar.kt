@@ -36,8 +36,8 @@ internal class FirstCalendar {
     /** Calendrier créé ici, retrouvé par une relecture : le droit choisi avant l'envoi lui revient. */
     fun writes(
         found: String,
-        canWrite: Boolean,
-    ) = writable && canWrite && found == cleanName
+        isOwner: Boolean,
+    ) = writable && isOwner && found == cleanName
 
     /** Ce qui empêche de créer, écrit sous le champ. */
     val problem: String?

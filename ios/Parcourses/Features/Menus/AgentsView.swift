@@ -397,14 +397,16 @@ struct AgentTokenDetail: View {
   @State private var message: String?
   @State private var copiedLabel: String?
   @State private var completed = false
-  @State private var creating = false
+  /// Envoi en cours, tenu par l'onglet : la page ne se quitte pas avant sa fin, sinon le jeton ne serait jamais montré.
+  @Binding private var creating: Bool
   /// Premier calendrier, à nommer ici s'il n'y en a aucun (#396).
   @State private var first: FirstCalendar
 
-  init(client: AgentClient, endpoint: String, model: MenusModel) {
+  init(client: AgentClient, endpoint: String, model: MenusModel, creating: Binding<Bool>) {
     self.client = client
     self.endpoint = endpoint
     self.model = model
+    _creating = creating
     _name = State(initialValue: client.title)
     let calendars = model.snapshot.calendars
     _rights = State(initialValue: calendars.count == 1 ? [calendars[0].id: false] : [:])
@@ -487,7 +489,6 @@ struct AgentTokenDetail: View {
     .navigationBarTitleDisplayMode(.inline)
     // Le jeton n'est montré qu'une fois : une notification touchée (#235) attend que la page soit quittée.
     .holdsSheet(when: creating || token != nil)
-    // Quittée pendant l'envoi, la page créerait un jeton jamais montré.
     .navigationBarBackButtonHidden(creating)
     .task { if !creating, !completed { await readCalendars() } }
   }

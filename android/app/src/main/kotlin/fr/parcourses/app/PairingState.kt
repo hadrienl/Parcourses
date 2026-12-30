@@ -36,11 +36,15 @@ internal enum class PairingPhase { Loading, NeedsAccount, Ready, Approved, Denie
  */
 internal enum class PairingDelivery { Waiting, Delivered, Unconfirmed }
 
-/** Calendrier proposé au partage ; [canWrite] : propriétaire ou éditeur. */
+/**
+ * Calendrier proposé au partage ; [canWrite] : propriétaire ou éditeur.
+ * [isOwner] : seul un calendrier à soi a pu être créé ici.
+ */
 internal data class PairingCalendar(
     val id: String,
     val name: String,
     val canWrite: Boolean,
+    val isOwner: Boolean,
 )
 
 /**
@@ -196,14 +200,14 @@ internal class PairingState(
         try {
             val id = create(name)
             if (id != null) {
-                calendars = listOf(PairingCalendar(id, name, canWrite = true))
+                calendars = listOf(PairingCalendar(id, name, canWrite = true, isOwner = true))
                 reading = CalendarsReading.Done
             } else {
                 // Réponse perdue : le calendrier existe peut-être. La liste relue tranche, sinon un autre nom ferait un
                 // doublon.
                 fetchCalendars()
             }
-            val found = calendars.singleOrNull()?.takeIf { it.canWrite && it.name == name }
+            val found = calendars.singleOrNull()?.takeIf { it.isOwner && it.name == name }
             if (found != null) {
                 rights[found.id] = first.writable
             } else {
@@ -241,7 +245,7 @@ internal class PairingState(
             calendars = (gateway ?: throw Refusal("")).pairingCalendars()
             reading = CalendarsReading.Done
             val only = calendars.singleOrNull()
-            if (rights.isEmpty() && only != null) rights[only.id] = first.writes(only.name, only.canWrite)
+            if (rights.isEmpty() && only != null) rights[only.id] = first.writes(only.name, only.isOwner)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -498,7 +502,10 @@ private suspend fun RemoteGateway.pairingCalendars(): List<PairingCalendar> =
     (menusRequest("calendars_list", buildJsonObject {})["calendars"] as? JsonArray)
         .orEmpty()
         .map { it.jsonObject }
-        .map { PairingCalendar(it.text("id"), it.text("name"), it.text("role") in WRITERS) }
+        .map {
+            val role = it.text("role")
+            PairingCalendar(it.text("id"), it.text("name"), canWrite = role in WRITERS, isOwner = role == "owner")
+        }
 
 /**
  * Écriture donnée par l'accord qui part. [doubt] : un accord précédent, resté sans réponse, a pu l'emporter ;

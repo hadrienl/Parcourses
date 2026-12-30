@@ -6,6 +6,7 @@ import android.view.WindowManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -63,7 +64,7 @@ class FirstCalendarTest {
                 .getSharedPreferences("first", Context.MODE_PRIVATE),
             {},
         )
-    private val state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+    private var state by mutableStateOf(PairingState(PairingSecret(null, "7K3M9QXZ"), server))
     private var rotations by mutableIntStateOf(0)
 
     private fun calendars(vararg names: String): JsonObject =
@@ -88,7 +89,13 @@ class FirstCalendarTest {
                 PairingDialog(
                     state,
                     "moi@exemple.fr",
-                    PairingActions({}, {}, {}, createCalendar = menus::createFirstCalendar),
+                    PairingActions(
+                        {},
+                        {},
+                        {},
+                        createCalendar = menus::createFirstCalendar,
+                        settled = menus::settled,
+                    ),
                 )
             }
         }
@@ -215,6 +222,43 @@ class FirstCalendarTest {
             assertEquals(mapOf("c0" to false), state.rights.toMap())
             assertTrue(decisions().isEmpty())
         }
+
+    /** Calendrier d'un proche, du même nom : il n'est pas pris pour celui créé ici. */
+    @Test
+    fun aSharedCalendarWithTheSameNameIsNotShared() =
+        runBlocking {
+            state.claim()
+            state.first.writable = true
+            server.offlineActions += "calendar_create"
+            val shared = """{"calendars":[{"id":"c9","name":"$DEFAULT_CALENDAR_NAME","role":"editor"}]}"""
+            server.answers["calendars_list"] = Json.parseToJsonElement(shared).jsonObject
+            approve()
+            assertEquals(PairingPhase.Ready, state.phase)
+            assertEquals(FirstCalendar.CHANGED, state.message)
+            assertEquals(mapOf("c9" to false), state.rights.toMap())
+            assertTrue(decisions().isEmpty())
+        }
+
+    /** Demande fermée pendant la création, puis rouverte : la liste n'est lue qu'une fois la création finie. */
+    @Test
+    fun aReopenedRequestWaitsForTheCreation() {
+        show()
+        rule.onNodeWithTag("pairingConfirm").performScrollTo().performClick()
+        val gate = CompletableDeferred<Unit>()
+        server.gates["calendar_create"] = gate
+        rule.onNodeWithTag("pairingApprove").performClick()
+        rule.waitUntil(5_000) { creations().isNotEmpty() }
+        state = PairingState(PairingSecret(null, "7K3M9QXZ"), server)
+        rotations++
+        rule.waitForIdle()
+        assertEquals(PairingPhase.Loading, state.phase)
+        server.answers["calendars_list"] = calendars(DEFAULT_CALENDAR_NAME)
+        gate.complete(Unit)
+        rule.waitUntil(5_000) { state.phase == PairingPhase.Ready }
+        assertFalse(state.needsCalendar)
+        assertEquals(1, creations().size)
+        assertTrue(decisions().isEmpty())
+    }
 
     /** Liste illisible après l'échec : aucun champ, « Réessayer » relit. */
     @Test
