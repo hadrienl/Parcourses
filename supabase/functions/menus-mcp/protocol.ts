@@ -496,10 +496,24 @@ export async function handleMcp(
     if (typeof args !== "object" || Array.isArray(args)) {
       return error(-32602, "Invalid arguments");
     }
-    if (
-      tool[3].some((key) => !(key in args)) ||
-      Object.keys(args).some((key) => !(key in tool[2]))
-    ) return error(-32602, "Missing or unknown argument");
+    // L'erreur nomme l'argument fautif (#400). Noms inconnus bornés : ils viennent du client.
+    const missing = tool[3].filter((key) => !(key in args));
+    const unknown = Object.keys(args).filter((key) =>
+      !Object.hasOwn(tool[2], key)
+    );
+    if (missing.length || unknown.length) {
+      return error(
+        -32602,
+        [
+          missing.length ? `Missing argument: ${missing.join(", ")}.` : "",
+          unknown.length
+            ? `Unknown argument: ${
+              unknown.slice(0, 5).map((key) => key.slice(0, 64)).join(", ")
+            }.`
+            : "",
+        ].filter(Boolean).join(" "),
+      );
+    }
     const images = async () => {
       const response = await http(config.url + "/functions/v1/menu-images", {
         method: "POST",
