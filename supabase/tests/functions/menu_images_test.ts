@@ -47,7 +47,7 @@ Deno.test("Images : formats actifs et dimensions refusés avant le décodage", (
   v.setUint32(20, 319);
   assertThrows(() => inspect(png), Error, "image_too_small");
 });
-Deno.test("Images : huit essais, aucune URL persistée, catalogue standard et étapes facultatives", async () => {
+Deno.test("Images : huit essais, aucune URL persistée, photos absentes non signalées (#405)", async () => {
   let count = 0;
   const { recipe, warnings } = await prepare({
     recipeIngredient: [{ name: "tomate" }, { name: "xyzzy" }],
@@ -70,14 +70,14 @@ Deno.test("Images : huit essais, aucune URL persistée, catalogue standard et é
   assertEquals(count, 8);
   assertEquals(JSON.stringify(recipe).includes("contentUrl"), false);
   assertEquals(
-    warnings.filter((w) => w.code === "ingredient_image_missing").length,
-    1,
+    warnings.filter((w) => w.code === "image_not_an_image").length,
+    8,
   );
   assertEquals(
     warnings.filter((w) => w.code === "image_limit_reached").length,
     1,
   );
-  assertEquals(warnings.length, 11);
+  assertEquals(warnings.length, 9);
 });
 
 Deno.test("Images : identifier seul résolu dans le calendrier, crédit client ignoré", async () => {

@@ -8,6 +8,10 @@ Lire les anciennes recettes et les clés facultatives de `shared/contracts/menu-
 
 Pour le lot 4, coordonner d’abord la maquette de la carte, de la recette et de la feuille #181. Valider VoiceOver/TalkBack, grandes polices et mode avion avant les deux implémentations. Le lien entre article et ingrédient de #181 servira à déterminer la photo d’article. La colonne locale et la projection serveur par article restent à réaliser.
 
+## Photos facultatives (#405)
+
+Les consignes de `menus-mcp` ne demandent plus de photo : l'agent n'en cherche pas de lui-même. Si l'utilisateur en veut une, l'agent donne l'adresse HTTPS directe d'une photo sous licence libre ou que l'utilisateur a le droit d'utiliser, ou envoie le fichier de l'utilisateur. Une photo absente n'est plus signalée (`recipe_image_missing` et `ingredient_image_missing` n'existent plus) ; une photo donnée puis refusée l'est toujours. `prepare.ts` est partagé : déployer `menu-images` et `menus-mcp`.
+
 ## Favoris persistants (#235)
 
 `favorite_add` vérifie que le compte lit le calendrier du repas, à la révision affichée, puis copie le JSON v2 complet dans `menus.recipe_favorites`. Dans la même transaction, chaque empreinte de la recette reçoit une référence autonome dans `menus.recipe_favorite_images` (clé : favori et empreinte, avec le crédit), sans lien vers un calendrier. Table à part : `menus.image_refs` garde sa clé d'unicité, sur laquelle s'appuie `attach`. `menus.ref_changed` ne rend une image orpheline qu'en l'absence de référence de calendrier, de liste et de favori ; `sweep` et `remove` vérifient aussi l'absence de référence de favori. `menus.can_read_image` ouvre les photos d'un favori à son propriétaire, depuis l'app seulement.
