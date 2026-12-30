@@ -348,14 +348,8 @@ Deno.test("Écriture : warnings transmis tels quels, en contenu structuré et en
   );
   const data = (await r.json()).result;
   assertEquals(data.isError, undefined);
-  // Ceux de la base d'abord, tels quels, puis le rappel de photo du plat (#182), calculé sans réseau.
-  const expected = [...warnings, {
-    path: "image",
-    code: "recipe_image_missing",
-    message: "Ajoutez une photo du plat dans image.contentUrl.",
-  }];
-  assertEquals(data.structuredContent.warnings, expected);
-  assertEquals(JSON.parse(data.content[0].text).warnings, expected);
+  assertEquals(data.structuredContent.warnings, warnings);
+  assertEquals(JSON.parse(data.content[0].text).warnings, warnings);
 });
 Deno.test("Recette refusée : le champ fautif arrive à l'agent", async () => {
   const r = await handleMcp(
@@ -471,7 +465,7 @@ const writeCall = (recipe: unknown) =>
       },
     },
   });
-Deno.test("Recette sans image : menus_execute direct, rappels de photo ajoutés localement", async () => {
+Deno.test("Recette sans image : menus_execute direct, aucun rappel de photo (#405)", async () => {
   const urls: string[] = [];
   const http: typeof fetch = (input, init) => {
     urls.push(String(input));
@@ -491,11 +485,58 @@ Deno.test("Recette sans image : menus_execute direct, rappels de photo ajoutés 
   const codes = data.result.structuredContent.warnings.map((
     w: { code: string },
   ) => w.code);
-  assertEquals(codes, [
-    "time_missing",
-    "recipe_image_missing",
-    "ingredient_image_missing",
-  ]);
+  assertEquals(codes, ["time_missing"]);
+});
+Deno.test("Consignes : photo facultative, jamais cherchée d'office, outils et champs gardés (#405)", async () => {
+  const photos = serverInstructions.split("\n\n").find((p) =>
+    p.startsWith("Photos :")
+  )!;
+  for (
+    const expected of [
+      "facultatives",
+      "N'en cherchez pas",
+      "Si l'utilisateur en veut une",
+      "licence libre",
+      "jamais inventée",
+      "image_upload_create",
+      "image_upload_complete",
+      "gardez les photos",
+    ]
+  ) assert(photos.includes(expected), expected);
+  const r = await handleMcp(
+    call({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    config,
+    allowAll,
+  );
+  const { result } = await r.json();
+  const names = result.tools.map((t: { name: string }) => t.name);
+  assert(names.includes("image_upload_create"));
+  assert(names.includes("image_upload_complete"));
+  const sent = serverInstructions + JSON.stringify(result);
+  for (
+    const banned of [
+      "trouvée par recherche",
+      "image_missing",
+      "à chaque recette une photo",
+      "Cherchez une adresse",
+      "essayez une autre source",
+    ]
+  ) {
+    assertEquals(sent.includes(banned), false, banned);
+  }
+  const { properties } = recipeSchema;
+  for (
+    const { image } of [
+      properties,
+      properties.recipeIngredient.items.properties,
+      properties.recipeInstructions.items.properties,
+    ]
+  ) {
+    assert(image.description.includes("facultative"));
+    assertEquals(image.oneOf, [{ required: ["contentUrl"] }, {
+      required: ["identifier"],
+    }]);
+  }
 });
 Deno.test("Recette illustrée : menu-images, code métier de la base conservé", async () => {
   const urls: string[] = [];

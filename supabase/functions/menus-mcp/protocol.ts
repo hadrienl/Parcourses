@@ -1,4 +1,4 @@
-import { hasImage, prepare } from "../menu-images/prepare.ts";
+import { hasImage } from "../menu-images/prepare.ts";
 
 export interface Config {
   url: string;
@@ -27,7 +27,7 @@ export const serverInstructions = [
   "Étapes : une action par étape, dans l'ordre, que l'on suit devant les fourneaux sans autre source. Chaque étape dit quels ingrédients (avec leur nom de la liste), la taille de coupe, l'ustensile, le mode et l'intensité de cuisson (feu vif, four 180 °C chaleur tournante), la durée et le signe que c'est prêt. Pas de quantité en chiffres dans le texte, elle serait fausse une fois les parts appliquées : écrivez « tout le beurre », « la moitié du lait ». Mauvais : « Couper les ingrédients. », « Faire cuire. » Bon : « Faire dorer le bœuf haché dans une sauteuse à feu vif, 5 à 6 min, en l'émiettant à la spatule, jusqu'à ce qu'il n'y ait plus de rose. » Un geste simple de préparation peut rester court, sans durée ni signe : « Peler et hacher l'ail. »",
   "Assaisonnement : une recette salée dit, dans l'étape concernée, quand saler et poivrer, avec un repère qui reste juste quel que soit le nombre de parts : « une pincée de sel par personne », « tout le cumin », « la moitié du sel », « goûter, puis rectifier ». Même chose pour les épices, les herbes et l'eau de cuisson : « saler l'eau de cuisson avec tout le gros sel ». Tout sel, poivre ou épice employé dans une étape figure aussi dans les ingrédients, un par ligne (« sel » et « poivre » séparés, pour une portion, avec une unité admise : « sel » 1 GRM, « poivre » 0,5 GRM, « gros sel » 10 GRM, « cumin en poudre » 1 GRM) ; inversement, aucun assaisonnement listé ne manque dans les étapes. Si un ingrédient apporte déjà du sel (lardons, parmesan, bouillon cube, sauce soja), l'étape le dit et précise quoi faire : saler moins, goûter avant de rectifier, ou ne pas saler ; le poivre reste indiqué dans tous les cas. Mauvais : « Faire suer l'oignon jaune. » (sel oublié). Bon : « Faire suer l'oignon jaune dans le beurre à feu moyen avec une pincée de sel par personne, 5 min, jusqu'à ce qu'il soit translucide. »",
   "Temps (#225) : chaque recette donne prepTime (travail actif : éplucher, couper, assembler), cookTime (au feu ou au four ; « PT0M » sans cuisson) et totalTime, le temps avant de passer à table : préparation + cuisson + attentes (repos, marinade, levée, refroidissement, mise au frais). En durée ISO 8601, heures et minutes entières : « PT20M », « PT1H5M ». totalTime n'est jamais inférieur à prepTime + cookTime ; il le dépasse quand une attente allonge vraiment la recette. Une attente pendant une autre étape (5 min de repos pendant une cuisson) est déjà comptée : ne l'ajoutez pas. Un temps absent laisse la recette enregistrée avec un warning time_missing ; une forme invalide ou un total trop court est refusé.",
-  "Photos : donnez à chaque recette une photo du plat et une légende. Cherchez une adresse HTTPS directe, de préférence sous licence libre, jamais inventée. Pour un fichier local ou généré, utilisez image_upload_create, PUT du fichier sur upload_url avec le Content-Type annoncé, puis image_upload_complete et mettez son identifier dans image.identifier. Parcourses conserve la photo en privé. Ajoutez une photo de produit uniquement après ingredient_image_missing. En cas de refus, essayez une autre source via calendar_entry_update.",
+  "Photos : facultatives. N'en cherchez pas et n'en ajoutez pas de vous-même. Si l'utilisateur en veut une, donnez dans image.contentUrl l'adresse HTTPS directe d'une photo sous licence libre ou qu'il a le droit d'utiliser, jamais inventée, ou envoyez son fichier : image_upload_create, PUT du fichier sur upload_url avec le Content-Type annoncé, puis image_upload_complete, et mettez son identifier dans image.identifier. Décrivez la photo dans caption. Parcourses la conserve en privé. Si l'adresse est refusée, la recette est enregistrée sans cette photo : dites-le à l'utilisateur, n'en cherchez pas une autre. En modifiant une recette ou en planifiant un favori, gardez les photos déjà présentes, sauf demande contraire.",
   "Après une écriture, si la réponse contient des warnings, corrigez la recette avec calendar_entry_update, ou dites à l'utilisateur pourquoi vous la gardez. Un warning peut ne pas s'appliquer : n'allongez ni une durée ni une étape juste pour le faire disparaître. Les achats sont générés depuis l'app.",
 ].join("\n\n");
 export const writePrecision =
@@ -81,7 +81,7 @@ export const recipeSchema = {
     "@context": { const: "https://schema.org" },
     "@type": { const: "Recipe" },
     image: image(
-      "Photo du plat, adresse trouvée par recherche ou identifier obtenu par image_upload_complete. Décrivez le plat dans caption.",
+      "Photo facultative du plat, si l'utilisateur en veut une : adresse directe ou identifier obtenu par image_upload_complete. Décrivez le plat dans caption.",
     ),
     name: { type: "string", minLength: 1, maxLength: 200 },
     description: { type: "string", maxLength: 3000 },
@@ -117,7 +117,7 @@ export const recipeSchema = {
         properties: {
           "@type": { const: "PropertyValue" },
           image: image(
-            "Photo du produit à acheter si ingredient_image_missing.",
+            "Photo facultative du produit, si l'utilisateur en veut une.",
           ),
           name: {
             type: "string",
@@ -147,7 +147,9 @@ export const recipeSchema = {
         required: ["@type", "text"],
         properties: {
           "@type": { const: "HowToStep" },
-          image: image("Photo facultative du geste ou du résultat."),
+          image: image(
+            "Photo facultative du geste ou du résultat, si l'utilisateur en veut une.",
+          ),
           timeRequired: {
             ...duration(""),
             description:
@@ -543,7 +545,7 @@ export async function handleMcp(
     const write = ["entry_create", "entry_update"].includes(tool[4]) &&
       args.recipe;
     // Seules les recettes illustrées et les outils image_* dépendent de menu-images. Une recette sans image
-    // garde le chemin RPC historique ; les rappels de photo manquante sont calculés ici, sans réseau.
+    // garde le chemin RPC historique.
     const { response, data } = tool[4] === "calendars_list"
       ? identity
       : tool[4].startsWith("image_") || (write && hasImage(args.recipe))
@@ -551,13 +553,6 @@ export async function handleMcp(
       : await rpc(tool[4], args);
     if (personalToken && !response.ok && data.message === "invalid_token") {
       return invalidToken();
-    }
-    if (write && response.ok && !hasImage(args.recipe) && data) {
-      const { warnings } = await prepare(
-        structuredClone(args.recipe) as Parameters<typeof prepare>[0],
-        () => Promise.reject(new Error("no_image")),
-      ).catch(() => ({ warnings: [] }));
-      data.warnings = [...(data.warnings ?? []), ...warnings];
     }
     const payload = response.ok ? data : {
       error: data.message ?? "operation_failed",
