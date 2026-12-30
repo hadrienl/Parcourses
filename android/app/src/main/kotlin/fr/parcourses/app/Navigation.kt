@@ -94,7 +94,7 @@ fun ParcoursesNavHost(
         derivedStateOf { RecipeStart.startReminders(LocalDateTime.now(), menus.startEntries).isNotEmpty() }
     }
     RecipeStartPermissionPrompt(pending = canAskReminders && pendingReminders)
-    PairingHost(container, navigation, rootAccount.email)
+    PairingHost(container, navigation, rootAccount.email, menus)
     CookingRecipe(navigation, menus)
     // Clé de session illisible : point sur la pastille du compte ; un bandeau y propose de la réinitialiser (#51).
     val sessionStuckFlow = remember(container) { container.sessionMaintenance?.isSessionStorageStuck ?: NotStuck }

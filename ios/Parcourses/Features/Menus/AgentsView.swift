@@ -398,6 +398,8 @@ struct AgentTokenDetail: View {
   @State private var copiedLabel: String?
   @State private var completed = false
   @State private var creating = false
+  /// Premier calendrier, à nommer ici s'il n'y en a aucun (#396).
+  @State private var first: FirstCalendar
 
   init(client: AgentClient, endpoint: String, model: MenusModel) {
     self.client = client
@@ -406,6 +408,7 @@ struct AgentTokenDetail: View {
     _name = State(initialValue: client.title)
     let calendars = model.snapshot.calendars
     _rights = State(initialValue: calendars.count == 1 ? [calendars[0].id: false] : [:])
+    _first = State(initialValue: FirstCalendar(menus: model))
   }
 
   var body: some View {
@@ -436,8 +439,8 @@ struct AgentTokenDetail: View {
           }
         }
         Section {
-          if model.snapshot.calendars.isEmpty { Text("Créez d’abord un calendrier.") }
-          ForEach(model.snapshot.calendars) { calendar in
+          FirstCalendarFields(first: first) { await readCalendars() }
+          ForEach(first.isCreating ? [] : first.calendars) { calendar in
             Toggle(
               calendar.name,
               isOn: Binding(
@@ -471,8 +474,8 @@ struct AgentTokenDetail: View {
         Section {
           Button("Créer le jeton") { Task { await create() } }
             .disabled(
-              model.busy || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 60
-                || rights.isEmpty
+              creating || model.busy || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 60
+                || (first.isNeeded ? first.problem != nil : rights.isEmpty)
             )
             .accessibilityIdentifier("agentsTokenSubmit")
         }
@@ -484,12 +487,32 @@ struct AgentTokenDetail: View {
     .navigationBarTitleDisplayMode(.inline)
     // Le jeton n'est montré qu'une fois : une notification touchée (#235) attend que la page soit quittée.
     .holdsSheet(when: creating || token != nil)
+    .task { if first.calendars.isEmpty { await readCalendars() } }
+  }
+
+  /// Aucun calendrier connu : la liste se lit ici. Un calendrier unique est proposé en lecture seule.
+  private func readCalendars() async {
+    await first.read()
+    selectSingleCalendar()
+  }
+
+  private func selectSingleCalendar() {
+    if rights.isEmpty, first.calendars.count == 1 { rights = [first.calendars[0].id: false] }
   }
 
   private func create() async {
+    guard !creating else { return }
     message = nil
     creating = true
     defer { creating = false }
+    if first.isNeeded {
+      guard let created = await first.create() else {
+        selectSingleCalendar()
+        message = first.message
+        return
+      }
+      rights = created
+    }
     let calendars = rights.map { ["id": $0.key.uuidString, "writable": $0.value] as [String: Any] }
     guard let result = await model.perform("token_create", ["name": name, "days": days, "calendars": calendars])
     else {

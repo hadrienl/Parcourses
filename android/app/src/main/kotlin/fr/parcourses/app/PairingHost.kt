@@ -16,6 +16,7 @@ internal fun PairingHost(
     container: AppContainer,
     navigation: AppNavigation,
     accountEmail: String?,
+    menus: MenusState,
 ) {
     val secret by container.pendingPairing.collectAsState()
     val request = secret ?: return
@@ -39,6 +40,7 @@ internal fun PairingHost(
                 container.closePairing()
                 navigation.showMenus(LocalDate.now())
             },
+            createCalendar = menus::createFirstCalendar,
         ),
     )
 }

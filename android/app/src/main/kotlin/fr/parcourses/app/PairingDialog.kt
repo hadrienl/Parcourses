@@ -45,6 +45,10 @@ internal fun PairingDialog(
     // Une recréation de l'activité retrouve l'état : une demande déjà prise en charge ou décidée ne se relit pas.
     LaunchedEffect(state, state.retries) { if (state.phase == PairingPhase.Loading) state.claim() }
     LaunchedEffect(state, state.phase) { state.followDelivery() }
+    // Création interrompue par une rotation (#396) : la liste est relue avant de redemander un nom.
+    LaunchedEffect(state, state.reading, state.busy) {
+        if (state.reading == CalendarsReading.Stale && !state.busy) state.readCalendars()
+    }
     val scope = rememberCoroutineScope()
     // Changement de compte en cours (#340) : fermer l'interrompt avant de rendre la demande.
     var switching by remember { mutableStateOf<Job?>(null) }
@@ -62,26 +66,18 @@ internal fun PairingDialog(
             title = { Text("Approuver une connexion") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                    PairingContent(state, accountEmail, actions.signIn) {
-                        switching = scope.launch { if (state.leaveAccount()) actions.switchAccount() }
-                    }
+                    PairingContent(
+                        state,
+                        accountEmail,
+                        actions.signIn,
+                        switchAccount = {
+                            switching = scope.launch { if (state.leaveAccount()) actions.switchAccount() }
+                        },
+                        readCalendars = { scope.launch { state.readCalendars() } },
+                    )
                 }
             },
-            confirmButton = {
-                if (state.canAsk) {
-                    TextButton(onClick = actions.showMenus, modifier = Modifier.testTag("pairingShowMenus")) {
-                        Text("Voir mes menus")
-                    }
-                } else if (ready) {
-                    TextButton(
-                        onClick = { scope.launch { state.decide(approve = true) } },
-                        enabled = !state.busy && state.confirmed && state.rights.isNotEmpty(),
-                        modifier = Modifier.testTag("pairingApprove"),
-                    ) { Text("Autoriser") }
-                } else {
-                    TextButton(onClick = close) { Text("Fermer") }
-                }
-            },
+            confirmButton = { PairingConfirm(state, actions, close) },
             dismissButton =
                 if (ready) {
                     {
@@ -100,6 +96,28 @@ internal fun PairingDialog(
     }
 }
 
+@Composable
+private fun PairingConfirm(
+    state: PairingState,
+    actions: PairingActions,
+    close: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    if (state.canAsk) {
+        TextButton(onClick = actions.showMenus, modifier = Modifier.testTag("pairingShowMenus")) {
+            Text("Voir mes menus")
+        }
+    } else if (state.phase == PairingPhase.Ready) {
+        TextButton(
+            onClick = { scope.launch { state.approve(actions.createCalendar) } },
+            enabled = state.canApprove,
+            modifier = Modifier.testTag("pairingApprove"),
+        ) { Text("Autoriser") }
+    } else {
+        TextButton(onClick = close) { Text("Fermer") }
+    }
+}
+
 /** Agent connecté et autorisé à écrire : la demande à lui faire (#385). */
 private val PairingState.canAsk
     get() = phase == PairingPhase.Approved && delivery == PairingDelivery.Delivered && grantsWriting == true
@@ -110,6 +128,7 @@ private fun PairingContent(
     accountEmail: String?,
     signIn: () -> Unit,
     switchAccount: () -> Unit,
+    readCalendars: () -> Unit,
 ) {
     when (state.phase) {
         PairingPhase.Loading -> {
@@ -124,7 +143,7 @@ private fun PairingContent(
         }
 
         PairingPhase.Ready -> {
-            PairingRequest(state, accountEmail, switchAccount)
+            PairingRequest(state, accountEmail, switchAccount, readCalendars)
         }
 
         PairingPhase.Approved -> {
@@ -153,6 +172,7 @@ private fun PairingRequest(
     state: PairingState,
     accountEmail: String?,
     switchAccount: () -> Unit,
+    readCalendars: () -> Unit,
 ) {
     AgentHeading("${state.clientName} demande un accès")
     if (state.alreadyConsented) Text("Agent déjà autorisé. Confirmez son retour.")
@@ -168,24 +188,47 @@ private fun PairingRequest(
         AgentNote(it, Modifier.testTag("pairingSwitchMessage").semantics { liveRegion = LiveRegionMode.Polite })
     }
     AgentHeading("Calendriers")
-    if (state.calendars.isEmpty()) Text("Créez d’abord un calendrier.")
+    PairingCalendars(state, readCalendars)
+    AgentFavoritesNote()
+    CheckLine("J’ai lancé moi-même cette connexion", state.confirmed, "pairingConfirm") { state.confirmed = it }
+    state.message?.let { AgentNote(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+}
+
+@Composable
+private fun PairingCalendars(
+    state: PairingState,
+    readCalendars: () -> Unit,
+) {
+    if (state.creating || state.needsCalendar) {
+        FirstCalendarName(state.first, enabled = !state.busy)
+        CheckLine(
+            WRITE_LABEL,
+            state.first.writable,
+            TAG_FIRST_CALENDAR_WRITE,
+            note = WRITE_NOTE,
+            enabled = !state.busy,
+        ) { state.first.writable = it }
+        return
+    }
+    if (state.reading == CalendarsReading.Failed) CalendarsUnread(readCalendars)
+    if (state.reading == CalendarsReading.Stale) AgentNote("Chargement…")
     state.calendars.forEach { calendar ->
         CheckLine(calendar.name, calendar.id in state.rights, "pairingCalendar") { checked ->
             if (checked) state.rights[calendar.id] = false else state.rights.remove(calendar.id)
         }
         if (calendar.id in state.rights && calendar.canWrite) {
             CheckLine(
-                "Autoriser l’écriture",
+                WRITE_LABEL,
                 state.rights[calendar.id] == true,
                 "pairingWrite",
-                note = "Nécessaire pour que l’agent ajoute des plats.",
+                note = WRITE_NOTE,
             ) { state.rights[calendar.id] = it }
         }
     }
-    AgentFavoritesNote()
-    CheckLine("J’ai lancé moi-même cette connexion", state.confirmed, "pairingConfirm") { state.confirmed = it }
-    state.message?.let { AgentNote(it) }
 }
+
+private const val WRITE_LABEL = "Autoriser l’écriture"
+private const val WRITE_NOTE = "Nécessaire pour que l’agent ajoute des plats."
 
 @Composable
 private fun CheckLine(
@@ -193,17 +236,18 @@ private fun CheckLine(
     checked: Boolean,
     tag: String,
     note: String? = null,
+    enabled: Boolean = true,
     change: (Boolean) -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = change)
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = change)
             .testTag(tag),
         Arrangement.spacedBy(12.dp),
         Alignment.CenterVertically,
     ) {
-        Checkbox(checked = checked, onCheckedChange = null)
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
         Column {
             Text(label)
             note?.let { AgentNote(it) }

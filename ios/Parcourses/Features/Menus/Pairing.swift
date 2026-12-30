@@ -125,8 +125,9 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   /// L'accord envoyé donne l'écriture sur un calendrier au moins (#385). `nil` : sans accord, ou deux envois différents
   /// dont on ne sait pas lequel le serveur a gardé.
   private(set) var grantsWriting: Bool?
-  /// Changement de compte en cours, et écran fermé pendant ce temps.
+  /// Changement de compte ou création du premier calendrier en cours, et écran fermé pendant ce temps.
   private var isLeaving = false
+  private var isCreating = false
   private var isClosed = false
   /// Calendrier → écriture permise. Absent : non partagé.
   var rights: [UUID: Bool] = [:]
@@ -188,6 +189,45 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
       }
     }
     return calendars.count == 1 ? [calendars[0].id: false] : [:]
+  }
+
+  /// « Autoriser » : crée d'abord le premier calendrier s'il n'y en a aucun (#396), puis approuve. Créé, il reste coché :
+  /// un nouvel essai après un échec n'envoie plus que l'accord.
+  func approve(with first: FirstCalendar) async {
+    guard !busy, let info, phase == .ready else { return }
+    if first.isNeeded {
+      guard first.problem == nil else { return }
+      busy = true
+      isCreating = true
+      isClosed = false
+      message = nil
+      switchMessage = nil
+      let created = await first.create()
+      isCreating = false
+      busy = false
+      // Écran fermé pendant la création : rien n'est approuvé, la demande est rendue.
+      if isClosed {
+        await sendRelease(info)
+        return
+      }
+      guard let created else {
+        rights = Self.initialRights(grants: info.grants, calendars: first.calendars)
+        message = first.message
+        return
+      }
+      rights = created
+    }
+    await decide(approve: true)
+  }
+
+  /// Calendriers relus après une lecture en échec : même choix de départ qu'à l'ouverture.
+  func calendarsRead(_ calendars: [MenuCalendar]) {
+    guard let info, rights.isEmpty else { return }
+    rights = Self.initialRights(grants: info.grants, calendars: calendars)
+  }
+
+  func canApprove(with first: FirstCalendar) -> Bool {
+    !busy && confirmed && (first.isNeeded ? first.problem == nil : !rights.isEmpty)
   }
 
   func decide(approve: Bool) async {
@@ -342,9 +382,9 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   }
 
   /// Feuille fermée sans décision : la demande redevient disponible. Pendant un changement de compte, `leaveAccount()`
-  /// la rend lui-même, et le compte ne change plus.
+  /// la rend lui-même, et le compte ne change plus ; pendant une création de calendrier, `approve(with:)` la rend.
   func release() async {
-    if isLeaving { isClosed = true }
+    if isLeaving || isCreating { isClosed = true }
     guard let info, phase == .ready, !busy else { return }
     await sendRelease(info)
   }
@@ -385,6 +425,8 @@ struct PairingView: View {
   let showMenus: () -> Void
   let close: () -> Void
   @State private var model: PairingModel
+  /// Premier calendrier, à nommer ici s'il n'y en a aucun (#396).
+  @State private var first: FirstCalendar
   @State private var signIn: AccountLink?
   /// Changement de compte sur place, pas encore abouti.
   @State private var isSwitching = false
@@ -401,6 +443,7 @@ struct PairingView: View {
     _model = State(
       initialValue: PairingModel(
         secret: secret, send: { [menus] body in try await menus.pairingRequest(body) }))
+    _first = State(initialValue: FirstCalendar(menus: menus))
   }
 
   var body: some View {
@@ -435,6 +478,9 @@ struct PairingView: View {
     .onChange(of: model.switchMessage) { _, message in
       if let message { AccessibilityNotification.Announcement(message).post() }
     }
+    .onChange(of: model.message) { _, message in
+      if let message { AccessibilityNotification.Announcement(message).post() }
+    }
     .onDisappear { Task { await model.release() } }
     .sheet(item: $signIn, onDismiss: resumeAfterSwitch) { link in
       AccountSignInView(link: link) {
@@ -449,8 +495,8 @@ struct PairingView: View {
 
   private func load() async {
     // Relus à chaque prise en charge : le compte a pu changer.
-    await menus.load()
-    await model.claim(calendars: menus.snapshot.calendars)
+    await first.read()
+    await model.claim(calendars: first.calendars)
   }
 
   private func changeAccount() async {
@@ -460,6 +506,7 @@ struct PairingView: View {
       return
     }
     model.reset()
+    first.reset()
     isSwitching = true
     signIn = account?.makeLink()
     if signIn == nil { resumeAfterSwitch() }
@@ -501,8 +548,11 @@ struct PairingView: View {
         }
       }
       Section {
-        if menus.snapshot.calendars.isEmpty { Text("Créez d’abord un calendrier.") }
-        ForEach(menus.snapshot.calendars) { calendar in
+        FirstCalendarFields(first: first, writingNote: PairingModel.writingNote) {
+          await first.read()
+          model.calendarsRead(first.calendars)
+        }
+        ForEach(first.isCreating ? [] : first.calendars) { calendar in
           Toggle(
             calendar.name,
             isOn: Binding(
@@ -524,9 +574,9 @@ struct PairingView: View {
       Section {
         Toggle("J’ai lancé moi-même cette connexion", isOn: $model.confirmed)
           .accessibilityIdentifier("pairingConfirm")
-        Button("Autoriser") { Task { await model.decide(approve: true) } }
+        Button("Autoriser") { Task { await model.approve(with: first) } }
           .bold()
-          .disabled(model.busy || !model.confirmed || model.rights.isEmpty)
+          .disabled(!model.canApprove(with: first))
           .accessibilityIdentifier("pairingApprove")
         Button("Refuser", role: .destructive) { Task { await model.decide(approve: false) } }
           .disabled(model.busy)

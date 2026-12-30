@@ -356,6 +356,26 @@ struct MenuInvitationDraft {
     loading = nil
   }
 
+  /// Relit les menus ; vrai si le serveur vient de répondre, et non le cache.
+  func readAgain() async -> Bool {
+    let before = snapshotsRead
+    await load()
+    return snapshotsRead > before
+  }
+
+  /// Nom proposé pour un nouveau calendrier.
+  static let defaultCalendarName = "Menus du foyer"
+
+  /// Même création que « Nouveau calendrier », depuis une page d'agent (#396) : son échec se dit là-bas, pas dans Menus.
+  func createFirstCalendar(named name: String) async -> UUID? {
+    let result = await perform("calendar_create", ["name": name])
+    guard let id = (result?["calendar_id"] as? String).flatMap(UUID.init(uuidString:)) else {
+      error = nil
+      return nil
+    }
+    return id
+  }
+
   /// Adresse MCP seule, pour « Connecter un agent » : sans compte, rien d'autre ne la lit avant une visite de Menus.
   func loadEndpoint() async {
     guard endpoint == nil, let gateway else { return }

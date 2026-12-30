@@ -341,6 +341,9 @@ internal class MenusServer : RemoteGateway by unreachable() {
     /** Demandes retenues jusqu'à ce que leur porte s'ouvre. */
     val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
 
+    /** Demandes reçues mais sans réponse, comme un réseau coupé. */
+    val offlineActions = mutableSetOf<String>()
+
     /** Réponses propres à une demande ; sinon un objet vide. */
     val answers = mutableMapOf<String, JsonObject>()
 
@@ -438,6 +441,7 @@ internal class MenusServer : RemoteGateway by unreachable() {
     ): JsonObject {
         requests += action to arguments
         gates[action]?.await()
+        if (action in offlineActions) throw RemoteError.Network()
         return if (action == "snapshot") snapshot else answers[action] ?: buildJsonObject {}
     }
 

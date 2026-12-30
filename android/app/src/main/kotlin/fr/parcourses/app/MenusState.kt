@@ -615,6 +615,24 @@ internal class MenusState(
         }
     }
 
+    /**
+     * Même création que « Nouveau calendrier », depuis une page d'agent (#396) : son échec se dit là-bas, et non dans
+     * Menus. Rend l'identifiant du calendrier ; `null` sans réponse claire.
+     */
+    suspend fun createFirstCalendar(name: String): String? {
+        val result = action("calendar_create", buildJsonObject { put("name", name) })
+        val id = result?.text("calendar_id")?.ifBlank { null }
+        if (id == null) error = null
+        return id
+    }
+
+    /** Relit les menus ; vrai si le serveur vient de répondre, et non le cache. */
+    suspend fun readAgain(): Boolean {
+        val before = snapshotsRead
+        reload()
+        return snapshotsRead > before
+    }
+
     private fun withRequest(
         requestId: String,
         args: JsonObject,

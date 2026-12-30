@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -131,6 +133,32 @@ class ModalsScreenshotTest {
     @Test
     @Config(fontScale = 2f)
     fun connectedLarge() = connected("modal-agent-connected-200")
+
+    /** Aucun calendrier (#396) : le premier se nomme sur place. */
+    private fun firstCalendar(
+        name: String,
+        dark: Boolean = false,
+        calendarName: String = DEFAULT_CALENDAR_NAME,
+    ) {
+        val state = PairingState(PairingSecret(null, "7K3M9QXZ"), MenusServer())
+        runBlocking { state.claim() }
+        state.first.name = calendarName
+        state.confirmed = true
+        rule.setContent {
+            ParcoursesTheme(darkTheme = dark) { PairingDialog(state, null, PairingActions({}, {}, {})) }
+        }
+        rule.onNodeWithTag("pairingConfirm").performScrollTo()
+        captureScreenRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
+    }
+
+    @Test
+    fun firstCalendarLight() = firstCalendar("modal-agent-first-calendar-light")
+
+    @Test
+    fun firstCalendarDark() = firstCalendar("modal-agent-first-calendar-dark", dark = true)
+
+    @Test
+    fun firstCalendarUnnamed() = firstCalendar("modal-agent-first-calendar-unnamed", calendarName = "")
 
     /** « Minuteur arrêté » (#226, écart 13) : bandeau en tête, comme iOS, et non plus une boîte bloquante. */
     private fun stoppedTimers(

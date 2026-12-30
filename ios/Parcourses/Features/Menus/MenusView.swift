@@ -22,7 +22,7 @@ struct MenusView: View {
   /// Plats dont toutes les étapes sont cochées sur ce téléphone (« Cuisiné »).
   @State private var cooked: Set<UUID> = []
   @State private var creating = false
-  @State private var name = "Menus du foyer"
+  @State private var name = MenusModel.defaultCalendarName
   /// Feuille de partage ouverte, liée à son calendrier (#368).
   @State private var sharing: MenuSharing?
   @State private var invitation = MenuInvitationDraft()
