@@ -63,7 +63,8 @@ internal fun rememberClaudeReturn(
             if (connected) menus.loadGrants()
             val isRead = connected && menus.grantsLoaded && !menus.grantsFailed
             val isClaude = isRead && AgentConnection.includesClaude(menus.grants.map { it.text("client_name") })
-            isUnconnected = isRead && !isClaude
+            // Page quittée juste avant la réponse : l'essai est clos.
+            isUnconnected = isOpened && isRead && !isClaude
             if (isClaude) isOpened = false
         }
     }

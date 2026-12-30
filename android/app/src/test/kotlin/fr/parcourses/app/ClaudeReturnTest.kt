@@ -203,7 +203,7 @@ class ClaudeReturnTest {
         awaitHelp()
     }
 
-    /** Second retour pendant la première lecture : elle est remplacée, et sa réponse périmée ne s'affiche pas. */
+    /** Second retour pendant la première lecture : les agents sont relus. */
     @Test
     fun aReturnDuringTheReadingReadsAgain() {
         answer("Claude")
