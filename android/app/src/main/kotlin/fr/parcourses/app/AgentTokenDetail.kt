@@ -108,6 +108,12 @@ private class TokenForm(
     private var created by mutableStateOf<JsonObject?>(null)
 
     val calendars get() = state.calendars.ifEmpty { listOfNotNull(created) }
+
+    /** Liste connue au début de la lecture en cours. */
+    private var before by mutableStateOf(calendars)
+
+    /** Pendant une lecture, la liste reste celle d'avant : un calendrier reçu ne se montre qu'une fois coché (#402). */
+    val shown get() = if (read == null) before else calendars
     val needsCalendar get() = read == true && calendars.isEmpty()
 
     /** Pendant la création, le champ reste : le nouveau calendrier n'apparaît qu'une fois coché. */
@@ -132,17 +138,17 @@ private class TokenForm(
 
     /** Page ouverte sans passer par un onglet : les menus n'ont peut-être jamais été lus. */
     suspend fun readCalendars() {
+        before = calendars
         read = null
         message = null
         // Rotation pendant la création : elle se termine d'abord, sinon la liste serait lue vide et le nom redemandé.
         state.settled()
-        val unknown = calendars.isEmpty()
         read = state.readAgain()
         // Saisie retrouvée après un changement de compte : un calendrier de l'ancien ne pourrait plus se décocher.
         val known = rights.filterKeys { id -> read != true || calendars.any { it.text("id") == id } }
         val dropped = known.size < rights.size
         rights = known
-        if (unknown || dropped) selectSingle()
+        if (before.isEmpty() || dropped) selectSingle()
     }
 
     suspend fun submit(onCreated: () -> Unit) {
@@ -262,8 +268,8 @@ private fun TokenCalendars(
             }
         }
 
-        form.calendars.isNotEmpty() -> {
-            form.calendars.forEach { calendar -> CalendarRights(calendar, form.rights) { form.rights = it } }
+        form.shown.isNotEmpty() -> {
+            form.shown.forEach { calendar -> CalendarRights(calendar, form.rights) { form.rights = it } }
         }
 
         form.read == null -> {
