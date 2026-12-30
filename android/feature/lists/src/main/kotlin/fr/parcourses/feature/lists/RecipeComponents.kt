@@ -114,7 +114,7 @@ private fun IngredientsBand(photos: List<DishPhoto>) {
         DishThumbnail(photos, Kitchen.Metrics.recipeHeader, announces = true)
         if (photos.isNotEmpty()) {
             Text(
-                "Ingrédients principaux · photo du plat à venir",
+                "Ingrédients principaux",
                 style = Kitchen.Type.chip.copy(fontWeight = FontWeight.Normal),
                 color = colors.inkMuted,
                 textAlign = TextAlign.Center,

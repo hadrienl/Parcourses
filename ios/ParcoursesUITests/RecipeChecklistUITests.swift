@@ -282,6 +282,8 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     }
     XCTAssertTrue(chip("Préparation 15 minutes").firstMatch.exists)
     XCTAssertTrue(chip("Cuisson 20 minutes").firstMatch.exists)
+    // Sans photo du plat (#411) : la légende ne promet pas qu'elle viendra.
+    XCTAssertEqual(app.staticTexts["recipe.photoCaption"].label, "Ingrédients principaux")
 
     // « Étape faite » coche l'étape en cours ; « Précédente » décoche la dernière étape faite.
     let done = app.buttons["recipe.stepDone"]

@@ -116,7 +116,7 @@ class RecipeComponentsTest {
         rule.onNodeWithText("Curry").assertExists()
         rule.onNodeWithContentDescription("Préparation 15 minutes").assertExists()
         rule.onNodeWithContentDescription("Quantités pour une personne · parts à préciser").assertExists()
-        rule.onNodeWithText("Ingrédients principaux · photo du plat à venir").assertDoesNotExist()
+        rule.onNodeWithText("Ingrédients principaux").assertDoesNotExist()
     }
 
     private fun tag(value: String) = Modifier.testTag(value)

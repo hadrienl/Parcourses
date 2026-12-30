@@ -146,7 +146,7 @@ class IllustratedRecipeTest {
     @Test
     fun offlineTheRecipeKeepsItsStandardPhotosAndNoHole() {
         show(fixture.cache(offline = { true }))
-        rule.onNodeWithText("Ingrédients principaux · photo du plat à venir").assertIsDisplayed()
+        rule.onNodeWithText("Ingrédients principaux").assertIsDisplayed()
         scrollTo(hasTestTag(recipeIngredientTag(1)))
         rule.onAllNodesWithTag(TAG_MENU_THUMBNAIL, useUnmergedTree = true).fetchSemanticsNodes().let {
             assertTrue(it.isEmpty())
@@ -190,7 +190,7 @@ class IllustratedRecipeTest {
         runBlocking { cache.reconcile(fixture.ACCOUNT, emptySet()) }
         rule.waitUntil(5_000) { rule.onAllNodes(hasText(credit)).fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithContentDescription(dishPhoto).assertDoesNotExist()
-        rule.onNodeWithText("Ingrédients principaux · photo du plat à venir").assertIsDisplayed()
+        rule.onNodeWithText("Ingrédients principaux").assertIsDisplayed()
     }
 
     @Test
