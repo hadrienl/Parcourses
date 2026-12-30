@@ -1,0 +1,380 @@
+{
+  "id": "004-next-dish",
+  "function": "nextDish",
+  "description": "« Plat suivant » de la fin de recette (#408) : premier plat non cuisiné du même calendrier, après le plat courant (jour, puis position) et pas avant aujourd'hui. `null` : rien à proposer.",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "rien de cuisiné : plat suivant du même jour",
+      "input": {
+        "dishes": [
+          {
+            "id": "tarte",
+            "calendar": "foyer",
+            "date": "2026-12-14",
+            "position": 0
+          },
+          {
+            "id": "gratin",
+            "calendar": "foyer",
+            "date": "2026-12-11",
+            "position": 0
+          },
+          {
+            "id": "creme",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 1
+          },
+          {
+            "id": "soupe",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 0
+          }
+        ],
+        "after": "soupe",
+        "today": "2026-12-10",
+        "cooked": []
+      },
+      "expected": "creme"
+    },
+    {
+      "name": "plat courant tout juste cuisiné : même suivant",
+      "input": {
+        "dishes": [
+          {
+            "id": "tarte",
+            "calendar": "foyer",
+            "date": "2026-12-14",
+            "position": 0
+          },
+          {
+            "id": "gratin",
+            "calendar": "foyer",
+            "date": "2026-12-11",
+            "position": 0
+          },
+          {
+            "id": "creme",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 1
+          },
+          {
+            "id": "soupe",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 0
+          }
+        ],
+        "after": "soupe",
+        "today": "2026-12-10",
+        "cooked": [
+          "soupe"
+        ]
+      },
+      "expected": "creme"
+    },
+    {
+      "name": "suivant du même jour cuisiné : plat du lendemain",
+      "input": {
+        "dishes": [
+          {
+            "id": "tarte",
+            "calendar": "foyer",
+            "date": "2026-12-14",
+            "position": 0
+          },
+          {
+            "id": "gratin",
+            "calendar": "foyer",
+            "date": "2026-12-11",
+            "position": 0
+          },
+          {
+            "id": "creme",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 1
+          },
+          {
+            "id": "soupe",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 0
+          }
+        ],
+        "after": "soupe",
+        "today": "2026-12-10",
+        "cooked": [
+          "soupe",
+          "creme"
+        ]
+      },
+      "expected": "gratin"
+    },
+    {
+      "name": "plusieurs plats cuisinés à la suite",
+      "input": {
+        "dishes": [
+          {
+            "id": "tarte",
+            "calendar": "foyer",
+            "date": "2026-12-14",
+            "position": 0
+          },
+          {
+            "id": "gratin",
+            "calendar": "foyer",
+            "date": "2026-12-11",
+            "position": 0
+          },
+          {
+            "id": "creme",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 1
+          },
+          {
+            "id": "soupe",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 0
+          }
+        ],
+        "after": "soupe",
+        "today": "2026-12-10",
+        "cooked": [
+          "soupe",
+          "creme",
+          "gratin"
+        ]
+      },
+      "expected": "tarte"
+    },
+    {
+      "name": "plat cuisiné plus loin : le premier non cuisiné reste",
+      "input": {
+        "dishes": [
+          {
+            "id": "tarte",
+            "calendar": "foyer",
+            "date": "2026-12-14",
+            "position": 0
+          },
+          {
+            "id": "gratin",
+            "calendar": "foyer",
+            "date": "2026-12-11",
+            "position": 0
+          },
+          {
+            "id": "creme",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 1
+          },
+          {
+            "id": "soupe",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 0
+          }
+        ],
+        "after": "soupe",
+        "today": "2026-12-10",
+        "cooked": [
+          "soupe",
+          "gratin"
+        ]
+      },
+      "expected": "creme"
+    },
+    {
+      "name": "tous les suivants cuisinés : rien",
+      "input": {
+        "dishes": [
+          {
+            "id": "tarte",
+            "calendar": "foyer",
+            "date": "2026-12-14",
+            "position": 0
+          },
+          {
+            "id": "gratin",
+            "calendar": "foyer",
+            "date": "2026-12-11",
+            "position": 0
+          },
+          {
+            "id": "creme",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 1
+          },
+          {
+            "id": "soupe",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 0
+          }
+        ],
+        "after": "soupe",
+        "today": "2026-12-10",
+        "cooked": [
+          "soupe",
+          "creme",
+          "gratin",
+          "tarte"
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "dernier plat : rien, même si un plat plus tôt n'est pas cuisiné",
+      "input": {
+        "dishes": [
+          {
+            "id": "tarte",
+            "calendar": "foyer",
+            "date": "2026-12-14",
+            "position": 0
+          },
+          {
+            "id": "gratin",
+            "calendar": "foyer",
+            "date": "2026-12-11",
+            "position": 0
+          },
+          {
+            "id": "creme",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 1
+          },
+          {
+            "id": "soupe",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 0
+          }
+        ],
+        "after": "tarte",
+        "today": "2026-12-10",
+        "cooked": [
+          "tarte"
+        ]
+      },
+      "expected": null
+    },
+    {
+      "name": "trois plats le même jour, celui du milieu cuisiné",
+      "input": {
+        "dishes": [
+          {
+            "id": "c",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 2
+          },
+          {
+            "id": "a",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 0
+          },
+          {
+            "id": "b",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 1
+          },
+          {
+            "id": "demain",
+            "calendar": "foyer",
+            "date": "2026-12-11",
+            "position": 0
+          }
+        ],
+        "after": "a",
+        "today": "2026-12-10",
+        "cooked": [
+          "a",
+          "b"
+        ]
+      },
+      "expected": "c"
+    },
+    {
+      "name": "recette d'hier finie en retard : ni plat passé, ni plat du jour cuisiné",
+      "input": {
+        "dishes": [
+          {
+            "id": "veille",
+            "calendar": "foyer",
+            "date": "2026-12-09",
+            "position": 0
+          },
+          {
+            "id": "oublie",
+            "calendar": "foyer",
+            "date": "2026-12-09",
+            "position": 1
+          },
+          {
+            "id": "midi",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 0
+          },
+          {
+            "id": "soir",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 1
+          }
+        ],
+        "after": "veille",
+        "today": "2026-12-10",
+        "cooked": [
+          "veille",
+          "midi"
+        ]
+      },
+      "expected": "soir"
+    },
+    {
+      "name": "autre calendrier jamais proposé",
+      "input": {
+        "dishes": [
+          {
+            "id": "soupe",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 0
+          },
+          {
+            "id": "creme",
+            "calendar": "foyer",
+            "date": "2026-12-10",
+            "position": 1
+          },
+          {
+            "id": "ailleurs",
+            "calendar": "autre",
+            "date": "2026-12-11",
+            "position": 0
+          }
+        ],
+        "after": "soupe",
+        "today": "2026-12-10",
+        "cooked": [
+          "soupe",
+          "creme"
+        ]
+      },
+      "expected": null
+    }
+  ]
+}

@@ -327,6 +327,29 @@ nonisolated final class RecipeChecklistUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.switches["recipe.ingredient.0"].waitForExistence(timeout: 5))
   }
 
+  /// #408 : le second plat du jour est déjà cuisiné ; à la fin du premier, aucun plat suivant n'est proposé.
+  @MainActor
+  func testFinishSkipsTheCookedDish() {
+    let app = launch(menus: "same-day")
+    openTab("Menus", in: app)
+    let detail = app.descendants(matching: .any)["recipeDetail"]
+    for (name, isLast) in [("Gratin de courgettes", false), ("Spaghetti bolognaise", true)] {
+      let meal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+      reveal(meal, in: app, betweenBars: true)
+      meal.tap()
+      XCTAssertTrue(detail.waitForExistence(timeout: 10))
+      let done = app.buttons["recipe.stepDone"]
+      XCTAssertTrue(done.waitForExistence(timeout: 5))
+      for _ in 0..<10 where done.exists { done.tap() }
+      let back = app.buttons["recipe.backToMenu"]
+      revealInSheet(back, in: app)
+      XCTAssertTrue(back.exists)
+      if isLast { XCTAssertFalse(app.buttons["recipe.upNext"].exists, "plat cuisiné proposé") }
+      back.tap()
+      XCTAssertTrue(detail.waitForNonExistence(timeout: 10))
+    }
+  }
+
   // MARK: - Surlignage de l'étape en cours
 
   /// L'étape en cours reste dans la carte des étapes : surlignage en retrait, à coins arrondis, ni bord à bord ni hors

@@ -124,16 +124,19 @@ object MenuWeek {
 
     /**
      * Plat suivant du même calendrier pour la fin de recette : après celui-ci dans l'ordre du calendrier (jour, puis
-     * position), et pas avant aujourd'hui (une recette d'hier cuisinée en retard ne propose pas un plat passé).
+     * position), et pas avant aujourd'hui (une recette d'hier cuisinée en retard ne propose pas un plat passé). Les
+     * plats de [cooked] sont sautés (#408) ; `null` s'il n'en reste aucun à cuisiner.
      */
     fun next(
         after: MenuEntry,
         snapshot: MenuSnapshot,
         today: LocalDate,
+        cooked: Set<String>,
     ): MenuEntry? {
         val day = HomeSummary.dayString(today)
         return snapshot.entries
             .filter { it.calendarId == after.calendarId && calendarOrder.compare(it, after) > 0 && it.date >= day }
+            .filter { it.id !in cooked }
             .minWithOrNull(calendarOrder)
     }
 

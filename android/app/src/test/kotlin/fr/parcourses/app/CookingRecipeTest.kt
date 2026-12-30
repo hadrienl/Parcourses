@@ -153,6 +153,19 @@ class CookingRecipeTest {
         }
     }
 
+    /** Recette terminée puis remplacée sans être fermée (notification d'un minuteur) : déjà « cuisinée » (#408). */
+    @Test
+    fun aRecipeReplacedByAnotherCountsAsCooked() {
+        gateway.snapshot = snapshot("Curry", "Gratin")
+        show()
+        openGratin()
+        rule.runOnIdle {
+            repeat(12) { menus.progress.toggleStep("Gratin", 1, it) }
+            navigation.recipe = "Curry"
+        }
+        rule.waitUntil(5_000) { menus.cooked == setOf("Gratin") }
+    }
+
     @Test
     fun aRecipeRemovedElsewhereClosesAndSaysSo() {
         show()

@@ -7,4 +7,5 @@ runVectors("RecipeProgress", new URL("../test-vectors/recipe-progress/", import.
   recipeProgress: decisions.recipeProgress,
   pruneProgress: decisions.pruneProgress,
   cookedLast: decisions.cookedLast,
+  nextDish: decisions.nextDish,
 });
