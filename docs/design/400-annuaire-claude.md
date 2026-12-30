@@ -109,8 +109,10 @@ remplace rien : nous gardons `false`, le sens de la spécification MCP [Déduit]
   une note l'invitant à demander à un propriétaire. [Doc]
 - **Propriétaire** : **Connect for your team**, ou **Connect just for me** pour essayer seul. Chaque membre se connecte
   ensuite avec son propre compte Parcourses. [Doc]
-- L'échec vu sur un téléphone Android avec un compte Team **n'a pas de cause confirmée**. La fiche pourrait l'éviter ou
-  non.
+- L'échec vu sur un téléphone Android **venait du compte Team, pas du téléphone** : sur le même appareil, « Ajouter à
+  Claude » fonctionne avec un compte personnel (confirmé par l'éditeur le 30 décembre). C'est cohérent avec la règle
+  ci-dessus : un simple membre ne peut pas ajouter de connecteur personnalisé. [Doc] La fiche ne lèvera pas cette
+  limite, mais elle devrait la dire plus clairement, avec **Request** ou une note. [Déduit]
 
 ## 3. Point sensible : les photos
 
@@ -377,8 +379,8 @@ Ouvrir le lien de la fiche, avec et sans l'app Claude installée, et noter ce qu
 | Android, navigateur | | | |
 | Ordinateur | | | |
 
-Sur Android, refaire aussi l'ancien lien avec le même téléphone et les deux types de compte. C'est ce qui dira si
-l'échec observé vient de l'offre, du téléphone ou d'autre chose.
+L'ancien lien n'est pas à réessayer sur Android : il fonctionne avec un compte personnel et échoue avec un compte Team,
+sur le même téléphone (§ 2). L'essai utile est celui de la fiche avec un compte Team.
 
 ### Lien
 
@@ -423,7 +425,8 @@ L'app ne peut pas connaître l'offre Claude de la personne : le message est touj
 La note « Claude gratuit : un seul connecteur personnalisé à la fois » disparaît si l'essai confirme qu'un connecteur de
 l'annuaire n'entre pas dans cette limite ; la documentation ne le dit pas.
 
-**En attendant la fiche**, le texte actuel des apps est juste : il dit déjà de passer par un propriétaire.
+**En attendant la fiche**, le texte actuel des apps est juste : il dit déjà de passer par un propriétaire. Un
+avertissement plus visible fait l'objet d'un ticket à part.
 
 ## 9. Décisions
 
