@@ -59,7 +59,7 @@
 | Lecture et écriture séparées, écriture par action [Doc] | ✅ | Créer, modifier et supprimer sont trois outils |
 | Noms de 64 caractères au plus [Doc] | ✅ | Le plus long en a 21 |
 | Erreurs utiles, pas génériques [Doc] | 🟠 | Un champ de recette refusé est nommé. **Corrigé dans cette PR** : « Missing or unknown argument » nomme maintenant l'argument (à déployer). Restent `operation_failed` et « Service temporarily unavailable », rares. Améliorable à part : rendre les erreurs d'arguments en résultat `isError`, comme le demande la spécification MCP 2025-11-25 |
-| Chaque outil réussit avec des paramètres valides [Doc] | 🟠 | Vrai pour huit outils. L'envoi de photo passe par un `PUT` vers notre serveur entre `image_upload_create` et `image_upload_complete`. Dans une conversation Claude, l'accès réseau est limité par défaut : il échouera sans doute, et le second outil répondra `upload_missing` [Déduit, à essayer] |
+| Chaque outil réussit avec des paramètres valides [Doc] | 🟠 | Vrai pour neuf outils ; `image_upload_complete` dépend de l'envoi du fichier. L'envoi de photo passe par un `PUT` vers notre serveur entre `image_upload_create` et `image_upload_complete`. Dans une conversation Claude, l'accès réseau est limité par défaut : il échouera sans doute, et le second outil répondra `upload_missing` [Déduit, à essayer] |
 | Réponses de taille raisonnable [Doc : environ 150 000 caractères au plus] | 🟠 | `calendar_entries_list` rend les recettes entières, sur 367 jours au plus : une longue période très remplie pourrait dépasser. Sans effet sur une semaine. À suivre dans un autre ticket |
 | Descriptions étroites, sans consigne de comportement ni appel à d'autres outils [Doc] | 🟠 | Corrigé par #405, voir § 3 |
 | Posséder ou contrôler les ressources que le serveur va chercher [Doc, politique 3.F] | 🟠 | Voir § 3 |
@@ -110,8 +110,9 @@ remplace rien : nous gardons `false`, le sens de la spécification MCP [Déduit]
 - **Propriétaire** : **Connect for your team**, ou **Connect just for me** pour essayer seul. Chaque membre se connecte
   ensuite avec son propre compte Parcourses. [Doc]
 - L'échec vu sur un téléphone Android **venait du compte Team, pas du téléphone** : sur le même appareil, « Ajouter à
-  Claude » fonctionne avec un compte personnel (confirmé par l'éditeur le 30 décembre). C'est cohérent avec la règle
-  ci-dessus : un simple membre ne peut pas ajouter de connecteur personnalisé. [Doc] La fiche ne lèvera pas cette
+  Claude » fonctionne avec un compte personnel (confirmé par l'éditeur le 30 décembre). Le rôle de la
+  personne dans l'équipe n'est pas connu. La documentation donne une explication possible : sur Team et Enterprise, un
+  membre sans rôle de gestion ne peut pas ajouter de connecteur personnalisé. [Doc] La fiche ne lèvera pas cette
   limite, mais elle devrait la dire plus clairement, avec **Request** ou une note. [Déduit]
 
 ## 3. Point sensible : les photos
@@ -216,9 +217,11 @@ e-mail** ; ne jamais mettre d'identifiants dans le formulaire. [Doc]
 
 Limites :
 
-- **l'envoi de photo** : l'examinateur l'essaie avec MCP Inspector et le même jeton. Il appelle `image_upload_create`,
-  envoie le fichier avec `curl -X PUT` sur `upload_url`, puis appelle `image_upload_complete`. Joindre ces étapes à
-  l'e-mail ;
+- **l'envoi de photo** : l'examinateur l'essaie avec MCP Inspector et le même jeton. Joindre ces étapes à l'e-mail :
+  1. appeler `image_upload_create` avec `content_type` et `bytes`, la taille exacte du fichier ;
+  2. dans les 10 minutes, envoyer le fichier avec le même type :
+     `curl -X PUT -H "Content-Type: image/jpeg" --data-binary @photo.jpg "<upload_url>"` ;
+  3. appeler `image_upload_complete` ;
 - **la page d'accord OAuth** n'est pas testée : la montrer par une courte vidéo faite avec le compte dédié.
 
 **Si l'examinateur exige OAuth** : la page `/oauth/` pourrait accepter un code fixe pour un compte de test, comme les
@@ -320,7 +323,8 @@ proposé, avec un résumé en anglais :
 2. **Avant de commencer** : l'app, un compte avec une adresse e-mail, un calendrier (la page d'accord sait créer le
    premier).
 3. **Connecter Claude** : le pas à pas de l'app (`AgentGuide`) et la vidéo `aide/agents/claude.mp4`.
-4. **Claude Team et Enterprise** : textes du § 8.
+4. **Claude Team et Enterprise** : au départ, le texte actuel des apps (un propriétaire ajoute le connecteur, puis chacun
+   se connecte). Les textes du § 8 le remplacent après la publication de la fiche, pas avant.
 5. **Exemples de demandes** : § 6.2.
 6. **Ce que Claude peut lire et modifier**, avec un lien vers la politique de confidentialité.
 7. **Dépannage** :
@@ -347,10 +351,11 @@ dans l'app, une conversation où Claude ajoute un plat, la semaine remplie, la p
 
 4. Lire les [conditions](https://support.claude.com/en/articles/13145338-anthropic-software-directory-terms) et la
    [politique](https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy) de l'annuaire.
-5. Préparer le compte dédié (§ 5), sans créer de jeton.
+5. Préparer le compte dédié (§ 5). Le jeton de l'examinateur ne se crée qu'à sa demande.
 6. Avec ce compte, ajouter Parcourses à Claude comme connecteur personnalisé et **appeler chaque outil** : lister, lire
    une période, lire une recette, lire les favoris et un favori, ajouter, modifier, supprimer. Essayer aussi l'envoi de
-   photo ; s'il échoue, faire ces deux outils avec MCP Inspector et `curl`, ce que le formulaire accepte.
+   photo ; s'il échoue, faire ces deux outils avec MCP Inspector et `curl` (§ 5), ce que le formulaire accepte. Créer pour
+   cela un jeton de 30 jours et le révoquer aussitôt après.
 7. Ouvrir <https://claude.ai/directory/manage> depuis son compte Claude personnel payant, **Submit new**, **MCP
    connector**, et recopier le § 6. La saisie est gardée dans le navigateur.
 8. Relire surtout le **slug** et le nom, cocher les sept attestations, puis envoyer.
@@ -397,7 +402,7 @@ sur le même téléphone (§ 2). L'essai utile est celui de la fiche avec un com
 | iOS `AgentsView.swift`, Android `AgentTokenDetail.kt` (jeton créé) | Inchangés : lien personnalisé |
 | `AgentGuide` des deux apps | Étapes 2 et 3 remplacées par « La fiche de Parcourses s'ouvre. Touchez « Connecter ». » (libellé exact à relever) |
 | `shared/test-vectors/agent-guide/guides.json` | Mêmes textes que `AgentGuide`, à changer ensemble |
-| Sous-titre de Claude, `AgentConnection.swift` et `AgentConnection.kt` | « Lien vers claude.ai, déjà rempli » devient « Fiche de Parcourses dans Claude » |
+| Sous-titre de Claude, `AgentConnection.swift` et `AgentConnection.kt` | « Lien vers claude.ai, déjà rempli » devient « Fiche de Parcourses dans Claude », y compris dans `ios/ParcoursesUITests/TextGrowth.swift` |
 | Vidéo `claude.mp4` | À refaire, elle montre l'ancienne fenêtre |
 | Site | Aucun bouton aujourd'hui : en ajouter un sur l'accueil et sur la page d'aide |
 | `SYNC.md` | Une ligne |
@@ -426,7 +431,7 @@ La note « Claude gratuit : un seul connecteur personnalisé à la fois » dispa
 l'annuaire n'entre pas dans cette limite ; la documentation ne le dit pas.
 
 **En attendant la fiche**, le texte actuel des apps est juste : il dit déjà de passer par un propriétaire. Un
-avertissement plus visible fait l'objet d'un ticket à part.
+avertissement plus visible fait l'objet de #407.
 
 ## 9. Décisions
 
