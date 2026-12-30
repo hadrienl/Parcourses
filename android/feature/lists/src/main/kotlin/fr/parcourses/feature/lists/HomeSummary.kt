@@ -51,6 +51,15 @@ object HomeSummary {
         day: String,
     ): List<MenuEntry> = entries.filter { it.calendarId == calendarId && it.date == day }.sortedBy { it.position }
 
+    /**
+     * Plats de la carte « Aujourd'hui » (#392) : les cuisinés passent à la fin, chaque groupe garde l'ordre du
+     * calendrier. Tous cuisinés, l'ordre ne change pas.
+     */
+    fun cookedLast(
+        dishes: List<MenuEntry>,
+        cooked: Set<String>,
+    ): List<MenuEntry> = dishes.sortedBy { it.id in cooked }
+
     /** Les sept jours de la semaine (lundi à dimanche) qui contient [today], avec leurs plats. */
     fun week(
         today: LocalDate,

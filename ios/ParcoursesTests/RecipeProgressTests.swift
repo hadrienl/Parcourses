@@ -62,7 +62,7 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
       #expect(object["format_version"] as? Int == 1, "\(file.name)")
       return try #require(object["function"] as? String)
     }
-    #expect(Set(functions) == ["recipeProgress", "pruneProgress"])
+    #expect(Set(functions) == ["recipeProgress", "pruneProgress", "cookedLast"])
   }
 
   @Test(arguments: RecipeProgressVectorFile.all)
@@ -76,6 +76,7 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
       switch object["function"] as? String {
       case "recipeProgress": try replayProgress(name, input, try #require(testCase["expected"] as? [String: Any]))
       case "pruneProgress": try replayPrune(name, input, try #require(testCase["expected"] as? [String]))
+      case "cookedLast": try replayCookedLast(name, input, try #require(testCase["expected"] as? [String]))
       default: Issue.record("fonction inconnue dans \(file.name)")
       }
     }
@@ -129,6 +130,17 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     store.prune(keeping: Set(keeping.compactMap { ids[$0] }))
     let left = meals.filter { !store.progress(for: $0.value).isEmpty }.keys.sorted()
     #expect(left == expected, "\(name)")
+  }
+
+  /// `cookedLast` (#392) : plats désignés par des noms, un identifiant par nom.
+  private func replayCookedLast(_ name: String, _ input: [String: Any], _ expected: [String]) throws {
+    let dishes = try #require(input["dishes"] as? [String])
+    let cooked = try #require(input["cooked"] as? [String])
+    let meals = Dictionary(uniqueKeysWithValues: Set(dishes + cooked).map { ($0, entry()) })
+    let names = Dictionary(uniqueKeysWithValues: meals.map { ($0.value.id, $0.key) })
+    let result = HomeSummary.cookedLast(
+      dishes.compactMap { meals[$0] }, cooked: Set(cooked.compactMap { meals[$0]?.id }))
+    #expect(result.map { names[$0.id] } == expected, "\(name)")
   }
 
   // MARK: - Dépôt

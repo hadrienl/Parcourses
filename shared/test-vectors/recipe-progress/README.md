@@ -14,6 +14,7 @@ Les vecteurs sont écrits à la main et relus par `reference/recipe_progress.tes
 | --- | --- | --- |
 | `001` | `recipeProgress(revision, stepCount, actions)` | `revision`, `checkedIngredients`, `checkedSteps`, `currentStepIndex`, `isFinished` |
 | `002` | `pruneProgress(stored, keeping)` | repas qui gardent leurs coches, triés |
+| `003` | `cookedLast(dishes, cooked)` | plats du jour, les cuisinés à la fin (#392) |
 
 Actions de `001` : `toggleIngredient` / `toggleStep` (`index` base 0), `open` (`revision` courante de l'entrée :
 différente → coches effacées, et « Annuler » n'est plus possible), `reset` (« Recommencer »), `undoReset` (« Annuler »
@@ -26,5 +27,7 @@ Règles (décisions du 9 décembre 2026) :
 - `isFinished` : au moins une étape, toutes cochées ; les ingrédients ne comptent pas.
 - **Pas d'effacement après 7 jours** ni à la fin de la recette : seulement « Recommencer », une recette modifiée
   (`revision` différente) ou un repas retiré du calendrier (`pruneProgress`).
+- `cookedLast` : la carte « Aujourd'hui » de l'accueil met en avant le premier plat non cuisiné. Chaque groupe garde
+  l'ordre du calendrier ; tous cuisinés, l'ordre ne change pas.
 - Exception des minuteurs (#229), hors de ces vecteurs : dans une recette modifiée, l'étape dont le minuteur continue
   (texte et place inchangés) garde sa coche.

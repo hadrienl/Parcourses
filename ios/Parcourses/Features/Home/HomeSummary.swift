@@ -44,6 +44,12 @@ enum HomeSummary {
       .sorted { $0.position < $1.position }
   }
 
+  /// Plats de la carte « Aujourd'hui » (#392) : les cuisinés passent à la fin, chaque groupe garde l'ordre du
+  /// calendrier. Tous cuisinés, l'ordre ne change pas.
+  static func cookedLast(_ dishes: [MenuEntry], cooked: Set<UUID>) -> [MenuEntry] {
+    dishes.filter { !cooked.contains($0.id) } + dishes.filter { cooked.contains($0.id) }
+  }
+
   /// Les sept jours de la semaine (lundi à dimanche) qui contient `date`, avec leurs plats.
   static func week(
     containing date: Date, snapshot: MenuSnapshot, calendarId: UUID?, calendar base: Calendar = .current

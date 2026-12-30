@@ -91,3 +91,9 @@ export function recipeProgress(input: {
 export function pruneProgress(input: { stored: string[]; keeping: string[] }): string[] {
   return input.stored.filter((id) => input.keeping.includes(id)).sort(byCodeUnit);
 }
+
+/** Plats du jour de l'accueil (#392) : les cuisinés passent à la fin, chaque groupe garde l'ordre du calendrier. */
+export function cookedLast(input: { dishes: string[]; cooked: string[] }): string[] {
+  const isCooked = (id: string) => input.cooked.includes(id);
+  return [...input.dishes.filter((id) => !isCooked(id)), ...input.dishes.filter(isCooked)];
+}
