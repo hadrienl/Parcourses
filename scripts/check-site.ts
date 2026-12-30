@@ -4,6 +4,7 @@
 //   - assetlinks.json : JSON valide, paquet = applicationId d'android/app/build.gradle.kts, empreintes SHA-256 ;
 //   - aucune ressource distante dans les fichiers du site (CSP stricte, ni police ni image ni script d'un autre hôte),
 //     ressources locales et ancres internes qui existent, image de partage locale ;
+//   - site/aide/claude/ : aide publique du connecteur, liée depuis l'accueil, à l'adresse de serveur des apps (#406) ;
 //   - site/photos/ : copies exactes des vignettes du catalogue, toutes utilisées ;
 //   - les pages /confidentialite/, /supprimer-mes-donnees/ (#87, lot 87.8) et /regles/ (#173) existent, et le pied de
 //     page de l'accueil renvoie vers chacune ;
@@ -120,6 +121,18 @@ for (const path of files.filter((p) => /\.(html|css|js|svg)$/.test(p))) {
     if (!url?.startsWith(`https://${DOMAIN}/`)) fail(`index.html : ${prop} doit pointer vers https://${DOMAIN}/`);
     else if (!files.includes(url.slice(`https://${DOMAIN}/`.length))) fail(`index.html : ${url} absent de site/`);
   }
+}
+
+// Aide publique du connecteur Claude (#406) : présente, liée depuis l'accueil, avec l'adresse de serveur que les apps donnent.
+try {
+  const help = read("aide/claude/index.html");
+  if (!/<h1>/.test(help)) fail("aide/claude/index.html : titre h1 absent");
+  if (!read("index.html").includes('href="/aide/claude/"')) fail("index.html : sans lien vers /aide/claude/");
+  const { cases } = JSON.parse(Deno.readTextFileSync("shared/test-vectors/agent-connection/001-claude-url.json"));
+  const endpoint = cases[0].input.endpoint;
+  if (!help.includes(`<code>${endpoint}</code>`)) fail(`aide/claude/index.html : adresse ${endpoint} absente`);
+} catch (e) {
+  fail(`aide/claude/index.html : ${e instanceof Error ? e.message : e}`);
 }
 
 // Photos de la page d'accueil : copies des vignettes du catalogue (plat.webp vient de design/182/), toutes utilisées.

@@ -8,6 +8,7 @@ déjà vers `hadrienl.github.io`. Le site sert ces choses :
 | `/` | Page d'accueil qui annonce l'app : promesse, fonctionnement, histoire, confidentialité, menus, cuisine, liens des stores. Statique et sans script : le tri du ticket se joue en CSS (deux boutons radio, `:has()`). Styles dans `home.css`, identité Marché (#307). Photos dans `photos/`. Image de partage `og.png` (1200 × 630), icônes `icon.svg`, `favicon-32.png` et `apple-touch-icon.png`, tirées de `design/app-icon/`. |
 | `/i/#<jeton>` | Page d'une invitation quand l'app n'est pas installée : trois étapes, puis « Déjà installée ? Ouvrir dans l'app » (`parcourses://invitation#<jeton>`). Elle est statique et ne fait aucun appel réseau. Le jeton reste dans le fragment : il n'est jamais envoyé à l'hébergeur. |
 | `/moderation/#<jeton>` | Page de l'équipe, ouverte depuis le récapitulatif horaire des signalements (#173 §12) : elle montre un mot du catalogue en quarantaine et le réapprouve au clic sur « Réapprouver » (RPC `moderation_preview` puis `approve_product`, clé publishable, CSP `connect-src` vers Supabase seulement). L'ouverture seule ne change rien : un préchargement est sans effet. Le jeton reste dans le fragment, est retiré de l'adresse affichée, et ne part que dans le corps d'un POST, sans Referer. `noindex`. Règles testées par `scripts/moderation_page_test.ts`. |
+| `/aide/claude/` | Aide publique pour connecter Claude (#406) : pas à pas, Team et Enterprise, accès, révocation, dépannage, résumé en anglais. Statique, sans script. Liée depuis l'accueil et le pied de page de `/oauth/`. Ses libellés suivent ceux des apps (`guides.json`, écran « Approuver une connexion ») : les changer ensemble. |
 | `/.well-known/apple-app-site-association` | Liens universels iOS : `QMJKZ67Z3H.app.parcourses`, chemin exact `/i/` avec un fragment non vide (`{"/": "/i/", "#": "?*"}`). |
 | `/.well-known/assetlinks.json` | App Links Android : `eu.hadrien.parcourses` et les empreintes SHA-256 des certificats de signature. |
 
@@ -17,7 +18,8 @@ déjà vers `hadrienl.github.io`. Le site sert ces choses :
 - la forme de l'AASA et de `assetlinks.json`, et leur accord avec `APP_BUNDLE_ID` et `applicationId` ;
 - aucune ressource distante dans les fichiers du site (pages, styles, scripts, SVG), avec une CSP `default-src 'none'` ;
 - des ressources locales (`/…`) et des ancres internes (`#…`) qui existent, une image de partage servie depuis le domaine ;
-- la règle du jeton, comparée au vecteur `shared/test-vectors/sharing/001`.
+- la règle du jeton, comparée au vecteur `shared/test-vectors/sharing/001` ;
+- la page `/aide/claude/` : présente, liée depuis l'accueil, avec l'adresse du serveur donnée par les apps.
 
 ## Mise en place, une fois
 

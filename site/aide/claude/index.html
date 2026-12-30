@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Connecter Claude à Parcourses</title>
+  <meta name="description" content="Connecter Claude à vos menus Parcourses, choisir ce qu'il peut lire ou modifier, retirer son accès, et que faire si ça ne marche pas.">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets.css">
+</head>
+<body>
+  <!-- Aide publique du connecteur (#406). Libellés de l'app : shared/test-vectors/agent-guide/guides.json, Pairing.swift
+       et PairingDialog.kt. Accès : docs/weekly-menus.md et /confidentialite/#assistants. Adresse du serveur :
+       shared/test-vectors/agent-connection/001-claude-url.json. -->
+  <main class="doc">
+    <div class="top">
+      <p class="brand">Parcourses</p>
+      <a href="/">Accueil</a>
+    </div>
+    <h1>Connecter Claude à Parcourses</h1>
+    <p class="note"><a href="#english" lang="en" hreflang="en">Summary in English</a></p>
+
+    <p>Parcourses est une app de menus et de listes de courses, pour iPhone et Android. Une fois connecté, Claude peut lire vos menus et y ajouter des repas, avec leurs recettes.</p>
+    <p>Vous retrouvez ces repas dans l'onglet «&nbsp;Menus&nbsp;» de l'app. Elle peut ensuite en tirer votre liste de courses, rangée par rayon.</p>
+
+    <h2>Avant de commencer</h2>
+    <p>Il vous faut&nbsp;:</p>
+    <ul>
+      <li>l'app Parcourses sur votre téléphone&nbsp;;</li>
+      <li>un compte Parcourses avec une adresse e-mail&nbsp;;</li>
+      <li>un compte Claude. Avec Claude gratuit, vous ne pouvez avoir qu'un seul connecteur personnalisé à la fois&nbsp;;</li>
+      <li>de préférence, un ordinateur&nbsp;: nous vous conseillons d'y faire la connexion, avec votre téléphone à côté.</li>
+    </ul>
+    <p>Pas encore de calendrier de menus&nbsp;? Vous pourrez créer le premier pendant la connexion.</p>
+    <p>Votre compte Claude est celui d'une entreprise ou d'une équipe&nbsp;? Lisez d'abord <a href="#equipe">Claude Team et Enterprise</a>.</p>
+
+    <h2 id="connecter">Connecter Claude</h2>
+    <ol>
+      <li>Sur votre téléphone, dans Parcourses, ouvrez «&nbsp;Compte&nbsp;», «&nbsp;Connexion agents&nbsp;», puis «&nbsp;Claude&nbsp;». Touchez «&nbsp;Envoyer le lien vers mon ordinateur&nbsp;».</li>
+      <li>Sur l'ordinateur, ouvrez ce lien et connectez-vous à Claude si besoin. Une fenêtre propose d'ajouter un connecteur personnalisé. Le nom et l'adresse sont déjà remplis&nbsp;: choisissez «&nbsp;Ajouter&nbsp;». Si Claude affiche «&nbsp;Continuer&nbsp;», choisissez-le d'abord.</li>
+      <li>Choisissez «&nbsp;Connecter&nbsp;». Une page de Parcourses s'ouvre, avec un QR code et un code court. Ils sont valables moins de 5&nbsp;minutes.</li>
+      <li>Scannez le QR code avec l'appareil photo de votre téléphone. Vous pouvez aussi saisir le code court dans l'app&nbsp;: «&nbsp;Compte&nbsp;», «&nbsp;Connexion agents&nbsp;», «&nbsp;Approuver une connexion&nbsp;».</li>
+      <li>Dans l'app, cochez les calendriers à ouvrir à Claude. Pour qu'il puisse ajouter des repas, activez aussi «&nbsp;Autoriser l'écriture&nbsp;». Confirmez avec «&nbsp;J'ai lancé moi-même cette connexion&nbsp;», puis touchez «&nbsp;Autoriser&nbsp;».</li>
+      <li>Revenez à Claude, sur l'ordinateur&nbsp;: Parcourses est connecté. Dans une conversation, demandez vos repas.</li>
+    </ol>
+    <p>Vous n'avez pas lancé cette connexion, ou quelqu'un vous a envoyé le lien ou le code&nbsp;? Touchez «&nbsp;Refuser&nbsp;».</p>
+    <p><a href="/aide/agents/claude.mp4">Voir la connexion en vidéo</a> (53&nbsp;secondes, sans paroles). Elle part du bouton «&nbsp;Ajouter à Claude&nbsp;» de l'app&nbsp;; les étapes suivantes sont les mêmes.</p>
+
+    <h2 id="equipe">Claude Team et Enterprise</h2>
+    <p>Avec ces offres, un simple membre ne peut pas ajouter lui-même un connecteur personnalisé. Un propriétaire de l'organisation doit d'abord le faire, dans les réglages de l'organisation, à la page des connecteurs. Envoyez-lui cette adresse&nbsp;:</p>
+    <p><code>https://wqqnehsbepwpsjfvdpuh.supabase.co/functions/v1/menus-mcp</code></p>
+    <p>Pour la connexion, il choisit «&nbsp;OAuth&nbsp;». Ensuite, ouvrez la page des connecteurs de votre propre compte Claude, trouvez Parcourses et choisissez «&nbsp;Connecter&nbsp;». Continuez à l'étape&nbsp;3 ci-dessus. Chacun se connecte avec son propre compte Parcourses.</p>
+
+    <h2>Que demander à Claude</h2>
+    <ul>
+      <li>«&nbsp;Prépare cinq dîners à partir de demain et ajoute-les à mon calendrier Parcourses.&nbsp;»</li>
+      <li>«&nbsp;Remplace le plat de jeudi par une recette végétarienne prête en 30&nbsp;minutes.&nbsp;»</li>
+      <li>«&nbsp;Propose trois repas pour ce week-end à partir de mes recettes favorites.&nbsp;»</li>
+      <li>«&nbsp;Qu'est-ce qu'on mange cette semaine, et que faut-il préparer la veille&nbsp;?&nbsp;»</li>
+    </ul>
+    <p>Dites aussi pour combien de personnes vous cuisinez. Claude peut vous demander votre accord avant chaque ajout. Les photos sont facultatives&nbsp;: une recette sans photo s'enregistre aussi.</p>
+
+    <h2 id="acces">Ce que Claude peut lire et modifier</h2>
+    <ul>
+      <li><strong>Vos calendriers de menus</strong>&nbsp;: seulement ceux que vous cochez. Claude y lit les repas et leurs recettes.</li>
+      <li><strong>Avec l'écriture autorisée</strong>&nbsp;: il peut aussi ajouter, modifier et supprimer des repas dans ces calendriers. Si un calendrier est partagé, ses autres membres voient ces changements.</li>
+      <li><strong>Vos recettes favorites</strong>&nbsp;: il peut toutes les lire, sans les modifier. Ce n'est pas un choix à part.</li>
+      <li><strong>Votre adresse e-mail</strong>&nbsp;: Claude reçoit celle de votre compte Parcourses.</li>
+    </ul>
+    <p>Claude n'a accès ni à vos listes de courses, ni à vos visites en magasin, ni aux calendriers que vous n'avez pas cochés.</p>
+    <p>Ce que Claude lit passe par Anthropic, l'éditeur de Claude, selon ses propres règles. Tous les détails sont dans notre <a href="/confidentialite/#assistants">politique de confidentialité</a>.</p>
+
+    <h2 id="retirer">Retirer l'accès</h2>
+    <p>Dans l'app, ouvrez «&nbsp;Compte&nbsp;», puis «&nbsp;Connexion agents&nbsp;». Sous «&nbsp;Agents connectés&nbsp;», touchez «&nbsp;Révoquer&nbsp;» à côté de Claude. Il perd aussitôt l'accès à vos calendriers et à vos favoris. Les repas déjà ajoutés restent.</p>
+    <p>Vous pouvez ensuite supprimer le connecteur Parcourses dans les réglages de Claude.</p>
+
+    <h2 id="depannage">Si ça ne marche pas</h2>
+    <h3>Claude ne trouve pas Parcourses</h3>
+    <p>Dans la conversation, ouvrez «&nbsp;+&nbsp;», puis «&nbsp;Connecteurs&nbsp;», et activez Parcourses.</p>
+    <h3>Claude lit mes menus, mais n'ajoute rien</h3>
+    <p>L'écriture n'est sans doute pas autorisée pour ce calendrier. Dans les réglages de Claude, déconnectez Parcourses, puis reconnectez-le. Cette fois, activez «&nbsp;Autoriser l'écriture&nbsp;». Si quelqu'un partage ce calendrier avec vous en lecture seule, Claude ne pourra que le lire, lui aussi.</p>
+    <h3>Il manque un calendrier</h3>
+    <p>Claude ne voit que les calendriers cochés. Reconnectez Parcourses de la même façon, et cochez tous ceux que vous voulez lui ouvrir.</p>
+    <h3>«&nbsp;Cette demande n'est plus valable&nbsp;»</h3>
+    <p>La demande a expiré ou a été refusée. Retournez dans Claude et choisissez de nouveau «&nbsp;Connecter&nbsp;»&nbsp;: une nouvelle page s'ouvre.</p>
+    <h3>Je ne peux pas utiliser l'app pour donner mon accord</h3>
+    <p>Sur la page de Parcourses, choisissez «&nbsp;Utiliser un code e-mail&nbsp;», puis saisissez l'adresse de votre compte. Cette page ne crée pas de compte&nbsp;: il doit déjà exister. Pour que Claude puisse ajouter des repas, choisissez «&nbsp;Lecture et écriture&nbsp;» sous le calendrier.</p>
+    <h3>Un repas affiche «&nbsp;Parts à préciser&nbsp;»</h3>
+    <p>Dites à Claude pour combien de personnes est ce repas, et demandez-lui de le corriger. Sans ce nombre, l'app ne peut pas préparer les courses de la période.</p>
+
+    <h2 id="contact">Nous écrire</h2>
+    <p>Une question, un problème, une faille de sécurité à signaler&nbsp;? Écrivez à <a href="mailto:parcourses@hadrien.eu">parcourses@hadrien.eu</a>. N'envoyez jamais de mot de passe, de code ni de jeton.</p>
+
+    <section id="english" lang="en" aria-labelledby="english-title">
+      <h2 id="english-title">Summary in English</h2>
+      <p>Parcourses is a meal planning and grocery list app for iPhone and Android, in French. This connector lets Claude read the meal calendars you choose and, if you allow it, add, edit and delete meals in them. The app can then turn planned meals into a grocery list.</p>
+      <ul>
+        <li><strong>You need</strong> the Parcourses app, a Parcourses account with an email address, and a Claude account.</li>
+        <li><strong>To connect</strong>, add Parcourses as a custom connector in Claude. We recommend using a computer. In the app, open “Compte”, “Connexion agents”, “Claude”, and send the link to your computer. Add the connector, select Connect, then scan the QR code and approve in the app. On Team and Enterprise plans, an organization owner must add the connector first.</li>
+        <li><strong>Access</strong> is read-only unless you allow writing for a calendar. Claude can also read all your favorite recipes and receives your account email address. It cannot see your grocery lists or store visits. Recipe photos are optional.</li>
+        <li><strong>To remove access</strong>, open “Compte”, “Connexion agents” in the app and tap “Révoquer”.</li>
+        <li><strong>Support and security reports</strong>: <a href="mailto:parcourses@hadrien.eu">parcourses@hadrien.eu</a>. See also our <a href="/confidentialite/#assistants" hreflang="fr">privacy policy</a> (in French).</li>
+      </ul>
+    </section>
+
+    <p class="foot"><a href="/">Accueil</a><a href="/confidentialite/">Confidentialité</a><a href="/supprimer-mes-donnees/">Supprimer mes données</a></p>
+  </main>
+</body>
+</html>
