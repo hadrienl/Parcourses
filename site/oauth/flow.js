@@ -164,6 +164,8 @@
     if (status === 401 || status === 403) {
       // Un 403 sur l'accord vient d'un droit retiré sur un calendrier, pas de la session.
       if (action === "agent_grant" && status === 403) return { kind: "other", message: GRANT_REFUSED };
+      // Un 403 à la création vient du calendrier (déjà créé, puis supprimé ailleurs) : la relecture de la liste tranche.
+      if (action === "calendar_create" && status === 403) return { kind: "other", message: GENERIC };
       return { kind: "session", message: SESSION_LOST };
     }
     return { kind: "other", message: GENERIC };

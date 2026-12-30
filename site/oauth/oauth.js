@@ -25,7 +25,7 @@
   const now=document.activeElement;
   if(from&&from!==document.body&&(!now||now===document.body)&&!from.closest('[hidden]'))from.focus();
  }
- const buttons=enabled=>document.querySelectorAll('button').forEach(b=>{b.disabled=!enabled||(expired&&(b.id==='approve'||b.id==='keep'));});
+ const buttons=enabled=>document.querySelectorAll('button').forEach(b=>{b.disabled=!enabled||(expired&&(b.id==='approve'||b.id==='keep'))||(b.id==='approve'&&!!firstFields&&!!nameProblem());});
  // Erreur en français (le texte du serveur n'est jamais repris) ; le type dit quel écran afficher.
  function failure(path,status,data,action) {const {kind,message}=flow.describeError(path,status,data,action),error=new Error(message);error.kind=kind;return error;}
  // Réponse 200 sans les champs attendus : message français, et on peut réessayer.
@@ -38,7 +38,32 @@
   if(!response.ok)throw failure(path,response.status,data,action);
   return data;
  }
- async function rpc(action,args={}) {return api('/rest/v1/rpc/menus_execute',{p_action:action,p_args:{...args,request_id:crypto.randomUUID()}},'POST',action);}
+ async function rpc(action,args={},request_id=crypto.randomUUID()) {return api('/rest/v1/rpc/menus_execute',{p_action:action,p_args:{...args,request_id}},'POST',action);}
+ // Premier calendrier, créé ici quand le compte n'en a aucun (#398) : mêmes règles et mêmes textes que dans l'app
+ // (FirstCalendar.swift, FirstCalendar.kt).
+ const FIRST_CALENDAR={
+  defaultName:'Menus du foyer',
+  // Limite du serveur (menus.calendars.name), en points de code comme char_length.
+  nameLimit:100,
+  prompt:'Donnez un nom à votre premier calendrier.',
+  nameNeeded:'Donnez un nom au calendrier pour continuer.',
+  nameTooLong:'Ce nom est trop long : 100 caractères au plus.',
+  failure:'Le calendrier n’a pas pu être créé. Vérifiez la connexion, puis réessayez.',
+  unsure:'Le calendrier a peut-être été créé. Relisez vos calendriers avant de recommencer.',
+  changed:'Vos calendriers ont changé. Vérifiez ceux que vous partagez, puis réessayez.',
+  writingNote:'Nécessaire pour que l’agent ajoute des plats.',
+  hint:'Vos listes de courses et le reste de votre compte restent hors de cet accès.',
+ };
+ // Saisie gardée d'un essai à l'autre. requestId : le même tant que la création reste incertaine, le serveur ne la rejoue
+ // pas. sent : nom envoyé, pour reconnaître le calendrier si la réponse s'est perdue. made : calendrier créé ici.
+ const newFirst=owner=>({owner,name:FIRST_CALENDAR.defaultName,writable:true,requestId:crypto.randomUUID(),sent:null,made:null});
+ // firstFields : champ et case affichés ; null dès que le compte a un calendrier.
+ let first=newFirst(''),firstFields=null;
+ function nameProblem() {
+  const name=first.name.trim();
+  if(!name)return FIRST_CALENDAR.nameNeeded;
+  return Array.from(name).length>FIRST_CALENDAR.nameLimit?FIRST_CALENDAR.nameTooLong:'';
+ }
  // Erreur d'envoi du code : affichée juste sous le bouton (role=alert), pas seulement dans la ligne d'état en haut.
  const sendError=alertIn('send-error');
  // Un bouton désactivé ne prend pas le focus : celui du bouton « Réessayer » est donné quand la requête est finie.
@@ -130,7 +155,7 @@
  const authorizationPath='/auth/v1/oauth/authorizations/'+encodeURIComponent(authorizationId);
  // Demande que la page ne peut plus finir : écran « Cette demande n'est plus valable ».
  function ended(reason) {const error=new Error(reason+' Relancez la connexion depuis votre agent.');error.kind='authorization';return error;}
- const unchanged=()=>ended('Cette page n’a rien modifié.');
+ const unchanged=()=>ended(first.made?'Votre calendrier a été créé, mais les accès de votre agent n’ont pas changé.':'Cette page n’a rien modifié.');
  // Agent déjà autorisé (#237) : lire la demande auprès d'Auth l'approuverait aussitôt. Cette lecture-ci n'approuve rien ;
  // null : agent jamais autorisé, ou demande qu'Auth traitera lui-même (expirée, nouvel accord).
  async function review() {
@@ -156,28 +181,66 @@
  }
  // Textes de la première connexion, lus dans la page : ils reviennent si l'accord a été révoqué entre-temps.
  const FIRST={approve:q('approve').textContent,hint:q('calendars-hint')?.textContent};
- async function showConsent(moveFocus) {
-  if(!details?.client||typeof details.client!=='object'||typeof details.redirect_uri!=='string')throw malformed();
+ async function readCalendars() {
   const calendars=(await rpc('calendars_list'))?.calendars;
   if(!Array.isArray(calendars)||calendars.some(cal=>!cal||typeof cal.id!=='string'||typeof cal.name!=='string'))throw malformed();
-  const known=details.known===true;
+  return calendars;
+ }
+ async function showConsent(moveFocus) {
+  if(!details?.client||typeof details.client!=='object'||typeof details.redirect_uri!=='string')throw malformed();
+  const calendars=await readCalendars();
+  // Autre compte : rien de la saisie de l'ancien ne reste.
+  if(first.owner!==email)first=newFirst(email);
+  q('login').hidden=true;q('retry').hidden=true;q('consent').hidden=false;step(3);consentError('');
+  q('client').textContent=(details.client.client_name||details.client.name||'Cet agent')+(details.known===true?' est déjà autorisé':' demande un accès');
+  q('target').textContent='Retour vers '+flow.redirectHost(details.redirect_uri)+'.';
+  q('scopes').textContent='Informations d’identité transmises à l’agent : '+(details.scope||'aucune')+'.';
+  drawCalendars(calendars);
+  watchDeadline();
+  if(moveFocus)q('client').focus();
+ }
+ // Nom et droit du premier calendrier, à la place de la liste vide.
+ function drawFirstFields() {
+  const make=(tag,props)=>Object.assign(document.createElement(tag),props);
+  const field=make('div',{className:'first-calendar'}),label=make('label',{htmlFor:'first-name',textContent:'Nom du calendrier'});
+  const name=make('input',{id:'first-name',type:'text',value:first.name,placeholder:'Exemple : '+FIRST_CALENDAR.defaultName,autocomplete:'off',enterKeyHint:'done'});
+  const problem=make('p',{id:'first-name-problem',className:'alert'});
+  problem.setAttribute('role','alert');name.setAttribute('aria-describedby','first-name-problem');
+  const row=make('div',{className:'calendar'}),choice=document.createElement('label');
+  const write=make('input',{id:'first-write',type:'checkbox',checked:first.writable}),note=make('p',{id:'first-write-note',className:'right',textContent:FIRST_CALENDAR.writingNote});
+  write.setAttribute('aria-describedby','first-write-note');
+  const check=()=>{
+   const text=nameProblem();
+   // Écrit seulement s'il change : une alerte réécrite serait relue à chaque lettre.
+   if(problem.textContent!==text)problem.textContent=text;
+   problem.hidden=!text;name.setAttribute('aria-invalid',String(!!text));
+  };
+  name.addEventListener('input',()=>{first.name=name.value;check();buttons(!requesting);});
+  write.addEventListener('change',()=>{first.writable=write.checked;});
+  field.append(label,name,problem);choice.append(write,document.createTextNode('Autoriser l’écriture'));row.append(choice,note);
+  q('calendars').append(field,row);
+  firstFields=[name,write];check();
+ }
+ function drawCalendars(calendars) {
+  const known=details.known===true,none=!calendars.length;
+  // Calendrier créé ici puis supprimé ailleurs : on repart de zéro, avec un autre numéro de demande.
+  if(first.made&&!calendars.some(cal=>cal.id===first.made))Object.assign(first,{made:null,sent:null,requestId:crypto.randomUUID()});
+  // Réponse perdue, puis calendrier retrouvé : le droit choisi lui revient. Jamais à un autre calendrier.
+  if(!first.made&&first.sent!==null&&calendars.length===1&&calendars[0].role==='owner'&&calendars[0].name===first.sent)first.made=calendars[0].id;
   // Droits actuels de l'agent. Ils servent à cocher les cases, jamais à écrire : seul « Enregistrer » écrit.
   const current=known?flow.currentRights?.(details.grants,calendars)??{}:{},kept=Object.keys(current).length>0;
-  q('login').hidden=true;q('retry').hidden=true;q('consent').hidden=false;step(3);consentError('');
-  q('client').textContent=(details.client.client_name||details.client.name||'Cet agent')+(known?' est déjà autorisé':' demande un accès');
-  q('approve').textContent=known?'Enregistrer ces accès':FIRST.approve;
+  q('approve').textContent=known?'Enregistrer ces accès':none?'Autoriser':FIRST.approve;
   q('deny').hidden=known;
   // « ?. » : une ancienne page en cache n'a pas ces éléments ; la fermer garde les accès.
   if(q('keep'))q('keep').hidden=!known||!kept;
   if(q('doubt'))q('doubt').hidden=!known;
-  if(q('calendars-hint'))q('calendars-hint').textContent=known?'Cochez pour ajouter un calendrier, en lecture seule par défaut. Décochez pour le retirer : l’assistant n’y aura plus accès. Vos listes de courses et le reste de votre compte restent hors de cet accès.':FIRST.hint;
-  q('target').textContent='Retour vers '+flow.redirectHost(details.redirect_uri)+'.';
-  q('scopes').textContent='Informations d’identité transmises à l’agent : '+(details.scope||'aucune')+'.';
-  q('calendars').replaceChildren();
+  if(q('calendars-hint'))q('calendars-hint').textContent=none?FIRST_CALENDAR.hint:known?'Cochez pour ajouter un calendrier, en lecture seule par défaut. Décochez pour le retirer : l’assistant n’y aura plus accès. Vos listes de courses et le reste de votre compte restent hors de cet accès.':FIRST.hint;
+  q('calendars').replaceChildren();firstFields=null;
+  if(none)drawFirstFields();
   const preselected=flow.preselectedCalendar?.(calendars) ?? (calendars.length===1?calendars[0].id:null);
   for(const cal of calendars){
    const row=document.createElement('div');row.className='calendar';
-   const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.dataset.calendar=cal.id;check.checked=kept?cal.id in current:cal.id===preselected;
+   const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.dataset.calendar=cal.id;check.checked=kept?cal.id in current:cal.id===preselected||cal.id===first.made;
    label.append(check,document.createTextNode(cal.name));row.append(label);
    // Lecture seule par défaut, écriture au choix ; un calendrier que l'utilisateur n'a qu'en lecture ne propose pas de choix.
    // La phrase sous le menu dit ce que l'assistant pourra faire avec le droit choisi.
@@ -188,8 +251,8 @@
     select.setAttribute('aria-describedby',effect.id);
     for(const right of rights)select.add(new Option(right.label,right.value));
     // Un ancien flow.js en cache plaçait l’écriture en tête de liste.
-    select.value=current[cal.id]??'read';effect.textContent=rights.find(right=>right.value===select.value).effect;
-    select.addEventListener('change',()=>{effect.textContent=rights.find(right=>right.value===select.value).effect;});
+    select.value=current[cal.id]??(cal.id===first.made&&first.writable?'write':'read');effect.textContent=rights.find(right=>right.value===select.value).effect;
+    select.addEventListener('change',()=>{effect.textContent=rights.find(right=>right.value===select.value).effect;if(cal.id===first.made)first.writable=select.value==='write';});
     row.append(select);
    }else{
     effect.textContent='Lecture seule, car vous ne pouvez vous-même que consulter ce calendrier. '+rights[0].effect;
@@ -197,11 +260,36 @@
    row.append(effect);
    q('calendars').append(row);
   }
-  if(!calendars.length)say('Créez d’abord un calendrier dans l’app, puis recommencez la connexion.');
+  if(none)say(FIRST_CALENDAR.prompt);
   else if(!known)say('Seuls les calendriers cochés seront accessibles.');
   else say(kept?'Vos choix actuels sont cochés. Modifiez-les, ou gardez-les tels quels.':'Cet agent n’a plus accès à aucun calendrier. Choisissez ceux à partager.');
-  watchDeadline();
-  if(moveFocus)q('client').focus();
+ }
+ // Crée le premier calendrier et l'affiche coché, avec le droit choisi : un nouvel essai n'enverra plus que la suite.
+ // Faux : rien n'est sûr, l'écran « Réessayer » relira la liste.
+ async function createFirst() {
+  const name=first.name.trim();
+  first.sent=name;
+  for(const field of firstFields)field.disabled=true;
+  try{
+   const id=(await rpc('calendar_create',{name},first.requestId))?.calendar_id;
+   if(typeof id!=='string'||!id)throw malformed();
+   first.made=id;drawCalendars([{id,name,role:'owner'}]);
+   return true;
+  }catch(e){
+   if(e.kind==='session'||e.kind==='suspended')throw e;
+   // Le calendrier existe peut-être : la liste relue tranche, sinon un autre nom ferait un doublon.
+   let calendars;
+   try{calendars=await readCalendars();}
+   catch(again){
+    if(again.kind==='session'||again.kind==='suspended')throw again;
+    unavailable(FIRST_CALENDAR.unsure,()=>loadConsent(true));return false;
+   }
+   drawCalendars(calendars);
+   if(first.made)return true;
+   // Refus net et liste vide : ce numéro ne servira plus (calendrier créé puis supprimé ailleurs, par exemple).
+   if(e.kind!=='network'&&e.kind!=='unavailable')first.requestId=crypto.randomUUID();
+   throw new Error(calendars.length?FIRST_CALENDAR.changed:FIRST_CALENDAR.failure);
+  }
  }
  // Service injoignable ou indisponible : écran avec « Réessayer », qui relance seulement cette étape (la session est
  // ouverte : ni nouveau code ni nouvelle vérification). Les autres erreurs remontent à guarded.
@@ -284,6 +372,13 @@
  q('approve').addEventListener('click',()=>guarded(async()=>{
   consentError('');
   if(isExpired())throw new Error('Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent.');
+  if(firstFields){
+   const problem=nameProblem();
+   if(problem)throw new Error(problem);
+   if(!await createFirst())return;
+   // La création a pu durer : ne pas approuver pour un agent qui n'attend plus.
+   if(isExpired())throw new Error('Le délai d’attente de votre agent est dépassé. Relancez la connexion depuis l’agent.');
+  }
   const calendars=Array.from(q('calendars').querySelectorAll('input:checked')).map(check=>({id:check.dataset.calendar,writable:check.closest('.calendar').querySelector('select')?.value==='write'}));
   if(!calendars.length)throw new Error(details.known?'Sélectionnez au moins un calendrier.':'Sélectionnez au moins un calendrier, ou refusez la demande.');
   if(details.known){
