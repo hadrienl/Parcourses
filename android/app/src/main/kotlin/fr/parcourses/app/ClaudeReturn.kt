@@ -36,6 +36,7 @@ internal class ClaudeReturn(
 /**
  * Au retour du navigateur, relit les agents connectés. Une demande d'approbation arrivée entre-temps ([pairing]), même
  * refusée, prouve que Claude a accepté le connecteur. Dans le doute (sans compte, lecture en échec), rien n'est dit.
+ * Relu à chaque retour tant que l'essai dure : la connexion a pu se finir dans le navigateur après un premier retour.
  */
 @Composable
 internal fun rememberClaudeReturn(
@@ -54,15 +55,15 @@ internal fun rememberClaudeReturn(
     LaunchedEffect(isBack, pairing) {
         if (pairing) {
             isUnconnected = false
-        } else if (isBack && connected) {
-            menus.loadGrants()
-            isUnconnected = menus.grantsLoaded && !menus.grantsFailed &&
-                !AgentConnection.includesClaude(menus.grants.map { it.text("client_name") })
-        }
-        if (pairing || isBack) {
             isOpened = false
-            isBack = false
+        } else if (isBack) {
+            if (connected) menus.loadGrants()
+            val isRead = connected && menus.grantsLoaded && !menus.grantsFailed
+            val isClaude = isRead && AgentConnection.includesClaude(menus.grants.map { it.text("client_name") })
+            isUnconnected = isRead && !isClaude
+            if (isClaude) isOpened = false
         }
+        isBack = false
     }
     val forget = { opened: Boolean ->
         isOpened = opened

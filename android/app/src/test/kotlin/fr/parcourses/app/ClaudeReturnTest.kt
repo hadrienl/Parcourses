@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -36,6 +37,7 @@ class ClaudeReturnTest {
     @get:Rule
     val rule = createComposeRule()
 
+    private val restoration = StateRestorationTester(rule)
     private val server = MenusServer()
     private val owner =
         object : LifecycleOwner {
@@ -53,7 +55,7 @@ class ClaudeReturnTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val menus = MenusState(server, app.getSharedPreferences("claude", Context.MODE_PRIVATE), {})
         rule.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
-        rule.setContent {
+        restoration.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
                 ParcoursesTheme {
                     val claude = rememberClaudeReturn(menus, connected, pairing)
@@ -165,6 +167,52 @@ class ClaudeReturnTest {
         comeBack()
         awaitRead()
         assertNoHelp()
+    }
+
+    /** Premier retour trop tôt, puis connexion finie dans le navigateur : l'aide s'efface au retour suivant. */
+    @Test
+    fun aConnectionFinishedLaterClearsTheHelp() {
+        answer()
+        show()
+        open()
+        comeBack()
+        awaitHelp()
+        answer("Claude")
+        comeBack()
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithTag(TAG_AGENTS_UNCONNECTED).fetchSemanticsNodes().isEmpty()
+        }
+        assertEquals(2, reads())
+        // Essai fini : plus rien à relire.
+        comeBack()
+        assertEquals(2, reads())
+    }
+
+    /** Hors connexion au premier retour : l'aide vient au suivant. */
+    @Test
+    fun aFailedReadingIsTriedAgainOnTheNextReturn() {
+        server.offlineActions += "agent_grants"
+        show()
+        open()
+        comeBack()
+        awaitRead()
+        assertNoHelp()
+        server.offlineActions.clear()
+        answer()
+        comeBack()
+        awaitHelp()
+    }
+
+    /** App fermée par Android pendant que le navigateur est devant. */
+    @Test
+    fun theReturnSurvivesARecreation() {
+        answer()
+        show()
+        open()
+        move(Lifecycle.State.CREATED)
+        restoration.emulateSavedInstanceStateRestore()
+        move(Lifecycle.State.RESUMED)
+        awaitHelp()
     }
 
     @Test

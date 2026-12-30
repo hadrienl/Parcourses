@@ -103,7 +103,7 @@ nonisolated final class AgentBrowserUITests: ParcoursesUITestCase {
     }
   }
 
-  /// Navigateur fermé sans qu'aucune demande n'arrive (#407) : la page dit quoi vérifier, jusqu'au nouvel essai.
+  /// Navigateur fermé sans qu'aucune demande n'arrive (#407) : la page dit quoi vérifier, à chaque essai.
   @MainActor
   func testClosingClaudeWithoutConnectionExplainsWhatToCheck() throws {
     let page = try AgentPage()
@@ -128,6 +128,24 @@ nonisolated final class AgentBrowserUITests: ParcoursesUITestCase {
       reveal(open, in: app)
       open.tap()
       closeBrowser(in: app)
+      XCTAssertTrue(help.waitForExistence(timeout: 15), suffix)
+      app.terminate()
+    }
+  }
+
+  /// Claude déjà connecté, ou agents illisibles (#407) : rien n'est dit au retour.
+  @MainActor
+  func testNoAccountHelpWhenConnectedOrUnknown() throws {
+    let page = try AgentPage()
+    defer { page.stop() }
+    for grant in ["connected", "unreadable"] {
+      let app = openClaude(page, settings: ["PARCOURSES_TEST_CLAUDE_GRANT": grant])
+      let open = app.buttons["agentsClaudeOpen"]
+      reveal(open, in: app)
+      open.tap()
+      closeBrowser(in: app)
+      XCTAssertTrue(open.waitForExistence(timeout: 15), grant)
+      XCTAssertFalse(app.staticTexts["agentsUnconnected"].waitForExistence(timeout: 5), grant)
       app.terminate()
     }
   }
