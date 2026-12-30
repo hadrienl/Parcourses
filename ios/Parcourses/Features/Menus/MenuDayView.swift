@@ -6,12 +6,20 @@ struct MenuDayView: View {
   let model: MenusModel
   let cooked: Set<UUID>
   let onCook: (MenuEntry) -> Void
+  /// Jour demandé, et numéro de sa dernière ouverture (`AppNavigation.menusDayOpening`).
+  private let requestedDay: String
+  private let opening: Int
+  /// Jour affiché : Jour précédent et suivant le changent.
   @State private var day: String
   @Environment(\.dynamicTypeSize) private var typeSize
   @ScaledMetric(relativeTo: .largeTitle) private var numberSize = Kitchen.Metrics.dayNumber
 
-  init(model: MenusModel, day: String, cooked: Set<UUID>, onCook: @escaping (MenuEntry) -> Void) {
+  init(
+    model: MenusModel, day: String, opening: Int, cooked: Set<UUID>, onCook: @escaping (MenuEntry) -> Void
+  ) {
     self.model = model
+    requestedDay = day
+    self.opening = opening
     self.cooked = cooked
     self.onCook = onCook
     _day = State(initialValue: day)
@@ -35,6 +43,8 @@ struct MenuDayView: View {
       .padding(.horizontal, Space.m)
       .padding(.bottom, Space.m)
     }
+    // Rouvert depuis l'accueil ou une notification (#391) : retour au jour demandé, sans refaire la page.
+    .onChange(of: opening) { day = requestedDay }
     .background(Kitchen.canvas)
     .accessibilityIdentifier("menuDay")
     .navigationTitle(MenuWeek.dayTitle(date))

@@ -78,9 +78,12 @@ struct MenusView: View {
       .navigationTitle("Mes menus")
       .navigationBarTitleDisplayMode(.inline)
       .navigationDestination(for: MenuDayRoute.self) { route in
-        // Un autre jour ouvert depuis l'accueil remplace celui-ci : vue neuve, sur le bon jour.
-        MenuDayView(model: model, day: route.day, cooked: cooked) { navigation.menusRecipe = $0.id }
-          .id(route.day)
+        // Un autre jour ouvert depuis l'accueil remplace celui-ci : vue neuve, sur le bon jour. Le même jour rouvert
+        // garde la vue, qui y revient (`opening`, #391).
+        MenuDayView(model: model, day: route.day, opening: navigation.menusDayOpening, cooked: cooked) {
+          navigation.menusRecipe = $0.id
+        }
+        .id(route.day)
       }
       .toolbar {
         ToolbarItem(placement: .primaryAction) {

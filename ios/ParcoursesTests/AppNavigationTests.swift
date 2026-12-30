@@ -77,6 +77,16 @@ struct AppNavigationTests {
     #expect(navigation.menusRecipe == nil)
   }
 
+  /// Le même jour rouvert : même route, mais la page est prévenue (#391) ; Jour précédent ou suivant a pu la déplacer.
+  @Test func reopeningTheSameDayTellsItsPage() {
+    let navigation = AppNavigation()
+    navigation.openDay("2026-12-10")
+    let opening = navigation.menusDayOpening
+    navigation.cook(Self.entry(day: "2026-12-10"))
+    #expect(navigation.menus == [MenuDayRoute(day: "2026-12-10")])
+    #expect(navigation.menusDayOpening != opening)
+  }
+
   /// Changer d'onglet ne touche à aucune pile.
   @Test func switchingTabsKeepsEveryStack() {
     let navigation = AppNavigation()

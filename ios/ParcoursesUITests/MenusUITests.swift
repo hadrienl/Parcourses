@@ -525,7 +525,11 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(recipe.buttons["recipe.favorite"].isHittable)
     if let sheet { XCTAssertFalse(sheet.exists) }
     recipe.buttons["Fermer"].tap()
+    XCTAssertTrue(recipe.waitForNonExistence(timeout: 10))
     XCTAssertTrue(app.descendants(matching: .any)["menuDay"].waitForExistence(timeout: 15))
+    // La page a son contenu et ses boutons (#391).
+    XCTAssertTrue(app.descendants(matching: .any)["menuDayHeader"].isHittable)
+    XCTAssertTrue(app.buttons["menuDayNext"].isHittable)
     XCTAssertTrue(tabButton("Menus", in: app).isSelected)
     XCTAssertTrue(tabButton("Menus", in: app).isHittable)
     if let sheet { XCTAssertFalse(sheet.exists) }
@@ -536,6 +540,44 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     let app = launchNotified()
     XCTAssertTrue(tabButton("Aujourd'hui", in: app).waitForExistence(timeout: 15))
     returnFromReminder(app)
+  }
+
+  /// Page du jour déjà ouverte, puis quittée par « Jour précédent » (#391) : la recette fermée, c'est le jour du plat qui
+  /// s'affiche, et non celui où l'on était passé.
+  @MainActor
+  func testReminderReturnsToTheDayOfItsDish() {
+    let gratin = "77777777-7777-4777-8777-777777777778"
+    let app = launch(
+      reset: true,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh", "PARCOURSES_TEST_NOTIFIED_ENTRY": gratin,
+      ])
+    let tomorrow = app.buttons["tonightTomorrow"]
+    XCTAssertTrue(tomorrow.waitForExistence(timeout: 15))
+    reveal(tomorrow, in: app)
+    tomorrow.tap()
+    let dish = app.descendants(matching: .any)["dayDish.\(gratin.uppercased())"]
+    XCTAssertTrue(dish.waitForExistence(timeout: 10))
+    app.buttons["menuDayPrevious"].tap()
+    XCTAssertTrue(dish.waitForNonExistence(timeout: 10))
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+    app.activate()
+    let recipe = app.navigationBars["Gratin de courgettes"]
+    XCTAssertTrue(recipe.waitForExistence(timeout: 20))
+    recipe.buttons["Fermer"].tap()
+    XCTAssertTrue(recipe.waitForNonExistence(timeout: 10))
+    XCTAssertTrue(dish.waitForExistence(timeout: 10), "la page est celle du jour du plat")
+    XCTAssertTrue(app.descendants(matching: .any)["menuDayHeader"].isHittable)
+    XCTAssertTrue(app.buttons["menuDayNext"].isHittable)
+    // Même chose avec « Demain », depuis l'accueil.
+    app.buttons["menuDayPrevious"].tap()
+    XCTAssertTrue(dish.waitForNonExistence(timeout: 10))
+    openTab("Aujourd'hui", in: app)
+    XCTAssertTrue(tomorrow.waitForExistence(timeout: 10))
+    reveal(tomorrow, in: app)
+    tomorrow.tap()
+    XCTAssertTrue(dish.waitForExistence(timeout: 10), "« Demain » ramène à demain")
   }
 
   /// Alerte d'un minuteur (#243) : la recette s'ouvre à son étape ; déjà ouverte ailleurs, elle y revient. Recette
