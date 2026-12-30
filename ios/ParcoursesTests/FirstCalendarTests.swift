@@ -67,7 +67,7 @@ import Testing
 
   private struct Screen {
     let server = Server()
-    let pairing = Pairing()
+    let pairing: Pairing
     let menus: MenusModel
     let first: FirstCalendar
     let model: PairingModel

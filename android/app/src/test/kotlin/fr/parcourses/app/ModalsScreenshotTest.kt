@@ -4,12 +4,14 @@ import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -144,13 +146,17 @@ class ModalsScreenshotTest {
         runBlocking { state.claim() }
         state.first.name = calendarName
         state.confirmed = true
-        // Horloge figée, comme pour « Nouvelle liste » : la boîte a un champ de texte.
-        rule.mainClock.autoAdvance = false
+        var shown by mutableStateOf(false)
         rule.setContent {
-            ParcoursesTheme(darkTheme = dark) { PairingDialog(state, null, PairingActions({}, {}, {})) }
+            ParcoursesTheme(darkTheme = dark) { if (shown) PairingDialog(state, null, PairingActions({}, {}, {})) }
         }
-        rule.mainClock.advanceTimeBy(SETTLE_MS)
-        rule.onNodeWithTag("pairingConfirm").performScrollTo()
+        // Horloge figée avant l'ouverture, comme pour « Nouvelle liste » : la boîte a un champ de texte.
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread {
+            shown = true
+            // Sans attente de repos, personne d'autre ne prévient Compose : la capture serait vide.
+            Snapshot.sendApplyNotifications()
+        }
         rule.mainClock.advanceTimeBy(SETTLE_MS)
         captureScreenRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
     }
