@@ -77,7 +77,7 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
       case "recipeProgress": try replayProgress(name, input, try #require(testCase["expected"] as? [String: Any]))
       case "pruneProgress": try replayPrune(name, input, try #require(testCase["expected"] as? [String]))
       case "cookedLast": try replayCookedLast(name, input, try #require(testCase["expected"] as? [String]))
-      case "nextDish": try replayNextDish(name, input, testCase["expected"] as? String)
+      case "nextDish": try replayNextDish(name, input, try #require(testCase["expected"]) as? String)
       default: Issue.record("fonction inconnue dans \(file.name)")
       }
     }
@@ -172,7 +172,9 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
   /// « Plat suivant » saute les plats cuisinés, coches lues à l'instant ; tous cuisinés, rien à proposer.
   @Test func theNextDishSkipsTheCookedOnes() async throws {
     let calendar = UUID()
-    let today = HomeSummary.dayString(.now)
+    // Jour figé : les plats restent « aujourd'hui » même à minuit.
+    let now = Date.now
+    let today = HomeSummary.dayString(now)
     let dishes = (0..<3).map { position in
       MenuEntry(
         id: UUID(), calendarId: calendar, date: today, position: position, servings: 2,
@@ -183,7 +185,8 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     let data = try JSONEncoder().encode(MenuSnapshot(entries: dishes))
     let gateway = ScriptedSyncGateway()
     await gateway.setMenus { _ in data }
-    let model = MenusModel(gateway: gateway, defaults: defaults)
+    let day = CurrentDay(now: { now }, center: NotificationCenter())
+    let model = MenusModel(gateway: gateway, defaults: defaults, day: day)
     await model.load()
     let store = try #require(model.progressStore)
     #expect(model.upNext(after: dishes[0])?.id == dishes[1].id)

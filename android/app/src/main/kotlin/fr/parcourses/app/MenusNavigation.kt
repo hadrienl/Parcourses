@@ -66,7 +66,7 @@ internal fun CookingRecipe(
     menus: MenusState,
 ) {
     val id = navigation.recipe
-    // Recette refermée, ou remplacée par une autre : ses coches ont pu changer « Cuisiné », donc le plat suivant (#408).
+    // Recette refermée, ou remplacée par une autre : ses coches ont pu changer « Cuisiné », donc le plat suivant.
     LaunchedEffect(id, menus) { menus.refreshCooked() }
     var gone by rememberSaveable { mutableStateOf(false) }
     val entry = id?.let(menus::entryJson)

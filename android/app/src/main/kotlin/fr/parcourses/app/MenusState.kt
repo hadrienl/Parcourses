@@ -548,7 +548,7 @@ internal class MenusState(
     private suspend fun prepareNearPhotos(snapshot: JsonObject) =
         preparePhotos(withContext(io) { snapshot.nearEntries() + snapshot.firstFavorites() })
 
-    /** Relit les plats cuisinés : après une relecture, et à la fermeture d'une recette. */
+    /** Relit les plats cuisinés : après une relecture, et quand la recette ouverte change ou se ferme. */
     suspend fun refreshCooked() {
         val entries = entries
         val loaded = hasSnapshot
