@@ -525,6 +525,7 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(recipe.buttons["recipe.favorite"].isHittable)
     if let sheet { XCTAssertFalse(sheet.exists) }
     recipe.buttons["Fermer"].tap()
+    XCTAssertTrue(recipe.waitForNonExistence(timeout: 10))
     XCTAssertTrue(app.descendants(matching: .any)["menuDay"].waitForExistence(timeout: 15))
     // La page a son contenu et ses boutons (#391).
     XCTAssertTrue(app.descendants(matching: .any)["menuDayHeader"].isHittable)
@@ -568,6 +569,15 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(recipe.waitForNonExistence(timeout: 10))
     XCTAssertTrue(dish.waitForExistence(timeout: 10), "la page est celle du jour du plat")
     XCTAssertTrue(app.descendants(matching: .any)["menuDayHeader"].isHittable)
+    XCTAssertTrue(app.buttons["menuDayNext"].isHittable)
+    // Même chose avec « Demain », depuis l'accueil.
+    app.buttons["menuDayPrevious"].tap()
+    XCTAssertTrue(dish.waitForNonExistence(timeout: 10))
+    openTab("Aujourd'hui", in: app)
+    XCTAssertTrue(tomorrow.waitForExistence(timeout: 10))
+    reveal(tomorrow, in: app)
+    tomorrow.tap()
+    XCTAssertTrue(dish.waitForExistence(timeout: 10), "« Demain » ramène à demain")
   }
 
   /// Alerte d'un minuteur (#243) : la recette s'ouvre à son étape ; déjà ouverte ailleurs, elle y revient. Recette

@@ -77,8 +77,8 @@ struct AppNavigationTests {
     #expect(navigation.menusRecipe == nil)
   }
 
-  /// Le même jour rouvert : même route, mais une page neuve (#391) ; Jour précédent ou suivant avait pu la déplacer.
-  @Test func reopeningTheSameDayRenewsItsPage() {
+  /// Le même jour rouvert : même route, mais la page est prévenue (#391) ; Jour précédent ou suivant a pu la déplacer.
+  @Test func reopeningTheSameDayTellsItsPage() {
     let navigation = AppNavigation()
     navigation.openDay("2026-12-10")
     let opening = navigation.menusDayOpening

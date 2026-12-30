@@ -48,8 +48,8 @@ enum AccountRoute: Hashable {
   var generatedListConfirmation: UUID?
   /// Pile de l'onglet Menus : vues jour poussées sur la semaine.
   var menus: [MenuDayRoute] = []
-  /// Change à chaque `openDay` : la vue jour est neuve, même si sa route est déjà celle du jour demandé (#391). Jour
-  /// précédent et suivant ne changent pas la route. Même rôle que `slot` de `Route.MenuDay` sur Android.
+  /// Change à chaque `openDay`, même si la route est déjà celle du jour demandé : Jour précédent et suivant déplacent la
+  /// page sans changer la route, et elle doit revenir au jour demandé (#391).
   private(set) var menusDayOpening = 0
   /// Pile de l'onglet Compte (#336).
   var account: [AccountRoute] = []
