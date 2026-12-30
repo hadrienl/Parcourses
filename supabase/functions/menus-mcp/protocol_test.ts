@@ -150,8 +150,36 @@ Deno.test("Argument inconnu : pas d’écriture envoyée à la base", async () =
       return Promise.resolve(Response.json({ calendars: [] }));
     },
   );
-  assertEquals((await r.json()).error.code, -32602);
+  const { error } = await r.json();
+  assertEquals(error.code, -32602);
+  assertEquals(error.message, "Unknown argument: extra.");
   assertEquals(calls, 1);
+});
+Deno.test("Argument manquant ou inconnu : nommé dans l’erreur, noms inconnus bornés (#400)", async () => {
+  const message = async (args: Record<string, unknown>) => {
+    const r = await handleMcp(
+      call({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "calendar_entry_get", arguments: args },
+      }),
+      config,
+      () => Promise.resolve(Response.json({ calendars: [] })),
+    );
+    return (await r.json()).error.message;
+  };
+  assertEquals(await message({}), "Missing argument: calendar_id, id.");
+  assertEquals(
+    await message({ calendar_id: "x", toString: 1 }),
+    "Missing argument: id. Unknown argument: toString.",
+  );
+  const many = Object.fromEntries(
+    Array.from({ length: 9 }, (_, i) => [`${i}`.padStart(100, "k"), i]),
+  );
+  const bounded = await message({ calendar_id: "x", id: "y", ...many });
+  assertEquals(bounded.split(", ").length, 5);
+  assert(bounded.length < 400);
 });
 // #180 : consignes de précision et avertissements transmis à l'agent.
 const allowAll: typeof fetch = (_input, init) => {
