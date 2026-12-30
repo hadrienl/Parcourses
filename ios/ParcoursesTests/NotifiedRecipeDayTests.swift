@@ -27,6 +27,66 @@ import UIKit
     case dataWhileCovered, hiddenWindow, routeBeforeData
   }
 
+  /// Perturbations pendant que la recette s'ouvre ou se ferme, depuis l'accueil. `ms` : instant après « Cuisiner ».
+  enum Stress: String { case none, clearRoutes, routesOnlyWhileClosing, blockMain, closeEarly, memoryWarning }
+
+  @Test(arguments: [
+    (Stress.none, 0), (.clearRoutes, 30), (.clearRoutes, 250), (.clearRoutes, 500), (.routesOnlyWhileClosing, 0),
+    (.routesOnlyWhileClosing, 200), (.blockMain, 0), (.blockMain, 60), (.blockMain, 300), (.closeEarly, 60),
+    (.closeEarly, 250), (.closeEarly, 450), (.memoryWarning, 900),
+  ])
+  func stress(_ stress: Stress, ms: Int) async throws {
+    let calendar = MenuCalendar(id: UUID(), name: "Menus du foyer", role: "owner", suggestedStart: nil)
+    let day = HomeSummary.dayString(.now)
+    let recipe = try JSONDecoder().decode(
+      MenuRecipe.self,
+      from: Data(#"{"name":"Gratin","recipeIngredient":[],"recipeInstructions":[{"text":"Cuire"}]}"#.utf8))
+    let entry = MenuEntry(
+      id: UUID(), calendarId: calendar.id, date: day, position: 0, servings: 2, recipe: recipe, ready: true,
+      shoppingOutdated: false)
+    let model = MenusModel(gateway: nil)
+    model.snapshot = MenuSnapshot(calendars: [calendar], entries: [entry])
+    model.selected = calendar.id
+    let navigation = AppNavigation()
+    let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+    let window = UIWindow(windowScene: scene)
+    window.rootViewController = UIHostingController(rootView: Root(model: model, navigation: navigation))
+    window.makeKeyAndVisible()
+    defer {
+      window.rootViewController?.dismiss(animated: false)
+      window.isHidden = true
+      window.rootViewController = nil
+    }
+    func pause(_ ms: Int) async { try? await Task.sleep(for: .milliseconds(ms)) }
+    await pause(700)
+    navigation.cook(entry)
+    await pause(ms)
+    switch stress {
+    case .none, .routesOnlyWhileClosing: break
+    case .clearRoutes: navigation.closeMenusRoutes()
+    case .blockMain: usleep(1_500_000)
+    case .closeEarly: window.rootViewController?.dismiss(animated: true)
+    case .memoryWarning:
+      NotificationCenter.default.post(
+        name: UIApplication.didReceiveMemoryWarningNotification, object: UIApplication.shared)
+    }
+    await pause(1300)
+    let opened = window.rootViewController?.presentedViewController != nil
+    window.rootViewController?.dismiss(animated: true)
+    if stress == .routesOnlyWhileClosing {
+      await pause(ms)
+      navigation.menus = []
+    }
+    await pause(1100)
+    let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+      window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+    }
+    if let dir = ProcessInfo.processInfo.environment["X391_DIR"] {
+      try image.pngData()?.write(to: URL(filePath: "\(dir)/stress-\(stress.rawValue)-\(ms).png"))
+    }
+    print("X391U \(stress.rawValue)-\(ms) opened=\(opened) route=\(navigation.menus.map(\.day)) recipe=\(navigation.menusRecipe != nil)")
+  }
+
   @Test(arguments: Start.allCases, [0, 1])
   func explore(start: Start, round: Int) async throws {
     let calendar = MenuCalendar(id: UUID(), name: "Menus du foyer", role: "owner", suggestedStart: nil)

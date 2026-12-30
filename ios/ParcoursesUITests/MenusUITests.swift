@@ -759,7 +759,7 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     let app = launch(reset: true, dark: true, settings: settings)
     let allow = springboard.alerts.buttons
       .matching(NSPredicate(format: "label IN %@", ["Autoriser", "Allow"])).firstMatch
-    if allow.waitForExistence(timeout: 6) { allow.tap() }
+    if allow.waitForExistence(timeout: 30) { allow.tap() }
     XCTAssertTrue(tabButton("Aujourd'hui", in: app).waitForExistence(timeout: 15))
     prepare(app)
     XCUIDevice.shared.press(.home)
@@ -801,6 +801,29 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   @MainActor func testX391Today() { explore("today") { _ in } }
   @MainActor func testX391TodayNoLike() { explore("todayNoLike", like: false) { _ in } }
   @MainActor func testX391Lock() { explore("lock", lock: true) { _ in } }
+  /// App arrêtée par le système, rouverte par le rappel : cache présent, réseau normal puis muet.
+  @MainActor private func exploreCold(_ name: String, slow: Bool) {
+    var settings = ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh"]
+    let first = launch(reset: true, dark: true, settings: settings)
+    XCTAssertTrue(first.buttons["tonightTomorrow"].waitForExistence(timeout: 20))
+    first.terminate()
+    settings["PARCOURSES_TEST_NOTIFIED_COLD"] = "1"
+    settings["PARCOURSES_TEST_NOTIFIED_ENTRY"] = "77777777-7777-4777-8777-777777777777"
+    if slow { settings["PARCOURSES_TEST_SLOW_MENUS"] = "always" }
+    let app = launch(reset: false, dark: true, settings: settings)
+    let recipe = app.navigationBars["Spaghetti bolognaise"]
+    XCTAssertTrue(recipe.waitForExistence(timeout: 25), name)
+    recipe.buttons["recipe.favorite"].tap()
+    Thread.sleep(forTimeInterval: 2)
+    recipe.buttons["Fermer"].tap()
+    XCTAssertTrue(recipe.waitForNonExistence(timeout: 10), name)
+    let header = app.descendants(matching: .any)["menuDayHeader"]
+    let found = header.waitForExistence(timeout: 5)
+    capture(app, "x391-\(name)")
+    print("X391 \(name) header=\(found) hittable=\(found && header.isHittable)")
+  }
+  @MainActor func testX391Cold() { exploreCold("cold", slow: false) }
+  @MainActor func testX391ColdSlow() { exploreCold("coldSlow", slow: true) }
   @MainActor func testX391Slow() { explore("slow", slow: true) { _ in } }
   @MainActor func testX391LeaveDuringRead() { explore("leaveDuringRead", slow: true, leave: 1.5) { _ in } }
   @MainActor func testX391LeaveDuringPush() { explore("leaveDuringPush", leave: 0.3) { _ in } }
