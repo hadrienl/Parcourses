@@ -752,10 +752,11 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   }
 
   @MainActor private func explore(_ name: String, like: Bool = true, lock: Bool = false, slow: Bool = false,
-    leave: Double? = nil, leaveOpen: Bool = false, _ prepare: (XCUIApplication) -> Void) {
+    december: Bool = false, leave: Double? = nil, leaveOpen: Bool = false, _ prepare: (XCUIApplication) -> Void) {
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     var settings = ["PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh", "X391_LOCAL": "3"]
     if slow { settings["PARCOURSES_TEST_SLOW_MENUS"] = "reread" }
+    if december { settings["PARCOURSES_TEST_THEME_DATE"] = "2026-12-28" }
     let app = launch(reset: true, dark: true, settings: settings)
     let allow = springboard.alerts.buttons
       .matching(NSPredicate(format: "label IN %@", ["Autoriser", "Allow"])).firstMatch
@@ -824,6 +825,7 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
   }
   @MainActor func testX391Cold() { exploreCold("cold", slow: false) }
   @MainActor func testX391ColdSlow() { exploreCold("coldSlow", slow: true) }
+  @MainActor func testX391December() { explore("december", december: true) { _ in } }
   @MainActor func testX391Slow() { explore("slow", slow: true) { _ in } }
   @MainActor func testX391LeaveDuringRead() { explore("leaveDuringRead", slow: true, leave: 1.5) { _ in } }
   @MainActor func testX391LeaveDuringPush() { explore("leaveDuringPush", leave: 0.3) { _ in } }

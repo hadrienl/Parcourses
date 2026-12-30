@@ -87,6 +87,53 @@ import UIKit
     print("X391U \(stress.rawValue)-\(ms) opened=\(opened) route=\(navigation.menus.map(\.day)) recipe=\(navigation.menusRecipe != nil)")
   }
 
+  /// Le même parcours répété, sombre, à des instants variables : une course rare ne se voit pas en un seul essai.
+  @Test func repeated() async throws {
+    let calendar = MenuCalendar(id: UUID(), name: "Menus du foyer", role: "owner", suggestedStart: nil)
+    let day = HomeSummary.dayString(.now)
+    let recipe = try JSONDecoder().decode(
+      MenuRecipe.self,
+      from: Data(#"{"name":"Gratin","recipeIngredient":[],"recipeInstructions":[{"text":"Cuire"}]}"#.utf8))
+    let entry = MenuEntry(
+      id: UUID(), calendarId: calendar.id, date: day, position: 0, servings: 2, recipe: recipe, ready: true,
+      shoppingOutdated: false)
+    let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+    func pause(_ ms: Int) async { try? await Task.sleep(for: .milliseconds(ms)) }
+    var reference: Data?
+    var different = 0
+    var notOpened = 0
+    for index in 0..<30 {
+      let model = MenusModel(gateway: nil)
+      model.snapshot = MenuSnapshot(calendars: [calendar], entries: [entry])
+      model.selected = calendar.id
+      let navigation = AppNavigation()
+      let window = UIWindow(windowScene: scene)
+      window.overrideUserInterfaceStyle = .dark
+      window.rootViewController = UIHostingController(rootView: Root(model: model, navigation: navigation))
+      window.makeKeyAndVisible()
+      await pause([0, 20, 60, 120, 300][index % 5])
+      navigation.cook(entry)
+      await pause([700, 900, 1200][index % 3])
+      if window.rootViewController?.presentedViewController == nil { notOpened += 1 }
+      window.rootViewController?.dismiss(animated: true)
+      await pause(1100)
+      let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+        window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+      }
+      let png = image.pngData()
+      if reference == nil { reference = png }
+      if png != reference || index == 0 {
+        if index > 0 { different += 1 }
+        if let dir = ProcessInfo.processInfo.environment["X391_DIR"] {
+          try png?.write(to: URL(filePath: "\(dir)/repeat-\(index).png"))
+        }
+      }
+      window.isHidden = true
+      window.rootViewController = nil
+    }
+    print("X391U repeated 30 different=\(different) notOpened=\(notOpened)")
+  }
+
   @Test(arguments: Start.allCases, [0, 1])
   func explore(start: Start, round: Int) async throws {
     let calendar = MenuCalendar(id: UUID(), name: "Menus du foyer", role: "owner", suggestedStart: nil)
