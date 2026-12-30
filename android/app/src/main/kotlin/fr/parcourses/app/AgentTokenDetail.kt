@@ -143,12 +143,14 @@ private class TokenForm(
         message = null
         // Rotation pendant la création : elle se termine d'abord, sinon la liste serait lue vide et le nom redemandé.
         state.settled()
-        read = state.readAgain()
+        val answered = state.readAgain()
         // Saisie retrouvée après un changement de compte : un calendrier de l'ancien ne pourrait plus se décocher.
-        val known = rights.filterKeys { id -> read != true || calendars.any { it.text("id") == id } }
+        val known = rights.filterKeys { id -> !answered || calendars.any { it.text("id") == id } }
         val dropped = known.size < rights.size
         rights = known
         if (before.isEmpty() || dropped) selectSingle()
+        // En dernier : la liste reçue se montre alors, déjà cochée.
+        read = answered
     }
 
     suspend fun submit(onCreated: () -> Unit) {
