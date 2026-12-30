@@ -5,6 +5,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import fr.parcourses.core.data.moderation.ContentReportErrorKind
 import fr.parcourses.core.data.moderation.ModerationFailure
 import fr.parcourses.core.data.moderation.ModerationOutcome
@@ -32,6 +33,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -613,6 +615,29 @@ internal class MenusState(
         } finally {
             busy = false
         }
+    }
+
+    /**
+     * Même création que « Nouveau calendrier », depuis une page d'agent (#396) : son échec se dit là-bas, et non dans
+     * Menus. Rend l'identifiant du calendrier ; `null` sans réponse claire.
+     */
+    suspend fun createFirstCalendar(name: String): String? {
+        val result = action("calendar_create", buildJsonObject { put("name", name) })
+        val id = result?.text("calendar_id")?.ifBlank { null }
+        if (id == null) error = null
+        return id
+    }
+
+    /** Attend l'action d'un écran déjà quitté ou recréé (#396) : lue avant elle, la liste serait périmée. */
+    suspend fun settled() {
+        snapshotFlow { busy }.first { !it }
+    }
+
+    /** Relit les menus ; vrai si le serveur vient de répondre, et non le cache. */
+    suspend fun readAgain(): Boolean {
+        val before = snapshotsRead
+        reload()
+        return snapshotsRead > before
     }
 
     private fun withRequest(

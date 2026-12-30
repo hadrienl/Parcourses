@@ -71,7 +71,7 @@ internal fun MenuDialogs(
 
 @Composable
 private fun MenuCreate(state: MenusState) {
-    var name by rememberSaveable { mutableStateOf("Menus du foyer") }
+    var name by rememberSaveable { mutableStateOf(DEFAULT_CALENDAR_NAME) }
     val scope = rememberCoroutineScope()
     MarketModal {
         AlertDialog(

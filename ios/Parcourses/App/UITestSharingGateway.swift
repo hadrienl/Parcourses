@@ -60,6 +60,9 @@
     private var invitationPending: Bool
     private var signedOut = false
     private var agentTokenCreated = false
+    /// Calendriers créés pendant le test (`PARCOURSES_TEST_MENUS=empty`, #396).
+    private var createdCalendars: [[String: String]] = []
+    private var pairingFailed = false
     /// `PARCOURSES_TEST_MENU_AGENTS` (#385) : calendrier sans plat, et ses agents. `none`, `ask`, `readOnly`, `token` ;
     /// `grant-error`, écriture refusée ; `unknown`, serveur sans le champ `agents`.
     private var menuAgents = ProcessInfo.processInfo.environment["PARCOURSES_TEST_MENU_AGENTS"]
@@ -298,6 +301,18 @@
         if ProcessInfo.processInfo.environment["PARCOURSES_TEST_PAIRING_ANSWER_LOST"] != nil {
           throw RemoteError.network
         }
+        // Premier accord jamais arrivé (#396) : le second passe.
+        if ProcessInfo.processInfo.environment["PARCOURSES_TEST_PAIRING_FAILS_ONCE"] != nil, !pairingFailed {
+          pairingFailed = true
+          throw RemoteError.network
+        }
+        // Calendrier créé pendant l'approbation (#396) : lui seul est partagé.
+        if let created = createdCalendars.first?["id"], request?["decision"] as? String == "approve" {
+          let shared = (request?["calendars"] as? [[String: Any]])?.compactMap { $0["id"] as? String }
+          guard createdCalendars.count == 1, shared == [created.lowercased()] else {
+            return try JSONSerialization.data(withJSONObject: ["error": "calendar_access_denied"])
+          }
+        }
         let state = request?["decision"] as? String == "deny" ? "denied" : "approved"
         return try JSONSerialization.data(withJSONObject: ["state": state, "client_id": "test-agent"])
       case "status":
@@ -353,11 +368,19 @@
         agentTokenCreated = false
         return try JSONSerialization.data(withJSONObject: ["ok": true])
       }
-      if variant == "token", action == "token_create" {
+      if variant == "empty", action == "calendar_create" {
+        let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
+        guard let name = args?["name"] as? String, !name.isEmpty else { throw RemoteError.unexpected }
+        let id = UUID().uuidString
+        createdCalendars.append(["id": id, "name": name, "role": "owner"])
+        return try JSONSerialization.data(withJSONObject: ["calendar_id": id])
+      }
+      if variant == "token" || variant == "empty", action == "token_create" {
         let args = try JSONSerialization.jsonObject(with: arguments) as? [String: Any]
         guard args?["days"] as? Int == 90, args?["read_favorites"] == nil,
           let calendars = args?["calendars"] as? [[String: Any]], calendars.count == 1,
-          calendars[0]["writable"] as? Bool == false
+          // Écriture cochée d'avance pour le premier calendrier, éteinte pour un calendrier existant (#396).
+          calendars[0]["writable"] as? Bool == (variant == "empty")
         else { throw RemoteError.unexpected }
         agentTokenCreated = true
         return try JSONSerialization.data(withJSONObject: ["token": "pcs_" + String(repeating: "a", count: 43)])
@@ -427,7 +450,7 @@
       if slow == "always" || (slow == "reread" && snapshotsServed > 1) { try await Task.sleep(for: .seconds(60)) }
       guard variant != "empty" else {
         return try JSONSerialization.data(withJSONObject: [
-          "calendars": [], "entries": [], "batches": [], "invitations": [],
+          "calendars": createdCalendars, "entries": [], "batches": [], "invitations": [],
         ])
       }
       // `timers-changed` : un proche a changé les parts et la deuxième étape pendant la cuisson (#229).

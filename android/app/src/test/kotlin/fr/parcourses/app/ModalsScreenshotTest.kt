@@ -4,6 +4,10 @@ import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -131,6 +135,44 @@ class ModalsScreenshotTest {
     @Test
     @Config(fontScale = 2f)
     fun connectedLarge() = connected("modal-agent-connected-200")
+
+    /** Aucun calendrier (#396) : le premier se nomme sur place. */
+    private fun firstCalendar(
+        name: String,
+        dark: Boolean = false,
+        calendarName: String = DEFAULT_CALENDAR_NAME,
+    ) {
+        val state = PairingState(PairingSecret(null, "7K3M9QXZ"), MenusServer())
+        runBlocking { state.claim() }
+        state.first.name = calendarName
+        state.confirmed = true
+        var shown by mutableStateOf(false)
+        rule.setContent {
+            ParcoursesTheme(darkTheme = dark) { if (shown) PairingDialog(state, null, PairingActions({}, {}, {})) }
+        }
+        // Horloge figée avant l'ouverture, comme pour « Nouvelle liste » : la boîte a un champ de texte.
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread {
+            shown = true
+            // Sans attente de repos, personne d'autre ne prévient Compose : la capture serait vide.
+            Snapshot.sendApplyNotifications()
+        }
+        rule.mainClock.advanceTimeBy(SETTLE_MS)
+        captureScreenRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
+    }
+
+    @Test
+    fun firstCalendarLight() = firstCalendar("modal-agent-first-calendar-light")
+
+    @Test
+    fun firstCalendarDark() = firstCalendar("modal-agent-first-calendar-dark", dark = true)
+
+    @Test
+    fun firstCalendarUnnamed() = firstCalendar("modal-agent-first-calendar-unnamed", calendarName = "")
+
+    @Test
+    @Config(fontScale = 2f)
+    fun firstCalendarLarge() = firstCalendar("modal-agent-first-calendar-200")
 
     /** « Minuteur arrêté » (#226, écart 13) : bandeau en tête, comme iOS, et non plus une boîte bloquante. */
     private fun stoppedTimers(

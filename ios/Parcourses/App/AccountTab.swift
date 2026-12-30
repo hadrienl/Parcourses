@@ -12,6 +12,8 @@ struct AccountTab: View {
   @State private var prompts = AccountPrompts()
   /// Formulaire de Connexion utilisateur, tant que sa page est ouverte.
   @State private var form: AccountLink?
+  /// Jeton personnel en cours de création (#396).
+  @State private var isCreatingToken = false
 
   var body: some View {
     NavigationStack(path: path) {
@@ -38,9 +40,11 @@ struct AccountTab: View {
 
   // MARK: - Pages
 
-  /// Pendant une opération de compte, la page affichée reste.
+  /// Pendant une opération de compte ou la création d'un jeton, la page affichée reste, même si l'onglet est retouché.
   private var path: Binding<[AccountRoute]> {
-    Binding(get: { navigation.account }, set: { if !navigation.blocksTabChanges { navigation.account = $0 } })
+    Binding(
+      get: { navigation.account },
+      set: { if !navigation.blocksTabChanges, !isCreatingToken { navigation.account = $0 } })
   }
 
   @ViewBuilder private func page(_ route: AccountRoute) -> some View {
@@ -55,7 +59,9 @@ struct AccountTab: View {
     case .agentSteps(let client):
       if let endpoint { AgentConnectDetail(client: client, endpoint: endpoint, model: menus) }
     case .agentToken(let client):
-      if let endpoint { AgentTokenDetail(client: client, endpoint: endpoint, model: menus) }
+      if let endpoint {
+        AgentTokenDetail(client: client, endpoint: endpoint, model: menus, creating: $isCreatingToken)
+      }
     case .agentCode:
       PairingCodeEntry { secret in
         // La racine présente la demande, par-dessus « Connexion agents ».

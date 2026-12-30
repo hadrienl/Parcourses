@@ -36,14 +36,25 @@ internal enum class PairingPhase { Loading, NeedsAccount, Ready, Approved, Denie
  */
 internal enum class PairingDelivery { Waiting, Delivered, Unconfirmed }
 
-/** Calendrier proposé au partage ; [canWrite] : propriétaire ou éditeur. */
+/**
+ * Calendrier proposé au partage ; [canWrite] : propriétaire ou éditeur.
+ * [isOwner] : seul un calendrier à soi a pu être créé ici.
+ */
 internal data class PairingCalendar(
     val id: String,
     val name: String,
     val canWrite: Boolean,
+    val isOwner: Boolean,
 )
 
+/**
+ * Lecture des calendriers (#396). [Stale] : création interrompue, la liste est à relire avant tout nouvel essai.
+ * [Failed] : illisible, ce n'est pas « aucun calendrier ».
+ */
+internal enum class CalendarsReading { Done, Stale, Failed }
+
 /** Mêmes étapes et mêmes textes que `PairingModel` sur iOS. */
+@Suppress("TooManyFunctions")
 internal class PairingState(
     val secret: PairingSecret,
     private val gateway: RemoteGateway?,
@@ -73,6 +84,25 @@ internal class PairingState(
     var calendars by mutableStateOf(emptyList<PairingCalendar>())
         private set
     var confirmed by mutableStateOf(false)
+
+    /** Premier calendrier, à nommer ici s'il n'y en a aucun (#396). */
+    val first = FirstCalendar()
+    var reading by mutableStateOf(CalendarsReading.Done)
+        private set
+    var creating by mutableStateOf(false)
+        private set
+
+    /** Calendriers en cours de relecture : fermer rend quand même la demande. */
+    private var rereading = false
+
+    /** Dialogue fermé pendant la création : rien ne doit plus être approuvé. */
+    private var closed = false
+
+    /** Aucun calendrier, le serveur l'a dit : le nom du premier est demandé. */
+    val needsCalendar get() = reading == CalendarsReading.Done && calendars.isEmpty()
+
+    val canApprove
+        get() = !busy && confirmed && if (needsCalendar) first.problem == null else rights.isNotEmpty()
 
     /** Calendrier → écriture permise. Absent : non partagé. */
     val rights = mutableStateMapOf<String, Boolean>()
@@ -119,11 +149,8 @@ internal class PairingState(
             unanswered = null
             val seconds = (data["expires_in"] as? JsonPrimitive)?.longOrNull ?: MAX_SECONDS
             deadline = System.nanoTime() + seconds * NANOS_PER_SECOND
-            calendars =
-                (remote.menusRequest("calendars_list", buildJsonObject {})["calendars"] as? JsonArray)
-                    .orEmpty()
-                    .map { it.jsonObject }
-                    .map { PairingCalendar(it.text("id"), it.text("name"), it.text("role") in WRITERS) }
+            calendars = remote.pairingCalendars()
+            reading = CalendarsReading.Done
             clientName = data.text("client_name").ifBlank { UNNAMED }
             redirectHost = data.text("redirect_host")
             scope = data.text("scope")
@@ -147,6 +174,84 @@ internal class PairingState(
             phase = PairingPhase.NeedsAccount
         } catch (_: Exception) {
             fail(text(""))
+        }
+    }
+
+    /**
+     * « Autoriser » : crée d'abord le premier calendrier s'il n'y en a aucun (#396), puis approuve. Créé, il reste
+     * coché : un nouvel essai après un échec n'envoie plus que l'accord. [create] rend son identifiant, ou `null`.
+     */
+    suspend fun approve(create: suspend (String) -> String?) {
+        if (busy || phase != PairingPhase.Ready) return
+        if (needsCalendar && (first.problem != null || !createFirst(create))) return
+        decide(approve = true)
+    }
+
+    /** Vrai si le calendrier est créé et coché, et que l'accord peut partir. */
+    private suspend fun createFirst(create: suspend (String) -> String?): Boolean {
+        val name = first.cleanName
+        busy = true
+        creating = true
+        closed = false
+        message = null
+        switchMessage = null
+        // Avant l'envoi : une rotation l'interrompt sans que la réponse soit lue.
+        reading = CalendarsReading.Stale
+        first.sent = name
+        try {
+            val id = create(name)
+            if (id != null) {
+                calendars = listOf(PairingCalendar(id, name, canWrite = true, isOwner = true))
+                reading = CalendarsReading.Done
+            } else {
+                // Réponse perdue : le calendrier existe peut-être. La liste relue tranche, sinon un autre nom ferait un
+                // doublon.
+                fetchCalendars()
+            }
+            val found = calendars.singleOrNull()?.takeIf { it.isOwner && it.name == name }
+            if (found != null) {
+                rights[found.id] = first.writable
+                first.sent = null
+            } else {
+                message =
+                    when {
+                        reading != CalendarsReading.Done -> FirstCalendar.UNSURE
+                        calendars.isEmpty() -> FirstCalendar.FAILURE
+                        else -> FirstCalendar.CHANGED
+                    }
+            }
+            return found != null && !closed
+        } finally {
+            creating = false
+            busy = false
+        }
+    }
+
+    /** Relit les calendriers après une lecture en échec ou une création interrompue. */
+    suspend fun readCalendars() {
+        if (busy || phase != PairingPhase.Ready) return
+        busy = true
+        rereading = true
+        message = null
+        try {
+            fetchCalendars()
+        } finally {
+            rereading = false
+            busy = false
+        }
+    }
+
+    /** Un calendrier unique est proposé en lecture seule, comme à l'ouverture, sauf celui créé ici avec l'écriture. */
+    private suspend fun fetchCalendars() {
+        try {
+            calendars = (gateway ?: throw Refusal("")).pairingCalendars()
+            reading = CalendarsReading.Done
+            val only = calendars.singleOrNull()
+            if (rights.isEmpty() && only != null) rights[only.id] = first.writes(only.name, only.isOwner)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            reading = CalendarsReading.Failed
         }
     }
 
@@ -318,10 +423,12 @@ internal class PairingState(
     /** Nom du client dans une phrase. */
     private val agentName get() = if (clientName == UNNAMED) "votre agent" else clientName
 
-    /** Dialogue fermé sans décision : la demande redevient disponible. */
+    /** Dialogue fermé sans décision : la demande redevient disponible, même pendant la création d'un calendrier. */
     suspend fun release() {
         val attempt = attemptId ?: return
-        if (phase != PairingPhase.Ready || busy) return
+        val deciding = busy && !creating && !rereading
+        if (phase != PairingPhase.Ready || deciding) return
+        closed = true
         sendRelease(attempt)
     }
 
@@ -361,7 +468,6 @@ internal class PairingState(
         private const val NANOS_PER_SECOND = 1_000_000_000L
         private const val DELIVERY_POLL_MS = 2_000L
         private val LOST = setOf("not_found", "account_required")
-        private val WRITERS = setOf("owner", "editor")
         private val RETRYABLE = setOf("calendar_access_denied", "in_progress", "rate_limited")
         private const val NOT_COMPLETED = "La connexion n’a pas abouti. Relancez-la depuis votre agent."
         private const val UNKNOWN_DECISION =
@@ -391,6 +497,17 @@ internal class PairingState(
             }
     }
 }
+
+private val WRITERS = setOf("owner", "editor")
+
+private suspend fun RemoteGateway.pairingCalendars(): List<PairingCalendar> =
+    (menusRequest("calendars_list", buildJsonObject {})["calendars"] as? JsonArray)
+        .orEmpty()
+        .map { it.jsonObject }
+        .map {
+            val role = it.text("role")
+            PairingCalendar(it.text("id"), it.text("name"), canWrite = role in WRITERS, isOwner = role == "owner")
+        }
 
 /**
  * Écriture donnée par l'accord qui part. [doubt] : un accord précédent, resté sans réponse, a pu l'emporter ;
@@ -429,4 +546,8 @@ internal data class PairingActions(
     val close: () -> Unit,
     /** « Voir mes menus », une fois l'agent connecté (#385). */
     val showMenus: () -> Unit = {},
+    /** Crée le premier calendrier (#396) et rend son identifiant ; `null` sans réponse claire. */
+    val createCalendar: suspend (String) -> String? = { null },
+    /** Attend la création lancée par une demande fermée depuis : la liste serait lue trop tôt. */
+    val settled: suspend () -> Unit = {},
 )
