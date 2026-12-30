@@ -10,7 +10,7 @@ Pour le lot 4, coordonner d’abord la maquette de la carte, de la recette et de
 
 ## Photos facultatives (#405)
 
-Les consignes de `menus-mcp` ne demandent plus de photo : l'agent n'en cherche pas de lui-même. Si l'utilisateur en veut une, il donne l'adresse HTTPS directe d'une photo sous licence libre ou que l'utilisateur a le droit d'utiliser, ou envoie son fichier. Une photo absente n'est plus signalée (`recipe_image_missing` et `ingredient_image_missing` n'existent plus) ; une photo donnée puis refusée l'est toujours. `prepare.ts` est partagé : déployer `menu-images` et `menus-mcp`.
+Les consignes de `menus-mcp` ne demandent plus de photo : l'agent n'en cherche pas de lui-même. Si l'utilisateur en veut une, l'agent donne l'adresse HTTPS directe d'une photo sous licence libre ou que l'utilisateur a le droit d'utiliser, ou envoie le fichier de l'utilisateur. Une photo absente n'est plus signalée (`recipe_image_missing` et `ingredient_image_missing` n'existent plus) ; une photo donnée puis refusée l'est toujours. `prepare.ts` est partagé : déployer `menu-images` et `menus-mcp`.
 
 ## Favoris persistants (#235)
 

@@ -16,7 +16,8 @@ const messages: Record<string, string> = {
     "Maximum 10 Mio ; 40 mégapixels en JPEG, 4 mégapixels en PNG ou WebP.",
   image_limit_reached:
     "Limite atteinte (8 par appel, 100 par jour, 2 000 par calendrier).",
-  image_not_an_image: "Donnez un fichier JPEG, PNG ou WebP valide.",
+  image_not_an_image:
+    "Ce n'est pas un fichier JPEG, PNG ou WebP valide : photo non ajoutée. Dites-le à l'utilisateur.",
 };
 // Une recette sans aucune image passe par le chemin RPC historique, sans menu-images (#182, P0 de la relecture).
 export function hasImage(recipe: unknown) {

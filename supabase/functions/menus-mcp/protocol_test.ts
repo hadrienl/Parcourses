@@ -480,8 +480,20 @@ Deno.test("Consignes : photo facultative, jamais cherchée d'office, outils et c
     config,
     allowAll,
   );
-  const sent = serverInstructions + JSON.stringify((await r.json()).result);
-  for (const banned of ["trouvée par recherche", "image_missing"]) {
+  const { result } = await r.json();
+  const names = result.tools.map((t: { name: string }) => t.name);
+  assert(names.includes("image_upload_create"));
+  assert(names.includes("image_upload_complete"));
+  const sent = serverInstructions + JSON.stringify(result);
+  for (
+    const banned of [
+      "trouvée par recherche",
+      "image_missing",
+      "à chaque recette une photo",
+      "Cherchez une adresse",
+      "essayez une autre source",
+    ]
+  ) {
     assertEquals(sent.includes(banned), false, banned);
   }
   const { properties } = recipeSchema;
