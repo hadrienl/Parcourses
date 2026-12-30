@@ -496,7 +496,7 @@ export async function handleMcp(
     if (typeof args !== "object" || Array.isArray(args)) {
       return error(-32602, "Invalid arguments");
     }
-    // Nommer l'argument fautif (#400) : l'agent corrige son appel sans deviner. Noms inconnus bornés, ils viennent du client.
+    // L'erreur nomme l'argument fautif (#400). Noms inconnus bornés : ils viennent du client.
     const missing = tool[3].filter((key) => !(key in args));
     const unknown = Object.keys(args).filter((key) =>
       !Object.hasOwn(tool[2], key)

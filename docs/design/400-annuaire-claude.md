@@ -12,11 +12,13 @@
   défaut avec le label « Community » ; c'est ensuite à nous de toucher **Publish**. [Doc]
 - Côté serveur, l'essentiel est en place : OAuth, titres et annotations des dix outils, politique de confidentialité.
 - **Un manque bloquant** : la page d'aide publique (`/aide/` répond 404).
-- **Deux points à trancher avant le dépôt** : les consignes sur les photos, qui frôlent deux règles (§ 3), et l'adresse
+- **Deux points à trancher avant le dépôt** : les consignes sur les photos, qui frôlent trois règles (§ 3), et l'adresse
   du serveur (§ 4).
-- L'examinateur peut tout tester **sans code reçu par e-mail ni app**, avec un jeton personnel (§ 5).
-- La fiche ne changera rien pour un simple membre Team ou Enterprise : un propriétaire doit toujours ajouter le
-  connecteur. Elle lui donne en revanche un bouton pour le demander. [Doc]
+- L'examinateur peut appeler les outils **sans code reçu par e-mail ni app**, avec un jeton personnel (§ 5). L'envoi de
+  photo demande un essai à part.
+- Un simple membre Team ou Enterprise ne pourra toujours pas ajouter le connecteur seul : un propriétaire, ou sur
+  Enterprise un membre qui gère les bibliothèques, doit le faire. Sur Team, la fiche lui donne un bouton pour le
+  demander ; sur Enterprise, ce peut être une simple note. [Doc]
 
 ## 2. Exigences
 
@@ -27,7 +29,7 @@
 | Exigence | État | Preuve ou remarque |
 | --- | --- | --- |
 | Offre Pro, Max, Ultra, Team ou Enterprise ; sur Team et Enterprise, être propriétaire (ou, sur Enterprise, avoir la permission « Directory ») [Doc] | 🟠 | À vérifier par l'éditeur. La fiche appartient à l'organisation qui la dépose [Doc] : déposer depuis un compte **personnel**, pas depuis celui d'un employeur |
-| Accepter les conditions et la politique de l'annuaire [Doc] | 🟠 | Engagement de l'éditeur : garantie envers Anthropic, licence sur le logo et les textes, réponse aux failles signalées. À lire avant de déposer |
+| Accepter les conditions et la politique de l'annuaire [Doc] | 🟠 | Engagement de l'éditeur : l'éditeur **indemnise** Anthropic en cas de réclamation liée au connecteur, lui accorde une licence sur le logo et les textes, répond aux failles signalées et respecte ses règles de marque (aucun partenariat suggéré). À lire avant de déposer |
 | Aucune preuve de propriété du domaine pour l'annuaire [Doc] | ✅ | Elle n'est demandée que pour le statut « Verified » de l'organisation, facultatif |
 
 ### Serveur et connexion
@@ -54,10 +56,14 @@
 | `readOnlyHint` ou `destructiveHint` [Doc] | ✅ | Tableau ci-dessous |
 | Lecture et écriture séparées, écriture par action [Doc] | ✅ | Créer, modifier et supprimer sont trois outils |
 | Noms de 64 caractères au plus [Doc] | ✅ | Le plus long en a 21 |
-| Erreurs utiles, pas génériques [Doc] | ✅ | Un champ de recette refusé est nommé. **Corrigé dans cette PR** : « Missing or unknown argument » nomme maintenant l'argument (à déployer) |
+| Erreurs utiles, pas génériques [Doc] | 🟠 | Un champ de recette refusé est nommé. **Corrigé dans cette PR** : « Missing or unknown argument » nomme maintenant l'argument (à déployer). Restent `operation_failed` et « Service temporarily unavailable », rares. Améliorable à part : rendre les erreurs d'arguments en résultat `isError`, comme le demande la spécification MCP 2025-11-25 |
+| Chaque outil réussit avec des paramètres valides [Doc] | 🟠 | Vrai pour huit outils. L'envoi de photo passe par un `PUT` vers notre serveur entre `image_upload_create` et `image_upload_complete`. Dans une conversation Claude, l'accès réseau est limité par défaut : il échouera sans doute, et le second outil répondra `upload_missing` [Déduit, à essayer] |
 | Réponses de taille raisonnable [Doc : environ 150 000 caractères au plus] | 🟠 | `calendar_entries_list` rend les recettes entières, sur 367 jours au plus : une longue période très remplie pourrait dépasser. Sans effet sur une semaine. À suivre dans un autre ticket |
 | Descriptions étroites, sans consigne de comportement ni appel à d'autres outils [Doc] | 🟠 | Voir § 3 |
 | Posséder ou contrôler les ressources que le serveur va chercher [Doc, politique 3.F] | 🟠 | Voir § 3 |
+| Respecter la propriété intellectuelle [Doc, politique 1.F] | 🟠 | Photos trouvées sur internet : voir § 3 |
+| Règles d'usage de Claude et pays pris en charge [Doc, politique 1.A] | ✅ | Des menus et des recettes, aucun usage à haut risque ; distribution en France |
+| Sobriété en jetons [Doc, politique 5.B] | 🟠 | Les dix outils pèsent environ 19 000 caractères et les instructions 6 300. Rien de chiffré dans la règle ; les raccourcir serait un plus |
 | Pas de transfert d'argent, de publicité, ni de génération d'image, de son ou de vidéo [Doc] | ✅ | Le serveur range des photos, il n'en crée pas |
 | Ne pas lire la mémoire ni l'historique de Claude, ne pas garder la conversation [Doc] | ✅ | Seuls les arguments des outils arrivent. Le journal des modifications garde les recettes écrites, pour qu'un renvoi ne compte qu'une fois : c'est dit dans la politique de confidentialité |
 
@@ -106,7 +112,7 @@ remplace rien : nous gardons `false`, le sens de la spécification MCP [Déduit]
 
 ## 3. Point sensible : les photos
 
-Deux textes du serveur posent question. Ce n'est pas un ajout mais un changement de comportement : **rien n'est modifié
+Trois règles sont en jeu. Ce n'est pas un ajout mais un changement de comportement : **rien n'est modifié
 dans cette PR**.
 
 1. **Consigne.** Les instructions du serveur disent « donnez à chaque recette une photo […] Cherchez une adresse HTTPS
@@ -116,14 +122,21 @@ dans cette PR**.
    du serveur seront sans doute lues de la même façon. [Déduit]
 2. **Source.** `contentUrl` fait télécharger par notre serveur une image d'un site tiers. La politique demande de
    posséder ou de contrôler « any external resources it retrieves or renders » (3.F). Lue à la lettre, elle l'interdit.
+3. **Droits.** Le connecteur ne doit pas enfreindre la propriété intellectuelle d'autrui (1.F). Or rien ne garantit la
+   licence d'une photo trouvée en ligne.
 
 **Proposition**, en deux temps :
 
 - avant le dépôt, rendre la photo facultative. Texte proposé : « Photos : facultatives. Si l'utilisateur en veut une,
-  ou s'il part d'une page de recette qui en a une, donnez son adresse HTTPS directe, jamais inventée, ou envoyez son
-  fichier avec image_upload_create puis image_upload_complete. » Retirer aussi « trouvée par recherche », et le rappel
-  de photo manquante s'il ne sert plus ;
-- déclarer `contentUrl` dans le formulaire. S'il est refusé, le retirer et garder l'envoi de fichier.
+  donnez l'adresse HTTPS directe d'une photo sous licence libre ou qu'il a le droit d'utiliser, jamais inventée, ou
+  envoyez son fichier avec image_upload_create puis image_upload_complete. » Retirer aussi « trouvée par recherche », et
+  le rappel de photo manquante s'il ne sert plus ;
+- déclarer `contentUrl` dans le formulaire. S'il est refusé, le retirer. Il n'y aurait alors sans doute plus de photos
+  depuis une conversation Claude, faute de pouvoir envoyer le fichier (§ 2).
+
+Les [transferts de fichiers](https://claude.com/docs/connectors/building/files.md) de Claude vers un connecteur
+régleraient l'envoi, mais ils sont expérimentaux, réservés aux fiches de l'annuaire et demandent d'approuver nos hôtes.
+Écartés pour le premier dépôt.
 
 Effet visible : moins de plats illustrés d'office.
 
@@ -148,7 +161,9 @@ signalé. Le lien de la fiche, lui, ne change jamais. [Doc]
 - Elles s'affichent comme « personnalisées », et la fiche comme non installée.
 - Pour passer à la nouvelle, il faut retirer le connecteur, l'ajouter de nouveau et redonner son accord.
 
-Avec l'adresse actuelle, un connecteur personnalisé déjà ajouté devrait donc être rattaché à la fiche. [Déduit]
+Et si l'adresse ne change pas ? Un connecteur déjà ajouté par adresse continue de marcher, mais il n'est sans doute pas
+rattaché à la fiche : « Adding your server by URL doesn't link the connector to your listing », dit la page sur les
+transferts de fichiers. À vérifier après publication.
 
 | Option | Pour | Contre |
 | --- | --- | --- |
@@ -188,8 +203,12 @@ e-mail** ; ne jamais mettre d'identifiants dans le formulaire. [Doc]
 
 5. Il révoque le jeton après l'examen.
 
-Limite : ce chemin teste les dix outils, **pas la page d'accord OAuth**. La montrer par une courte vidéo faite avec le
-compte dédié.
+Limites :
+
+- **l'envoi de photo** : l'examinateur l'essaie avec MCP Inspector et le même jeton. Il appelle `image_upload_create`,
+  envoie le fichier avec `curl -X PUT` sur `upload_url`, puis appelle `image_upload_complete`. Joindre ces étapes à
+  l'e-mail ;
+- **la page d'accord OAuth** n'est pas testée : la montrer par une courte vidéo faite avec le compte dédié.
 
 **Si l'examinateur exige OAuth** : la page `/oauth/` pourrait accepter un code fixe pour un compte de test, comme les
 apps le font avec la fonction `review-sign-in`. Il faut modifier le site et autoriser cette fonction depuis un
@@ -317,13 +336,14 @@ dans l'app, une conversation où Claude ajoute un plat, la semaine remplie, la p
 4. Lire les [conditions](https://support.claude.com/en/articles/13145338-anthropic-software-directory-terms) et la
    [politique](https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy) de l'annuaire.
 5. Préparer le compte dédié (§ 5), sans créer de jeton.
-6. Avec ce compte, ajouter Parcourses à Claude comme connecteur personnalisé et **appeler les dix outils** : lister,
-   lire une période, lire une recette, lire les favoris et un favori, ajouter, modifier, envoyer une photo (deux
-   outils), supprimer.
+6. Avec ce compte, ajouter Parcourses à Claude comme connecteur personnalisé et **appeler chaque outil** : lister, lire
+   une période, lire une recette, lire les favoris et un favori, ajouter, modifier, supprimer. Essayer aussi l'envoi de
+   photo ; s'il échoue, faire ces deux outils avec MCP Inspector et `curl`, ce que le formulaire accepte.
 7. Ouvrir <https://claude.ai/directory/manage> depuis son compte Claude personnel payant, **Submit new**, **MCP
    connector**, et recopier le § 6. La saisie est gardée dans le navigateur.
 8. Relire surtout le **slug** et le nom, cocher les sept attestations, puis envoyer.
-9. Suivre l'état : **In review**, puis **Approved**, ou **Changes requested** avec un commentaire. Aucun délai n'est
+9. Suivre l'état : **In review**, puis **Approved**, ou **Changes requested** ou **Not approved** avec un
+   commentaire : on corrige et on redépose. Aucun délai n'est
    annoncé.
 10. Une fois **Approved**, toucher **Publish** : rien n'est en ligne avant. Modifier la fiche avant de publier relance un
     examen.
@@ -365,6 +385,8 @@ l'échec observé vient de l'offre, du téléphone ou d'autre chose.
 | Android `AgentStepsScreen.kt` | Idem ; garder l'ouverture forcée dans le navigateur, sauf si les essais montrent que l'app Claude ouvre bien la fiche |
 | iOS `AgentsView.swift`, Android `AgentTokenDetail.kt` (jeton créé) | Inchangés : lien personnalisé |
 | `AgentGuide` des deux apps | Étapes 2 et 3 remplacées par « La fiche de Parcourses s'ouvre. Touchez « Connecter ». » (libellé exact à relever) |
+| `shared/test-vectors/agent-guide/guides.json` | Mêmes textes que `AgentGuide`, à changer ensemble |
+| Sous-titre de Claude, `AgentConnection.swift` et `AgentConnection.kt` | « Lien vers claude.ai, déjà rempli » devient « Fiche de Parcourses dans Claude » |
 | Vidéo `claude.mp4` | À refaire, elle montre l'ancienne fenêtre |
 | Site | Aucun bouton aujourd'hui : en ajouter un sur l'accueil et sur la page d'aide |
 | `SYNC.md` | Une ligne |
@@ -373,6 +395,9 @@ Les anciennes versions des apps gardent l'ancien lien, qui continue de marcher. 
 refaire : ne pas l'inviter à se reconnecter.
 
 ### Textes
+
+La documentation nomme le bouton de Claude « Connect to Claude » ou « Add », et « Connect for your team » pour un
+propriétaire. Relever les libellés français pendant les essais avant de figer « Connecter » ci-dessous.
 
 L'app ne peut pas connaître l'offre Claude de la personne : le message est toujours visible, sous le bouton.
 
