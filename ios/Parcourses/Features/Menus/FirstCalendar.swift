@@ -13,6 +13,7 @@ import SwiftUI
   static let nameTooLong = "Ce nom est trop long : 100 caractères au plus."
   static let unread = "Calendriers indisponibles. Vérifiez la connexion et utilisez un compte e-mail."
   static let failure = "Le calendrier n’a pas pu être créé. Vérifiez la connexion, puis réessayez."
+  static let unsure = "Le calendrier a peut-être été créé. Relisez vos calendriers avant de recommencer."
   static let changed = "Vos calendriers ont changé. Vérifiez ceux que vous partagez, puis réessayez."
 
   var name = MenusModel.defaultCalendarName
@@ -47,7 +48,15 @@ import SwiftUI
 
   func read() async {
     reading = .loading
+    message = nil
     reading = await menus.readAgain() ? .done : .failed
+  }
+
+  /// Calendrier créé ici, retrouvé par une relecture : le droit choisi avant l'envoi lui revient.
+  var foundRights: [UUID: Bool]? {
+    guard writable, calendars.count == 1, let found = calendars.first, found.role == "owner", found.name == cleanName
+    else { return nil }
+    return [found.id: true]
   }
 
   /// Crée le calendrier et rend le droit choisi. `nil` si rien n'est sûr : `message` dit pourquoi.
@@ -64,7 +73,7 @@ import SwiftUI
     // Réponse perdue : le calendrier existe peut-être. La liste relue tranche, sinon un autre nom ferait un doublon.
     await read()
     guard let found = calendars.first else {
-      message = Self.failure
+      message = reading == .done ? Self.failure : Self.unsure
       return nil
     }
     if calendars.count == 1, found.role == "owner", found.name == sent { return [found.id: writable] }
@@ -75,6 +84,7 @@ import SwiftUI
   /// Autre compte : rien de l'ancien ne reste.
   func reset() {
     created = nil
+    name = MenusModel.defaultCalendarName
     writable = false
     message = nil
     reading = .loading

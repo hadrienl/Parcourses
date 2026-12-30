@@ -33,6 +33,12 @@ internal class FirstCalendar {
 
     val cleanName get() = name.trim()
 
+    /** Calendrier créé ici, retrouvé par une relecture : le droit choisi avant l'envoi lui revient. */
+    fun writes(
+        found: String,
+        canWrite: Boolean,
+    ) = writable && canWrite && found == cleanName
+
     /** Ce qui empêche de créer, écrit sous le champ. */
     val problem: String?
         get() =
@@ -50,6 +56,7 @@ internal class FirstCalendar {
         const val NAME_TOO_LONG = "Ce nom est trop long : 100 caractères au plus."
         const val UNREAD = "Calendriers indisponibles. Vérifiez la connexion et utilisez un compte e-mail."
         const val FAILURE = "Le calendrier n’a pas pu être créé. Vérifiez la connexion, puis réessayez."
+        const val UNSURE = "Le calendrier a peut-être été créé. Relisez vos calendriers avant de recommencer."
         const val CHANGED = "Vos calendriers ont changé. Vérifiez ceux que vous partagez, puis réessayez."
     }
 }

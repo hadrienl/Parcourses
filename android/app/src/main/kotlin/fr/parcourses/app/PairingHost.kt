@@ -41,6 +41,7 @@ internal fun PairingHost(
                 navigation.showMenus(LocalDate.now())
             },
             createCalendar = menus::createFirstCalendar,
+            settled = menus::settled,
         ),
     )
 }

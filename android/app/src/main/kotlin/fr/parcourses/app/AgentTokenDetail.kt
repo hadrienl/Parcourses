@@ -95,13 +95,19 @@ private class TokenForm(
     }
 
     private fun selectSingle() {
-        if (rights.isEmpty()) calendars.singleOrNull()?.let { rights = mapOf(it.text("id") to false) }
+        val only = calendars.singleOrNull() ?: return
+        if (rights.isEmpty()) {
+            rights = mapOf(only.text("id") to first.writes(only.text("name"), only.text("role") == "owner"))
+        }
     }
 
     /** Page ouverte sans passer par un onglet : les menus n'ont peut-être jamais été lus. */
     suspend fun readCalendars() {
-        val unknown = calendars.isEmpty()
         read = null
+        message = null
+        // Rotation pendant la création : elle se termine d'abord, sinon la liste serait lue vide et le nom redemandé.
+        state.settled()
+        val unknown = calendars.isEmpty()
         read = state.readAgain()
         if (unknown) selectSingle()
     }
@@ -158,7 +164,12 @@ private class TokenForm(
         if (found != null) {
             rights = mapOf(found.text("id") to first.writable)
         } else {
-            message = if (calendars.isEmpty()) FirstCalendar.FAILURE else FirstCalendar.CHANGED
+            message =
+                when {
+                    read != true -> FirstCalendar.UNSURE
+                    calendars.isEmpty() -> FirstCalendar.FAILURE
+                    else -> FirstCalendar.CHANGED
+                }
         }
         return found != null
     }

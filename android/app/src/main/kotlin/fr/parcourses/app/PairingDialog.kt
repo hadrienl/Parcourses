@@ -14,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,7 +46,12 @@ internal fun PairingDialog(
     actions: PairingActions,
 ) {
     // Une recréation de l'activité retrouve l'état : une demande déjà prise en charge ou décidée ne se relit pas.
-    LaunchedEffect(state, state.retries) { if (state.phase == PairingPhase.Loading) state.claim() }
+    LaunchedEffect(state, state.retries) {
+        if (state.phase == PairingPhase.Loading) {
+            actions.settled()
+            state.claim()
+        }
+    }
     LaunchedEffect(state, state.phase) { state.followDelivery() }
     // Création interrompue par une rotation (#396) : la liste est relue avant de redemander un nom.
     LaunchedEffect(state, state.reading, state.busy) {
@@ -69,7 +73,7 @@ internal fun PairingDialog(
             onDismissRequest = close,
             title = { Text("Approuver une connexion") },
             text = {
-                KeepButtonsAboveKeyboard()
+                KeepButtonsAboveKeyboard(state)
                 Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                     PairingContent(
                         state,
@@ -103,12 +107,15 @@ internal fun PairingDialog(
 
 /**
  * Clavier ouvert sur le nom du calendrier (#396) : la boîte rétrécit et son texte défile. Par défaut elle glisserait
- * derrière le clavier, « Autoriser » et « Refuser » compris.
+ * derrière le clavier, « Autoriser » et « Refuser » compris. `Dialog` remet son propre réglage quand ses boutons
+ * changent : celui-ci est donc reposé après chaque étape.
  */
 @Composable
-private fun KeepButtonsAboveKeyboard() {
+private fun KeepButtonsAboveKeyboard(state: PairingState) {
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
-    SideEffect { window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
+    LaunchedEffect(window, state.phase, state.busy, state.reading) {
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+    }
 }
 
 @Composable

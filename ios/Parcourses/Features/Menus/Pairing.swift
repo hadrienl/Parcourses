@@ -221,9 +221,10 @@ nonisolated struct PairingRequestInfo: Decodable, Equatable, Sendable {
   }
 
   /// Calendriers relus après une lecture en échec : même choix de départ qu'à l'ouverture.
-  func calendarsRead(_ calendars: [MenuCalendar]) {
+  func calendarsRead(_ first: FirstCalendar) {
+    message = nil
     guard let info, rights.isEmpty else { return }
-    rights = Self.initialRights(grants: info.grants, calendars: calendars)
+    rights = first.foundRights ?? Self.initialRights(grants: info.grants, calendars: first.calendars)
   }
 
   func canApprove(with first: FirstCalendar) -> Bool {
@@ -550,7 +551,7 @@ struct PairingView: View {
       Section {
         FirstCalendarFields(first: first, writingNote: PairingModel.writingNote) {
           await first.read()
-          model.calendarsRead(first.calendars)
+          model.calendarsRead(first)
         }
         ForEach(first.isCreating ? [] : first.calendars) { calendar in
           Toggle(

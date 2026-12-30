@@ -88,6 +88,9 @@ internal class PairingState(
     var creating by mutableStateOf(false)
         private set
 
+    /** Calendriers en cours de relecture : fermer rend quand même la demande. */
+    private var rereading = false
+
     /** Dialogue fermé pendant la création : rien ne doit plus être approuvé. */
     private var closed = false
 
@@ -204,7 +207,12 @@ internal class PairingState(
             if (found != null) {
                 rights[found.id] = first.writable
             } else {
-                message = if (calendars.isEmpty()) FirstCalendar.FAILURE else FirstCalendar.CHANGED
+                message =
+                    when {
+                        reading != CalendarsReading.Done -> FirstCalendar.UNSURE
+                        calendars.isEmpty() -> FirstCalendar.FAILURE
+                        else -> FirstCalendar.CHANGED
+                    }
             }
             return found != null && !closed
         } finally {
@@ -217,19 +225,23 @@ internal class PairingState(
     suspend fun readCalendars() {
         if (busy || phase != PairingPhase.Ready) return
         busy = true
+        rereading = true
+        message = null
         try {
             fetchCalendars()
         } finally {
+            rereading = false
             busy = false
         }
     }
 
-    /** Un calendrier unique est proposé en lecture seule, comme à l'ouverture. */
+    /** Un calendrier unique est proposé en lecture seule, comme à l'ouverture, sauf celui créé ici avec l'écriture. */
     private suspend fun fetchCalendars() {
         try {
             calendars = (gateway ?: throw Refusal("")).pairingCalendars()
             reading = CalendarsReading.Done
-            if (rights.isEmpty()) rights.putAll(initialRights(emptyMap(), calendars.map { it.id }))
+            val only = calendars.singleOrNull()
+            if (rights.isEmpty() && only != null) rights[only.id] = first.writes(only.name, only.canWrite)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -408,7 +420,8 @@ internal class PairingState(
     /** Dialogue fermé sans décision : la demande redevient disponible, même pendant la création d'un calendrier. */
     suspend fun release() {
         val attempt = attemptId ?: return
-        if (phase != PairingPhase.Ready || (busy && !creating)) return
+        val deciding = busy && !creating && !rereading
+        if (phase != PairingPhase.Ready || deciding) return
         closed = true
         sendRelease(attempt)
     }
@@ -526,4 +539,6 @@ internal data class PairingActions(
     val showMenus: () -> Unit = {},
     /** Crée le premier calendrier (#396) et rend son identifiant ; `null` sans réponse claire. */
     val createCalendar: suspend (String) -> String? = { null },
+    /** Attend la création lancée par une demande fermée depuis : la liste serait lue trop tôt. */
+    val settled: suspend () -> Unit = {},
 )

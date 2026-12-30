@@ -199,6 +199,33 @@ import Testing
     #expect(screen.first.isNeeded)
   }
 
+  /// Créé sans réponse, puis liste illisible : « Réessayer » le retrouve, avec l'écriture choisie.
+  @Test func aCalendarFoundLaterKeepsItsWriting() async throws {
+    let screen = try await open { $0.appearing = "Menus du foyer" }
+    screen.server.change { $0.offline = ["calendar_create", "snapshot"] }
+    screen.first.writable = true
+    await screen.model.approve(with: screen.first)
+    #expect(screen.model.message == FirstCalendar.unsure)
+    #expect(!screen.first.isNeeded)
+    screen.server.change { $0.offline = [] }
+    await screen.first.read()
+    screen.model.calendarsRead(screen.first)
+    #expect(screen.model.message == nil)
+    #expect(screen.model.rights.values.map { $0 } == [true])
+    #expect(screen.server.creations == 1)
+  }
+
+  /// Autre compte : ni le nom ni le droit choisis avec l'ancien.
+  @Test func anotherAccountStartsAfresh() throws {
+    let first = try makeScreen().first
+    first.name = "Maison"
+    first.writable = true
+    first.reset()
+    #expect(first.name == MenusModel.defaultCalendarName)
+    #expect(!first.writable)
+    #expect(!first.isNeeded)
+  }
+
   /// Fermé pendant la création : la demande est rendue, rien n'est approuvé.
   @Test func closingDuringTheCreationApprovesNothing() async throws {
     let screen = try await open()

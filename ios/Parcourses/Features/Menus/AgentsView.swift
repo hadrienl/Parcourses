@@ -487,17 +487,23 @@ struct AgentTokenDetail: View {
     .navigationBarTitleDisplayMode(.inline)
     // Le jeton n'est montré qu'une fois : une notification touchée (#235) attend que la page soit quittée.
     .holdsSheet(when: creating || token != nil)
-    .task { if first.calendars.isEmpty { await readCalendars() } }
+    // Quittée pendant l'envoi, la page créerait un jeton jamais montré.
+    .navigationBarBackButtonHidden(creating)
+    .task { if !creating, !completed { await readCalendars() } }
   }
 
-  /// Aucun calendrier connu : la liste se lit ici. Un calendrier unique est proposé en lecture seule.
+  /// La liste se relit à chaque ouverture. Un calendrier unique, inconnu jusque-là, est proposé en lecture seule.
   private func readCalendars() async {
+    let unknown = first.calendars.isEmpty
+    message = nil
     await first.read()
-    selectSingleCalendar()
+    if unknown, !creating { selectSingleCalendar() }
   }
 
   private func selectSingleCalendar() {
-    if rights.isEmpty, first.calendars.count == 1 { rights = [first.calendars[0].id: false] }
+    if rights.isEmpty, first.calendars.count == 1 {
+      rights = first.foundRights ?? [first.calendars[0].id: false]
+    }
   }
 
   private func create() async {
