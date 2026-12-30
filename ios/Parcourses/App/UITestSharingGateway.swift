@@ -307,9 +307,9 @@
           throw RemoteError.network
         }
         // Calendrier créé pendant l'approbation (#396) : lui seul est partagé.
-        if let created = createdCalendars.first, request?["decision"] as? String == "approve" {
+        if let created = createdCalendars.first?["id"], request?["decision"] as? String == "approve" {
           let shared = (request?["calendars"] as? [[String: Any]])?.compactMap { $0["id"] as? String }
-          guard createdCalendars.count == 1, shared == [created["id"]?.lowercased()] else {
+          guard createdCalendars.count == 1, shared == [created.lowercased()] else {
             return try JSONSerialization.data(withJSONObject: ["error": "calendar_access_denied"])
           }
         }
