@@ -1,6 +1,7 @@
 # #400 : référencer Parcourses dans l'annuaire de connecteurs de Claude
 
-> Dossier préparé le 30 décembre 2026. **Rien n'a été envoyé à Anthropic** : le dépôt attend l'accord de l'éditeur.
+> Dossier préparé le 30 décembre 2026. **Rien n'a été envoyé à Anthropic** : le dépôt sera fait par l'éditeur.
+> Décisions de l'éditeur inscrites le même jour (§ 9).
 > Documentation officielle lue le même jour (§ 10). Aucun compte n'a servi : les écrans du formulaire n'ont pas été vus,
 > seulement leur description.
 >
@@ -11,9 +12,10 @@
 - La voie est ouverte : toute offre Claude payante peut déposer un connecteur. Une analyse automatique l'approuve par
   défaut avec le label « Community » ; c'est ensuite à nous de toucher **Publish**. [Doc]
 - Côté serveur, l'essentiel est en place : OAuth, titres et annotations des dix outils, politique de confidentialité.
-- **Un manque bloquant** : la page d'aide publique (`/aide/` répond 404).
-- **Deux points à trancher avant le dépôt** : les consignes sur les photos, qui frôlent trois règles (§ 3), et l'adresse
-  du serveur (§ 4).
+- **Reste à faire avant le dépôt**, dans deux tickets à part : rendre les photos facultatives (#405, § 3) et publier la
+  page d'aide (#406, § 6.4), qui répond encore 404.
+- **Tout est tranché** (§ 9) : l'adresse `supabase.co` est gardée (§ 4) et la fiche s'appellera définitivement
+  `parcourses`.
 - L'examinateur peut appeler les outils **sans code reçu par e-mail ni app**, avec un jeton personnel (§ 5). L'envoi de
   photo demande un essai à part.
 - Un simple membre Team ou Enterprise ne pourra toujours pas ajouter le connecteur seul : un propriétaire, ou sur
@@ -22,13 +24,13 @@
 
 ## 2. Exigences
 
-✅ rempli · ❌ manquant · 🟠 à décider ou à vérifier
+✅ rempli · ❌ manquant · 🟠 à faire, à surveiller ou à vérifier
 
 ### Compte et dépôt
 
 | Exigence | État | Preuve ou remarque |
 | --- | --- | --- |
-| Offre Pro, Max, Ultra, Team ou Enterprise ; sur Team et Enterprise, être propriétaire (ou, sur Enterprise, avoir la permission « Directory ») [Doc] | 🟠 | À vérifier par l'éditeur. La fiche appartient à l'organisation qui la dépose [Doc] : déposer depuis un compte **personnel**, pas depuis celui d'un employeur |
+| Offre Pro, Max, Ultra, Team ou Enterprise ; sur Team et Enterprise, être propriétaire (ou, sur Enterprise, avoir la permission « Directory ») [Doc] | 🟠 | Décidé : dépôt par l'éditeur, depuis son compte Claude **personnel** payant. La fiche appartient à l'organisation qui la dépose [Doc]. Offre à vérifier le jour du dépôt |
 | Accepter les conditions et la politique de l'annuaire [Doc] | 🟠 | Engagement de l'éditeur : l'éditeur **indemnise** Anthropic en cas de réclamation liée au connecteur, lui accorde une licence sur le logo et les textes, répond aux failles signalées et respecte ses règles de marque (aucun partenariat suggéré). À lire avant de déposer |
 | Aucune preuve de propriété du domaine pour l'annuaire [Doc] | ✅ | Elle n'est demandée que pour le statut « Verified » de l'organisation, facultatif |
 
@@ -59,9 +61,9 @@
 | Erreurs utiles, pas génériques [Doc] | 🟠 | Un champ de recette refusé est nommé. **Corrigé dans cette PR** : « Missing or unknown argument » nomme maintenant l'argument (à déployer). Restent `operation_failed` et « Service temporarily unavailable », rares. Améliorable à part : rendre les erreurs d'arguments en résultat `isError`, comme le demande la spécification MCP 2025-11-25 |
 | Chaque outil réussit avec des paramètres valides [Doc] | 🟠 | Vrai pour huit outils. L'envoi de photo passe par un `PUT` vers notre serveur entre `image_upload_create` et `image_upload_complete`. Dans une conversation Claude, l'accès réseau est limité par défaut : il échouera sans doute, et le second outil répondra `upload_missing` [Déduit, à essayer] |
 | Réponses de taille raisonnable [Doc : environ 150 000 caractères au plus] | 🟠 | `calendar_entries_list` rend les recettes entières, sur 367 jours au plus : une longue période très remplie pourrait dépasser. Sans effet sur une semaine. À suivre dans un autre ticket |
-| Descriptions étroites, sans consigne de comportement ni appel à d'autres outils [Doc] | 🟠 | Voir § 3 |
+| Descriptions étroites, sans consigne de comportement ni appel à d'autres outils [Doc] | 🟠 | Corrigé par #405, voir § 3 |
 | Posséder ou contrôler les ressources que le serveur va chercher [Doc, politique 3.F] | 🟠 | Voir § 3 |
-| Respecter la propriété intellectuelle [Doc, politique 1.F] | 🟠 | Photos trouvées sur internet : voir § 3 |
+| Respecter la propriété intellectuelle [Doc, politique 1.F] | 🟠 | Photos trouvées sur internet : traité par #405, voir § 3 |
 | Règles d'usage de Claude et pays pris en charge [Doc, politique 1.A] | ✅ | Des menus et des recettes, aucun usage à haut risque ; distribution en France |
 | Sobriété en jetons [Doc, politique 5.B] | 🟠 | Les dix outils pèsent environ 19 000 caractères et les instructions 6 300. Rien de chiffré dans la règle ; les raccourcir serait un plus |
 | Pas de transfert d'argent, de publicité, ni de génération d'image, de son ou de vidéo [Doc] | ✅ | Le serveur range des photos, il n'en crée pas |
@@ -89,14 +91,14 @@ remplace rien : nous gardons `false`, le sens de la spécification MCP [Déduit]
 | Exigence | État | Preuve ou remarque |
 | --- | --- | --- |
 | Politique de confidentialité : collecte, usage, durée, partage, contact [Doc] | ✅ | <https://parcourses.hadrien.eu/confidentialite/>, version du 27 décembre 2026, section « Les assistants IA » |
-| Documentation publique : fonctionnement, but, dépannage ; au plus tard le jour de la publication [Doc] | ❌ | `/aide/` et `/aide/agents/` répondent 404 ; seules deux vidéos y sont. Contenu proposé au § 6.4 |
+| Documentation publique : fonctionnement, but, dépannage ; au plus tard le jour de la publication [Doc] | ❌ | `/aide/` et `/aide/agents/` répondent 404 ; seules deux vidéos y sont. Page à publier par #406, contenu au § 6.4 |
 | Contact d'assistance et voie pour signaler une faille [Doc] | ✅ | `parcourses@hadrien.eu`, déjà public. À écrire aussi sur la page d'aide |
 | Icône [Doc : demandée, sans format précisé] | ✅ | `ios/Parcourses/Assets.xcassets/AppIcon.appiconset/AppIcon.png` (1024 × 1024) et `site/icon.svg` |
 | Trois exemples de demandes au moins [Doc] | ✅ | § 6.2 |
 | Captures [Doc : 3 à 5, pour les MCP Apps seulement] | ✅ | **Aucune à fournir** : Parcourses n'affiche pas d'interface dans Claude |
 | Compte de test avec des données d'exemple [Doc] | 🟠 | Exigé par la politique (3.D) ; « Community listings don't need a test account » selon le guide de test. Le préparer quand même (§ 5) |
 | Chaque outil essayé par nous dans Claude [Doc] | 🟠 | À faire et à attester au dépôt (§ 7) |
-| Langue de la fiche | 🟠 | Aucune page lue n'impose l'anglais ni ne décrit de fiche traduite. Voir question 4 |
+| Langue de la fiche | ✅ | Aucune page lue n'impose l'anglais ni ne décrit de fiche traduite. Décidé : français, avec un résumé en anglais |
 
 ### Téléphone, Team et Enterprise
 
@@ -112,8 +114,10 @@ remplace rien : nous gardons `false`, le sens de la spécification MCP [Déduit]
 
 ## 3. Point sensible : les photos
 
-Trois règles sont en jeu. Ce n'est pas un ajout mais un changement de comportement : **rien n'est modifié
-dans cette PR**.
+**Décidé le 30 décembre : les photos deviennent facultatives pour tous les agents.** Le changement est fait dans #405,
+pas dans cette PR. Ce qui suit décrit le serveur avant #405.
+
+Trois règles sont en jeu.
 
 1. **Consigne.** Les instructions du serveur disent « donnez à chaque recette une photo […] Cherchez une adresse HTTPS
    directe », et le champ `image` parle d'une « adresse trouvée par recherche ». Claude est donc poussé vers la
@@ -125,14 +129,19 @@ dans cette PR**.
 3. **Droits.** Le connecteur ne doit pas enfreindre la propriété intellectuelle d'autrui (1.F). Or rien ne garantit la
    licence d'une photo trouvée en ligne.
 
-**Proposition**, en deux temps :
+**Ce que #405 change**
 
-- avant le dépôt, rendre la photo facultative. Texte proposé : « Photos : facultatives. Si l'utilisateur en veut une,
-  donnez l'adresse HTTPS directe d'une photo sous licence libre ou qu'il a le droit d'utiliser, jamais inventée, ou
-  envoyez son fichier avec image_upload_create puis image_upload_complete. » Retirer aussi « trouvée par recherche », et
-  le rappel de photo manquante s'il ne sert plus ;
-- déclarer `contentUrl` dans le formulaire. S'il est refusé, le retirer. Il n'y aurait alors sans doute plus de photos
-  depuis une conversation Claude, faute de pouvoir envoyer le fichier (§ 2).
+- L'agent ne cherche plus de photo de lui-même. Si l'utilisateur en veut une, il donne l'adresse HTTPS directe d'une photo
+  sous licence libre ou qu'il a le droit d'utiliser, jamais inventée, ou il envoie son propre fichier.
+- Le rappel de photo manquante est retiré s'il ne sert plus.
+- Aucun outil ni champ n'est retiré, et les photos existantes ne changent pas.
+
+**Ce qui reste**
+
+- #405 règle la consigne (1) et réduit le risque sur les droits (3). La source (2) demeure : le serveur télécharge encore
+  une image tierce quand l'utilisateur en veut une. Le déclarer dans le formulaire (§ 6.3).
+- Si `contentUrl` est refusé, le retirer. Il n'y aurait alors sans doute plus de photos depuis une conversation Claude,
+  faute de pouvoir envoyer le fichier (§ 2).
 
 Les [transferts de fichiers](https://claude.com/docs/connectors/building/files.md) de Claude vers un connecteur
 régleraient l'envoi, mais ils sont expérimentaux, réservés aux fiches de l'annuaire et demandent d'approuver nos hôtes.
@@ -176,7 +185,7 @@ l'adresse saisie. Il faudrait la déduire de l'hôte appelé, parmi une liste fe
 comme serveur d'autorisation : selon Supabase, il ne change pas avec un domaine propre. Une redirection ne suffit pas,
 Claude y perd l'en-tête `Authorization`. [Doc]
 
-**Recommandation : A.** Le lien de la fiche survivrait à un changement, et les connexions aussi. Passer à B si Anthropic
+**Décidé : A.** Le lien de la fiche survivrait à un changement, et les connexions aussi. Passer à B si Anthropic
 le demande, ou avant de viser « Verified ».
 
 ## 5. Comment l'examinateur teste
@@ -188,7 +197,7 @@ e-mail. L'app n'est distribuée qu'en France, l'examinateur ne pourra sans doute
 **Quand sert-il ?** Pas pour une fiche « Community ». Pour un examen « Verified », un examinateur demande l'accès **par
 e-mail** ; ne jamais mettre d'identifiants dans le formulaire. [Doc]
 
-**Voie proposée : un compte dédié et un jeton personnel.** Aucun développement.
+**Voie retenue : un compte dédié et un jeton personnel.** Aucun développement.
 
 1. L'éditeur crée dans l'app un compte ordinaire, avec une adresse à lui réservée à cet usage.
 2. Il y crée le calendrier « Menus de démonstration », le fait remplir par Claude (une semaine de dîners) et met deux
@@ -230,10 +239,10 @@ pas été consultés.
 | Champ | Valeur |
 | --- | --- |
 | Nom (100 max.) | Parcourses |
-| Slug, **définitif** | `parcourses` |
+| Slug, **définitif** | `parcourses` (décidé) |
 | Accroche (200 max.) | Demandez vos repas de la semaine à Claude : il les pose dans vos menus Parcourses, et l'app en tire votre liste de courses. |
 | Catégories (1 à 5) | La liste n'est pas publiée : choisir au dépôt la plus proche de « cuisine », « maison » ou « vie quotidienne ». Une seule suffit |
-| Documentation | `https://parcourses.hadrien.eu/aide/claude/` (**à créer**) |
+| Documentation | `https://parcourses.hadrien.eu/aide/claude/` (à publier par #406) |
 | Confidentialité | <https://parcourses.hadrien.eu/confidentialite/> |
 | Assistance | `parcourses@hadrien.eu` |
 | Icône | `AppIcon.png`, 1024 × 1024 |
@@ -291,18 +300,19 @@ the image once, strips its metadata and stores a private resized copy. »
 
 | Attestation | Peut-on la donner ? |
 | --- | --- |
-| Règles de l'annuaire | Oui, une fois le § 3 tranché |
+| Règles de l'annuaire | Oui, une fois #405 déployé |
 | API dont nous sommes l'éditeur | Oui. Le téléchargement de photos tierces est à déclarer |
 | Transactions financières | Oui, aucune |
 | Médias créés par IA | Oui, aucun n'est créé par le serveur |
-| Injection de consignes | Oui, une fois le § 3 tranché |
+| Injection de consignes | Oui, une fois #405 déployé |
 | Collecte de la conversation | Oui, seuls les arguments des outils sont reçus |
-| Documentation publique | **Pas encore** : page d'aide à publier |
+| Documentation publique | **Pas encore** : une fois #406 en ligne |
 
-### 6.4 Page d'aide à créer sur le site
+### 6.4 Page d'aide, réalisée dans #406
 
 `site/**` n'est pas modifié ici : le fusionner publie le site. Page `site/aide/claude/index.html`, dans la mise en page de
-`confidentialite/`, liée depuis l'accueil et le pied de page. Elle recoupe #171. Contenu :
+`confidentialite/`, liée depuis l'accueil et le pied de page. Elle recoupe #171. Contenu
+proposé, avec un résumé en anglais :
 
 1. **À quoi ça sert** : les deux premiers paragraphes de la description.
 2. **Avant de commencer** : l'app, un compte avec une adresse e-mail, un calendrier (la page d'accord sait créer le
@@ -327,9 +337,9 @@ dans l'app, une conversation où Claude ajoute un plat, la semaine remplie, la p
 
 **Avant, côté projet**
 
-1. Trancher les questions du § 9.
-2. Appliquer le choix sur les photos (ticket et PR à part), puis déployer `menus-mcp`, correctif de cette PR compris.
-3. Publier la page d'aide.
+1. Fusionner cette PR et #405, puis déployer `menus-mcp` une fois les deux en place.
+2. Publier la page d'aide (#406).
+3. Vérifier en ligne que `/aide/claude/` répond et que les consignes du serveur ne poussent plus à chercher une photo.
 
 **Ensuite, par l'éditeur lui-même**
 
@@ -343,8 +353,7 @@ dans l'app, une conversation où Claude ajoute un plat, la semaine remplie, la p
    connector**, et recopier le § 6. La saisie est gardée dans le navigateur.
 8. Relire surtout le **slug** et le nom, cocher les sept attestations, puis envoyer.
 9. Suivre l'état : **In review**, puis **Approved**, ou **Changes requested** ou **Not approved** avec un
-   commentaire : on corrige et on redépose. Aucun délai n'est
-   annoncé.
+   commentaire : on corrige et on redépose. Aucun délai n'est annoncé.
 10. Une fois **Approved**, toucher **Publish** : rien n'est en ligne avant. Modifier la fiche avant de publier relance un
     examen.
 
@@ -416,17 +425,17 @@ l'annuaire n'entre pas dans cette limite ; la documentation ne le dit pas.
 
 **En attendant la fiche**, le texte actuel des apps est juste : il dit déjà de passer par un propriétaire.
 
-## 9. Questions à trancher
+## 9. Décisions
 
-1. **Photos (§ 3)** : les rendre facultatives avant le dépôt ? *Recommandé : oui*, et garder `contentUrl` en le
-   déclarant. Autre choix : déposer tel quel et corriger si Anthropic le demande.
-2. **Adresse (§ 4)** : garder `supabase.co` ? *Recommandé : oui*, et changer seulement si on nous le demande.
-3. **Examinateur (§ 5)** : un compte dédié et un jeton de 30 jours ? *Recommandé : oui*, plutôt que le compte des stores.
-4. **Langue** : fiche en français avec un résumé en anglais ? *Recommandé : oui*. L'app est en français et n'est
-   distribuée qu'en France, mais l'annuaire est mondial. Autre choix : tout en anglais.
-5. **Compte de dépôt** : compte Claude personnel payant ? *Recommandé : oui*, la fiche appartient à l'organisation qui la
-   dépose.
-6. **Slug** : `parcourses` ? *Recommandé : oui*. Il est définitif, et la marque n'est pas encore déposée (#3).
+Prises par l'éditeur le 30 décembre 2026. Aucune question produit ne reste ouverte.
+
+1. **Photos (§ 3)** : facultatives pour tous les agents, dans #405. `contentUrl` est gardé, et déclaré au dépôt.
+2. **Adresse (§ 4)** : `supabase.co` est gardée. En changer seulement si Anthropic le demande.
+3. **Examinateur (§ 5)** : un compte dédié et un jeton de 30 jours, pas le compte des stores.
+4. **Langue** : fiche en français, avec un résumé en anglais.
+5. **Dépôt** : par l'éditeur, depuis son compte Claude personnel payant.
+6. **Slug** : `parcourses`, définitif. La marque n'est pas encore déposée (#3).
+7. **Page d'aide** : `https://parcourses.hadrien.eu/aide/claude/`, dans #406.
 
 ## 10. Sources
 
