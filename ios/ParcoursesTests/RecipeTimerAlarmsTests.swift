@@ -292,9 +292,14 @@ import os
     // Signature restée derrière : elle ne protège pas l'orpheline.
     defaults.set([orphan.id.uuidString: "ancienne"], forKey: "menus.alarmSignatures")
     var progress = RecipeProgress(entryId: UUID(), revision: 1)
-    progress.checkedSteps = [0, 1]
-    progress.stepTimers = [0: finished, 1: running]
+    progress.checkedSteps = [0]
+    progress.stepTimers = [0: finished]
     try save(progress, in: defaults)
+    // Coches d'un autre compte de l'iPhone : son minuteur en cours garde son alarme.
+    var other = RecipeProgress(entryId: UUID(), revision: 1)
+    other.checkedSteps = [0]
+    other.stepTimers = [0: running]
+    try save(other, in: defaults)
 
     await RecipeAlarmSettings.removeOrphanAlarms(defaults: defaults, alarms: alarms)?.value
     #expect(center.removed == [orphan.id])

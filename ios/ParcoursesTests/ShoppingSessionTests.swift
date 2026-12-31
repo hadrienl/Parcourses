@@ -2121,24 +2121,29 @@ extension Harness {
     }
   }
 
-  /// #412 : écartée par la personne, l'activité ne revient pas parce que l'app a fait le ménage.
+  /// #412 : écartée par la personne, l'activité ne revient pas parce que l'app a fait le ménage, que l'app ait déjà
+  /// constaté son absence à une coche ou pas encore.
   @Test func theCleanupDoesNotBringBackADismissedActivity() async throws {
-    let harness = try Harness()
-    for label in ["lait", "pain", "riz"] { try harness.add(label) }
-    let backend = FakeBackend()
-    let controller = ActivityKitShoppingActivity(backend: backend, dismissals: MemoryDismissals())
-    let environment = try AppEnvironment(container: harness.container, shoppingActivity: controller)
-    let session = await environment.startShopping(listId: harness.listId, storeId: nil)
-    await controller.waitUntilIdle()
-    await backend.dismissByUser("new")
-    session.toggle(try #require(session.toBuy.first { !$0.isChecked }))
-    await controller.waitUntilIdle()
-    environment.endIdleActivities(now: .now.addingTimeInterval(ShoppingSession.expiry + 1))
-    await controller.waitUntilIdle()
+    for checksBeforeCleanup in [true, false] {
+      let harness = try Harness()
+      for label in ["lait", "pain", "riz"] { try harness.add(label) }
+      let backend = FakeBackend()
+      let controller = ActivityKitShoppingActivity(backend: backend, dismissals: MemoryDismissals())
+      let environment = try AppEnvironment(container: harness.container, shoppingActivity: controller)
+      let session = await environment.startShopping(listId: harness.listId, storeId: nil)
+      await controller.waitUntilIdle()
+      await backend.dismissByUser("new")
+      if checksBeforeCleanup {
+        session.toggle(try #require(session.toBuy.first { !$0.isChecked }))
+        await controller.waitUntilIdle()
+      }
+      environment.endIdleActivities(now: .now.addingTimeInterval(ShoppingSession.expiry + 1))
+      await controller.waitUntilIdle()
 
-    session.toggle(try #require(session.toBuy.first { !$0.isChecked }))
-    await controller.waitUntilIdle()
-    #expect(await backend.calls == [.request(nil), .update("new")])
+      session.toggle(try #require(session.toBuy.first { !$0.isChecked }))
+      await controller.waitUntilIdle()
+      #expect(await backend.calls == [.request(nil), .update("new")])
+    }
   }
 
   /// Contre-relecture de #101 (4) : juste après la migration V4→V5, la réparation des rôles passe à la construction de
