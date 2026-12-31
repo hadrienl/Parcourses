@@ -1,15 +1,15 @@
 import XCTest
 
-/// Aide à la connexion d'un agent (#385) : carte des Menus vides, pas à pas, vidéo, suite d'une connexion. Agents en
+/// Aide à la connexion d'un agent (#385) : carte des Menus vides, pas à pas, suite d'une connexion. Agents en
 /// mémoire de `UITestSharingGateway` (`PARCOURSES_TEST_MENU_AGENTS`).
 nonisolated final class MenusAgentUITests: ParcoursesUITestCase {
   @MainActor
-  private func launchMenus(_ agents: String, video: String? = nil) -> XCUIApplication {
-    var settings = [
-      "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token", "PARCOURSES_TEST_MENU_AGENTS": agents,
-    ]
-    settings["PARCOURSES_TEST_AGENT_VIDEO"] = video
-    return launch(reset: true, settings: settings)
+  private func launchMenus(_ agents: String) -> XCUIApplication {
+    launch(
+      reset: true,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "token", "PARCOURSES_TEST_MENU_AGENTS": agents,
+      ])
   }
 
   @MainActor
@@ -108,7 +108,7 @@ nonisolated final class MenusAgentUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.navigationBars["Connexion agents"].waitForExistence(timeout: 15))
   }
 
-  // MARK: - Pas à pas et vidéo
+  // MARK: - Pas à pas
 
   @MainActor
   private func openGuide(_ app: XCUIApplication, _ tag: String) {
@@ -119,23 +119,11 @@ nonisolated final class MenusAgentUITests: ParcoursesUITestCase {
   }
 
   @MainActor
-  func testTheVideoPlaysAndTheStepsAreRead() throws {
-    let video = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "claude", withExtension: "mp4"))
-    let app = launchMenus("none", video: video.absoluteString)
+  func testTheClaudeStepsAreRead() {
+    let app = launchMenus("none")
     openGuide(app, "agentsConnectClaude")
-    let row = app.buttons["agentsVideo"]
-    XCTAssertTrue(row.waitForExistence(timeout: 15))
-    XCTAssertEqual(row.label, "Voir comment ça marche, vidéo de 53 secondes, sans paroles")
+    XCTAssertTrue(app.buttons["agentsClaudeOpen"].waitForExistence(timeout: 15))
     capture(app, "agents-claude-pas-a-pas")
-    row.tap()
-    let close = app.buttons["agentsVideoClose"]
-    XCTAssertTrue(close.waitForExistence(timeout: 15))
-    // Toujours ouverte après l'attente maximale : la vidéo a bien été lue.
-    XCTAssertFalse(close.waitForNonExistence(timeout: 17))
-    capture(app, "agents-video")
-    close.tap()
-    XCTAssertTrue(close.waitForNonExistence(timeout: 10))
-    XCTAssertFalse(app.staticTexts["agentsVideoFailed"].exists)
     let last = app.descendants(matching: .any)["agentsStep.7"]
     reveal(last, in: app)
     XCTAssertEqual(
@@ -145,38 +133,17 @@ nonisolated final class MenusAgentUITests: ParcoursesUITestCase {
     capture(app, "agents-claude-pas-a-pas-bas")
   }
 
-  /// Vidéo absente ou hors connexion : le pas à pas reste.
+  /// Agents dont l'adresse se copie : elle précède le pas à pas, lisible jusqu'au bout.
   @MainActor
-  func testTheStepsRemainWithoutTheVideo() {
-    let app = launchMenus("none", video: "file:///absente.mp4")
-    openGuide(app, "agentsConnectChatGPT")
-    let row = app.buttons["agentsVideo"]
-    XCTAssertTrue(row.waitForExistence(timeout: 15))
-    row.tap()
-    let failure = app.staticTexts["agentsVideoFailed"]
-    XCTAssertTrue(failure.waitForExistence(timeout: 25))
-    XCTAssertEqual(failure.label, "La vidéo n’a pas pu s’ouvrir. Suivez le pas à pas ci-dessous.")
-    capture(app, "agents-video-echec")
-    reveal(app.descendants(matching: .any)["agentsStep.9"], in: app)
-    app.terminate()
-
-    let offline = launchMenus("none", video: "offline")
-    openGuide(offline, "agentsConnectClaude")
-    let notice = offline.descendants(matching: .any)["agentsVideo"].firstMatch
-    XCTAssertTrue(notice.waitForExistence(timeout: 15))
-    XCTAssertTrue(notice.label.hasPrefix("Vidéo indisponible hors connexion"), notice.label)
-    XCTAssertFalse(offline.buttons["agentsVideo"].exists)
-    capture(offline, "agents-video-hors-ligne")
-  }
-
-  /// Grok : pas à pas écrit, sans vidéo.
-  @MainActor
-  func testGrokHasNoVideo() {
-    let app = launchMenus("none")
-    openGuide(app, "agentsConnectGrok")
-    XCTAssertTrue(app.staticTexts["menusAgentsEndpoint"].waitForExistence(timeout: 15))
-    XCTAssertFalse(app.descendants(matching: .any)["agentsVideo"].exists)
-    reveal(app.descendants(matching: .any)["agentsStep.8"], in: app)
+  func testTheAddressComesWithItsSteps() {
+    for (agent, last) in [("ChatGPT", 9), ("Grok", 8)] {
+      let app = launchMenus("none")
+      openGuide(app, "agentsConnect\(agent)")
+      XCTAssertTrue(app.staticTexts["menusAgentsEndpoint"].waitForExistence(timeout: 15))
+      capture(app, "agents-\(agent.lowercased())-pas-a-pas")
+      reveal(app.descendants(matching: .any)["agentsStep.\(last)"], in: app)
+      app.terminate()
+    }
   }
 
   // MARK: - Suite d'une connexion

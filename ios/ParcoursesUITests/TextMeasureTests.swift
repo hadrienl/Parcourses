@@ -30,7 +30,7 @@ nonisolated final class TextMeasureTests: XCTestCase {
     }
   }
 
-  /// Page de Claude (#385) : durée de la vidéo et notes des étapes, en `subheadline`. Hauteurs relevées en AX5 sur
+  /// Page de Claude (#385) : notes des étapes, en `subheadline`. Hauteurs relevées en AX5 sur
   /// iOS 27.2, toutes multiples d'une ligne de 58,1 pt.
   @MainActor
   func testAgentGuideNotes() {
@@ -39,7 +39,7 @@ nonisolated final class TextMeasureTests: XCTestCase {
     // 266 pt, « connexion ». » passerait à la ligne dans le calcul, alors qu'il tient à l'écran.
     let notes: CGFloat = 266.6
     for (label, width, height) in [
-      ("53 secondes, sans paroles", 338, 116.7), ("Si Claude affiche « Continuer », touchez-le d’abord.", notes, 290.7),
+      ("Si Claude affiche « Continuer », touchez-le d’abord.", notes, 290.7),
       ("Sans l’écriture, l’agent lit vos menus mais ne peut rien y ajouter.", notes, 348.7),
       (
         "Sur un ordinateur : scannez le QR code, ou saisissez le code dans « Approuver une connexion ».", notes, 522.7

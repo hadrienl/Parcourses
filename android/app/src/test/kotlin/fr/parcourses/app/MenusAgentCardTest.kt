@@ -116,15 +116,6 @@ class MenusAgentCardTest {
             assertTrue(client.title, expected.keys.containsAll(listOf("account", "unconnected")))
             assertEquals(client.title, notice("account"), client.guide.account)
             assertEquals(client.title, notice("unconnected"), client.guide.unconnected)
-            val video = expected["video"] as? JsonObject
-            assertEquals(client.title, video?.string("url"), client.guide.video?.url)
-            assertEquals(
-                client.title,
-                video?.string("seconds"),
-                client.guide.video
-                    ?.seconds
-                    ?.toString(),
-            )
         }
     }
 }

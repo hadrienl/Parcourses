@@ -158,9 +158,6 @@ targets:
       - path: ../shared/test-vectors/agent-guide
         type: folder
         buildPhase: resources
-      # Vidéo d'aide lue par AgentVideoPlaybackTests, sans réseau (#385).
-      - path: ../docs/design/385/claude.mp4
-        buildPhase: resources
       # Vecteurs des recettes d'un article depuis la liste (#181), lus tous par ListRecipesTests.
       - path: ../shared/test-vectors/list-recipes
         type: folder
@@ -195,9 +192,6 @@ targets:
     platform: iOS
     sources:
       - ParcoursesUITests
-      # Vidéo d'aide lue par les tests, sans réseau (#385).
-      - path: ../docs/design/385/claude.mp4
-        buildPhase: resources
     dependencies:
       - target: Parcourses
     settings:

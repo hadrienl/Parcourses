@@ -42,12 +42,7 @@ internal fun EntryProviderScope<NavKey>.accountEntries(
             menus,
             account,
             AgentsLinks(
-                onClient = {
-                    if (navigation.current == Route.Agents) {
-                        navigation.failedVideo = null
-                        navigation.present(Route.AgentSteps(it))
-                    }
-                },
+                onClient = { if (navigation.current == Route.Agents) navigation.present(Route.AgentSteps(it)) },
                 onCode = { if (navigation.current == Route.Agents) navigation.present(Route.AgentCode) },
                 onSignIn = { navigation.signIn(container) },
             ),
@@ -57,7 +52,6 @@ internal fun EntryProviderScope<NavKey>.accountEntries(
         )
     }
     entry<Route.AgentSteps> { key ->
-        val online by container.isOnline.collectAsState()
         val account by container.accountSession.state.collectAsState(container.accountSession.current)
         val pairing by container.pendingPairing.collectAsState()
         val connected = account.kind == AccountKind.Email && !account.needsSignIn
@@ -68,37 +62,7 @@ internal fun EntryProviderScope<NavKey>.accountEntries(
                 endpoint,
                 onToken = { if (navigation.current == key) navigation.present(Route.AgentToken(key.client)) },
                 onBack = { navigation.close(key) },
-                video =
-                    when {
-                        !online -> AgentVideoStatus.Offline
-                        navigation.failedVideo == key.client -> AgentVideoStatus.Failed
-                        else -> AgentVideoStatus.Available
-                    },
-                onVideo = {
-                    if (navigation.current == key) {
-                        navigation.failedVideo = null
-                        navigation.present(Route.AgentVideo(key.client))
-                    }
-                },
                 claude = claude,
-            )
-        }
-    }
-    entry<Route.AgentVideo> { key ->
-        val video = key.client.guide.video
-        if (video == null) {
-            LaunchedEffect(Unit) { navigation.close(key) }
-        } else {
-            AgentVideoScreen(
-                key.client,
-                video,
-                onClose = { navigation.close(key) },
-                onFailed = {
-                    if (navigation.current == key) {
-                        navigation.failedVideo = key.client
-                        navigation.close(key)
-                    }
-                },
             )
         }
     }

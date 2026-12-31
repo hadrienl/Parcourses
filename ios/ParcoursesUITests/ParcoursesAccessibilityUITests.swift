@@ -631,9 +631,9 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
   /// mesure alors lui-même **tous** les textes de l'écran. Un signalement n'est levé que si tous grandissent et ont
   /// été mesurés, et s'il ne désigne aucun élément, ou un texte sorti de l'écran. Tout le reste est bloquant : contraste,
   /// texte resté à l'écran, texte rogné localisé, libellé illisible. Sur la page de Claude (#385), un texte rogné
-  /// localisé est levé aux mêmes conditions : la vidéo et l'introduction, agrandies, poussent hors de l'écran « Envoyer
-  /// le lien vers mon ordinateur » et la note des offres, signalés rognés, alors que la mesure en AX5 les trouve entiers
-  /// (187 pt pour 168, et 716 pour 702, iOS 27.2, 28/12/2026).
+  /// localisé est levé aux mêmes conditions : le haut de la page, agrandi, pousse hors de l'écran « Envoyer le lien
+  /// vers mon ordinateur » et la note des offres, signalés rognés, alors que la mesure en AX5 les trouve entiers (187 pt
+  /// pour 168, et 716 pour 702, iOS 27.2, 28/12/2026, avec la vidéo retirée depuis par #413).
   @MainActor
   private func confirmByMeasure(
     _ problems: [Problem], _ app: XCUIApplication, _ screen: String, texts: AccountTextScreen
@@ -1780,7 +1780,7 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     auditMenusEmpty(arguments: [], suffix: "-sombre", dark: true)
   }
 
-  /// Carte « agent » d'un calendrier vide, pas à pas et vidéo hors connexion (#385).
+  /// Carte « agent » d'un calendrier vide, et pas à pas de Claude (#385).
   @MainActor
   private func auditMenusAgent(arguments: [String], suffix: String, dark: Bool = false) {
     for agents in ["none", "ask"] {

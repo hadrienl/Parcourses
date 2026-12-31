@@ -46,12 +46,6 @@ sealed interface Route : NavKey {
         val client: AgentClient,
     ) : Route
 
-    /** Vidéo de [client], en plein écran (#385). */
-    @Serializable
-    data class AgentVideo(
-        val client: AgentClient,
-    ) : Route
-
     /** Création d'un jeton pour [client]. Le jeton n'est pas dans la route, qui est écrite sur le disque. */
     @Serializable
     data class AgentToken(
@@ -174,7 +168,6 @@ internal val routeConfiguration =
                     subclass(Route.UserConnection::class)
                     subclass(Route.Agents::class)
                     subclass(Route.AgentSteps::class)
-                    subclass(Route.AgentVideo::class)
                     subclass(Route.AgentToken::class)
                     subclass(Route.AgentCode::class)
                     subclass(Route.RecipeTimers::class)

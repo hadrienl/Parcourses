@@ -1,17 +1,13 @@
 package fr.parcourses.app
 
-import androidx.annotation.DrawableRes
-
 /**
- * Pas à pas et vidéo d'un agent (#385). Mêmes noms et mêmes textes qu'iOS, comparés à
+ * Pas à pas d'un agent (#385). Mêmes noms et mêmes textes qu'iOS, comparés à
  * `shared/test-vectors/agent-guide/guides.json`.
  */
 internal data class AgentGuide(
     /** Premier paragraphe de la page de l'agent. */
     val intro: String,
     val steps: List<AgentStep> = emptyList(),
-    /** `null` : pas de vidéo publiée, donc aucune ligne vidéo. */
-    val video: AgentVideo? = null,
     /** Compte à utiliser, visible avant le bouton (#407). */
     val account: AgentNotice? = null,
     /** Aide au retour du navigateur, sans connexion (#407). */
@@ -32,37 +28,6 @@ internal data class AgentStep(
         number: Int,
         count: Int,
     ) = listOfNotNull("Étape $number sur $count : $text", note).joinToString(" ")
-}
-
-/**
- * Vidéo du site, avec une musique discrète et sans paroles ; rien n'est téléchargé avant l'appui. [poster] est dans
- * l'app, donc hors ligne.
- */
-internal data class AgentVideo(
-    val url: String,
-    val seconds: Int,
-    @param:DrawableRes val poster: Int,
-)
-
-/** Ligne vidéo d'une page d'agent. */
-internal enum class AgentVideoStatus(
-    val title: String,
-) {
-    Available("Voir comment ça marche"),
-    Offline("Vidéo indisponible hors connexion"),
-    Failed("La vidéo n’a pas pu s’ouvrir."),
-    ;
-
-    fun detail(video: AgentVideo) =
-        if (this == Available) "${video.seconds} secondes, sans paroles" else "Suivez le pas à pas ci-dessous."
-
-    /** Ligne lue en une fois par TalkBack. */
-    fun spoken(video: AgentVideo) =
-        if (this == Available) {
-            "$title, vidéo de ${detail(video)}. Le pas à pas écrit dit la même chose."
-        } else {
-            "${title.removeSuffix(".")}. ${detail(video)}"
-        }
 }
 
 private val approveOnParcourses =
@@ -104,7 +69,6 @@ private val claudeGuide =
             ),
             findMeals,
         ),
-        AgentVideo("https://parcourses.hadrien.eu/aide/agents/claude.mp4", 53, R.drawable.agent_video_claude),
         account =
             AgentNotice(
                 "Utilisez un compte Claude personnel",
@@ -119,7 +83,7 @@ private val claudeGuide =
             ),
     )
 
-/** Aucune vidéo : le parcours n'a pas encore été essayé en vrai. */
+/** Le parcours n'a pas encore été essayé en vrai. */
 private val grokGuide =
     AgentGuide(
         "Sur grok.com/connectors, ajoutez un nouveau connecteur personnalisé. Collez l’adresse ci-dessous, puis " +
@@ -162,7 +126,6 @@ private val chatGPTGuide =
             ),
             findMeals,
         ),
-        AgentVideo("https://parcourses.hadrien.eu/aide/agents/chatgpt.mp4", 59, R.drawable.agent_video_chatgpt),
     )
 
 private val otherGuide = AgentGuide("Ajoutez cette adresse comme serveur MCP distant, avec une connexion OAuth.")

@@ -229,7 +229,6 @@ struct AgentConnectDetail: View {
   var body: some View {
     List {
       Group {
-        if let video = guide.video { Section { AgentVideoRow(client: client, video: video) } }
         switch client {
         case .claude: claude
         case .grok: grok
