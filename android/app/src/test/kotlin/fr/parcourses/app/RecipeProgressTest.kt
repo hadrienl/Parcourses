@@ -6,7 +6,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.model.MenuEntry
 import fr.parcourses.core.model.MenuFavorite
 import fr.parcourses.core.model.MenuRecipe
+import fr.parcourses.core.model.MenuSnapshot
 import fr.parcourses.feature.lists.HomeSummary
+import fr.parcourses.feature.lists.MenuWeek
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -29,6 +31,7 @@ import java.io.File
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
@@ -63,7 +66,7 @@ class RecipeProgressTest {
     @Test
     fun everyVectorFunctionIsKnown() {
         val functions = vectors().map { it.getValue("function").jsonPrimitive.content }.toSet()
-        assertEquals(setOf("recipeProgress", "pruneProgress", "cookedLast"), functions)
+        assertEquals(setOf("recipeProgress", "pruneProgress", "cookedLast", "nextDish"), functions)
     }
 
     @Test
@@ -79,6 +82,7 @@ class RecipeProgressTest {
                             "recipeProgress" -> replay(input)
                             "pruneProgress" -> prune(input)
                             "cookedLast" -> cookedLast(input)
+                            "nextDish" -> nextDish(input)
                             else -> error("fonction inconnue : $function")
                         }
                     val expected = case.getValue("expected")
@@ -93,6 +97,28 @@ class RecipeProgressTest {
         val names = { key: String -> input.getValue(key).jsonArray.map { it.jsonPrimitive.content } }
         val dishes = names("dishes").map { MenuEntry(it, "cal", "2026-12-09", 0, 2.0, MenuRecipe(it)) }
         return JsonArray(HomeSummary.cookedLast(dishes, names("cooked").toSet()).map { JsonPrimitive(it.id) })
+    }
+
+    /** « Plat suivant » de la fin de recette (#408). */
+    private fun nextDish(input: JsonObject): JsonElement {
+        val text = { json: JsonObject, key: String -> json.getValue(key).jsonPrimitive.content }
+        val dishes =
+            input.getValue("dishes").jsonArray.map { it.jsonObject }.map {
+                val id = text(it, "id")
+                MenuEntry(id, text(it, "calendar"), text(it, "date"), text(it, "position").toInt(), 2.0, MenuRecipe(id))
+            }
+        val next =
+            MenuWeek.next(
+                after = dishes.single { it.id == text(input, "after") },
+                MenuSnapshot(entries = dishes),
+                LocalDate.parse(text(input, "today")),
+                input
+                    .getValue("cooked")
+                    .jsonArray
+                    .map { it.jsonPrimitive.content }
+                    .toSet(),
+            )
+        return JsonPrimitive(next?.id)
     }
 
     private fun ints(list: List<Int>) = JsonArray(list.map(::JsonPrimitive))

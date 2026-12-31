@@ -28,8 +28,8 @@ internal class MenusNavigation(
 )
 
 /**
- * Recette [id] en cuisine, ouverte dans l'onglet [from] : plat suivant du même calendrier, libellé du retour, et
- * ouverture du plat suivant par [open].
+ * Recette [id] en cuisine, ouverte dans l'onglet [from] : plat suivant du même calendrier, sans les plats déjà
+ * cuisinés (#408), libellé du retour, et ouverture du plat suivant par [open].
  */
 internal fun MenusState.kitchen(
     id: String,
@@ -37,7 +37,7 @@ internal fun MenusState.kitchen(
     today: LocalDate,
     open: (String) -> Unit,
 ) = RecipeKitchen(
-    upNext = menus.entries.find { it.id == id }?.let { MenuWeek.next(after = it, menus, today) },
+    upNext = menus.entries.find { it.id == id }?.let { MenuWeek.next(after = it, menus, today, cooked) },
     today = today,
     photosReady = photosReady,
     backTitle =
@@ -66,8 +66,8 @@ internal fun CookingRecipe(
     menus: MenusState,
 ) {
     val id = navigation.recipe
-    // Recette refermée : ses coches ont pu changer « Cuisiné ».
-    LaunchedEffect(id, menus) { if (id == null) menus.refreshCooked() }
+    // Recette refermée, ou remplacée par une autre : ses coches ont pu changer « Cuisiné », donc le plat suivant.
+    LaunchedEffect(id, menus) { menus.refreshCooked() }
     var gone by rememberSaveable { mutableStateOf(false) }
     val entry = id?.let(menus::entryJson)
     val heart = rememberFavoriteHeart(menus)

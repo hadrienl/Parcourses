@@ -285,6 +285,13 @@ struct MenuInvitationDraft {
   var canWrite: Bool { calendar?.role == "owner" || calendar?.role == "editor" }
   /// Coches des recettes du compte (#184), sur l'appareil seulement.
   var progressStore: RecipeProgressStore? { account.map { RecipeProgressStore(accountId: $0, defaults: defaults) } }
+  /// Plat proposé à la fin de la recette de `entry`, sans les plats déjà cuisinés (#408). Coches relues ici : les
+  /// « Cuisiné » gardés par un onglet ne sont à jour qu'après la fermeture de sa propre recette.
+  func upNext(after entry: MenuEntry) -> MenuEntry? {
+    MenuWeek.next(
+      after: entry, in: snapshot, today: HomeSummary.dayString(today),
+      cooked: progressStore?.cookedEntryIds(snapshot.entries) ?? [])
+  }
   /// Lecture en cours, partagée : l'accueil, Menus et le carnet lisent le même modèle (#212).
   @ObservationIgnored private var loading: Task<Void, Never>?
   /// Lecture demandée pendant une autre : elle sera refaite une fois, pour ne rien manquer de récent.

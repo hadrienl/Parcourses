@@ -62,7 +62,7 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
       #expect(object["format_version"] as? Int == 1, "\(file.name)")
       return try #require(object["function"] as? String)
     }
-    #expect(Set(functions) == ["recipeProgress", "pruneProgress", "cookedLast"])
+    #expect(Set(functions) == ["recipeProgress", "pruneProgress", "cookedLast", "nextDish"])
   }
 
   @Test(arguments: RecipeProgressVectorFile.all)
@@ -77,6 +77,7 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
       case "recipeProgress": try replayProgress(name, input, try #require(testCase["expected"] as? [String: Any]))
       case "pruneProgress": try replayPrune(name, input, try #require(testCase["expected"] as? [String]))
       case "cookedLast": try replayCookedLast(name, input, try #require(testCase["expected"] as? [String]))
+      case "nextDish": try replayNextDish(name, input, try #require(testCase["expected"]) as? String)
       default: Issue.record("fonction inconnue dans \(file.name)")
       }
     }
@@ -141,6 +142,60 @@ nonisolated struct RecipeProgressVectorFile: Sendable, CustomTestStringConvertib
     let result = HomeSummary.cookedLast(
       dishes.compactMap { meals[$0] }, cooked: Set(cooked.compactMap { meals[$0]?.id }))
     #expect(result.map { names[$0.id] } == expected, "\(name)")
+  }
+
+  /// `nextDish` (#408) : plats et calendriers désignés par des noms.
+  private func replayNextDish(_ name: String, _ input: [String: Any], _ expected: String?) throws {
+    var calendars: [String: UUID] = [:]
+    var meals: [String: MenuEntry] = [:]
+    for dish in try #require(input["dishes"] as? [[String: Any]]) {
+      let id = try #require(dish["id"] as? String)
+      let calendar = try #require(dish["calendar"] as? String)
+      let calendarId = calendars[calendar] ?? UUID()
+      calendars[calendar] = calendarId
+      meals[id] = MenuEntry(
+        id: UUID(), calendarId: calendarId, date: try #require(dish["date"] as? String),
+        position: try #require(dish["position"] as? Int), servings: 2,
+        recipe: MenuRecipe(name: id, recipeIngredient: [], recipeInstructions: []), ready: false,
+        shoppingOutdated: false, revision: 1)
+    }
+    let after = try #require((input["after"] as? String).flatMap { meals[$0] })
+    let cooked = try #require(input["cooked"] as? [String])
+    let next = MenuWeek.next(
+      after: after, in: MenuSnapshot(entries: Array(meals.values)), today: try #require(input["today"] as? String),
+      cooked: Set(cooked.compactMap { meals[$0]?.id }))
+    #expect(next?.recipe.name == expected, "\(name)")
+  }
+
+  // MARK: - Plat suivant (#408)
+
+  /// « Plat suivant » saute les plats cuisinés, coches lues à l'instant ; tous cuisinés, rien à proposer.
+  @Test func theNextDishSkipsTheCookedOnes() async throws {
+    let calendar = UUID()
+    // Jour figé : les plats restent « aujourd'hui » même à minuit.
+    let now = Date.now
+    let today = HomeSummary.dayString(now)
+    let dishes = (0..<3).map { position in
+      MenuEntry(
+        id: UUID(), calendarId: calendar, date: today, position: position, servings: 2,
+        recipe: MenuRecipe(
+          name: "Plat \(position)", recipeIngredient: [], recipeInstructions: [MenuStep(text: "Cuire.")]),
+        ready: false, shoppingOutdated: false, revision: 1)
+    }
+    let data = try JSONEncoder().encode(MenuSnapshot(entries: dishes))
+    let gateway = ScriptedSyncGateway()
+    await gateway.setMenus { _ in data }
+    let day = CurrentDay(now: { now }, center: NotificationCenter())
+    let model = MenusModel(gateway: gateway, defaults: defaults, day: day)
+    await model.load()
+    let store = try #require(model.progressStore)
+    #expect(model.upNext(after: dishes[0])?.id == dishes[1].id)
+    store.toggleStep(0, in: dishes[0])
+    #expect(model.upNext(after: dishes[0])?.id == dishes[1].id, "plat courant terminé")
+    store.toggleStep(0, in: dishes[1])
+    #expect(model.upNext(after: dishes[0])?.id == dishes[2].id)
+    store.toggleStep(0, in: dishes[2])
+    #expect(model.upNext(after: dishes[0]) == nil)
   }
 
   // MARK: - Dépôt

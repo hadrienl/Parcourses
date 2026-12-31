@@ -35,7 +35,7 @@ struct RecipeHeader: View {
     VStack(spacing: Space.xs) {
       DishThumbnail(recipe: entry.recipe, size: Kitchen.Metrics.recipeHeader, announces: true)
       if !DishPhotos.photos(for: entry.recipe).isEmpty {
-        Text("Ingrédients principaux · photo du plat à venir")
+        Text("Ingrédients principaux")
           .font(.caption)
           .foregroundStyle(Kitchen.inkMuted)
           .fixedSize(horizontal: false, vertical: true)

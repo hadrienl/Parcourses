@@ -153,6 +153,44 @@ class CookingRecipeTest {
         }
     }
 
+    /** #408 : « Plat suivant » saute les plats cuisinés ; tous cuisinés, il n'y a plus rien à proposer. */
+    @Test
+    fun theNextDishSkipsTheCookedOnes() =
+        runBlocking {
+            fun dish(
+                id: String,
+                day: String,
+                position: Int,
+            ) = """{"id":"$id","calendar_id":"cal","date":"$day","position":$position,"revision":1,
+                "recipe":{"name":"$id","recipeInstructions":[{"text":"Cuire."}]}}"""
+            val dishes = listOf(dish("e1", "2026-12-10", 0), dish("e2", "2026-12-10", 1), dish("e3", "2026-12-11", 0))
+            gateway.snapshot = Json.parseToJsonElement("""{"calendars":[],"entries":$dishes}""").jsonObject
+            val state = MenusState(gateway, preferences, {})
+            state.reload()
+
+            suspend fun nextOnceCooked(id: String): String? {
+                state.progress.toggleStep(id, 1, 0)
+                state.refreshCooked()
+                return state.kitchen("e1", AppTab.Menus, LocalDate.of(2026, 12, 10)) {}.upNext?.id
+            }
+            assertEquals("plat courant terminé", "e2", nextOnceCooked("e1"))
+            assertEquals("e3", nextOnceCooked("e2"))
+            assertNull(nextOnceCooked("e3"))
+        }
+
+    /** Recette terminée puis remplacée sans être fermée (notification d'un minuteur) : déjà « cuisinée » (#408). */
+    @Test
+    fun aRecipeReplacedByAnotherCountsAsCooked() {
+        gateway.snapshot = snapshot("Curry", "Gratin")
+        show()
+        openGratin()
+        rule.runOnIdle {
+            repeat(12) { menus.progress.toggleStep("Gratin", 1, it) }
+            navigation.recipe = "Curry"
+        }
+        rule.waitUntil(5_000) { menus.cooked == setOf("Gratin") }
+    }
+
     @Test
     fun aRecipeRemovedElsewhereClosesAndSaysSo() {
         show()

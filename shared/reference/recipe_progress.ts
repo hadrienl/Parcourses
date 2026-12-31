@@ -97,3 +97,35 @@ export function cookedLast(input: { dishes: string[]; cooked: string[] }): strin
   const isCooked = (id: string) => input.cooked.includes(id);
   return [...input.dishes.filter((id) => !isCooked(id)), ...input.dishes.filter(isCooked)];
 }
+
+/** Plat du calendrier, désigné par un nom. */
+export interface Dish {
+  id: string;
+  calendar: string;
+  date: string;
+  position: number;
+}
+
+/** Ordre du calendrier : jour, puis position. */
+function byCalendarOrder(a: Dish, b: Dish): number {
+  return byCodeUnit(a.date, b.date) || a.position - b.position;
+}
+
+/**
+ * « Plat suivant » de la fin de recette (#408) : premier plat non cuisiné du même calendrier, après `after` et pas
+ * avant aujourd'hui ; `null` s'il n'en reste aucun.
+ */
+export function nextDish(input: {
+  dishes: Dish[];
+  after: string;
+  today: string;
+  cooked: string[];
+}): string | null {
+  const after = input.dishes.find((dish) => dish.id === input.after);
+  if (!after) return null;
+  const left = input.dishes.filter((dish) =>
+    dish.calendar === after.calendar && byCalendarOrder(dish, after) > 0 &&
+    dish.date >= input.today && !input.cooked.includes(dish.id)
+  );
+  return left.sort(byCalendarOrder)[0]?.id ?? null;
+}

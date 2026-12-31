@@ -213,11 +213,11 @@ struct MenuPresentationTests {
     let other = entry("Ailleurs", "2026-12-10", 2, calendarId: UUID())
     let snapshot = MenuSnapshot(
       calendars: [], entries: [later, tomorrow, other, dessert, tonight], batches: [], invitations: [])
-    #expect(MenuWeek.next(after: tonight, in: snapshot, today: "2026-12-10")?.recipe.name == "Crème")
-    #expect(MenuWeek.next(after: dessert, in: snapshot, today: "2026-12-10")?.recipe.name == "Gratin")
-    #expect(MenuWeek.next(after: later, in: snapshot, today: "2026-12-10") == nil)
+    #expect(MenuWeek.next(after: tonight, in: snapshot, today: "2026-12-10", cooked: [])?.recipe.name == "Crème")
+    #expect(MenuWeek.next(after: dessert, in: snapshot, today: "2026-12-10", cooked: [])?.recipe.name == "Gratin")
+    #expect(MenuWeek.next(after: later, in: snapshot, today: "2026-12-10", cooked: []) == nil)
     // Recette d'hier cuisinée en retard : pas de plat déjà passé.
-    #expect(MenuWeek.next(after: tonight, in: snapshot, today: "2026-12-11")?.recipe.name == "Gratin")
+    #expect(MenuWeek.next(after: tonight, in: snapshot, today: "2026-12-11", cooked: [])?.recipe.name == "Gratin")
     var paris = Calendar(identifier: .gregorian)
     paris.timeZone = try #require(TimeZone(identifier: "Europe/Paris"))
     #expect(MenuWeek.upNextTitle(dessert, today: "2026-12-10", calendar: paris) == "Aujourd'hui")

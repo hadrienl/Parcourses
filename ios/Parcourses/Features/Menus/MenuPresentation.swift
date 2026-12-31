@@ -229,11 +229,13 @@ enum MenuWeek {
   }
 
   /// Plat suivant du même calendrier pour la fin de recette : après celui-ci dans l'ordre du calendrier (jour, puis
-  /// position), et pas avant aujourd'hui (une recette d'hier cuisinée en retard ne propose pas un plat passé).
-  static func next(after entry: MenuEntry, in snapshot: MenuSnapshot, today: String) -> MenuEntry? {
+  /// position), et pas avant aujourd'hui (une recette d'hier cuisinée en retard ne propose pas un plat passé). Les plats
+  /// de `cooked` sont sautés (#408) ; `nil` s'il n'en reste aucun à cuisiner.
+  static func next(after entry: MenuEntry, in snapshot: MenuSnapshot, today: String, cooked: Set<UUID>) -> MenuEntry? {
     snapshot.entries
       .filter {
         $0.calendarId == entry.calendarId && ($0.date, $0.position) > (entry.date, entry.position) && $0.date >= today
+          && !cooked.contains($0.id)
       }
       .min { ($0.date, $0.position) < ($1.date, $1.position) }
   }

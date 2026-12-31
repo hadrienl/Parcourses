@@ -183,7 +183,7 @@ struct MenusView: View {
     .recipeSheet(model, $navigation.menusRecipe, onDismiss: refreshCooked) {
       RecipeDetail(
         entry: $0, mode: .cooking, store: model.progressStore,
-        upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(model.today)),
+        upNext: model.upNext(after: $0),
         favorite: model.favoriteControl(for: $0), stepTarget: $navigation.stepTarget
       ) { navigation.menusRecipe = $0.id }
     }

@@ -474,7 +474,7 @@ private struct RecipesTab: View {
     .recipeSheet(model, $navigation.bookRecipe, onDismiss: refreshCooked) {
       RecipeDetail(
         entry: $0, mode: .cooking, store: model.progressStore,
-        upNext: MenuWeek.next(after: $0, in: model.snapshot, today: HomeSummary.dayString(model.today)),
+        upNext: model.upNext(after: $0),
         backTitle: "Retour au carnet", favorite: model.favoriteControl(for: $0),
         stepTarget: $navigation.stepTarget
       ) { navigation.bookRecipe = $0.id }
