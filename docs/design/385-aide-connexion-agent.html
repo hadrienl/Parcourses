@@ -80,9 +80,9 @@ const REQ="« Prépare cinq dîners à partir de demain et ajoute-les à mon cal
 const chev=ic("chev"),nl=(t,s)=>`<div class="r"><div class="t">${t}${s?`<small>${s}</small>`:""}</div>${chev}</div>`,act=t=>`<div class="r a">${t}</div>`;
 const g=(x,o={})=>`<div>${o.h?`<div class="hd">${o.h}</div>`:""}<div class="c">${x}</div>${o.f?`<div class="ft">${o.f}</div>`:""}</div>`;
 const tabs=on=>{const t=[["home","Aujourd’hui"],["cal","Menus"],["book","Recettes"],["list","Listes"]];if(S.os=="ios")t.push(["person","Compte"]);return`<div class="tabs">${t.map(([i,n])=>`<span class="${n==on?"on":""}">${ic(i)}${n}</span>`).join("")}</div>`};
-const ph=(cap,title,body,o={})=>`<figure><figcaption><b>${cap[0]}</b>${cap[1]}</figcaption><div class="ph ${S.os} ${o.cls||""}"><div class="st"><span>9:41</span><span>100 %</span></div>
+const ph=(cap,title,body,o={})=>`<figure><figcaption><b>${cap[0]}</b>${cap[1]}</figcaption><div class="ph ${S.os}"><div class="st"><span>9:41</span><span>100 %</span></div>
 <div class="nav">${o.root?(S.os=="ios"?'<span class="sq"></span>':'<span style="width:4px"></span>'):`<span class="sq">${ic(o.close?"x":S.os=="ios"?"back":"arrow")}</span>`}<span class="t">${title}</span>${o.root&&S.os=="android"?`<span class="sq">${ic("person")}</span>`:""}<span class="sq">${o.root?ic("more"):""}</span></div>
-${o.raw?body:`<div class="body">${body}</div>`}${o.tab===0?"":tabs(o.tab||"Menus")}</div></figure>`;
+<div class="body">${body}</div>${o.tab===0?"":tabs(o.tab||"Menus")}</div></figure>`;
 const head=n=>`<div><div class="cal">${n} ${ic("down")}</div><div class="rd big">Cette semaine</div></div><div class="wk"><span class="o">${ic("back")}</span>14 – 20 décembre<span class="o">${chev}</span></div>`;
 const days=n=>["Lundi 14","Mardi 15","Mercredi 16"].slice(0,n).map((d,i)=>`<div><div class="day"><span>${d} ${i?"":"<small>AUJOURD’HUI</small>"}</span>${chev}</div><div class="free">Soirée libre<small>${i?"Rien de prévu ce jour-là.":"Rien de prévu aujourd’hui."}</small></div></div>`).join("");
 const shop=`<div class="btn">${ic("cart")}Faire les courses</div>`;

@@ -148,6 +148,8 @@ Sources : [Claude, aide](https://support.claude.com/en/articles/11175166-get-sta
 
 La version 1.0.0 publiée ne les lit pas : leurs adresses peuvent disparaître du site. L'ancienne conception (format, musique, lecteur, hébergement) reste dans l'historique Git de ce fichier.
 
+Les essais réels restent utiles pour confirmer les libellés du pas à pas (§ 6) : Grok en entier, Claude sur iPhone, ChatGPT avec un compte Business ou Enterprise.
+
 ## 8. Accessibilité
 
 - Carte : illustration ignorée, titre en en-tête, puis texte, puis bouton. Elle est lue après la semaine affichée et avant les jours.
