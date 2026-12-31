@@ -56,6 +56,9 @@ struct ParcoursesApp: App {
         app.sharing?.scenePhaseChanged(isActive: true)
         // Minuteurs en cours (#308) : alertes reprises après une mise à jour ou un passage par Réglages.
         RecipeAlarmSettings.rearmRunningTimers()
+        RecipeAlarmSettings.removeOrphanAlarms()
+        // Après les écrans, qui ferment d'abord eux-mêmes une visite expirée (#412).
+        Task { (try? app.environment.get())?.endIdleActivities() }
         Task {
           await app.foreground()
           // Canal temps réel et invitations, une fois le compte relu (#87, lot 87.4).
@@ -63,6 +66,16 @@ struct ParcoursesApp: App {
         }
       case .background:
         app.enteredBackground()
+        if let environment = try? app.environment.get() {
+          environment.endIdleActivities()
+          // Le temps de finir avant la suspension.
+          let work = BackgroundActivity(name: "idle-activities")
+          work.begin {}
+          Task {
+            await environment.shoppingActivity.waitUntilIdle()
+            work.end()
+          }
+        }
         let sharing = app.sharing
         // Drapeau posé tout de suite : une ouverture qui attend encore le compte ne rouvre pas le canal.
         sharing?.scenePhaseChanged(isActive: false)
@@ -142,10 +155,15 @@ struct ParcoursesApp: App {
 
 extension ParcoursesApp {
   private func refreshInBackground() async {
-    guard let sync = runtime?.sync else { return }
+    let sync = runtime?.sync
     // Une seule tâche planifiée à la fois : la suivante se demande ici.
-    SyncRuntime.scheduleBackgroundRefresh()
-    await sync.backgroundRefresh()
+    if sync != nil { SyncRuntime.scheduleBackgroundRefresh() }
+    // Courses oubliées (#412) : l'app n'a pas été rouverte, l'activité quitte quand même l'îlot.
+    if let environment = try? runtime?.environment.get() {
+      environment.endIdleActivities()
+      await environment.shoppingActivity.waitUntilIdle()
+    }
+    await sync?.backgroundRefresh()
   }
 }
 

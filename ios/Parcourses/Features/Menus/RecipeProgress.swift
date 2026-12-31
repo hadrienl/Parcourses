@@ -298,6 +298,14 @@ nonisolated struct RecipeProgress: Codable, Equatable, Sendable {
     return Dictionary(rows.compactMap { k, v in UUID(uuidString: k).map { ($0, v) } }) { first, _ in first }
   }
 
+  /// Minuteurs gardés sous `key`, finis compris ; `nil` si les coches sont illisibles.
+  static func timerIds(forKey key: String, in defaults: UserDefaults) -> Set<UUID>? {
+    guard let data = defaults.data(forKey: key),
+      let rows = try? decoder.decode([String: RecipeProgress].self, from: data)
+    else { return nil }
+    return Set(rows.values.flatMap { ($0.stepTimers ?? [:]).values.map(\.id) })
+  }
+
   private func save(_ all: [UUID: RecipeProgress]) {
     widget?.publish(summaries(all))
     guard !all.isEmpty else {

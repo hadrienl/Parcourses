@@ -61,6 +61,8 @@ nonisolated protocol RecipeAlarmCenter: Sendable {
   func schedule(_ alarm: RecipeAlarm) async throws
   /// Synchrone : retire l'alarme, même en train de sonner.
   func remove(_ id: UUID)
+  /// Termine les décomptes affichés dont l'alarme n'existe plus.
+  func endOrphanCountdowns() async
 }
 
 nonisolated extension RecipeAlarmCenter {
@@ -213,6 +215,17 @@ nonisolated extension RecipeAlarmCenter {
     if let alarms { remove(ids, from: alarms) }
   }
 
+  /// Retire les alarmes absentes de `known`, puis les décomptes restés sans alarme (#412). `known` est lu après les
+  /// alarmes : un minuteur lancé entre-temps y figure déjà. Liste ou coches illisibles : rien n'est retiré.
+  @discardableResult func removeOrphans(keeping known: @escaping () -> Set<UUID>?) -> Task<Void, Never>? {
+    guard let alarms else { return nil }
+    return Task {
+      guard let scheduled = await alarms.scheduledIds(), let timers = known() else { return }
+      for id in scheduled.subtracting(timers) { await withdraw(id, from: alarms) }
+      await alarms.endOrphanCountdowns()
+    }
+  }
+
   private func remove(_ ids: [UUID], from alarms: any RecipeAlarmCenter) {
     Self.removals.async { ids.forEach(alarms.remove) }
     // Laisse au retrait le temps de finir si l'app passe aussitôt en arrière-plan.
@@ -300,6 +313,15 @@ nonisolated struct SystemRecipeAlarmCenter: RecipeAlarmCenter {
     // `stop` coupe une alarme qui sonne, `cancel` retire celle qui attend ; l'autre appel échoue sans effet.
     try? AlarmManager.shared.stop(id: id)
     try? AlarmManager.shared.cancel(id: id)
+  }
+
+  @concurrent func endOrphanCountdowns() async {
+    // Activités lues avant les alarmes : un décompte posé entre les deux garde la sienne.
+    let activities = Activity<AlarmAttributes<RecipeAlarmMetadata>>.activities
+    guard !activities.isEmpty, let ids = await scheduledIds() else { return }
+    for activity in activities where !ids.contains(activity.content.state.alarmID) {
+      await activity.end(nil, dismissalPolicy: .immediate)
+    }
   }
 
   private static func map(_ state: AlarmManager.AuthorizationState) -> RecipeAlarmAuthorization {

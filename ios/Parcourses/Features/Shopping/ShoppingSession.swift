@@ -1079,11 +1079,27 @@ final class ShoppingSession: Identifiable {
     if isActivityStarted {
       activity.update(state: state, lastActivity: last)
     } else {
+      // Retirée faute de coche (#412) : elle ne revient qu'avec la coche suivante.
+      guard now().timeIntervalSince(last) < Self.expiry else {
+        activityState = nil
+        return
+      }
       isActivityStarted = true
       activity.start(
         attributes: ShoppingActivityAttributes(visitId: visitId, listName: name, storeName: storeName), state: state,
         lastActivity: last)
     }
+  }
+
+  /// La Live Activity a une raison d'être affichée à `date` : courses en cours, une coche depuis moins de 45 min (#412).
+  func hasLiveActivity(at date: Date) -> Bool {
+    isActivityStarted && !isActivityEnded && date.timeIntervalSince(lastActivity) < Self.expiry
+  }
+
+  /// L'activité oubliée a été retirée de l'écran, pas les courses : la coche suivante en démarre une neuve (#412).
+  func activityWasRemoved() {
+    isActivityStarted = false
+    activityState = nil
   }
 
   /// Fin de visite (terminée ou expirée) : message final, puis l'activité disparaît.

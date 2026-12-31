@@ -279,6 +279,54 @@ import os
     #expect(defaults.dictionary(forKey: "menus.alarmSignatures") == nil)
   }
 
+  /// #412 : une alarme sans minuteur est retirée au retour dans l'app ; celles d'un minuteur en cours, ou fini et peut-être
+  /// en train de sonner, restent.
+  @Test func onlyAlarmsWithoutATimerAreRemoved() async throws {
+    let center = FakeAlarmCenter(.authorized)
+    let defaults = Self.defaults()
+    let alarms = RecipeTimerAlarms(alarms: center, fallback: fallback, defaults: defaults)
+    let (running, finished, orphan) = (timer(), timer(seconds: 0), timer())
+    for timer in [running, finished, orphan] {
+      try await center.schedule(RecipeAlarm(timer: timer, destination: destination, sound: .minuterie))
+    }
+    // Signature restée derrière : elle ne protège pas l'orpheline.
+    defaults.set([orphan.id.uuidString: "ancienne"], forKey: "menus.alarmSignatures")
+    var progress = RecipeProgress(entryId: UUID(), revision: 1)
+    progress.checkedSteps = [0, 1]
+    progress.stepTimers = [0: finished, 1: running]
+    try save(progress, in: defaults)
+
+    await RecipeAlarmSettings.removeOrphanAlarms(defaults: defaults, alarms: alarms)?.value
+    #expect(center.removed == [orphan.id])
+    #expect(center.countdownSweeps == 1)
+    #expect(!center.touchedMainThread)
+  }
+
+  /// #412 : alarmes ou coches illisibles, rien ne prouve qu'une alarme est de trop.
+  @Test func nothingIsRemovedWhenInDoubt() async throws {
+    let defaults = Self.defaults()
+    let unreadable = FakeAlarmCenter(.authorized, isUnreadable: true)
+    await RecipeAlarmSettings.removeOrphanAlarms(
+      defaults: defaults, alarms: RecipeTimerAlarms(alarms: unreadable, fallback: fallback, defaults: defaults))?.value
+    #expect(unreadable.removed.isEmpty && unreadable.countdownSweeps == 0)
+
+    let center = FakeAlarmCenter(.authorized)
+    try await center.schedule(RecipeAlarm(timer: timer(), destination: destination, sound: .minuterie))
+    defaults.set(Data("abîmé".utf8), forKey: RecipeProgressStore.key(accountId: UUID()))
+    await RecipeAlarmSettings.removeOrphanAlarms(
+      defaults: defaults, alarms: RecipeTimerAlarms(alarms: center, fallback: fallback, defaults: defaults))?.value
+    #expect(center.removed.isEmpty && center.countdownSweeps == 0)
+  }
+
+  /// Coches écrites comme le fait `RecipeProgressStore`.
+  private func save(_ progress: RecipeProgress, in defaults: UserDefaults) throws {
+    let encoder = JSONEncoder()
+    encoder.dateEncodingStrategy = .iso8601
+    defaults.set(
+      try encoder.encode([progress.entryId.uuidString.lowercased(): progress]),
+      forKey: RecipeProgressStore.key(accountId: UUID()))
+  }
+
   private static func defaults() -> UserDefaults {
     let name = "RecipeTimerAlarms"
     let defaults = UserDefaults(suiteName: name) ?? .standard
@@ -610,6 +658,7 @@ nonisolated private final class FakeAlarmCenter: RecipeAlarmCenter {
     var active: Set<UUID> = []
     var removed: [UUID] = []
     var touchedMainThread = false
+    var countdownSweeps = 0
     var previews = UNShowPreviewsSetting.whenAuthenticated
     var holding: CheckedContinuation<Void, Never>?
     var fails: Bool
@@ -640,6 +689,8 @@ nonisolated private final class FakeAlarmCenter: RecipeAlarmCenter {
   var scheduled: [RecipeAlarm] { state.withLock { $0.scheduled } }
   var removed: [UUID] { state.withLock { $0.removed } }
   var touchedMainThread: Bool { state.withLock { $0.touchedMainThread } }
+  var countdownSweeps: Int { state.withLock { $0.countdownSweeps } }
+  func endOrphanCountdowns() async { state.withLock { $0.countdownSweeps += 1 } }
   var isHolding: Bool { state.withLock { $0.holding != nil } }
 
   func release() {
