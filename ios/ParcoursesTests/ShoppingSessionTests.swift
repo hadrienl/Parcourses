@@ -89,6 +89,10 @@ private actor SnapshotGateway: RemoteGateway {
 
 @MainActor
 private final class Harness {
+  /// Conteneurs gardés jusqu'à la fin des tests : une session ouverte par `AppEnvironment` vit encore quelques secondes
+  /// dans ses tâches et reçoit la réidentification postée par un autre test. Lire un conteneur libéré est fatal.
+  private static var retainedContainers: [ModelContainer] = []
+
   let container: ModelContainer
   let context: ModelContext
   let lists: SwiftDataListRepository
@@ -103,6 +107,7 @@ private final class Harness {
 
   init(organicAisle: Bool = false) throws {
     container = try PersistenceStack.makeContainer(storage: .inMemory)
+    Self.retainedContainers.append(container)
     context = container.mainContext
     lists = SwiftDataListRepository(context: context)
     visits = SwiftDataVisitRepository(context: context)
