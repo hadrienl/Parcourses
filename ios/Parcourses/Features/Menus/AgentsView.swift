@@ -213,7 +213,14 @@ struct AgentConnectDetail: View {
   let client: AgentClient
   let endpoint: String
   let model: MenusModel
+  @Environment(AccountSession.self) private var account: AccountSession?
+  @Environment(PairingCenter.self) private var pairing: PairingCenter?
   @State private var showsClaudeBrowser = false
+  /// Navigateur ouvert, sans demande d'approbation depuis (#407) : une demande, même refusée, prouve que Claude a
+  /// accepté le connecteur.
+  @State private var awaitsClaude = false
+  /// Revenu du navigateur sans que Claude soit connecté.
+  @State private var isUnconnected = false
   /// Confirmation affichée sous le bouton de copie (et annoncée à VoiceOver).
   @State private var copied: String?
 
@@ -237,26 +244,66 @@ struct AgentConnectDetail: View {
     .ticketBackground()
     .navigationTitle(client.title)
     .navigationBarTitleDisplayMode(.inline)
+    .onChange(of: pairing?.isPresented) { _, isPresented in
+      if isPresented == true { forgetClaude() }
+    }
+    .onDisappear { forgetClaude() }
+  }
+
+  private func forgetClaude() {
+    awaitsClaude = false
+    isUnconnected = false
+  }
+
+  /// Retour du navigateur. Dans le doute (sans compte, lecture en échec), rien n'est dit.
+  private func checkClaude() async {
+    guard awaitsClaude, account?.kind == .email, account?.needsSignIn == false,
+      let grants = await model.loadGrants(), awaitsClaude, !showsClaudeBrowser
+    else { return }
+    awaitsClaude = false
+    let names = grants.compactMap { $0["client_name"] as? String }
+    guard !AgentConnection.includesClaude(names: names), let help = guide.unconnected else { return }
+    isUnconnected = true
+    AccessibilityNotification.Announcement("\(help.title). \(help.text)").post()
+  }
+
+  /// Bloc coloré, pour ne pas passer inaperçu comme une note sous les boutons.
+  private func notice(_ notice: AgentGuide.Notice, id: String) -> some View {
+    Section {
+      VStack(alignment: .leading, spacing: Space.xs) {
+        Text(notice.title).font(.headline).accessibilityAddTraits(.isHeader)
+        Text(notice.text).accessibilityIdentifier(id)
+      }
+      .fixedSize(horizontal: false, vertical: true)
+      .foregroundStyle(Kitchen.onAccentContainer)
+      .padding(.vertical, Space.xs)
+      .listRowBackground(Kitchen.accentContainer)
+    }
   }
 
   @ViewBuilder private var claude: some View {
     Section {
       Text(guide.intro)
     }
+    if let account = guide.account { notice(account, id: "agentsAccountNotice") }
+    if isUnconnected, let help = guide.unconnected { notice(help, id: "agentsUnconnected") }
     if let url = AgentConnection.claudeURL(endpoint: endpoint) {
       Section {
-        Button("Ajouter à Claude") { showsClaudeBrowser = true }.bold().accessibilityIdentifier("agentsClaudeOpen")
-          .sheet(isPresented: $showsClaudeBrowser) {
-            AgentBrowserSheet(url: AgentBrowserSheet.address(url), menus: model)
-          }
+        Button("Ajouter à Claude") {
+          isUnconnected = false
+          awaitsClaude = true
+          showsClaudeBrowser = true
+        }
+        .bold().accessibilityIdentifier("agentsClaudeOpen")
+        .sheet(isPresented: $showsClaudeBrowser, onDismiss: { Task { await checkClaude() } }) {
+          AgentBrowserSheet(url: AgentBrowserSheet.address(url), menus: model)
+        }
         ShareLink(item: url) { shareLabel("Envoyer le lien vers mon ordinateur") }
         tokenLink("Utiliser un jeton à la place")
       } footer: {
-        Text(
-          "Claude Team ou Enterprise : demandez à un propriétaire de l’organisation d’ajouter le connecteur, puis connectez-vous.\n\nClaude gratuit : un seul connecteur personnalisé à la fois."
-        )
-        .foregroundStyle(Kitchen.inkMuted)
-        .fixedSize(horizontal: false, vertical: true)
+        Text("Claude gratuit : un seul connecteur personnalisé à la fois.")
+          .foregroundStyle(Kitchen.inkMuted)
+          .fixedSize(horizontal: false, vertical: true)
       }
     }
   }

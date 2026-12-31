@@ -61,6 +61,11 @@ enum AgentConnection {
     return PairingSecret(claimSecret: String(match.1), code: String(match.2))
   }
 
+  /// Claude figure parmi les agents connectés, par connexion ou par jeton (#407).
+  static func includesClaude(names: [String]) -> Bool {
+    names.contains { $0.lowercased().contains("claude") }
+  }
+
   /// Encodage strict RFC 3986 : seuls `A–Z a–z 0–9 - . _ ~` restent en clair, octets UTF-8 en `%XX` majuscules.
   static func percentEncode(_ value: String) -> String {
     value.utf8.map { byte in

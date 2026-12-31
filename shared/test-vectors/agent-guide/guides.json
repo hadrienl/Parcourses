@@ -3,6 +3,14 @@
   "guides": {
     "claude": {
       "intro": "Ouvre claude.ai avec Parcourses déjà rempli. Confirmez « Ajouter », puis « Connecter » et choisissez vos calendriers.",
+      "account": {
+        "title": "Utilisez un compte Claude personnel",
+        "text": "Avec Claude Team ou Enterprise, demandez d’abord à un propriétaire de l’organisation d’ajouter le connecteur, puis connectez-vous ici."
+      },
+      "unconnected": {
+        "title": "Claude n’est pas encore connecté",
+        "text": "Si rien ne s’est passé, vérifiez le compte sélectionné dans Claude. Choisissez votre compte personnel, puis touchez de nouveau « Ajouter à Claude »."
+      },
       "video": {
         "url": "https://parcourses.hadrien.eu/aide/agents/claude.mp4",
         "seconds": 53
@@ -40,6 +48,8 @@
     },
     "grok": {
       "intro": "Sur grok.com/connectors, ajoutez un nouveau connecteur personnalisé. Collez l’adresse ci-dessous, puis connectez-vous à Parcourses et choisissez vos calendriers.",
+      "account": null,
+      "unconnected": null,
       "video": null,
       "steps": [
         {
@@ -78,6 +88,8 @@
     },
     "chatgpt": {
       "intro": "Sur chatgpt.com, avec ChatGPT Business, Enterprise ou Edu : Plugins, « + », puis « Ajouter un serveur MCP personnalisé ». Collez l’adresse ci-dessous et choisissez l’authentification OAuth.",
+      "account": null,
+      "unconnected": null,
       "video": {
         "url": "https://parcourses.hadrien.eu/aide/agents/chatgpt.mp4",
         "seconds": 59
@@ -123,6 +135,8 @@
     },
     "other": {
       "intro": "Ajoutez cette adresse comme serveur MCP distant, avec une connexion OAuth.",
+      "account": null,
+      "unconnected": null,
       "video": null,
       "steps": []
     }

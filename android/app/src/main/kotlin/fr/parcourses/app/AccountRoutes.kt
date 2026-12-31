@@ -58,6 +58,10 @@ internal fun EntryProviderScope<NavKey>.accountEntries(
     }
     entry<Route.AgentSteps> { key ->
         val online by container.isOnline.collectAsState()
+        val account by container.accountSession.state.collectAsState(container.accountSession.current)
+        val pairing by container.pendingPairing.collectAsState()
+        val connected = account.kind == AccountKind.Email && !account.needsSignIn
+        val claude = rememberClaudeReturn(menus, connected, pairing != null)
         WithEndpoint(menus, navigation, key) { endpoint ->
             AgentStepsScreen(
                 key.client,
@@ -76,6 +80,7 @@ internal fun EntryProviderScope<NavKey>.accountEntries(
                         navigation.present(Route.AgentVideo(key.client))
                     }
                 },
+                claude = claude,
             )
         }
     }

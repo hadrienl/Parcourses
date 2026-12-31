@@ -1,0 +1,63 @@
+{
+  "id": "007-includesClaude",
+  "function": "includesClaude",
+  "description": "Un agent connecté porte le nom de Claude (connexion ou jeton) : aucune aide au retour du navigateur (#407).",
+  "format_version": 1,
+  "cases": [
+    {
+      "name": "aucun agent",
+      "input": {
+        "names": []
+      },
+      "expected": false
+    },
+    {
+      "name": "Claude",
+      "input": {
+        "names": [
+          "Claude"
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "parmi d'autres",
+      "input": {
+        "names": [
+          "ChatGPT",
+          "Claude"
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "casse et texte autour",
+      "input": {
+        "names": [
+          "Mon jeton CLAUDE"
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "autres agents",
+      "input": {
+        "names": [
+          "ChatGPT",
+          "Grok",
+          "Codex"
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "nom vide",
+      "input": {
+        "names": [
+          ""
+        ]
+      },
+      "expected": false
+    }
+  ]
+}

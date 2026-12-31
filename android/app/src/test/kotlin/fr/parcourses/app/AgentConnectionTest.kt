@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -39,6 +40,7 @@ class AgentConnectionTest {
                 "claudeURL",
                 "pairingCode",
                 "pairingLink",
+                "includesClaude",
             ),
             functions,
         )
@@ -52,6 +54,9 @@ class AgentConnectionTest {
                 vector.getValue("cases").jsonArray.map { it.jsonObject }.mapNotNull { case ->
                     if (function.startsWith("pairing")) {
                         return@mapNotNull pairingFailure(function, case)
+                    }
+                    if (function == "includesClaude") {
+                        return@mapNotNull claudeFailure(case)
                     }
                     val endpoint =
                         case
@@ -74,6 +79,18 @@ class AgentConnectionTest {
                 }
             }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    private fun claudeFailure(case: JsonObject): String? {
+        val names =
+            case
+                .getValue("input")
+                .jsonObject
+                .getValue("names")
+                .jsonArray
+        val actual = AgentConnection.includesClaude(names.map { it.jsonPrimitive.content })
+        val expected = case.getValue("expected").jsonPrimitive.boolean
+        return if (actual == expected) null else "${case["name"]} : $actual ≠ $expected"
     }
 
     private fun pairingFailure(

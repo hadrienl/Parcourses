@@ -354,6 +354,14 @@
       if rereadFails, action == "snapshot" || action == "agent_grants" { throw RemoteError.network }
       // Aucun agent connecté : la page « Connexion agents » l'affiche.
       if variant != nil, action == "agent_grants" {
+        // Claude déjà connecté, ou agents illisibles, au retour du navigateur (#407).
+        switch ProcessInfo.processInfo.environment["PARCOURSES_TEST_CLAUDE_GRANT"] {
+        case "connected":
+          let claude = ["client_id": "test-claude", "client_name": "Claude", "kind": "oauth"]
+          return try JSONSerialization.data(withJSONObject: ["grants": [claude]])
+        case "unreadable": throw RemoteError.network
+        default: break
+        }
         let grants =
           agentTokenCreated
           ? [

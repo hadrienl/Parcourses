@@ -32,3 +32,8 @@ export function pairingLink(input: { url: string }): { claimSecret: string; code
       .exec(input.url);
   return match ? { claimSecret: match[1], code: match[2] } : null;
 }
+
+/** Claude figure parmi les agents connectés, par connexion ou par jeton (#407). */
+export function includesClaude(input: { names: string[] }): boolean {
+  return input.names.some((name) => name.toLowerCase().includes("claude"));
+}

@@ -7,4 +7,5 @@ runVectors("AgentConnection", new URL("../test-vectors/agent-connection/", impor
   claudeURL: connection.claudeURL,
   pairingCode: connection.pairingCode,
   pairingLink: connection.pairingLink,
+  includesClaude: connection.includesClaude,
 });
