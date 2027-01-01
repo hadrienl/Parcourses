@@ -304,13 +304,14 @@ tasks.withType<Test>().configureEach {
     systemProperty("parcourses.recipeProgressVectors", recipeProgressVectors.asFile.absolutePath)
 }
 
-// Vecteurs des temps de recette (#225), même règle.
+// Vecteurs de la recette lue sur une photo (#423), même règle.
 val recipePhotoVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/recipe-photo")
 tasks.withType<Test>().configureEach {
     inputs.dir(recipePhotoVectors).withPropertyName("recipePhotoVectors")
     systemProperty("parcourses.recipePhotoVectors", recipePhotoVectors.asFile.absolutePath)
 }
 
+// Vecteurs des temps de recette (#225), même règle.
 val recipeTimesVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/recipe-times")
 
 tasks.withType<Test>().configureEach {

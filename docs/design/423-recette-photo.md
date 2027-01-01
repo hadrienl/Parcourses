@@ -118,6 +118,39 @@ La copie privée vise une source licite et l’usage privé du copiste. Si l’u
 
 La PR d’implémentation reprend l’interface validée. Android utilise Tesseract4Android 4.9.0 avec le modèle français `tessdata_fast` 4.1.0 embarqué sous licence Apache 2.0. Ce choix évite la collecte technique de ML Kit. Le modèle pèse 1,13 Mo. L’AAR contient 3,17 Mo de bibliothèques comprimées en arm64 et 3,40 Mo en x86-64, chacune alignée sur 16 Kio. Ces tailles mesurent l’archive de dépendance. L’écart de téléchargement Play reste à relever sur un App Bundle. [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android) · [Modèle français](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0)
 
-Sur Mac, Tesseract 5.5.4 avec le même modèle et la même segmentation a reconnu un imprimé simple de contrôle. Les deux parseurs produisent le même résultat sur 51 transcriptions, dont les 47 entrées du corpus historique, qui sont toutes refusées dans cet essai de bout en bout. Sur ce corpus, médiane OCR de 1,03 s sur les 30 rendus fabriqués et de 0,72 s sur les 17 autres entrées. Le résultat confirme qu’il faut mesurer le taux d’import sur des imprimés actuels et améliorer le découpage avant diffusion. Le parseur initial exige des sections explicites, des parts de référence et des quantités normalisables. Les cuillères, les pincées, les tableaux et les colonnes emmêlées figurent parmi ses limites. Ces mesures sur Mac ne constituent pas une mesure sur Android.
+### Ce qui est vérifié
 
-La nouvelle écriture `favorite_import` valide le JSON, limite l’accès au compte courant et réutilise le mécanisme de réessai idempotent. Les images entière et recadrée restent sur l’appareil. Le carnet synchronise le texte et les parts seulement. Le favori n’a pas à provenir d’un calendrier. L’application locale de la migration a été vérifiée dans une base de test isolée avec les fonctions de validation existantes. La compilation et le parcours complets sur simulateur iOS et émulateur Android restent à effectuer après libération des ressources de #418.
+Vérifications du 1er janvier 2027, sur simulateur iPhone (iOS 27) et sur émulateur Android 37 neuf, sans appareil personnel. Le serveur est simulé dans les deux parcours. Aucun test ne relie l’application à une vraie base.
+
+| Point | iOS | Android |
+| --- | --- | --- |
+| Photo de bibliothèque, fiche, recadrage, « Valider » | ✅ imprimé simple, sélecteur du système | ✅ même imprimé, sélecteur remplacé par le test |
+| Photo sans recette, « Fermer », retour au carnet | ✅ | ✅ |
+| « Refuser » | non testé | ✅ rien n’est enregistré |
+| Photo effacée avec le favori | ✅ test unitaire | ✅ sur l’émulateur |
+| Prise de vue avec l’appareil photo | non testée | non testée |
+| Rotation de l’écran pendant l’import | non testée | non testée |
+
+La migration `favorite_import` s’applique deux fois de suite sans erreur sur une base locale isolée. Le test `73_recipe_photo_favorites` couvre l’accès, la validation du JSON, le réessai et le refus des agents.
+
+### Limite principale : aucune photo du corpus n’est importée
+
+Seul l’imprimé simple fabriqué pour le contrôle est accepté. Les **47 photos du corpus sont toutes refusées**, sur Mac comme sur l’émulateur Android avec Tesseract. Ce corpus comprend des fiches anciennes, du manuscrit, des rendus volontairement dégradés et une photo sans recette. Il ne mesure donc pas le taux d’import sur des livres ou des magazines actuels, qui reste inconnu. Vision, côté iOS, n’a pas été mesuré sur ce corpus dans ce parcours.
+
+Le découpage est volontairement strict : il exige un titre, des parts, les mots « Ingrédients » et « Préparation », une quantité lisible sur chaque ligne. Une seule ligne illisible refuse toute la recette, plutôt que d’en inventer une partie. Les cuillères, les pincées, les ingrédients sans quantité, les tableaux et les colonnes emmêlées sont refusés. Il faut mesurer le taux d’import sur des imprimés actuels et améliorer ce découpage avant diffusion.
+
+### Durées de lecture avec Tesseract
+
+| Photos | Mac, lecture seule | Émulateur Android, lecture complète |
+| --- | ---: | ---: |
+| 30 rendus fabriqués, médiane | 1,03 s | 0,47 s |
+| 17 autres entrées, médiane | 0,72 s | 1,72 s |
+| Maximum | non relevé | 6,2 s |
+
+Les deux colonnes ne se comparent pas : la taille des images et les étapes mesurées diffèrent. L’émulateur tourne sur le processeur du Mac, donc un téléphone peut être plus lent.
+
+Les deux parseurs, Swift et Kotlin, donnent le même résultat sur 51 transcriptions. Les vecteurs communs sont dans `shared/test-vectors/recipe-photo/`.
+
+### Enregistrement
+
+L’action `favorite_import` valide le JSON, limite l’accès au compte courant et réutilise le mécanisme de réessai idempotent. Le favori n’a pas à provenir d’un calendrier. Les images entière et recadrée restent sur l’appareil. Seuls le texte et les parts sont synchronisés, donc la photo n’apparaît pas sur un autre appareil du compte. Si la photo ne peut pas être gardée, la recette est enregistrée et l’application l’annonce : « Recette enregistrée sans photo ».

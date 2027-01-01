@@ -352,7 +352,8 @@
     <string name="recipe_import_close">Fermer</string>
     <string name="recipe_import_refuse">Refuser</string>
     <string name="recipe_import_validate">Valider</string>
-    <string name="recipe_import_save_failed">Recette ou photo non enregistrée</string>
+    <string name="recipe_import_save_failed">Recette non enregistrée</string>
+    <string name="recipe_import_photo_save_failed">Recette enregistrée sans photo</string>
     <string name="recipe_import_crop">Recadrer la photo</string>
     <string name="recipe_import_crop_preview">Aperçu du recadrage</string>
     <string name="recipe_import_zoom">Zoom</string>

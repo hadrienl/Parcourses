@@ -410,6 +410,21 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.descendants(matching: .any)["recipeDetail"].exists)
   }
 
+  /// Import d'une recette (#423) : le bouton du carnet propose l'appareil photo et la bibliothèque ; l'URL attend #420.
+  @MainActor
+  func testRecipeImportMenu() {
+    let app = launchWithMenus()
+    openTab("Recettes", in: app)
+    let add = app.buttons["Ajouter une recette"]
+    XCTAssertTrue(add.waitForExistence(timeout: 15))
+    add.tap()
+    let library = app.buttons["Depuis la bibliothèque"]
+    XCTAssertTrue(library.waitForExistence(timeout: 10))
+    XCTAssertTrue(library.isEnabled)
+    XCTAssertTrue(app.buttons["Depuis l’appareil photo"].isEnabled)
+    XCTAssertFalse(app.buttons["Depuis une URL"].isEnabled)
+  }
+
   /// Recettes favorites (#235) : « Favoris » choisi d'office et vide, cœur d'une recette, copie dans le carnet, retrait
   /// confirmé depuis la copie.
   @MainActor

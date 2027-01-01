@@ -190,6 +190,7 @@ internal class MenusState(
     private val favoriteReminders: RecipeFavoriteReminding? = null,
     /** Signaler et bloquer (#173) ; `null` sans Supabase. */
     private val moderation: ModerationService? = null,
+    private val removeRecipePhoto: (String) -> Unit = {},
 ) {
     var snapshot by mutableStateOf(JsonObject(emptyMap()))
     var selectedId by mutableStateOf("")
@@ -766,6 +767,7 @@ internal class MenusState(
         val owner = accountId
         send("favorite_remove", buildJsonObject { put("favorite_id", favorite) }) {
             correct(owner) { it.withoutFavorite(favorite) }
+            withContext(io) { removeRecipePhoto(favorite) }
             // Remis en favori ailleurs, le plat comptera comme un nouveau favori : son rappel sera retiré.
             knownFavorites = knownFavorites intersect snapshot.favoriteEntryIds()
         }

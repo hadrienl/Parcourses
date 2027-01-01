@@ -51,11 +51,12 @@ nonisolated struct RecipePhotoResult: Sendable {
     guard let ingredientsStart = lines.firstIndex(where: { ["ingredients", "les ingredients"].contains(heading($0)) }),
       let stepsStart = lines.firstIndex(where: { ["preparation", "etapes", "methode"].contains(heading($0)) }),
       ingredientsStart > 0, stepsStart > ingredientsStart + 1, stepsStart + 1 < lines.count,
-      let name = lines.first, name.count <= 200,
-      let parts = lines[..<ingredientsStart].joined(separator: " ").firstMatch(
-        of: /(?i)\b([1-9][0-9]{0,2})\s*(?:personnes?|parts?|pers\.?)(?!\p{L})/),
-      let servings = Int(parts.1)
+      let name = lines.first, name.count <= 200
     else { return nil }
+    let parts = lines[1..<ingredientsStart].compactMap { line in
+      line.firstMatch(of: /(?i)^(?:pour\s+)?([1-9][0-9]{0,2})\s*(?:personnes?|parts?|pers\.?)(?!\p{L})/)
+    }
+    guard parts.count == 1, let servings = Int(parts[0].1) else { return nil }
 
     let units = ["kg": "KGM", "g": "GRM", "ml": "MLT", "cl": "CLT", "l": "LTR", "pièce": "C62", "pièces": "C62"]
     var ingredients: [Ingredient] = []
@@ -164,6 +165,8 @@ struct RecipePhotoImportButton: View {
   @State private var loading = false
   @State private var failure = false
   @State private var saveFailure = false
+  @State private var photoSaveFailed = false
+  @State private var photoLost = false
   @State private var photo: UIImage?
   @State private var original: UIImage?
   @State private var result: RecipePhotoResult?
@@ -216,44 +219,52 @@ struct RecipePhotoImportButton: View {
       }.ignoresSafeArea()
     }
     .disabled(loading)
+    .alert("Recette enregistrée sans photo", isPresented: $photoSaveFailed) {
+      Button("Fermer", role: .cancel) {}
+    }
     .sheet(
       isPresented: Binding(
         get: { !camera && (loading || entry != nil || failure) },
-        set: { if !$0 && !saving { reset() } })
-    ) {
-      if let item = entry {
-        RecipeDetail(
-          entry: item, mode: .shopping, store: nil,
-          importPreview: RecipeImportPreview(
-            photo: photo, changePhoto: { crop = true }, refuse: reset, validate: save, saving: saving)
-        )
-        .interactiveDismissDisabled()
-        .sheet(isPresented: $crop) {
-          if let original {
-            RecipePhotoCrop(image: original) {
-              photo = $0
-              crop = false
+        set: { if !$0 && !saving { reset() } }),
+      // L’alerte attend la fermeture de la fiche : présentée pendant, elle se perdrait.
+      onDismiss: {
+        photoSaveFailed = photoLost
+        photoLost = false
+      },
+      content: {
+        if let item = entry {
+          RecipeDetail(
+            entry: item, mode: .shopping, store: nil,
+            importPreview: RecipeImportPreview(
+              photo: photo, changePhoto: { crop = true }, refuse: reset, validate: save, saving: saving)
+          )
+          .interactiveDismissDisabled()
+          .sheet(isPresented: $crop) {
+            if let original {
+              RecipePhotoCrop(image: original) {
+                photo = $0
+                crop = false
+              }
             }
           }
+          .alert("Recette non enregistrée", isPresented: $saveFailure) {
+            Button("Fermer", role: .cancel) {}
+          } message: {
+            Text("Vérifiez la connexion, puis réessayez.")
+          }
+        } else if failure {
+          ContentUnavailableView {
+            Label("Aucune recette trouvée", systemImage: "doc.viewfinder")
+          } description: {
+            Text("Essayez avec une photo plus nette de la recette.")
+          } actions: {
+            Button("Fermer", action: reset)
+          }
+        } else {
+          ProgressView("Lecture de la photo…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            .interactiveDismissDisabled()
         }
-        .alert("Recette ou photo non enregistrée", isPresented: $saveFailure) {
-          Button("Fermer", role: .cancel) {}
-        } message: {
-          Text("Vérifiez la connexion, puis réessayez.")
-        }
-      } else if failure {
-        ContentUnavailableView {
-          Label("Aucune recette trouvée", systemImage: "doc.viewfinder")
-        } description: {
-          Text("Essayez avec une photo plus nette de la recette.")
-        } actions: {
-          Button("Fermer", action: reset)
-        }
-      } else {
-        ProgressView("Lecture de la photo…").frame(maxWidth: .infinity, maxHeight: .infinity)
-          .interactiveDismissDisabled()
-      }
-    }
+      })
   }
 
   private func read(_ data: Data?) async {
@@ -290,8 +301,7 @@ struct RecipePhotoImportButton: View {
       do {
         if let photo { try RecipePhotoStore.save(photo, id: id) }
       } catch {
-        saveFailure = true
-        return
+        photoLost = true
       }
       saved()
       reset()
@@ -361,14 +371,22 @@ private struct RecipePhotoCrop: View {
     return source.cropping(to: rect).map { UIImage(cgImage: $0) }
   }
 
+  /// iOS n'affiche pas le libellé d'un curseur : il est écrit au-dessus, et VoiceOver ne le lit qu'une fois.
+  private func slider(_ title: String, _ value: Binding<Double>, in range: ClosedRange<Double>) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(title).accessibilityHidden(true)
+      Slider(value: value, in: range) { Text(title) }
+    }
+  }
+
   var body: some View {
     NavigationStack {
       ScrollView {
         VStack {
           if let cropped { Image(uiImage: cropped).resizable().scaledToFit().accessibilityLabel("Aperçu du recadrage") }
-          Slider(value: $zoom, in: 1...4) { Text("Zoom") }
-          Slider(value: $horizontal) { Text("Horizontal") }
-          Slider(value: $vertical) { Text("Vertical") }
+          slider("Zoom", $zoom, in: 1...4)
+          slider("Horizontal", $horizontal, in: 0...1)
+          slider("Vertical", $vertical, in: 0...1)
         }.padding()
       }
       .navigationTitle("Recadrer la photo")

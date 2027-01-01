@@ -1,0 +1,109 @@
+package fr.parcourses.app
+
+import android.content.ContentResolver
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.net.Uri
+import android.os.Build
+import com.googlecode.tesseract.android.TessBaseAPI
+import java.io.File
+
+/** Recette lue et sa photo : [photo] part d'[original], puis suit le recadrage. */
+internal data class PhotoDraft(
+    val recipe: RecipePhotoResult,
+    val original: Bitmap,
+    val photo: Bitmap = original,
+)
+
+/** Lecture sur l'appareil (#423) : Tesseract et son modèle français embarqué, sans réseau ni télémétrie. */
+internal object RecipePhotoReader {
+    private const val MAX_SIDE = 3000
+    private val lock = Any()
+
+    fun read(
+        context: Context,
+        uri: Uri,
+    ): PhotoDraft? {
+        val bitmap = decode(context, uri) ?: return null
+        val modelRoot = File(context.noBackupFilesDir, "recipe-ocr")
+        synchronized(lock) {
+            val model = File(modelRoot, "tessdata/fra.traineddata")
+            if (!model.isFile) {
+                check(model.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
+                val staging = File(model.parentFile, "fra.tmp")
+                context.assets.open("recipe-ocr/fra.traineddata").use { input ->
+                    staging.outputStream().use { output -> input.copyTo(output) }
+                }
+                check(staging.renameTo(model))
+            }
+        }
+        val engine = TessBaseAPI()
+        val recipe =
+            try {
+                check(engine.init(modelRoot.absolutePath, "fra", TessBaseAPI.OEM_LSTM_ONLY))
+                engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
+                engine.setImage(bitmap)
+                RecipePhotoResult.parse(engine.getUTF8Text().orEmpty())
+            } finally {
+                engine.recycle()
+            }
+        return recipe?.let { PhotoDraft(it, bitmap) }
+    }
+
+    private fun decode(
+        context: Context,
+        uri: Uri,
+    ): Bitmap? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                decoder.setTargetSampleSize(sampleSize(info.size.width, info.size.height))
+            }
+        } else {
+            decodeLegacy(context.contentResolver, uri)
+        }
+
+    /** Avant Android 9, l'orientation de la photo est à appliquer soi-même. */
+    private fun decodeLegacy(
+        resolver: ContentResolver,
+        uri: Uri,
+    ): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val options =
+            BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight) }
+        val exif = resolver.openInputStream(uri)?.use { stream -> runCatching { ExifInterface(stream) }.getOrNull() }
+        val orientation = exif?.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }?.let {
+            Bitmap.createBitmap(it, 0, 0, it.width, it.height, upright(orientation), true)
+        }
+    }
+
+    private fun sampleSize(
+        width: Int,
+        height: Int,
+    ) = ((maxOf(width, height) + MAX_SIDE - 1) / MAX_SIDE).coerceAtLeast(1)
+
+    private fun upright(orientation: Int?): Matrix {
+        val mirrored =
+            orientation == ExifInterface.ORIENTATION_FLIP_HORIZONTAL ||
+                orientation == ExifInterface.ORIENTATION_FLIP_VERTICAL ||
+                orientation == ExifInterface.ORIENTATION_TRANSPOSE ||
+                orientation == ExifInterface.ORIENTATION_TRANSVERSE
+        val degrees =
+            when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_180, ExifInterface.ORIENTATION_FLIP_VERTICAL -> 180f
+                ExifInterface.ORIENTATION_ROTATE_90, ExifInterface.ORIENTATION_TRANSVERSE -> 90f
+                ExifInterface.ORIENTATION_ROTATE_270, ExifInterface.ORIENTATION_TRANSPOSE -> 270f
+                else -> 0f
+            }
+        return Matrix().apply {
+            if (mirrored) postScale(-1f, 1f)
+            postRotate(degrees)
+        }
+    }
+}

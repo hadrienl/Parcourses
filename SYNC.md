@@ -305,3 +305,7 @@ L'alerte d'un minuteur d'étape ouvre sa recette en cuisine, à l'étape termin�
 ### Import photo dans les favoris (#423)
 
 iOS et Android utilisent `RecipePhotoResult`, le contrat Recette v2 et `menus_execute('favorite_import', …)`. Les vecteurs communs couvrent les parts d’origine, les fractions dites explicitement et le refus des données qu’on ne sait pas normaliser. La fiche de consultation garde les parts en lecture seule. La photo est stockée sur l’appareil, hors sauvegarde, et supprimée avec les données locales du compte. Vision côté iOS et Tesseract avec le modèle français embarqué côté Android peuvent produire des transcriptions différentes. Les deux moteurs effectuent leur lecture sans transmettre la photo à un service d’analyse.
+
+Écarts :
+- Recadrage : feuille sur iOS, dialogue sur Android ; mêmes curseurs (zoom, horizontal, vertical).
+- Écran tourné pendant l'import : Android garde le brouillon (`retain`) ; sur iOS, la vue n'est pas recréée. Non testé sur les deux plateformes.

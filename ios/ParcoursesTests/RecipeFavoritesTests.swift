@@ -379,6 +379,45 @@ struct RecipeFavoritesTests {
     #expect(Self.cachedMenus(defaults).isEmpty)
   }
 
+  /// Recette lue sur une photo (#423) : favori sans plat ; son retrait efface aussi la photo gardée sur l'appareil.
+  @Test func importedRecipeBecomesAFavoriteAndItsRemovalDropsThePhoto() async throws {
+    let gateway = ScriptedSyncGateway()
+    let favorite = UUID()
+    let recipe = RecipePhotoResult(
+      name: "Gratin", servings: 4, ingredients: [.init(name: "courgettes", value: 250, unit: "GRM")], steps: ["Cuire."])
+    let without = try JSONEncoder().encode(MenuSnapshot())
+    let with = try JSONEncoder().encode(
+      MenuSnapshot(favorites: [
+        MenuFavorite(id: favorite, recipe: recipe.entry.recipe, servings: 4, createdAt: "2027-01-01")
+      ]))
+    let stored = OSAllocatedUnfairLock(initialState: false)
+    let refused = OSAllocatedUnfairLock<String?>(initialState: "favorite_import")
+    await gateway.setMenus { action in
+      if refused.withLock({ $0 }) == action { throw RemoteError.unauthorized }
+      if action == "snapshot" { return stored.withLock { $0 } ? with : without }
+      stored.withLock { $0 = action == "favorite_import" }
+      return Data(#"{"favorite_id":"\#(favorite.uuidString)"}"#.utf8)
+    }
+    let model = MenusModel(gateway: gateway, defaults: Self.defaults())
+    await model.load()
+    #expect(await model.importFavorite(recipe) == nil)
+    refused.withLock { $0 = nil }
+    #expect(await model.importFavorite(recipe) == favorite)
+    let copy = try #require(model.snapshot.favorite(favorite)?.menuEntry)
+    #expect(copy.recipe.name == "Gratin")
+    #expect(copy.servings == 4)
+
+    let photo = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 3)).image {
+      $0.fill(CGRect(x: 0, y: 0, width: 4, height: 3))
+    }
+    try RecipePhotoStore.save(photo, id: favorite)
+    defer { RecipePhotoStore.remove(favorite) }
+    #expect(RecipePhotoStore.image(favorite) != nil)
+    #expect(await model.toggleFavorite(copy) == .done)
+    #expect(RecipePhotoStore.image(favorite) == nil)
+    #expect(model.snapshot.favorites.isEmpty)
+  }
+
   @Test func routerOpensANotificationOnlyOnce() {
     let router = RecipeNotificationRouter()
     router.receive(RecipeDestination(accountId: Self.account, entryId: UUID(), source: "favorite_reminder"))

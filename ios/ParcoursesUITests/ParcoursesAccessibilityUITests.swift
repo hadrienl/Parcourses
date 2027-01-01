@@ -1888,7 +1888,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let book = app.descendants(matching: .any)["recipeBook"]
     XCTAssertTrue(book.waitForExistence(timeout: 15))
     let all = book.buttons["recipeBookFilter.all"]
-    reveal(all, in: app)
+    // En AX5, « Ajouter une recette » (#423) pousse ce filtre sous la barre d'onglets ; un grand glissé le dépasse.
+    reveal(all, in: app, betweenBars: true)
     all.tap()
     XCTAssertTrue(book.buttons["recipeCard.Spaghetti bolognaise"].waitForExistence(timeout: 15))
     audit(app, "carnet\(suffix)")
@@ -1931,7 +1932,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let shown =
       filled
       ? book.buttons["favoriteCard.Spaghetti bolognaise"] : app.descendants(matching: .any)["recipeBookFavoritesEmpty"]
-    XCTAssertTrue(shown.waitForExistence(timeout: 15))
+    // En AX5, la carte du favori commence sous l'écran et n'existe qu'après un défilement (#423).
+    if filled { reveal(shown, in: app) } else { XCTAssertTrue(shown.waitForExistence(timeout: 15)) }
     audit(app, "carnet-favoris\(filled ? "" : "-vide")\(suffix)")
   }
 

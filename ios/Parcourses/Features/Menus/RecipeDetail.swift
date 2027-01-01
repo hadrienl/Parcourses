@@ -17,8 +17,9 @@ struct RecipeDetail: View {
   let mode: RecipeDetailMode
   /// `nil` : coches gardées en mémoire le temps de la feuille seulement.
   let store: RecipeProgressStore?
-  /// Depuis la liste (#181) : ingrédients consultés, en gras avec « ▸ ».
+  /// Recette lue sur une photo (#423), pas encore enregistrée : « Valider » et « Refuser » à la place de « Fermer ».
   var importPreview: RecipeImportPreview?
+  /// Depuis la liste (#181) : ingrédients consultés, en gras avec « ▸ ».
   var highlighted: Set<Int> = []
   /// Depuis la liste (#181) : carte « Pour cette recette », à la place de la ligne des parts.
   var header: AnyView?

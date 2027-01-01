@@ -1,7 +1,6 @@
 package fr.parcourses.app
 
 import android.view.View
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,14 +26,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -63,9 +59,7 @@ import fr.parcourses.feature.lists.RecipeSectionTitle
 import fr.parcourses.feature.lists.RecipeStepBar
 import fr.parcourses.feature.lists.UpNextCard
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.LocalDate
@@ -310,27 +304,8 @@ private fun CookingList(
     ) {
         item(key = "header") {
             val photos = if (kitchen.photosReady) DishPhotos.photos(names) else emptyList()
-            val context = LocalContext.current
-            val localPhoto by produceState<android.graphics.Bitmap?>(null, recipe.entryId, recipe.isFavoriteCopy) {
-                value = null
-                if (recipe.isFavoriteCopy) {
-                    value =
-                        withContext(Dispatchers.IO) {
-                            RecipePhotoStore.image(context, recipe.entryId)
-                        }
-                }
-            }
-            RecipeHeader(
-                recipe.name,
-                photos,
-                recipe.times,
-                recipe.servings,
-                image = recipe.image,
-                localPhoto =
-                    localPhoto?.let { bitmap ->
-                        { Image(bitmap.asImageBitmap(), recipe.name, Modifier.fillMaxWidth()) }
-                    },
-            )
+            val photo = importedPhoto(recipe)
+            RecipeHeader(recipe.name, photos, recipe.times, recipe.servings, image = recipe.image, localPhoto = photo)
         }
         item(key = "ingredients") {
             RecipeSectionTitle(ingredientsTitle, progress.checkedIngredients.size, names.size, ingredientsA11y)

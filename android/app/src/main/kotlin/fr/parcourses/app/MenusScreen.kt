@@ -235,6 +235,7 @@ internal fun rememberMenusState(
                 images = images,
                 favoriteReminders = RecipeFavoriteReminders(app),
                 moderation = moderation,
+                removeRecipePhoto = { id -> RecipePhotoStore.remove(app, id) },
             )
         state
     }

@@ -75,13 +75,14 @@ class RecipeFavoritesStateTest {
                 when (action) {
                     "snapshot" -> snapshot()
                     "favorite_add" -> """{"favorite_id":"f1"}"""
+                    "favorite_import" -> """{"favorite_id":"f1"}"""
                     else -> "{}"
                 }
             gates[action]?.await()
             if (offline || action in unreachable) throw RemoteError.Network()
             if (action != "snapshot") refusal?.let { throw it }
             when (action) {
-                "favorite_add" -> favorites = listOf("f1")
+                "favorite_add", "favorite_import" -> favorites = listOf("f1")
                 "favorite_remove" -> favorites = emptyList()
             }
             return Json.parseToJsonElement(answer).jsonObject
@@ -195,6 +196,33 @@ class RecipeFavoritesStateTest {
             )
             assertFalse(state.isFavorite("e1"))
             assertNull(state.entryJson("f1"))
+        }
+
+    /** Recette lue sur une photo (#423) : favori sans plat ; son retrait efface aussi la photo gardée sur l'appareil. */
+    @Test
+    fun anImportedRecipeBecomesAFavoriteAndItsRemovalDropsThePhoto() =
+        runBlocking {
+            val dropped = mutableListOf<String>()
+            val state = MenusState(server, prefs, {}, removeRecipePhoto = { dropped += it })
+            state.reload()
+            val payload =
+                Json.parseToJsonElement("""{"servings":4,"recipe":{"name":"Gratin"}}""").jsonObject
+
+            server.unreachable += "favorite_import"
+            assertNull(state.importFavorite(payload))
+            server.unreachable.clear()
+            assertEquals("f1", state.importFavorite(payload))
+            val sent = server.requests.filter { it.first == "favorite_import" }.map { it.second }
+            assertEquals("Gratin", sent.last()["recipe"]!!.jsonObject.text("name"))
+            assertEquals("même demande rejouée", sent.first().text("request_id"), sent.last().text("request_id"))
+            assertTrue(state.isFavoriteCopy("f1"))
+
+            server.unreachable += "favorite_remove"
+            assertEquals(RecipeFavoriteOutcome.RemoveFailed, state.toggleFavorite("f1"))
+            assertEquals("retrait refusé : photo gardée", emptyList<String>(), dropped)
+            server.unreachable.clear()
+            assertEquals(RecipeFavoriteOutcome.Done, state.toggleFavorite("f1"))
+            assertEquals(listOf("f1"), dropped)
         }
 
     /** Relecture impossible après l'ajout : l'écran et le cache suivent quand même la réponse du serveur. */

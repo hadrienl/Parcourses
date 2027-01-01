@@ -62,5 +62,17 @@
   {
     "text": "Liste de courses\nPoires\nPain",
     "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 à 6 personnes\nIngrédients\n1 kg de courgettes\n200 g de chèvre frais\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4/6 personnes\nIngrédients\n1 kg de courgettes\n200 g de chèvre frais\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4,5 parts\nIngrédients\n1 kg de courgettes\n200 g de chèvre frais\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
   }
 ]
