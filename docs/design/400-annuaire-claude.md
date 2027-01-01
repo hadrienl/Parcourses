@@ -90,8 +90,8 @@ remplace rien : nous gardons `false`, le sens de la spécification MCP [Déduit]
 
 | Exigence | État | Preuve ou remarque |
 | --- | --- | --- |
-| Politique de confidentialité : collecte, usage, durée, partage, contact [Doc] | ✅ | <https://parcourses.hadrien.eu/confidentialite/>, version du 27 décembre 2026, section « Les assistants IA » |
-| Documentation publique : fonctionnement, but, dépannage ; au plus tard le jour de la publication [Doc] | ❌ | `/aide/` et `/aide/agents/` répondent 404 ; seules deux vidéos y sont. Page à publier par #406, contenu au § 6.4 |
+| Politique de confidentialité : collecte, usage, durée, partage, contact [Doc] | ✅ | <https://parcourses.hadrien.eu/confidentialite/>, version du 1er janvier 2027, section « Les assistants IA » |
+| Documentation publique : fonctionnement, but, dépannage ; au plus tard le jour de la publication [Doc] | ❌ | `/aide/` et `/aide/agents/` répondent 404. Page à publier par #406, contenu au § 6.4 |
 | Contact d'assistance et voie pour signaler une faille [Doc] | ✅ | `parcourses@hadrien.eu`, déjà public. À écrire aussi sur la page d'aide |
 | Icône [Doc : demandée, sans format précisé] | ✅ | `ios/Parcourses/Assets.xcassets/AppIcon.appiconset/AppIcon.png` (1024 × 1024) et `site/icon.svg` |
 | Trois exemples de demandes au moins [Doc] | ✅ | § 6.2 |
@@ -322,7 +322,7 @@ proposé, avec un résumé en anglais :
 1. **À quoi ça sert** : les deux premiers paragraphes de la description.
 2. **Avant de commencer** : l'app, un compte avec une adresse e-mail, un calendrier (la page d'accord sait créer le
    premier).
-3. **Connecter Claude** : le pas à pas de l'app (`AgentGuide`) et la vidéo `aide/agents/claude.mp4`.
+3. **Connecter Claude** : le pas à pas de l'app (`AgentGuide`).
 4. **Claude Team et Enterprise** : au départ, le texte actuel des apps (un propriétaire ajoute le connecteur, puis chacun
    se connecte). Les textes du § 8 le remplacent après la publication de la fiche, pas avant.
 5. **Exemples de demandes** : § 6.2.
@@ -403,7 +403,6 @@ sur le même téléphone (§ 2). L'essai utile est celui de la fiche avec un com
 | `AgentGuide` des deux apps | Étapes 2 et 3 remplacées par « La fiche de Parcourses s'ouvre. Touchez « Connecter ». » (libellé exact à relever) |
 | `shared/test-vectors/agent-guide/guides.json` | Mêmes textes que `AgentGuide`, à changer ensemble |
 | Sous-titre de Claude, `AgentConnection.swift` et `AgentConnection.kt` | « Lien vers claude.ai, déjà rempli » devient « Fiche de Parcourses dans Claude », y compris dans `ios/ParcoursesUITests/TextGrowth.swift` |
-| Vidéo `claude.mp4` | À refaire, elle montre l'ancienne fenêtre |
 | Site | Aucun bouton aujourd'hui : en ajouter un sur l'accueil et sur la page d'aide |
 | `SYNC.md` | Une ligne |
 

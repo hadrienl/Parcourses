@@ -11,7 +11,6 @@ on:
       - "scripts/check-site.ts"
       - "shared/catalog/photos/256/**"
       - "design/182/plat.webp"
-      - "shared/test-vectors/agent-guide/**"
       - "scripts/oauth_flow_test.ts"
       - "scripts/oauth_pairing_page_test.ts"
       - "scripts/oauth_pairing_browser_test.ts"

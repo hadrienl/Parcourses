@@ -1,13 +1,8 @@
 import Foundation
 
-/// Pas à pas et vidéo d'un agent (#385). Textes, adresses et durées communs avec Android :
+/// Pas à pas d'un agent (#385). Textes communs avec Android :
 /// `shared/test-vectors/agent-guide/guides.json`.
 nonisolated struct AgentGuide: Equatable, Sendable {
-  struct Video: Equatable, Sendable {
-    let url: String
-    let seconds: Int
-  }
-
   struct Step: Equatable, Sendable {
     let text: String
     var note: String?
@@ -24,8 +19,6 @@ nonisolated struct AgentGuide: Equatable, Sendable {
   var account: Notice?
   /// Aide au retour du navigateur, sans connexion (#407).
   var unconnected: Notice?
-  /// `nil` : aucune vidéo pour cet agent.
-  var video: Video?
   var steps: [Step] = []
 
   /// Demande à copier pour l'agent connecté.
@@ -64,7 +57,6 @@ nonisolated struct AgentGuide: Equatable, Sendable {
       text:
         "Si rien ne s’est passé, vérifiez le compte sélectionné dans Claude. Choisissez votre compte personnel, puis touchez de nouveau « Ajouter à Claude »."
     ),
-    video: Video(url: "https://parcourses.hadrien.eu/aide/agents/claude.mp4", seconds: 53),
     steps: [
       Step(text: "Touchez « Ajouter à Claude ». Connectez-vous à Claude si besoin."),
       Step(
@@ -103,7 +95,6 @@ nonisolated struct AgentGuide: Equatable, Sendable {
   private static let chatgpt = AgentGuide(
     intro:
       "Sur chatgpt.com, avec ChatGPT Business, Enterprise ou Edu : Plugins, « + », puis « Ajouter un serveur MCP personnalisé ». Collez l’adresse ci-dessous et choisissez l’authentification OAuth.",
-    video: Video(url: "https://parcourses.hadrien.eu/aide/agents/chatgpt.mp4", seconds: 59),
     steps: [
       Step(text: "Touchez « Partager l’adresse » et envoyez-la à votre ordinateur."),
       Step(

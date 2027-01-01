@@ -6,7 +6,7 @@ import XCTest
 nonisolated enum AccountTextScreen: Hashable {
   /// `accountBlocked` : Compte avec le bandeau « Changement de compte inachevé » (#129). `accountSuspended` : avec le
   /// bandeau « Compte suspendu » (#336). `userConnection` et `agents` : leurs pages, avec un compte
-  /// e-mail ; `agentsAnonymous` : sans compte. `agentGuide` : page de Claude, avec sa vidéo et son pas à pas (#385).
+  /// e-mail ; `agentsAnonymous` : sans compte. `agentGuide` : page de Claude, avec son pas à pas (#385).
   case account, accountBlocked, accountSuspended, userConnection, agents, agentsAnonymous, agentGuide
   case aboutEmail, aboutAnonymous
 
@@ -159,10 +159,9 @@ nonisolated struct TextGrowth {
     "PAS À PAS",
   ]
 
-  /// Ce que propose chaque agent, sous son nom ; sur la page de Claude (#385), durée de la vidéo et notes des étapes.
+  /// Ce que propose chaque agent, sous son nom ; sur la page de Claude (#385), notes des étapes.
   private static let subheadlines = [
     "Lien vers claude.ai", "Sur grok.com", "Business, Enterprise", "Adresse du serveur MCP",
-    "53 secondes, sans paroles",
     "Si Claude affiche", "Sur un ordinateur : scannez", "Sans l’écriture, l’agent", "Claude peut vous demander",
   ]
 
@@ -266,7 +265,7 @@ extension ParcoursesUITestCase {
     let claude = app.buttons["agentsConnectClaude"]
     reveal(claude, in: app)
     claude.tap()
-    XCTAssertTrue(app.buttons["agentsVideo"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.collectionViews["agentsGuideContent"].waitForExistence(timeout: 15))
   }
 
   /// Mesure directe des textes d'un écran de compte, sans l'audit et sans changement de taille à chaud : l'app est

@@ -23,7 +23,6 @@ on:
       - "shared/test-vectors/agent-connection/**"
       - "shared/test-vectors/menus-agent-card/**"
       - "shared/test-vectors/agent-guide/**"
-      - "docs/design/385/claude.mp4"
       - "shared/test-vectors/recipe-progress/**"
       - "shared/test-vectors/recipe-times/**"
       - "shared/test-vectors/list-recipes/**"

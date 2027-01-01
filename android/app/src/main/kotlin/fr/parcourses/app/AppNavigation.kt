@@ -46,9 +46,6 @@ internal class AppNavigation(
         if (stepTarget == target) stepTarget = null
     }
 
-    /** Agent dont la vidéo n'a pas pu s'ouvrir (#385) : sa page le dit. */
-    var failedVideo by mutableStateOf<AgentClient?>(null)
-
     /** « Connexion utilisateur » porte une adresse saisie, un code ou un rapprochement en cours (#336). */
     var holdsUserConnection by mutableStateOf(false)
 

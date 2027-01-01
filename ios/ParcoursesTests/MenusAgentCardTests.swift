@@ -92,9 +92,6 @@ struct MenusAgentCardTests {
       let unconnected = expected["unconnected"] as? [String: String]
       #expect(guide.unconnected?.title == unconnected?["title"])
       #expect(guide.unconnected?.text == unconnected?["text"])
-      let video = expected["video"] as? [String: Any]
-      #expect(guide.video?.url == video?["url"] as? String)
-      #expect(guide.video?.seconds == video?["seconds"] as? Int)
       let steps = try #require(expected["steps"] as? [[String: Any]])
       #expect(guide.steps.map(\.text) == steps.map { $0["text"] as? String })
       #expect(guide.steps.map(\.note) == steps.map { $0["note"] as? String })

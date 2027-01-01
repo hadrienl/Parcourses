@@ -2,7 +2,6 @@ package fr.parcourses.app
 
 import android.app.Application
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.parcourses.core.data.account.AccountState
@@ -110,15 +109,6 @@ class AccountPagesAuditTest {
     @Test
     @Config(fontScale = 2f)
     fun emptyMenusReadOnlyLarge() = audit { EmptyMenus(false) }
-
-    @Test
-    @Config(fontScale = 2f)
-    fun agentVideoLarge() =
-        audit {
-            AgentVideoScreen(AgentClient.ChatGPT, AgentClient.ChatGPT.guide.video!!, {}, {}) { _, _, ready, _ ->
-                SideEffect { ready(true) }
-            }
-        }
 
     @Test
     fun agentCode() = audit { AgentCodeScreen({}, {}) }

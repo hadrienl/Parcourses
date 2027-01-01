@@ -36,7 +36,7 @@ import fr.parcourses.core.designsystem.Kitchen
 import fr.parcourses.core.designsystem.TicketDimens
 import kotlinx.coroutines.launch
 
-/** Marche à suivre de [client] ; son titre est celui de la page. Vidéo (#385), action, puis pas à pas. */
+/** Marche à suivre de [client] ; son titre est celui de la page. Action, puis pas à pas (#385). */
 @Suppress("LongMethod") // Une branche par agent.
 @Composable
 internal fun AgentStepsScreen(
@@ -44,11 +44,8 @@ internal fun AgentStepsScreen(
     endpoint: String,
     onToken: () -> Unit,
     onBack: () -> Unit,
-    video: AgentVideoStatus = AgentVideoStatus.Available,
     claude: ClaudeReturn = ClaudeReturn(),
-    onVideo: () -> Unit = {},
 ) = AccountPage(client.title, onBack) {
-    client.guide.video?.let { AgentVideoRow(it, video, onVideo) }
     InfoCard { InfoParagraph(client.guide.intro) }
     when (client) {
         AgentClient.Claude -> {

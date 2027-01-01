@@ -36,7 +36,7 @@ internal val NavKey.coversTabs: Boolean
     get() =
         when (this) {
             is Route.ShareList, is Route.StorePicker, is Route.Shopping, is Route.ShoppingSummary -> true
-            is Route.SignIn, is Route.Invitation, Route.Account, is Route.AgentVideo -> true
+            is Route.SignIn, is Route.Invitation, Route.Account -> true
             else -> isAccountPage
         }
 
