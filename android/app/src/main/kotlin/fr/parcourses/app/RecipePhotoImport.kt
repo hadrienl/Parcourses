@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +64,16 @@ private const val PHOTO_RATIO = 4f / 3
 private const val MAX_ZOOM = 4f
 
 /** Échecs montrés au-dessus du carnet ou de la fiche. */
-private enum class ImportFailure { NoRecipe, RecipeNotSaved, PhotoNotSaved }
+private enum class ImportFailure(
+    val title: Int,
+    val message: Int? = null,
+) {
+    NoRecipe(R.string.recipe_import_none, R.string.recipe_import_retry_photo),
+    NoCamera(R.string.recipe_import_no_camera, R.string.recipe_import_use_library),
+    RecipeNotSaved(R.string.recipe_import_save_failed, R.string.recipe_import_check_connection),
+    TooManyFavorites(R.string.recipe_import_save_failed, R.string.recipe_favorite_limit),
+    PhotoNotSaved(R.string.recipe_import_photo_save_failed),
+}
 
 /**
  * Import en cours (#423), gardé à travers une rotation : la lecture et l'enregistrement vont au bout même si l'écran
@@ -78,6 +88,9 @@ private class RecipePhotoImport(
         private set
     var draft by mutableStateOf<PhotoDraft?>(null)
     var failure by mutableStateOf<ImportFailure?>(null)
+
+    /** À signaler au carnet affiché, qui n'est plus celui de l'appui si l'écran a tourné. */
+    var saved by mutableStateOf(false)
 
     suspend fun read(
         uri: Uri,
@@ -99,23 +112,29 @@ private class RecipePhotoImport(
     suspend fun save(
         selected: PhotoDraft,
         state: MenusState,
-        onSaved: () -> Unit,
     ) {
         if (saving) return
         saving = true
         withContext(NonCancellable) {
             try {
-                val id = state.importFavorite(selected.recipe.payload)
-                if (id == null) {
-                    failure = ImportFailure.RecipeNotSaved
-                } else {
-                    val kept =
-                        withContext(Dispatchers.IO) {
-                            runCatching { RecipePhotoStore.save(context, id, selected.photo) }.isSuccess
-                        }
-                    draft = null
-                    onSaved()
-                    if (!kept) failure = ImportFailure.PhotoNotSaved
+                when (val outcome = state.importFavorite(selected.recipe.payload)) {
+                    is RecipeImportOutcome.Saved -> {
+                        val kept =
+                            withContext(Dispatchers.IO) {
+                                runCatching { RecipePhotoStore.save(context, outcome.id, selected.photo) }.isSuccess
+                            }
+                        draft = null
+                        saved = true
+                        if (!kept) failure = ImportFailure.PhotoNotSaved
+                    }
+
+                    RecipeImportOutcome.LimitReached -> {
+                        failure = ImportFailure.TooManyFavorites
+                    }
+
+                    RecipeImportOutcome.Failed -> {
+                        failure = ImportFailure.RecipeNotSaved
+                    }
                 }
             } finally {
                 saving = false
@@ -135,15 +154,21 @@ internal fun RecipePhotoImportButton(
     RecipePhotoSourceMenu(
         enabled = !photoImport.loading,
         onPhoto = { uri, temporary -> scope.launch { photoImport.read(uri, temporary) } },
-        onFailure = { photoImport.failure = ImportFailure.NoRecipe },
+        onFailure = { photoImport.failure = ImportFailure.NoCamera },
     )
+    if (photoImport.saved) {
+        LaunchedEffect(Unit) {
+            photoImport.saved = false
+            onSaved()
+        }
+    }
     if (photoImport.loading) RecipePhotoLoading()
     photoImport.draft?.let { draft ->
         RecipePhotoDraft(
             draft,
             saving = photoImport.saving,
             change = { photoImport.draft = it },
-            save = { scope.launch { photoImport.save(draft, state, onSaved) } },
+            save = { scope.launch { photoImport.save(draft, state) } },
         )
     }
     photoImport.failure?.let { failure -> ImportFailureDialog(failure) { photoImport.failure = null } }
@@ -195,6 +220,8 @@ private fun RecipePhotoSourceMenu(
 
 private fun captureFile(context: Context): File {
     val folder = File(context.cacheDir, "recipe-capture")
+    // Une capture précédente ne reste ici que si l'application a été arrêtée pendant sa lecture.
+    folder.deleteRecursively()
     check(folder.isDirectory || folder.mkdirs())
     return File.createTempFile("photo-", ".jpg", folder)
 }
@@ -300,21 +327,11 @@ private fun ImportFailureDialog(
     failure: ImportFailure,
     close: () -> Unit,
 ) {
-    val title =
-        when (failure) {
-            ImportFailure.NoRecipe -> R.string.recipe_import_none
-            ImportFailure.RecipeNotSaved -> R.string.recipe_import_save_failed
-            ImportFailure.PhotoNotSaved -> R.string.recipe_import_photo_save_failed
-        }
     AlertDialog(
         onDismissRequest = close,
-        title = { Text(stringResource(title)) },
-        text =
-            if (failure == ImportFailure.NoRecipe) {
-                { Text(stringResource(R.string.recipe_import_retry_photo)) }
-            } else {
-                null
-            },
+        title = { Text(stringResource(failure.title)) },
+        // Seul le message de la limite contient un nombre ; les autres ignorent l'argument.
+        text = failure.message?.let { message -> { Text(stringResource(message, MenuFavorite.LIMIT)) } },
         confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.recipe_import_close)) } },
     )
 }

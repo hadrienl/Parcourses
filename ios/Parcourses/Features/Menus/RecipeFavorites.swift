@@ -17,6 +17,12 @@ nonisolated enum RecipeFavoriteOutcome: Equatable, Sendable {
   }
 }
 
+/// Issue de l'enregistrement d'une recette lue sur une photo (#423).
+nonisolated enum RecipeImportOutcome: Equatable, Sendable {
+  case saved(UUID)
+  case limitReached, failed
+}
+
 /// Ce que la recette en cuisine sait du favori : état confirmé par le serveur, action, et s'il s'agit de la copie
 /// elle-même (ouverte depuis « Favoris » : la retirer la supprime, après confirmation).
 struct RecipeFavoriteControl {

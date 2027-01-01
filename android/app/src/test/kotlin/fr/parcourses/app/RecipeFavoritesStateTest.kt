@@ -209,9 +209,9 @@ class RecipeFavoritesStateTest {
                 Json.parseToJsonElement("""{"servings":4,"recipe":{"name":"Gratin"}}""").jsonObject
 
             server.unreachable += "favorite_import"
-            assertNull(state.importFavorite(payload))
+            assertEquals(RecipeImportOutcome.Failed, state.importFavorite(payload))
             server.unreachable.clear()
-            assertEquals("f1", state.importFavorite(payload))
+            assertEquals(RecipeImportOutcome.Saved("f1"), state.importFavorite(payload))
             val sent = server.requests.filter { it.first == "favorite_import" }.map { it.second }
             assertEquals("Gratin", sent.last()["recipe"]!!.jsonObject.text("name"))
             assertEquals("même demande rejouée", sent.first().text("request_id"), sent.last().text("request_id"))

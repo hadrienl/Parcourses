@@ -349,6 +349,9 @@
     <string name="recipe_import_loading">Lecture de la photo…</string>
     <string name="recipe_import_none">Aucune recette trouvée</string>
     <string name="recipe_import_retry_photo">Essayez avec une photo plus nette de la recette.</string>
+    <string name="recipe_import_no_camera">Appareil photo indisponible</string>
+    <string name="recipe_import_use_library">Choisissez une photo dans la bibliothèque.</string>
+    <string name="recipe_import_check_connection">Vérifiez la connexion, puis réessayez.</string>
     <string name="recipe_import_close">Fermer</string>
     <string name="recipe_import_refuse">Refuser</string>
     <string name="recipe_import_validate">Valider</string>

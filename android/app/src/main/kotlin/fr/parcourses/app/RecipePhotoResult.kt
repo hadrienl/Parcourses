@@ -71,19 +71,39 @@ internal data class RecipePhotoResult(
         private val partPattern =
             Regex("""(?i)^(?:pour\s+)?([1-9][0-9]{0,2})\s*(?:personnes?|parts?|pers\.?)(?!\p{L})""")
         private val ingredientPattern =
-            Regex("""(?i)[•·–-]?\s*(\d+/\d+|\d+(?:[,.]\d+)?|[¼½¾])\s*(?:(kg|g|ml|cl|l|pièces?)\s+|\s+)(.+)""")
+            Regex(
+                """(?i)[•·–-]?\s*(\d+/\d+|\d+(?:[,.]\d+)?|[¼½¾])\s*""" +
+                    """(?:(kg|kilos?|kilogrammes?|g|gr|grammes?|ml|millilitres?|cl|centilitres?|l|litres?|""" +
+                    """pi[èÈ]ces?)\.?\s+|\s+)(.+)""",
+            )
         private val stepPattern = Regex("""[0-9]+[.)]\s+(.+)""")
-        private val unsupportedUnits = Regex("""(?i)^(?:c\.|cuill\p{L}*|pincées?|verres?|tasses?|mg|dl|oz)\b""")
         private val namePrefix = Regex("""(?i)^(?:de\s+|d['’])""")
+
+        // « 3 à 4 », « 2 x 400 g », « 1.500 » : plage ou quantité composée, jamais réduite à son premier nombre.
+        private val range = Regex("""^(?:à|a|ou|et|x|soit)(?!\p{L})""")
+        private val thousands = Regex("""\d+\.\d{3}""")
+
+        // Sans unité reconnue, ces débuts disent qu'elle a été perdue (« 200 de farine », « 2 cs d'huile »).
+        private val lostUnit =
+            Regex(
+                """^(?:d['’]|(?:de|c|cs|cc|càs|càc|cas|cac|cuil\p{L}*|pincées?|verres?|tasses?|mg|dl|dcl|oz|""" +
+                    """livres?|demi\p{L}*)(?!\p{L}))""",
+            )
         private val units =
             mapOf(
                 "kg" to "KGM",
+                "kilo" to "KGM",
+                "kilogramme" to "KGM",
                 "g" to "GRM",
+                "gr" to "GRM",
+                "gramme" to "GRM",
                 "ml" to "MLT",
+                "millilitre" to "MLT",
                 "cl" to "CLT",
+                "centilitre" to "CLT",
                 "l" to "LTR",
+                "litre" to "LTR",
                 "pièce" to "C62",
-                "pièces" to "C62",
             )
         private val fractions = mapOf("¼" to 0.25, "½" to 0.5, "¾" to 0.75)
 
@@ -101,6 +121,7 @@ internal data class RecipePhotoResult(
 
         private fun RecipePhotoResult.fitsContract() =
             name.length <= MAX_NAME &&
+                name.any(Char::isLetter) &&
                 maxOf(ingredients.size, steps.size) <= MAX_LINES &&
                 steps.all { it.length <= MAX_STEP }
 
@@ -117,32 +138,38 @@ internal data class RecipePhotoResult(
         ): Ingredient? =
             ingredientPattern.matchEntire(line)?.destructured?.let { (quantity, unit, rawName) ->
                 val name = rawName.replace(namePrefix, "").trim()
-                val value = perPortion(quantity, servings)
-                val readable = isName(name) && (unit.isNotEmpty() || !hasUnsupportedUnit(name))
-                if (value == null || !readable) {
-                    null
-                } else {
-                    Ingredient(name, value, units[unit.lowercase()] ?: "C62")
-                }
+                val amount = amount(quantity)
+                val code = units[unit.ifEmpty { "pièce" }.lowercase().removeSuffix("s")]
+                val readable = isName(name) && (unit.isNotEmpty() || isCountable(rawName, amount))
+                val value = perPortion(amount, servings)
+                if (code == null || value == null || !readable) null else Ingredient(name, value, code)
             }
 
-        private fun isName(name: String) = name.length in 1..MAX_NAME && !name.first().isDigit()
+        private fun isName(name: String) =
+            name.length in 1..MAX_NAME && name.first().isLetter() && !range.containsMatchIn(name.lowercase())
 
-        private fun hasUnsupportedUnit(name: String) =
-            unsupportedUnits.containsMatchIn(name) || name.startsWith("c.", ignoreCase = true)
+        /** Une centaine de pièces trahit une unité mal lue (« 2009 farine » pour « 200 g »). */
+        private fun isCountable(
+            name: String,
+            amount: Double,
+        ) = amount <= MAX_COUNT && !lostUnit.containsMatchIn(name.lowercase())
+
+        /** Quantité écrite ; 0 quand elle est ambiguë, donc refusée. */
+        private fun amount(quantity: String): Double {
+            if (thousands.matches(quantity)) return 0.0
+            val terms = quantity.split("/").map { it.replace(',', '.').toDoubleOrNull() ?: 0.0 }
+            return fractions[quantity] ?: (terms.first() / (terms.getOrNull(1) ?: 1.0))
+        }
 
         /** Quantité d'une portion, au millième ; `null` hors du contrat. */
         private fun perPortion(
-            quantity: String,
+            amount: Double,
             servings: Int,
-        ): Double? {
-            val terms = quantity.split("/").map { it.replace(',', '.').toDoubleOrNull() ?: 0.0 }
-            val raw = fractions[quantity] ?: (terms.first() / (terms.getOrNull(1) ?: 1.0))
-            return (raw / servings)
+        ): Double? =
+            (amount / servings)
                 .takeIf { it.isFinite() && it <= MAX_VALUE }
                 ?.let { (it * PRECISION).roundToInt() / PRECISION }
                 ?.takeIf { it > 0 }
-        }
 
         /** Une ligne sans numéro prolonge l'étape précédente. */
         private fun steps(lines: List<String>): List<String> {
@@ -161,6 +188,7 @@ internal data class RecipePhotoResult(
         private const val MAX_NAME = 200
         private const val MAX_LINES = 100
         private const val MAX_STEP = 3000
+        private const val MAX_COUNT = 100.0
         private const val MAX_VALUE = 1_000_000.0
         private const val PRECISION = 1000.0
     }
@@ -187,8 +215,8 @@ internal data class RecipePhotoResult(
                 val page =
                     Page(
                         lines,
-                        headings.indexOfFirst(ingredientHeadings::contains),
-                        headings.indexOfFirst(stepHeadings::contains),
+                        headings.onlyIndex(ingredientHeadings),
+                        headings.onlyIndex(stepHeadings),
                     )
                 return page.takeIf {
                     it.ingredientsStart > 0 &&
@@ -196,6 +224,10 @@ internal data class RecipePhotoResult(
                         it.stepsStart < lines.lastIndex
                 }
             }
+
+            /** Un titre répété annonce une seconde recette : rien ne dit où la première s'arrête. */
+            private fun List<String>.onlyIndex(titles: Set<String>) =
+                if (count(titles::contains) == 1) indexOfFirst(titles::contains) else -1
 
             private fun heading(line: String) =
                 Normalizer.normalize(line.lowercase(), Normalizer.Form.NFD).replace(marks, "").trim(' ', ':')

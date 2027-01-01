@@ -61,7 +61,11 @@ internal object RecipePhotoReader {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                decoder.setTargetSampleSize(sampleSize(info.size.width, info.size.height))
+                // Réduction au plus juste : un échantillonnage entier ramènerait une photo de 4032 px à 2016.
+                val side = maxOf(info.size.width, info.size.height)
+                if (side > MAX_SIDE) {
+                    decoder.setTargetSize(info.size.width * MAX_SIDE / side, info.size.height * MAX_SIDE / side)
+                }
             }
         } else {
             decodeLegacy(context.contentResolver, uri)

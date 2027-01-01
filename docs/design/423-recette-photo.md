@@ -137,7 +137,7 @@ La migration `favorite_import` s’applique deux fois de suite sans erreur sur u
 
 Seul l’imprimé simple fabriqué pour le contrôle est accepté. Les **47 photos du corpus sont toutes refusées**, sur Mac comme sur l’émulateur Android avec Tesseract. Ce corpus comprend des fiches anciennes, du manuscrit, des rendus volontairement dégradés et une photo sans recette. Il ne mesure donc pas le taux d’import sur des livres ou des magazines actuels, qui reste inconnu. Vision, côté iOS, n’a pas été mesuré sur ce corpus dans ce parcours.
 
-Le découpage est volontairement strict : il exige un titre, des parts, les mots « Ingrédients » et « Préparation », une quantité lisible sur chaque ligne. Une seule ligne illisible refuse toute la recette, plutôt que d’en inventer une partie. Les cuillères, les pincées, les ingrédients sans quantité, les tableaux et les colonnes emmêlées sont refusés. Il faut mesurer le taux d’import sur des imprimés actuels et améliorer ce découpage avant diffusion.
+Le découpage est volontairement strict : il exige un titre, des parts, les mots « Ingrédients » et « Préparation », une quantité lisible sur chaque ligne. Une seule ligne illisible refuse toute la recette, plutôt que d’en inventer une partie. Les cuillères, les pincées, les plages (« 3 à 4 carottes »), les quantités composées (« 2 x 400 g », « 1 ½ l »), les unités perdues (« 200 de farine »), les ingrédients sans quantité et les pages à deux recettes titrées sont refusés. Les mots qui suivent la quantité ne sont pas vérifiés : un ingrédient mal orthographié par la lecture reste à repérer sur la fiche avant « Valider ». Les durées écrites sur la page ne sont pas reprises. Un titre sur deux lignes est réduit à la première. Il faut mesurer le taux d’import sur des imprimés actuels et améliorer ce découpage avant diffusion.
 
 ### Durées de lecture avec Tesseract
 
@@ -149,8 +149,10 @@ Le découpage est volontairement strict : il exige un titre, des parts, les mots
 
 Les deux colonnes ne se comparent pas : la taille des images et les étapes mesurées diffèrent. L’émulateur tourne sur le processeur du Mac, donc un téléphone peut être plus lent.
 
-Les deux parseurs, Swift et Kotlin, donnent le même résultat sur 51 transcriptions. Les vecteurs communs sont dans `shared/test-vectors/recipe-photo/`.
+Les deux parseurs, Swift et Kotlin, donnent le même résultat sur 76 textes, comparés localement : les 51 transcriptions de l’étude et les 25 vecteurs communs. Ces vecteurs sont dans `shared/test-vectors/recipe-photo/`.
 
 ### Enregistrement
 
 L’action `favorite_import` valide le JSON, limite l’accès au compte courant et réutilise le mécanisme de réessai idempotent. Le favori n’a pas à provenir d’un calendrier. Les images entière et recadrée restent sur l’appareil. Seuls le texte et les parts sont synchronisés, donc la photo n’apparaît pas sur un autre appareil du compte. Si la photo ne peut pas être gardée, la recette est enregistrée et l’application l’annonce : « Recette enregistrée sans photo ».
+
+Deux limites demeurent. Un favori retiré depuis un autre appareil laisse sa photo sur celui-ci jusqu’à l’effacement des données locales du compte. La bibliothèque Tesseract4Android vient de JitPack, dépôt limité à ce groupe dans Gradle, sans vérification de l’empreinte du fichier.

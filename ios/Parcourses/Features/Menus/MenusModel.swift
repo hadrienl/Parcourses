@@ -638,18 +638,27 @@ struct MenuInvitationDraft {
     return result
   }
 
-  func importFavorite(_ recipe: RecipePhotoResult) async -> UUID? {
-    guard let owner = account else { return nil }
+  /// Enregistre une recette lue sur une photo (#423). Après un échec, les menus sont relus : si seule la réponse s'est
+  /// perdue, la recette apparaît, et un nouvel essai la retrouve sans la dupliquer.
+  func importFavorite(_ recipe: RecipePhotoResult) async -> RecipeImportOutcome {
+    guard let owner = account else { return .failed }
     let entry = recipe.entry
-    let result = try? await request("favorite_import", recipe.payload) { confirmed in
-      guard account == owner, let raw = confirmed?["favorite_id"] as? String, let id = UUID(uuidString: raw) else {
-        return
+    do {
+      let result = try await request("favorite_import", recipe.payload) { confirmed in
+        guard account == owner, let raw = confirmed?["favorite_id"] as? String, let id = UUID(uuidString: raw) else {
+          return
+        }
+        snapshot.addFavorite(id, from: entry)
+        cacheSnapshot()
       }
-      snapshot.addFavorite(id, from: entry)
-      cacheSnapshot()
+      guard account == owner, let raw = result?["favorite_id"] as? String, let id = UUID(uuidString: raw) else {
+        return .failed
+      }
+      return .saved(id)
+    } catch {
+      await load()
+      return error as? RemoteError == .constraint(code: MenuFavorite.limitCode) ? .limitReached : .failed
     }
-    guard account == owner, let raw = result?["favorite_id"] as? String else { return nil }
-    return UUID(uuidString: raw)
   }
 
   /// Ajoute la recette du plat aux favoris, ou retire son favori (#235). Le cœur affiché suit la réponse du serveur,

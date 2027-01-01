@@ -74,5 +74,133 @@
   {
     "text": "Gratin de courgettes\nPour 4,5 parts\nIngrédients\n1 kg de courgettes\n200 g de chèvre frais\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
     "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n200 de farine\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2009 farine\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 cs d'huile\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 càs d'huile\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 cuil. à soupe d'huile\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 c à soupe d'huile\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n1 demi-litre de crème\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n3 à 4 carottes\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 ou 3 oignons\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 - 3 oignons\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n200 g à 250 g de sucre\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 x 400 g de tomates\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n1.500 g de farine\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n1 ½ l de crème\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n1 % l de crème\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n200 g de chèvre frais\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\nIngrédients\n2 poires\nPréparation\n1. Pochez les poires.\n",
+    "expected": null
+  },
+  {
+    "text": "42\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n200 g de chèvre frais\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Crêpes\nPour 2 personnes\nIngrédients\n200 gr de farine\n100 g. de sucre\n50 grammes de beurre\n1 litre de lait\n1 kilo de pommes\n2 pièces de vanille\nPréparation\n1. Mélangez.\n",
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Crêpes",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "farine",
+            "unitCode": "GRM",
+            "value": 100
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "sucre",
+            "unitCode": "GRM",
+            "value": 50
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "beurre",
+            "unitCode": "GRM",
+            "value": 25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "LTR",
+            "value": 0.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "pommes",
+            "unitCode": "KGM",
+            "value": 0.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "vanille",
+            "unitCode": "C62",
+            "value": 1
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 2
+    }
   }
 ]

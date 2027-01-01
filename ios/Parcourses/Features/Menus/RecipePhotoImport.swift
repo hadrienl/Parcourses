@@ -48,46 +48,24 @@ nonisolated struct RecipePhotoResult: Sendable {
       line.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr"))
         .trimmingCharacters(in: CharacterSet(charactersIn: " :"))
     }
-    guard let ingredientsStart = lines.firstIndex(where: { ["ingredients", "les ingredients"].contains(heading($0)) }),
-      let stepsStart = lines.firstIndex(where: { ["preparation", "etapes", "methode"].contains(heading($0)) }),
+    // Un titre de section répété annonce une seconde recette : rien ne dit où la première s'arrête.
+    let ingredientHeadings = lines.indices.filter { ["ingredients", "les ingredients"].contains(heading(lines[$0])) }
+    let stepHeadings = lines.indices.filter { ["preparation", "etapes", "methode"].contains(heading(lines[$0])) }
+    guard ingredientHeadings.count == 1, stepHeadings.count == 1,
+      let ingredientsStart = ingredientHeadings.first, let stepsStart = stepHeadings.first,
       ingredientsStart > 0, stepsStart > ingredientsStart + 1, stepsStart + 1 < lines.count,
-      let name = lines.first, name.count <= 200
+      let name = lines.first, name.count <= 200, name.contains(where: \.isLetter)
     else { return nil }
     let parts = lines[1..<ingredientsStart].compactMap { line in
       line.firstMatch(of: /(?i)^(?:pour\s+)?([1-9][0-9]{0,2})\s*(?:personnes?|parts?|pers\.?)(?!\p{L})/)
     }
     guard parts.count == 1, let servings = Int(parts[0].1) else { return nil }
 
-    let units = ["kg": "KGM", "g": "GRM", "ml": "MLT", "cl": "CLT", "l": "LTR", "pièce": "C62", "pièces": "C62"]
     var ingredients: [Ingredient] = []
     for line in lines[(ingredientsStart + 1)..<stepsStart] {
-      guard
-        let match = line.wholeMatch(
-          of: /(?i)[•·–-]?\s*(\d+\/\d+|\d+(?:[,.]\d+)?|[¼½¾])\s*(?:(kg|g|ml|cl|l|pièces?)\s+|\s+)(.+)/
-        )
-      else { return nil }
-      let quantity = String(match.1)
-      let fraction = quantity.split(separator: "/")
-      let numerator = Double(fraction.first?.replacingOccurrences(of: ",", with: ".") ?? "")
-      let denominator = fraction.count == 2 ? Double(fraction[1]) : 1
-      let raw =
-        ["¼": 0.25, "½": 0.5, "¾": 0.75][quantity]
-        ?? ((numerator ?? 0) / (denominator ?? 0))
-      let value = (raw / Double(servings) * 1000).rounded() / 1000
-      let ingredient = String(match.3).replacingOccurrences(
-        of: "^(?:de\\s+|d['’])", with: "", options: [.regularExpression, .caseInsensitive])
-      if match.2 == nil
-        && (ingredient.lowercased().hasPrefix("c.")
-          || ingredient.firstMatch(of: /(?i)^(?:cuill\p{L}*|pincées?|verres?|tasses?|mg|dl|oz)\b/) != nil)
-      {
-        return nil
-      }
-      guard value.isFinite, value > 0, value <= 1_000_000, !ingredient.isEmpty, ingredient.count <= 200,
-        ingredient.first?.isNumber != true
-      else {
-        return nil
-      }
-      ingredients.append(Ingredient(name: ingredient, value: value, unit: units[match.2?.lowercased() ?? ""] ?? "C62"))
+      // Une seule ligne illisible refuse toute la recette : rien n'est deviné.
+      guard let ingredient = ingredient(line, servings: servings) else { return nil }
+      ingredients.append(ingredient)
     }
 
     var steps: [String] = []
@@ -102,6 +80,48 @@ nonisolated struct RecipePhotoResult: Sendable {
     }
     guard ingredients.count <= 100, steps.count <= 100, steps.allSatisfy({ $0.count <= 3000 }) else { return nil }
     return Self(name: name, servings: servings, ingredients: ingredients, steps: steps)
+  }
+
+  private static let units = [
+    "kg": "KGM", "kilo": "KGM", "kilogramme": "KGM", "g": "GRM", "gr": "GRM", "gramme": "GRM", "ml": "MLT",
+    "millilitre": "MLT", "cl": "CLT", "centilitre": "CLT", "l": "LTR", "litre": "LTR", "pièce": "C62",
+  ]
+
+  private static func ingredient(_ line: String, servings: Int) -> Ingredient? {
+    guard
+      let match = line.wholeMatch(
+        of:
+          /(?i)[•·–-]?\s*(\d+\/\d+|\d+(?:[,.]\d+)?|[¼½¾])\s*(?:(kg|kilos?|kilogrammes?|g|gr|grammes?|ml|millilitres?|cl|centilitres?|l|litres?|pi[èÈ]ces?)\.?\s+|\s+)(.+)/
+      )
+    else { return nil }
+    let quantity = String(match.1)
+    let raw = String(match.3)
+    let name = raw.replacingOccurrences(
+      of: "^(?:de\\s+|d['’])", with: "", options: [.regularExpression, .caseInsensitive]
+    ).trimmingCharacters(in: .whitespaces)
+    // « 3 à 4 », « 2 x 400 g », « 1 ½ », « 1.500 » : plage ou quantité composée, jamais réduite à son premier nombre.
+    guard name.count <= 200, name.first?.isLetter == true,
+      name.lowercased().firstMatch(of: /^(?:à|a|ou|et|x|soit)(?!\p{L})/) == nil,
+      quantity.wholeMatch(of: /\d+\.\d{3}/) == nil
+    else { return nil }
+    let terms = quantity.split(separator: "/").map { Double($0.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+    let amount = ["¼": 0.25, "½": 0.5, "¾": 0.75][quantity] ?? (terms[0] / (terms.count == 2 ? terms[1] : 1))
+    guard match.2 != nil || isCountable(raw, amount) else { return nil }
+    let value = (amount / Double(servings) * 1000).rounded() / 1000
+    guard value.isFinite, value > 0, value <= 1_000_000 else { return nil }
+    var unit = match.2?.lowercased() ?? "pièce"
+    if unit.hasSuffix("s") { unit.removeLast() }
+    return units[unit].map { Ingredient(name: name, value: value, unit: $0) }
+  }
+
+  /// Sans unité, la ligne compte des pièces. « 200 de farine » ou « 2 cs d'huile » ont perdu la leur, et une centaine de
+  /// pièces trahit une unité mal lue (« 2009 farine » pour « 200 g »).
+  private static func isCountable(_ name: String, _ amount: Double) -> Bool {
+    amount <= 100
+      && name.lowercased().firstMatch(
+        of:
+          /^(?:d['’]|(?:de|c|cs|cc|càs|càc|cas|cac|cuil\p{L}*|pincées?|verres?|tasses?|mg|dl|dcl|oz|livres?|demi\p{L}*)(?!\p{L}))/
+      ) == nil
   }
 
   static func recognize(_ photo: CGImage) async throws -> Self? {
@@ -155,6 +175,28 @@ enum RecipePhotoStore {
   }
 }
 
+/// Échec montré à la place de la fiche.
+private enum RecipeImportFailure {
+  case noRecipe, unreadablePhoto, noCamera, cameraDenied
+
+  var title: String {
+    switch self {
+    case .noRecipe: "Aucune recette trouvée"
+    case .unreadablePhoto: "Photo inaccessible"
+    case .noCamera, .cameraDenied: "Appareil photo indisponible"
+    }
+  }
+
+  var message: String {
+    switch self {
+    case .noRecipe: "Essayez avec une photo plus nette de la recette."
+    case .unreadablePhoto: "Si la photo est dans iCloud, vérifiez la connexion, puis réessayez."
+    case .noCamera: "Choisissez une photo dans la bibliothèque."
+    case .cameraDenied: "Autorisez l’appareil photo dans Réglages, ou choisissez une photo dans la bibliothèque."
+    }
+  }
+}
+
 struct RecipePhotoImportButton: View {
   let model: MenusModel
   let saved: () -> Void
@@ -163,8 +205,9 @@ struct RecipePhotoImportButton: View {
   @State private var camera = false
   @State private var capturedPhoto: Data?
   @State private var loading = false
-  @State private var failure = false
+  @State private var failure: RecipeImportFailure?
   @State private var saveFailure = false
+  @State private var saveFailureMessage = ""
   @State private var photoSaveFailed = false
   @State private var photoLost = false
   @State private var photo: UIImage?
@@ -174,19 +217,20 @@ struct RecipePhotoImportButton: View {
   @State private var crop = false
   @State private var saving = false
   @AccessibilityFocusState private var focused: Bool
+  @Environment(\.openURL) private var openURL
 
   var body: some View {
     Menu {
       Button("Depuis une URL", systemImage: "link") {}.disabled(true)
       Button("Depuis l’appareil photo", systemImage: "camera") {
         Task {
-          guard UIImagePickerController.isSourceTypeAvailable(.camera),
-            await AVCaptureDevice.requestAccess(for: .video)
-          else {
-            failure = true
-            return
+          if !UIImagePickerController.isSourceTypeAvailable(.camera) {
+            failure = .noCamera
+          } else if await AVCaptureDevice.requestAccess(for: .video) {
+            camera = true
+          } else {
+            failure = .cameraDenied
           }
-          camera = true
         }
       }
       Button("Depuis la bibliothèque", systemImage: "photo.on.rectangle") { library = true }
@@ -224,12 +268,14 @@ struct RecipePhotoImportButton: View {
     }
     .sheet(
       isPresented: Binding(
-        get: { !camera && (loading || entry != nil || failure) },
+        get: { !camera && (loading || entry != nil || failure != nil) },
         set: { if !$0 && !saving { reset() } }),
       // L’alerte attend la fermeture de la fiche : présentée pendant, elle se perdrait.
       onDismiss: {
         photoSaveFailed = photoLost
         photoLost = false
+        // Après la fermeture : plus tôt, la feuille garde encore le focus de VoiceOver.
+        focused = true
       },
       content: {
         if let item = entry {
@@ -250,14 +296,19 @@ struct RecipePhotoImportButton: View {
           .alert("Recette non enregistrée", isPresented: $saveFailure) {
             Button("Fermer", role: .cancel) {}
           } message: {
-            Text("Vérifiez la connexion, puis réessayez.")
+            Text(saveFailureMessage)
           }
-        } else if failure {
+        } else if let failure {
           ContentUnavailableView {
-            Label("Aucune recette trouvée", systemImage: "doc.viewfinder")
+            Label(failure.title, systemImage: "doc.viewfinder")
           } description: {
-            Text("Essayez avec une photo plus nette de la recette.")
+            Text(failure.message)
           } actions: {
+            if failure == .cameraDenied {
+              Button("Ouvrir Réglages") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+              }
+            }
             Button("Fermer", action: reset)
           }
         } else {
@@ -276,10 +327,13 @@ struct RecipePhotoImportButton: View {
           kCGImageSourceCreateThumbnailFromImageAlways: true,
           kCGImageSourceCreateThumbnailWithTransform: true,
           kCGImageSourceThumbnailMaxPixelSize: 3000,
-        ] as CFDictionary),
-      let recipe = try? await RecipePhotoResult.recognize(image)
+        ] as CFDictionary)
     else {
-      failure = true
+      failure = .unreadablePhoto
+      return
+    }
+    guard let recipe = try? await RecipePhotoResult.recognize(image) else {
+      failure = .noRecipe
       return
     }
     let display = UIImage(cgImage: image)
@@ -294,7 +348,10 @@ struct RecipePhotoImportButton: View {
     saving = true
     Task {
       defer { saving = false }
-      guard let id = await model.importFavorite(result) else {
+      let outcome = await model.importFavorite(result)
+      guard case .saved(let id) = outcome else {
+        let reason: RecipeFavoriteOutcome = outcome == .limitReached ? .limitReached : .addFailed
+        saveFailureMessage = reason.alertMessage
         saveFailure = true
         return
       }
@@ -310,11 +367,10 @@ struct RecipePhotoImportButton: View {
 
   private func reset() {
     entry = nil
-    failure = false
+    failure = nil
     result = nil
     photo = nil
     original = nil
-    focused = true
   }
 }
 

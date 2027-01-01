@@ -699,7 +699,11 @@ internal class MenusState(
         }
     }
 
-    suspend fun importFavorite(payload: JsonObject): String? {
+    /**
+     * Enregistre une recette lue sur une photo (#423). Après un échec, les menus sont relus : si seule la réponse s'est
+     * perdue, la recette apparaît, et un nouvel essai la retrouve sans la dupliquer.
+     */
+    suspend fun importFavorite(payload: JsonObject): RecipeImportOutcome {
         val owner = accountId
         var favorite: String? = null
         return try {
@@ -708,11 +712,13 @@ internal class MenusState(
                 favorite?.let { id -> correct(owner) { it.withFavorite(id, payload, Instant.now().toString()) } }
             }
             reload()
-            favorite.takeIf { accountId == owner }
+            favorite?.takeIf { accountId == owner }?.let(RecipeImportOutcome::Saved) ?: RecipeImportOutcome.Failed
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            null
+        } catch (e: Exception) {
+            reload()
+            val full = (e as? RemoteError.Constraint)?.code == MenuFavorite.LIMIT_CODE
+            if (full) RecipeImportOutcome.LimitReached else RecipeImportOutcome.Failed
         }
     }
 
