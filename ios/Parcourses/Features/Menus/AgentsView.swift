@@ -215,6 +215,7 @@ struct AgentConnectDetail: View {
   let model: MenusModel
   @Environment(AccountSession.self) private var account: AccountSession?
   @Environment(PairingCenter.self) private var pairing: PairingCenter?
+  @Environment(\.dynamicTypeSize) private var typeSize
   @State private var showsClaudeBrowser = false
   /// Navigateur ouvert, sans demande d'approbation depuis (#407) : une demande, même refusée, prouve que Claude a
   /// accepté le connecteur.
@@ -224,22 +225,31 @@ struct AgentConnectDetail: View {
   /// Confirmation affichée sous le bouton de copie (et annoncée à VoiceOver).
   @State private var copied: String?
 
+  private static let unconnectedId = "agentsUnconnected"
+
   private var guide: AgentGuide { AgentGuide.guide(for: client) }
 
   var body: some View {
-    List {
-      Group {
-        switch client {
-        case .claude: claude
-        case .grok: grok
-        case .chatgpt: chatGPT
-        case .other: other
+    ScrollViewReader { proxy in
+      List {
+        Group {
+          switch client {
+          case .claude: claude
+          case .grok: grok
+          case .chatgpt: chatGPT
+          case .other: other
+          }
+          if !guide.steps.isEmpty { AgentSteps(steps: guide.steps) }
         }
-        if !guide.steps.isEmpty { AgentSteps(steps: guide.steps) }
+        .listRowBackground(Kitchen.card)
       }
-      .listRowBackground(Kitchen.card)
+      .accessibilityIdentifier("agentsGuideContent")
+      // L'aide s'insère au-dessus du bouton : en grand texte, hors de l'écran, sans que rien ne le montre (#418). Le
+      // défilement ne fait que le nécessaire ; en très grand texte, l'aide peut dépasser l'écran et se lit par son début.
+      .onChange(of: isUnconnected) { _, isUnconnected in
+        if isUnconnected { proxy.scrollTo(Self.unconnectedId, anchor: typeSize.isAccessibilitySize ? .top : nil) }
+      }
     }
-    .accessibilityIdentifier("agentsGuideContent")
     .ticketBackground()
     .navigationTitle(client.title)
     .navigationBarTitleDisplayMode(.inline)
@@ -276,6 +286,7 @@ struct AgentConnectDetail: View {
       .fixedSize(horizontal: false, vertical: true)
       .foregroundStyle(Kitchen.onAccentContainer)
       .padding(.vertical, Space.xs)
+      .id(id)
       .listRowBackground(Kitchen.accentContainer)
     }
   }
@@ -285,7 +296,7 @@ struct AgentConnectDetail: View {
       Text(guide.intro)
     }
     if let account = guide.account { notice(account, id: "agentsAccountNotice") }
-    if isUnconnected, let help = guide.unconnected { notice(help, id: "agentsUnconnected") }
+    if isUnconnected, let help = guide.unconnected { notice(help, id: Self.unconnectedId) }
     if let url = AgentConnection.claudeURL(endpoint: endpoint) {
       Section {
         Button("Ajouter à Claude") {
