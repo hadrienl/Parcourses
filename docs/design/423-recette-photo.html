@@ -2,329 +2,359 @@
 <html lang="fr">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Importer une recette · Parcourses</title>
+<title>Recettes · Parcourses</title>
 <style>
 *{box-sizing:border-box}
-:root{color-scheme:light dark;--canvas:#fbf3e6;--card:#fffdf8;--ink:#2a1f17;--muted:#6b5849;--line:#8f7b69;--accent:#b93a12;--on:#fff;--selected:#fbdccb;--herb:#2f6b3a}
-@media(prefers-color-scheme:dark){:root{--canvas:#1b1512;--card:#271f1a;--ink:#f7ede2;--muted:#c9b7a6;--line:#9c8a7a;--accent:#ff9468;--on:#3a1203;--selected:#5a2814;--herb:#93d3a0}}
+:root{color-scheme:light dark;--canvas:#fbf3e6;--card:#fffdf8;--ink:#2a1f17;--muted:#6b5849;--line:#8f7b69;--divider:#eadfcf;--accent:#b93a12;--on:#fff;--search:#eee6db}
+@media(prefers-color-scheme:dark){:root{--canvas:#1b1512;--card:#271f1a;--ink:#f7ede2;--muted:#c9b7a6;--line:#9c8a7a;--divider:#3a2f28;--accent:#ff9468;--on:#3a1203;--search:#312821}}
 body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.45 system-ui,sans-serif}
-main{width:min(100%,29rem);margin:auto;padding:1rem}
-h1,h2{line-height:1.15;font-family:ui-rounded,system-ui,sans-serif}
-h1{font-size:1.7rem} h2{font-size:1.16rem}
-small,p.hint{color:var(--muted)}
-button,input,textarea,select{font:inherit;color:inherit}
-button,select{min-height:48px;cursor:pointer}
-button{border:1px solid var(--line);border-radius:1.5rem;background:var(--card);padding:.5rem 1rem}
-.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:700}
-.stack{display:grid;gap:.65rem}
-.card,fieldset{padding:1rem;border:1px solid var(--line);border-radius:1.25rem;background:var(--card);min-width:0;margin:0}
-fieldset{display:grid;gap:.7rem}
-legend{font-weight:700;padding:0 .4rem}
-input:not([type=checkbox]),textarea,select{display:block;width:100%;margin-top:.25rem;padding:.5rem;border:1px solid var(--line);border-radius:.6rem;background:var(--card)}
-input[type=checkbox]{width:1.2rem;height:1.2rem;accent-color:var(--accent)}
-.check{display:flex;align-items:center;gap:.6rem;min-height:48px}
-.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
-.row label{flex:1;min-width:5rem}
-.page{color:#2a1f17;background:#fff9e9;border-radius:.25rem;padding:1rem;font-family:Georgia,serif;box-shadow:0 3px 14px #0003}
-.page section{border:2px solid #b93a12;border-radius:.35rem;margin-top:.6rem;padding:.5rem}
-.page section+section{border-color:#2f6b3a}
+main,aside{width:min(100%,28rem);margin:auto;padding:1rem}
+h1,h2,h3{line-height:1.15;font-family:ui-rounded,system-ui,sans-serif;margin:0}
+h1{font-size:2rem;margin:.5rem 0 1rem}
+h2{font-size:1.12rem}
+h3{font-size:1rem}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:1.4rem;padding:.45rem .9rem;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+.search{display:flex;align-items:center;gap:.45rem;padding:.5rem .75rem;min-height:44px;background:var(--search);border-radius:.7rem;color:var(--muted)}
+.search input{min-width:0;width:100%;border:0;background:transparent;color:var(--ink)}
+#add{margin-top:.7rem}
+.source{display:grid;gap:.15rem;background:var(--card);border:1px solid var(--divider);border-radius:1rem;margin-top:.4rem;padding:.25rem}
+.source button{text-align:start;border:0;border-radius:.65rem}
+.meta,aside{font-size:.875rem;color:var(--muted)}
+.chips{display:grid;gap:6px;margin-bottom:.75rem}
+.chips div,.row{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{background:transparent;font-size:.875rem;font-weight:650}
+.chips [aria-pressed=true]{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+@media(max-width:290px){.grid{grid-template-columns:1fr}}
+.tile{position:relative;padding:.5rem;border:1px solid var(--divider);border-radius:1.1rem;background:var(--card);text-align:left;overflow-wrap:anywhere}
+.tile img,.thumb{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:.85rem;margin-bottom:.5rem}
+.thumb{background:var(--search);display:grid;place-items:center;font-size:2rem}
+.heart{position:absolute;right:.75rem;top:.75rem;background:var(--card);color:var(--accent);border-radius:50%;width:1.5rem;height:1.5rem;text-align:center}
+.tile .meta{margin:.25rem 0 0}
+.list{background:var(--card);border-radius:1rem;padding:0 1rem;list-style:none}
+.list li{padding:.75rem 0;border-bottom:1px solid var(--divider)}
+.list li:last-child{border:0}
+.list label{display:flex;align-items:baseline;gap:.5rem}
+.qty{margin-inline-start:auto;white-space:nowrap;font-weight:700}
+.picture{display:block;width:100%;height:auto;border-radius:.85rem}
+#photo-button{width:100%;border:0;background:none;padding:0}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.75rem}
+.bar h1{font-size:1.25rem;margin:0}
+.actions{position:sticky;bottom:0;padding:.6rem 0;background:var(--canvas)}
+.actions button{flex:1}
+dialog{max-width:min(25rem,calc(100% - 2rem));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:1.25rem;padding:1rem;width:100%}
+dialog::backdrop{background:#0007}
+dialog .row{margin-top:1rem}
+.crop-controls{display:grid;gap:.5rem;margin-top:.75rem}
+.crop-controls label{display:grid;grid-template-columns:6rem 1fr;align-items:center}
+.progress{width:100%;accent-color:var(--accent)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-.picture{display:block;width:100%;height:auto;border-radius:.65rem;background:var(--card)}
-.crop-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.5rem}
-input[type=range]{width:100%;padding:0}
 [hidden]{display:none!important}
 </style>
 <main>
-<header><button id="back" type="button" hidden>Retour</button></header>
-<section id="start" data-screen>
-<h1 tabindex="-1">Carnet de recettes</h1>
-<p>Favoris · visibles uniquement par vous</p>
-<section class="card">
-<h2>Vos recettes</h2>
-<p>Soupe de potimarron · 4 parts</p>
-<div id="saved" class="stack" aria-live="polite"></div>
-<p><button class="primary" data-go="choose">Importer une recette</button></p>
-</section>
-</section>
-<section id="choose" data-screen hidden>
-<h1 tabindex="-1">Importer une recette</h1>
-<p class="hint">Carnet privé</p>
-<div class="stack">
-<button class="primary" data-source="camera">Appareil photo</button>
-<button data-source="library">Bibliothèque</button>
-<button id="demo">Essayer avec une photo d’exemple</button>
+<section id="book" data-screen>
+<h1 tabindex="-1">Recettes</h1>
+<label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="Chercher" placeholder="Chercher"></label>
+<button class="primary" id="add" aria-expanded="false" aria-controls="sources">Ajouter une recette</button>
+<div class="source" id="sources" hidden>
+<button disabled>Depuis une URL</button>
+<button data-source="camera">Depuis l’appareil photo</button>
+<button data-source="library">Depuis la bibliothèque</button>
 </div>
 <input type="file" id="camera" accept="image/*" capture="environment" hidden>
 <input type="file" id="library" accept="image/*" hidden>
-<p><small>La maquette utilise une recette d’exemple pour la relecture. Les images choisies restent dans le navigateur.</small></p>
-<p id="photo-error" role="status"></p>
-</section>
-<section id="photo" data-screen hidden>
-<h1 tabindex="-1">Vérifier la photo</h1>
-<p class="hint" id="source"></p>
-<img class="picture" id="original" alt="Photo de la recette avant recadrage">
-<p class="hint">Vérifiez que les ingrédients et les étapes sont visibles.</p>
-<div class="row"><button class="primary" data-go="crop">Utiliser cette photo</button><button data-go="choose">Changer de photo</button></div>
-</section>
-<section id="crop" data-screen hidden>
-<h1 tabindex="-1">Recadrer la photo de la recette</h1>
-<p>Cadrez l’illustration que vous souhaitez conserver.</p>
-<canvas class="picture" id="crop-preview" role="img" aria-label="Aperçu de la photo recadrée"></canvas>
-<div class="crop-controls">
-<label>Zoom <input id="zoom" type="range" min="1" max="4" step="0.05" value="2"></label>
-<label>Horizontal <input id="crop-x" type="range" min="0" max="100" value="50"></label>
-<label>Vertical <input id="crop-y" type="range" min="0" max="100" value="12"></label>
+<p class="meta" id="search-hint">Par recette ou ingrédient</p>
+<div class="chips" id="filters" aria-label="Filtres">
+<div><button id="favorites" aria-pressed="true" data-filter="favorites">Favoris · 2</button><button aria-pressed="false" data-filter="all">Toutes</button></div>
+<div><button aria-pressed="false" data-filter="week">Cette semaine · 1</button><button aria-pressed="false" data-filter="ready">Prêtes</button></div>
+<div><button aria-pressed="false" data-filter="cooked">Déjà cuisinées</button></div>
 </div>
-<div class="row"><button class="primary" id="keep">Garder ce cadrage</button><button id="omit">Continuer sans photo</button></div>
-<p class="hint">L’aperçu reste local dans cette maquette.</p>
+<div id="cards" class="grid"></div>
+<p id="empty" class="meta" hidden>Aucune recette.</p>
+<p id="saved" class="meta" role="status"></p>
 </section>
-<section id="zones" data-screen hidden>
-<h1 tabindex="-1">Vérifier les zones de lecture</h1>
-<p class="hint">Les lignes ci-dessous illustrent la lecture sur la recette de démonstration.</p>
-<article class="page" aria-label="Aperçu des zones proposées">
-<h2>Gratin de courgettes</h2><p>Pour 4 personnes</p>
-<section><strong>Ingrédients</strong><br>1 kg de courgettes<br>200 g de chèvre frais</section>
-<section><strong>Préparation</strong><br>Coupez les courgettes en rondelles. Faites-les revenir à la poêle.</section>
-</article>
-<details class="card">
-<summary>Modifier les zones en sélectionnant les lignes</summary>
-<label class="check"><input type="checkbox" id="z1" checked> Ingrédients · 1 kg de courgettes</label>
-<label class="check"><input type="checkbox" id="z2" checked> Ingrédients · 2OO g de chèvre frais</label>
-<label class="check"><input type="checkbox" id="z3" checked> Préparation · Coupez les courgettes…</label>
-</details>
-<p><button class="primary" id="read">Relire la recette</button></p>
+<section id="loading" data-screen hidden aria-busy="true">
+<h1 tabindex="-1">Lecture de la photo…</h1>
+<progress class="progress" aria-label="Lecture en cours"></progress>
 </section>
-<section id="review" data-screen hidden>
-<h1 tabindex="-1">Relire la recette</h1>
-<p>Carnet privé</p>
-<figure id="cover" class="card" hidden>
-<img class="picture" id="cover-image" alt="Illustration recadrée de la recette">
-<figcaption>Photo recadrée · aperçu local</figcaption>
-</figure>
-<form class="stack" id="recipe">
-<fieldset><legend>Recette</legend>
-<label>Titre<input id="title" required></label>
-<label>Parts de la recette d’origine<input id="reference" type="number" min="0.001" step="0.001" required></label>
-<label>Parts à enregistrer<input id="servings" type="number" min="0.001" max="1000" step="0.001" required></label>
-</fieldset>
-<fieldset id="ingredients"><legend>Ingrédients</legend>
-<small>Renseignez les quantités de la recette d’origine.</small>
-<div id="items" class="stack"></div>
-<button type="button" id="add">Ajouter un ingrédient</button>
-</fieldset>
-<fieldset><legend>Préparation</legend>
-<label>Étapes, une par paragraphe<textarea id="steps" rows="5" required></textarea></label>
-</fieldset>
-<p class="hint">La recette sera enregistrée dans vos favoris privés. La synchronisation de la photo reste à définir.</p>
-<button class="primary">Enregistrer dans le carnet</button>
-</form>
+<section id="recipe" data-screen hidden>
+<header class="bar"><h1 id="recipe-title" tabindex="-1">Gratin de courgettes</h1><button id="close-recipe" hidden>Fermer</button></header>
+<button id="photo-button" aria-label="Recadrer la photo"><img class="picture" id="photo" alt="Photo de la recette"></button>
+<img class="picture" id="saved-photo" alt="Photo de la recette" hidden>
+<ul class="list" id="meta-list"></ul>
+<h2>Ingrédients</h2>
+<ul class="list" id="ingredients"></ul>
+<h2>Préparation</h2>
+<ol class="list" id="steps"></ol>
+<div class="row actions" id="decision"><button id="refuse">Refuser</button><button class="primary" id="validate">Valider</button></div>
 </section>
+<dialog id="failure" aria-labelledby="failure-title">
+<h2 id="failure-title">Aucune recette trouvée</h2>
+<p>Essayez avec une photo plus nette de la recette.</p>
+<form method="dialog" class="row"><button class="primary">Fermer</button></form>
+</dialog>
+<dialog id="crop" aria-labelledby="crop-title">
+<h2 id="crop-title">Recadrer la photo</h2>
+<canvas class="picture" id="crop-preview" role="img" aria-label="Aperçu du recadrage"></canvas>
+<div class="crop-controls">
+<label>Zoom <input id="zoom" type="range" min="1" max="4" step=".05" value="1"></label>
+<label>Horizontal <input id="crop-x" type="range" min="0" max="100" value="50"></label>
+<label>Vertical <input id="crop-y" type="range" min="0" max="100" value="50"></label>
+</div>
+<form method="dialog" class="row"><button value="cancel">Annuler</button><button class="primary" value="apply">Appliquer</button></form>
+</dialog>
 </main>
+<aside aria-label="Commandes de démonstration">
+<p>Maquette · simuler la sélection d’une photo</p>
+<div class="row"><button id="demo-success">Photo de recette</button><button id="demo-failure">Photo sans recette</button></div>
+<p>Les deux exemples simulent le résultat de la lecture. Les fichiers choisis restent dans le navigateur.</p>
+</aside>
 <script>
-const byId = id => document.getElementById(id);
-const trail = [];
-let current = 'start';
-let retained = '';
-const original = byId('original');
-const photoError = byId('photo-error');
-function show(id, remember = true) {
-  if (remember) trail.push(current);
-  if (id === 'start') trail.length = 0;
-  byId(current).hidden = true;
-  current = id;
-  byId(id).hidden = false;
-  byId('back').hidden = !trail.length;
-  if (id === 'crop') redrawCrop();
-  byId(id).querySelector('h1').focus();
+const $ = id => document.getElementById(id);
+const demoRecipe = {
+  title:'Gratin de courgettes', parts:4, duration:'35 min', icon:'🥘',
+  ingredients:[['Courgettes','1 kg'],['Chèvre frais','200 g']],
+  steps:['Coupez les courgettes en rondelles et faites-les revenir.','Ajoutez le chèvre et faites gratiner au four.'],
+};
+const entries = [
+  {title:'Soupe de potimarron', parts:4, duration:'35 min', icon:'🥣', favorite:true,
+   ingredients:[['Potimarron','1 kg']], steps:['Coupez le potimarron, faites-le cuire et mixez.']},
+  {title:'Tarte aux pommes', parts:6, duration:'50 min', icon:'🥧', favorite:true,
+   ingredients:[['Pommes','5 pièces']], steps:['Disposez les pommes sur la pâte et faites cuire.']},
+  {title:'Salade de lentilles', parts:2, duration:'25 min', icon:'🥗', week:true, ready:true,
+   ingredients:[['Lentilles','160 g']], steps:['Faites cuire les lentilles et assaisonnez.']},
+];
+const image = new Image();
+let screen = 'book';
+let filter = 'favorites';
+let draft;
+let cropSettings = [1,50,50];
+function show(id) {
+  $(screen).hidden = true;
+  screen = id;
+  $(id).hidden = false;
+  $(id).querySelector('h1').focus();
 }
-byId('back').onclick = () => show(trail.pop(), false);
-document.querySelectorAll('[data-go]').forEach(button => {
-  button.onclick = () => show(button.dataset.go);
-});
-function loadPhoto(url, label, release = false) {
-  photoError.textContent = '';
-  original.onload = () => {
-    byId('source').textContent = label;
-    show('photo');
-  };
-  original.onerror = () => {
-    if (release) URL.revokeObjectURL(url);
-    photoError.textContent = 'Cette image ne peut pas être ouverte. Choisissez une autre photo.';
-  };
-  if (original.src.startsWith('blob:')) URL.revokeObjectURL(original.src);
-  original.src = url;
+function menu(open) {
+  $('sources').hidden = !open;
+  $('add').setAttribute('aria-expanded', open);
 }
-document.querySelectorAll('[data-source]').forEach(button => {
-  const input = byId(button.dataset.source);
-  button.onclick = () => input.click();
+$('add').onclick = () => menu($('sources').hidden);
+$('sources').onkeydown = event => {
+  if (event.key === 'Escape') {
+    menu(false);
+    $('add').focus();
+  }
+};
+for (const button of document.querySelectorAll('[data-source]')) {
+  const input = $(button.dataset.source);
+  button.onclick = () => {
+    menu(false);
+    $('add').focus();
+    input.click();
+  };
   input.onchange = () => {
     if (!input.files.length) return;
-    loadPhoto(URL.createObjectURL(input.files[0]), 'Photo sélectionnée', true);
+    const url = URL.createObjectURL(input.files[0]);
     input.value = '';
+    load(url, true, true);
   };
-});
-byId('demo').onclick = () => {
+}
+function drawBook() {
+  const query = $('search').value.trim().toLocaleLowerCase('fr');
+  $('filters').hidden = !!query;
+  $('search-hint').textContent = query ? 'Recherche dans toutes les recettes' : 'Par recette ou ingrédient';
+  $('favorites').textContent = 'Favoris · ' + entries.filter(entry => entry.favorite).length;
+  $('cards').replaceChildren();
+  const shown = entries.filter(entry => query
+    ? [entry.title, ...entry.ingredients.map(([name]) => name)].join(' ').toLocaleLowerCase('fr').includes(query)
+    : filter === 'all' || entry[filter === 'favorites' ? 'favorite' : filter]);
+  for (const entry of shown) {
+    const tile = document.createElement('button');
+    tile.className = 'tile';
+    tile.onclick = () => renderRecipe(entry, false);
+    const thumb = document.createElement(entry.photo ? 'img' : 'span');
+    if (entry.photo) {
+      thumb.src = entry.photo;
+      thumb.alt = '';
+    } else {
+      thumb.className = 'thumb';
+      thumb.textContent = entry.icon;
+      thumb.setAttribute('aria-hidden','true');
+    }
+    const title = document.createElement('h3');
+    title.textContent = entry.title;
+    const meta = document.createElement('p');
+    meta.className = 'meta';
+    meta.textContent = entry.duration + ' · ' + entry.parts + ' parts';
+    const ingredients = document.createElement('p');
+    ingredients.className = 'meta';
+    ingredients.textContent = entry.ingredients.map(([name]) => name).join(', ');
+    tile.append(thumb,title,meta,ingredients);
+    if (entry.favorite) {
+      const heart = document.createElement('span');
+      heart.className = 'heart';
+      heart.textContent = '♥';
+      heart.setAttribute('aria-hidden','true');
+      tile.append(heart);
+    }
+    $('cards').append(tile);
+  }
+  $('empty').hidden = !!shown.length;
+}
+function chooseFilter(value) {
+  filter = value;
+  for (const chip of document.querySelectorAll('[data-filter]')) chip.setAttribute('aria-pressed', chip.dataset.filter === filter);
+  drawBook();
+}
+for (const chip of document.querySelectorAll('[data-filter]')) chip.onclick = () => chooseFilter(chip.dataset.filter);
+$('search').oninput = drawBook;
+function returnToBook() {
+  draft = undefined;
+  image.removeAttribute('src');
+  $('photo').removeAttribute('src');
+  $('crop-preview').getContext('2d').clearRect(0,0,$('crop-preview').width,$('crop-preview').height);
+  show('book');
+  $('add').focus();
+}
+function load(url, found, release = false) {
+  if (screen !== 'book') {
+    if (release) URL.revokeObjectURL(url);
+    return;
+  }
+  menu(false);
+  $('saved').textContent = '';
+  show('loading');
+  const delay = new Promise(resolve => setTimeout(resolve, 750));
+  const decoded = new Promise(resolve => {
+    image.onload = () => resolve(true);
+    image.onerror = () => resolve(false);
+    image.src = url;
+  });
+  Promise.all([delay, decoded]).then(([,ok]) => {
+    if (release) URL.revokeObjectURL(url);
+    if (!found || !ok) {
+      $('failure').showModal();
+      return;
+    }
+    cropSettings = [1,50,50];
+    const original = document.createElement('canvas');
+    const scale = Math.min(1,1280 / Math.max(image.naturalWidth,image.naturalHeight));
+    original.width = Math.max(1,Math.round(image.naturalWidth * scale));
+    original.height = Math.max(1,Math.round(image.naturalHeight * scale));
+    original.getContext('2d').drawImage(image,0,0,original.width,original.height);
+    draft = {...demoRecipe, photo:original.toDataURL('image/jpeg')};
+    renderRecipe(draft, true);
+  });
+}
+function closeFailure(event) {
+  event.preventDefault();
+  $('failure').close();
+  returnToBook();
+}
+$('failure').querySelector('form').onsubmit = closeFailure;
+$('failure').oncancel = closeFailure;
+function samplePhoto(found) {
   const page = document.createElement('canvas');
   page.width = 800;
-  page.height = 1000;
+  page.height = 850;
   const ctx = page.getContext('2d');
   ctx.fillStyle = '#fff9e9';
-  ctx.fillRect(0, 0, 800, 1000);
-  ctx.fillStyle = '#b28153';
-  ctx.fillRect(60, 170, 680, 420);
-  ctx.fillStyle = '#fff1cb';
-  ctx.beginPath();
-  ctx.ellipse(400, 380, 260, 168, 0, 0, Math.PI * 2);
-  ctx.fill();
-  for (let i = 0; i < 21; i++) {
-    ctx.fillStyle = i % 2 ? '#82924b' : '#c0a556';
+  ctx.fillRect(0,0,800,850);
+  ctx.fillStyle = '#422e21';
+  ctx.font = 'bold 53px Georgia';
+  ctx.fillText(found ? 'Gratin de courgettes' : 'Liste de courses',55,100);
+  if (found) {
+    ctx.fillStyle = '#b28759';
+    ctx.fillRect(55,150,690,440);
+    ctx.fillStyle = '#fff1cb';
     ctx.beginPath();
-    ctx.ellipse(220 + i % 7 * 60, 305 + Math.floor(i / 7) * 70, 37, 27, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(400,370,270,173,0,0,Math.PI*2);
     ctx.fill();
-  }
-  ctx.fillStyle = '#2a1f17';
-  ctx.font = 'bold 58px Georgia';
-  ctx.fillText('Gratin de courgettes', 65, 110);
-  ctx.font = '32px Georgia';
-  ['Pour 4 personnes', '1 kg de courgettes · 200 g de chèvre frais',
-    'Coupez les courgettes et faites-les revenir.',
-    'Ajoutez le chèvre et faites gratiner au four.'].forEach((line, i) => ctx.fillText(line, 65, 675 + i * 65));
-  loadPhoto(page.toDataURL(), 'Page de démonstration');
-};
-const preview = byId('crop-preview');
-function redrawCrop() {
-  const zoom = Number(byId('zoom').value);
-  const width = original.naturalWidth;
-  const height = original.naturalHeight;
-  const cropWidth = Math.min(width, height * 4 / 3) / zoom;
-  const cropHeight = cropWidth * 3 / 4;
-  const x = (width - cropWidth) * byId('crop-x').value / 100;
-  const y = (height - cropHeight) * byId('crop-y').value / 100;
-  preview.width = 960;
-  preview.height = 720;
-  preview.getContext('2d').drawImage(original, x, y, cropWidth, cropHeight, 0, 0, 960, 720);
-}
-for (const id of ['zoom', 'crop-x', 'crop-y']) byId(id).oninput = redrawCrop;
-byId('keep').onclick = () => {
-  retained = preview.toDataURL('image/jpeg');
-  show('zones');
-};
-byId('omit').onclick = () => {
-  retained = '';
-  show('zones');
-};
-const format = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 });
-const allowedUnits = ['g', 'kg', 'ml', 'cl', 'l', 'pièce'];
-function updateQuantities() {
-  const reference = Number(byId('reference').value);
-  const servings = Number(byId('servings').value);
-  for (const item of byId('items').children) {
-    const [quantity, unit] = item.querySelectorAll('input[type=number], select');
-    const total = item.querySelector('output');
-    const perPortion = Math.round(Number(quantity.value) / reference * 1000) / 1000;
-    quantity.setCustomValidity(reference > 0 && quantity.value && perPortion <= 0
-      ? 'Utilisez une unité plus petite pour conserver une quantité positive.' : '');
-    total.textContent = reference > 0 && servings > 0 && perPortion > 0
-      ? 'Pour les parts choisies · ' + format.format(perPortion * servings) + ' ' + unit.value : '';
-  }
-}
-function addIngredient(quantity = '', unit = '', name = '', source = '') {
-  const block = document.createElement('div');
-  block.className = 'card stack';
-  const label = document.createElement('label');
-  label.textContent = 'Nom';
-  const nameInput = document.createElement('input');
-  nameInput.value = name;
-  label.append(nameInput);
-  const row = document.createElement('div');
-  row.className = 'row';
-  let quantityInput;
-  for (const [title, value] of [['Quantité', quantity], ['Unité', unit]]) {
-    const field = document.createElement('label');
-    field.textContent = title;
-    const input = document.createElement(title === 'Quantité' ? 'input' : 'select');
-    if (title === 'Quantité') {
-      input.type = 'number';
-      input.min = '0.001';
-      input.step = '0.001';
-      input.required = true;
-      quantityInput = input;
-    } else {
-      for (const option of allowedUnits) input.add(new Option(option, option));
+    for (let i=0;i<21;i++) {
+      ctx.fillStyle = i % 2 ? '#82924b' : '#c0a556';
+      ctx.beginPath();
+      ctx.ellipse(220+i%7*60,300+Math.floor(i/7)*70,37,27,-.5,0,Math.PI*2);
+      ctx.fill();
     }
-    input.value = value || (title === 'Unité' ? 'pièce' : '');
-    field.append(input);
-    row.append(field);
   }
-  nameInput.required = true;
-  block.append(label, row, document.createElement('output'));
-  if (source) {
-    const note = document.createElement('small');
-    note.textContent = source;
-    note.id = 'quantity-source';
-    quantityInput.setAttribute('aria-describedby', note.id);
-    block.append(note);
-  }
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.textContent = 'Retirer cet ingrédient';
-  remove.onclick = () => {
-    if (byId('items').children.length === 1) return;
-    block.remove();
-    byId('add').focus();
-  };
-  block.append(remove);
-  byId('items').append(block);
-  return nameInput;
+  ctx.fillStyle = '#422e21';
+  ctx.font = '29px Georgia';
+  const lines = found ? ['Pour 4 personnes','1 kg de courgettes · 200 g de chèvre frais','Coupez les courgettes et faites-les revenir.'] : ['Poires','Savon','Pain'];
+  lines.forEach((text,i) => ctx.fillText(text,55,found ? 650+i*58 : 200+i*58));
+  return page.toDataURL();
 }
-let draftSource = '';
-function clearDraft() {
-  byId('recipe').reset();
-  byId('items').replaceChildren();
+$('demo-success').onclick = () => load(samplePhoto(true),true);
+$('demo-failure').onclick = () => load(samplePhoto(false),false);
+function listItem(text) {
+  const row = document.createElement('li');
+  row.textContent = text;
+  return row;
 }
-byId('recipe').oninput = updateQuantities;
-byId('add').onclick = () => addIngredient().focus();
-byId('read').onclick = () => {
-  const selection = ['z1', 'z2', 'z3'].map(id => byId(id).checked).join(',');
-  if (draftSource !== selection) {
-    clearDraft();
-    byId('title').value = 'Gratin de courgettes';
-    byId('reference').value = 4;
-    byId('servings').value = 4;
-    if (byId('z1').checked) addIngredient('1000', 'g', 'courgettes');
-    if (byId('z2').checked) addIngredient('', 'g', 'chèvre frais', 'Quantité à vérifier · ligne lue « 2OO g de chèvre frais »');
-    if (!byId('items').children.length) addIngredient();
-    if (byId('z3').checked) byId('steps').value = 'Coupez les courgettes en rondelles et faites-les revenir.\n\nAjoutez le chèvre et faites gratiner au four.';
-    draftSource = selection;
-  }
-  byId('cover').hidden = !retained;
-  if (retained) byId('cover-image').src = retained;
-  updateQuantities();
-  show('review');
+function renderRecipe(entry, importing) {
+  $('recipe-title').textContent = entry.title;
+  $('photo-button').hidden = !importing;
+  $('saved-photo').hidden = importing || !entry.photo;
+  const preview = importing ? $('photo') : $('saved-photo');
+  if (entry.photo) preview.src = entry.photo;
+  else preview.removeAttribute('src');
+  $('decision').hidden = !importing;
+  $('close-recipe').hidden = importing;
+  $('meta-list').replaceChildren(listItem(entry.parts + ' parts'),listItem(entry.duration));
+  $('ingredients').replaceChildren(...entry.ingredients.map(([name,quantity]) => {
+    const row = listItem('');
+    const label = document.createElement('label');
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    const value = document.createElement('span');
+    value.className = 'qty';
+    value.textContent = quantity;
+    label.append(check,name,value);
+    row.append(label);
+    return row;
+  }));
+  $('steps').replaceChildren(...entry.steps.map((step,i) => listItem((i + 1) + '. ' + step)));
+  show('recipe');
+}
+$('photo-button').onclick = () => {
+  ['zoom','crop-x','crop-y'].forEach((id,i) => { $(id).value = cropSettings[i]; });
+  $('crop').returnValue = '';
+  $('crop').showModal();
+  drawCrop();
 };
-byId('recipe').onsubmit = event => {
+function drawCrop() {
+  const canvas = $('crop-preview');
+  canvas.width = 960;
+  canvas.height = 720;
+  const width = Math.min(image.naturalWidth,image.naturalHeight * 4 / 3) / Number($('zoom').value);
+  const height = width * .75;
+  const x = (image.naturalWidth - width) * Number($('crop-x').value) / 100;
+  const y = (image.naturalHeight - height) * Number($('crop-y').value) / 100;
+  canvas.getContext('2d').drawImage(image,x,y,width,height,0,0,canvas.width,canvas.height);
+}
+for (const id of ['zoom','crop-x','crop-y']) $(id).oninput = drawCrop;
+$('crop').querySelector('form').onsubmit = event => {
   event.preventDefault();
-  const dish = document.createElement('article');
-  dish.className = 'card';
-  if (retained) {
-    const illustration = document.createElement('img');
-    illustration.className = 'picture';
-    illustration.alt = 'Photo recadrée de la recette';
-    illustration.src = retained;
-    dish.append(illustration);
+  $('crop').close();
+  if (event.submitter.value === 'apply') {
+    cropSettings = ['zoom','crop-x','crop-y'].map(id => Number($(id).value));
+    draft.photo = $('crop-preview').toDataURL('image/jpeg');
+    $('photo').src = draft.photo;
   }
-  const caption = document.createElement('p');
-  caption.textContent = byId('title').value + ' · ' + format.format(Number(byId('servings').value)) + ' parts';
-  dish.append(caption);
-  byId('saved').prepend(dish);
-  clearDraft();
-  draftSource = '';
-  retained = '';
-  byId('cover-image').removeAttribute('src');
-  if (original.src.startsWith('blob:')) URL.revokeObjectURL(original.src);
-  original.removeAttribute('src');
-  preview.getContext('2d').clearRect(0, 0, preview.width, preview.height);
-  show('start');
+  $('photo-button').focus();
 };
+$('close-recipe').onclick = returnToBook;
+$('refuse').onclick = returnToBook;
+$('validate').onclick = () => {
+  entries.unshift({...draft,favorite:true});
+  $('search').value = '';
+  chooseFilter('favorites');
+  returnToBook();
+  $('saved').textContent = 'Recette enregistrée dans vos favoris.';
+};
+drawBook();
 </script>
 </html>
