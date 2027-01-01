@@ -37,10 +37,10 @@ input[type=range]{width:100%;padding:0}
 <main>
 <header><button id="back" type="button" hidden>Retour</button></header>
 <section id="start" data-screen>
-<h1 tabindex="-1">Calendrier</h1>
-<p>Maison · 28 décembre – 3 janvier</p>
+<h1 tabindex="-1">Carnet de recettes</h1>
+<p>Favoris · visibles uniquement par vous</p>
 <section class="card">
-<h2>Samedi 2 janvier</h2>
+<h2>Vos recettes</h2>
 <p>Soupe de potimarron · 4 parts</p>
 <div id="saved" class="stack" aria-live="polite"></div>
 <p><button class="primary" data-go="choose">Importer une recette</button></p>
@@ -48,7 +48,7 @@ input[type=range]{width:100%;padding:0}
 </section>
 <section id="choose" data-screen hidden>
 <h1 tabindex="-1">Importer une recette</h1>
-<p class="hint">Maison · samedi 2 janvier</p>
+<p class="hint">Carnet privé</p>
 <div class="stack">
 <button class="primary" data-source="camera">Appareil photo</button>
 <button data-source="library">Bibliothèque</button>
@@ -96,7 +96,7 @@ input[type=range]{width:100%;padding:0}
 </section>
 <section id="review" data-screen hidden>
 <h1 tabindex="-1">Relire la recette</h1>
-<p>Maison · samedi 2 janvier</p>
+<p>Carnet privé</p>
 <figure id="cover" class="card" hidden>
 <img class="picture" id="cover-image" alt="Illustration recadrée de la recette">
 <figcaption>Photo recadrée · aperçu local</figcaption>
@@ -105,7 +105,7 @@ input[type=range]{width:100%;padding:0}
 <fieldset><legend>Recette</legend>
 <label>Titre<input id="title" required></label>
 <label>Parts de la recette d’origine<input id="reference" type="number" min="0.001" step="0.001" required></label>
-<label>Parts pour ce repas<input id="servings" type="number" min="0.001" max="1000" step="0.001" required></label>
+<label>Parts à enregistrer<input id="servings" type="number" min="0.001" max="1000" step="0.001" required></label>
 </fieldset>
 <fieldset id="ingredients"><legend>Ingrédients</legend>
 <small>Renseignez les quantités de la recette d’origine.</small>
@@ -115,8 +115,8 @@ input[type=range]{width:100%;padding:0}
 <fieldset><legend>Préparation</legend>
 <label>Étapes, une par paragraphe<textarea id="steps" rows="5" required></textarea></label>
 </fieldset>
-<p class="hint">La recette sera ajoutée au jour indiqué. La synchronisation de la photo reste à définir.</p>
-<button class="primary">Ajouter au calendrier</button>
+<p class="hint">La recette sera enregistrée dans vos favoris privés. La synchronisation de la photo reste à définir.</p>
+<button class="primary">Enregistrer dans le carnet</button>
 </form>
 </section>
 </main>
@@ -225,7 +225,7 @@ function updateQuantities() {
     quantity.setCustomValidity(reference > 0 && quantity.value && perPortion <= 0
       ? 'Utilisez une unité plus petite pour conserver une quantité positive.' : '');
     total.textContent = reference > 0 && servings > 0 && perPortion > 0
-      ? 'Pour ce repas · ' + format.format(perPortion * servings) + ' ' + unit.value : '';
+      ? 'Pour les parts choisies · ' + format.format(perPortion * servings) + ' ' + unit.value : '';
   }
 }
 function addIngredient(quantity = '', unit = '', name = '', source = '') {
@@ -304,9 +304,19 @@ byId('read').onclick = () => {
 };
 byId('recipe').onsubmit = event => {
   event.preventDefault();
-  const dish = document.createElement('p');
-  dish.textContent = byId('title').value + ' · ' + format.format(Number(byId('servings').value)) + ' parts';
-  byId('saved').append(dish);
+  const dish = document.createElement('article');
+  dish.className = 'card';
+  if (retained) {
+    const illustration = document.createElement('img');
+    illustration.className = 'picture';
+    illustration.alt = 'Photo recadrée de la recette';
+    illustration.src = retained;
+    dish.append(illustration);
+  }
+  const caption = document.createElement('p');
+  caption.textContent = byId('title').value + ' · ' + format.format(Number(byId('servings').value)) + ' parts';
+  dish.append(caption);
+  byId('saved').prepend(dish);
   clearDraft();
   draftSource = '';
   retained = '';

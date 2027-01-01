@@ -4,7 +4,7 @@
 
 ## Décision proposée
 
-Poursuivre la lecture assistée pour les **recettes imprimées, nettes et bien cadrées**. Commencer par une photo d'une page, proposer les zones « Ingrédients » et « Préparation », puis ouvrir un brouillon modifiable depuis le calendrier. Aucun agent conversationnel n’est requis. La lecture locale est la piste mesurée dans cette étude. Une recette sur deux pages peut être photographiée page par page dans un second temps. Exclure le manuscrit du premier périmètre et renvoyer les photos difficiles vers une nouvelle prise ou la saisie manuelle. Le gain de temps reste à établir avant de lancer le développement applicatif.
+Poursuivre la lecture assistée pour les **recettes imprimées, nettes et bien cadrées**. Commencer par une photo d'une page, proposer les zones « Ingrédients » et « Préparation », puis ouvrir un brouillon modifiable depuis le carnet privé. Aucun agent conversationnel n’est requis. La lecture locale est la piste mesurée dans cette étude. Une recette sur deux pages peut être photographiée page par page dans un second temps. Exclure le manuscrit du premier périmètre et renvoyer les photos difficiles vers une nouvelle prise ou la saisie manuelle. Le gain de temps reste à établir avant de lancer le développement applicatif.
 
 ## Corpus et méthode
 
@@ -55,29 +55,26 @@ Sur les pages fabriquées bien cadrées, en moyenne par recette, **8,4 lignes** 
 
 **Règles communes avec #420.** Les adaptateurs OCR donnent des lignes avec page, coordonnées, texte et confiance quand elle existe. L'import web structuré arrive avec ses sections déjà délimitées. Mutualiser la spécification et les vecteurs dans `shared/test-vectors/` pour la segmentation du texte et la conversion quantité/unité/nom. Réutiliser les normalisations métier existantes des deux clients. Priorité aux unités longues (« c. à soupe »), fractions, groupes et quantités décimales françaises. Gérer les colonnes quantité/nom par appariement vertical uniquement si les alignements sont nets. Conserver la ligne originale si une quantité reste ambiguë. Unité ou parts inconnues restent à compléter. Conserver les quantités et les parts de référence dans le brouillon. À la validation, convertir les quantités au format par personne en suivant le contrat ci-dessous. Regrouper les lignes continuées dans une étape numérotée, préserver les paragraphes en prose et permettre fusion, scission et déplacement. Les seuils de confiance servent à proposer une relecture. Le score OCR seul ne valide pas un chiffre.
 
-## Parcours du calendrier
+## Parcours du carnet privé
 
-1. Dans la semaine du calendrier actif, sous le jour visé, proposer « Importer une recette » aux personnes qui peuvent y écrire (propriétaire ou éditeur). La semaine montre déjà les entrées groupées par date. Le modèle stocke une date et une position dans la journée. L’ajout proposé se place après les plats existants du jour, sans inventer de créneau déjeuner ou dîner. Le brouillon rappelle le calendrier et la date avant validation. [Vue du calendrier](../../ios/Parcourses/Features/Menus/MenusView.swift) · [Modèle](../../ios/Parcourses/Features/Menus/MenusModel.swift)
+1. Dans le carnet de recettes, proposer « Importer une recette » depuis la vue « Favoris ». Ce filtre est déjà sélectionné par défaut et rassemble les recettes privées du compte. Prévoir le bouton même lorsque la liste est vide. [Carnet de recettes](../../ios/Parcourses/Features/Menus/RecipeBook.swift)
 2. Choisir « Appareil photo » ou « Bibliothèque ». Montrer la photo et proposer de la reprendre ou d’en choisir une autre. Le redressement pour la lecture et les zones d’ingrédients et de préparation servent à extraire le texte.
 3. Recadrer la **photo qui illustrera la recette** et afficher son aperçu. Cette sélection est indépendante des zones de lecture. Proposer « Continuer sans photo » si le cadre ne contient aucune illustration utile, ou si l’utilisateur souhaite garder sa photo sur son appareil.
-4. Relire le brouillon commun avec #387 et #420. L’utilisateur confirme le titre, les quantités de la source, les étapes, les parts de référence et les parts du repas. Afficher l’aperçu recadré et le total d’ingrédients calculé pour les parts du repas. Une donnée incertaine reste signalée par un texte et une référence à la ligne lue.
-5. « Ajouter au calendrier » crée une entrée au jour indiqué, puis revient à ce jour. Si le calendrier est partagé, indiquer qui peut voir le résultat avant validation. Si la synchronisation échoue, garder le brouillon local et permettre le réessai sans dupliquer l’entrée.
+4. Relire le brouillon commun avec #387 et #420. L’utilisateur confirme le titre, les quantités de la source, les étapes, les parts de référence et les parts à enregistrer. Afficher l’aperçu recadré et les quantités correspondant aux parts choisies. Une donnée incertaine reste signalée par un texte et une référence à la ligne lue.
+5. « Enregistrer dans le carnet » ajoute la recette privée, puis revient aux favoris avec la nouvelle recette visible. Si la synchronisation échoue, garder le brouillon local et permettre le réessai sans dupliquer l’enregistrement.
 
-La maquette reprend les couleurs Kitchen et la présentation des jours et des plats. Elle permet d’essayer un cadrage sur une image de démonstration ou sur une image locale, puis affiche des données de recette d’exemple. Dans les clients, prévoir le texte agrandi, des cibles 44 pt iOS et 48 dp Android, des commandes de recadrage utilisables au clavier ou au lecteur d’écran et une alternative textuelle à la sélection visuelle des zones.
+La maquette reprend les couleurs Kitchen et la présentation du carnet et de ses favoris. Elle permet d’essayer un cadrage sur une image de démonstration ou sur une image locale, puis affiche des données de recette d’exemple. Dans les clients, prévoir le texte agrandi, des cibles 44 pt iOS et 48 dp Android, des commandes de recadrage utilisables au clavier ou au lecteur d’écran et une alternative textuelle à la sélection visuelle des zones.
 
 ## Contrat JSON existant
 
-Le contrat [Recette v2](../../shared/contracts/menu-recipe-v2.schema.json) exige une recette Schema.org pour **une portion**, avec au moins un ingrédient quantifié et une étape. Les unités acceptées sont `GRM`, `KGM`, `MLT`, `CLT`, `LTR` et `C62`. Le nombre de parts choisi pour le repas va dans `servings` sur l’**entrée du calendrier** (0 < valeur ≤ 1 000, au plus trois décimales), à côté de la recette. Le nombre de parts de référence est une donnée du brouillon, pas une clé supplémentaire de Recette v2. [Contrat de création d’une entrée](../../supabase/functions/menus-mcp/protocol.ts)
+Le contrat [Recette v2](../../shared/contracts/menu-recipe-v2.schema.json) exige une recette Schema.org pour **une portion**, avec au moins un ingrédient quantifié et une étape. Les unités acceptées sont `GRM`, `KGM`, `MLT`, `CLT`, `LTR` et `C62`. Le modèle [MenuFavorite](../../ios/Parcourses/Features/Menus/MenusModel.swift) conserve `servings` à côté de la recette. Les parts de référence sont une donnée du brouillon.
 
-Exemple : la page indique **4 parts**, 1 000 g de courgettes et 200 g de chèvre. Le repas est prévu pour **6 parts**. Le brouillon garde 1 000 g et 200 g pour 4 parts. Le JSON enregistre 250 g et 50 g par portion. Le calendrier affiche 1 500 g et 300 g pour 6 parts. Modifier les parts du repas change `servings` et les totaux affichés, sans refaire la division. Si les parts de la source manquent ou sont barrées, demander à l’utilisateur à combien correspondent les quantités saisies avant de normaliser. Un nombre de parts choisi pour le repas ne renseigne pas ce dénominateur. Convertir les unités reconnues avant division et respecter la précision du contrat (0,001). Si une unité ou quantité reste ambiguë, demander une correction ou le retrait explicite de la ligne. Le schéma n’accepte ni quantité nulle, ni zéro en substitution.
+Exemple : la page indique **4 parts**, 1 000 g de courgettes et 200 g de chèvre. L’utilisateur décide d’enregistrer **6 parts**. Le brouillon garde 1 000 g et 200 g pour 4 parts. Le JSON enregistre 250 g et 50 g par portion. Le carnet affiche 1 500 g et 300 g pour 6 parts. Modifier les parts choisies change `servings` et les totaux affichés, sans refaire la division. Si les parts de la source manquent ou sont barrées, demander à l’utilisateur à combien correspondent les quantités avant de normaliser. Convertir les unités reconnues avant division et respecter la précision du contrat (0,001). Si une unité ou quantité reste ambiguë, demander une correction ou le retrait explicite de la ligne. Le schéma n’accepte ni quantité nulle, ni zéro en substitution.
 
-Exemple de données pour créer l’entrée. Les identifiants sont illustratifs. En l’absence de `position`, la création ajoute le plat en fin de journée. Le même `request_id` accompagne les réessais d’un même ajout.
+Le JSON ci-dessous montre les champs métier du favori, `servings` et `recipe`. L’action actuelle `favorite_add` copie une entrée de calendrier existante à partir de son identifiant et de sa révision. L’implémentation future devra prévoir une création directe dans les favoris du compte, avec validation, limite existante et gestion des réessais. L’exemple décrit les données à conserver, sans définir un nouvel appel API. [Écriture actuelle des favoris](../../supabase/migrations/20261227200001_snapshot_agents.sql)
 
 ```json
 {
-  "calendar_id": "a1ae9278-8ed3-49bc-b7a7-95b517aa1122",
-  "request_id": "c51f3d9d-44d0-4837-9128-acd40cfe62c8",
-  "date": "2027-01-02",
   "servings": 6,
   "recipe": {
     "@context": "https://schema.org",
@@ -107,7 +104,7 @@ L’identifiant image doit être celui confirmé par la chaîne d’import image
 
 ## Confidentialité et droits
 
-Le passage « sans agent » autorise un parcours dans l’application sans intermédiaire conversationnel. La prise de vue, la lecture locale, le recadrage et la relecture peuvent s’effectuer avant tout transfert. La synchronisation du texte final suit celle de l’entrée de calendrier. L’envoi de l’image recadrée à Parcourses et sa visibilité sur un calendrier partagé restent à valider. Recommandation : proposer une action explicite qui indique que seul le recadrage sera synchronisé et qui peut le voir. Préserver un parcours sans image synchronisée. La copie de travail et les métadonnées sont supprimées à l’annulation ou après validation selon le choix de conservation. L’original dans la bibliothèque reste à sa place.
+Le passage « sans agent » autorise un parcours dans l’application sans intermédiaire conversationnel. La prise de vue, la lecture locale, le recadrage et la relecture peuvent s’effectuer avant tout transfert. Le texte validé est destiné aux favoris privés du compte. L’envoi de l’image recadrée à Parcourses reste à valider. Recommandation : proposer une action explicite qui indique que seul le recadrage sera synchronisé et que la photo sera visible dans le carnet privé. Préserver un parcours sans image synchronisée. La copie de travail de la page entière et ses métadonnées sont supprimées à l’annulation ou après validation. L’original dans la bibliothèque reste à sa place.
 
 La lecture ML Kit reste une piste locale. Google indique que ses entrées et sorties restent sur l’appareil, avec une collecte de données techniques par le SDK Android. La clarification ne vaut accord ni pour cette télémétrie ni pour un transfert de photos à un service de lecture externe. [Conditions ML Kit](https://developers.google.com/ml-kit/terms) · [Déclaration Play](https://developers.google.com/ml-kit/android-data-disclosure)
 
@@ -115,6 +112,5 @@ La copie privée vise une source licite et l’usage privé du copiste. Si l’u
 
 ## Choix restant
 
-- **Destination**. Le jour depuis lequel l’import a été ouvert, dans le calendrier actif, est proposé et affiché. Permettre de changer la date dans le brouillon reste un choix d’ergonomie. La maquette revient au jour d’origine après ajout.
-- **Photo recadrée**. Décider si et comment proposer sa synchronisation avec le calendrier, notamment partagé. Recommandation : aperçu local systématique et choix explicite avant tout transfert.
+- **Photo recadrée**. Décider si et comment proposer sa synchronisation dans le carnet privé. Recommandation : aperçu local systématique et choix explicite avant tout transfert.
 - **Android**. Valider séparément la télémétrie du SDK ou sélectionner un autre moteur selon la décision. Les mesures de la présente étude ne départagent pas les moteurs sur Android.
