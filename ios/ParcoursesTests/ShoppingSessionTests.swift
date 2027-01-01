@@ -2041,6 +2041,111 @@ extension Harness {
     #expect(calls.contains(.end("b", immediate: true)))
   }
 
+  /// #412 : courses oubliées, app jamais rouverte. L'activité part à 45 min, pas avant ; la visite, la liste et les
+  /// coches ne changent pas.
+  @Test func aForgottenVisitLosesItsActivityButNothingElse() async throws {
+    let harness = try Harness()
+    let milk = try harness.add("lait")
+    let lastCheck = t0.addingTimeInterval(60)
+    let visit = try harness.visitElsewhere(checkedAt: lastCheck)
+    let backend = FakeBackend([ActivityInfo(id: "a", visitId: visit, isActive: true)])
+    let controller = ActivityKitShoppingActivity(backend: backend, dismissals: MemoryDismissals())
+    let environment = try AppEnvironment(container: harness.container, shoppingActivity: controller)
+
+    environment.endIdleActivities(now: lastCheck.addingTimeInterval(ShoppingSession.expiry - 1))
+    await controller.waitUntilIdle()
+    #expect(await backend.calls.isEmpty)
+
+    environment.endIdleActivities(now: lastCheck.addingTimeInterval(ShoppingSession.expiry))
+    await controller.waitUntilIdle()
+    #expect(await backend.calls == [.end("a", immediate: true)])
+    #expect(try harness.visits.openVisit()?.id == visit)
+    #expect(try harness.visits.checks(visitId: visit).count == 1)
+    #expect(try harness.item(milk).checkedAt == nil)
+  }
+
+  /// #412 : retour dans l'app sans aucune visite : l'activité orpheline part, sans attendre une relance.
+  @Test func anOrphanActivityEndsWithoutARelaunch() async throws {
+    let harness = try Harness()
+    let backend = FakeBackend([ActivityInfo(id: "a", visitId: nil, isActive: true)])
+    let controller = ActivityKitShoppingActivity(backend: backend, dismissals: MemoryDismissals())
+    let environment = try AppEnvironment(container: harness.container, shoppingActivity: controller)
+    environment.endIdleActivities()
+    await controller.waitUntilIdle()
+    #expect(await backend.calls == [.end("a", immediate: true)])
+  }
+
+  /// #412 : courses sans magasin, donc sans visite. L'activité en cours reste ; oubliée, elle part, et la coche suivante
+  /// en démarre une neuve.
+  @Test func shoppingWithoutAStoreGetsItsActivityBackAtTheNextCheck() async throws {
+    let harness = try Harness()
+    try harness.add("lait")
+    try harness.add("pain")
+    let backend = FakeBackend()
+    let controller = ActivityKitShoppingActivity(backend: backend, dismissals: MemoryDismissals())
+    let environment = try AppEnvironment(container: harness.container, shoppingActivity: controller)
+    let session = await environment.startShopping(listId: harness.listId, storeId: nil)
+    environment.endIdleActivities()
+    await controller.waitUntilIdle()
+    #expect(await backend.calls == [.request(nil)])
+
+    environment.endIdleActivities(now: .now.addingTimeInterval(ShoppingSession.expiry + 1))
+    await controller.waitUntilIdle()
+    #expect(await backend.calls == [.request(nil), .end("new", immediate: true)])
+
+    session.toggle(try #require(session.toBuy.first))
+    await controller.waitUntilIdle()
+    #expect(await backend.calls == [.request(nil), .end("new", immediate: true), .request(nil)])
+    #expect(session.summary == nil && !session.expired)
+  }
+
+  /// #412 : après le retrait, un changement sans coche récente ne relance rien.
+  @Test func aRemovedActivityOnlyComesBackWithACheck() async throws {
+    let harness = try Harness()
+    try harness.add("lait")
+    try harness.add("pain")
+    let activity = RecordingActivity()
+    let session = harness.session(withStore: false, activity: activity)
+    await session.start()
+    #expect(activity.calls.count == 1)
+
+    session.activityWasRemoved()
+    harness.date = t0.addingTimeInterval(ShoppingSession.expiry)
+    session.markNotFound(try #require(session.toBuy.first))
+    #expect(activity.calls.count == 1)
+
+    session.toggle(try #require(session.toBuy.first))
+    guard activity.calls.count == 2, case .start = activity.calls.last else {
+      Issue.record("la coche devait démarrer une activité neuve")
+      return
+    }
+  }
+
+  /// #412 : écartée par la personne, l'activité ne revient pas parce que l'app a fait le ménage, que l'app ait déjà
+  /// constaté son absence à une coche ou pas encore.
+  @Test func theCleanupDoesNotBringBackADismissedActivity() async throws {
+    for checksBeforeCleanup in [true, false] {
+      let harness = try Harness()
+      for label in ["lait", "pain", "riz"] { try harness.add(label) }
+      let backend = FakeBackend()
+      let controller = ActivityKitShoppingActivity(backend: backend, dismissals: MemoryDismissals())
+      let environment = try AppEnvironment(container: harness.container, shoppingActivity: controller)
+      let session = await environment.startShopping(listId: harness.listId, storeId: nil)
+      await controller.waitUntilIdle()
+      await backend.dismissByUser("new")
+      if checksBeforeCleanup {
+        session.toggle(try #require(session.toBuy.first { !$0.isChecked }))
+        await controller.waitUntilIdle()
+      }
+      environment.endIdleActivities(now: .now.addingTimeInterval(ShoppingSession.expiry + 1))
+      await controller.waitUntilIdle()
+
+      session.toggle(try #require(session.toBuy.first { !$0.isChecked }))
+      await controller.waitUntilIdle()
+      #expect(await backend.calls == [.request(nil), .update("new")])
+    }
+  }
+
   /// Contre-relecture de #101 (4) : juste après la migration V4→V5, la réparation des rôles passe à la construction de
   /// l'environnement, avant la reprise. Ma liste reste à moi et sa visite reprend ; celle d'un autre passe en lecture
   /// seule.

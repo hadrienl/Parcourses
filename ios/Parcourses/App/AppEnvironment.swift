@@ -27,7 +27,7 @@ final class AppEnvironment {
   /// Compte de l'appareil, tel que la synchro le connaît : « vous » et les marques d'auteur (#87).
   private let accountId: () -> UUID?
   /// Une seule instance pour toutes les sessions : ses appels ActivityKit restent ordonnés.
-  private let shoppingActivity: ActivityKitShoppingActivity
+  let shoppingActivity: ActivityKitShoppingActivity
   /// Mode courses en cours, le temps qu'il vive : « Cocher le suivant » le prévient.
   private weak var currentSession: ShoppingSession?
   private let echoes: RecentItemWrites
@@ -289,6 +289,24 @@ final class AppEnvironment {
   /// disparue pendant que l'app était fermée, crash) est retirée tout de suite.
   func endOrphanActivities(keeping visitId: UUID?) {
     shoppingActivity.endAll(except: visitId)
+  }
+
+  /// App au repos, au retour au premier plan ou réveillée en arrière-plan (#412) : l'activité sans courses en cours, ou
+  /// sans coche depuis 45 min, quitte l'îlot et l'écran verrouillé. L'affichage seulement : la visite, la liste et les
+  /// coches ne changent pas, la visite expirée se décide toujours à la réouverture.
+  func endIdleActivities(now: Date = .now) {
+    if let currentSession, currentSession.hasLiveActivity(at: now) { return }
+    let kept: UUID?
+    do {
+      kept = try visits.openVisit().flatMap { visit in
+        let last = try visits.lastActivity(visitId: visit.id) ?? visit.startedAt
+        return now.timeIntervalSince(last) < ShoppingSession.expiry ? visit.id : nil
+      }
+    } catch {
+      // Données illisibles (iPhone pas encore déverrouillé) : rien ne prouve que l'activité est de trop.
+      return
+    }
+    shoppingActivity.endAll(except: kept) { [weak self] in self?.currentSession?.activityWasRemoved() }
   }
 
   /// La liste existe et mon rôle permet les courses (Q5) : relu au moment de partir, le rôle a pu baisser pendant le

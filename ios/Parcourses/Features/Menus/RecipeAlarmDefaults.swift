@@ -61,4 +61,20 @@ nonisolated enum RecipeAlarmDefaults {
       RecipeProgressStore(accountId: account, defaults: defaults, notifications: notifications).rearmFuture()
     }
   }
+
+  /// Alarmes et décomptes du système qui ne suivent plus aucun minuteur gardé sur l'iPhone (#412) : retirés. Un minuteur
+  /// en cours ou qui sonne est encore dans les coches, son alarme reste.
+  @discardableResult static func removeOrphanAlarms(
+    defaults: UserDefaults = .standard, alarms: RecipeTimerAlarms = .shared
+  ) -> Task<Void, Never>? {
+    alarms.removeOrphans {
+      var known: Set<UUID> = []
+      for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("menus.progress.") {
+        // Coches illisibles : dans le doute, aucune alarme n'est retirée.
+        guard let ids = RecipeProgressStore.timerIds(forKey: key, in: defaults) else { return nil }
+        known.formUnion(ids)
+      }
+      return known
+    }
+  }
 }

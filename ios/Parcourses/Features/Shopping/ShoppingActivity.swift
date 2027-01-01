@@ -374,6 +374,14 @@ final class ActivityKitShoppingActivity: ShoppingActivityControlling {
   }
 
   func endAll(except visitId: UUID?) {
+    endAll(except: visitId) {
+      // Personne à prévenir.
+    }
+  }
+
+  /// `onFollowedEnd` : l'activité suivie vient d'être retirée par l'app. Pas appelé si la personne l'avait écartée : elle
+  /// ne doit pas revenir (#412).
+  func endAll(except visitId: UUID?, onFollowedEnd: @escaping () -> Void) {
     enqueue {
       // Une activité déjà terminée affiche « Courses terminées » jusqu'à son retrait prévu : on la laisse.
       for info in await self.backend.current() where info.isActive && (visitId == nil || info.visitId != visitId) {
@@ -383,6 +391,7 @@ final class ActivityKitShoppingActivity: ShoppingActivityControlling {
           self.activityId = nil
           self.attributes = nil
           self.lastState = nil
+          onFollowedEnd()
         }
       }
     }
