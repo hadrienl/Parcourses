@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -92,11 +93,16 @@ internal fun AgentNoticeCard(
 ) {
     val colors = Kitchen.colors
     val view = remember { BringIntoViewRequester() }
+    // Une seule fois par apparition : une rotation garde la place de la page. Oublié quand le bloc disparaît.
+    var shown by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(announced) {
-        if (!announced) return@LaunchedEffect
+        if (!announced || shown) return@LaunchedEffect
         // La place du bloc n'est mesurée qu'à l'image suivante.
         withFrameNanos {}
         view.bringIntoView()
+        // Plus haut que l'écran, il se lit par son début.
+        view.bringIntoView(Rect(0f, 0f, 1f, 1f))
+        shown = true
     }
     Column(
         Modifier
