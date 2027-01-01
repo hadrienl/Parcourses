@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recettes · Parcourses</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--canvas:#fbf3e6;--card:#fffdf8;--ink:#2a1f17;--muted:#6b5849;--line:#8f7b69;--divider:#eadfcf;--accent:#b93a12;--on:#fff;--search:#eee6db}
+@media(prefers-color-scheme:dark){:root{--canvas:#1b1512;--card:#271f1a;--ink:#f7ede2;--muted:#c9b7a6;--line:#9c8a7a;--divider:#3a2f28;--accent:#ff9468;--on:#3a1203;--search:#312821}}
+body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.45 system-ui,sans-serif}
+main,aside{width:min(100%,28rem);margin:auto;padding:1rem}
+h1,h2,h3{line-height:1.15;font-family:ui-rounded,system-ui,sans-serif;margin:0}
+h1{font-size:2rem;margin:.5rem 0 1rem}
+h2{font-size:1.12rem}
+h3{font-size:1rem}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:1.4rem;padding:.45rem .9rem;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+.search{display:flex;align-items:center;gap:.45rem;padding:.5rem .75rem;min-height:44px;background:var(--search);border-radius:.7rem;color:var(--muted)}
+.search input{min-width:0;width:100%;border:0;background:transparent;color:var(--ink)}
+#add{margin-top:.7rem}
+.source{display:grid;gap:.15rem;background:var(--card);border:1px solid var(--divider);border-radius:1rem;margin-top:.4rem;padding:.25rem}
+.source button{text-align:start;border:0;border-radius:.65rem}
+.meta,aside{font-size:.875rem;color:var(--muted)}
+.chips{display:grid;gap:6px;margin-bottom:.75rem}
+.chips div,.row{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{background:transparent;font-size:.875rem;font-weight:650}
+.chips [aria-pressed=true]{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+@media(max-width:290px){.grid{grid-template-columns:1fr}}
+.tile{position:relative;padding:.5rem;border:1px solid var(--divider);border-radius:1.1rem;background:var(--card);text-align:left;overflow-wrap:anywhere}
+.tile img,.thumb{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:.85rem;margin-bottom:.5rem}
+.thumb{background:var(--search);display:grid;place-items:center;font-size:2rem}
+.heart{position:absolute;right:.75rem;top:.75rem;background:var(--card);color:var(--accent);border-radius:50%;width:1.5rem;height:1.5rem;text-align:center}
+.tile .meta{margin:.25rem 0 0}
+.list{background:var(--card);border-radius:1rem;padding:0 1rem;list-style:none}
+.list li{padding:.75rem 0;border-bottom:1px solid var(--divider)}
+.list li:last-child{border:0}
+.list label{display:flex;align-items:baseline;gap:.5rem}
+.qty{margin-inline-start:auto;white-space:nowrap;font-weight:700}
+.picture{display:block;width:100%;height:auto;border-radius:.85rem}
+#photo-button{width:100%;border:0;background:none;padding:0}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.75rem}
+.bar h1{font-size:1.25rem;margin:0}
+.actions{position:sticky;bottom:0;padding:.6rem 0;background:var(--canvas)}
+.actions button{flex:1}
+dialog{max-width:min(25rem,calc(100% - 2rem));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:1.25rem;padding:1rem;width:100%}
+dialog::backdrop{background:#0007}
+dialog .row{margin-top:1rem}
+.crop-controls{display:grid;gap:.5rem;margin-top:.75rem}
+.crop-controls label{display:grid;grid-template-columns:6rem 1fr;align-items:center}
+.progress{width:100%;accent-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+[hidden]{display:none!important}
+</style>
+<main>
+<section id="book" data-screen>
+<h1 tabindex="-1">Recettes</h1>
+<label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="Chercher" placeholder="Chercher"></label>
+<button class="primary" id="add" aria-expanded="false" aria-controls="sources">Ajouter une recette</button>
+<div class="source" id="sources" hidden>
+<button disabled>Depuis une URL</button>
+<button data-source="camera">Depuis l’appareil photo</button>
+<button data-source="library">Depuis la bibliothèque</button>
+</div>
+<input type="file" id="camera" accept="image/*" capture="environment" hidden>
+<input type="file" id="library" accept="image/*" hidden>
+<p class="meta" id="search-hint">Par recette ou ingrédient</p>
+<div class="chips" id="filters" aria-label="Filtres">
+<div><button id="favorites" aria-pressed="true" data-filter="favorites">Favoris · 2</button><button aria-pressed="false" data-filter="all">Toutes</button></div>
+<div><button aria-pressed="false" data-filter="week">Cette semaine · 1</button><button aria-pressed="false" data-filter="ready">Prêtes</button></div>
+<div><button aria-pressed="false" data-filter="cooked">Déjà cuisinées</button></div>
+</div>
+<div id="cards" class="grid"></div>
+<p id="empty" class="meta" hidden>Aucune recette.</p>
+<p id="saved" class="meta" role="status"></p>
+</section>
+<section id="loading" data-screen hidden aria-busy="true">
+<h1 tabindex="-1">Lecture de la photo…</h1>
+<progress class="progress" aria-label="Lecture en cours"></progress>
+</section>
+<section id="recipe" data-screen hidden>
+<header class="bar"><h1 id="recipe-title" tabindex="-1">Gratin de courgettes</h1><button id="close-recipe" hidden>Fermer</button></header>
+<button id="photo-button" aria-label="Recadrer la photo"><img class="picture" id="photo" alt="Photo de la recette"></button>
+<img class="picture" id="saved-photo" alt="Photo de la recette" hidden>
+<ul class="list" id="meta-list"></ul>
+<h2>Ingrédients</h2>
+<ul class="list" id="ingredients"></ul>
+<h2>Préparation</h2>
+<ol class="list" id="steps"></ol>
+<div class="row actions" id="decision"><button id="refuse">Refuser</button><button class="primary" id="validate">Valider</button></div>
+</section>
+<dialog id="failure" aria-labelledby="failure-title">
+<h2 id="failure-title">Aucune recette trouvée</h2>
+<p>Essayez avec une photo plus nette de la recette.</p>
+<form method="dialog" class="row"><button class="primary">Fermer</button></form>
+</dialog>
+<dialog id="crop" aria-labelledby="crop-title">
+<h2 id="crop-title">Recadrer la photo</h2>
+<canvas class="picture" id="crop-preview" role="img" aria-label="Aperçu du recadrage"></canvas>
+<div class="crop-controls">
+<label>Zoom <input id="zoom" type="range" min="1" max="4" step=".05" value="1"></label>
+<label>Horizontal <input id="crop-x" type="range" min="0" max="100" value="50"></label>
+<label>Vertical <input id="crop-y" type="range" min="0" max="100" value="50"></label>
+</div>
+<form method="dialog" class="row"><button value="cancel">Annuler</button><button class="primary" value="apply">Appliquer</button></form>
+</dialog>
+</main>
+<aside aria-label="Commandes de démonstration">
+<p>Maquette · simuler la sélection d’une photo</p>
+<div class="row"><button id="demo-success">Photo de recette</button><button id="demo-failure">Photo sans recette</button></div>
+<p>Les deux exemples simulent le résultat de la lecture. Les fichiers choisis restent dans le navigateur.</p>
+</aside>
+<script>
+const $ = id => document.getElementById(id);
+const demoRecipe = {
+  title:'Gratin de courgettes', parts:4, duration:'35 min', icon:'🥘',
+  ingredients:[['Courgettes','1 kg'],['Chèvre frais','200 g']],
+  steps:['Coupez les courgettes en rondelles et faites-les revenir.','Ajoutez le chèvre et faites gratiner au four.'],
+};
+const entries = [
+  {title:'Soupe de potimarron', parts:4, duration:'35 min', icon:'🥣', favorite:true,
+   ingredients:[['Potimarron','1 kg']], steps:['Coupez le potimarron, faites-le cuire et mixez.']},
+  {title:'Tarte aux pommes', parts:6, duration:'50 min', icon:'🥧', favorite:true,
+   ingredients:[['Pommes','5 pièces']], steps:['Disposez les pommes sur la pâte et faites cuire.']},
+  {title:'Salade de lentilles', parts:2, duration:'25 min', icon:'🥗', week:true, ready:true,
+   ingredients:[['Lentilles','160 g']], steps:['Faites cuire les lentilles et assaisonnez.']},
+];
+const image = new Image();
+let screen = 'book';
+let filter = 'favorites';
+let draft;
+let cropSettings = [1,50,50];
+function show(id) {
+  $(screen).hidden = true;
+  screen = id;
+  $(id).hidden = false;
+  $(id).querySelector('h1').focus();
+}
+function menu(open) {
+  $('sources').hidden = !open;
+  $('add').setAttribute('aria-expanded', open);
+}
+$('add').onclick = () => menu($('sources').hidden);
+$('sources').onkeydown = event => {
+  if (event.key === 'Escape') {
+    menu(false);
+    $('add').focus();
+  }
+};
+for (const button of document.querySelectorAll('[data-source]')) {
+  const input = $(button.dataset.source);
+  button.onclick = () => {
+    menu(false);
+    $('add').focus();
+    input.click();
+  };
+  input.onchange = () => {
+    if (!input.files.length) return;
+    const url = URL.createObjectURL(input.files[0]);
+    input.value = '';
+    load(url, true, true);
+  };
+}
+function drawBook() {
+  const query = $('search').value.trim().toLocaleLowerCase('fr');
+  $('filters').hidden = !!query;
+  $('search-hint').textContent = query ? 'Recherche dans toutes les recettes' : 'Par recette ou ingrédient';
+  $('favorites').textContent = 'Favoris · ' + entries.filter(entry => entry.favorite).length;
+  $('cards').replaceChildren();
+  const shown = entries.filter(entry => query
+    ? [entry.title, ...entry.ingredients.map(([name]) => name)].join(' ').toLocaleLowerCase('fr').includes(query)
+    : filter === 'all' || entry[filter === 'favorites' ? 'favorite' : filter]);
+  for (const entry of shown) {
+    const tile = document.createElement('button');
+    tile.className = 'tile';
+    tile.onclick = () => renderRecipe(entry, false);
+    const thumb = document.createElement(entry.photo ? 'img' : 'span');
+    if (entry.photo) {
+      thumb.src = entry.photo;
+      thumb.alt = '';
+    } else {
+      thumb.className = 'thumb';
+      thumb.textContent = entry.icon;
+      thumb.setAttribute('aria-hidden','true');
+    }
+    const title = document.createElement('h3');
+    title.textContent = entry.title;
+    const meta = document.createElement('p');
+    meta.className = 'meta';
+    meta.textContent = entry.duration + ' · ' + entry.parts + ' parts';
+    const ingredients = document.createElement('p');
+    ingredients.className = 'meta';
+    ingredients.textContent = entry.ingredients.map(([name]) => name).join(', ');
+    tile.append(thumb,title,meta,ingredients);
+    if (entry.favorite) {
+      const heart = document.createElement('span');
+      heart.className = 'heart';
+      heart.textContent = '♥';
+      heart.setAttribute('aria-hidden','true');
+      tile.append(heart);
+    }
+    $('cards').append(tile);
+  }
+  $('empty').hidden = !!shown.length;
+}
+function chooseFilter(value) {
+  filter = value;
+  for (const chip of document.querySelectorAll('[data-filter]')) chip.setAttribute('aria-pressed', chip.dataset.filter === filter);
+  drawBook();
+}
+for (const chip of document.querySelectorAll('[data-filter]')) chip.onclick = () => chooseFilter(chip.dataset.filter);
+$('search').oninput = drawBook;
+function returnToBook() {
+  draft = undefined;
+  image.removeAttribute('src');
+  $('photo').removeAttribute('src');
+  $('crop-preview').getContext('2d').clearRect(0,0,$('crop-preview').width,$('crop-preview').height);
+  show('book');
+  $('add').focus();
+}
+function load(url, found, release = false) {
+  if (screen !== 'book') {
+    if (release) URL.revokeObjectURL(url);
+    return;
+  }
+  menu(false);
+  $('saved').textContent = '';
+  show('loading');
+  const delay = new Promise(resolve => setTimeout(resolve, 750));
+  const decoded = new Promise(resolve => {
+    image.onload = () => resolve(true);
+    image.onerror = () => resolve(false);
+    image.src = url;
+  });
+  Promise.all([delay, decoded]).then(([,ok]) => {
+    if (release) URL.revokeObjectURL(url);
+    if (!found || !ok) {
+      $('failure').showModal();
+      return;
+    }
+    cropSettings = [1,50,50];
+    const original = document.createElement('canvas');
+    const scale = Math.min(1,1280 / Math.max(image.naturalWidth,image.naturalHeight));
+    original.width = Math.max(1,Math.round(image.naturalWidth * scale));
+    original.height = Math.max(1,Math.round(image.naturalHeight * scale));
+    original.getContext('2d').drawImage(image,0,0,original.width,original.height);
+    draft = {...demoRecipe, photo:original.toDataURL('image/jpeg')};
+    renderRecipe(draft, true);
+  });
+}
+function closeFailure(event) {
+  event.preventDefault();
+  $('failure').close();
+  returnToBook();
+}
+$('failure').querySelector('form').onsubmit = closeFailure;
+$('failure').oncancel = closeFailure;
+function samplePhoto(found) {
+  const page = document.createElement('canvas');
+  page.width = 800;
+  page.height = 850;
+  const ctx = page.getContext('2d');
+  ctx.fillStyle = '#fff9e9';
+  ctx.fillRect(0,0,800,850);
+  ctx.fillStyle = '#422e21';
+  ctx.font = 'bold 53px Georgia';
+  ctx.fillText(found ? 'Gratin de courgettes' : 'Liste de courses',55,100);
+  if (found) {
+    ctx.fillStyle = '#b28759';
+    ctx.fillRect(55,150,690,440);
+    ctx.fillStyle = '#fff1cb';
+    ctx.beginPath();
+    ctx.ellipse(400,370,270,173,0,0,Math.PI*2);
+    ctx.fill();
+    for (let i=0;i<21;i++) {
+      ctx.fillStyle = i % 2 ? '#82924b' : '#c0a556';
+      ctx.beginPath();
+      ctx.ellipse(220+i%7*60,300+Math.floor(i/7)*70,37,27,-.5,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = '#422e21';
+  ctx.font = '29px Georgia';
+  const lines = found ? ['Pour 4 personnes','1 kg de courgettes · 200 g de chèvre frais','Coupez les courgettes et faites-les revenir.'] : ['Poires','Savon','Pain'];
+  lines.forEach((text,i) => ctx.fillText(text,55,found ? 650+i*58 : 200+i*58));
+  return page.toDataURL();
+}
+$('demo-success').onclick = () => load(samplePhoto(true),true);
+$('demo-failure').onclick = () => load(samplePhoto(false),false);
+function listItem(text) {
+  const row = document.createElement('li');
+  row.textContent = text;
+  return row;
+}
+function renderRecipe(entry, importing) {
+  $('recipe-title').textContent = entry.title;
+  $('photo-button').hidden = !importing;
+  $('saved-photo').hidden = importing || !entry.photo;
+  const preview = importing ? $('photo') : $('saved-photo');
+  if (entry.photo) preview.src = entry.photo;
+  else preview.removeAttribute('src');
+  $('decision').hidden = !importing;
+  $('close-recipe').hidden = importing;
+  $('meta-list').replaceChildren(listItem(entry.parts + ' parts'),listItem(entry.duration));
+  $('ingredients').replaceChildren(...entry.ingredients.map(([name,quantity]) => {
+    const row = listItem('');
+    const label = document.createElement('label');
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    const value = document.createElement('span');
+    value.className = 'qty';
+    value.textContent = quantity;
+    label.append(check,name,value);
+    row.append(label);
+    return row;
+  }));
+  $('steps').replaceChildren(...entry.steps.map((step,i) => listItem((i + 1) + '. ' + step)));
+  show('recipe');
+}
+$('photo-button').onclick = () => {
+  ['zoom','crop-x','crop-y'].forEach((id,i) => { $(id).value = cropSettings[i]; });
+  $('crop').returnValue = '';
+  $('crop').showModal();
+  drawCrop();
+};
+function drawCrop() {
+  const canvas = $('crop-preview');
+  canvas.width = 960;
+  canvas.height = 720;
+  const width = Math.min(image.naturalWidth,image.naturalHeight * 4 / 3) / Number($('zoom').value);
+  const height = width * .75;
+  const x = (image.naturalWidth - width) * Number($('crop-x').value) / 100;
+  const y = (image.naturalHeight - height) * Number($('crop-y').value) / 100;
+  canvas.getContext('2d').drawImage(image,x,y,width,height,0,0,canvas.width,canvas.height);
+}
+for (const id of ['zoom','crop-x','crop-y']) $(id).oninput = drawCrop;
+$('crop').querySelector('form').onsubmit = event => {
+  event.preventDefault();
+  $('crop').close();
+  if (event.submitter.value === 'apply') {
+    cropSettings = ['zoom','crop-x','crop-y'].map(id => Number($(id).value));
+    draft.photo = $('crop-preview').toDataURL('image/jpeg');
+    $('photo').src = draft.photo;
+  }
+  $('photo-button').focus();
+};
+$('close-recipe').onclick = returnToBook;
+$('refuse').onclick = returnToBook;
+$('validate').onclick = () => {
+  entries.unshift({...draft,favorite:true});
+  $('search').value = '';
+  chooseFilter('favorites');
+  returnToBook();
+  $('saved').textContent = 'Recette enregistrée dans vos favoris.';
+};
+drawBook();
+</script>
+</html>
