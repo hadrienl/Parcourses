@@ -25,8 +25,8 @@ JOBS = ("packages", "lint", "app")
 PACKAGE_VECTORS = ("sort", "categorize", "quantity", "effective-category", "photos", "spoken-entry")
 # Vecteurs et contrat copiés dans le bundle de ParcoursesTests (ios/project.yml).
 APP_VECTORS = (
-    "sync", "sharing", "attestation", "agent-connection", "recipe-progress", "recipe-times", "list-recipes",
-    "moderation", "monthly-theme")
+    "sync", "sharing", "attestation", "agent-connection", "recipe-progress", "recipe-times", "recipe-photo",
+    "list-recipes", "moderation", "monthly-theme")
 
 # Fichiers d'ios/ que ni la compilation ni les tests de l'app ne lisent.
 APP_IGNORED = (

@@ -25,6 +25,7 @@ on:
       - "shared/test-vectors/agent-guide/**"
       - "shared/test-vectors/recipe-progress/**"
       - "shared/test-vectors/recipe-times/**"
+      - "shared/test-vectors/recipe-photo/**"
       - "shared/test-vectors/list-recipes/**"
       - "shared/test-vectors/moderation/**"
       - "shared/test-vectors/monthly-theme/**"
