@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Importer une recette · Parcourses</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--canvas:#fbf3e6;--card:#fffdf8;--ink:#2a1f17;--muted:#6b5849;--line:#8f7b69;--accent:#b93a12;--on:#fff;--selected:#fbdccb;--herb:#2f6b3a}
+@media(prefers-color-scheme:dark){:root{--canvas:#1b1512;--card:#271f1a;--ink:#f7ede2;--muted:#c9b7a6;--line:#9c8a7a;--accent:#ff9468;--on:#3a1203;--selected:#5a2814;--herb:#93d3a0}}
+body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.45 system-ui,sans-serif}
+main{width:min(100%,29rem);margin:auto;padding:1rem}
+h1,h2{line-height:1.15;font-family:ui-rounded,system-ui,sans-serif}
+h1{font-size:1.7rem} h2{font-size:1.16rem}
+small,p.hint{color:var(--muted)}
+button,input,textarea,select{font:inherit;color:inherit}
+button,select{min-height:48px;cursor:pointer}
+button{border:1px solid var(--line);border-radius:1.5rem;background:var(--card);padding:.5rem 1rem}
+.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:700}
+.stack{display:grid;gap:.65rem}
+.card,fieldset{padding:1rem;border:1px solid var(--line);border-radius:1.25rem;background:var(--card);min-width:0;margin:0}
+fieldset{display:grid;gap:.7rem}
+legend{font-weight:700;padding:0 .4rem}
+input:not([type=checkbox]),textarea,select{display:block;width:100%;margin-top:.25rem;padding:.5rem;border:1px solid var(--line);border-radius:.6rem;background:var(--card)}
+input[type=checkbox]{width:1.2rem;height:1.2rem;accent-color:var(--accent)}
+.check{display:flex;align-items:center;gap:.6rem;min-height:48px}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.row label{flex:1;min-width:5rem}
+.page{color:#2a1f17;background:#fff9e9;border-radius:.25rem;padding:1rem;font-family:Georgia,serif;box-shadow:0 3px 14px #0003}
+.page section{border:2px solid #b93a12;border-radius:.35rem;margin-top:.6rem;padding:.5rem}
+.page section+section{border-color:#2f6b3a}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+</style>
+<main>
+<header><button id="back" type="button" hidden>Retour</button></header>
+<section id="start" data-screen>
+<h1 tabindex="-1">Ajouter une recette</h1>
+<p class="hint">Pour une recette imprimée, photographiez une page entière, à plat et bien éclairée.</p>
+<div class="stack">
+<button class="primary" data-source="camera">Prendre une photo</button>
+<button data-source="library">Choisir une photo</button>
+<button id="manual">Saisir à la main</button>
+</div>
+<p><small>Maquette interactive avec une recette de démonstration.</small></p>
+</section>
+<section id="photo" data-screen hidden>
+<h1 tabindex="-1">Vérifier la photo</h1>
+<p class="hint" id="source"></p>
+<article class="page" aria-label="Aperçu de la page photographiée">
+<h2>Gratin de courgettes</h2><p>Pour 4 personnes</p>
+<p>Ingrédients<br>1 kg de courgettes<br>200 g de chèvre frais</p>
+<p>Préparation<br>Coupez les courgettes en rondelles. Faites-les revenir à la poêle.</p>
+</article>
+<p class="hint">Vérifiez que tous les ingrédients et toutes les étapes sont visibles.</p>
+<div class="row"><button class="primary" data-go="zones">Utiliser cette photo</button><button data-go="start">Changer de photo</button></div>
+</section>
+<section id="zones" data-screen hidden>
+<h1 tabindex="-1">Vérifier les zones</h1>
+<article class="page" aria-label="Aperçu des zones proposées">
+<h2>Gratin de courgettes</h2><p>Pour 4 personnes</p>
+<section><strong>Ingrédients</strong><br>1 kg de courgettes<br>200 g de chèvre frais</section>
+<section><strong>Préparation</strong><br>Coupez les courgettes en rondelles. Faites-les revenir à la poêle.</section>
+</article>
+<details class="card">
+<summary>Modifier les zones en sélectionnant les lignes</summary>
+<label class="check"><input type="checkbox" id="z1" checked> Ingrédients · 1 kg de courgettes</label>
+<label class="check"><input type="checkbox" id="z2" checked> Ingrédients · 200 g de chèvre frais</label>
+<label class="check"><input type="checkbox" id="z3" checked> Préparation · Coupez les courgettes…</label>
+</details>
+<p><button class="primary" id="read">Relire la recette</button></p>
+</section>
+<section id="review" data-screen hidden>
+<h1 tabindex="-1">Relire la recette</h1>
+<form class="stack" id="recipe">
+<fieldset><legend>Recette</legend>
+<label>Titre<input id="title" required></label>
+<label>Nombre de parts<input id="servings" type="number" min="1" step="1" required></label>
+</fieldset>
+<fieldset id="ingredients"><legend>Ingrédients</legend>
+<div id="items" class="stack"></div>
+<button type="button" id="add">Ajouter un ingrédient</button>
+</fieldset>
+<fieldset><legend>Préparation</legend>
+<label>Étapes, une par paragraphe<textarea id="steps" rows="5"></textarea></label>
+</fieldset>
+<p class="hint">Seule la recette relue est enregistrée dans le carnet privé. La photo est retirée du brouillon.</p>
+<button class="primary">Enregistrer dans le carnet</button>
+</form>
+</section>
+<section id="done" data-screen hidden>
+<h1 tabindex="-1">Recette enregistrée</h1>
+<div class="card" id="saved"></div>
+<p><button class="primary" data-go="start">Ajouter une autre recette</button></p>
+</section>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const trail = [];
+let current = 'start';
+function show(id, remember = true) {
+  if (remember) trail.push(current);
+  if (id === 'start') trail.length = 0;
+  byId(current).hidden = true;
+  current = id;
+  byId(id).hidden = false;
+  byId('back').hidden = !trail.length || id === 'done';
+  byId(id).querySelector('h1').focus();
+}
+byId('back').onclick = () => show(trail.pop(), false);
+document.querySelectorAll('[data-go]').forEach(button => {
+  button.onclick = () => show(button.dataset.go);
+});
+document.querySelectorAll('[data-source]').forEach(button => {
+  button.onclick = () => {
+    byId('source').textContent = button.dataset.source === 'camera'
+      ? 'Aperçu après la prise de vue.' : 'Aperçu de la photo choisie.';
+    show('photo');
+  };
+});
+function addIngredient(quantity = '', unit = '', name = '', source = '') {
+  const block = document.createElement('div');
+  block.className = 'card stack';
+  const label = document.createElement('label');
+  label.textContent = 'Nom';
+  const nameInput = document.createElement('input');
+  nameInput.value = name;
+  label.append(nameInput);
+  const row = document.createElement('div');
+  row.className = 'row';
+  let quantityInput;
+  for (const [title, value] of [['Quantité', quantity], ['Unité', unit]]) {
+    const field = document.createElement('label');
+    field.textContent = title;
+    const input = document.createElement('input');
+    input.value = value;
+    if (title === 'Quantité') quantityInput = input;
+    field.append(input);
+    row.append(field);
+  }
+  block.append(label, row);
+  if (source) {
+    const note = document.createElement('small');
+    note.textContent = source;
+    note.id = 'quantity-source';
+    quantityInput.setAttribute('aria-describedby', note.id);
+    quantityInput.required = true;
+    const unknownLabel = document.createElement('label');
+    unknownLabel.className = 'check';
+    const unknown = document.createElement('input');
+    unknown.type = 'checkbox';
+    unknown.onchange = () => { quantityInput.required = !unknown.checked; };
+    unknownLabel.append(unknown, 'Laisser la quantité inconnue');
+    block.append(note, unknownLabel);
+  }
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.textContent = 'Retirer cet ingrédient';
+  remove.onclick = () => {
+    block.remove();
+    byId('add').focus();
+  };
+  block.append(remove);
+  byId('items').append(block);
+  return nameInput;
+}
+let draftSource = '';
+function clearDraft() {
+  byId('recipe').reset();
+  byId('items').replaceChildren();
+}
+byId('add').onclick = () => addIngredient().focus();
+byId('manual').onclick = () => {
+  if (draftSource !== 'manual') {
+    clearDraft();
+    addIngredient();
+    draftSource = 'manual';
+  }
+  show('review');
+};
+byId('read').onclick = () => {
+  const selection = ['z1', 'z2', 'z3'].map(id => byId(id).checked).join(',');
+  if (draftSource !== selection) {
+    clearDraft();
+    byId('title').value = 'Gratin de courgettes';
+    byId('servings').value = 4;
+    if (byId('z1').checked) addIngredient('1', 'kg', 'courgettes');
+    if (byId('z2').checked) addIngredient('', 'g', 'chèvre frais', 'Quantité à vérifier · ligne lue « 2OO g de chèvre frais »');
+    if (byId('z3').checked) byId('steps').value = 'Coupez les courgettes en rondelles.\n\nFaites-les revenir à la poêle.';
+    draftSource = selection;
+  }
+  show('review');
+};
+byId('recipe').onsubmit = event => {
+  event.preventDefault();
+  byId('saved').textContent = byId('title').value + ' · ' + byId('servings').value + ' parts';
+  clearDraft();
+  draftSource = '';
+  show('done');
+};
+</script>
+</html>
