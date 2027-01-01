@@ -143,9 +143,9 @@ Le découpage est volontairement strict : il exige un titre, des parts, les mots
 
 | Photos | Mac, lecture seule | Émulateur Android, lecture complète |
 | --- | ---: | ---: |
-| 30 rendus fabriqués, médiane | 1,03 s | 0,47 s |
-| 17 autres entrées, médiane | 0,72 s | 1,72 s |
-| Maximum | non relevé | 6,2 s |
+| 30 rendus fabriqués, médiane | 1,03 s | 0,90 s |
+| 17 autres entrées, médiane | 0,72 s | 0,70 s |
+| Maximum | non relevé | 7,5 s |
 
 Les deux colonnes ne se comparent pas : la taille des images et les étapes mesurées diffèrent. L’émulateur tourne sur le processeur du Mac, donc un téléphone peut être plus lent.
 
