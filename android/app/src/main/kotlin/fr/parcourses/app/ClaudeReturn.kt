@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,8 +18,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -77,7 +81,10 @@ internal fun rememberClaudeReturn(
     return ClaudeReturn(isUnconnected, onOpened = { forget(true) }, onLeft = { forget(false) })
 }
 
-/** Bloc coloré, pour ne pas passer inaperçu comme une note sous les boutons. [announced] : lu à son apparition. */
+/**
+ * Bloc coloré, pour ne pas passer inaperçu comme une note sous les boutons. [announced] : lu à son apparition, et amené
+ * à l'écran. Inséré au-dessus du bouton, il restait caché quand la page avait défilé (#418).
+ */
 @Composable
 internal fun AgentNoticeCard(
     notice: AgentNotice,
@@ -85,8 +92,22 @@ internal fun AgentNoticeCard(
     announced: Boolean = false,
 ) {
     val colors = Kitchen.colors
+    val view = remember { BringIntoViewRequester() }
+    // Une seule fois par apparition : une rotation garde la place de la page. Oublié quand le bloc disparaît.
+    var shown by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(announced) {
+        if (!announced || shown) return@LaunchedEffect
+        // La place du bloc n'est mesurée qu'à l'image suivante.
+        withFrameNanos {}
+        // Noté avant : un doigt posé pendant le défilement l'interrompt.
+        shown = true
+        view.bringIntoView()
+        // Plus haut que l'écran, il se lit par son début.
+        view.bringIntoView(Rect(0f, 0f, 1f, 1f))
+    }
     Column(
         Modifier
+            .bringIntoViewRequester(view)
             .padding(horizontal = TicketDimens.spaceM)
             .fillMaxWidth()
             .clip(RoundedCornerShape(Kitchen.Radius.card))
