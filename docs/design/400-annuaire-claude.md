@@ -90,7 +90,7 @@ remplace rien : nous gardons `false`, le sens de la spécification MCP [Déduit]
 
 | Exigence | État | Preuve ou remarque |
 | --- | --- | --- |
-| Politique de confidentialité : collecte, usage, durée, partage, contact [Doc] | ✅ | <https://parcourses.hadrien.eu/confidentialite/>, version du 31 décembre 2026, section « Les assistants IA » |
+| Politique de confidentialité : collecte, usage, durée, partage, contact [Doc] | ✅ | <https://parcourses.hadrien.eu/confidentialite/>, version du 1er janvier 2027, section « Les assistants IA » |
 | Documentation publique : fonctionnement, but, dépannage ; au plus tard le jour de la publication [Doc] | ❌ | `/aide/` et `/aide/agents/` répondent 404. Page à publier par #406, contenu au § 6.4 |
 | Contact d'assistance et voie pour signaler une faille [Doc] | ✅ | `parcourses@hadrien.eu`, déjà public. À écrire aussi sur la page d'aide |
 | Icône [Doc : demandée, sans format précisé] | ✅ | `ios/Parcourses/Assets.xcassets/AppIcon.appiconset/AppIcon.png` (1024 × 1024) et `site/icon.svg` |
