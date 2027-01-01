@@ -462,6 +462,9 @@ nonisolated class ParcoursesUITestCase: XCTestCase {
     openDirectoryList("Courses de la semaine", in: app)
     reveal(app.buttons["startShopping"], in: app)
     tap(app.buttons["startShopping"], until: app.buttons["confirmProposal"])
+    // En AX5 sur iPhone 17 Pro, le bandeau d'OpenStreetMap recouvre le bouton, et prenait l'appui (#418).
+    reveal(
+      app.buttons["confirmProposal"], above: app.descendants(matching: .any)["osmAttribution"].firstMatch, in: app)
     tap(app.buttons["confirmProposal"], until: app.buttons["finish"])
     return app
   }

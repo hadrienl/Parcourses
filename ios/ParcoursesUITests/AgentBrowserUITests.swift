@@ -128,7 +128,10 @@ nonisolated final class AgentBrowserUITests: ParcoursesUITestCase {
       reveal(open, in: app)
       open.tap()
       closeBrowser(in: app)
+      // L'aide s'insère au-dessus du bouton : en grand texte, elle restait hors de l'écran (#418).
       XCTAssertTrue(help.waitForExistence(timeout: 15), suffix)
+      XCTAssertTrue(help.isHittable, suffix)
+      capture(app, "agents-claude-non-connecte-encore-\(suffix)")
       app.terminate()
     }
   }

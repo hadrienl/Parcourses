@@ -6,13 +6,20 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -245,6 +252,32 @@ class ClaudeReturnTest {
         pairing = true
         rule.waitForIdle()
         assertNoHelp()
+    }
+
+    /** Bouton en haut de l'écran : l'aide s'insère au-dessus de lui, et doit quand même se voir (#418). */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp", fontScale = 1.5f)
+    fun theHelpIsBroughtBackIntoViewOnEveryReturn() {
+        answer()
+        show()
+        open()
+        comeBack()
+        awaitHelp()
+        rule.onNodeWithTag("$TAG_AGENTS_STEP.${AgentClient.Claude.guide.steps.size}").performScrollTo()
+        val page = rule.onAllNodes(hasScrollAction()).onFirst()
+        // Le bouton revient juste sous la barre du haut, comme après un défilement à la main.
+        rule.onNodeWithTag(TAG_AGENTS_CLAUDE_OPEN).performScrollTo()
+        page.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -with(rule.density) { 72.dp.toPx() }) }
+        rule.waitForIdle()
+        rule.onNodeWithTag(TAG_AGENTS_CLAUDE_OPEN).performClick()
+        comeBack()
+        awaitHelp()
+        rule.waitForIdle()
+        val help = rule.onNodeWithTag(TAG_AGENTS_UNCONNECTED).getUnclippedBoundsInRoot()
+        val bar = rule.onNodeWithTag(TAG_ACCOUNT_BACK).getUnclippedBoundsInRoot()
+        val screen = rule.onAllNodes(isRoot()).onFirst().getUnclippedBoundsInRoot()
+        assertTrue("aide à ${help.top}, barre jusqu'à ${bar.bottom}", help.top >= bar.bottom)
+        assertTrue("aide jusqu'à ${help.bottom}, écran jusqu'à ${screen.bottom}", help.bottom <= screen.bottom)
     }
 
     /** App fermée par Android pendant que le navigateur est devant. */
