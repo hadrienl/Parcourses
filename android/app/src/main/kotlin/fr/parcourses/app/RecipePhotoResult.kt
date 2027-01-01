@@ -73,7 +73,7 @@ internal data class RecipePhotoResult(
         private val ingredientPattern =
             Regex(
                 """(?i)[•·–-]?\s*(\d+/\d+|\d+(?:[,.]\d+)?|[¼½¾])\s*""" +
-                    """(?:(kg|kilos?|kilogrammes?|g|gr|grammes?|ml|millilitres?|cl|centilitres?|l|litres?|""" +
+                    """(?:(kgs?|kilos?|kilogrammes?|g|grs?|grammes?|ml|millilitres?|cl|centilitres?|l|litres?|""" +
                     """pi[èÈ]ces?)\.?\s+|\s+)(.+)""",
             )
         private val stepPattern = Regex("""[0-9]+[.)]\s+(.+)""")
@@ -81,13 +81,13 @@ internal data class RecipePhotoResult(
 
         // « 3 à 4 », « 2 x 400 g », « 1.500 » : plage ou quantité composée, jamais réduite à son premier nombre.
         private val range = Regex("""^(?:à|a|ou|et|x|soit)(?!\p{L})""")
-        private val thousands = Regex("""\d+\.\d{3}""")
+        private val thousands = Regex("""[1-9]\d*\.\d{3}""")
 
         // Sans unité reconnue, ces débuts disent qu'elle a été perdue (« 200 de farine », « 2 cs d'huile »).
         private val lostUnit =
             Regex(
-                """^(?:d['’]|(?:de|c|cs|cc|càs|càc|cas|cac|cuil\p{L}*|pincées?|verres?|tasses?|mg|dl|dcl|oz|""" +
-                    """livres?|demi\p{L}*)(?!\p{L}))""",
+                """^(?:d['’]|(?:de|c|cs|cc|càs|càc|cas|cac|cà|cuil\p{L}*|pincées?|verres?|tasses?|mg|dl|dcl|oz|""" +
+                    """livres?|décilitres?|demi\p{L}*)(?!\p{L}))""",
             )
         private val units =
             mapOf(
@@ -152,7 +152,7 @@ internal data class RecipePhotoResult(
         private fun isCountable(
             name: String,
             amount: Double,
-        ) = amount <= MAX_COUNT && !lostUnit.containsMatchIn(name.lowercase())
+        ) = amount <= MAX_COUNT && "cuill" !in name.lowercase() && !lostUnit.containsMatchIn(name.lowercase())
 
         /** Quantité écrite ; 0 quand elle est ambiguë, donc refusée. */
         private fun amount(quantity: String): Double {

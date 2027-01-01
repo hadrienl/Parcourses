@@ -51,6 +51,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import fr.parcourses.core.designsystem.KitchenTheme
+import fr.parcourses.core.model.MenuFavorite
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -58,6 +59,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 private const val PHOTO_RATIO = 4f / 3
@@ -69,6 +71,7 @@ private enum class ImportFailure(
     val message: Int? = null,
 ) {
     NoRecipe(R.string.recipe_import_none, R.string.recipe_import_retry_photo),
+    UnreadablePhoto(R.string.recipe_import_unreadable, R.string.recipe_import_check_photo),
     NoCamera(R.string.recipe_import_no_camera, R.string.recipe_import_use_library),
     RecipeNotSaved(R.string.recipe_import_save_failed, R.string.recipe_import_check_connection),
     TooManyFavorites(R.string.recipe_import_save_failed, R.string.recipe_favorite_limit),
@@ -99,8 +102,12 @@ private class RecipePhotoImport(
         loading = true
         withContext(NonCancellable) {
             try {
-                draft = withContext(Dispatchers.IO) { runCatching { RecipePhotoReader.read(context, uri) }.getOrNull() }
-                if (draft == null) failure = ImportFailure.NoRecipe
+                val result = withContext(Dispatchers.IO) { runCatching { RecipePhotoReader.read(context, uri) } }
+                draft = result.getOrNull()
+                if (draft == null) {
+                    val unreadable = result.exceptionOrNull() is IOException
+                    failure = if (unreadable) ImportFailure.UnreadablePhoto else ImportFailure.NoRecipe
+                }
             } finally {
                 temporary?.delete()
                 loading = false

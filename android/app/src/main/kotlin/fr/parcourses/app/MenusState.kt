@@ -715,10 +715,12 @@ internal class MenusState(
             favorite?.takeIf { accountId == owner }?.let(RecipeImportOutcome::Saved) ?: RecipeImportOutcome.Failed
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: RemoteError.Constraint) {
             reload()
-            val full = (e as? RemoteError.Constraint)?.code == MenuFavorite.LIMIT_CODE
-            if (full) RecipeImportOutcome.LimitReached else RecipeImportOutcome.Failed
+            if (e.code == MenuFavorite.LIMIT_CODE) RecipeImportOutcome.LimitReached else RecipeImportOutcome.Failed
+        } catch (_: Exception) {
+            reload()
+            RecipeImportOutcome.Failed
         }
     }
 

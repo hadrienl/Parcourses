@@ -202,5 +202,69 @@
       },
       "servings": 2
     }
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 décilitres de crème\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n1 cà soupe d'huile\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 grosses cuillères d'huile\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n0.250 kgs de courgettes\n200 grs de chèvre frais\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Gratin de courgettes",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "courgettes",
+            "unitCode": "KGM",
+            "value": 0.063
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "chèvre frais",
+            "unitCode": "GRM",
+            "value": 50
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "LTR",
+            "value": 0.125
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Coupez les courgettes."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites gratiner au four."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
   }
 ]

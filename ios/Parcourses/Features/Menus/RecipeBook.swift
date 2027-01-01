@@ -15,6 +15,7 @@ struct RecipeBook: View {
   var onOpenFavorite: (MenuFavorite) -> Void = { _ in }
   @State private var query = ""
   @State private var filter: RecipeBookFilter?
+  @Environment(AccountSession.self) private var account: AccountSession?
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
@@ -39,8 +40,8 @@ struct RecipeBook: View {
       searching ? RecipeFavoriteText.search(favorites, query) : current == .favorites ? favorites : []
     ScrollView {
       VStack(alignment: .leading, spacing: Space.s) {
-        // Sans compte, rien ne peut être enregistré : inutile de faire lire une photo.
-        if model.accountId != nil {
+        // Sans compte à adresse e-mail, rien ne peut être enregistré : inutile de faire lire une photo.
+        if account?.kind == .email, account?.needsSignIn != true {
           RecipePhotoImportButton(model: model) {
             query = ""
             filter = .favorites

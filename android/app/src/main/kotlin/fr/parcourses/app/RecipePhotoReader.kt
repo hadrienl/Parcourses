@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import com.googlecode.tesseract.android.TessBaseAPI
 import java.io.File
+import java.io.IOException
 
 /** Recette lue et sa photo : [photo] part d'[original], puis suit le recadrage. */
 internal data class PhotoDraft(
@@ -24,11 +25,12 @@ internal object RecipePhotoReader {
     private const val MAX_SIDE = 3000
     private val lock = Any()
 
+    /** Recette de la photo, ou `null` si aucune n'est reconnue ; [IOException] si la photo ne s'ouvre pas. */
     fun read(
         context: Context,
         uri: Uri,
     ): PhotoDraft? {
-        val bitmap = decode(context, uri) ?: return null
+        val bitmap = decode(context, uri) ?: throw IOException("photo illisible")
         val modelRoot = File(context.noBackupFilesDir, "recipe-ocr")
         synchronized(lock) {
             val model = File(modelRoot, "tessdata/fra.traineddata")

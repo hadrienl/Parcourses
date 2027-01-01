@@ -149,7 +149,7 @@ Le découpage est volontairement strict : il exige un titre, des parts, les mots
 
 Les deux colonnes ne se comparent pas : la taille des images et les étapes mesurées diffèrent. L’émulateur tourne sur le processeur du Mac, donc un téléphone peut être plus lent.
 
-Les deux parseurs, Swift et Kotlin, donnent le même résultat sur 76 textes, comparés localement : les 51 transcriptions de l’étude et les 25 vecteurs communs. Ces vecteurs sont dans `shared/test-vectors/recipe-photo/`.
+Les deux parseurs, Swift et Kotlin, donnent le même résultat sur 80 textes, comparés localement : les 51 transcriptions de l’étude et les 29 vecteurs communs. Ces vecteurs sont dans `shared/test-vectors/recipe-photo/`.
 
 ### Enregistrement
 

@@ -91,7 +91,7 @@ nonisolated struct RecipePhotoResult: Sendable {
     guard
       let match = line.wholeMatch(
         of:
-          /(?i)[•·–-]?\s*(\d+\/\d+|\d+(?:[,.]\d+)?|[¼½¾])\s*(?:(kg|kilos?|kilogrammes?|g|gr|grammes?|ml|millilitres?|cl|centilitres?|l|litres?|pi[èÈ]ces?)\.?\s+|\s+)(.+)/
+          /(?i)[•·–-]?\s*(\d+\/\d+|\d+(?:[,.]\d+)?|[¼½¾])\s*(?:(kgs?|kilos?|kilogrammes?|g|grs?|grammes?|ml|millilitres?|cl|centilitres?|l|litres?|pi[èÈ]ces?)\.?\s+|\s+)(.+)/
       )
     else { return nil }
     let quantity = String(match.1)
@@ -102,7 +102,7 @@ nonisolated struct RecipePhotoResult: Sendable {
     // « 3 à 4 », « 2 x 400 g », « 1 ½ », « 1.500 » : plage ou quantité composée, jamais réduite à son premier nombre.
     guard name.count <= 200, name.first?.isLetter == true,
       name.lowercased().firstMatch(of: /^(?:à|a|ou|et|x|soit)(?!\p{L})/) == nil,
-      quantity.wholeMatch(of: /\d+\.\d{3}/) == nil
+      quantity.wholeMatch(of: /[1-9]\d*\.\d{3}/) == nil
     else { return nil }
     let terms = quantity.split(separator: "/").map { Double($0.replacingOccurrences(of: ",", with: ".")) ?? 0 }
     let amount = ["¼": 0.25, "½": 0.5, "¾": 0.75][quantity] ?? (terms[0] / (terms.count == 2 ? terms[1] : 1))
@@ -117,10 +117,10 @@ nonisolated struct RecipePhotoResult: Sendable {
   /// Sans unité, la ligne compte des pièces. « 200 de farine » ou « 2 cs d'huile » ont perdu la leur, et une centaine de
   /// pièces trahit une unité mal lue (« 2009 farine » pour « 200 g »).
   private static func isCountable(_ name: String, _ amount: Double) -> Bool {
-    amount <= 100
+    amount <= 100 && !name.lowercased().contains("cuill")
       && name.lowercased().firstMatch(
         of:
-          /^(?:d['’]|(?:de|c|cs|cc|càs|càc|cas|cac|cuil\p{L}*|pincées?|verres?|tasses?|mg|dl|dcl|oz|livres?|demi\p{L}*)(?!\p{L}))/
+          /^(?:d['’]|(?:de|c|cs|cc|càs|càc|cas|cac|cà|cuil\p{L}*|décilitres?|pincées?|verres?|tasses?|mg|dl|dcl|oz|livres?|demi\p{L}*)(?!\p{L}))/
       ) == nil
   }
 
@@ -311,7 +311,7 @@ struct RecipePhotoImportButton: View {
             }
             Button("Fermer", action: reset)
           }
-        } else {
+        } else if loading {
           ProgressView("Lecture de la photo…").frame(maxWidth: .infinity, maxHeight: .infinity)
             .interactiveDismissDisabled()
         }
