@@ -4,7 +4,7 @@
 
 ## Décision proposée
 
-Poursuivre la lecture assistée pour les **recettes imprimées, nettes et bien cadrées**. Commencer par une photo d'une page, proposer les zones « Ingrédients » et « Préparation », puis ouvrir un brouillon modifiable. Une recette sur deux pages peut être photographiée page par page dans un second temps. Exclure le manuscrit du premier périmètre et renvoyer les photos difficiles vers une nouvelle prise ou la saisie manuelle. Le gain de temps reste à établir avant de lancer le développement applicatif.
+Poursuivre la lecture assistée pour les **recettes imprimées, nettes et bien cadrées**. Commencer par une photo d'une page, proposer les zones « Ingrédients » et « Préparation », puis ouvrir un brouillon modifiable depuis le calendrier. Aucun agent conversationnel n’est requis. La lecture locale est la piste mesurée dans cette étude. Une recette sur deux pages peut être photographiée page par page dans un second temps. Exclure le manuscrit du premier périmètre et renvoyer les photos difficiles vers une nouvelle prise ou la saisie manuelle. Le gain de temps reste à établir avant de lancer le développement applicatif.
 
 ## Corpus et méthode
 
@@ -53,24 +53,68 @@ Sur les pages fabriquées bien cadrées, en moyenne par recette, **8,4 lignes** 
 
 **Android.** ML Kit Text Recognition v2 pour l'alphabet latin, embarqué (`com.google.mlkit:text-recognition:16.0.1`, environ **4 Mo par architecture** annoncés, disponible dès l'installation). Variante Play Services (`com.google.android.gms:play-services-mlkit-text-recognition:19.0.2`, environ **260 Ko** annoncés) avec téléchargement préalable. Le guide d'intégration demande API 23 malgré le résumé qui affiche API 21. Le SDK renvoie blocs, lignes, éléments et symboles. Google recommande environ 16 × 16 px par caractère, avec peu de gain au-delà de 24 × 24. Chiffrer l'écart réel sur l'App Bundle. Utiliser le sélecteur système et une capture locale. Le scanner Google (16.0.0, ~300 Ko, API 21, RAM totale minimale 1,7 Go) offre import galerie et redressement avec téléchargement dynamique. Le laisser hors du parcours initial pour garantir la disponibilité dès le premier usage. L'émulateur Android a été laissé à l'arrêt pendant le travail de #418. Les résultats Android restent à mesurer. [Texte](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) · [Scanner](https://developers.google.com/ml-kit/vision/doc-scanner/android)
 
-**Règles communes avec #420.** Les adaptateurs OCR donnent des lignes avec page, coordonnées, texte et confiance quand elle existe. L'import web structuré arrive avec ses sections déjà délimitées. Mutualiser la spécification et les vecteurs dans `shared/test-vectors/` pour la segmentation du texte et la conversion quantité/unité/nom. Réutiliser les normalisations métier existantes des deux clients. Priorité aux unités longues (« c. à soupe »), fractions, groupes et quantités décimales françaises. Gérer les colonnes quantité/nom par appariement vertical uniquement si les alignements sont nets. Conserver la ligne originale si une quantité reste ambiguë. Unité ou parts inconnues restent à compléter. Une fois les parts validées, convertir les quantités au format par personne en conservant la quantité source dans le brouillon pour éviter une seconde division à la correction. Regrouper les lignes continuées dans une étape numérotée, préserver les paragraphes en prose et permettre fusion, scission et déplacement. Les seuils de confiance servent à proposer une relecture. Le score OCR seul ne valide pas un chiffre.
+**Règles communes avec #420.** Les adaptateurs OCR donnent des lignes avec page, coordonnées, texte et confiance quand elle existe. L'import web structuré arrive avec ses sections déjà délimitées. Mutualiser la spécification et les vecteurs dans `shared/test-vectors/` pour la segmentation du texte et la conversion quantité/unité/nom. Réutiliser les normalisations métier existantes des deux clients. Priorité aux unités longues (« c. à soupe »), fractions, groupes et quantités décimales françaises. Gérer les colonnes quantité/nom par appariement vertical uniquement si les alignements sont nets. Conserver la ligne originale si une quantité reste ambiguë. Unité ou parts inconnues restent à compléter. Conserver les quantités et les parts de référence dans le brouillon. À la validation, convertir les quantités au format par personne en suivant le contrat ci-dessous. Regrouper les lignes continuées dans une étape numérotée, préserver les paragraphes en prose et permettre fusion, scission et déplacement. Les seuils de confiance servent à proposer une relecture. Le score OCR seul ne valide pas un chiffre.
 
-## Parcours et écran commun #387
+## Parcours du calendrier
 
-1. Dans le carnet, « Ajouter une recette » ouvre « Prendre une photo », « Choisir une photo » ou « Saisir à la main ». La capture conseille une seule page, sans ombre et sans reflet.
-2. Montrer la page redressée et les zones suggérées. L'utilisateur valide ou redéfinit les ingrédients et les étapes. Il peut revenir à la photo ou choisir des lignes dans une liste. Si aucune zone exploitable ne ressort, proposer une nouvelle photo ou la saisie manuelle.
-3. Ouvrir le brouillon partagé avec #387 et #420. Titre, parts, ingrédients et préparation restent éditables. Une quantité douteuse est signalée par un texte et la ligne source est consultable. La saisie directe ouvre le même formulaire vide. L'ajout d'un repas dans #387 utilisera l'action liée au jour qui a ouvert le formulaire.
-4. Enregistrer dans le carnet privé. Prévoir un brouillon local rééditable si l'enregistrement échoue. Le partage d'une recette issue d'un livre reste hors du premier périmètre.
+1. Dans la semaine du calendrier actif, sous le jour visé, proposer « Importer une recette » aux personnes qui peuvent y écrire (propriétaire ou éditeur). La semaine montre déjà les entrées groupées par date. Le modèle stocke une date et une position dans la journée. L’ajout proposé se place après les plats existants du jour, sans inventer de créneau déjeuner ou dîner. Le brouillon rappelle le calendrier et la date avant validation. [Vue du calendrier](../../ios/Parcourses/Features/Menus/MenusView.swift) · [Modèle](../../ios/Parcourses/Features/Menus/MenusModel.swift)
+2. Choisir « Appareil photo » ou « Bibliothèque ». Montrer la photo et proposer de la reprendre ou d’en choisir une autre. Le redressement pour la lecture et les zones d’ingrédients et de préparation servent à extraire le texte.
+3. Recadrer la **photo qui illustrera la recette** et afficher son aperçu. Cette sélection est indépendante des zones de lecture. Proposer « Continuer sans photo » si le cadre ne contient aucune illustration utile, ou si l’utilisateur souhaite garder sa photo sur son appareil.
+4. Relire le brouillon commun avec #387 et #420. L’utilisateur confirme le titre, les quantités de la source, les étapes, les parts de référence et les parts du repas. Afficher l’aperçu recadré et le total d’ingrédients calculé pour les parts du repas. Une donnée incertaine reste signalée par un texte et une référence à la ligne lue.
+5. « Ajouter au calendrier » crée une entrée au jour indiqué, puis revient à ce jour. Si le calendrier est partagé, indiquer qui peut voir le résultat avant validation. Si la synchronisation échoue, garder le brouillon local et permettre le réessai sans dupliquer l’entrée.
 
-La maquette reprend les couleurs Kitchen, les surfaces du carnet et le style de la fiche recette. Les libellés, tailles de cibles (44 pt iOS, 48 dp Android), mise à l'échelle du texte, ordre du focus et messages lus par VoiceOver/TalkBack s'appliquent aux deux clients. Les zones visuelles ont une alternative par sélection de lignes et commandes de déplacement. Après lecture, annoncer le nombre de champs à vérifier et placer le focus sur le titre du brouillon.
+La maquette reprend les couleurs Kitchen et la présentation des jours et des plats. Elle permet d’essayer un cadrage sur une image de démonstration ou sur une image locale, puis affiche des données de recette d’exemple. Dans les clients, prévoir le texte agrandi, des cibles 44 pt iOS et 48 dp Android, des commandes de recadrage utilisables au clavier ou au lecteur d’écran et une alternative textuelle à la sélection visuelle des zones.
+
+## Contrat JSON existant
+
+Le contrat [Recette v2](../../shared/contracts/menu-recipe-v2.schema.json) exige une recette Schema.org pour **une portion**, avec au moins un ingrédient quantifié et une étape. Les unités acceptées sont `GRM`, `KGM`, `MLT`, `CLT`, `LTR` et `C62`. Le nombre de parts choisi pour le repas va dans `servings` sur l’**entrée du calendrier** (0 < valeur ≤ 1 000, au plus trois décimales), à côté de la recette. Le nombre de parts de référence est une donnée du brouillon, pas une clé supplémentaire de Recette v2. [Contrat de création d’une entrée](../../supabase/functions/menus-mcp/protocol.ts)
+
+Exemple : la page indique **4 parts**, 1 000 g de courgettes et 200 g de chèvre. Le repas est prévu pour **6 parts**. Le brouillon garde 1 000 g et 200 g pour 4 parts. Le JSON enregistre 250 g et 50 g par portion. Le calendrier affiche 1 500 g et 300 g pour 6 parts. Modifier les parts du repas change `servings` et les totaux affichés, sans refaire la division. Si les parts de la source manquent ou sont barrées, demander à l’utilisateur à combien correspondent les quantités saisies avant de normaliser. Un nombre de parts choisi pour le repas ne renseigne pas ce dénominateur. Convertir les unités reconnues avant division et respecter la précision du contrat (0,001). Si une unité ou quantité reste ambiguë, demander une correction ou le retrait explicite de la ligne. Le schéma n’accepte ni quantité nulle, ni zéro en substitution.
+
+Exemple de données pour créer l’entrée. Les identifiants sont illustratifs. En l’absence de `position`, la création ajoute le plat en fin de journée. Le même `request_id` accompagne les réessais d’un même ajout.
+
+```json
+{
+  "calendar_id": "a1ae9278-8ed3-49bc-b7a7-95b517aa1122",
+  "request_id": "c51f3d9d-44d0-4837-9128-acd40cfe62c8",
+  "date": "2027-01-02",
+  "servings": 6,
+  "recipe": {
+    "@context": "https://schema.org",
+    "@type": "Recipe",
+    "name": "Gratin de courgettes",
+    "recipeYield": {"@type": "QuantitativeValue", "value": 1, "unitText": "portion"},
+    "recipeIngredient": [
+      {"@type": "PropertyValue", "name": "Courgettes", "value": 250, "unitCode": "GRM"},
+      {"@type": "PropertyValue", "name": "Chèvre frais", "value": 50, "unitCode": "GRM"}
+    ],
+    "recipeInstructions": [
+      {"@type": "HowToStep", "text": "Coupez les courgettes en rondelles et faites-les revenir."},
+      {"@type": "HowToStep", "text": "Ajoutez le chèvre et faites gratiner au four."}
+    ],
+    "image": {
+      "@type": "ImageObject",
+      "identifier": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "width": 960,
+      "height": 720,
+      "creditText": "Photo de l’utilisateur"
+    }
+  }
+}
+```
+
+L’identifiant image doit être celui confirmé par la chaîne d’import image. Le hachage ci-dessus est fictif et sert à montrer la forme du champ. En mode sans photo synchronisée, omettre `recipe.image`. Les données de recadrage, les octets et les lignes OCR restent hors du JSON de recette. [Traitement des images existant](../../supabase/functions/menu-images/index.ts)
 
 ## Confidentialité et droits
 
-L'image, ses métadonnées et le texte intermédiaire restent sur l'appareil, hors journaux et sauvegardes. Supprimer la copie de travail dès annulation ou enregistrement. L'original sélectionné appartient à l'utilisateur. Le texte validé peut être synchronisé avec le carnet privé Parcourses lors de l'enregistrement. Le libellé de confirmation l'indique. Google indique que ML Kit traite les entrées et sorties sur l'appareil. Le SDK Android déclare néanmoins des données techniques, dont l'identifiant d'installation, les caractéristiques du terminal et les mesures de performance. Les reporter dans « Sécurité des données » selon la version effectivement intégrée et les pratiques de l'app. Si « sans service extérieur » exclut cette télémétrie, garder ML Kit en essai uniquement et évaluer un moteur embarqué sans télémétrie pour Android. [Conditions ML Kit](https://developers.google.com/ml-kit/terms) · [Déclaration Play](https://developers.google.com/ml-kit/android-data-disclosure)
+Le passage « sans agent » autorise un parcours dans l’application sans intermédiaire conversationnel. La prise de vue, la lecture locale, le recadrage et la relecture peuvent s’effectuer avant tout transfert. La synchronisation du texte final suit celle de l’entrée de calendrier. L’envoi de l’image recadrée à Parcourses et sa visibilité sur un calendrier partagé restent à valider. Recommandation : proposer une action explicite qui indique que seul le recadrage sera synchronisé et qui peut le voir. Préserver un parcours sans image synchronisée. La copie de travail et les métadonnées sont supprimées à l’annulation ou après validation selon le choix de conservation. L’original dans la bibliothèque reste à sa place.
 
-La copie privée vise une source licite et l'usage privé du copiste. Le caractère privé du carnet compte, car une formulation originale, une mise en page ou une illustration peut relever du droit d'auteur. Demander à l'utilisateur une source qu'il peut copier pour son usage personnel. Écarter la photo, la republication et l'envoi automatique vers un calendrier partagé. [Code de la propriété intellectuelle, art. L122-5](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006278912)
+La lecture ML Kit reste une piste locale. Google indique que ses entrées et sorties restent sur l’appareil, avec une collecte de données techniques par le SDK Android. La clarification ne vaut accord ni pour cette télémétrie ni pour un transfert de photos à un service de lecture externe. [Conditions ML Kit](https://developers.google.com/ml-kit/terms) · [Déclaration Play](https://developers.google.com/ml-kit/android-data-disclosure)
 
-## Questions de produit
+La copie privée vise une source licite et l’usage privé du copiste. Si l’utilisateur envisage de partager une recette ou son illustration avec les membres d’un calendrier, demander de vérifier qu’il peut les partager. Une photo illustrant une page peut reprendre des éléments protégés du livre. [Code de la propriété intellectuelle, art. L122-5](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006278912)
 
-- Une reconnaissance embarquée avec modèle appris répond-elle à « sans IA », et la télémétrie technique ML Kit est-elle acceptable sur Android ? Recommandation : accepter le modèle local et conserver l'exigence sans télémétrie tierce pour la version publiée tant qu'elle n'a pas été explicitement validée.
-- Où retrouver la recette importée ? Recommandation : dans le carnet privé, avec une action ultérieure de planification pour les recettes que l'utilisateur peut partager.
+## Choix restant
+
+- **Destination**. Le jour depuis lequel l’import a été ouvert, dans le calendrier actif, est proposé et affiché. Permettre de changer la date dans le brouillon reste un choix d’ergonomie. La maquette revient au jour d’origine après ajout.
+- **Photo recadrée**. Décider si et comment proposer sa synchronisation avec le calendrier, notamment partagé. Recommandation : aperçu local systématique et choix explicite avant tout transfert.
+- **Android**. Valider séparément la télémétrie du SDK ou sélectionner un autre moteur selon la décision. Les mesures de la présente étude ne départagent pas les moteurs sur Android.

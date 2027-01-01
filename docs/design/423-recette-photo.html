@@ -29,32 +29,58 @@ input[type=checkbox]{width:1.2rem;height:1.2rem;accent-color:var(--accent)}
 .page section{border:2px solid #b93a12;border-radius:.35rem;margin-top:.6rem;padding:.5rem}
 .page section+section{border-color:#2f6b3a}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.picture{display:block;width:100%;height:auto;border-radius:.65rem;background:var(--card)}
+.crop-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.5rem}
+input[type=range]{width:100%;padding:0}
+[hidden]{display:none!important}
 </style>
 <main>
 <header><button id="back" type="button" hidden>Retour</button></header>
 <section id="start" data-screen>
-<h1 tabindex="-1">Ajouter une recette</h1>
-<p class="hint">Pour une recette imprimée, photographiez une page entière, à plat et bien éclairée.</p>
+<h1 tabindex="-1">Calendrier</h1>
+<p>Maison · 28 décembre – 3 janvier</p>
+<section class="card">
+<h2>Samedi 2 janvier</h2>
+<p>Soupe de potimarron · 4 parts</p>
+<div id="saved" class="stack" aria-live="polite"></div>
+<p><button class="primary" data-go="choose">Importer une recette</button></p>
+</section>
+</section>
+<section id="choose" data-screen hidden>
+<h1 tabindex="-1">Importer une recette</h1>
+<p class="hint">Maison · samedi 2 janvier</p>
 <div class="stack">
-<button class="primary" data-source="camera">Prendre une photo</button>
-<button data-source="library">Choisir une photo</button>
-<button id="manual">Saisir à la main</button>
+<button class="primary" data-source="camera">Appareil photo</button>
+<button data-source="library">Bibliothèque</button>
+<button id="demo">Essayer avec une photo d’exemple</button>
 </div>
-<p><small>Maquette interactive avec une recette de démonstration.</small></p>
+<input type="file" id="camera" accept="image/*" capture="environment" hidden>
+<input type="file" id="library" accept="image/*" hidden>
+<p><small>La maquette utilise une recette d’exemple pour la relecture. Les images choisies restent dans le navigateur.</small></p>
+<p id="photo-error" role="status"></p>
 </section>
 <section id="photo" data-screen hidden>
 <h1 tabindex="-1">Vérifier la photo</h1>
 <p class="hint" id="source"></p>
-<article class="page" aria-label="Aperçu de la page photographiée">
-<h2>Gratin de courgettes</h2><p>Pour 4 personnes</p>
-<p>Ingrédients<br>1 kg de courgettes<br>200 g de chèvre frais</p>
-<p>Préparation<br>Coupez les courgettes en rondelles. Faites-les revenir à la poêle.</p>
-</article>
-<p class="hint">Vérifiez que tous les ingrédients et toutes les étapes sont visibles.</p>
-<div class="row"><button class="primary" data-go="zones">Utiliser cette photo</button><button data-go="start">Changer de photo</button></div>
+<img class="picture" id="original" alt="Photo de la recette avant recadrage">
+<p class="hint">Vérifiez que les ingrédients et les étapes sont visibles.</p>
+<div class="row"><button class="primary" data-go="crop">Utiliser cette photo</button><button data-go="choose">Changer de photo</button></div>
+</section>
+<section id="crop" data-screen hidden>
+<h1 tabindex="-1">Recadrer la photo de la recette</h1>
+<p>Cadrez l’illustration que vous souhaitez conserver.</p>
+<canvas class="picture" id="crop-preview" role="img" aria-label="Aperçu de la photo recadrée"></canvas>
+<div class="crop-controls">
+<label>Zoom <input id="zoom" type="range" min="1" max="4" step="0.05" value="2"></label>
+<label>Horizontal <input id="crop-x" type="range" min="0" max="100" value="50"></label>
+<label>Vertical <input id="crop-y" type="range" min="0" max="100" value="12"></label>
+</div>
+<div class="row"><button class="primary" id="keep">Garder ce cadrage</button><button id="omit">Continuer sans photo</button></div>
+<p class="hint">L’aperçu reste local dans cette maquette.</p>
 </section>
 <section id="zones" data-screen hidden>
-<h1 tabindex="-1">Vérifier les zones</h1>
+<h1 tabindex="-1">Vérifier les zones de lecture</h1>
+<p class="hint">Les lignes ci-dessous illustrent la lecture sur la recette de démonstration.</p>
 <article class="page" aria-label="Aperçu des zones proposées">
 <h2>Gratin de courgettes</h2><p>Pour 4 personnes</p>
 <section><strong>Ingrédients</strong><br>1 kg de courgettes<br>200 g de chèvre frais</section>
@@ -63,59 +89,145 @@ input[type=checkbox]{width:1.2rem;height:1.2rem;accent-color:var(--accent)}
 <details class="card">
 <summary>Modifier les zones en sélectionnant les lignes</summary>
 <label class="check"><input type="checkbox" id="z1" checked> Ingrédients · 1 kg de courgettes</label>
-<label class="check"><input type="checkbox" id="z2" checked> Ingrédients · 200 g de chèvre frais</label>
+<label class="check"><input type="checkbox" id="z2" checked> Ingrédients · 2OO g de chèvre frais</label>
 <label class="check"><input type="checkbox" id="z3" checked> Préparation · Coupez les courgettes…</label>
 </details>
 <p><button class="primary" id="read">Relire la recette</button></p>
 </section>
 <section id="review" data-screen hidden>
 <h1 tabindex="-1">Relire la recette</h1>
+<p>Maison · samedi 2 janvier</p>
+<figure id="cover" class="card" hidden>
+<img class="picture" id="cover-image" alt="Illustration recadrée de la recette">
+<figcaption>Photo recadrée · aperçu local</figcaption>
+</figure>
 <form class="stack" id="recipe">
 <fieldset><legend>Recette</legend>
 <label>Titre<input id="title" required></label>
-<label>Nombre de parts<input id="servings" type="number" min="1" step="1" required></label>
+<label>Parts de la recette d’origine<input id="reference" type="number" min="0.001" step="0.001" required></label>
+<label>Parts pour ce repas<input id="servings" type="number" min="0.001" max="1000" step="0.001" required></label>
 </fieldset>
 <fieldset id="ingredients"><legend>Ingrédients</legend>
+<small>Renseignez les quantités de la recette d’origine.</small>
 <div id="items" class="stack"></div>
 <button type="button" id="add">Ajouter un ingrédient</button>
 </fieldset>
 <fieldset><legend>Préparation</legend>
-<label>Étapes, une par paragraphe<textarea id="steps" rows="5"></textarea></label>
+<label>Étapes, une par paragraphe<textarea id="steps" rows="5" required></textarea></label>
 </fieldset>
-<p class="hint">Seule la recette relue est enregistrée dans le carnet privé. La photo est retirée du brouillon.</p>
-<button class="primary">Enregistrer dans le carnet</button>
+<p class="hint">La recette sera ajoutée au jour indiqué. La synchronisation de la photo reste à définir.</p>
+<button class="primary">Ajouter au calendrier</button>
 </form>
-</section>
-<section id="done" data-screen hidden>
-<h1 tabindex="-1">Recette enregistrée</h1>
-<div class="card" id="saved"></div>
-<p><button class="primary" data-go="start">Ajouter une autre recette</button></p>
 </section>
 </main>
 <script>
 const byId = id => document.getElementById(id);
 const trail = [];
 let current = 'start';
+let retained = '';
+const original = byId('original');
+const photoError = byId('photo-error');
 function show(id, remember = true) {
   if (remember) trail.push(current);
   if (id === 'start') trail.length = 0;
   byId(current).hidden = true;
   current = id;
   byId(id).hidden = false;
-  byId('back').hidden = !trail.length || id === 'done';
+  byId('back').hidden = !trail.length;
+  if (id === 'crop') redrawCrop();
   byId(id).querySelector('h1').focus();
 }
 byId('back').onclick = () => show(trail.pop(), false);
 document.querySelectorAll('[data-go]').forEach(button => {
   button.onclick = () => show(button.dataset.go);
 });
-document.querySelectorAll('[data-source]').forEach(button => {
-  button.onclick = () => {
-    byId('source').textContent = button.dataset.source === 'camera'
-      ? 'Aperçu après la prise de vue.' : 'Aperçu de la photo choisie.';
+function loadPhoto(url, label, release = false) {
+  photoError.textContent = '';
+  original.onload = () => {
+    byId('source').textContent = label;
     show('photo');
   };
+  original.onerror = () => {
+    if (release) URL.revokeObjectURL(url);
+    photoError.textContent = 'Cette image ne peut pas être ouverte. Choisissez une autre photo.';
+  };
+  if (original.src.startsWith('blob:')) URL.revokeObjectURL(original.src);
+  original.src = url;
+}
+document.querySelectorAll('[data-source]').forEach(button => {
+  const input = byId(button.dataset.source);
+  button.onclick = () => input.click();
+  input.onchange = () => {
+    if (!input.files.length) return;
+    loadPhoto(URL.createObjectURL(input.files[0]), 'Photo sélectionnée', true);
+    input.value = '';
+  };
 });
+byId('demo').onclick = () => {
+  const page = document.createElement('canvas');
+  page.width = 800;
+  page.height = 1000;
+  const ctx = page.getContext('2d');
+  ctx.fillStyle = '#fff9e9';
+  ctx.fillRect(0, 0, 800, 1000);
+  ctx.fillStyle = '#b28153';
+  ctx.fillRect(60, 170, 680, 420);
+  ctx.fillStyle = '#fff1cb';
+  ctx.beginPath();
+  ctx.ellipse(400, 380, 260, 168, 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (let i = 0; i < 21; i++) {
+    ctx.fillStyle = i % 2 ? '#82924b' : '#c0a556';
+    ctx.beginPath();
+    ctx.ellipse(220 + i % 7 * 60, 305 + Math.floor(i / 7) * 70, 37, 27, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#2a1f17';
+  ctx.font = 'bold 58px Georgia';
+  ctx.fillText('Gratin de courgettes', 65, 110);
+  ctx.font = '32px Georgia';
+  ['Pour 4 personnes', '1 kg de courgettes · 200 g de chèvre frais',
+    'Coupez les courgettes et faites-les revenir.',
+    'Ajoutez le chèvre et faites gratiner au four.'].forEach((line, i) => ctx.fillText(line, 65, 675 + i * 65));
+  loadPhoto(page.toDataURL(), 'Page de démonstration');
+};
+const preview = byId('crop-preview');
+function redrawCrop() {
+  const zoom = Number(byId('zoom').value);
+  const width = original.naturalWidth;
+  const height = original.naturalHeight;
+  const cropWidth = Math.min(width, height * 4 / 3) / zoom;
+  const cropHeight = cropWidth * 3 / 4;
+  const x = (width - cropWidth) * byId('crop-x').value / 100;
+  const y = (height - cropHeight) * byId('crop-y').value / 100;
+  preview.width = 960;
+  preview.height = 720;
+  preview.getContext('2d').drawImage(original, x, y, cropWidth, cropHeight, 0, 0, 960, 720);
+}
+for (const id of ['zoom', 'crop-x', 'crop-y']) byId(id).oninput = redrawCrop;
+byId('keep').onclick = () => {
+  retained = preview.toDataURL('image/jpeg');
+  show('zones');
+};
+byId('omit').onclick = () => {
+  retained = '';
+  show('zones');
+};
+const format = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 });
+const allowedUnits = ['g', 'kg', 'ml', 'cl', 'l', 'pièce'];
+function updateQuantities() {
+  const reference = Number(byId('reference').value);
+  const servings = Number(byId('servings').value);
+  for (const item of byId('items').children) {
+    const [quantity, unit] = item.querySelectorAll('input[type=number], select');
+    const total = item.querySelector('output');
+    const perPortion = Math.round(Number(quantity.value) / reference * 1000) / 1000;
+    quantity.setCustomValidity(reference > 0 && quantity.value && perPortion <= 0
+      ? 'Utilisez une unité plus petite pour conserver une quantité positive.' : '');
+    total.textContent = reference > 0 && servings > 0 && perPortion > 0
+      ? 'Pour ce repas · ' + format.format(perPortion * servings) + ' ' + unit.value : '';
+  }
+}
 function addIngredient(quantity = '', unit = '', name = '', source = '') {
   const block = document.createElement('div');
   block.className = 'card stack';
@@ -130,31 +242,34 @@ function addIngredient(quantity = '', unit = '', name = '', source = '') {
   for (const [title, value] of [['Quantité', quantity], ['Unité', unit]]) {
     const field = document.createElement('label');
     field.textContent = title;
-    const input = document.createElement('input');
-    input.value = value;
-    if (title === 'Quantité') quantityInput = input;
+    const input = document.createElement(title === 'Quantité' ? 'input' : 'select');
+    if (title === 'Quantité') {
+      input.type = 'number';
+      input.min = '0.001';
+      input.step = '0.001';
+      input.required = true;
+      quantityInput = input;
+    } else {
+      for (const option of allowedUnits) input.add(new Option(option, option));
+    }
+    input.value = value || (title === 'Unité' ? 'pièce' : '');
     field.append(input);
     row.append(field);
   }
-  block.append(label, row);
+  nameInput.required = true;
+  block.append(label, row, document.createElement('output'));
   if (source) {
     const note = document.createElement('small');
     note.textContent = source;
     note.id = 'quantity-source';
     quantityInput.setAttribute('aria-describedby', note.id);
-    quantityInput.required = true;
-    const unknownLabel = document.createElement('label');
-    unknownLabel.className = 'check';
-    const unknown = document.createElement('input');
-    unknown.type = 'checkbox';
-    unknown.onchange = () => { quantityInput.required = !unknown.checked; };
-    unknownLabel.append(unknown, 'Laisser la quantité inconnue');
-    block.append(note, unknownLabel);
+    block.append(note);
   }
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.textContent = 'Retirer cet ingrédient';
   remove.onclick = () => {
+    if (byId('items').children.length === 1) return;
     block.remove();
     byId('add').focus();
   };
@@ -167,34 +282,39 @@ function clearDraft() {
   byId('recipe').reset();
   byId('items').replaceChildren();
 }
+byId('recipe').oninput = updateQuantities;
 byId('add').onclick = () => addIngredient().focus();
-byId('manual').onclick = () => {
-  if (draftSource !== 'manual') {
-    clearDraft();
-    addIngredient();
-    draftSource = 'manual';
-  }
-  show('review');
-};
 byId('read').onclick = () => {
   const selection = ['z1', 'z2', 'z3'].map(id => byId(id).checked).join(',');
   if (draftSource !== selection) {
     clearDraft();
     byId('title').value = 'Gratin de courgettes';
+    byId('reference').value = 4;
     byId('servings').value = 4;
-    if (byId('z1').checked) addIngredient('1', 'kg', 'courgettes');
+    if (byId('z1').checked) addIngredient('1000', 'g', 'courgettes');
     if (byId('z2').checked) addIngredient('', 'g', 'chèvre frais', 'Quantité à vérifier · ligne lue « 2OO g de chèvre frais »');
-    if (byId('z3').checked) byId('steps').value = 'Coupez les courgettes en rondelles.\n\nFaites-les revenir à la poêle.';
+    if (!byId('items').children.length) addIngredient();
+    if (byId('z3').checked) byId('steps').value = 'Coupez les courgettes en rondelles et faites-les revenir.\n\nAjoutez le chèvre et faites gratiner au four.';
     draftSource = selection;
   }
+  byId('cover').hidden = !retained;
+  if (retained) byId('cover-image').src = retained;
+  updateQuantities();
   show('review');
 };
 byId('recipe').onsubmit = event => {
   event.preventDefault();
-  byId('saved').textContent = byId('title').value + ' · ' + byId('servings').value + ' parts';
+  const dish = document.createElement('p');
+  dish.textContent = byId('title').value + ' · ' + format.format(Number(byId('servings').value)) + ' parts';
+  byId('saved').append(dish);
   clearDraft();
   draftSource = '';
-  show('done');
+  retained = '';
+  byId('cover-image').removeAttribute('src');
+  if (original.src.startsWith('blob:')) URL.revokeObjectURL(original.src);
+  original.removeAttribute('src');
+  preview.getContext('2d').clearRect(0, 0, preview.width, preview.height);
+  show('start');
 };
 </script>
 </html>
