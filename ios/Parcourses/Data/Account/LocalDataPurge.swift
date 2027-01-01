@@ -103,6 +103,7 @@ struct LocalDataPurge {
         defaults.removeObject(forKey: key)
       }
       try MenuImageCache.shared.purge()
+      try RecipePhotoStore.purge()
       // Produits signalés depuis l'appareil (#173) : ils disent ce que la personne a signalé.
       ReportedProducts(defaults: defaults).removeAll()
       urlCache.removeAllCachedResponses()

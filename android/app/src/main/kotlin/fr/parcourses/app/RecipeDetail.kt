@@ -74,6 +74,7 @@ internal class RecipeView(
     entry: JsonObject,
 ) {
     val entryId = entry.text("id")
+    val isFavoriteCopy = entry.text("calendar_id") == fr.parcourses.core.model.MenuFavorite.NO_CALENDAR
     val revision = entry.text("revision").toLongOrNull() ?: 1L
     private val recipe = entry["recipe"] as? JsonObject ?: JsonObject(emptyMap())
     val name = recipe.text("name")
@@ -232,6 +233,7 @@ internal fun RecipeDetail(
     kitchen: RecipeKitchen = RecipeKitchen(),
     lead: (@Composable () -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    importPreview: (@Composable () -> Unit)? = null,
 ) {
     val recipe = remember(entry) { RecipeView(entry) }
     if (mode == RecipeDetailMode.Cooking && store != null) {
@@ -243,9 +245,18 @@ internal fun RecipeDetail(
         color = containerColor,
         scroll = scroll,
         modifier = modifier.testTag(TAG_RECIPE_DETAIL),
-        topBar = { Column(Modifier.statusBarsPadding()) { ShoppingRecipeHeader(recipe, close) } },
+        topBar = {
+            Column(Modifier.statusBarsPadding()) {
+                ShoppingRecipeHeader(
+                    recipe,
+                    close,
+                    showClose =
+                        importPreview == null,
+                )
+            }
+        },
     ) { bars ->
-        ShoppingRecipeList(recipe, highlighted, lead, scroll, bars)
+        ShoppingRecipeList(recipe, highlighted, lead, scroll, bars, importPreview)
     }
 }
 
@@ -256,6 +267,7 @@ private fun ShoppingRecipeList(
     lead: (@Composable () -> Unit)?,
     scroll: LazyListState,
     bars: PaddingValues,
+    importPreview: (@Composable () -> Unit)?,
 ) {
     val consulted = stringResource(R.string.recipe_ingredient_consulted)
     LazyColumn(
@@ -268,6 +280,7 @@ private fun ShoppingRecipeList(
                 bottom = TicketDimens.spaceXs,
             ),
     ) {
+        if (importPreview != null) item(key = "import-photo") { importPreview() }
         recipe.image?.let { image ->
             item(key = "photo") {
                 MenuImageView(image, recipe.name, Modifier.padding(vertical = TicketDimens.spaceXs))

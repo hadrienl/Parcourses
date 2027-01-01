@@ -301,3 +301,7 @@ L'alerte d'un minuteur d'étape ouvre sa recette en cuisine, à l'étape termin�
 Écarts :
 - Écran avec une saisie ou un secret : iOS attend, puis ferme la feuille ouverte. Android pose la recette par-dessus et ne ferme rien (liste, partage, compte, invitation, dialogue des menus) ; il n'attend que la fin d'une connexion ou d'une opération de compte.
 - Décision de fin de courses (visite expirée) déjà affichée : elle passe avant la recette sur iOS ; sur Android, la recette la couvre et la fermer y ramène.
+
+### Import photo dans les favoris (#423)
+
+iOS et Android utilisent `RecipePhotoResult`, le contrat Recette v2 et `menus_execute('favorite_import', …)`. Les vecteurs communs couvrent les parts d’origine, les fractions dites explicitement et le refus des données qu’on ne sait pas normaliser. La fiche de consultation garde les parts en lecture seule. La photo est stockée sur l’appareil, hors sauvegarde, et supprimée avec les données locales du compte. Vision côté iOS et Tesseract avec le modèle français embarqué côté Android peuvent produire des transcriptions différentes. Les deux moteurs effectuent leur lecture sans transmettre la photo à un service d’analyse.

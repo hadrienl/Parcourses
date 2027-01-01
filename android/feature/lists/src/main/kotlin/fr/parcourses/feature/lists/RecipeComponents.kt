@@ -80,10 +80,15 @@ fun RecipeHeader(
     servings: Double?,
     modifier: Modifier = Modifier,
     image: MenuImage? = null,
+    localPhoto: (@Composable () -> Unit)? = null,
 ) {
     val colors = Kitchen.colors
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TicketDimens.spaceS)) {
-        if (image == null) IngredientsBand(photos) else MenuImageView(image, name) { IngredientsBand(photos) }
+        when {
+            localPhoto != null -> localPhoto()
+            image != null -> MenuImageView(image, name) { IngredientsBand(photos) }
+            else -> IngredientsBand(photos)
+        }
         Text(name, style = Kitchen.Type.recipeTitle, color = colors.ink, modifier = Modifier.semantics { heading() })
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(TicketDimens.spaceXs),

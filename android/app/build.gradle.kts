@@ -236,6 +236,7 @@ baselineProfile {
 }
 
 dependencies {
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation(project(":core:designsystem"))
     implementation(project(":core:network"))
     implementation(project(":core:data"))
@@ -304,6 +305,12 @@ tasks.withType<Test>().configureEach {
 }
 
 // Vecteurs des temps de recette (#225), même règle.
+val recipePhotoVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/recipe-photo")
+tasks.withType<Test>().configureEach {
+    inputs.dir(recipePhotoVectors).withPropertyName("recipePhotoVectors")
+    systemProperty("parcourses.recipePhotoVectors", recipePhotoVectors.asFile.absolutePath)
+}
+
 val recipeTimesVectors = rootProject.layout.projectDirectory.dir("../shared/test-vectors/recipe-times")
 
 tasks.withType<Test>().configureEach {

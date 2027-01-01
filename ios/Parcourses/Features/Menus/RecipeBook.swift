@@ -39,6 +39,10 @@ struct RecipeBook: View {
       searching ? RecipeFavoriteText.search(favorites, query) : current == .favorites ? favorites : []
     ScrollView {
       VStack(alignment: .leading, spacing: Space.s) {
+        RecipePhotoImportButton(model: model) {
+          query = ""
+          filter = .favorites
+        }
         if let name = model.calendar?.name, model.snapshot.calendars.count > 1, searching || current != .favorites {
           Text("Calendrier « \(name) »")
             .font(Kitchen.Font.meta)

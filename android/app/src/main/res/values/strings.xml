@@ -342,4 +342,22 @@
     <string name="store_failure_retrying">Ouverture…</string>
     <string name="store_failure_again">Vos listes ne s’ouvrent toujours pas.</string>
     <string name="menu_shopping_generated">C’est parti pour faire les courses !</string>
+    <string name="recipe_import_add">Ajouter une recette</string>
+    <string name="recipe_import_url">Depuis une URL</string>
+    <string name="recipe_import_camera">Depuis l’appareil photo</string>
+    <string name="recipe_import_library">Depuis la bibliothèque</string>
+    <string name="recipe_import_loading">Lecture de la photo…</string>
+    <string name="recipe_import_none">Aucune recette trouvée</string>
+    <string name="recipe_import_retry_photo">Essayez avec une photo plus nette de la recette.</string>
+    <string name="recipe_import_close">Fermer</string>
+    <string name="recipe_import_refuse">Refuser</string>
+    <string name="recipe_import_validate">Valider</string>
+    <string name="recipe_import_save_failed">Recette ou photo non enregistrée</string>
+    <string name="recipe_import_crop">Recadrer la photo</string>
+    <string name="recipe_import_crop_preview">Aperçu du recadrage</string>
+    <string name="recipe_import_zoom">Zoom</string>
+    <string name="recipe_import_horizontal">Horizontal</string>
+    <string name="recipe_import_vertical">Vertical</string>
+    <string name="recipe_import_cancel">Annuler</string>
+    <string name="recipe_import_apply">Appliquer</string>
 </resources>

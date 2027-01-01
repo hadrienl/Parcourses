@@ -100,6 +100,7 @@ fun RecipeBook(
     onOpen: (MenuEntry) -> Unit,
     chrome: RootChrome = RootChrome(),
     onOpenFavorite: (MenuFavorite) -> Unit = {},
+    importRecipe: (@Composable (onSaved: () -> Unit) -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var chosen by rememberSaveable { mutableStateOf<RecipeBookFilter?>(null) }
@@ -131,7 +132,13 @@ fun RecipeBook(
                     RecipeBookTopBar(chrome)
                     RootChromeBanner(chrome.account)
                     // Hors de la liste : défilée, la recherche reste sous la main.
-                    if (!menus.signedOut) RecipeSearchField(query, onQuery)
+                    if (!menus.signedOut) {
+                        RecipeSearchField(query, onQuery)
+                        importRecipe?.invoke {
+                            onQuery("")
+                            onFilter(RecipeBookFilter.Favorites)
+                        }
+                    }
                 }
             },
             // Au-dessus du clavier : les derniers résultats d'une recherche restent lisibles.

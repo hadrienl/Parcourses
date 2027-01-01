@@ -698,6 +698,23 @@ internal class MenusState(
         }
     }
 
+    suspend fun importFavorite(payload: JsonObject): String? {
+        val owner = accountId
+        var favorite: String? = null
+        return try {
+            send("favorite_import", payload) { result ->
+                favorite = result.text("favorite_id").ifBlank { null }
+                favorite?.let { id -> correct(owner) { it.withFavorite(id, payload, Instant.now().toString()) } }
+            }
+            reload()
+            favorite.takeIf { accountId == owner }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private suspend fun changeFavorite(id: String): RecipeFavoriteOutcome {
         val entry = entryJson(id)
         val favorite = entry?.text("favorite_id")?.ifBlank { null }

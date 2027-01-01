@@ -14,7 +14,9 @@ struct RecipeHeader: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.s) {
-      if entry.recipe.image != nil {
+      if entry.calendarId == MenuFavorite.noCalendar, let photo = RecipePhotoStore.image(entry.id) {
+        Image(uiImage: photo).resizable().scaledToFit().accessibilityLabel(entry.recipe.name)
+      } else if entry.recipe.image != nil {
         MenuImageView(photo: entry.recipe.image, variant: .full, label: entry.recipe.name) {
           if !typeSize.isAccessibilitySize { band }
         }

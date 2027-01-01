@@ -638,6 +638,20 @@ struct MenuInvitationDraft {
     return result
   }
 
+  func importFavorite(_ recipe: RecipePhotoResult) async -> UUID? {
+    guard let owner = account else { return nil }
+    let entry = recipe.entry
+    let result = try? await request("favorite_import", recipe.payload) { confirmed in
+      guard account == owner, let raw = confirmed?["favorite_id"] as? String, let id = UUID(uuidString: raw) else {
+        return
+      }
+      snapshot.addFavorite(id, from: entry)
+      cacheSnapshot()
+    }
+    guard account == owner, let raw = result?["favorite_id"] as? String else { return nil }
+    return UUID(uuidString: raw)
+  }
+
   /// Ajoute la recette du plat aux favoris, ou retire son favori (#235). Le cœur affiché suit la réponse du serveur,
   /// puis l'instantané relu. Si l'opération n'a pas abouti, l'instantané est relu aussi, pour qu'un nouvel essai parte
   /// de la révision et du cœur du serveur (plat modifié entre-temps par un proche ou un agent).
@@ -653,6 +667,7 @@ struct MenuInvitationDraft {
         guard account == owner else { return }
         if let removed {
           snapshot.removeFavorite(removed)
+          RecipePhotoStore.remove(removed)
           // Remis en favori ailleurs, le plat comptera comme un nouveau favori : son rappel sera retiré.
           knownFavorites.formIntersection(snapshot.entries.filter { $0.favoriteId != nil }.map(\.id))
         } else if let id = (result?["favorite_id"] as? String).flatMap(UUID.init(uuidString:)) {
