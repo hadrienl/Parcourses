@@ -99,10 +99,11 @@ internal fun AgentNoticeCard(
         if (!announced || shown) return@LaunchedEffect
         // La place du bloc n'est mesurée qu'à l'image suivante.
         withFrameNanos {}
+        // Noté avant : un doigt posé pendant le défilement l'interrompt.
+        shown = true
         view.bringIntoView()
         // Plus haut que l'écran, il se lit par son début.
         view.bringIntoView(Rect(0f, 0f, 1f, 1f))
-        shown = true
     }
     Column(
         Modifier
