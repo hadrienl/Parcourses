@@ -10,6 +10,7 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import com.googlecode.tesseract.android.TessBaseAPI
+import com.googlecode.tesseract.android.TessBaseAPI.PageIteratorLevel
 import java.io.File
 import java.io.IOException
 
@@ -48,12 +49,34 @@ internal object RecipePhotoReader {
             try {
                 check(engine.init(modelRoot.absolutePath, "fra", TessBaseAPI.OEM_LSTM_ONLY))
                 engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
+                // Seuil de Sauvola : une page courbe ou mal éclairée garde ses mots près de la reliure.
+                check(engine.setVariable("thresholding_method", "2")) { "seuil de Tesseract refusé" }
                 engine.setImage(bitmap)
-                RecipePhotoResult.parse(engine.getUTF8Text().orEmpty())
+                // La reconnaissance se fait ici ; l'itérateur rend ensuite les mots et leurs cadres.
+                engine.getUTF8Text()
+                RecipePhotoResult.parse(RecipePhotoWords.lines(words(engine)))
             } finally {
                 engine.recycle()
             }
         return recipe?.let { PhotoDraft(it, bitmap) }
+    }
+
+    private fun words(engine: TessBaseAPI): List<RecipePhotoWord> {
+        val page = engine.resultIterator ?: return emptyList()
+        val words = mutableListOf<RecipePhotoWord>()
+        try {
+            page.begin()
+            do {
+                val box = page.getBoundingRect(PageIteratorLevel.RIL_WORD)
+                val text = page.getUTF8Text(PageIteratorLevel.RIL_WORD).orEmpty()
+                val opensLine = page.isAtBeginningOf(PageIteratorLevel.RIL_TEXTLINE)
+                val confidence = page.confidence(PageIteratorLevel.RIL_WORD)
+                words += RecipePhotoWord(text, box.left, box.top, box.right, box.bottom, opensLine, confidence)
+            } while (page.next(PageIteratorLevel.RIL_WORD))
+        } finally {
+            page.delete()
+        }
+        return words
     }
 
     private fun decode(

@@ -3,6 +3,7 @@ package fr.parcourses.app
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -109,7 +110,7 @@ private class RecipePhotoImport(
                     failure = if (unreadable) ImportFailure.UnreadablePhoto else ImportFailure.NoRecipe
                 }
             } finally {
-                temporary?.delete()
+                if (temporary?.delete() == false) Log.w("RecipePhoto", "photo temporaire non effacée")
                 loading = false
             }
         }

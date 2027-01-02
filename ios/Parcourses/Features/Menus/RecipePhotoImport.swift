@@ -2,34 +2,8 @@ import AVFoundation
 import ImageIO
 import PhotosUI
 import SwiftUI
-import Vision
 
-nonisolated struct RecipePhotoResult: Sendable {
-  let name: String
-  let servings: Int
-  let ingredients: [Ingredient]
-  let steps: [String]
-
-  struct Ingredient: Sendable {
-    let name: String
-    let value: Double
-    let unit: String
-  }
-
-  var payload: [String: Any] {
-    [
-      "servings": servings,
-      "recipe": [
-        "@context": "https://schema.org", "@type": "Recipe", "name": name,
-        "recipeYield": ["@type": "QuantitativeValue", "value": 1, "unitText": "portion"],
-        "recipeIngredient": ingredients.map {
-          ["@type": "PropertyValue", "name": $0.name, "value": $0.value, "unitCode": $0.unit] as [String: Any]
-        },
-        "recipeInstructions": steps.map { ["@type": "HowToStep", "text": $0] },
-      ],
-    ]
-  }
-
+extension RecipePhotoResult {
   var entry: MenuEntry {
     MenuEntry(
       id: UUID(), calendarId: MenuFavorite.noCalendar, date: "", position: 0, servings: Double(servings),
@@ -38,99 +12,6 @@ nonisolated struct RecipePhotoResult: Sendable {
         recipeIngredient: ingredients.map { MenuIngredient(name: $0.name, value: $0.value, unitCode: $0.unit) },
         recipeInstructions: steps.map { MenuStep(text: $0) }),
       ready: false, shoppingOutdated: false)
-  }
-
-  /// Gabarit conservateur : une recette, sections explicites, parts et quantités lisibles.
-  static func parse(_ text: String) -> Self? {
-    let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-      .filter { !$0.isEmpty }
-    func heading(_ line: String) -> String {
-      line.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr"))
-        .trimmingCharacters(in: CharacterSet(charactersIn: " :"))
-    }
-    // Un titre de section répété annonce une seconde recette : rien ne dit où la première s'arrête.
-    let ingredientHeadings = lines.indices.filter { ["ingredients", "les ingredients"].contains(heading(lines[$0])) }
-    let stepHeadings = lines.indices.filter { ["preparation", "etapes", "methode"].contains(heading(lines[$0])) }
-    guard ingredientHeadings.count == 1, stepHeadings.count == 1,
-      let ingredientsStart = ingredientHeadings.first, let stepsStart = stepHeadings.first,
-      ingredientsStart > 0, stepsStart > ingredientsStart + 1, stepsStart + 1 < lines.count,
-      let name = lines.first, name.count <= 200, name.contains(where: \.isLetter)
-    else { return nil }
-    let parts = lines[1..<ingredientsStart].compactMap { line in
-      line.firstMatch(of: /(?i)^(?:pour\s+)?([1-9][0-9]{0,2})\s*(?:personnes?|parts?|pers\.?)(?!\p{L})/)
-    }
-    guard parts.count == 1, let servings = Int(parts[0].1) else { return nil }
-
-    var ingredients: [Ingredient] = []
-    for line in lines[(ingredientsStart + 1)..<stepsStart] {
-      // Une seule ligne illisible refuse toute la recette : rien n'est deviné.
-      guard let ingredient = ingredient(line, servings: servings) else { return nil }
-      ingredients.append(ingredient)
-    }
-
-    var steps: [String] = []
-    for line in lines[(stepsStart + 1)...] {
-      if let numbered = line.wholeMatch(of: /[0-9]+[.)]\s+(.+)/) {
-        steps.append(String(numbered.1))
-      } else if let last = steps.popLast() {
-        steps.append(last + " " + line)
-      } else {
-        steps.append(line)
-      }
-    }
-    guard ingredients.count <= 100, steps.count <= 100, steps.allSatisfy({ $0.count <= 3000 }) else { return nil }
-    return Self(name: name, servings: servings, ingredients: ingredients, steps: steps)
-  }
-
-  private static let units = [
-    "kg": "KGM", "kilo": "KGM", "kilogramme": "KGM", "g": "GRM", "gr": "GRM", "gramme": "GRM", "ml": "MLT",
-    "millilitre": "MLT", "cl": "CLT", "centilitre": "CLT", "l": "LTR", "litre": "LTR", "pièce": "C62",
-  ]
-
-  private static func ingredient(_ line: String, servings: Int) -> Ingredient? {
-    guard
-      let match = line.wholeMatch(
-        of:
-          /(?i)[•·–-]?\s*(\d+\/\d+|\d+(?:[,.]\d+)?|[¼½¾])\s*(?:(kgs?|kilos?|kilogrammes?|g|grs?|grammes?|ml|millilitres?|cl|centilitres?|l|litres?|pi[èÈ]ces?)\.?\s+|\s+)(.+)/
-      )
-    else { return nil }
-    let quantity = String(match.1)
-    let raw = String(match.3)
-    let name = raw.replacingOccurrences(
-      of: "^(?:de\\s+|d['’])", with: "", options: [.regularExpression, .caseInsensitive]
-    ).trimmingCharacters(in: .whitespaces)
-    // « 3 à 4 », « 2 x 400 g », « 1 ½ », « 1.500 » : plage ou quantité composée, jamais réduite à son premier nombre.
-    guard name.count <= 200, name.first?.isLetter == true,
-      name.lowercased().firstMatch(of: /^(?:à|a|ou|et|x|soit)(?!\p{L})/) == nil,
-      quantity.wholeMatch(of: /[1-9]\d*\.\d{3}/) == nil
-    else { return nil }
-    let terms = quantity.split(separator: "/").map { Double($0.replacingOccurrences(of: ",", with: ".")) ?? 0 }
-    let amount = ["¼": 0.25, "½": 0.5, "¾": 0.75][quantity] ?? (terms[0] / (terms.count == 2 ? terms[1] : 1))
-    guard match.2 != nil || isCountable(raw, amount) else { return nil }
-    let value = (amount / Double(servings) * 1000).rounded() / 1000
-    guard value.isFinite, value > 0, value <= 1_000_000 else { return nil }
-    var unit = match.2?.lowercased() ?? "pièce"
-    if unit.hasSuffix("s") { unit.removeLast() }
-    return units[unit].map { Ingredient(name: name, value: value, unit: $0) }
-  }
-
-  /// Sans unité, la ligne compte des pièces. « 200 de farine » ou « 2 cs d'huile » ont perdu la leur, et une centaine de
-  /// pièces trahit une unité mal lue (« 2009 farine » pour « 200 g »).
-  private static func isCountable(_ name: String, _ amount: Double) -> Bool {
-    amount <= 100 && !name.lowercased().contains("cuill")
-      && name.lowercased().firstMatch(
-        of:
-          /^(?:d['’]|(?:de|c|cs|cc|càs|càc|cas|cac|cà|cuil\p{L}*|décilitres?|pincées?|verres?|tasses?|mg|dl|dcl|oz|livres?|demi\p{L}*)(?!\p{L}))/
-      ) == nil
-  }
-
-  static func recognize(_ photo: CGImage) async throws -> Self? {
-    var request = RecognizeTextRequest()
-    request.recognitionLevel = .accurate
-    request.recognitionLanguages = [.init(identifier: "fr-FR")]
-    request.usesLanguageCorrection = true
-    let observations = try await request.perform(on: photo)
-    return parse(observations.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n"))
   }
 }
 

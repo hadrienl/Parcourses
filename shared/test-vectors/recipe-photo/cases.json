@@ -57,7 +57,55 @@
   },
   {
     "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 c. à soupe de crème\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
-    "expected": null
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Gratin de courgettes",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "courgettes",
+            "unitCode": "KGM",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "crème",
+            "unitCode": "MLT",
+            "value": 7.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "LTR",
+            "value": 0.125
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Coupez les courgettes."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites gratiner au four."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
   },
   {
     "text": "Liste de courses\nPoires\nPain",
@@ -65,11 +113,107 @@
   },
   {
     "text": "Gratin de courgettes\nPour 4 à 6 personnes\nIngrédients\n1 kg de courgettes\n200 g de chèvre frais\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
-    "expected": null
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Gratin de courgettes",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "courgettes",
+            "unitCode": "KGM",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "chèvre frais",
+            "unitCode": "GRM",
+            "value": 50
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "LTR",
+            "value": 0.125
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Coupez les courgettes."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites gratiner au four."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
   },
   {
     "text": "Gratin de courgettes\nPour 4/6 personnes\nIngrédients\n1 kg de courgettes\n200 g de chèvre frais\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
-    "expected": null
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Gratin de courgettes",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "courgettes",
+            "unitCode": "KGM",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "chèvre frais",
+            "unitCode": "GRM",
+            "value": 50
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "LTR",
+            "value": 0.125
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Coupez les courgettes."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites gratiner au four."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
   },
   {
     "text": "Gratin de courgettes\nPour 4,5 parts\nIngrédients\n1 kg de courgettes\n200 g de chèvre frais\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
@@ -85,19 +229,211 @@
   },
   {
     "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 cs d'huile\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
-    "expected": null
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Gratin de courgettes",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "courgettes",
+            "unitCode": "KGM",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "huile",
+            "unitCode": "MLT",
+            "value": 7.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "LTR",
+            "value": 0.125
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Coupez les courgettes."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites gratiner au four."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
   },
   {
     "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 càs d'huile\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
-    "expected": null
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Gratin de courgettes",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "courgettes",
+            "unitCode": "KGM",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "huile",
+            "unitCode": "MLT",
+            "value": 7.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "LTR",
+            "value": 0.125
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Coupez les courgettes."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites gratiner au four."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
   },
   {
     "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 cuil. à soupe d'huile\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
-    "expected": null
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Gratin de courgettes",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "courgettes",
+            "unitCode": "KGM",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "huile",
+            "unitCode": "MLT",
+            "value": 7.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "LTR",
+            "value": 0.125
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Coupez les courgettes."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites gratiner au four."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
   },
   {
     "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 c à soupe d'huile\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
-    "expected": null
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Gratin de courgettes",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "courgettes",
+            "unitCode": "KGM",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "huile",
+            "unitCode": "MLT",
+            "value": 7.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "LTR",
+            "value": 0.125
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Coupez les courgettes."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites gratiner au four."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
   },
   {
     "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n1 demi-litre de crème\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
@@ -209,7 +545,55 @@
   },
   {
     "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n1 cà soupe d'huile\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
-    "expected": null
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Gratin de courgettes",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "courgettes",
+            "unitCode": "KGM",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "huile",
+            "unitCode": "MLT",
+            "value": 3.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "LTR",
+            "value": 0.125
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Coupez les courgettes."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites gratiner au four."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
   },
   {
     "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 grosses cuillères d'huile\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
@@ -256,6 +640,2267 @@
           {
             "@type": "HowToStep",
             "text": "Faites gratiner au four."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "page sans titres, deux colonnes, suites de ligne, cuillères et sel sans quantité",
+    "lines": [
+      ["RAGOÛT DE LENTILLES", 60, 80, 560, 44],
+      ["PRÉPARATION : 20 min", 60, 200, 210, 18],
+      ["CUISSON : 1 h 10", 350, 198, 170, 18],
+      ["POUR 4/6 PERSONNES", 60, 230, 220, 18],
+      ["PROGRAMME :", 350, 230, 120, 18],
+      ["1 kg de potimarron coupé", 92, 300, 300, 20],
+      ["en dés de 2 à 3 cm", 112, 320, 200, 20],
+      ["250 ml de bouillon", 66, 340, 240, 20],
+      ["2 poireaux (400 g) émincés", 92, 360, 270, 20],
+      ["(env 5 mm)", 112, 380, 110, 20],
+      ["1 branche de céleri*", 92, 400, 190, 20],
+      ["300 g de lentilles vertes", 455, 295, 240, 20],
+      ["2 gousses d’ail*", 480, 315, 180, 20],
+      ["3 c.s. d’huile", 480, 335, 140, 20],
+      ["4 c.s. de Farinor®", 480, 355, 200, 20],
+      ["2 c.c. de cumin", 480, 375, 180, 20],
+      ["sel, poivre", 500, 395, 110, 20],
+      ["1 La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau", 64, 440, 860, 20],
+      ["froide, à couvert.", 100, 460, 200, 20],
+      ["2 Le lendemain, faites revenir les poireaux et l’ail dans l’huile, 5 minutes/", 62, 480, 862, 20],
+      ["feu moyen.", 100, 500, 110, 20],
+      ["3 Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à", 62, 520, 860, 20],
+      ["60 minutes, en remuant.", 100, 540, 260, 20],
+      ["ASTUCES", 58, 590, 100, 16],
+      ["Remplacez le potimarron par 500 g de carottes selon la saison.", 98, 620, 700, 20],
+      ["128", 20, 700, 30, 14]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "RAGOÛT DE LENTILLES",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "potimarron coupé en dés de 2 à 3 cm",
+            "unitCode": "KGM",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "bouillon",
+            "unitCode": "MLT",
+            "value": 62.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "poireaux (400 g) émincés (env 5 mm)",
+            "unitCode": "C62",
+            "value": 0.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "branche de céleri",
+            "unitCode": "C62",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lentilles vertes",
+            "unitCode": "GRM",
+            "value": 75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "gousses d’ail",
+            "unitCode": "C62",
+            "value": 0.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "huile",
+            "unitCode": "MLT",
+            "value": 11.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "Farinor",
+            "unitCode": "MLT",
+            "value": 15
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "cumin",
+            "unitCode": "MLT",
+            "value": 2.5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Prévoir aussi : sel, poivre."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau froide, à couvert."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Le lendemain, faites revenir les poireaux et l’ail dans l’huile, 5 minutes/feu moyen."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à 60 minutes, en remuant."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "numéro et quantité lus à part",
+    "lines": [
+      ["RAGOÛT DE LENTILLES", 60, 80, 560, 44],
+      ["PRÉPARATION : 20 min", 60, 200, 210, 18],
+      ["CUISSON : 1 h 10", 350, 198, 170, 18],
+      ["POUR 4/6 PERSONNES", 60, 230, 220, 18],
+      ["PROGRAMME :", 350, 230, 120, 18],
+      ["en dés de 2 à 3 cm", 112, 320, 200, 20],
+      ["250 ml de bouillon", 66, 340, 240, 20],
+      ["2 poireaux (400 g) émincés", 92, 360, 270, 20],
+      ["(env 5 mm)", 112, 380, 110, 20],
+      ["1 branche de céleri*", 92, 400, 190, 20],
+      ["300 g de lentilles vertes", 455, 295, 240, 20],
+      ["2 gousses d’ail*", 480, 315, 180, 20],
+      ["3 c.s. d’huile", 480, 335, 140, 20],
+      ["4 c.s. de Farinor®", 480, 355, 200, 20],
+      ["2 c.c. de cumin", 480, 375, 180, 20],
+      ["sel, poivre", 500, 395, 110, 20],
+      ["1 La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau", 64, 440, 860, 20],
+      ["froide, à couvert.", 100, 460, 200, 20],
+      ["feu moyen.", 100, 500, 110, 20],
+      ["3 Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à", 62, 520, 860, 20],
+      ["60 minutes, en remuant.", 100, 540, 260, 20],
+      ["ASTUCES", 58, 590, 100, 16],
+      ["Remplacez le potimarron par 500 g de carottes selon la saison.", 98, 620, 700, 20],
+      ["128", 20, 700, 30, 14],
+      ["1 kg", 92, 300, 50, 20],
+      ["de potimarron coupé", 150, 301, 240, 20],
+      ["2", 62, 482, 12, 16],
+      ["Le lendemain, faites revenir les poireaux et l’ail dans l’huile, 5 minutes/", 100, 480, 822, 20]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "RAGOÛT DE LENTILLES",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "potimarron coupé en dés de 2 à 3 cm",
+            "unitCode": "KGM",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "bouillon",
+            "unitCode": "MLT",
+            "value": 62.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "poireaux (400 g) émincés (env 5 mm)",
+            "unitCode": "C62",
+            "value": 0.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "branche de céleri",
+            "unitCode": "C62",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lentilles vertes",
+            "unitCode": "GRM",
+            "value": 75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "gousses d’ail",
+            "unitCode": "C62",
+            "value": 0.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "huile",
+            "unitCode": "MLT",
+            "value": 11.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "Farinor",
+            "unitCode": "MLT",
+            "value": 15
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "cumin",
+            "unitCode": "MLT",
+            "value": 2.5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Prévoir aussi : sel, poivre."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau froide, à couvert."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Le lendemain, faites revenir les poireaux et l’ail dans l’huile, 5 minutes/feu moyen."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à 60 minutes, en remuant."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "ingrédients et étapes côte à côte",
+    "lines": [
+      ["Curry de pois chiches", 60, 60, 500, 44],
+      ["6 personnes - 15 min", 60, 120, 300, 18],
+      ["INGRÉDIENTS", 60, 160, 150, 18],
+      ["500 g de pois chiches", 60, 190, 210, 18],
+      ["1 chou-fleur coupé en 8", 60, 212, 230, 18],
+      ["morceaux", 60, 234, 90, 18],
+      ["1 c. à café de piment", 60, 256, 210, 18],
+      ["d’Espelette", 60, 278, 110, 18],
+      ["40 cl de lait de coco", 60, 300, 200, 18],
+      ["Sel et poivre du moulin", 60, 322, 220, 18],
+      ["PRÉPARATION", 400, 160, 150, 18],
+      ["1. Faites dorer le chou-fleur dans une grande sauteuse, puis", 400, 190, 500, 18],
+      ["réservez.", 420, 210, 80, 18],
+      ["2. Ajoutez les pois chiches, le piment et le lait de coco. Salez.", 400, 230, 500, 18],
+      ["3. Laissez mijoter 20 min à feu doux.", 400, 250, 320, 18]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Curry de pois chiches",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "pois chiches",
+            "unitCode": "GRM",
+            "value": 83.333
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "chou-fleur coupé en 8 morceaux",
+            "unitCode": "C62",
+            "value": 0.167
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "piment d’Espelette",
+            "unitCode": "MLT",
+            "value": 0.833
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait de coco",
+            "unitCode": "CLT",
+            "value": 6.667
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Prévoir aussi : sel et poivre du moulin."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites dorer le chou-fleur dans une grande sauteuse, puis réservez."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Ajoutez les pois chiches, le piment et le lait de coco. Salez."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Laissez mijoter 20 min à feu doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 6
+    }
+  },
+  {
+    "name": "étapes sans titre ni numéro, sous-titres d’ingrédients",
+    "lines": [
+      ["Tarte aux blettes", 60, 60, 500, 44],
+      ["Pour 8 personnes", 60, 120, 200, 18],
+      ["Pour la pâte", 60, 170, 110, 18],
+      ["200 g de farine", 60, 200, 160, 18],
+      ["100 g de beurre froid", 60, 230, 190, 18],
+      ["Pour la garniture", 460, 170, 160, 18],
+      ["3 œufs", 460, 200, 70, 18],
+      ["1 pincée de muscade", 460, 230, 180, 18],
+      ["La pâte. Mélangez la farine et le beurre du bout des doigts, puis", 60, 300, 800, 18],
+      ["étalez-la dans un moule.", 60, 322, 300, 18],
+      ["La garniture. Battez les œufs avec la muscade et versez-les sur la pâte.", 60, 370, 780, 18],
+      ["Enfournez 35 min à 180 °C.", 60, 418, 300, 18]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Tarte aux blettes",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "farine",
+            "unitCode": "GRM",
+            "value": 25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "beurre froid",
+            "unitCode": "GRM",
+            "value": 12.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.375
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "pincée de muscade",
+            "unitCode": "C62",
+            "value": 0.125
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "La pâte. Mélangez la farine et le beurre du bout des doigts, puis étalez-la dans un moule."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "La garniture. Battez les œufs avec la muscade et versez-les sur la pâte."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Enfournez 35 min à 180 °C."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 8
+    }
+  },
+  {
+    "name": "même page, blocs lus dans un autre ordre",
+    "lines": [
+      ["300 g de lentilles vertes", 455, 295, 240, 20],
+      ["2 gousses d’ail*", 480, 315, 180, 20],
+      ["3 c.s. d’huile", 480, 335, 140, 20],
+      ["4 c.s. de Farinor®", 480, 355, 200, 20],
+      ["2 c.c. de cumin", 480, 375, 180, 20],
+      ["sel, poivre", 500, 395, 110, 20],
+      ["1 La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau", 64, 440, 860, 20],
+      ["froide, à couvert.", 100, 460, 200, 20],
+      ["2 Le lendemain, faites revenir les poireaux et l’ail dans l’huile, 5 minutes/", 62, 480, 862, 20],
+      ["feu moyen.", 100, 500, 110, 20],
+      ["3 Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à", 62, 520, 860, 20],
+      ["60 minutes, en remuant.", 100, 540, 260, 20],
+      ["ASTUCES", 58, 590, 100, 16],
+      ["Remplacez le potimarron par 500 g de carottes selon la saison.", 98, 620, 700, 20],
+      ["128", 20, 700, 30, 14],
+      ["1 kg de potimarron coupé", 92, 300, 300, 20],
+      ["en dés de 2 à 3 cm", 112, 320, 200, 20],
+      ["250 ml de bouillon", 66, 340, 240, 20],
+      ["2 poireaux (400 g) émincés", 92, 360, 270, 20],
+      ["(env 5 mm)", 112, 380, 110, 20],
+      ["1 branche de céleri*", 92, 400, 190, 20],
+      ["RAGOÛT DE LENTILLES", 60, 80, 560, 44],
+      ["PRÉPARATION : 20 min", 60, 200, 210, 18],
+      ["CUISSON : 1 h 10", 350, 198, 170, 18],
+      ["POUR 4/6 PERSONNES", 60, 230, 220, 18],
+      ["PROGRAMME :", 350, 230, 120, 18]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "RAGOÛT DE LENTILLES",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "potimarron coupé en dés de 2 à 3 cm",
+            "unitCode": "KGM",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "bouillon",
+            "unitCode": "MLT",
+            "value": 62.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "poireaux (400 g) émincés (env 5 mm)",
+            "unitCode": "C62",
+            "value": 0.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "branche de céleri",
+            "unitCode": "C62",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lentilles vertes",
+            "unitCode": "GRM",
+            "value": 75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "gousses d’ail",
+            "unitCode": "C62",
+            "value": 0.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "huile",
+            "unitCode": "MLT",
+            "value": 11.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "Farinor",
+            "unitCode": "MLT",
+            "value": 15
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "cumin",
+            "unitCode": "MLT",
+            "value": 2.5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Prévoir aussi : sel, poivre."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau froide, à couvert."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Le lendemain, faites revenir les poireaux et l’ail dans l’huile, 5 minutes/feu moyen."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à 60 minutes, en remuant."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "étape 2 non lue",
+    "lines": [
+      ["RAGOÛT DE LENTILLES", 60, 80, 560, 44],
+      ["PRÉPARATION : 20 min", 60, 200, 210, 18],
+      ["CUISSON : 1 h 10", 350, 198, 170, 18],
+      ["POUR 4/6 PERSONNES", 60, 230, 220, 18],
+      ["PROGRAMME :", 350, 230, 120, 18],
+      ["1 kg de potimarron coupé", 92, 300, 300, 20],
+      ["en dés de 2 à 3 cm", 112, 320, 200, 20],
+      ["250 ml de bouillon", 66, 340, 240, 20],
+      ["2 poireaux (400 g) émincés", 92, 360, 270, 20],
+      ["(env 5 mm)", 112, 380, 110, 20],
+      ["1 branche de céleri*", 92, 400, 190, 20],
+      ["300 g de lentilles vertes", 455, 295, 240, 20],
+      ["2 gousses d’ail*", 480, 315, 180, 20],
+      ["3 c.s. d’huile", 480, 335, 140, 20],
+      ["4 c.s. de Farinor®", 480, 355, 200, 20],
+      ["2 c.c. de cumin", 480, 375, 180, 20],
+      ["sel, poivre", 500, 395, 110, 20],
+      ["1 La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau", 64, 440, 860, 20],
+      ["froide, à couvert.", 100, 460, 200, 20],
+      ["3 Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à", 62, 520, 860, 20],
+      ["60 minutes, en remuant.", 100, 540, 260, 20],
+      ["ASTUCES", 58, 590, 100, 16],
+      ["Remplacez le potimarron par 500 g de carottes selon la saison.", 98, 620, 700, 20],
+      ["128", 20, 700, 30, 14]
+    ],
+    "expected": null
+  },
+  {
+    "name": "ligne perdue dans une étape",
+    "lines": [
+      ["Curry de pois chiches", 60, 60, 500, 44],
+      ["6 personnes - 15 min", 60, 120, 300, 18],
+      ["INGRÉDIENTS", 60, 160, 150, 18],
+      ["500 g de pois chiches", 60, 190, 210, 18],
+      ["1 chou-fleur coupé en 8", 60, 212, 230, 18],
+      ["morceaux", 60, 234, 90, 18],
+      ["1 c. à café de piment", 60, 256, 210, 18],
+      ["d’Espelette", 60, 278, 110, 18],
+      ["40 cl de lait de coco", 60, 300, 200, 18],
+      ["Sel et poivre du moulin", 60, 322, 220, 18],
+      ["PRÉPARATION", 400, 160, 150, 18],
+      ["1. Faites dorer le chou-fleur dans une grande sauteuse, puis", 400, 190, 500, 18],
+      ["2. Ajoutez les pois chiches, le piment et le lait de coco. Salez.", 400, 230, 500, 18],
+      ["3. Laissez mijoter 20 min à feu doux.", 400, 250, 320, 18]
+    ],
+    "expected": null
+  },
+  {
+    "name": "fin de la dernière étape perdue",
+    "lines": [
+      ["RAGOÛT DE LENTILLES", 60, 80, 560, 44],
+      ["PRÉPARATION : 20 min", 60, 200, 210, 18],
+      ["CUISSON : 1 h 10", 350, 198, 170, 18],
+      ["POUR 4/6 PERSONNES", 60, 230, 220, 18],
+      ["PROGRAMME :", 350, 230, 120, 18],
+      ["1 kg de potimarron coupé", 92, 300, 300, 20],
+      ["en dés de 2 à 3 cm", 112, 320, 200, 20],
+      ["250 ml de bouillon", 66, 340, 240, 20],
+      ["2 poireaux (400 g) émincés", 92, 360, 270, 20],
+      ["(env 5 mm)", 112, 380, 110, 20],
+      ["1 branche de céleri*", 92, 400, 190, 20],
+      ["300 g de lentilles vertes", 455, 295, 240, 20],
+      ["2 gousses d’ail*", 480, 315, 180, 20],
+      ["3 c.s. d’huile", 480, 335, 140, 20],
+      ["4 c.s. de Farinor®", 480, 355, 200, 20],
+      ["2 c.c. de cumin", 480, 375, 180, 20],
+      ["sel, poivre", 500, 395, 110, 20],
+      ["1 La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau", 64, 440, 860, 20],
+      ["froide, à couvert.", 100, 460, 200, 20],
+      ["2 Le lendemain, faites revenir les poireaux et l’ail dans l’huile, 5 minutes/", 62, 480, 862, 20],
+      ["feu moyen.", 100, 500, 110, 20],
+      ["3 Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à", 62, 520, 860, 20],
+      ["ASTUCES", 58, 590, 100, 16],
+      ["Remplacez le potimarron par 500 g de carottes selon la saison.", 98, 620, 700, 20],
+      ["128", 20, 700, 30, 14]
+    ],
+    "expected": null
+  },
+  {
+    "name": "ingrédient perdu au milieu d’une colonne",
+    "lines": [
+      ["RAGOÛT DE LENTILLES", 60, 80, 560, 44],
+      ["PRÉPARATION : 20 min", 60, 200, 210, 18],
+      ["CUISSON : 1 h 10", 350, 198, 170, 18],
+      ["POUR 4/6 PERSONNES", 60, 230, 220, 18],
+      ["PROGRAMME :", 350, 230, 120, 18],
+      ["1 kg de potimarron coupé", 92, 300, 300, 20],
+      ["en dés de 2 à 3 cm", 112, 320, 200, 20],
+      ["250 ml de bouillon", 66, 340, 240, 20],
+      ["2 poireaux (400 g) émincés", 92, 360, 270, 20],
+      ["(env 5 mm)", 112, 380, 110, 20],
+      ["1 branche de céleri*", 92, 400, 190, 20],
+      ["300 g de lentilles vertes", 455, 295, 240, 20],
+      ["2 gousses d’ail*", 480, 315, 180, 20],
+      ["3 c.s. d’huile", 480, 335, 140, 20],
+      ["2 c.c. de cumin", 480, 375, 180, 20],
+      ["sel, poivre", 500, 395, 110, 20],
+      ["1 La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau", 64, 440, 860, 20],
+      ["froide, à couvert.", 100, 460, 200, 20],
+      ["2 Le lendemain, faites revenir les poireaux et l’ail dans l’huile, 5 minutes/", 62, 480, 862, 20],
+      ["feu moyen.", 100, 500, 110, 20],
+      ["3 Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à", 62, 520, 860, 20],
+      ["60 minutes, en remuant.", 100, 540, 260, 20],
+      ["ASTUCES", 58, 590, 100, 16],
+      ["Remplacez le potimarron par 500 g de carottes selon la saison.", 98, 620, 700, 20],
+      ["128", 20, 700, 30, 14]
+    ],
+    "expected": null
+  },
+  {
+    "name": "chiffre lu comme une lettre",
+    "lines": [
+      ["Curry de pois chiches", 60, 60, 500, 44],
+      ["6 personnes - 15 min", 60, 120, 300, 18],
+      ["INGRÉDIENTS", 60, 160, 150, 18],
+      ["500 g de pois chiches", 60, 190, 210, 18],
+      ["1 chou-fleur coupé en 8", 60, 212, 230, 18],
+      ["morceaux", 60, 234, 90, 18],
+      ["1 c. à café de piment", 60, 256, 210, 18],
+      ["d’Espelette", 60, 278, 110, 18],
+      ["4O cl de lait de coco", 60, 300, 200, 18],
+      ["Sel et poivre du moulin", 60, 322, 220, 18],
+      ["PRÉPARATION", 400, 160, 150, 18],
+      ["1. Faites dorer le chou-fleur dans une grande sauteuse, puis", 400, 190, 500, 18],
+      ["réservez.", 420, 210, 80, 18],
+      ["2. Ajoutez les pois chiches, le piment et le lait de coco. Salez.", 400, 230, 500, 18],
+      ["3. Laissez mijoter 20 min à feu doux.", 400, 250, 320, 18]
+    ],
+    "expected": null
+  },
+  {
+    "name": "« 2 » lu « z » : pas la suite de l’ingrédient précédent",
+    "lines": [
+      ["RAGOÛT DE LENTILLES", 60, 80, 560, 44],
+      ["PRÉPARATION : 20 min", 60, 200, 210, 18],
+      ["CUISSON : 1 h 10", 350, 198, 170, 18],
+      ["POUR 4/6 PERSONNES", 60, 230, 220, 18],
+      ["PROGRAMME :", 350, 230, 120, 18],
+      ["1 kg de potimarron coupé", 92, 300, 300, 20],
+      ["en dés de 2 à 3 cm", 112, 320, 200, 20],
+      ["250 ml de bouillon", 66, 340, 240, 20],
+      ["2 poireaux (400 g) émincés", 92, 360, 270, 20],
+      ["(env 5 mm)", 112, 380, 110, 20],
+      ["1 branche de céleri*", 92, 400, 190, 20],
+      ["300 g de lentilles vertes", 455, 295, 240, 20],
+      ["z gousses d’ail*", 480, 315, 180, 20],
+      ["3 c.s. d’huile", 480, 335, 140, 20],
+      ["4 c.s. de Farinor®", 480, 355, 200, 20],
+      ["2 c.c. de cumin", 480, 375, 180, 20],
+      ["sel, poivre", 500, 395, 110, 20],
+      ["1 La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau", 64, 440, 860, 20],
+      ["froide, à couvert.", 100, 460, 200, 20],
+      ["2 Le lendemain, faites revenir les poireaux et l’ail dans l’huile, 5 minutes/", 62, 480, 862, 20],
+      ["feu moyen.", 100, 500, 110, 20],
+      ["3 Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à", 62, 520, 860, 20],
+      ["60 minutes, en remuant.", 100, 540, 260, 20],
+      ["ASTUCES", 58, 590, 100, 16],
+      ["Remplacez le potimarron par 500 g de carottes selon la saison.", 98, 620, 700, 20],
+      ["128", 20, 700, 30, 14]
+    ],
+    "expected": null
+  },
+  {
+    "name": "unité restée seule : « soo ml »",
+    "lines": [
+      ["RAGOÛT DE LENTILLES", 60, 80, 560, 44],
+      ["PRÉPARATION : 20 min", 60, 200, 210, 18],
+      ["CUISSON : 1 h 10", 350, 198, 170, 18],
+      ["POUR 4/6 PERSONNES", 60, 230, 220, 18],
+      ["PROGRAMME :", 350, 230, 120, 18],
+      ["1 kg de potimarron coupé", 92, 300, 300, 20],
+      ["en dés de 2 à 3 cm", 112, 320, 200, 20],
+      ["soo ml de bouillon", 66, 340, 240, 20],
+      ["2 poireaux (400 g) émincés", 92, 360, 270, 20],
+      ["(env 5 mm)", 112, 380, 110, 20],
+      ["1 branche de céleri*", 92, 400, 190, 20],
+      ["300 g de lentilles vertes", 455, 295, 240, 20],
+      ["2 gousses d’ail*", 480, 315, 180, 20],
+      ["3 c.s. d’huile", 480, 335, 140, 20],
+      ["4 c.s. de Farinor®", 480, 355, 200, 20],
+      ["2 c.c. de cumin", 480, 375, 180, 20],
+      ["sel, poivre", 500, 395, 110, 20],
+      ["1 La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau", 64, 440, 860, 20],
+      ["froide, à couvert.", 100, 460, 200, 20],
+      ["2 Le lendemain, faites revenir les poireaux et l’ail dans l’huile, 5 minutes/", 62, 480, 862, 20],
+      ["feu moyen.", 100, 500, 110, 20],
+      ["3 Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à", 62, 520, 860, 20],
+      ["60 minutes, en remuant.", 100, 540, 260, 20],
+      ["ASTUCES", 58, 590, 100, 16],
+      ["Remplacez le potimarron par 500 g de carottes selon la saison.", 98, 620, 700, 20],
+      ["128", 20, 700, 30, 14]
+    ],
+    "expected": null
+  },
+  {
+    "name": "quantité perdue : « de bouillon »",
+    "lines": [
+      ["RAGOÛT DE LENTILLES", 60, 80, 560, 44],
+      ["PRÉPARATION : 20 min", 60, 200, 210, 18],
+      ["CUISSON : 1 h 10", 350, 198, 170, 18],
+      ["POUR 4/6 PERSONNES", 60, 230, 220, 18],
+      ["PROGRAMME :", 350, 230, 120, 18],
+      ["1 kg de potimarron coupé", 92, 300, 300, 20],
+      ["en dés de 2 à 3 cm", 112, 320, 200, 20],
+      ["de bouillon", 66, 340, 240, 20],
+      ["2 poireaux (400 g) émincés", 92, 360, 270, 20],
+      ["(env 5 mm)", 112, 380, 110, 20],
+      ["1 branche de céleri*", 92, 400, 190, 20],
+      ["300 g de lentilles vertes", 455, 295, 240, 20],
+      ["2 gousses d’ail*", 480, 315, 180, 20],
+      ["3 c.s. d’huile", 480, 335, 140, 20],
+      ["4 c.s. de Farinor®", 480, 355, 200, 20],
+      ["2 c.c. de cumin", 480, 375, 180, 20],
+      ["sel, poivre", 500, 395, 110, 20],
+      ["1 La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau", 64, 440, 860, 20],
+      ["froide, à couvert.", 100, 460, 200, 20],
+      ["2 Le lendemain, faites revenir les poireaux et l’ail dans l’huile, 5 minutes/", 62, 480, 862, 20],
+      ["feu moyen.", 100, 500, 110, 20],
+      ["3 Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à", 62, 520, 860, 20],
+      ["60 minutes, en remuant.", 100, 540, 260, 20],
+      ["ASTUCES", 58, 590, 100, 16],
+      ["Remplacez le potimarron par 500 g de carottes selon la saison.", 98, 620, 700, 20],
+      ["128", 20, 700, 30, 14]
+    ],
+    "expected": null
+  },
+  {
+    "name": "deux ingrédients collés sur une ligne",
+    "lines": [
+      ["Curry de pois chiches", 60, 60, 500, 44],
+      ["6 personnes - 15 min", 60, 120, 300, 18],
+      ["INGRÉDIENTS", 60, 160, 150, 18],
+      ["500 g de pois chiches 2 oignons", 60, 190, 210, 18],
+      ["1 chou-fleur coupé en 8", 60, 212, 230, 18],
+      ["morceaux", 60, 234, 90, 18],
+      ["1 c. à café de piment", 60, 256, 210, 18],
+      ["d’Espelette", 60, 278, 110, 18],
+      ["40 cl de lait de coco", 60, 300, 200, 18],
+      ["Sel et poivre du moulin", 60, 322, 220, 18],
+      ["PRÉPARATION", 400, 160, 150, 18],
+      ["1. Faites dorer le chou-fleur dans une grande sauteuse, puis", 400, 190, 500, 18],
+      ["réservez.", 420, 210, 80, 18],
+      ["2. Ajoutez les pois chiches, le piment et le lait de coco. Salez.", 400, 230, 500, 18],
+      ["3. Laissez mijoter 20 min à feu doux.", 400, 250, 320, 18]
+    ],
+    "expected": null
+  },
+  {
+    "name": "nombre après une ligne ouverte : pas une quantité",
+    "lines": [
+      ["Curry de pois chiches", 60, 60, 500, 44],
+      ["6 personnes - 15 min", 60, 120, 300, 18],
+      ["INGRÉDIENTS", 60, 160, 150, 18],
+      ["500 g de pois chiches", 60, 190, 210, 18],
+      ["1 chou-fleur coupé en", 60, 212, 230, 18],
+      ["8 morceaux", 60, 234, 90, 18],
+      ["1 c. à café de piment", 60, 256, 210, 18],
+      ["d’Espelette", 60, 278, 110, 18],
+      ["40 cl de lait de coco", 60, 300, 200, 18],
+      ["Sel et poivre du moulin", 60, 322, 220, 18],
+      ["PRÉPARATION", 400, 160, 150, 18],
+      ["1. Faites dorer le chou-fleur dans une grande sauteuse, puis", 400, 190, 500, 18],
+      ["réservez.", 420, 210, 80, 18],
+      ["2. Ajoutez les pois chiches, le piment et le lait de coco. Salez.", 400, 230, 500, 18],
+      ["3. Laissez mijoter 20 min à feu doux.", 400, 250, 320, 18]
+    ],
+    "expected": null
+  },
+  {
+    "name": "barre de la fourchette de parts perdue",
+    "lines": [
+      ["RAGOÛT DE LENTILLES", 60, 80, 560, 44],
+      ["PRÉPARATION : 20 min", 60, 200, 210, 18],
+      ["CUISSON : 1 h 10", 350, 198, 170, 18],
+      ["POUR 46 PERSONNES", 60, 230, 220, 18],
+      ["PROGRAMME :", 350, 230, 120, 18],
+      ["1 kg de potimarron coupé", 92, 300, 300, 20],
+      ["en dés de 2 à 3 cm", 112, 320, 200, 20],
+      ["250 ml de bouillon", 66, 340, 240, 20],
+      ["2 poireaux (400 g) émincés", 92, 360, 270, 20],
+      ["(env 5 mm)", 112, 380, 110, 20],
+      ["1 branche de céleri*", 92, 400, 190, 20],
+      ["300 g de lentilles vertes", 455, 295, 240, 20],
+      ["2 gousses d’ail*", 480, 315, 180, 20],
+      ["3 c.s. d’huile", 480, 335, 140, 20],
+      ["4 c.s. de Farinor®", 480, 355, 200, 20],
+      ["2 c.c. de cumin", 480, 375, 180, 20],
+      ["sel, poivre", 500, 395, 110, 20],
+      ["1 La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau", 64, 440, 860, 20],
+      ["froide, à couvert.", 100, 460, 200, 20],
+      ["2 Le lendemain, faites revenir les poireaux et l’ail dans l’huile, 5 minutes/", 62, 480, 862, 20],
+      ["feu moyen.", 100, 500, 110, 20],
+      ["3 Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à", 62, 520, 860, 20],
+      ["60 minutes, en remuant.", 100, 540, 260, 20],
+      ["ASTUCES", 58, 590, 100, 16],
+      ["Remplacez le potimarron par 500 g de carottes selon la saison.", 98, 620, 700, 20],
+      ["128", 20, 700, 30, 14]
+    ],
+    "expected": null
+  },
+  {
+    "name": "quantités dans une colonne séparée des noms",
+    "lines": [
+      ["Riz au lait", 60, 60, 300, 44],
+      ["Ingrédients pour 4 personnes", 60, 120, 300, 18],
+      ["Riz rond", 60, 150, 90, 18],
+      ["Lait entier", 60, 172, 100, 18],
+      ["200 g", 400, 150, 50, 18],
+      ["1 l", 400, 172, 30, 18],
+      ["Préparation", 60, 220, 120, 18],
+      ["1. Faites cuire le riz dans le lait.", 60, 250, 330, 18]
+    ],
+    "expected": null
+  },
+  {
+    "name": "deux recettes numérotées",
+    "lines": [
+      ["RAGOÛT DE LENTILLES", 60, 80, 560, 44],
+      ["PRÉPARATION : 20 min", 60, 200, 210, 18],
+      ["CUISSON : 1 h 10", 350, 198, 170, 18],
+      ["POUR 4/6 PERSONNES", 60, 230, 220, 18],
+      ["PROGRAMME :", 350, 230, 120, 18],
+      ["1 kg de potimarron coupé", 92, 300, 300, 20],
+      ["en dés de 2 à 3 cm", 112, 320, 200, 20],
+      ["250 ml de bouillon", 66, 340, 240, 20],
+      ["2 poireaux (400 g) émincés", 92, 360, 270, 20],
+      ["(env 5 mm)", 112, 380, 110, 20],
+      ["1 branche de céleri*", 92, 400, 190, 20],
+      ["300 g de lentilles vertes", 455, 295, 240, 20],
+      ["2 gousses d’ail*", 480, 315, 180, 20],
+      ["3 c.s. d’huile", 480, 335, 140, 20],
+      ["4 c.s. de Farinor®", 480, 355, 200, 20],
+      ["2 c.c. de cumin", 480, 375, 180, 20],
+      ["sel, poivre", 500, 395, 110, 20],
+      ["1 La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau", 64, 440, 860, 20],
+      ["froide, à couvert.", 100, 460, 200, 20],
+      ["2 Le lendemain, faites revenir les poireaux et l’ail dans l’huile, 5 minutes/", 62, 480, 862, 20],
+      ["feu moyen.", 100, 500, 110, 20],
+      ["3 Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à", 62, 520, 860, 20],
+      ["60 minutes, en remuant.", 100, 540, 260, 20],
+      ["ASTUCES", 58, 590, 100, 16],
+      ["Remplacez le potimarron par 500 g de carottes selon la saison.", 98, 620, 700, 20],
+      ["128", 20, 700, 30, 14],
+      ["RAGOÛT DE LENTILLES", 1260, 80, 560, 44],
+      ["POUR 4/6 PERSONNES", 1260, 230, 220, 18],
+      ["1 kg de potimarron coupé", 1292, 300, 300, 20],
+      ["1 La veille, rincez les lentilles puis laissez-les tremper dans un saladier d’eau", 1264, 440, 860, 20],
+      ["froide, à couvert.", 1300, 460, 200, 20],
+      ["2 Le lendemain, faites revenir les poireaux et l’ail dans l’huile, 5 minutes/", 1262, 480, 862, 20],
+      ["feu moyen.", 1300, 500, 110, 20],
+      ["3 Ajoutez le potimarron, les lentilles et le bouillon. Laissez cuire, de 50 à", 1262, 520, 860, 20],
+      ["60 minutes, en remuant.", 1300, 540, 260, 20]
+    ],
+    "expected": null
+  },
+  {
+    "name": "fourchette décroissante",
+    "text": "Gratin de courgettes\nPour 6 à 4 personnes\nIngrédients\n1 kg de courgettes\n200 g de chèvre frais\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "name": "cuillère sans type",
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 c. de sucre\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "name": "cuillères bombées",
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 c. à soupe bombées de sucre\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "name": "poids d’une pièce dans le nom",
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\n2 pavés de saumon de 150 g\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Gratin de courgettes",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "courgettes",
+            "unitCode": "KGM",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "pavés de saumon de 150 g",
+            "unitCode": "C62",
+            "value": 0.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "LTR",
+            "value": 0.125
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Coupez les courgettes."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites gratiner au four."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "seulement des ingrédients sans quantité",
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\nsel, poivre\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": null
+  },
+  {
+    "name": "un peu de, jus de citron",
+    "text": "Gratin de courgettes\nPour 4 personnes\nIngrédients\n1 kg de courgettes\nun peu de beurre\nLe jus d’un citron\n1/2 l de lait\n2 œufs\nPréparation\n1. Coupez les courgettes.\n2. Faites gratiner au four.\n",
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Gratin de courgettes",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "courgettes",
+            "unitCode": "KGM",
+            "value": 0.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "LTR",
+            "value": 0.125
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Prévoir aussi : un peu de beurre, le jus d’un citron."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Coupez les courgettes."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites gratiner au four."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Plage avec barre : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["200/250 g de farine", 0, 60, 95, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "« 2/3 gousses » peut être une plage : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["2/3 gousses d'ail", 0, 60, 85, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Plage de pièces avec barre : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4/5 carottes", 0, 60, 60, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Un tiers de litre",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["1/3 l de lait", 0, 60, 65, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "LTR",
+            "value": 0.083
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Unité mal lue : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["20 d de crème", 0, 60, 65, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Unité perdue devant farine : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["80 farine", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Un et demi : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["1 citron et demi", 0, 60, 80, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Quantité en mots : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["3 quarts de litre de lait", 0, 60, 125, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Autre choix chiffré en lettres : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["2 oignons ou trois échalotes", 0, 60, 140, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Quantité ajoutée en lettres : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["3 œufs entiers + un jaune", 0, 60, 125, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Ligature",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["200 g de ﬁlet de bœuf", 0, 60, 105, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "filet de bœuf",
+            "unitCode": "GRM",
+            "value": 50
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Cuillères rases",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["2 c. à soupe rases de sucre", 0, 60, 135, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "sucre",
+            "unitCode": "MLT",
+            "value": 7.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Huile sans quantité en minuscule",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["huile d'olive", 0, 80, 65, 10],
+      ["3 œufs", 0, 100, 30, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Prévoir aussi : huile d'olive."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Quantité en lettres : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["une gousse d'ail", 0, 80, 80, 10],
+      ["3 œufs", 0, 100, 30, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Herbes sans quantité, l’une sous l’autre",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["persil", 0, 100, 30, 10],
+      ["ciboulette", 0, 120, 50, 10],
+      ["Préparation", 0, 140, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 160, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 180, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Prévoir aussi : persil, ciboulette."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Quantité de farine perdue : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["3 œufs", 0, 60, 30, 10],
+      ["farine", 0, 80, 30, 10],
+      ["100 g de beurre", 0, 100, 75, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "« Pour servir : » suivi d’un ingrédient : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["20 cl de crème", 0, 80, 70, 10],
+      ["Pour servir : salade verte", 0, 100, 130, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Sous-titre suivi d’ingrédients : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["Pour la sauce : huile, vinaigre, moutarde", 0, 80, 205, 10],
+      ["20 cl de crème", 0, 100, 70, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "« Cuisson : » suivi d’un ingrédient : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["20 cl de crème", 0, 80, 70, 10],
+      ["Cuisson : 20 g de beurre", 0, 100, 120, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "« Marinade : » suivi d’un ingrédient : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["Marinade : 2 citrons", 0, 60, 100, 10],
+      ["4 tomates", 0, 80, 45, 10],
+      ["20 cl de crème", 0, 100, 70, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Puces lues à part",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["•", 0, 60, 4, 10],
+      ["4 tomates", 15, 60, 45, 10],
+      ["•", 0, 80, 4, 10],
+      ["3 œufs", 15, 80, 30, 10],
+      ["•", 0, 100, 4, 10],
+      ["20 cl de lait", 15, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "CLT",
+            "value": 5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Virgules lues à part",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      [",", 0, 60, 4, 10],
+      ["4 tomates", 15, 60, 45, 10],
+      [",", 0, 80, 4, 10],
+      ["3 œufs", 15, 80, 30, 10],
+      [",", 0, 100, 4, 10],
+      ["20 cl de lait", 15, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "CLT",
+            "value": 5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Puce seule avant les étapes",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["•", 0, 140, 5, 10],
+      ["Mélangez le tout dans un bol.", 0, 160, 145, 10],
+      ["Faites cuire au four doux.", 0, 180, 130, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "CLT",
+            "value": 5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Durée sur sa propre ligne, dans une étape",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["Mélangez le tout puis enfournez et laissez cuire pendant", 0, 140, 280, 10],
+      ["20 minutes.", 0, 160, 55, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "CLT",
+            "value": 5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout puis enfournez et laissez cuire pendant 20 minutes."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Cuisson en dernière étape",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["Mélangez le tout dans un bol.", 0, 140, 145, 10],
+      ["Cuisson 30 min au four à 180 °C.", 0, 160, 160, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "CLT",
+            "value": 5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Cuisson 30 min au four à 180 °C."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Cuisson en suite d’étape numérotée",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Enfournez les ramequins.", 0, 160, 135, 10],
+      ["Cuisson 30 min à 180 °C, puis 10 min à 220 °C.", 0, 180, 230, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "CLT",
+            "value": 5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Enfournez les ramequins. Cuisson 30 min à 180 °C, puis 10 min à 220 °C."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Astuce entre deux étapes : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Versez dans un plat beurré.", 0, 160, 150, 10],
+      ["Astuce : ajoutez du thym.", 0, 180, 125, 10],
+      ["3. Faites cuire au four doux.", 0, 200, 145, 10],
+      ["4. Servez tiède.", 0, 220, 80, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Astuce au bas de la première colonne : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Versez dans un plat beurré.", 0, 160, 150, 10],
+      ["Astuce : ajoutez du thym.", 0, 180, 125, 10],
+      ["3. Faites cuire au four doux.", 300, 140, 145, 10],
+      ["4. Laissez tiédir un peu.", 300, 160, 125, 10],
+      ["5. Démoulez et servez.", 300, 180, 110, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Seconde recette sous les étapes : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["Mélangez le tout dans un bol.", 0, 140, 145, 10],
+      ["Faites cuire au four doux.", 0, 160, 130, 10],
+      ["Tarte aux pommes", 0, 180, 80, 10],
+      ["Pour 6 personnes", 0, 200, 80, 10],
+      ["300 g de farine", 0, 220, 75, 10],
+      ["5 pommes", 0, 240, 40, 10],
+      ["Étalez la pâte et garnissez de pommes.", 0, 260, 190, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Étapes courtes numérotées sans titre : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["4 tomates", 0, 40, 45, 10],
+      ["3 œufs", 0, 60, 30, 10],
+      ["1 Pelez les tomates", 0, 80, 95, 10],
+      ["2 Battez les œufs", 0, 100, 85, 10],
+      ["Faites cuire le tout à feu doux pendant dix minutes.", 0, 120, 260, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Plage sur la rangée du titre : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 50, 55, 10],
+      ["3 à 4 carottes", 100, 50, 70, 10],
+      ["4 tomates", 100, 70, 45, 10],
+      ["3 œufs", 100, 90, 30, 10],
+      ["20 cl de lait", 100, 110, 65, 10],
+      ["Préparation", 0, 140, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 160, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 180, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Ingrédient sur la rangée du titre",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 50, 55, 10],
+      ["• 200 g de riz", 100, 50, 70, 10],
+      ["4 tomates", 100, 70, 45, 10],
+      ["3 œufs", 100, 90, 30, 10],
+      ["20 cl de lait", 100, 110, 65, 10],
+      ["Préparation", 0, 140, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 160, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 180, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "riz",
+            "unitCode": "GRM",
+            "value": 50
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "CLT",
+            "value": 5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Parts en portions",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["4 portions", 0, 20, 50, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "CLT",
+            "value": 5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Parts entre parenthèses dans le titre",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Ingrédients (pour 4 personnes)", 0, 20, 150, 10],
+      ["4 tomates", 0, 40, 45, 10],
+      ["3 œufs", 0, 60, 30, 10],
+      ["20 cl de lait", 0, 80, 65, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "CLT",
+            "value": 5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Parts annoncées deux fois",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients pour 4 personnes", 0, 40, 140, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "CLT",
+            "value": 5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Titre des étapes avec durée",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation (20 min)", 0, 120, 100, 10],
+      ["Mélangez le tout dans un bol.", 0, 140, 145, 10],
+      ["Faites cuire au four doux pendant dix minutes, en surveillant bien.", 0, 160, 335, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "CLT",
+            "value": 5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux pendant dix minutes, en surveillant bien."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Consigne loin sous les étapes : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un grand bol puis versez", 0, 140, 245, 10],
+      ["dans un plat beurré.", 0, 155, 100, 10],
+      ["2. Étalez la pâte dans un moule et garnissez", 0, 170, 220, 10],
+      ["avec la préparation.", 0, 185, 100, 10],
+      ["Enfournez 40 min à 180 °C puis servez.", 0, 226, 190, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Mot « cuisson » en début de suite",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Versez dans un plat et surveillez la", 0, 155, 195, 10],
+      ["cuisson 30 min à 180 °C.", 0, 170, 120, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "lait",
+            "unitCode": "CLT",
+            "value": 5
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Versez dans un plat et surveillez la cuisson 30 min à 180 °C."
           }
         ],
         "recipeYield": {

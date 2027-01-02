@@ -308,6 +308,7 @@ L'alerte d'un minuteur d'étape ouvre sa recette en cuisine, à l'étape termin�
 iOS et Android utilisent `RecipePhotoResult`, le contrat Recette v2 et `menus_execute('favorite_import', …)`. Les vecteurs communs couvrent les parts d’origine, les unités reconnues et le refus des plages, des quantités composées et des unités perdues. La fiche de consultation garde les parts en lecture seule. La photo est stockée sur l’appareil, hors sauvegarde, et supprimée avec les données locales du compte. Vision côté iOS et Tesseract avec le modèle français embarqué côté Android peuvent produire des transcriptions différentes. Les deux moteurs effectuent leur lecture sans transmettre la photo à un service d’analyse.
 
 Écarts :
+- Le découpage de la page (`RecipePhotoLine`, `RecipePhotoResult.parse`) est le même. Android reconstruit les lignes à partir des mots de Tesseract (`RecipePhotoWords`) et refuse une quantité lue avec moins de 85 % d'assurance ; Vision donne directement les lignes.
 - Recadrage : feuille sur iOS, dialogue sur Android ; mêmes curseurs (zoom, horizontal, vertical).
 - Écran tourné pendant l'import : Android garde le brouillon (`retain`) ; sur iOS, la vue n'est pas recréée. Non testé sur les deux plateformes.
 - Accès à l'appareil photo refusé : iOS propose d'ouvrir Réglages ; Android passe par l'application photo du téléphone, sans autorisation à demander.

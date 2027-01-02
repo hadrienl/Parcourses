@@ -64,8 +64,8 @@ dialog .row{margin-top:1rem}
 <button data-source="camera">Depuis l’appareil photo</button>
 <button data-source="library">Depuis la bibliothèque</button>
 </div>
-<input type="file" id="camera" accept="image/*" capture="environment" hidden>
-<input type="file" id="library" accept="image/*" hidden>
+<input type="file" id="camera" aria-label="Photo prise avec l’appareil" accept="image/*" capture="environment" hidden>
+<input type="file" id="library" aria-label="Photo de la bibliothèque" accept="image/*" hidden>
 <p class="meta" id="search-hint">Par recette ou ingrédient</p>
 <div class="chips" id="filters" aria-label="Filtres">
 <div><button id="favorites" aria-pressed="true" data-filter="favorites">Favoris · 2</button><button aria-pressed="false" data-filter="all">Toutes</button></div>

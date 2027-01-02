@@ -133,11 +133,36 @@ Vérifications du 1er janvier 2027, sur simulateur iPhone (iOS 27) et sur émula
 
 La migration `favorite_import` s’applique deux fois de suite sans erreur sur une base locale isolée. Le test `73_recipe_photo_favorites` couvre l’accès, la validation du JSON, le réessai et le refus des agents.
 
-### Limite principale : aucune photo du corpus n’est importée
+### Découpage d’après la mise en page
 
-Seul l’imprimé simple fabriqué pour le contrôle est accepté. Les **47 photos du corpus sont toutes refusées**, sur Mac comme sur l’émulateur Android avec Tesseract. Ce corpus comprend des fiches anciennes, du manuscrit, des rendus volontairement dégradés et une photo sans recette. Il ne mesure donc pas le taux d’import sur des livres ou des magazines actuels, qui reste inconnu. Vision, côté iOS, n’a pas été mesuré sur ce corpus dans ce parcours.
+Un premier essai sur iPhone, sur une page de livre nette, a été refusé. La lecture était bonne, mais le découpage exigeait les titres « Ingrédients » et « Préparation », un seul nombre de parts et une quantité sur chaque ligne. Il s’appuie maintenant sur la place des lignes :
 
-Le découpage est volontairement strict : il exige un titre, des parts, les mots « Ingrédients » et « Préparation », une quantité lisible sur chaque ligne. Une seule ligne illisible refuse toute la recette, plutôt que d’en inventer une partie. Les cuillères, les pincées, les plages (« 3 à 4 carottes »), les quantités composées (« 2 x 400 g », « 1 ½ l »), les unités perdues (« 200 de farine »), les ingrédients sans quantité et les pages à deux recettes titrées sont refusés. Les mots qui suivent la quantité ne sont pas vérifiés : un ingrédient mal orthographié par la lecture reste à repérer sur la fiche avant « Valider ». Les durées écrites sur la page ne sont pas reprises. Un titre sur deux lignes est réduit à la première. Il faut mesurer le taux d’import sur des imprimés actuels et améliorer ce découpage avant diffusion.
+- **Sections** : par leurs titres ou, sans titre, par la suite de numéros 1, 2, 3… ou la première phrase sous les quantités. Un encadré « Astuces » ou « Conseils » termine les étapes.
+- **Colonnes** : séparées par leur blanc vertical. Sous Android, Tesseract lit deux colonnes d’un trait ; elles sont recoupées d’après ses mots.
+- **Suites de ligne** : « en cubes de 3 à 4 cm » rejoint l’ingrédient du dessus. « de farine » ou « i carottes » refusent la page, car leur quantité a pu se perdre.
+- **Parts** : « 4/6 » ou « 4 à 6 » valent 4, comme pour les agents. Au-delà de 20, la page est refusée : une barre perdue est plus probable.
+- **Cuillères** : 15 ml à soupe, 5 ml à café, puisque le contrat n’a pas d’unité cuillère. Les cuillères « bombées » ou sans type sont refusées.
+- **Sans quantité** : le contrat exige une quantité par ingrédient. « Sel, poivre » devient donc une première étape « Prévoir aussi : sel, poivre. », sans quantité inventée. Seuls les assaisonnements courants, « quelques… », « un peu de… » et « le jus d’un… » sont admis.
+- **Lignes manquantes** : un blanc d’une ligne, un numéro sauté ou une étape en suspens refusent la page.
+
+Les plages (« 3 à 4 carottes »), les quantités composées, les unités perdues et les pages à deux recettes restent refusées.
+
+### Mesures du 2 janvier 2027
+
+Corpus de 47 photos de l’étude. Vision est celui du simulateur iOS 27.2, Tesseract 5.5.4 celui du Mac avec le modèle embarqué et les réglages de l’application. Aucune de ces mesures ne vient d’un téléphone.
+
+| | Vision (iOS) | Tesseract (Android) |
+| --- | ---: | ---: |
+| Recettes lues / 47, avant | 0 | 0 |
+| Recettes lues / 47, maintenant | 4 | 2 |
+| dont rendus nets ou peu dégradés / 20 | 4 | 2 |
+| Quantités fausses / quantités importées | 0 / 33 | 0 / 17 |
+
+Sont toujours refusés : les rendus sombres et flous, le manuscrit, les fiches et brochures anciennes, les tableaux à quantités séparées, et les pages où un chiffre est lu comme une lettre (« i carottes » pour « 4 carottes »). Ce corpus compte peu d’imprimés actuels : il ne donne pas le taux d’import sur des livres récents.
+
+Pendant la mise au point, Tesseract a lu « 8 gousses » pour « 3 ». Un nombre lu avec moins de 85 % d’assurance refuse donc la recette sous Android. Ce seuil vient d’un seul cas. Un chiffre pris pour un autre avec assurance resterait invisible : la fiche est à comparer à la page avant « Valider ».
+
+Sur les cinq pages acceptées avec Vision, dont une photo d’utilisateur, chaque ligne a été retirée tour à tour : 135 essais, 96 refus, 22 sans effet. Les 17 autres perdent une ligne au bord d’une liste, ou une partie du titre, sans que la mise en page le montre. Aucune quantité restante n’est modifiée.
 
 ### Durées de lecture avec Tesseract
 
@@ -149,7 +174,7 @@ Le découpage est volontairement strict : il exige un titre, des parts, les mots
 
 Les deux colonnes ne se comparent pas : la taille des images et les étapes mesurées diffèrent. L’émulateur tourne sur le processeur du Mac, donc un téléphone peut être plus lent.
 
-Les deux parseurs, Swift et Kotlin, donnent le même résultat sur 80 textes, comparés localement : les 51 transcriptions de l’étude et les 29 vecteurs communs. Ces vecteurs sont dans `shared/test-vectors/recipe-photo/`.
+Les deux analyseurs, Swift et Kotlin, sont comparés localement sur plus de 6 000 pages : les vecteurs communs, le corpus et 6 000 variantes dégradées au hasard, sans écart. Ces vecteurs sont dans `shared/test-vectors/recipe-photo/`.
 
 ### Enregistrement
 
