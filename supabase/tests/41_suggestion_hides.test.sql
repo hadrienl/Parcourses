@@ -82,17 +82,18 @@ select is((select count(*)::int from public.suggestion_hides where normalized_na
 select is_empty($$ select 1 from public.set_suggestion_hidden('[]') $$, 'lot vide : rien');
 
 -- 4. Lecture par différence.
+-- updated_at relatif à now() : « riz », réaffiché, doit rester sous le délai de recyclage de 30 jours (#425).
 select tests.clear_authentication();
-update public.suggestion_hides set updated_at = '2026-12-01T00:00:00Z' where user_id = :'alice' and normalized_name = 'pain';
-update public.suggestion_hides set updated_at = '2026-12-02T00:00:00Z' where user_id = :'alice' and normalized_name = 'riz';
-update public.suggestion_hides set updated_at = '2026-12-03T00:00:00Z' where user_id = :'alice' and normalized_name = 'tomate';
-update public.suggestion_hides set updated_at = '2026-12-04T00:00:00Z' where user_id = :'alice' and normalized_name = 'lait';
+update public.suggestion_hides set updated_at = now() - interval '9 days' where user_id = :'alice' and normalized_name = 'pain';
+update public.suggestion_hides set updated_at = now() - interval '8 days' where user_id = :'alice' and normalized_name = 'riz';
+update public.suggestion_hides set updated_at = now() - interval '7 days' where user_id = :'alice' and normalized_name = 'tomate';
+update public.suggestion_hides set updated_at = now() - interval '6 days' where user_id = :'alice' and normalized_name = 'lait';
 select tests.authenticate_as(:'alice');
 select results_eq($$ select normalized_name from public.hidden_suggestions() $$,
   $$ values ('pain'), ('tomate'), ('lait') $$, 'sans curseur : les formes masquées seules, par updated_at');
-select results_eq($$ select normalized_name, hidden from public.hidden_suggestions('2026-12-02T00:00:00Z') $$,
+select results_eq($$ select normalized_name, hidden from public.hidden_suggestions(now() - interval '8 days') $$,
   $$ values ('riz', false), ('tomate', true), ('lait', true) $$, 'depuis le curseur (inclus) : masquées et réaffichées');
-select is_empty($$ select 1 from public.hidden_suggestions('2026-12-05T00:00:00Z') $$, 'rien après la dernière écriture');
+select is_empty($$ select 1 from public.hidden_suggestions(now() - interval '5 days') $$, 'rien après la dernière écriture');
 
 -- 5. Plafond : 1 000 lignes par compte, masquées ou réaffichées.
 select tests.clear_authentication();
