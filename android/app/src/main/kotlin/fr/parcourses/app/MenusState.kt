@@ -712,15 +712,18 @@ internal class MenusState(
                 favorite?.let { id -> correct(owner) { it.withFavorite(id, payload, Instant.now().toString()) } }
             }
             reload()
-            favorite?.takeIf { accountId == owner }?.let(RecipeImportOutcome::Saved) ?: RecipeImportOutcome.Failed
+            favorite?.takeIf { accountId == owner }?.let(RecipeImportOutcome::Saved) ?: RecipeImportOutcome.Refused
         } catch (e: CancellationException) {
             throw e
         } catch (e: RemoteError.Constraint) {
             reload()
-            if (e.code == MenuFavorite.LIMIT_CODE) RecipeImportOutcome.LimitReached else RecipeImportOutcome.Failed
-        } catch (_: Exception) {
+            if (e.code == MenuFavorite.LIMIT_CODE) RecipeImportOutcome.LimitReached else RecipeImportOutcome.Refused
+        } catch (_: RemoteError.Network) {
             reload()
             RecipeImportOutcome.Failed
+        } catch (_: Exception) {
+            reload()
+            RecipeImportOutcome.Refused
         }
     }
 

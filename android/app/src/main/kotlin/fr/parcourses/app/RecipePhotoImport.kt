@@ -65,6 +65,7 @@ private enum class ImportFailure(
     UnreadablePhoto(R.string.recipe_import_unreadable, R.string.recipe_import_check_photo),
     NoCamera(R.string.recipe_import_no_camera, R.string.recipe_import_use_library),
     RecipeNotSaved(R.string.recipe_import_save_failed, R.string.recipe_import_check_connection),
+    RecipeRefused(R.string.recipe_import_save_failed, R.string.recipe_import_refused),
     TooManyFavorites(R.string.recipe_import_save_failed, R.string.recipe_favorite_limit),
     PhotoNotSaved(R.string.recipe_import_photo_save_failed),
 }
@@ -132,6 +133,10 @@ private class RecipePhotoImport(
 
                     RecipeImportOutcome.Failed -> {
                         failure = ImportFailure.RecipeNotSaved
+                    }
+
+                    RecipeImportOutcome.Refused -> {
+                        failure = ImportFailure.RecipeRefused
                     }
                 }
             } finally {

@@ -211,6 +211,10 @@ class RecipeFavoritesStateTest {
             server.unreachable += "favorite_import"
             assertEquals(RecipeImportOutcome.Failed, state.importFavorite(payload))
             server.unreachable.clear()
+            // Serveur sans `favorite_import` (migration absente) : il répond, la connexion n'est pas en cause.
+            server.refusal = RemoteError.Constraint("unknown_action")
+            assertEquals(RecipeImportOutcome.Refused, state.importFavorite(payload))
+            server.refusal = null
             assertEquals(RecipeImportOutcome.Saved("f1"), state.importFavorite(payload))
             val sent = server.requests.filter { it.first == "favorite_import" }.map { it.second }
             assertEquals("Gratin", sent.last()["recipe"]!!.jsonObject.text("name"))

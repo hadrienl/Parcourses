@@ -652,12 +652,13 @@ struct MenuInvitationDraft {
         cacheSnapshot()
       }
       guard account == owner, let raw = result?["favorite_id"] as? String, let id = UUID(uuidString: raw) else {
-        return .failed
+        return .refused
       }
       return .saved(id)
     } catch {
       await load()
-      return error as? RemoteError == .constraint(code: MenuFavorite.limitCode) ? .limitReached : .failed
+      if error as? RemoteError == .constraint(code: MenuFavorite.limitCode) { return .limitReached }
+      return error is URLError || error as? RemoteError == .network ? .failed : .refused
     }
   }
 

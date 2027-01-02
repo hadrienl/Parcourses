@@ -354,6 +354,7 @@
     <string name="recipe_import_no_camera">Appareil photo indisponible</string>
     <string name="recipe_import_use_library">Choisissez une photo dans la bibliothèque.</string>
     <string name="recipe_import_check_connection">Vérifiez la connexion, puis réessayez.</string>
+    <string name="recipe_import_refused">Le service Parcourses n’a pas pu l’enregistrer. Réessayez plus tard.</string>
     <string name="recipe_import_close">Fermer</string>
     <string name="recipe_import_refuse">Refuser</string>
     <string name="recipe_import_validate">Valider</string>

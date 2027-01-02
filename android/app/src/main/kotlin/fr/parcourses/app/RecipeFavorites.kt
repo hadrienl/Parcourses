@@ -84,7 +84,11 @@ internal sealed interface RecipeImportOutcome {
 
     data object LimitReached : RecipeImportOutcome
 
+    /** Pas de connexion. */
     data object Failed : RecipeImportOutcome
+
+    /** Le serveur a répondu, mais n'a pas enregistré la recette. */
+    data object Refused : RecipeImportOutcome
 }
 
 /**

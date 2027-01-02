@@ -208,6 +208,8 @@ Les deux analyseurs, Swift et Kotlin, sont comparés localement sur plus de 6 00
 
 ### Enregistrement
 
+Sur un serveur sans la migration, `favorite_import` répond `unknown_action` et rien n’est enregistré. L’application distingue ce refus d’une panne de réseau : « Le service Parcourses n’a pas pu l’enregistrer. Réessayez plus tard. », et non « Vérifiez la connexion, puis réessayez. » La fiche reste ouverte.
+
 L’action `favorite_import` valide le JSON, limite l’accès au compte courant et réutilise le mécanisme de réessai idempotent. Le favori n’a pas à provenir d’un calendrier. Les images entière et recadrée restent sur l’appareil. Seuls le texte et les parts sont synchronisés, donc la photo n’apparaît pas sur un autre appareil du compte. Si la photo ne peut pas être gardée, la recette est enregistrée et l’application l’annonce : « Recette enregistrée sans photo ».
 
 Deux limites demeurent. Un favori retiré depuis un autre appareil laisse sa photo sur celui-ci jusqu’à l’effacement des données locales du compte. La bibliothèque Tesseract4Android vient de JitPack, dépôt limité à ce groupe dans Gradle. Sa version est figée et Gradle vérifie l’empreinte de ses fichiers (`android/gradle/verification-metadata.xml`) ; les autres dépendances ne sont pas concernées.

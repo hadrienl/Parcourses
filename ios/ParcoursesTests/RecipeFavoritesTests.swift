@@ -391,7 +391,7 @@ struct RecipeFavoritesTests {
         MenuFavorite(id: favorite, recipe: recipe.entry.recipe, servings: 4, createdAt: "2027-01-01")
       ]))
     let stored = OSAllocatedUnfairLock(initialState: false)
-    let refused = OSAllocatedUnfairLock<RemoteError?>(initialState: .unauthorized)
+    let refused = OSAllocatedUnfairLock<(any Error)?>(initialState: URLError(.notConnectedToInternet))
     await gateway.setMenus { action in
       if action == "favorite_import", let error = refused.withLock({ $0 }) { throw error }
       if action == "snapshot" { return stored.withLock { $0 } ? with : without }
@@ -401,7 +401,14 @@ struct RecipeFavoritesTests {
     let model = MenusModel(gateway: gateway, defaults: Self.defaults())
     await model.load()
     #expect(await model.importFavorite(recipe) == .failed)
-    refused.withLock { $0 = .constraint(code: MenuFavorite.limitCode) }
+    refused.withLock { $0 = RemoteError.network }
+    #expect(await model.importFavorite(recipe) == .failed)
+    // Serveur sans `favorite_import` (migration absente) : il répond, la connexion n'est pas en cause.
+    refused.withLock { $0 = RemoteError.constraint(code: "unknown_action") }
+    let outcome = await model.importFavorite(recipe)
+    #expect(outcome == .refused)
+    #expect(!outcome.alertMessage.contains("connexion"))
+    refused.withLock { $0 = RemoteError.constraint(code: MenuFavorite.limitCode) }
     #expect(await model.importFavorite(recipe) == .limitReached)
     refused.withLock { $0 = nil }
     #expect(await model.importFavorite(recipe) == .saved(favorite))

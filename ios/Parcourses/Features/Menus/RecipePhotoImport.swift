@@ -244,8 +244,7 @@ struct RecipePhotoImportButton: View {
       defer { saving = false }
       let outcome = await model.importFavorite(result)
       guard case .saved(let id) = outcome else {
-        let reason: RecipeFavoriteOutcome = outcome == .limitReached ? .limitReached : .addFailed
-        saveFailureMessage = reason.alertMessage
+        saveFailureMessage = outcome.alertMessage
         saveFailure = true
         return
       }
