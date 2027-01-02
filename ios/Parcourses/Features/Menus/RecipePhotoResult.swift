@@ -123,6 +123,7 @@ nonisolated private struct RecipePhotoPage {
       yields.allSatisfy({
         $0 == yield
           || (yield == ingredientTitle && Self.isAnnouncement($0.folded) && abs($0.x - yield.x) < unit * 5
+            && $0.y < yield.y + unit * 0.5
             && Self.yield($0.folded) == Self.yield(yield.folded))
       })
     else { return nil }
@@ -153,7 +154,11 @@ nonisolated private struct RecipePhotoPage {
         }
     }
     let plain = steps.filter { RecipePhotoSteps.number($0) == nil }.sorted { $0.y < $1.y }
-    guard resumes != true,
+    let widest = steps.map(\.width).max() ?? 0
+    let quantities = plain.filter {
+      $0.width < widest * 0.6 && $0.text.contains(/^(?:[•·–▪◦+-]\s*)?[\d¼½¾]/) && !$0.text.contains(/[.!?]$/)
+    }
+    guard resumes != true, quantities.isEmpty,
       !steps.contains(where: {
         Self.isAnnouncement($0.folded) || ($0.folded.hasPrefix("pour ") && Self.yield($0.folded) != nil)
       }),
@@ -233,7 +238,7 @@ nonisolated private struct RecipePhotoPage {
     guard
       let match = text.firstMatch(
         of:
-          /^(?:(?:les )?ingredients\s*:?\s*)?(?:recette )?\(?(?:pour )?(?::\s*)?([1-9]\d?)(?:\s*(?:[\/–-]|a|ou)\s*([1-9]\d?))?\s*(?:personnes?|parts?|portions?|pers\.?|convives)(?![a-z])(?! d(?:e |u |'))/
+          /^(?:(?:les )?ingredients\s*:?\s*)?(?:recette )?\(?(?:pour )?(?::\s*)?([1-9]\d?)(?:\s*(?:[\/–-]|a|ou)\s*([1-9]\d?))?\s*(?:personnes?|pers\.?|convives|(?:parts?|portions?)(?! (?!environ)\p{L}))(?![a-z])/
       ), let least = Int(match.1)
     else { return nil }
     if let most = match.2.flatMap({ Int($0) }), most <= least { return nil }
@@ -335,7 +340,7 @@ nonisolated private struct RecipePhotoIngredients {
         guard !open else { return nil }
         entries.append(text)
       } else if previous != nil,
-        open || (isContinuation(folded) && text.first?.isUppercase != true) || isOrigin(text), !folded.contains(":"),
+        open || (continues(folded) && text.first?.isUppercase != true) || isOrigin(text), !folded.contains(":"),
         // « riz, » puis « sel » sont deux ingrédients ; « une branche de » puis « thym », un seul.
         !isUnmeasured(text) || (open && previous?.hasSuffix(",") != true), !hidesQuantity(folded)
       {
@@ -366,8 +371,15 @@ nonisolated private struct RecipePhotoIngredients {
   private static func isContinuation(_ text: String) -> Bool {
     text.firstMatch(
       of:
-        /^(?:\(|(?:en|a|au|aux|pour|avec|sans|et|ou|env|environ|soit|tres|bien|non|(?:coup|eminc|hach|rap|pel|epluch|cisel|concass|ecras|fum|degerm|denoyaut|epepin|effeuill|emiett|press|sech|lav|egoutt|taill|tranch|grill|tamis)ee?s?|fondue?s?|battue?s?|cuite?s?|(?:noir|blanc|blanche|rouge|vert|verte|jaune|frais|fraiche|entier|entiere|liquide|epais|epaisse|doux|douce|demi-sel)s?(?: (?:noir|blanc|blanche|rouge|vert|verte|jaune|frais|fraiche|entier|entiere|liquide|epais|epaisse|doux|douce|demi-sel)s?)*(?=\s*(?:\(|a \d|$)))(?![a-z]))/
+        /^(?:\(|(?:en|a|au|aux|pour|sans|env|environ|soit|tres|bien|non|avec(?= (?:la |le |les |leurs? |sa |ses |son |l'))|(?:(?:et|ou) )?(?:(?:coup|eminc|hach|rap|pel|epluch|cisel|concass|ecras|fum|degerm|denoyaut|epepin|effeuill|emiett|press|sech|lav|egoutt|taill|grill|tamis)ee?s?|fondue?s?|battue?s?|cuite?s?)(?! d(?:e |u |es |'))|(?:noir|blanc|blanche|rouge|vert|verte|jaune|frais|fraiche|entier|entiere|liquide|epais|epaisse|doux|douce|demi-sel)s?(?: (?:noir|blanc|blanche|rouge|vert|verte|jaune|frais|fraiche|entier|entiere|liquide|epais|epaisse|doux|douce|demi-sel)s?)*(?=\s*(?:\(|a \d|$)))(?![a-z]))/
     ) != nil
+  }
+
+  /// « râpées, persil » : ce qui suit la virgule est un autre ingrédient.
+  private static func continues(_ text: String) -> Bool {
+    isContinuation(text)
+      && text.replacing(/\([^)\]}]*[)\]}]?/, with: " ").split(separator: /,\s*|\set\s/).dropFirst()
+        .allSatisfy { isContinuation(String($0)) }
   }
 
   /// « piment » puis « d'Espelette » : un nom propre n'est pas un ingrédient dont la quantité manque.
@@ -458,10 +470,15 @@ nonisolated private struct RecipePhotoIngredients {
   /// Sans unité, la ligne compte des pièces. « 200 de farine » a perdu la sienne, et une centaine de pièces trahit une
   /// unité mal lue (« 2009 farine » pour « 200 g »).
   private static func isCountable(_ name: String, _ amount: Double) -> Bool {
-    (amount <= 12 || (amount <= 100 && name.contains(/^\S*[sx](?!\p{L})/))) && !name.contains("cuill")
+    (amount <= 12
+      || (amount <= 100
+        && name.contains(
+          /^(?!(?:lardons|pois|petits pois|raisins|pignons|capres|lentilles|amandes|noisettes|mais)(?!\p{L}))\S*[sx](?!\p{L})/
+        )))
+      && !name.contains("cuill")
       && name.firstMatch(
         of:
-          /^(?:d'|(?!os(?!\p{L}))\p{L}{1,2}(?!\p{L})|(?:farine|sucre|lait|beurre|huile|creme|eau|riz|sel|poivre|semoule|levure|miel|vin)(?![a-z])|(?:cas|cac|cuil[a-z]*|decilitres?|dcl|livres?|demi[a-z]*|quarts?|tiers)(?![a-z]))/
+          /^(?:d'|(?!os(?!\p{L}))\p{L}{1,2}(?!\p{L})|(?:farine|sucre|lait|beurre|huile|creme|eau|riz|sel|poivre|semoule|levure|miel|vin|parmesan|gruyere|emmental|chocolat|fecule|cacao)(?![a-z])|(?:cas|cac|cuil[a-z]*|decilitres?|dcl|livres?|demi[a-z]*|quarts?|tiers)(?![a-z]))/
       )
         == nil
   }
@@ -494,7 +511,8 @@ nonisolated private enum RecipePhotoSteps {
     let last = steps.compactMap { number($0)?.0 }.max() ?? 0
     let bulleted = steps.contains { isBulleted($0.text) }
     return rest.contains { line in
-      number(line).map { $0.0 > last && $0.0 <= last + 5 } ?? (bulleted && isBulleted(line.text))
+      let value = line.text.firstMatch(of: /^(\d{1,2})(?:[.)\s]|$)/).flatMap { Int($0.1) }
+      return value.map { $0 > last && $0 <= last + 5 } ?? (bulleted && line.text.contains(/^[•·–▪◦+-]/))
     }
   }
 
@@ -589,12 +607,24 @@ nonisolated extension RecipePhotoResult {
     let page = try await read(photo)
     if let result = parse(page.lines) { return result }
     // Sur une double page, le texte n'occupe qu'une partie de l'image et Vision le lit moins bien : il est relu recadré.
-    guard let zone = page.zone, let cropped = photo.cropping(to: zone) else { return nil }
-    return parse(try await read(cropped).lines)
+    let photoFrame = CGRect(x: 0, y: 0, width: photo.width, height: photo.height)
+    let margin = photoFrame.width * 0.02
+    let zone = page.frame.insetBy(dx: -margin, dy: -margin).intersection(photoFrame).integral
+    guard !page.lines.isEmpty, zone.width * zone.height < photoFrame.width * photoFrame.height * 0.8,
+      let cropped = photo.cropping(to: zone)
+    else { return nil }
+    let closer = try await read(cropped)
+    // Un texte qui touche le bord du cadre, et non celui de la photo, y est coupé : la première lecture l'avait manqué.
+    let text = closer.frame.offsetBy(dx: zone.minX, dy: zone.minY)
+    guard text.minX > zone.minX + margin / 2 || zone.minX <= 0, text.minY > zone.minY + margin / 2 || zone.minY <= 0,
+      text.maxX < zone.maxX - margin / 2 || zone.maxX >= photoFrame.maxX,
+      text.maxY < zone.maxY - margin / 2 || zone.maxY >= photoFrame.maxY
+    else { return nil }
+    return parse(closer.lines)
   }
 
-  /// Lignes lues et, si le texte laisse une bonne part de l'image vide, le cadre qui l'entoure.
-  static func read(_ photo: CGImage) async throws -> (lines: [RecipePhotoLine], zone: CGRect?) {
+  /// Lignes lues et cadre qui entoure tout le texte.
+  static func read(_ photo: CGImage) async throws -> (lines: [RecipePhotoLine], frame: CGRect) {
     var request = RecognizeTextRequest()
     request.recognitionLevel = .accurate
     request.recognitionLanguages = [.init(identifier: "fr-FR")]
@@ -604,7 +634,7 @@ nonisolated extension RecipePhotoResult {
       observation.topCandidates(1).first.map { candidate in
         (
           text: candidate.string,
-          corners: [observation.topLeft, observation.topRight, observation.bottomLeft].map {
+          corners: [observation.topLeft, observation.topRight, observation.bottomLeft, observation.bottomRight].map {
             $0.toImageCoordinates(size, origin: .upperLeft)
           }
         )
@@ -622,12 +652,9 @@ nonisolated extension RecipePhotoResult {
         height: hypot(corners[2].x - corners[0].x, corners[2].y - corners[0].y))
     }
     let corners = read.flatMap(\.corners)
-    guard let left = corners.map(\.x).min(), let right = corners.map(\.x).max(),
-      let top = corners.map(\.y).min(), let bottom = corners.map(\.y).max()
-    else { return (lines, nil) }
-    let margin = size.width * 0.02
-    let zone = CGRect(x: left, y: top, width: right - left, height: bottom - top).insetBy(dx: -margin, dy: -margin)
-      .intersection(CGRect(origin: .zero, size: size)).integral
-    return (lines, zone.width * zone.height < size.width * size.height * 0.8 ? zone : nil)
+    let frame = corners.dropFirst().reduce(CGRect(origin: corners.first ?? .zero, size: .zero)) {
+      $0.union(CGRect(origin: $1, size: .zero))
+    }
+    return (lines, frame)
   }
 }

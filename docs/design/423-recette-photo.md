@@ -137,7 +137,7 @@ La migration `favorite_import` s’applique deux fois de suite sans erreur sur u
 
 Un premier essai sur iPhone, sur une page de livre nette, a été refusé. La lecture était bonne, mais le découpage exigeait les titres « Ingrédients » et « Préparation », un seul nombre de parts et une quantité sur chaque ligne. Il s’appuie maintenant sur la place des lignes :
 
-- **Seconde lecture, iOS** : si la page est refusée et que le texte occupe moins de 80 % de l’image, elle est relue une fois recadrée sur ce texte, avec les mêmes contrôles. Sur une double page, Vision lit ainsi « sel, poivre » au lieu de « se. boivre ».
+- **Seconde lecture, iOS** : si la page est refusée et que le texte occupe moins de 80 % de l’image, elle est relue une fois recadrée sur ce texte, avec les mêmes contrôles ; un texte qui touche le bord du cadre y est coupé et fait refuser la page. Sur une double page, Vision lit ainsi « sel, poivre » au lieu de « se. boivre ».
 - **Sections** : par leurs titres ou, sans titre, par la suite de numéros 1, 2, 3… ou la première phrase sous les quantités. Un encadré « Astuces » ou « Conseils » termine les étapes ; si elles continuent dessous ou à côté, la page est refusée.
 - **Colonnes** : séparées par leur blanc vertical. Sous Android, Tesseract lit deux colonnes d’un trait ; elles sont recoupées d’après ses mots.
 - **Suites de ligne** : « en cubes de 3 à 4 cm » rejoint l’ingrédient du dessus. « farine », « une gousse d’ail » ou « i carottes » refusent la page, car leur quantité a pu se perdre.
@@ -179,7 +179,7 @@ Pendant la mise au point, Tesseract a lu « 8 gousses » pour « 3 ». Un nombre
 
 Sur les six pages acceptées avec Vision, dont une photo d’utilisateur, chaque ligne a été retirée tour à tour : 161 essais, 121 refus, 22 sans effet. Les 18 autres perdent une ligne au bord d’une liste, ou une partie du titre, sans que la mise en page le montre. Aucune quantité restante n’est modifiée.
 
-Trois autres limites : une consigne courte et sans point, loin sous les étapes (« Servir tiède »), est prise pour un pied de page ; sans numéros, des étapes placées sous un encadré « Astuce » sont prises pour l’encadré et perdues ; un pied de page qui commence par un nombre (« 84 Cuisine du marché ») fait refuser la page.
+Autres limites : sans unité, un grand nombre au pluriel (« 24 crevettes ») est compté en pièces, même si l’unité a été mal lue ; une consigne courte et sans point, loin sous les étapes (« Servir tiède »), est prise pour un pied de page ; sans numéros, des étapes placées sous un encadré « Astuce » sont prises pour l’encadré et perdues ; un pied de page qui commence par un nombre (« 84 Cuisine du marché ») fait refuser la page.
 
 ### Durées de lecture avec Tesseract
 

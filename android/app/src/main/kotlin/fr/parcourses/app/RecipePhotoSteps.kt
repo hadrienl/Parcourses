@@ -16,6 +16,7 @@ internal object RecipePhotoSteps {
     private val numberedSentence = Regex("""(\d{1,2})(?:\s?[.)]\s*|\s+[-–]?\s*)(\p{Lu}.+)""")
     private val numberedText = Regex("""(\d{1,2})[.)]\s+(.+)""")
     private val bullet = Regex("""^[•·–▪◦+-]\s""")
+    private val leadingNumber = Regex("""^(\d{1,2})(?:[.)\s]|$)""")
     private val leadingBullet = Regex("""^[•·–▪◦+-]\s*""")
 
     private fun RecipePhotoLine.number(): Pair<Int, String>? =
@@ -42,8 +43,8 @@ internal object RecipePhotoSteps {
         val last = steps.mapNotNull { it.number()?.first }.maxOrNull() ?: 0
         val bulleted = steps.any { bullet.containsMatchIn(it.text) }
         return rest.any { line ->
-            line.number()?.let { it.first in last + 1..last + MAX_SKIPPED }
-                ?: (bulleted && bullet.containsMatchIn(line.text))
+            leadingNumber.find(line.text)?.let { it.groupValues[1].toInt() in last + 1..last + MAX_SKIPPED }
+                ?: (bulleted && leadingBullet.containsMatchIn(line.text))
         }
     }
 

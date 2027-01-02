@@ -66,12 +66,21 @@ internal class RecipePhotoPage private constructor(
                     listsAgain
             }
 
+        /** Lignes courtes, sans point, qui commencent par une quantité : la liste d'une autre recette. */
+        private fun List<RecipePhotoLine>.quantities(): List<RecipePhotoLine> {
+            val widest = maxOfOrNull { it.width } ?: 0.0
+            return filter {
+                it.width < widest * ROW && quantityStart.containsMatchIn(it.text) && it.text.last() !in ".!?"
+            }.filterNot(RecipePhotoSteps::isNumbered)
+        }
+
         /** Deux quantités de suite : la liste d'une autre recette. */
         private val listsAgain: Boolean
             get() =
-                steps.filter { !RecipePhotoSteps.isNumbered(it) }.sortedBy { it.y }.zipWithNext().any {
-                    it.toList().all { line -> RecipePhotoIngredients.ingredient(line.text, 1) != null }
-                }
+                steps.quantities().isNotEmpty() ||
+                    steps.filter { !RecipePhotoSteps.isNumbered(it) }.sortedBy { it.y }.zipWithNext().any {
+                        it.toList().all { line -> RecipePhotoIngredients.ingredient(line.text, 1) != null }
+                    }
 
         /** Une quantité hors de la liste et des étapes : la page n'est pas comprise. */
         val hasStrayQuantity =
@@ -120,6 +129,7 @@ internal class RecipePhotoPage private constructor(
 
         private val written = Regex("""[\p{L}\p{N}]""")
         private val ligatures = mapOf("ﬁ" to "fi", "ﬂ" to "fl", "ﬀ" to "ff")
+        private val quantityStart = Regex("""^(?:[•·–▪◦+-]\s*)?[\d¼½¾]""")
         private val noise = Regex("""\s*[*®™|]+""")
         private val spaces = Regex("""\s+""")
         private val listTitle =
@@ -138,8 +148,9 @@ internal class RecipePhotoPage private constructor(
             Regex(
                 """^(?:(?:les )?ingredients\s*:?\s*)?(?:recette )?\(?(?:pour )?(?::\s*)?([1-9]\d?)(?:\s*(?:""" +
                     """[/–-]|a|ou)\s*([1-9]\d?))?\s*""" +
-                    """(?:personnes?|parts?|portions?|pers\.?|convives)(?![a-z])(?! d(?:e |u |'))""",
+                    """(?:personnes?|pers\.?|convives|(?:parts?|portions?)(?! (?!environ)\p{L}))(?![a-z])""",
             )
+
         // Ligne qui ne dit que des parts : « 6 personnes », « Pour 8 crêpes ».
         private val announcement =
             Regex(
@@ -191,24 +202,27 @@ internal class RecipePhotoPage private constructor(
             val start =
                 (titles.firstOrNull() ?: numbers.firstOrNull() ?: firstSentence(lines))
                     .takeIf { maxOf(lists.size, titles.size, numbers.size) <= 1 }
-            // Parts : un seul nombre annoncé, hors du texte des étapes.
-            val yields =
-                start
-                    ?.let { first ->
-                        lines.filter { line ->
-                            line.servings() != null &&
-                                (
-                                    line.y < first.y + unit * ROW ||
-                                        line.x < first.x - unit * 2 ||
-                                        (list != null && list.x > first.x && line.x >= list.x - unit * 2)
-                                )
-                        }
-                    }.orEmpty()
+            val yields = start?.let { announced(lines, it, list, unit) }.orEmpty()
             val yield = yields.find { it == list } ?: yields.firstOrNull()
-            return if (start == null || yield == null || !yields.all { it == yield || it.repeats(yield, list, unit) }) {
+            val agreed = yield != null && yields.all { it == yield || it.repeats(yield, list, unit) }
+            return if (start == null || yield == null || !agreed) {
                 null
             } else {
                 Marks(list, start, titles.isNotEmpty(), yield, yields - yield)
+            }
+        }
+
+        /** Parts annoncées, hors du texte des étapes. */
+        private fun announced(
+            lines: List<RecipePhotoLine>,
+            first: RecipePhotoLine,
+            list: RecipePhotoLine?,
+            unit: Double,
+        ): List<RecipePhotoLine> {
+            val listOnRight = list?.takeIf { it.x > first.x }
+            return lines.filter { line ->
+                val beside = line.x < first.x - unit * 2 || (listOnRight != null && line.x >= listOnRight.x - unit * 2)
+                line.servings() != null && (beside || line.y < first.y + unit * ROW)
             }
         }
 
@@ -220,6 +234,7 @@ internal class RecipePhotoPage private constructor(
         ) = yield == list &&
             announcement.matches(folded) &&
             abs(x - yield.x) < unit * ASIDE &&
+            y < yield.y + unit / 2 &&
             servings() == yield.servings()
 
         /** « Préparation : » suivi de « 15 min » est une durée. */

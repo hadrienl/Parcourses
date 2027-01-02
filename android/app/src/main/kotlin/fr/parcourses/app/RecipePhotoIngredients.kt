@@ -37,7 +37,9 @@ internal class RecipePhotoIngredients private constructor(
         private val lostUnit =
             Regex(
                 """^(?:d'|(?!os(?!\p{L}))\p{L}{1,2}(?!\p{L})|(?:farine|sucre|lait|beurre|huile|creme|eau|ri""" +
-                    """z|sel|poivre|semoule|levure|miel|vin)(?![a-z])|(?:cas|cac|cuil[a-z]*|decilitres?|dcl|liv""" +
+                    """z|sel|poivre|semoule|levure|miel|vin|parmesan|gruyere|""" +
+                    """emmental|chocolat|fecule|cacao)(?![a-z])|""" +
+                    """(?:cas|cac|cuil[a-z]*|decilitres?|dcl|liv""" +
                     """res?|demi[a-z]*|quarts?|tiers)(?![a-z]))""",
             )
         private val bullet = Regex("""^[•·–▪◦+-]\s*""")
@@ -49,9 +51,12 @@ internal class RecipePhotoIngredients private constructor(
             )
         private val continuation =
             Regex(
-                """^(?:\(|(?:en|a|au|aux|pour|avec|sans|et|ou|env|environ|soit|tres|bien|non|""" +
-                    """(?:coup|eminc|hach|rap|pel|epluch|cisel|concass|ecras|fum|degerm|denoyaut|epepin|effeuill|""" +
-                    """emiett|press|sech|lav|egoutt|taill|tranch|grill|tamis)ee?s?|fondue?s?|battue?s?|cuite?s?|""" +
+                """^(?:\(|(?:en|a|au|aux|pour|sans|env|environ|soit|tres|bien|non|""" +
+                    """avec(?= (?:la |le |les |leurs? |sa |ses |son |l'))|(?:(?:et|ou) )?(?:""" +
+                    """(?:coup|eminc|hach|rap|pel|epluch|cisel|concass|""" +
+                    """ecras|fum|degerm|denoyaut|epepin|effeuill|emiett|""" +
+                    """press|sech|lav|egoutt|taill|grill|tamis)ee?s?|fondue?s?|battue?s?|cuite?s?""" +
+                    """)(?! d(?:e |u |es |'))|""" +
                     """(?:noir|blanc|blanche|rouge|vert|verte|jaune|frais|fraiche|e""" +
                     """ntier|entiere|liquide|epais|epaisse|doux|douce|demi-sel)s?""" +
                     """(?: (?:noir|blanc|blanche|rouge|vert|verte|jaune|frais""" +
@@ -60,7 +65,12 @@ internal class RecipePhotoIngredients private constructor(
             )
         private val flour = Regex("""type \d+$""")
         private val spices = Regex("""(?:^|\s)(?:quatre|cinq)[ -]epices""")
-        private val several = Regex("""^\S*[sx](?!\p{L})""")
+        private val several =
+            Regex(
+                """^(?!(?:lardons|pois|petits pois|raisins|pignons|capres|""" +
+                    """lentilles|amandes|noisettes|mais)(?!\p{L}))\S*[sx](?!\p{L})""",
+            )
+        private val clauses = Regex(""",\s*| et """)
         private val splits =
             Regex("""(?:^|\s)en (?:une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze)(?![a-z])""")
 
@@ -191,13 +201,23 @@ internal class RecipePhotoIngredients private constructor(
             val folded = text.folded()
             // « riz, » puis « sel » sont deux ingrédients ; « une branche de » puis « thym », un seul.
             val single = !isUnmeasured(text) || (open && !above.endsWith(","))
-            val follows = continuation.containsMatchIn(folded) && !text.first().isUpperCase()
+            val follows = continues(folded) && !text.first().isUpperCase()
             return (open || follows || origin.containsMatchIn(text)) &&
                 single &&
                 !number.containsMatchIn(text) &&
                 ":" !in text &&
                 !hidesQuantity(folded)
         }
+
+        /** « râpées, persil » : ce qui suit la virgule est un autre ingrédient. */
+        private fun continues(folded: String) =
+            continuation.containsMatchIn(folded) &&
+                folded
+                    .replace(brackets, " ")
+                    .split(clauses)
+                    .drop(1)
+                    .filter(String::isNotEmpty)
+                    .all(continuation::containsMatchIn)
 
         /** Ligne qui attend une suite. */
         fun isOpen(text: String) =

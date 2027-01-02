@@ -3449,5 +3449,179 @@
       },
       "servings": 4
     }
+  },
+  {
+    "name": "Quantité perdue devant « tranches de jambon » : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["2 navets", 0, 60, 40, 10],
+      ["4 tomates", 0, 80, 45, 10],
+      ["tranches de jambon", 0, 100, 90, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Quantité perdue devant « émincé de poulet » : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["2 navets", 0, 60, 40, 10],
+      ["4 carottes", 0, 80, 50, 10],
+      ["émincé de poulet", 0, 100, 80, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Autre ingrédient après une virgule : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["2 navets", 0, 60, 40, 10],
+      ["4 carottes", 0, 80, 50, 10],
+      ["râpées, persil", 0, 100, 70, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Autre ingrédient après « et » : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["2 navets", 0, 60, 40, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["et farine", 0, 100, 45, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Unité perdue devant lardons : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["59 lardons", 0, 60, 50, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Unité perdue devant parmesan : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["12 parmesan", 0, 60, 55, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "« 4 portions fromage fondu » n’annonce pas les parts : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 12 crêpes", 0, 20, 70, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 portions fromage fondu", 0, 60, 120, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Seconde liste à puces sous les étapes : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["Mélangez le tout dans un bol.", 0, 140, 145, 10],
+      ["Faites cuire au four doux.", 0, 160, 130, 10],
+      ["Tarte aux pommes", 0, 180, 80, 10],
+      ["• 300 g de farine", 0, 200, 85, 10],
+      ["• 5 pommes", 0, 220, 50, 10],
+      ["Étalez la pâte et garnissez.", 0, 240, 140, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Seconde liste coupée par « Sel » : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10],
+      ["Tarte aux pommes", 0, 180, 80, 10],
+      ["300 g de farine", 0, 200, 75, 10],
+      ["Sel", 0, 220, 15, 10],
+      ["5 pommes", 0, 240, 40, 10],
+      ["Étalez la pâte et garnissez.", 0, 260, 140, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Puce collée après une astuce : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["• Mélangez le tout dans un bol.", 0, 140, 155, 10],
+      ["Astuce : du thym.", 0, 160, 85, 10],
+      ["•Faites cuire au four doux.", 0, 180, 135, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Numéro seul après une astuce : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["20 cl de lait", 0, 100, 65, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["Astuce : du thym.", 0, 160, 85, 10],
+      ["2", 0, 180, 5, 10],
+      ["Faites cuire au four doux.", 0, 200, 130, 10]
+    ],
+    "expected": null
   }
 ]
