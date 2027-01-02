@@ -302,3 +302,15 @@ L'alerte d'un minuteur d'étape ouvre sa recette en cuisine, à l'étape termin�
 Écarts :
 - Écran avec une saisie ou un secret : iOS attend, puis ferme la feuille ouverte. Android pose la recette par-dessus et ne ferme rien (liste, partage, compte, invitation, dialogue des menus) ; il n'attend que la fin d'une connexion ou d'une opération de compte.
 - Décision de fin de courses (visite expirée) déjà affichée : elle passe avant la recette sur iOS ; sur Android, la recette la couvre et la fermer y ramène.
+
+### Import photo dans les favoris (#423)
+
+iOS et Android utilisent `RecipePhotoResult`, le contrat Recette v2 et `menus_execute('favorite_import', …)`. Les vecteurs communs couvrent les parts d’origine, les unités reconnues et le refus des plages, des quantités composées et des unités perdues. La fiche de consultation garde les parts en lecture seule. La photo est stockée sur l’appareil, hors sauvegarde, et supprimée avec les données locales du compte. Vision côté iOS et Tesseract avec le modèle français embarqué côté Android peuvent produire des transcriptions différentes. Les deux moteurs effectuent leur lecture sans transmettre la photo à un service d’analyse.
+
+Écarts :
+- Le découpage de la page (`RecipePhotoLine`, `RecipePhotoResult.parse`) est le même. Android reconstruit les lignes à partir des mots de Tesseract (`RecipePhotoWords`) et refuse une quantité lue avec moins de 85 % d'assurance ; Vision donne directement les lignes. iOS relit une fois la photo, recadrée sur le texte, quand la première lecture est refusée.
+- Recadrage : plein écran et sans curseur des deux côtés ; mêmes gestes, mêmes noms (`RecipePhotoCropArea`, `RecipePhotoCropLayout`) et mêmes calculs, vérifiés par `recipe-photo/crop.json`. « Annuler » et « Terminé » sont en haut et sans titre sur iOS, comme dans Photos ; en bas et sous un titre sur Android.
+- Écran tourné pendant l'import : Android garde le brouillon (`retain`) ; sur iOS, la vue n'est pas recréée. Non testé sur les deux plateformes.
+- Accès à l'appareil photo refusé : iOS propose d'ouvrir Réglages ; Android passe par l'application photo du téléphone, sans autorisation à demander.
+- Après « Fermer », iOS ramène le focus de VoiceOver sur « Ajouter une recette » ; Android laisse TalkBack le placer.
+- Android avant la version 9 réduit les grandes photos par facteur entier, donc avec moins de détails pour la lecture.

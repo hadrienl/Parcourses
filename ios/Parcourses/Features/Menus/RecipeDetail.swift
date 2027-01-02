@@ -17,6 +17,8 @@ struct RecipeDetail: View {
   let mode: RecipeDetailMode
   /// `nil` : coches gardées en mémoire le temps de la feuille seulement.
   let store: RecipeProgressStore?
+  /// Recette lue sur une photo (#423), pas encore enregistrée : « Valider » et « Refuser » à la place de « Fermer ».
+  var importPreview: RecipeImportPreview?
   /// Depuis la liste (#181) : ingrédients consultés, en gras avec « ▸ ».
   var highlighted: Set<Int> = []
   /// Depuis la liste (#181) : carte « Pour cette recette », à la place de la ligne des parts.
@@ -63,15 +65,16 @@ struct RecipeDetail: View {
     entry: MenuEntry, mode: RecipeDetailMode, store: RecipeProgressStore?, highlighted: Set<Int> = [],
     header: AnyView? = nil, upNext: MenuEntry? = nil, backTitle: String = "Retour au menu",
     favorite: RecipeFavoriteControl? = nil, stepTarget: Binding<RecipeStepTarget?> = .constant(nil),
-    onOpen: ((MenuEntry) -> Void)? = nil,
+    importPreview: RecipeImportPreview? = nil, onOpen: ((MenuEntry) -> Void)? = nil,
     keepsScreenOnAfter: @escaping () -> Bool = { false }
   ) {
     self.entry = entry
     self.mode = mode
     self.store = store
     self.highlighted = highlighted
+    self.importPreview = importPreview
     self.header = header
-    _detent = State(initialValue: mode == .cooking ? .large : .medium)
+    _detent = State(initialValue: mode == .cooking || importPreview != nil ? .large : .medium)
     self.upNext = upNext
     self.backTitle = backTitle
     self.favorite = favorite
@@ -97,6 +100,14 @@ struct RecipeDetail: View {
     NavigationStack {
       ScrollViewReader { proxy in
         List {
+          if let preview = importPreview, let photo = preview.photo {
+            Button(action: preview.changePhoto) {
+              Image(uiImage: photo).resizable().scaledToFit()
+            }.buttonStyle(.plain).accessibilityLabel("Recadrer la photo").disabled(preview.saving)
+          } else if !cooking, entry.calendarId == MenuFavorite.noCalendar, let photo = RecipePhotoStore.image(entry.id)
+          {
+            Image(uiImage: photo).resizable().scaledToFit().accessibilityLabel(entry.recipe.name)
+          }
           // Photo du plat en tête de la fiche consultée (#182) ; en cuisine, `RecipeHeader` la porte.
           if !cooking, let photo = entry.recipe.image {
             MenuImageView(photo: photo, variant: .full, label: entry.recipe.name) { EmptyView() }
@@ -193,7 +204,11 @@ struct RecipeDetail: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Fermer") { dismiss() }.accessibilityIdentifier("closeRecipe")
+          if let preview = importPreview {
+            Button("Refuser", action: preview.refuse).disabled(preview.saving)
+          } else {
+            Button("Fermer") { dismiss() }.accessibilityIdentifier("closeRecipe")
+          }
         }
         // Texte agrandi (#329) : le titre du système finissait par « … » entre « Fermer » et le cœur. Réduit au
         // besoin, ou sur deux lignes, il tient.
@@ -207,6 +222,11 @@ struct RecipeDetail: View {
               .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
               .accessibilityAddTraits(.isHeader)
               .accessibilityIdentifier("recipeBarTitle")
+          }
+        }
+        if let preview = importPreview {
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Valider", action: preview.validate).disabled(preview.saving)
           }
         }
         // Le cœur seul à droite (#235, maquette 182) : avec un second bouton, le nom du plat était rogné. « Recommencer »

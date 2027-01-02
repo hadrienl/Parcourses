@@ -410,6 +410,129 @@ nonisolated final class MenusUITests: ParcoursesUITestCase {
     XCTAssertTrue(app.descendants(matching: .any)["recipeDetail"].exists)
   }
 
+  /// Import d'une recette (#423) : le bouton du carnet propose l'appareil photo et la bibliothèque ; l'URL attend #420.
+  @MainActor
+  func testRecipeImportMenu() {
+    let app = launchWithMenus()
+    openTab("Recettes", in: app)
+    let add = app.buttons["Ajouter une recette"]
+    XCTAssertTrue(add.waitForExistence(timeout: 15))
+    add.tap()
+    let library = app.buttons["Depuis la bibliothèque"]
+    XCTAssertTrue(library.waitForExistence(timeout: 10))
+    XCTAssertTrue(library.isEnabled)
+    XCTAssertTrue(app.buttons["Depuis l’appareil photo"].isEnabled)
+    XCTAssertFalse(app.buttons["Depuis une URL"].isEnabled)
+  }
+
+  /// Recadrage au doigt (#423) : pincer, glisser, tirer un coin, « Annuler », « Terminé », puis réouverture sur le même
+  /// cadre ; la photo de la fiche a les proportions du cadre. Aucun curseur.
+  @MainActor
+  func testRecipePhotoCropGestures() {
+    let app = launch(
+      reset: true,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh",
+        "PARCOURSES_TEST_RECIPE_PHOTO": "landscape",
+      ])
+    openTab("Recettes", in: app)
+    let photo = app.buttons["Recadrer la photo"]
+    XCTAssertTrue(photo.waitForExistence(timeout: 15))
+    photo.tap()
+    let crop = app.descendants(matching: .any)["recipePhotoCrop"]
+    XCTAssertTrue(crop.waitForExistence(timeout: 10))
+    XCTAssertEqual(app.sliders.count, 0)
+    XCTAssertEqual(cropSides(crop), [0, 100, 0, 100])
+    capture(app, "recadrage-1-entiere")
+
+    crop.pinch(withScale: 2, velocity: 2)
+    let zoomed = cropSides(crop)
+    XCTAssertEqual(crop.frame.width, app.frame.width, accuracy: 1, "la photo agrandie déborde de sa zone")
+    XCTAssertLessThan(zoomed[1] - zoomed[0], 80, "pincer n'agrandit pas : \(zoomed)")
+    XCTAssertEqual(zoomed[1] - zoomed[0], zoomed[3] - zoomed[2], accuracy: 2)
+    capture(app, "recadrage-2-zoom")
+
+    // Glisser vers la droite puis le bas montre la gauche et le haut de la photo ; trop loin, le cadre revient au bord.
+    let center = crop.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    center.press(forDuration: 0.05, thenDragTo: center.withOffset(CGVector(dx: 25, dy: 0)))
+    let moved = cropSides(crop)
+    XCTAssertLessThan(moved[0], zoomed[0], "glisser ne déplace pas : \(moved)")
+    for _ in 0..<3 { center.press(forDuration: 0.05, thenDragTo: center.withOffset(CGVector(dx: 150, dy: 250))) }
+    let corner = cropSides(crop)
+    XCTAssertEqual([corner[0], corner[2]], [0, 0])
+    XCTAssertEqual(corner[1], zoomed[1] - zoomed[0], accuracy: 2)
+    XCTAssertTrue(crop.exists, "glisser vers le bas a fermé l'écran")
+
+    // Coin en bas à droite : le cadre 4:3 est centré, à 24 points des côtés.
+    let size = crop.frame.size
+    let handle = crop.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: size.width - 24, dy: size.height / 2 + (size.width - 48) * 3 / 8))
+    handle.press(forDuration: 0.05, thenDragTo: handle.withOffset(CGVector(dx: -120, dy: -30)))
+    let resized = cropSides(crop)
+    XCTAssertEqual([resized[0], resized[2]], [0, 0])
+    XCTAssertLessThan(resized[1], corner[1] - 5, "tirer le coin ne réduit pas la largeur : \(resized)")
+    XCTAssertLessThan(resized[3], corner[3] - 2, "tirer le coin ne réduit pas la hauteur : \(resized)")
+    capture(app, "recadrage-3-coin")
+
+    app.buttons["Terminé"].tap()
+    XCTAssertTrue(photo.waitForExistence(timeout: 10))
+    XCTAssertTrue(crop.waitForNonExistence(timeout: 10))
+    capture(app, "recadrage-4-fiche")
+    let expected = Double(resized[1] * 1600) / Double(resized[3] * 1200)
+    XCTAssertEqual(photo.frame.width / photo.frame.height, expected, accuracy: expected * 0.08)
+
+    // Rouvert sur le même cadre ; « Annuler » le garde.
+    photo.tap()
+    XCTAssertTrue(crop.waitForExistence(timeout: 10))
+    XCTAssertEqual(cropSides(crop), resized)
+    crop.pinch(withScale: 0.3, velocity: -2)
+    XCTAssertNotEqual(cropSides(crop), resized)
+    app.buttons["Annuler"].tap()
+    XCTAssertTrue(crop.waitForNonExistence(timeout: 10))
+    photo.tap()
+    XCTAssertTrue(crop.waitForExistence(timeout: 10))
+    XCTAssertEqual(cropSides(crop), resized)
+  }
+
+  /// Portrait, panorama et petite photo, en très grand texte : photo entière au départ, zoom, boutons atteignables.
+  @MainActor
+  func testRecipePhotoCropShapesAX5() {
+    for shape in ["portrait", "panorama", "small"] {
+      let app = launch(
+        reset: true,
+        launchArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"],
+        settings: [
+          "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh", "PARCOURSES_TEST_RECIPE_PHOTO": shape,
+        ])
+      openTab("Recettes", in: app)
+      let photo = app.buttons["Recadrer la photo"]
+      XCTAssertTrue(photo.waitForExistence(timeout: 15), shape)
+      photo.tap()
+      let crop = app.descendants(matching: .any)["recipePhotoCrop"]
+      XCTAssertTrue(crop.waitForExistence(timeout: 10), shape)
+      XCTAssertEqual(cropSides(crop), [0, 100, 0, 100], shape)
+      capture(app, "recadrage-ax5-\(shape)")
+      crop.pinch(withScale: 2, velocity: 2)
+      let zoomed = cropSides(crop)
+      XCTAssertLessThan(zoomed[1] - zoomed[0], 80, shape)
+      XCTAssertTrue(app.buttons["Annuler"].isHittable, shape)
+      app.buttons["Terminé"].tap()
+      XCTAssertTrue(crop.waitForNonExistence(timeout: 10), shape)
+      app.terminate()
+    }
+  }
+
+  /// Gauche, droite, haut et bas du cadre, en pour cent de la photo, lus dans la valeur donnée à VoiceOver.
+  @MainActor
+  private func cropSides(_ crop: XCUIElement) -> [Int] {
+    // Le cadre se repose en 0,3 s après le geste.
+    Thread.sleep(forTimeInterval: 0.6)
+    let value = crop.value as? String ?? ""
+    let sides = value.split { !$0.isNumber }.compactMap { Int($0) }
+    XCTAssertEqual(sides.count, 4, value)
+    return sides.count == 4 ? sides : [0, 0, 0, 0]
+  }
+
   /// Recettes favorites (#235) : « Favoris » choisi d'office et vide, cœur d'une recette, copie dans le carnet, retrait
   /// confirmé depuis la copie.
   @MainActor

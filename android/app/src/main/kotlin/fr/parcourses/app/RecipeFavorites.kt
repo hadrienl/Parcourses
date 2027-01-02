@@ -76,6 +76,21 @@ private fun JsonObject.withRows(
  */
 internal enum class RecipeFavoriteOutcome { Done, LimitReached, AddFailed, RemoveFailed }
 
+/** Issue de l'enregistrement d'une recette lue sur une photo (#423). */
+internal sealed interface RecipeImportOutcome {
+    data class Saved(
+        val id: String,
+    ) : RecipeImportOutcome
+
+    data object LimitReached : RecipeImportOutcome
+
+    /** Pas de connexion. */
+    data object Failed : RecipeImportOutcome
+
+    /** Le serveur a répondu, mais n'a pas enregistré la recette. */
+    data object Refused : RecipeImportOutcome
+}
+
 /**
  * Ce que la recette en cuisine sait du favori : état confirmé par le serveur, action ([toggle], qui confirme d'abord le
  * retrait d'une copie, et annonce sa suite par la vue donnée), et suite d'une recette terminée ou reprise

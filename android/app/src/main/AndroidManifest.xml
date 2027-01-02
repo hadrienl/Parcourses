@@ -59,6 +59,16 @@
                 android:resource="@xml/recipe_timers_widget" />
         </receiver>
 
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.recipe-capture"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/recipe_capture_paths" />
+        </provider>
+
         <!-- WorkManager démarre à la demande (ParcoursesApp fournit sa configuration et sa fabrique). -->
         <provider
             android:name="androidx.startup.InitializationProvider"

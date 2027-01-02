@@ -25,6 +25,7 @@ on:
       - "shared/test-vectors/agent-guide/**"
       - "shared/test-vectors/recipe-progress/**"
       - "shared/test-vectors/recipe-times/**"
+      - "shared/test-vectors/recipe-photo/**"
       - "shared/test-vectors/list-recipes/**"
       - "shared/test-vectors/moderation/**"
       - "shared/test-vectors/monthly-theme/**"
@@ -286,6 +287,8 @@ jobs:
               -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavorites
               -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesAX5
               -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesDark
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipePhotoCrop
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipePhotoCropAX5
           - ios: latest
             part: audits
             tests: >-
@@ -314,6 +317,8 @@ jobs:
               -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavorites
               -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesAX5
               -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesDark
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipePhotoCrop
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipePhotoCropAX5
           - ios: latest
             part: parcours
             tests: >-

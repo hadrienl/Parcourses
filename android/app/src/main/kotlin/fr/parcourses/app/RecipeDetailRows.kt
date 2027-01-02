@@ -47,6 +47,7 @@ import java.util.Locale
 internal fun ShoppingRecipeHeader(
     recipe: RecipeView,
     close: () -> Unit,
+    showClose: Boolean = true,
 ) {
     Row(Modifier.fillMaxWidth().padding(start = TicketDimens.spaceM, end = 4.dp, bottom = TicketDimens.spaceXs)) {
         Column(Modifier.weight(1f)) {
@@ -68,8 +69,10 @@ internal fun ShoppingRecipeHeader(
             )
             RecipeTimeChips(recipe.times)
         }
-        IconButton(onClick = close) {
-            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.recipe_close))
+        if (showClose) {
+            IconButton(onClick = close) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.recipe_close))
+            }
         }
     }
 }

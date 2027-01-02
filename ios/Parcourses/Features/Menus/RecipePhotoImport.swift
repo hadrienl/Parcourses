@@ -1,0 +1,303 @@
+import AVFoundation
+import ImageIO
+import PhotosUI
+import SwiftUI
+
+extension RecipePhotoResult {
+  var entry: MenuEntry {
+    MenuEntry(
+      id: UUID(), calendarId: MenuFavorite.noCalendar, date: "", position: 0, servings: Double(servings),
+      recipe: MenuRecipe(
+        name: name,
+        recipeIngredient: ingredients.map { MenuIngredient(name: $0.name, value: $0.value, unitCode: $0.unit) },
+        recipeInstructions: steps.map { MenuStep(text: $0) }),
+      ready: false, shoppingOutdated: false)
+  }
+}
+
+enum RecipePhotoStore {
+  private static func directory() throws -> URL {
+    var folder = try FileManager.default.url(
+      for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+    ).appending(path: "ImportedRecipePhotos", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    var resource = URLResourceValues()
+    resource.isExcludedFromBackup = true
+    try folder.setResourceValues(resource)
+    return folder
+  }
+
+  private static func file(_ id: UUID) throws -> URL {
+    try directory().appending(path: id.uuidString + ".jpg")
+  }
+
+  static func purge() throws {
+    try FileManager.default.removeItem(at: directory())
+  }
+
+  static func image(_ id: UUID) -> UIImage? {
+    guard let url = try? file(id) else { return nil }
+    return UIImage(contentsOfFile: url.path)
+  }
+
+  static func save(_ image: UIImage, id: UUID) throws {
+    let scale = min(1, 1280 / max(image.size.width, image.size.height))
+    let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let bytes = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.82) { _ in
+      image.draw(in: CGRect(origin: .zero, size: size))
+    }
+    try bytes.write(to: file(id), options: [.atomic, .completeFileProtection])
+  }
+
+  static func remove(_ id: UUID) {
+    if let url = try? file(id) { try? FileManager.default.removeItem(at: url) }
+  }
+}
+
+/// Échec montré à la place de la fiche.
+private enum RecipeImportFailure {
+  case noRecipe, unreadablePhoto, noCamera, cameraDenied
+
+  var title: String {
+    switch self {
+    case .noRecipe: "Aucune recette trouvée"
+    case .unreadablePhoto: "Photo inaccessible"
+    case .noCamera, .cameraDenied: "Appareil photo indisponible"
+    }
+  }
+
+  var message: String {
+    switch self {
+    case .noRecipe: "Essayez avec une photo plus nette de la recette."
+    case .unreadablePhoto: "Si la photo est dans iCloud, vérifiez la connexion, puis réessayez."
+    case .noCamera: "Choisissez une photo dans la bibliothèque."
+    case .cameraDenied: "Autorisez l’appareil photo dans Réglages, ou choisissez une photo dans la bibliothèque."
+    }
+  }
+}
+
+struct RecipePhotoImportButton: View {
+  let model: MenusModel
+  let saved: () -> Void
+  @State private var library = false
+  @State private var selection: PhotosPickerItem?
+  @State private var camera = false
+  @State private var capturedPhoto: Data?
+  @State private var loading = false
+  @State private var failure: RecipeImportFailure?
+  @State private var saveFailure = false
+  @State private var saveFailureMessage = ""
+  @State private var photoSaveFailed = false
+  @State private var photoLost = false
+  @State private var photo: UIImage?
+  @State private var original: UIImage?
+  @State private var result: RecipePhotoResult?
+  @State private var entry: MenuEntry?
+  @State private var crop = false
+  @State private var cropArea: RecipePhotoCropArea?
+  @State private var saving = false
+  @AccessibilityFocusState private var focused: Bool
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    Menu {
+      Button("Depuis une URL", systemImage: "link") {}.disabled(true)
+      Button("Depuis l’appareil photo", systemImage: "camera") {
+        Task {
+          if !UIImagePickerController.isSourceTypeAvailable(.camera) {
+            failure = .noCamera
+          } else if await AVCaptureDevice.requestAccess(for: .video) {
+            camera = true
+          } else {
+            failure = .cameraDenied
+          }
+        }
+      }
+      Button("Depuis la bibliothèque", systemImage: "photo.on.rectangle") { library = true }
+    } label: {
+      Label("Ajouter une recette", systemImage: "plus").frame(minHeight: 44)
+    }
+    .accessibilityFocused($focused)
+    .photosPicker(isPresented: $library, selection: $selection, matching: .images)
+    .onChange(of: selection) { _, item in
+      guard let item else { return }
+      selection = nil
+      loading = true
+      Task {
+        let data = try? await item.loadTransferable(type: Data.self)
+        await read(data)
+      }
+    }
+    .fullScreenCover(
+      isPresented: $camera,
+      onDismiss: {
+        guard let data = capturedPhoto else { return }
+        capturedPhoto = nil
+        loading = true
+        Task { await read(data) }
+      }
+    ) {
+      RecipeCamera { data in
+        capturedPhoto = data
+        camera = false
+      }.ignoresSafeArea()
+    }
+    .disabled(loading)
+    #if DEBUG
+      .task {
+        if let image = UITestRecipePhoto.image, entry == nil { show(UITestRecipePhoto.recipe, image) }
+      }
+    #endif
+    .alert("Recette enregistrée sans photo", isPresented: $photoSaveFailed) {
+      Button("Fermer", role: .cancel) {}
+    }
+    .sheet(
+      isPresented: Binding(
+        get: { !camera && (loading || entry != nil || failure != nil) },
+        set: { if !$0 && !saving { reset() } }),
+      // L’alerte attend la fermeture de la fiche : présentée pendant, elle se perdrait.
+      onDismiss: {
+        photoSaveFailed = photoLost
+        photoLost = false
+        // Après la fermeture : plus tôt, la feuille garde encore le focus de VoiceOver.
+        focused = true
+      },
+      content: {
+        if let item = entry {
+          RecipeDetail(
+            entry: item, mode: .shopping, store: nil,
+            importPreview: RecipeImportPreview(
+              photo: photo, changePhoto: { crop = true }, refuse: reset, validate: save, saving: saving)
+          )
+          .interactiveDismissDisabled()
+          // Plein écran : glisser vers le bas fermerait une feuille au lieu de déplacer la photo.
+          .fullScreenCover(isPresented: $crop) {
+            if let original {
+              RecipePhotoCrop(image: original, area: cropArea) {
+                photo = $0
+                cropArea = $1
+                crop = false
+              }
+            }
+          }
+          .alert("Recette non enregistrée", isPresented: $saveFailure) {
+            Button("Fermer", role: .cancel) {}
+          } message: {
+            Text(saveFailureMessage)
+          }
+        } else if let failure {
+          ContentUnavailableView {
+            Label(failure.title, systemImage: "doc.viewfinder")
+          } description: {
+            Text(failure.message)
+          } actions: {
+            if failure == .cameraDenied {
+              Button("Ouvrir Réglages") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+              }
+            }
+            Button("Fermer", action: reset)
+          }
+        } else if loading {
+          ProgressView("Lecture de la photo…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            .interactiveDismissDisabled()
+        }
+      })
+  }
+
+  private func read(_ data: Data?) async {
+    defer { loading = false }
+    guard let data, let source = CGImageSourceCreateWithData(data as CFData, nil),
+      let image = CGImageSourceCreateThumbnailAtIndex(
+        source, 0,
+        [
+          kCGImageSourceCreateThumbnailFromImageAlways: true,
+          kCGImageSourceCreateThumbnailWithTransform: true,
+          kCGImageSourceThumbnailMaxPixelSize: 3000,
+        ] as CFDictionary)
+    else {
+      failure = .unreadablePhoto
+      return
+    }
+    guard let recipe = try? await RecipePhotoResult.recognize(image) else {
+      failure = .noRecipe
+      return
+    }
+    let display = UIImage(cgImage: image)
+    show(recipe, display)
+  }
+
+  private func show(_ recipe: RecipePhotoResult, _ image: UIImage) {
+    original = image
+    photo = image
+    cropArea = nil
+    result = recipe
+    entry = recipe.entry
+  }
+
+  private func save() {
+    guard !saving, let result else { return }
+    saving = true
+    Task {
+      defer { saving = false }
+      let outcome = await model.importFavorite(result)
+      guard case .saved(let id) = outcome else {
+        saveFailureMessage = outcome.alertMessage
+        saveFailure = true
+        return
+      }
+      do {
+        if let photo { try RecipePhotoStore.save(photo, id: id) }
+      } catch {
+        photoLost = true
+      }
+      saved()
+      reset()
+    }
+  }
+
+  private func reset() {
+    entry = nil
+    failure = nil
+    result = nil
+    photo = nil
+    cropArea = nil
+    original = nil
+  }
+}
+
+struct RecipeImportPreview {
+  let photo: UIImage?
+  let changePhoto: () -> Void
+  let refuse: () -> Void
+  let validate: () -> Void
+  let saving: Bool
+}
+
+private struct RecipeCamera: UIViewControllerRepresentable {
+  let done: (Data?) -> Void
+
+  func makeUIViewController(context: Context) -> UIImagePickerController {
+    let picker = UIImagePickerController()
+    picker.sourceType = .camera
+    picker.delegate = context.coordinator
+    return picker
+  }
+
+  func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
+  func makeCoordinator() -> Coordinator { Coordinator(done: done) }
+
+  final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+    let done: (Data?) -> Void
+    init(done: @escaping (Data?) -> Void) { self.done = done }
+
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { done(nil) }
+    func imagePickerController(
+      _ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
+    ) {
+      done((info[.originalImage] as? UIImage)?.jpegData(compressionQuality: 0.95))
+    }
+  }
+}

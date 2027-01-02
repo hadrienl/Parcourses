@@ -190,6 +190,7 @@ internal class MenusState(
     private val favoriteReminders: RecipeFavoriteReminding? = null,
     /** Signaler et bloquer (#173) ; `null` sans Supabase. */
     private val moderation: ModerationService? = null,
+    private val removeRecipePhoto: (String) -> Unit = {},
 ) {
     var snapshot by mutableStateOf(JsonObject(emptyMap()))
     var selectedId by mutableStateOf("")
@@ -698,6 +699,34 @@ internal class MenusState(
         }
     }
 
+    /**
+     * Enregistre une recette lue sur une photo (#423). Après un échec, les menus sont relus : si seule la réponse s'est
+     * perdue, la recette apparaît, et un nouvel essai la retrouve sans la dupliquer.
+     */
+    suspend fun importFavorite(payload: JsonObject): RecipeImportOutcome {
+        val owner = accountId
+        var favorite: String? = null
+        return try {
+            send("favorite_import", payload) { result ->
+                favorite = result.text("favorite_id").ifBlank { null }
+                favorite?.let { id -> correct(owner) { it.withFavorite(id, payload, Instant.now().toString()) } }
+            }
+            reload()
+            favorite?.takeIf { accountId == owner }?.let(RecipeImportOutcome::Saved) ?: RecipeImportOutcome.Refused
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RemoteError.Constraint) {
+            reload()
+            if (e.code == MenuFavorite.LIMIT_CODE) RecipeImportOutcome.LimitReached else RecipeImportOutcome.Refused
+        } catch (_: RemoteError.Network) {
+            reload()
+            RecipeImportOutcome.Failed
+        } catch (_: Exception) {
+            reload()
+            RecipeImportOutcome.Refused
+        }
+    }
+
     private suspend fun changeFavorite(id: String): RecipeFavoriteOutcome {
         val entry = entryJson(id)
         val favorite = entry?.text("favorite_id")?.ifBlank { null }
@@ -749,6 +778,7 @@ internal class MenusState(
         val owner = accountId
         send("favorite_remove", buildJsonObject { put("favorite_id", favorite) }) {
             correct(owner) { it.withoutFavorite(favorite) }
+            withContext(io) { removeRecipePhoto(favorite) }
             // Remis en favori ailleurs, le plat comptera comme un nouveau favori : son rappel sera retiré.
             knownFavorites = knownFavorites intersect snapshot.favoriteEntryIds()
         }

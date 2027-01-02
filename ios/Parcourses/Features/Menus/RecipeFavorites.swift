@@ -17,6 +17,21 @@ nonisolated enum RecipeFavoriteOutcome: Equatable, Sendable {
   }
 }
 
+/// Issue de l'enregistrement d'une recette lue sur une photo (#423).
+nonisolated enum RecipeImportOutcome: Equatable, Sendable {
+  case saved(UUID)
+  /// `failed` : pas de connexion. `refused` : le serveur a répondu, mais n'a pas enregistré la recette.
+  case limitReached, failed, refused
+
+  var alertMessage: String {
+    switch self {
+    case .limitReached: RecipeFavoriteOutcome.limitReached.alertMessage
+    case .refused: "Le service Parcourses n’a pas pu l’enregistrer. Réessayez plus tard."
+    case .saved, .failed: RecipeFavoriteOutcome.addFailed.alertMessage
+    }
+  }
+}
+
 /// Ce que la recette en cuisine sait du favori : état confirmé par le serveur, action, et s'il s'agit de la copie
 /// elle-même (ouverte depuis « Favoris » : la retirer la supprime, après confirmation).
 struct RecipeFavoriteControl {

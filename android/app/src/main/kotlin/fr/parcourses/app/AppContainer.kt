@@ -683,6 +683,7 @@ class AppContainer(
             purgeMenus = {
                 RecipeStepNotifications(context).clearMenus()
                 menuImages?.cache?.purge()
+                RecipePhotoStore.purge(context)
                 // Rappels « à lancer la veille » (#225) : ils nommaient les plats de ce compte.
                 RecipeStartRefresh.cancelAll(context)
                 RecipeStartReminders.purge(context)

@@ -1888,7 +1888,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let book = app.descendants(matching: .any)["recipeBook"]
     XCTAssertTrue(book.waitForExistence(timeout: 15))
     let all = book.buttons["recipeBookFilter.all"]
-    reveal(all, in: app)
+    // En AX5, « Ajouter une recette » (#423) pousse ce filtre sous la barre d'onglets ; un grand glissé le dépasse.
+    reveal(all, in: app, betweenBars: true)
     all.tap()
     XCTAssertTrue(book.buttons["recipeCard.Spaghetti bolognaise"].waitForExistence(timeout: 15))
     audit(app, "carnet\(suffix)")
@@ -1919,6 +1920,33 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     auditRecipeBook(arguments: [], suffix: "-contraste-sombre", dark: true, settings: Self.increaseContrast)
   }
 
+  /// Recadrage d'une photo importée (#423), plein écran et sans curseur.
+  @MainActor
+  private func auditRecipePhotoCrop(arguments: [String], suffix: String) {
+    let app = launch(
+      reset: true, launchArguments: arguments,
+      settings: [
+        "PARCOURSES_TEST_SHARING": "owner", "PARCOURSES_TEST_MENUS": "fresh",
+        "PARCOURSES_TEST_RECIPE_PHOTO": "landscape",
+      ])
+    openTab("Recettes", in: app)
+    let photo = app.buttons["Recadrer la photo"]
+    XCTAssertTrue(photo.waitForExistence(timeout: 15))
+    photo.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["recipePhotoCrop"].waitForExistence(timeout: 10))
+    audit(app, "recadrage\(suffix)", modal: true)
+  }
+
+  @MainActor
+  func testAuditRecipePhotoCrop() {
+    auditRecipePhotoCrop(arguments: [], suffix: "")
+  }
+
+  @MainActor
+  func testAuditRecipePhotoCropAX5() {
+    auditRecipePhotoCrop(arguments: Self.ax5, suffix: "-ax5")
+  }
+
   /// Carnet ouvert d'office sur « Favoris » (#235) : état vide, puis grille d'un favori.
   @MainActor
   private func auditRecipeBookFavorites(arguments: [String], suffix: String, dark: Bool = false, filled: Bool) {
@@ -1931,7 +1959,8 @@ nonisolated final class ParcoursesAccessibilityUITests: ParcoursesUITestCase {
     let shown =
       filled
       ? book.buttons["favoriteCard.Spaghetti bolognaise"] : app.descendants(matching: .any)["recipeBookFavoritesEmpty"]
-    XCTAssertTrue(shown.waitForExistence(timeout: 15))
+    // En AX5, la carte du favori commence sous l'écran et n'existe qu'après un défilement (#423).
+    if filled { reveal(shown, in: app) } else { XCTAssertTrue(shown.waitForExistence(timeout: 15)) }
     audit(app, "carnet-favoris\(filled ? "" : "-vide")\(suffix)")
   }
 

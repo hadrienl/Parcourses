@@ -247,6 +247,7 @@ com.sun.xml.fastinfoset:FastInfoset:1.2.16=androidLintTool
 commons-codec:commons-codec:1.17.1=androidLintTool
 commons-io:commons-io:2.16.1=androidLintTool
 commons-logging:commons-logging:1.2=androidLintTool
+cz.adaptech.tesseract4android:tesseract4android:4.9.0=benchmarkReleaseCompileClasspath,benchmarkReleaseLintChecksClasspath,benchmarkReleaseRuntimeClasspath,debugAndroidTestCompileClasspath,debugAndroidTestLintChecksClasspath,debugCompileClasspath,debugLintChecksClasspath,debugRuntimeClasspath,debugUnitTestCompileClasspath,debugUnitTestLintChecksClasspath,debugUnitTestRuntimeClasspath,nonMinifiedReleaseCompileClasspath,nonMinifiedReleaseLintChecksClasspath,nonMinifiedReleaseRuntimeClasspath,releaseCompileClasspath,releaseLintChecksClasspath,releaseRuntimeClasspath
 dev.detekt:detekt-api:2.0.0-alpha.6=detekt
 dev.detekt:detekt-cli:2.0.0-alpha.6=detekt
 dev.detekt:detekt-core:2.0.0-alpha.6=detekt

@@ -77,6 +77,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSSupportsLiveActivities: true
         # Alarme des minuteurs de recette (#308), AlarmKit (iOS 26 et plus).
+        NSCameraUsageDescription: "Photographier une recette pour l’ajouter à vos favoris privés."
         NSAlarmKitUsageDescription: "Parcourses fait sonner une alarme à la fin d'un minuteur de recette, même en mode silencieux."
         NSLocationWhenInUseUsageDescription: "Parcourses envoie votre position à son serveur pour trouver le magasin où vous êtes, puis l'oublie. Si vous y faites vos courses, le magasin et l'heure de la visite sont gardés."
         NSLocationTemporaryUsageDescriptionDictionary:
@@ -137,6 +138,9 @@ targets:
         buildPhase: resources
       # Vecteurs des cases de recette (#184), lus tous par RecipeProgressTests.
       - path: ../shared/test-vectors/recipe-progress
+        type: folder
+        buildPhase: resources
+      - path: ../shared/test-vectors/recipe-photo
         type: folder
         buildPhase: resources
       # Vecteurs des temps de recette (#225), lus tous par RecipeTimesTests.

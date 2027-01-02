@@ -304,7 +304,8 @@ private fun CookingList(
     ) {
         item(key = "header") {
             val photos = if (kitchen.photosReady) DishPhotos.photos(names) else emptyList()
-            RecipeHeader(recipe.name, photos, recipe.times, recipe.servings, image = recipe.image)
+            val photo = importedPhoto(recipe)
+            RecipeHeader(recipe.name, photos, recipe.times, recipe.servings, image = recipe.image, localPhoto = photo)
         }
         item(key = "ingredients") {
             RecipeSectionTitle(ingredientsTitle, progress.checkedIngredients.size, names.size, ingredientsA11y)
