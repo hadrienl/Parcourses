@@ -16,22 +16,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -44,9 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -62,9 +55,6 @@ import kotlinx.serialization.json.put
 import java.io.File
 import java.io.IOException
 import java.util.UUID
-
-private const val PHOTO_RATIO = 4f / 3
-private const val MAX_ZOOM = 4f
 
 /** Échecs montrés au-dessus du carnet ou de la fiche. */
 private enum class ImportFailure(
@@ -293,8 +283,8 @@ private fun RecipePhotoDraft(
         }
     }
     if (crop) {
-        RecipePhotoCrop(draft.original, close = { crop = false }) { bitmap ->
-            change(draft.copy(photo = bitmap))
+        RecipePhotoCrop(draft.original, draft.cropArea, close = { crop = false }) { bitmap, area ->
+            change(draft.copy(photo = bitmap, cropArea = area))
             crop = false
         }
     }
@@ -342,63 +332,6 @@ private fun ImportFailureDialog(
         text = failure.message?.let { message -> { Text(stringResource(message, MenuFavorite.LIMIT)) } },
         confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.recipe_import_close)) } },
     )
-}
-
-@Composable
-private fun RecipePhotoCrop(
-    image: Bitmap,
-    close: () -> Unit,
-    apply: (Bitmap) -> Unit,
-) {
-    var zoom by remember { mutableFloatStateOf(1f) }
-    var horizontal by remember { mutableFloatStateOf(.5f) }
-    var vertical by remember { mutableFloatStateOf(.5f) }
-    val cropped =
-        remember(image, zoom, horizontal, vertical) {
-            val width = (minOf(image.width.toFloat(), image.height * PHOTO_RATIO) / zoom).toInt().coerceAtLeast(1)
-            val height = (width / PHOTO_RATIO).toInt().coerceAtLeast(1)
-            Bitmap.createBitmap(
-                image,
-                ((image.width - width) * horizontal).toInt(),
-                ((image.height - height) * vertical).toInt(),
-                width,
-                height,
-            )
-        }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(stringResource(R.string.recipe_import_crop)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Image(
-                    cropped.asImageBitmap(),
-                    stringResource(R.string.recipe_import_crop_preview),
-                    Modifier.fillMaxWidth(),
-                )
-                CropSlider(stringResource(R.string.recipe_import_zoom), zoom, 1f..MAX_ZOOM) { zoom = it }
-                CropSlider(stringResource(R.string.recipe_import_horizontal), horizontal, 0f..1f) { horizontal = it }
-                CropSlider(stringResource(R.string.recipe_import_vertical), vertical, 0f..1f) { vertical = it }
-            }
-        },
-        dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.recipe_import_cancel)) } },
-        confirmButton = {
-            TextButton(
-                onClick = { apply(cropped) },
-            ) { Text(stringResource(R.string.recipe_import_apply)) }
-        },
-    )
-}
-
-/** Libellé visible, et rattaché au curseur pour TalkBack sans être lu deux fois. */
-@Composable
-private fun CropSlider(
-    label: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    change: (Float) -> Unit,
-) {
-    Text(label, Modifier.clearAndSetSemantics {})
-    Slider(value, change, Modifier.semantics { contentDescription = label }, valueRange = range)
 }
 
 /** Photo gardée sur cet appareil pour une recette importée (#423). */

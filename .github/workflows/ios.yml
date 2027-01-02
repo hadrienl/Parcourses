@@ -287,6 +287,8 @@ jobs:
               -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavorites
               -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesAX5
               -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesDark
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipePhotoCrop
+              -only-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipePhotoCropAX5
           - ios: latest
             part: audits
             tests: >-
@@ -315,6 +317,8 @@ jobs:
               -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavorites
               -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesAX5
               -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipeBookFavoritesDark
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipePhotoCrop
+              -skip-testing:ParcoursesUITests/ParcoursesAccessibilityUITests/testAuditRecipePhotoCropAX5
           - ios: latest
             part: parcours
             tests: >-

@@ -14,11 +14,12 @@ import com.googlecode.tesseract.android.TessBaseAPI.PageIteratorLevel
 import java.io.File
 import java.io.IOException
 
-/** Recette lue et sa photo : [photo] part d'[original], puis suit le recadrage. */
+/** Recette lue et sa photo : [photo] part d'[original], puis suit le recadrage [cropArea], rouvert au même endroit. */
 internal data class PhotoDraft(
     val recipe: RecipePhotoResult,
     val original: Bitmap,
     val photo: Bitmap = original,
+    val cropArea: RecipePhotoCropArea? = null,
 )
 
 /** Lecture sur l'appareil (#423) : Tesseract et son modèle français embarqué, sans réseau ni télémétrie. */

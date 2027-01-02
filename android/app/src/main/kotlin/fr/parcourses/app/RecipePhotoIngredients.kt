@@ -44,7 +44,7 @@ internal class RecipePhotoIngredients private constructor(
             )
         private val bullet = Regex("""^[•·–▪◦+-]\s*""")
         private val subtitle =
-            Regex("""(?!.* et (?:une? |du |de la |des |quelques ))pour (?:la |le |les |l')[^\d:,]{1,40}:?""")
+            Regex("""(?!.* et (?:une? |du |de la |de l'|des |quelques ))pour (?:la |le |les |l')[^\d:,]{1,40}:?""")
         private val openEnd =
             Regex(
                 """(?:^|[ '])(?:en|de|d'|du|des|a|au|aux|et|ou|avec|sans|pour|sur|la|le|les|l'|un|une|puis|""" +

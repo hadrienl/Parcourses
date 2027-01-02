@@ -356,7 +356,8 @@ nonisolated private struct RecipePhotoIngredients {
   }
 
   private static func isSubtitle(_ text: String) -> Bool {
-    text.wholeMatch(of: /(?!.* et (?:une? |du |de la |des |quelques ))pour (?:la |le |les |l')[^\d:,]{1,40}:?/) != nil
+    text.wholeMatch(of: /(?!.* et (?:une? |du |de la |de l'|des |quelques ))pour (?:la |le |les |l')[^\d:,]{1,40}:?/)
+      != nil
   }
 
   /// Ligne qui attend une suite.

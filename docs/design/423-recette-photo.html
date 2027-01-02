@@ -48,8 +48,9 @@ button:disabled{opacity:.5;cursor:default}
 dialog{max-width:min(25rem,calc(100% - 2rem));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:1.25rem;padding:1rem;width:100%}
 dialog::backdrop{background:#0007}
 dialog .row{margin-top:1rem}
-.crop-controls{display:grid;gap:.5rem;margin-top:.75rem}
-.crop-controls label{display:grid;grid-template-columns:6rem 1fr;align-items:center}
+.crop-frame{position:relative;background:#000;padding:1rem;touch-action:none}
+.crop-frame .picture{border-radius:0}
+.crop-frame::after{content:"";position:absolute;inset:1rem;border:3px solid #fff;pointer-events:none}
 .progress{width:100%;accent-color:var(--accent)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 [hidden]{display:none!important}
@@ -98,13 +99,9 @@ dialog .row{margin-top:1rem}
 </dialog>
 <dialog id="crop" aria-labelledby="crop-title">
 <h2 id="crop-title">Recadrer la photo</h2>
-<canvas class="picture" id="crop-preview" role="img" aria-label="Aperçu du recadrage"></canvas>
-<div class="crop-controls">
-<label>Zoom <input id="zoom" type="range" min="1" max="4" step=".05" value="1"></label>
-<label>Horizontal <input id="crop-x" type="range" min="0" max="100" value="50"></label>
-<label>Vertical <input id="crop-y" type="range" min="0" max="100" value="50"></label>
-</div>
-<form method="dialog" class="row"><button value="cancel">Annuler</button><button class="primary" value="apply">Appliquer</button></form>
+<div class="crop-frame"><canvas class="picture" id="crop-preview" role="img" aria-label="Photo à recadrer"></canvas></div>
+<p>Dans l’application : glisser déplace la photo, pincer l’agrandit, les bords et les coins du cadre se tirent. Cette maquette montre seulement le cadre de départ.</p>
+<form method="dialog" class="row"><button value="cancel">Annuler</button><button class="primary" value="apply">Terminé</button></form>
 </dialog>
 </main>
 <aside aria-label="Commandes de démonstration">
@@ -131,7 +128,6 @@ const image = new Image();
 let screen = 'book';
 let filter = 'favorites';
 let draft;
-let cropSettings = [1,50,50];
 function show(id) {
   $(screen).hidden = true;
   screen = id;
@@ -240,7 +236,6 @@ function load(url, found, release = false) {
       $('failure').showModal();
       return;
     }
-    cropSettings = [1,50,50];
     const original = document.createElement('canvas');
     const scale = Math.min(1,1280 / Math.max(image.naturalWidth,image.naturalHeight));
     original.width = Math.max(1,Math.round(image.naturalWidth * scale));
@@ -320,30 +315,19 @@ function renderRecipe(entry, importing) {
   show('recipe');
 }
 $('photo-button').onclick = () => {
-  ['zoom','crop-x','crop-y'].forEach((id,i) => { $(id).value = cropSettings[i]; });
   $('crop').returnValue = '';
   $('crop').showModal();
   drawCrop();
 };
 function drawCrop() {
   const canvas = $('crop-preview');
-  canvas.width = 960;
-  canvas.height = 720;
-  const width = Math.min(image.naturalWidth,image.naturalHeight * 4 / 3) / Number($('zoom').value);
-  const height = width * .75;
-  const x = (image.naturalWidth - width) * Number($('crop-x').value) / 100;
-  const y = (image.naturalHeight - height) * Number($('crop-y').value) / 100;
-  canvas.getContext('2d').drawImage(image,x,y,width,height,0,0,canvas.width,canvas.height);
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  canvas.getContext('2d').drawImage(image,0,0);
 }
-for (const id of ['zoom','crop-x','crop-y']) $(id).oninput = drawCrop;
 $('crop').querySelector('form').onsubmit = event => {
   event.preventDefault();
   $('crop').close();
-  if (event.submitter.value === 'apply') {
-    cropSettings = ['zoom','crop-x','crop-y'].map(id => Number($(id).value));
-    draft.photo = $('crop-preview').toDataURL('image/jpeg');
-    $('photo').src = draft.photo;
-  }
   $('photo-button').focus();
 };
 $('close-recipe').onclick = returnToBook;

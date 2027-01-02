@@ -96,6 +96,7 @@ struct RecipePhotoImportButton: View {
   @State private var result: RecipePhotoResult?
   @State private var entry: MenuEntry?
   @State private var crop = false
+  @State private var cropArea: RecipePhotoCropArea?
   @State private var saving = false
   @AccessibilityFocusState private var focused: Bool
   @Environment(\.openURL) private var openURL
@@ -144,6 +145,11 @@ struct RecipePhotoImportButton: View {
       }.ignoresSafeArea()
     }
     .disabled(loading)
+    #if DEBUG
+      .task {
+        if let image = UITestRecipePhoto.image, entry == nil { show(UITestRecipePhoto.recipe, image) }
+      }
+    #endif
     .alert("Recette enregistrée sans photo", isPresented: $photoSaveFailed) {
       Button("Fermer", role: .cancel) {}
     }
@@ -166,10 +172,12 @@ struct RecipePhotoImportButton: View {
               photo: photo, changePhoto: { crop = true }, refuse: reset, validate: save, saving: saving)
           )
           .interactiveDismissDisabled()
-          .sheet(isPresented: $crop) {
+          // Plein écran : glisser vers le bas fermerait une feuille au lieu de déplacer la photo.
+          .fullScreenCover(isPresented: $crop) {
             if let original {
-              RecipePhotoCrop(image: original) {
+              RecipePhotoCrop(image: original, area: cropArea) {
                 photo = $0
+                cropArea = $1
                 crop = false
               }
             }
@@ -218,8 +226,13 @@ struct RecipePhotoImportButton: View {
       return
     }
     let display = UIImage(cgImage: image)
-    original = display
-    photo = display
+    show(recipe, display)
+  }
+
+  private func show(_ recipe: RecipePhotoResult, _ image: UIImage) {
+    original = image
+    photo = image
+    cropArea = nil
     result = recipe
     entry = recipe.entry
   }
@@ -251,6 +264,7 @@ struct RecipePhotoImportButton: View {
     failure = nil
     result = nil
     photo = nil
+    cropArea = nil
     original = nil
   }
 }
@@ -285,52 +299,6 @@ private struct RecipeCamera: UIViewControllerRepresentable {
       _ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
     ) {
       done((info[.originalImage] as? UIImage)?.jpegData(compressionQuality: 0.95))
-    }
-  }
-}
-
-private struct RecipePhotoCrop: View {
-  let image: UIImage
-  let apply: (UIImage) -> Void
-  @Environment(\.dismiss) private var dismiss
-  @State private var zoom = 1.0
-  @State private var horizontal = 0.5
-  @State private var vertical = 0.5
-
-  private var cropped: UIImage? {
-    guard let source = image.cgImage else { return nil }
-    let width = min(Double(source.width), Double(source.height) * 4 / 3) / zoom
-    let height = width * 0.75
-    let rect = CGRect(
-      x: (Double(source.width) - width) * horizontal, y: (Double(source.height) - height) * vertical,
-      width: width, height: height
-    ).integral
-    return source.cropping(to: rect).map { UIImage(cgImage: $0) }
-  }
-
-  /// iOS n'affiche pas le libellé d'un curseur : il est écrit au-dessus, et VoiceOver ne le lit qu'une fois.
-  private func slider(_ title: String, _ value: Binding<Double>, in range: ClosedRange<Double>) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Text(title).accessibilityHidden(true)
-      Slider(value: value, in: range) { Text(title) }
-    }
-  }
-
-  var body: some View {
-    NavigationStack {
-      ScrollView {
-        VStack {
-          if let cropped { Image(uiImage: cropped).resizable().scaledToFit().accessibilityLabel("Aperçu du recadrage") }
-          slider("Zoom", $zoom, in: 1...4)
-          slider("Horizontal", $horizontal, in: 0...1)
-          slider("Vertical", $vertical, in: 0...1)
-        }.padding()
-      }
-      .navigationTitle("Recadrer la photo")
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
-        ToolbarItem(placement: .confirmationAction) { Button("Appliquer") { if let cropped { apply(cropped) } } }
-      }
     }
   }
 }

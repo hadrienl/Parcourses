@@ -309,7 +309,7 @@ iOS et Android utilisent `RecipePhotoResult`, le contrat Recette v2 et `menus_ex
 
 Écarts :
 - Le découpage de la page (`RecipePhotoLine`, `RecipePhotoResult.parse`) est le même. Android reconstruit les lignes à partir des mots de Tesseract (`RecipePhotoWords`) et refuse une quantité lue avec moins de 85 % d'assurance ; Vision donne directement les lignes. iOS relit une fois la photo, recadrée sur le texte, quand la première lecture est refusée.
-- Recadrage : feuille sur iOS, dialogue sur Android ; mêmes curseurs (zoom, horizontal, vertical).
+- Recadrage : plein écran et sans curseur des deux côtés ; mêmes gestes, mêmes noms (`RecipePhotoCropArea`, `RecipePhotoCropLayout`) et mêmes calculs, vérifiés par `recipe-photo/crop.json`. « Annuler » et « Terminé » sont en haut et sans titre sur iOS, comme dans Photos ; en bas et sous un titre sur Android.
 - Écran tourné pendant l'import : Android garde le brouillon (`retain`) ; sur iOS, la vue n'est pas recréée. Non testé sur les deux plateformes.
 - Accès à l'appareil photo refusé : iOS propose d'ouvrir Réglages ; Android passe par l'application photo du téléphone, sans autorisation à demander.
 - Après « Fermer », iOS ramène le focus de VoiceOver sur « Ajouter une recette » ; Android laisse TalkBack le placer.

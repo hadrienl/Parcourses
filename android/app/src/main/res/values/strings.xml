@@ -360,10 +360,14 @@
     <string name="recipe_import_save_failed">Recette non enregistrée</string>
     <string name="recipe_import_photo_save_failed">Recette enregistrée sans photo</string>
     <string name="recipe_import_crop">Recadrer la photo</string>
-    <string name="recipe_import_crop_preview">Aperçu du recadrage</string>
-    <string name="recipe_import_zoom">Zoom</string>
-    <string name="recipe_import_horizontal">Horizontal</string>
-    <string name="recipe_import_vertical">Vertical</string>
+    <string name="recipe_crop_photo">Photo à recadrer</string>
+    <string name="recipe_crop_value">Largeur gardée de %1$d à %2$d %%, hauteur de %3$d à %4$d %%</string>
+    <string name="recipe_crop_zoom_in">Agrandir la photo</string>
+    <string name="recipe_crop_zoom_out">Réduire la photo</string>
+    <string name="recipe_crop_left">Déplacer le cadre à gauche</string>
+    <string name="recipe_crop_right">Déplacer le cadre à droite</string>
+    <string name="recipe_crop_up">Déplacer le cadre vers le haut</string>
+    <string name="recipe_crop_down">Déplacer le cadre vers le bas</string>
     <string name="recipe_import_cancel">Annuler</string>
-    <string name="recipe_import_apply">Appliquer</string>
+    <string name="recipe_import_done">Terminé</string>
 </resources>

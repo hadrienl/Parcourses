@@ -59,10 +59,23 @@ Sur les pages fabriquées bien cadrées, en moyenne par recette, **8,4 lignes** 
 
 1. Reprendre la vue « Recettes » telle qu’elle existe : titre, champ « Chercher », recherche par recette ou ingrédient, filtres et grille de cartes. Insérer « Ajouter une recette » directement sous le champ. Le menu présente « Depuis une URL » désactivé (#420), « Depuis l’appareil photo » (caméra) et « Depuis la bibliothèque » (sélecteur système). L’annulation du sélecteur laisse l’utilisateur dans le carnet. [Vue Recettes](../../ios/Parcourses/Features/Menus/RecipeBook.swift) · [Cartes des favoris](../../ios/Parcourses/Features/Menus/RecipeFavorites.swift)
 2. Dès qu’une photo est reçue, afficher « Lecture de la photo… ». Si aucun résultat exploitable n’est disponible, afficher « Aucune recette trouvée ». « Fermer » ramène au carnet, avec le focus sur « Ajouter une recette », pour réessayer.
-3. En cas de succès, ouvrir directement la fiche de consultation existante : titre, photo, parts affichées, durées, ingrédients et préparation. La fiche actuelle affiche les parts en lecture seule. La maquette reprend ce comportement et indique les parts reconnues. Toucher la photo ouvre uniquement son recadrage manuel. « Annuler » conserve l’image précédente, « Appliquer » l’actualise sur la même fiche. [Fiche iOS](../../ios/Parcourses/Features/Menus/RecipeDetail.swift) · [Fiche Android](../../android/app/src/main/kotlin/fr/parcourses/app/RecipeDetail.kt)
+3. En cas de succès, ouvrir directement la fiche de consultation existante : titre, photo, parts affichées, durées, ingrédients et préparation. La fiche actuelle affiche les parts en lecture seule. La maquette reprend ce comportement et indique les parts reconnues. Toucher la photo ouvre uniquement son recadrage manuel. « Annuler » conserve l’image précédente, « Terminé » l’actualise sur la même fiche. [Fiche iOS](../../ios/Parcourses/Features/Menus/RecipeDetail.swift) · [Fiche Android](../../android/app/src/main/kotlin/fr/parcourses/app/RecipeDetail.kt)
 4. « Valider » enregistre la recette dans les favoris privés et y revient. « Refuser » abandonne l’import et ramène au carnet. En cas d’échec d’enregistrement, garder la fiche et permettre le réessai sans dupliquer le favori.
 
 Il n’y a ni formulaire séparé ni étape de cadrage préalable. Les commandes de démonstration sont en dehors de la vue Recettes. Elles simulent une photo exploitable ou une photo sans recette. La maquette utilise des données d’exemple et peut aussi ouvrir les sélecteurs du navigateur. Les deux états de lecture et les dialogues de fermeture ou de recadrage restent accessibles au clavier.
+
+### Recadrage au doigt
+
+Après son essai sur iPhone, l’utilisateur a refusé les curseurs (zoom, horizontal, vertical). L’écran n’en a plus aucun :
+
+- **Gestes** : glisser déplace la photo, pincer l’agrandit autour des doigts, les deux à la fois ; les bords et les coins du cadre se tirent, dans toutes les proportions. La zone écartée est assombrie. Au repos, le cadre est recentré et agrandi dans l’écran.
+- **Bornes** : la photo couvre toujours le cadre. Au-delà, elle suit le doigt de moins en moins, puis revient. Le plus petit côté du cadre vaut au moins un dixième du petit côté de la photo.
+- **Reprise** : l’écran s’ouvre sur le cadre actuel, ou sur la photo entière la première fois.
+- **Image gardée** : exactement les pixels du cadre. Seul l’enregistrement la réduit ensuite, à 1 280 pixels de côté.
+- **VoiceOver et TalkBack** : la photo est un seul élément, qui dit la largeur et la hauteur gardées. Six actions l’agrandissent, la réduisent et déplacent le cadre dans les quatre sens.
+- **Rotation** : l’ancien écran ne faisait pas pivoter la photo, celui-ci non plus.
+
+Seuls les gestes du système servent (UIKit sur iOS, Compose sur Android), sans nouvelle dépendance. L’état est le cadre en pixels de la photo ; sa place à l’écran s’en déduit. [Écran iOS](../../ios/Parcourses/Features/Menus/RecipePhotoCrop.swift) · [Écran Android](../../android/app/src/main/kotlin/fr/parcourses/app/RecipePhotoCrop.kt) · [Vecteurs](../../shared/test-vectors/recipe-photo/crop.json)
 
 ## Contrat JSON existant
 
@@ -153,7 +166,7 @@ Les plages (« 3 à 4 carottes »), les quantités composées, les unités perdu
 
 Corpus de 47 photos de l’étude. Vision est celui du simulateur iOS 27.2, Tesseract 5.5.4 celui du Mac avec le modèle embarqué et les réglages de l’application. Aucune de ces mesures ne vient d’un téléphone. Sur l’émulateur Android, avec la bibliothèque réelle de l’application (Tesseract 5.5.1), une seule des 47 photos est lue : `f01-a` y est refusée.
 
-| | Vision (iOS) | Tesseract (Android) |
+| | Vision (simulateur iOS) | Tesseract (Mac) |
 | --- | ---: | ---: |
 | Recettes lues / 47, avant | 0 | 0 |
 | Recettes lues / 47, maintenant | 5 | 2 |
@@ -197,4 +210,4 @@ Les deux analyseurs, Swift et Kotlin, sont comparés localement sur plus de 6 00
 
 L’action `favorite_import` valide le JSON, limite l’accès au compte courant et réutilise le mécanisme de réessai idempotent. Le favori n’a pas à provenir d’un calendrier. Les images entière et recadrée restent sur l’appareil. Seuls le texte et les parts sont synchronisés, donc la photo n’apparaît pas sur un autre appareil du compte. Si la photo ne peut pas être gardée, la recette est enregistrée et l’application l’annonce : « Recette enregistrée sans photo ».
 
-Deux limites demeurent. Un favori retiré depuis un autre appareil laisse sa photo sur celui-ci jusqu’à l’effacement des données locales du compte. La bibliothèque Tesseract4Android vient de JitPack, dépôt limité à ce groupe dans Gradle, sans vérification de l’empreinte du fichier.
+Deux limites demeurent. Un favori retiré depuis un autre appareil laisse sa photo sur celui-ci jusqu’à l’effacement des données locales du compte. La bibliothèque Tesseract4Android vient de JitPack, dépôt limité à ce groupe dans Gradle. Sa version est figée et Gradle vérifie l’empreinte de ses fichiers (`android/gradle/verification-metadata.xml`) ; les autres dépendances ne sont pas concernées.
