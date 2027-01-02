@@ -151,7 +151,7 @@ Les plages (« 3 à 4 carottes »), les quantités composées, les unités perdu
 
 ### Mesures du 2 janvier 2027
 
-Corpus de 47 photos de l’étude. Vision est celui du simulateur iOS 27.2, Tesseract 5.5.4 celui du Mac avec le modèle embarqué et les réglages de l’application. Aucune de ces mesures ne vient d’un téléphone.
+Corpus de 47 photos de l’étude. Vision est celui du simulateur iOS 27.2, Tesseract 5.5.4 celui du Mac avec le modèle embarqué et les réglages de l’application. Aucune de ces mesures ne vient d’un téléphone. Sur l’émulateur Android, avec la bibliothèque réelle de l’application (Tesseract 5.5.1), une seule des 47 photos est lue : `f01-a` y est refusée.
 
 | | Vision (iOS) | Tesseract (Android) |
 | --- | ---: | ---: |
@@ -185,11 +185,11 @@ Autres limites : sans unité, un grand nombre au pluriel (« 24 crevettes ») es
 
 | Photos | Mac, lecture seule | Émulateur Android, lecture complète |
 | --- | ---: | ---: |
-| 30 rendus fabriqués, médiane | 1,03 s | 0,90 s |
-| 17 autres entrées, médiane | 0,72 s | 0,70 s |
-| Maximum | non relevé | 7,5 s |
+| 30 rendus fabriqués, médiane | 1,03 s | 2,0 s |
+| 17 autres entrées, médiane | 0,72 s | 3,2 s |
+| Maximum | non relevé | 51 s |
 
-Les deux colonnes ne se comparent pas : la taille des images et les étapes mesurées diffèrent. L’émulateur tourne sur le processeur du Mac, donc un téléphone peut être plus lent.
+Les deux colonnes ne se comparent pas : la taille des images et les étapes mesurées diffèrent. L’émulateur tourne sur le processeur du Mac, donc un téléphone peut être plus lent. La colonne du Mac date d’avant le seuillage Sauvola ; celle de l’émulateur l’inclut, mesurée le 2 janvier 2027 sur un Mac occupé par d’autres calculs. Les attentes les plus longues viennent de photos sombres ou floues, finalement refusées.
 
 Les deux analyseurs, Swift et Kotlin, sont comparés localement sur plus de 6 000 pages : les vecteurs communs, le corpus et 6 000 variantes dégradées au hasard, sans écart. Ces vecteurs sont dans `shared/test-vectors/recipe-photo/`.
 
