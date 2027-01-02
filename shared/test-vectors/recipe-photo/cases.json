@@ -3623,5 +3623,137 @@
       ["Faites cuire au four doux.", 0, 200, 130, 10]
     ],
     "expected": null
+  },
+  {
+    "name": "« pour le moule et un peu de farine » : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["3 œufs", 0, 60, 30, 10],
+      ["20 g de beurre", 0, 80, 70, 10],
+      ["pour le moule et un peu de farine", 0, 100, 165, 10],
+      ["200 g de sucre", 0, 120, 70, 10],
+      ["Préparation", 0, 140, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 160, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 180, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "« pour le moule » prolonge le beurre",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["3 œufs", 0, 60, 30, 10],
+      ["20 g de beurre", 0, 80, 70, 10],
+      ["pour le moule", 0, 100, 65, 10],
+      ["200 g de sucre", 0, 120, 70, 10],
+      ["Préparation", 0, 140, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 160, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 180, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "beurre pour le moule",
+            "unitCode": "GRM",
+            "value": 5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "sucre",
+            "unitCode": "GRM",
+            "value": 50
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Sous-titre « Pour la crème et le coulis »",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["3 œufs", 0, 60, 30, 10],
+      ["20 g de beurre", 0, 80, 70, 10],
+      ["Pour la crème et le coulis", 0, 100, 130, 10],
+      ["200 g de sucre", 0, 120, 70, 10],
+      ["Préparation", 0, 140, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 160, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 180, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "beurre",
+            "unitCode": "GRM",
+            "value": 5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "sucre",
+            "unitCode": "GRM",
+            "value": 50
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
   }
 ]

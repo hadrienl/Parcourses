@@ -328,11 +328,13 @@ nonisolated private struct RecipePhotoIngredients {
       if index > 0 {
         let gap = gaps[index - 1]
         // Deux textes sur une même rangée : colonnes mal séparées. Un blanc d'une ligne : une ligne n'a pas été lue.
-        guard gap > unit * 0.4, gap < usual * 1.5 || isSubtitle(line.folded) else { return nil }
+        guard gap > unit * 0.4, gap < usual * 1.5 || (isSubtitle(line.folded) && line.text.first?.isUppercase == true)
+        else { return nil }
       }
       let text = line.text.replacing(/^[•·–▪◦+-]\s*/, with: "")
       let folded = RecipePhotoResult.fold(text)
-      if isSubtitle(folded) { continue }
+      // « pour le moule », en minuscule sous « 20 g de beurre », en est la suite.
+      if isSubtitle(folded), entries.isEmpty || text.first?.isUppercase == true { continue }
       let previous = entries.last.map(RecipePhotoResult.fold)
       let open = previous.map(isOpen) ?? false
       if folded.contains(/^\p{N}/) {
@@ -354,7 +356,7 @@ nonisolated private struct RecipePhotoIngredients {
   }
 
   private static func isSubtitle(_ text: String) -> Bool {
-    text.wholeMatch(of: /pour (?:la |le |les |l')[^\d:,]{1,40}:?/) != nil
+    text.wholeMatch(of: /(?!.* et (?:une? |du |de la |des |quelques ))pour (?:la |le |les |l')[^\d:,]{1,40}:?/) != nil
   }
 
   /// Ligne qui attend une suite.

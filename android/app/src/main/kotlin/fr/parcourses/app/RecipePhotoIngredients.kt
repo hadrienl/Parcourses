@@ -43,7 +43,8 @@ internal class RecipePhotoIngredients private constructor(
                     """res?|demi[a-z]*|quarts?|tiers)(?![a-z]))""",
             )
         private val bullet = Regex("""^[•·–▪◦+-]\s*""")
-        private val subtitle = Regex("""pour (?:la |le |les |l')[^\d:,]{1,40}:?""")
+        private val subtitle =
+            Regex("""(?!.* et (?:une? |du |de la |des |quelques ))pour (?:la |le |les |l')[^\d:,]{1,40}:?""")
         private val openEnd =
             Regex(
                 """(?:^|[ '])(?:en|de|d'|du|des|a|au|aux|et|ou|avec|sans|pour|sur|la|le|les|l'|un|une|puis|""" +
@@ -163,14 +164,14 @@ internal class RecipePhotoIngredients private constructor(
             // Deux textes sur une rangée : colonnes mal séparées. Un blanc d'une ligne : une ligne n'a pas été lue.
             val complete =
                 gaps.withIndex().all { (index, gap) ->
-                    gap > unit * ROW && (gap < usual * MISSING || subtitle.matches(column[index + 1].folded))
+                    gap > unit * ROW && (gap < usual * MISSING || isSubtitle(column[index + 1].text))
                 }
             val entries = mutableListOf<String>()
             for (line in column) {
                 val text = line.text.replace(bullet, "")
                 val open = entries.lastOrNull()?.folded()?.let(::isOpen) == true
                 when {
-                    subtitle.matches(text.folded()) -> {
+                    isSubtitle(text, first = entries.isEmpty()) -> {
                         Unit
                     }
 
@@ -208,6 +209,12 @@ internal class RecipePhotoIngredients private constructor(
                 ":" !in text &&
                 !hidesQuantity(folded)
         }
+
+        /** « pour le moule », en minuscule sous « 20 g de beurre », en est la suite. */
+        private fun isSubtitle(
+            text: String,
+            first: Boolean = false,
+        ) = (first || text.first().isUpperCase()) && subtitle.matches(text.folded())
 
         /** « râpées, persil » : ce qui suit la virgule est un autre ingrédient. */
         private fun continues(folded: String) =
