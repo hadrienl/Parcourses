@@ -137,13 +137,15 @@ La migration `favorite_import` s’applique deux fois de suite sans erreur sur u
 
 Un premier essai sur iPhone, sur une page de livre nette, a été refusé. La lecture était bonne, mais le découpage exigeait les titres « Ingrédients » et « Préparation », un seul nombre de parts et une quantité sur chaque ligne. Il s’appuie maintenant sur la place des lignes :
 
-- **Sections** : par leurs titres ou, sans titre, par la suite de numéros 1, 2, 3… ou la première phrase sous les quantités. Un encadré « Astuces » ou « Conseils » termine les étapes.
+- **Seconde lecture, iOS** : si la page est refusée et que le texte occupe moins de 80 % de l’image, elle est relue une fois recadrée sur ce texte, avec les mêmes contrôles. Sur une double page, Vision lit ainsi « sel, poivre » au lieu de « se. boivre ».
+- **Sections** : par leurs titres ou, sans titre, par la suite de numéros 1, 2, 3… ou la première phrase sous les quantités. Un encadré « Astuces » ou « Conseils » termine les étapes ; si elles continuent dessous ou à côté, la page est refusée.
 - **Colonnes** : séparées par leur blanc vertical. Sous Android, Tesseract lit deux colonnes d’un trait ; elles sont recoupées d’après ses mots.
-- **Suites de ligne** : « en cubes de 3 à 4 cm » rejoint l’ingrédient du dessus. « de farine » ou « i carottes » refusent la page, car leur quantité a pu se perdre.
+- **Suites de ligne** : « en cubes de 3 à 4 cm » rejoint l’ingrédient du dessus. « farine », « une gousse d’ail » ou « i carottes » refusent la page, car leur quantité a pu se perdre.
 - **Parts** : « 4/6 » ou « 4 à 6 » valent 4, comme pour les agents. Au-delà de 20, la page est refusée : une barre perdue est plus probable.
-- **Cuillères** : 15 ml à soupe, 5 ml à café, puisque le contrat n’a pas d’unité cuillère. Les cuillères « bombées » ou sans type sont refusées.
-- **Sans quantité** : le contrat exige une quantité par ingrédient. « Sel, poivre » devient donc une première étape « Prévoir aussi : sel, poivre. », sans quantité inventée. Seuls les assaisonnements courants, « quelques… », « un peu de… » et « le jus d’un… » sont admis.
-- **Lignes manquantes** : un blanc d’une ligne, un numéro sauté ou une étape en suspens refusent la page.
+- **Cuillères** : 15 ml à soupe, 5 ml à café, rases, puisque le contrat n’a pas d’unité cuillère. Les cuillères « bombées » ou sans type sont refusées.
+- **Sans quantité** : le contrat exige une quantité par ingrédient. « Sel, poivre » devient donc une première étape « Prévoir aussi : sel, poivre. », sans quantité inventée. Seuls les assaisonnements, l’huile et les herbes courantes, « quelques… », « un peu de… » et « le jus d’un… » sont admis.
+- **Lignes manquantes** : un blanc d’une ligne, un numéro sauté, une étape en suspens ou une phrase isolée sous les étapes refusent la page.
+- **Barres** : « 1/2 », « 1/3 » et « 1/4 » sont des fractions. « 2/3 gousses » ou « 200/250 g » peuvent être des plages et sont refusés ; « 2/3 l » et « 3/4 l » restent admis.
 
 Les plages (« 3 à 4 carottes »), les quantités composées, les unités perdues et les pages à deux recettes restent refusées.
 
@@ -154,15 +156,30 @@ Corpus de 47 photos de l’étude. Vision est celui du simulateur iOS 27.2, Tess
 | | Vision (iOS) | Tesseract (Android) |
 | --- | ---: | ---: |
 | Recettes lues / 47, avant | 0 | 0 |
-| Recettes lues / 47, maintenant | 4 | 2 |
-| dont rendus nets ou peu dégradés / 20 | 4 | 2 |
-| Quantités fausses / quantités importées | 0 / 33 | 0 / 17 |
+| Recettes lues / 47, maintenant | 5 | 2 |
+| dont rendus nets ou peu dégradés / 20 | 5 | 2 |
+| Quantités fausses / quantités importées | 0 / 42 | 0 / 17 |
 
-Sont toujours refusés : les rendus sombres et flous, le manuscrit, les fiches et brochures anciennes, les tableaux à quantités séparées, et les pages où un chiffre est lu comme une lettre (« i carottes » pour « 4 carottes »). Ce corpus compte peu d’imprimés actuels : il ne donne pas le taux d’import sur des livres récents.
+Les 42 photos refusées avec Vision, par cause principale :
 
-Pendant la mise au point, Tesseract a lu « 8 gousses » pour « 3 ». Un nombre lu avec moins de 85 % d’assurance refuse donc la recette sous Android. Ce seuil vient d’un seul cas. Un chiffre pris pour un autre avec assurance resterait invisible : la fiche est à comparer à la page avant « Valider ».
+| Cause | Photos |
+| --- | ---: |
+| Rendu trop sombre ou flou : texte illisible | 10 |
+| Manuscrit mal lu | 8 |
+| Quantités dans une colonne séparée (fiches, tableaux) | 6 |
+| Quelques caractères mal lus (« i carottes », « 3 el ») | 4 |
+| Livre ancien : plusieurs recettes sur la page, parts absentes | 4 |
+| Parts absentes | 4 |
+| Étapes ou ingrédients en texte suivi, sans repère | 4 |
+| Deux recettes côte à côte | 2 |
 
-Sur les cinq pages acceptées avec Vision, dont une photo d’utilisateur, chaque ligne a été retirée tour à tour : 135 essais, 96 refus, 22 sans effet. Les 17 autres perdent une ligne au bord d’une liste, ou une partie du titre, sans que la mise en page le montre. Aucune quantité restante n’est modifiée.
+Si les lignes douteuses pouvaient être corrigées à la main, 4 de ces 42 photos deviendraient lisibles : 2 avec une ligne, 2 avec plusieurs lignes et une reformulation (« 3 cm de gingembre » n’a pas d’unité au contrat). S’il était aussi possible d’ajouter les parts ou les quantités manquantes, 4 autres pourraient l’être ; ces dernières n’ont pas été simulées avec succès. Ce corpus compte peu d’imprimés actuels : il ne donne pas le taux d’import sur des livres récents.
+
+Pendant la mise au point, Tesseract a lu « 8 gousses » pour « 3 ». Un nombre lu avec moins de 85 % d’assurance dans un ingrédient ou les parts, même collé à son unité, refuse donc la recette sous Android. Les durées et températures des étapes ne sont pas concernées. Ce seuil vient d’un seul cas. Un chiffre pris pour un autre avec assurance resterait invisible : la fiche est à comparer à la page avant « Valider ».
+
+Sur les six pages acceptées avec Vision, dont une photo d’utilisateur, chaque ligne a été retirée tour à tour : 161 essais, 121 refus, 22 sans effet. Les 18 autres perdent une ligne au bord d’une liste, ou une partie du titre, sans que la mise en page le montre. Aucune quantité restante n’est modifiée.
+
+Trois autres limites : une consigne courte et sans point, loin sous les étapes (« Servir tiède »), est prise pour un pied de page ; sans numéros, des étapes placées sous un encadré « Astuce » sont prises pour l’encadré et perdues ; un pied de page qui commence par un nombre (« 84 Cuisine du marché ») fait refuser la page.
 
 ### Durées de lecture avec Tesseract
 

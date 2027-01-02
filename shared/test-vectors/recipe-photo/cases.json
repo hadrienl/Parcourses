@@ -2911,5 +2911,543 @@
       },
       "servings": 4
     }
+  },
+  {
+    "name": "Ingrédient compté en parts",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 parts de brie", 0, 60, 75, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "parts de brie",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Unité perdue devant un nom au singulier : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["50 parmesan râpé", 0, 60, 80, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Grand nombre de pièces",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["24 crevettes", 0, 60, 60, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "crevettes",
+            "unitCode": "C62",
+            "value": 6
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Farine type 45",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["250 g de farine type 45", 0, 60, 115, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "farine type 45",
+            "unitCode": "GRM",
+            "value": 62.5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Moitié d’un gros oignon",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["1/2 gros oignon", 0, 60, 75, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "gros oignon",
+            "unitCode": "C62",
+            "value": 0.125
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Quatre épices",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["1 c. à café de quatre épices", 0, 60, 140, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "quatre épices",
+            "unitCode": "MLT",
+            "value": 1.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Quantité perdue devant « blancs de poulet » : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 carottes", 0, 60, 50, 10],
+      ["blancs de poulet", 0, 80, 80, 10],
+      ["5 pommes", 0, 100, 40, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Adjectifs seuls en suite de ligne",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["20 cl de crème", 0, 60, 70, 10],
+      ["entière liquide", 0, 80, 75, 10],
+      ["5 pommes", 0, 100, 40, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "crème entière liquide",
+            "unitCode": "CLT",
+            "value": 5
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "pommes",
+            "unitCode": "C62",
+            "value": 1.25
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Seconde recette annoncée par ses parts : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10],
+      ["Tarte aux pommes", 0, 160, 80, 10],
+      ["6 personnes", 0, 180, 55, 10],
+      ["300 g de farine", 0, 200, 75, 10],
+      ["5 pommes", 0, 220, 40, 10],
+      ["Étalez la pâte et garnissez de pommes.", 0, 240, 190, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Seconde recette annoncée en crêpes : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10],
+      ["Tarte aux pommes", 0, 160, 80, 10],
+      ["Pour 8 crêpes", 0, 180, 65, 10],
+      ["300 g de farine", 0, 200, 75, 10],
+      ["5 pommes", 0, 220, 40, 10],
+      ["Étalez la pâte et garnissez de pommes.", 0, 240, 190, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Seconde liste de quantités sous les étapes : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 140, 145, 10],
+      ["Tarte aux pommes", 0, 160, 80, 10],
+      ["Une tarte", 0, 180, 45, 10],
+      ["300 g de farine", 0, 200, 75, 10],
+      ["5 pommes", 0, 220, 40, 10],
+      ["Étalez la pâte et garnissez de pommes.", 0, 240, 190, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "« 4 parts égales » dans une étape",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["2. Divisez la pâte en", 0, 140, 105, 10],
+      ["4 parts égales.", 0, 160, 75, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Divisez la pâte en 4 parts égales."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "Numéro sauté après une astuce : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 120, 160, 10],
+      ["Astuce : du thym.", 0, 140, 85, 10],
+      ["3. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Étapes à puces autour d’une astuce : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["• Mélangez le tout dans un bol.", 0, 120, 155, 10],
+      ["Astuce : du thym.", 0, 140, 85, 10],
+      ["• Faites cuire au four doux.", 0, 160, 140, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Deux recettes côte à côte, mêmes parts : refus",
+    "lines": [
+      ["Gratin", 0, 0, 30, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["4 tomates", 0, 40, 45, 10],
+      ["3 œufs", 0, 60, 30, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 90, 160, 10],
+      ["2. Faites cuire au four doux bien chaud.", 0, 110, 200, 10],
+      ["Soupe", 300, 0, 25, 10],
+      ["Pour 4 personnes", 300, 20, 80, 10],
+      ["2 poireaux", 300, 40, 50, 10],
+      ["5 carottes", 300, 60, 50, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "Pied de page ignoré",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["4 tomates", 0, 60, 45, 10],
+      ["3 œufs", 0, 80, 30, 10],
+      ["Préparation", 0, 100, 55, 10],
+      ["1. Mélangez le tout dans un grand bol.", 0, 120, 190, 10],
+      ["avec soin.", 0, 140, 50, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10],
+      ["bien chaud.", 0, 180, 55, 10],
+      ["Cuisine du marché", 0, 260, 85, 10],
+      [". Les plats", 0, 280, 55, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "tomates",
+            "unitCode": "C62",
+            "value": 1
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un grand bol. avec soin."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux. bien chaud."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
   }
 ]

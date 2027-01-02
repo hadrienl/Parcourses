@@ -8,6 +8,7 @@ internal class RecipePhotoIngredients private constructor(
     @Suppress("TooManyFunctions")
     companion object {
         private const val MAX_NAME = 200
+        private const val MAX_SINGULAR = 12.0
         private const val MAX_COUNT = 100.0
         private const val MAX_VALUE = 1_000_000.0
         const val ROW = 0.4
@@ -51,14 +52,22 @@ internal class RecipePhotoIngredients private constructor(
                 """^(?:\(|(?:en|a|au|aux|pour|avec|sans|et|ou|env|environ|soit|tres|bien|non|""" +
                     """(?:coup|eminc|hach|rap|pel|epluch|cisel|concass|ecras|fum|degerm|denoyaut|epepin|effeuill|""" +
                     """emiett|press|sech|lav|egoutt|taill|tranch|grill|tamis)ee?s?|fondue?s?|battue?s?|cuite?s?|""" +
-                    """(?:noir|blanc|blanche|rouge|vert|verte|jaune|frais|fraiche|entier|entiere|liquide|epais|epaisse|doux|douce|mur|mure|demi-sel)s?)""" +
+                    """(?:noir|blanc|blanche|rouge|vert|verte|jaune|frais|fraiche|e""" +
+                    """ntier|entiere|liquide|epais|epaisse|doux|douce|demi-sel)s?""" +
+                    """(?: (?:noir|blanc|blanche|rouge|vert|verte|jaune|frais""" +
+                    """|fraiche|entier|entiere|liquide|epais|epaisse|doux|douce|demi-sel)s?)*(?=\s*(?:\(|a \d|$)))""" +
                     """(?![a-z]))""",
             )
-        private val splits = Regex("""(?:^|\s)en (?:une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze)(?![a-z])""")
+        private val flour = Regex("""type \d+$""")
+        private val spices = Regex("""(?:^|\s)(?:quatre|cinq)[ -]epices""")
+        private val several = Regex("""^\S*[sx](?!\p{L})""")
+        private val splits =
+            Regex("""(?:^|\s)en (?:une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze)(?![a-z])""")
+
         // « piment » puis « d'Espelette » : un nom propre n'est pas un ingrédient dont la quantité manque.
         private val origin = Regex("""^d['’]\p{Lu}""")
         private val number = Regex("""^\p{N}""")
-        private val plural = Regex("""^\S+\s*\p{L}+s(?!\p{L})""")
+        private val plural = Regex("""^\S+\s*(?!(?:gros|cs|ananas|radis|jus)(?!\p{L}))\p{L}+s(?!\p{L})""")
         private val largeFraction = Regex("""^(?:[23]/[34]\s*(?:l|litre)|3/4\s*(?:kg|kilo))(?![a-z])""")
         private val brackets = Regex("""\([^)\]}]*[)\]}]?""")
         private val sizes =
@@ -79,7 +88,8 @@ internal class RecipePhotoIngredients private constructor(
             Regex(
                 """(?:(?:gros |fleur de )?sel(?: fin| de mer| de guerande)?|""" +
                     """poivre(?: noir| blanc)?(?: du moulin| moulu)?|(?:noix de )?muscade|piment d'espelette|thym|""" +
-                    """laurier|herbes de provence|huile(?: d'olive)?|persil(?: plat| frise)?|ciboulette|basilic|coriandre|menthe|""" +
+                    """laurier|herbes de provence|huile(?: d'olive)?|persil(?: plat| frise)?|ciboulette|""" +
+                    """basilic|coriandre|menthe|""" +
                     """paprika|cumin|curry|cannelle)""",
             )
         private val units =
@@ -181,7 +191,8 @@ internal class RecipePhotoIngredients private constructor(
             val folded = text.folded()
             // « riz, » puis « sel » sont deux ingrédients ; « une branche de » puis « thym », un seul.
             val single = !isUnmeasured(text) || (open && !above.endsWith(","))
-            return (open || origin.containsMatchIn(text) || (continuation.containsMatchIn(folded) && !text.first().isUpperCase())) &&
+            val follows = continuation.containsMatchIn(folded) && !text.first().isUpperCase()
+            return (open || follows || origin.containsMatchIn(text)) &&
                 single &&
                 !number.containsMatchIn(text) &&
                 ":" !in text &&
@@ -190,11 +201,11 @@ internal class RecipePhotoIngredients private constructor(
 
         /** Ligne qui attend une suite. */
         fun isOpen(text: String) =
-            text.count { it == '(' } > text.count { it in ")]}" } || openEnd.containsMatchIn(text)
+            text.count { it == '(' } > text.count { it in ")]}" } || openEnd.containsMatchIn(text.replace(flour, ""))
 
         /** Quantité d'un autre ingrédient mêlée au nom. Parenthèses, tailles et « coupé en 8 » n'en sont pas. */
         private fun hidesQuantity(folded: String) =
-            listOf(brackets, sizes, details, splits)
+            listOf(brackets, sizes, details, splits, spices)
                 .fold(folded) { text, harmless -> text.replace(harmless, " ") }
                 .let(otherQuantity::containsMatchIn)
 
@@ -209,7 +220,9 @@ internal class RecipePhotoIngredients private constructor(
             entry: String,
             servings: Int,
         ): RecipePhotoResult.Ingredient? =
-            ingredientPattern.matchEntire(entry.folded())?.destructured?.let { (quantity, written, spoon, rest) ->
+            ingredientPattern.matchEntire(entry.folded())?.groupValues?.let { groups ->
+                val (quantity, written, spoon) = groups.drop(1)
+                val rest = groups.last()
                 val name = entry.takeLast(rest.length).replace(namePrefix, "").trim()
                 val amount = if (isFraction(quantity, entry.folded())) amount(quantity) else 0.0
                 val code =
@@ -219,9 +232,7 @@ internal class RecipePhotoIngredients private constructor(
                         else -> "C62".takeIf { isCountable(rest, amount) }
                     }
                 val value = perPortion(amount * spoonful(spoon), servings)
-                if (code == null || value == null ||
-                    !isName(name)
-                ) {
+                if (code == null || value == null || !isName(name)) {
                     null
                 } else {
                     RecipePhotoResult.Ingredient(name, value, code)
@@ -257,7 +268,8 @@ internal class RecipePhotoIngredients private constructor(
         private fun isCountable(
             name: String,
             amount: Double,
-        ) = amount <= MAX_COUNT && "cuill" !in name && !lostUnit.containsMatchIn(name)
+        ) = (amount <= MAX_SINGULAR || (amount <= MAX_COUNT && several.containsMatchIn(name))) &&
+            "cuill" !in name && !lostUnit.containsMatchIn(name)
 
         /** Quantité écrite ; 0 quand elle est ambiguë, donc refusée. */
         private fun amount(quantity: String): Double {

@@ -7,6 +7,7 @@ internal object RecipePhotoSteps {
     private const val LOOSE = 1.3
     private const val PARAGRAPH = 1.9
     private const val INDENT = 3
+    private const val MAX_SKIPPED = 5
     private const val MAX_FOOTER = 40
     private val letter = Regex("""\p{L}""")
     private const val AWAY = 2.6
@@ -31,13 +32,19 @@ internal object RecipePhotoSteps {
         return if (lines.any { isStep(it, 2) }) lines.filter { isStep(it, 1) } else emptyList()
     }
 
-    /** Le numéro attendu après les étapes lues se trouve parmi d'autres lignes. */
+    fun isNumbered(line: RecipePhotoLine) = line.number() != null
+
+    /** Un numéro suivant, ou une puce comme celles des étapes, se trouve parmi d'autres lignes. */
     fun resume(
         steps: List<RecipePhotoLine>,
         rest: List<RecipePhotoLine>,
     ): Boolean {
         val last = steps.mapNotNull { it.number()?.first }.maxOrNull() ?: 0
-        return rest.any { it.number()?.first == last + 1 }
+        val bulleted = steps.any { bullet.containsMatchIn(it.text) }
+        return rest.any { line ->
+            line.number()?.let { it.first in last + 1..last + MAX_SKIPPED }
+                ?: (bulleted && bullet.containsMatchIn(line.text))
+        }
     }
 
     /** Lignes numérotées 1 puis 2. */
@@ -55,7 +62,8 @@ internal object RecipePhotoSteps {
         numbered: Boolean,
     ): Boolean {
         val apart =
-            above.right < line.right - line.height * INDENT || line.y - above.y > maxOf(line.height, above.height) * PARAGRAPH
+            above.right < line.right - line.height * INDENT ||
+                line.y - above.y > maxOf(line.height, above.height) * PARAGRAPH
         return when {
             numbered -> line.number() != null
             bullet.containsMatchIn(line.text) -> true
@@ -102,12 +110,12 @@ internal object RecipePhotoSteps {
 
         fun read(index: Int): Boolean {
             val column = columns[index]
-            // Une autre colonne sans numéro n'est pas la suite des étapes ; sans numéros, rien ne dit l'ordre des colonnes.
+            // Une colonne sans le numéro attendu n'est pas la suite ; sans numéros, rien ne dit l'ordre des colonnes.
             val follows = index == 0 || column.any { it.number()?.first == steps.size + 1 }
             if (!follows || (!numbered && columns.size > 1)) return false
             return column.indices.all { position ->
                 val above = column.getOrNull(position - 1)
-                isReadable(column[position], above) && add(column[position], above, index)
+                finished || (isReadable(column[position], above) && add(column[position], above, index))
             }
         }
 
@@ -125,10 +133,6 @@ internal object RecipePhotoSteps {
         ): Boolean {
             val last = steps.lastOrNull()
             return when {
-                finished -> {
-                    true
-                }
-
                 line.number() != null || (!numbered && (above == null || opens(line, above, false))) -> {
                     start(line, above)
                 }

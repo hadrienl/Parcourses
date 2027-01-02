@@ -59,8 +59,19 @@ internal class RecipePhotoPage private constructor(
                     }
                 return beside ||
                     (box != null && RecipePhotoSteps.resume(steps, rest)) ||
-                    steps.any { it.folded.startsWith("pour ") && yieldPattern.containsMatchIn(it.folded) }
+                    steps.any {
+                        announcement.matches(it.folded) ||
+                            (it.folded.startsWith("pour ") && yieldPattern.containsMatchIn(it.folded))
+                    } ||
+                    listsAgain
             }
+
+        /** Deux quantités de suite : la liste d'une autre recette. */
+        private val listsAgain: Boolean
+            get() =
+                steps.filter { !RecipePhotoSteps.isNumbered(it) }.sortedBy { it.y }.zipWithNext().any {
+                    it.toList().all { line -> RecipePhotoIngredients.ingredient(line.text, 1) != null }
+                }
 
         /** Une quantité hors de la liste et des étapes : la page n'est pas comprise. */
         val hasStrayQuantity =
@@ -88,8 +99,7 @@ internal class RecipePhotoPage private constructor(
         private fun isMark(line: RecipePhotoLine) =
             line == marks.list || line == marks.yield || (marks.titled && line == marks.start)
 
-        private fun isListed(line: RecipePhotoLine) =
-            line.y > listStart - unit / 2
+        private fun isListed(line: RecipePhotoLine) = line.y > listStart - unit / 2
 
         private fun isStep(line: RecipePhotoLine) =
             line.y > marks.start.y - unit / 2 &&
@@ -127,7 +137,15 @@ internal class RecipePhotoPage private constructor(
         private val yieldPattern =
             Regex(
                 """^(?:(?:les )?ingredients\s*:?\s*)?(?:recette )?\(?(?:pour )?(?::\s*)?([1-9]\d?)(?:\s*(?:""" +
-                    """[/–-]|a|ou)\s*([1-9]\d?))?\s*(?:personnes?|parts?|portions?|pers\.?|convives)(?![a-z])""",
+                    """[/–-]|a|ou)\s*([1-9]\d?))?\s*""" +
+                    """(?:personnes?|parts?|portions?|pers\.?|convives)(?![a-z])(?! d(?:e |u |'))""",
+            )
+        // Ligne qui ne dit que des parts : « 6 personnes », « Pour 8 crêpes ».
+        private val announcement =
+            Regex(
+                """(?:recette )?\(?(?:pour )?(?::\s*)?\d{1,2}(?:\s*(?:[/–-]|a|ou)\s*\d{1,2})?\s*(?:pe""" +
+                    """rsonnes?|parts?|portions?|pers\.?|convives)(?: environ)?\s*[:)]*|(?:recette )?pour """ +
+                    """\d{1,2}(?: (?!min|h|sec|jour)\p{L}+)?\s*:?""",
             )
         private val meta =
             Regex(
@@ -187,12 +205,22 @@ internal class RecipePhotoPage private constructor(
                         }
                     }.orEmpty()
             val yield = yields.find { it == list } ?: yields.firstOrNull()
-            return if (start == null || yield == null || yields.distinctBy { it.servings() }.size > 1) {
+            return if (start == null || yield == null || !yields.all { it == yield || it.repeats(yield, list, unit) }) {
                 null
             } else {
                 Marks(list, start, titles.isNotEmpty(), yield, yields - yield)
             }
         }
+
+        /** « Pour 4 personnes » puis « Ingrédients pour 4 personnes », dans la même colonne : une seule annonce. */
+        private fun RecipePhotoLine.repeats(
+            yield: RecipePhotoLine,
+            list: RecipePhotoLine?,
+            unit: Double,
+        ) = yield == list &&
+            announcement.matches(folded) &&
+            abs(x - yield.x) < unit * ASIDE &&
+            servings() == yield.servings()
 
         /** « Préparation : » suivi de « 15 min » est une durée. */
         private fun RecipePhotoLine.hasDuration(

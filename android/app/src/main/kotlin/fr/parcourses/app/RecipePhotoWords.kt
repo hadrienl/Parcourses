@@ -29,7 +29,8 @@ internal object RecipePhotoWords {
     private val number = Regex("""[\d¼½¾]""")
 
     fun lines(words: List<RecipePhotoWord>): List<RecipePhotoLine> {
-        val rows = words
+        val rows =
+            words
                 .rows { _, word -> word.opensLine }
                 .map { row -> row.filter { it.text.isNotBlank() } }
                 .filter { it.isNotEmpty() }
