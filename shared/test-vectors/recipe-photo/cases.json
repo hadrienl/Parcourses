@@ -3771,5 +3771,149 @@
       ["2. Faites cuire au four doux.", 0, 180, 145, 10]
     ],
     "expected": null
+  },
+  {
+    "name": "« 30 cc », centimètres cubes : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["3 œufs", 0, 60, 30, 10],
+      ["30 cc de rhum", 0, 80, 65, 10],
+      ["200 g de sucre", 0, 100, 70, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "« 1 cc », cuillère à café",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["3 œufs", 0, 60, 30, 10],
+      ["1 cc de sel", 0, 80, 55, 10],
+      ["200 g de sucre", 0, 100, 70, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "sel",
+            "unitCode": "MLT",
+            "value": 1.25
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "sucre",
+            "unitCode": "GRM",
+            "value": 50
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
+  },
+  {
+    "name": "« 1,250 g », milliers ou décimales : refus",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["3 œufs", 0, 60, 30, 10],
+      ["1,250 g de beurre", 0, 80, 85, 10],
+      ["200 g de sucre", 0, 100, 70, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": null
+  },
+  {
+    "name": "« 1,500 kg », sans ambiguïté",
+    "lines": [
+      ["Titre", 0, 0, 25, 10],
+      ["Pour 4 personnes", 0, 20, 80, 10],
+      ["Ingrédients", 0, 40, 55, 10],
+      ["3 œufs", 0, 60, 30, 10],
+      ["1,500 kg de farine", 0, 80, 90, 10],
+      ["200 g de sucre", 0, 100, 70, 10],
+      ["Préparation", 0, 120, 55, 10],
+      ["1. Mélangez le tout dans un bol.", 0, 140, 160, 10],
+      ["2. Faites cuire au four doux.", 0, 160, 145, 10]
+    ],
+    "expected": {
+      "recipe": {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Titre",
+        "recipeIngredient": [
+          {
+            "@type": "PropertyValue",
+            "name": "œufs",
+            "unitCode": "C62",
+            "value": 0.75
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "farine",
+            "unitCode": "KGM",
+            "value": 0.375
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "sucre",
+            "unitCode": "GRM",
+            "value": 50
+          }
+        ],
+        "recipeInstructions": [
+          {
+            "@type": "HowToStep",
+            "text": "Mélangez le tout dans un bol."
+          },
+          {
+            "@type": "HowToStep",
+            "text": "Faites cuire au four doux."
+          }
+        ],
+        "recipeYield": {
+          "@type": "QuantitativeValue",
+          "unitText": "portion",
+          "value": 1
+        }
+      },
+      "servings": 4
+    }
   }
 ]

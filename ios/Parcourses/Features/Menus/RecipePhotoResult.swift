@@ -441,7 +441,7 @@ nonisolated private struct RecipePhotoIngredients {
     // « 3 à 4 », « 2 x 400 g », « 1 ½ », « 1.500 » : plage ou quantité composée, jamais réduite à son premier nombre.
     guard name.count <= 200, name.first?.isLetter == true,
       RecipePhotoResult.fold(name).firstMatch(of: /^(?:a|ou|et|x|soit|bombee?s?|pleines?|rases?)(?![a-z])/) == nil,
-      quantity.wholeMatch(of: /[1-9]\d*\.\d{3}/) == nil,
+      quantity.wholeMatch(of: /[1-9]\d*\.\d{3}/) == nil, !isAmbiguous(folded),
       !quantity.contains("/") || isFraction(quantity, folded), !hidesQuantity(RecipePhotoResult.fold(name))
     else { return nil }
     let terms = quantity.split(separator: "/").map { Double($0.replacingOccurrences(of: ",", with: ".")) ?? 0 }
@@ -459,6 +459,14 @@ nonisolated private struct RecipePhotoIngredients {
     let value = (amount * unit.factor / Double(servings) * 1000).rounded() / 1000
     guard value.isFinite, value > 0, value <= 1_000_000 else { return nil }
     return RecipePhotoResult.Ingredient(name: name, value: value, unit: unit.code)
+  }
+
+  /// « 30 cc » : centimètres cubes, pas cuillères à café. « 1,250 g » : milliers, pas décimales ; « 1,500 kg » reste clair.
+  private static func isAmbiguous(_ entry: String) -> Bool {
+    entry.firstMatch(
+      of:
+        /^(?:\d{2,}(?:[,.]\d+)?\s*c\.?\s?c|[1-9]\d*,\d{3}\s*(?:grs?|g|grammes?|ml|millilitres?|cl|centilitres?))(?![a-z])/
+    ) != nil
   }
 
   /// « 200/250 g » ou « 2/3 gousses » sont des plages : seules les fractions sans autre lecture sont admises.

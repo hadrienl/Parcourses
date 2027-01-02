@@ -79,6 +79,11 @@ internal class RecipePhotoIngredients private constructor(
         private val origin = Regex("""^d['’]\p{Lu}""")
         private val number = Regex("""^\p{N}""")
         private val plural = Regex("""^\S+\s*(?!(?:gros|cs|ananas|radis|jus)(?!\p{L}))\p{L}+s(?!\p{L})""")
+        private val ambiguous =
+            Regex(
+                "^(?:\\d{2,}(?:[,.]\\d+)?\\s*c\\.?\\s?c|" +
+                    "[1-9]\\d*,\\d{3}\\s*(?:grs?|g|grammes?|ml|millilitres?|cl|centilitres?))(?![a-z])",
+            )
         private val largeFraction = Regex("""^(?:[23]/[34]\s*(?:l|litre)|3/4\s*(?:kg|kilo))(?![a-z])""")
         private val brackets = Regex("""\([^)\]}]*[)\]}]?""")
         private val sizes =
@@ -251,7 +256,9 @@ internal class RecipePhotoIngredients private constructor(
                 val (quantity, written, spoon) = groups.drop(1)
                 val rest = groups.last()
                 val name = entry.takeLast(rest.length).replace(namePrefix, "").trim()
-                val amount = if (isFraction(quantity, entry.folded())) amount(quantity) else 0.0
+                val folded = entry.folded()
+                val readable = isFraction(quantity, folded) && !isAmbiguous(folded)
+                val amount = if (readable) amount(quantity) else 0.0
                 val code =
                     when {
                         spoon.isNotEmpty() -> "MLT"
@@ -265,6 +272,9 @@ internal class RecipePhotoIngredients private constructor(
                     RecipePhotoResult.Ingredient(name, value, code)
                 }
             }
+
+        /** « 30 cc » : centimètres cubes ; « 1,250 g » : milliers, pas décimales. « 1,500 kg » reste clair. */
+        private fun isAmbiguous(entry: String) = ambiguous.containsMatchIn(entry)
 
         /** « 200/250 g » ou « 2/3 gousses » sont des plages : seules les fractions sans autre lecture sont admises. */
         private fun isFraction(
