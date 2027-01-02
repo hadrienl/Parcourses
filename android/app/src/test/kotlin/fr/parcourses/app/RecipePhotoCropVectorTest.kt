@@ -1,5 +1,6 @@
 package fr.parcourses.app
 
+import androidx.compose.ui.geometry.Offset
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -53,6 +54,22 @@ class RecipePhotoCropVectorTest {
             val held = RecipePhotoCropLayout.edges(x, y, area(vector.numbers("frame")), reach)
             assertEquals(name, edges(vector.getValue("expected")), held)
         }
+
+    /** Écran tourné pendant qu'un bord est tiré : le cadre prend sa place dans la nouvelle vue, sans changer. */
+    @Test
+    fun aRotationReleasesTheHeldEdge() {
+        val photo = RecipePhotoSize(1600.0, 1200.0)
+        val state = RecipePhotoCropState(photo, null)
+        state.resize(RecipePhotoSize(400.0, 800.0), 20.0)
+        state.press(Offset(20f, 400f), 28.0)
+        state.move(Offset(90f, 0f))
+        assertEquals(400.0, state.area.x, 1e-6)
+        state.resize(RecipePhotoSize(800.0, 400.0), 20.0)
+        val turned = RecipePhotoCropState(photo, state.settled)
+        turned.resize(RecipePhotoSize(800.0, 400.0), 20.0)
+        assertEquals(turned.scene(), state.scene())
+        assertEquals(400.0, state.settled.x, 1e-6)
+    }
 
     private fun each(
         key: String,

@@ -102,6 +102,8 @@ internal class RecipePhotoCropState(
         size: RecipePhotoSize,
         margin: Double,
     ) {
+        // Écran tourné pendant qu'un bord est tiré : la place retenue ne vaut plus.
+        if (size != view) layout = null
         this.margin = margin
         view = size
     }
@@ -117,6 +119,7 @@ internal class RecipePhotoCropState(
         reach: Double,
     ) {
         val place = RecipePhotoCropLayout.fitting(area, view, margin)
+        layout = null
         edges = RecipePhotoCropLayout.edges(point.x.toDouble(), point.y.toDouble(), place.frame(area), reach)
         if (edges.isEmpty()) return
         layout = place
